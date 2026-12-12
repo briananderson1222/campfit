@@ -22,11 +22,11 @@ interface CampFiltersProps {
 }
 
 const AGE_RANGES = [
-  { label: "PreK (3-4)", minAge: 3, maxAge: 4 },
-  { label: "K-2nd (5-8)", minAge: 5, maxAge: 8 },
-  { label: "3rd-5th (8-11)", minAge: 8, maxAge: 11 },
-  { label: "6th-8th (11-14)", minAge: 11, maxAge: 14 },
-  { label: "9th+ (14-18)", minAge: 14, maxAge: 18 },
+  { label: "PreK (3-4)", minAge: 3, maxAge: 4, minGrade: -1, maxGrade: -1 },
+  { label: "K-2nd (5-8)", minAge: 5, maxAge: 8, minGrade: 0, maxGrade: 2 },
+  { label: "3rd-5th (8-11)", minAge: 8, maxAge: 11, minGrade: 3, maxGrade: 5 },
+  { label: "6th-8th (11-14)", minAge: 11, maxAge: 14, minGrade: 6, maxGrade: 8 },
+  { label: "9th+ (14-18)", minAge: 14, maxAge: 18, minGrade: 9, maxGrade: 12 },
 ];
 
 const COST_RANGES = [
@@ -144,27 +144,17 @@ export function CampFiltersPanel({
         </FilterSection>
 
         {/* Age Range */}
-        <FilterSection title="Age Group">
+        <FilterSection title="Age or grade">
+          <p className="mb-2 text-sm text-bark-500">We use the grades listed by the camp when available. Otherwise we match by age.</p>
           <div className="flex flex-wrap gap-2">
             {AGE_RANGES.map((range) => (
               <button
                 key={range.label}
-                onClick={() =>
-                  update({
-                    minAge:
-                      filters.minAge === range.minAge
-                        ? undefined
-                        : range.minAge,
-                    maxAge:
-                      filters.maxAge === range.maxAge
-                        ? undefined
-                        : range.maxAge,
-                  })
-                }
+                aria-pressed={filters.ageGroup?.minGrade === range.minGrade}
+                onClick={() => update({ ageGroup: filters.ageGroup?.minGrade === range.minGrade ? undefined : range })}
                 className={cn(
                   "filter-chip",
-                  filters.minAge === range.minAge &&
-                    filters.maxAge === range.maxAge
+                  filters.ageGroup?.minGrade === range.minGrade
                     ? "filter-chip-active"
                     : "filter-chip-inactive"
                 )}

@@ -13,7 +13,7 @@ import {
   CampFilters,
   CATEGORY_LABELS,
 } from "@/lib/types";
-import { cn, lowestRate } from "@/lib/utils";
+import { cn, lowestRate, matchesAgeGroup } from "@/lib/utils";
 import { useCommunity } from "@/lib/community-context";
 import { applyDefaultRanking } from "@/lib/trust";
 import { routes } from "@/lib/routes";
@@ -51,18 +51,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       if (filters.neighborhood && camp.neighborhood !== filters.neighborhood)
         return false;
 
-      if (filters.minAge != null || filters.maxAge != null) {
-        const hasOverlap = camp.ageGroups.some((ag) => {
-          if (ag.minAge == null && ag.maxAge == null) return false;
-          const campMin = ag.minAge ?? 0;
-          const campMax = ag.maxAge ?? 99;
-          return (
-            campMin <= (filters.maxAge ?? 99) &&
-            campMax >= (filters.minAge ?? 0)
-          );
-        });
-        if (!hasOverlap) return false;
-      }
+      const group = filters.ageGroup;
+      if (group && !camp.ageGroups.some(ages => matchesAgeGroup(ages, group))) return false;
 
       if (filters.maxCost) {
         const weekly = lowestRate(camp.pricing, "PER_WEEK");

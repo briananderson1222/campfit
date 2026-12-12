@@ -1,4 +1,4 @@
-import type { CampPricing, PricingUnit } from "./types";
+import type { CampAgeGroup, CampFilters, CampPricing, PricingUnit } from "./types";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -24,6 +24,17 @@ export function lowestRate(pricing: CampPricing[], unit?: PricingUnit): CampPric
     if (!Number.isFinite(rate.amount) || (unit && rate.unit !== unit)) return lowest;
     return !lowest || rate.amount < lowest.amount ? rate : lowest;
   }, null);
+}
+
+export function matchesAgeGroup(
+  group: Pick<CampAgeGroup, "minAge" | "maxAge" | "minGrade" | "maxGrade">,
+  selection: NonNullable<CampFilters["ageGroup"]>,
+): boolean {
+  if (group.minGrade != null || group.maxGrade != null) {
+    return (group.minGrade ?? -1) <= selection.maxGrade && (group.maxGrade ?? 12) >= selection.minGrade;
+  }
+  if (group.minAge == null && group.maxAge == null) return false;
+  return (group.minAge ?? 0) <= selection.maxAge && (group.maxAge ?? Infinity) >= selection.minAge;
 }
 
 type AgeBand = { minAge: number | null; maxAge: number | null; label: string };

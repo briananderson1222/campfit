@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { currentSessions, publicAvailability, scheduleSummary } from '@/lib/public-availability';
-import { formatAgeBand, formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
+import { matchesAgeGroup, formatAgeBand, formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
 import { denverDate, type Camp, type CampPricing } from '@/lib/types';
 
 const today = '2026-12-12';
@@ -72,4 +72,16 @@ it('keeps program labels and grades while stating each age range once', () => {
   expect(getAgeRangeSummary([band, { minAge: 12, maxAge: 14, label: '' }])).toBe('Ages 5–10, Ages 12–14');
   expect(getAgeRangeSummary([band, { minAge: 0, maxAge: 4, label: '' }])).toBe('Ages 0–10');
   expect(getAgeRangeSummary([band, { minAge: null, maxAge: null, label: 'Grade 8' }])).toBe('Ages 5–10, Grade 8');
+});
+
+it('uses school grade eligibility before ages, including PreK, kindergarten and incomplete bounds', () => {
+  const lower = { minAge: 5, maxAge: 8, minGrade: 0, maxGrade: 2 };
+  const ages = { minAge: 8, maxAge: 11, minGrade: null, maxGrade: null };
+  expect(matchesAgeGroup(ages, lower)).toBe(true);
+  expect(matchesAgeGroup({ ...ages, minGrade: 3 }, lower)).toBe(false);
+  const unknown = { minAge: null, maxAge: null, minGrade: null, maxGrade: null };
+  expect(matchesAgeGroup(unknown, lower)).toBe(false);
+  expect(matchesAgeGroup({ ...unknown, minGrade: 0, maxGrade: 0 }, lower)).toBe(true);
+  expect(matchesAgeGroup({ ...unknown, maxGrade: -1 }, lower)).toBe(false);
+  expect(matchesAgeGroup({ ...unknown, minGrade: 4 }, lower)).toBe(false);
 });
