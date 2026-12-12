@@ -177,11 +177,11 @@ function Field({
   className?: string;
 }) {
   return (
-    <div className={className}>
-      <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">
+    <label className={`block ${className}`}>
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">
         {label}{required ? ' *' : ''}
-      </label>
+      </span>
       {children}
-    </div>
+    </label>
   );
 }

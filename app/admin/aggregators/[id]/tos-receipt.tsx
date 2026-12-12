@@ -49,7 +49,7 @@ export function TosReceiptWithRedecide({ aggregator, canEdit }: { aggregator: Ag
           </button>}
         </div>
       </div>
-      {canEdit && redecideOpen && <TosDecisionForm aggregatorId={aggregator.id} mode="redecide" />}
+      {canEdit && redecideOpen && <TosDecisionForm aggregatorId={aggregator.id} mode="redecide" onSaved={() => setRedecideOpen(false)} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getAdminPeople } from '@/lib/admin/person-repository';
@@ -6,8 +7,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminPeoplePage() {
   const auth = await requireAdminAccess();
-  if ('error' in auth) return null;
-  const people = await getAdminPeople().catch(() => []);
+  if ('error' in auth) redirect('/admin');
+  const people = await getAdminPeople();
 
   return (
     <div>
@@ -52,7 +53,7 @@ export default async function AdminPeoplePage() {
       </div>
 
       <p className="text-xs text-bark-300 mt-4">
-        People are currently created from camp/provider admin panels. Dedicated person detail pages can be added on top of this shared graph.
+        Add people from a camp or provider. Select a name here to edit contact details or remove a role.
       </p>
     </div>
   );

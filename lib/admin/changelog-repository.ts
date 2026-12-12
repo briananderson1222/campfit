@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import type { CampChangeLog, ChangeType } from './types';
 
@@ -42,9 +43,10 @@ export async function writeProviderChangeLogs(
   entries: ({
     providerId: string;
   } & BaseChangeLogEntry)[],
+  client?: PoolClient,
 ): Promise<void> {
   if (entries.length === 0) return;
-  const pool = getPool();
+  const pool = client ?? getPool();
   for (const entry of entries) {
     await pool.query(
       `INSERT INTO "ProviderChangeLog" ("providerId", "changedBy", "fieldName", "oldValue", "newValue", "changeType")
@@ -82,6 +84,21 @@ export async function writePersonChangeLogs(
       ],
     );
   }
+}
+
+export async function getAppliedChanges(proposalId: string) {
+  const { rows } = await getPool().query<{ fieldName: string; newValue: string | null; changedBy: string }>(
+    `SELECT "fieldName", "newValue", "changedBy" FROM "CampChangeLog" WHERE "proposalId" = $1 ORDER BY "changedAt", "fieldName"`,
+    [proposalId],
+  );
+  return rows.map((row) => {
+    try {
+      return { ...row, newValue: row.newValue === null ? null : JSON.parse(row.newValue) as unknown };
+    } catch {
+      // Older records may contain plain text.
+      return row;
+    }
+  });
 }
 
 export async function getChangeLogs(campId: string, limit = 50): Promise<CampChangeLog[]> {

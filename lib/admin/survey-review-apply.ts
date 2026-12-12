@@ -100,7 +100,9 @@ export function deriveCampApplyFromSurveySession(opts: {
           recordUpdatedAt: opts.session.reviewedAt,
         }),
     events: opts.events,
-    requiredResolvedItems: mode === 'full' ? 'all' : 'any',
+    // A prior batch write need not have a corresponding Survey event.
+    // Keep the attested queue intact and enforce outstanding targets below.
+    requiredResolvedItems: mode === 'partial' ? 'any' : alreadyApplied.size ? 'none' : 'all',
     mapActions: {
       requireUniqueTargets: true,
       skip: ({ target }) => alreadyApplied.has(target),
@@ -129,6 +131,13 @@ export function deriveCampApplyFromSurveySession(opts: {
   const rejectedFields = actions
     .filter((action) => action.kind === 'reject-field')
     .map((action) => action.field);
+
+  if (mode === 'full' && alreadyApplied.size) {
+    const resolved = new Set(applyResult.results.map(result => result.reviewItemName));
+    if (opts.session.items.some(item => !alreadyApplied.has(item.spec.target) && !resolved.has(item.metadata.name))) {
+      throw new SurveyReviewApplyError('Decide each remaining field before resolving this proposal.');
+    }
+  }
 
   if (mode === 'partial' && approvedFields.length === 0 && rejectedFields.length === 0) {
     throw new SurveyReviewApplyError('Survey review has no newly applicable resolved items to apply.');

@@ -21,8 +21,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { reviewSessionId, reviewerNotes, feedbackTags, keepPending = false }: {
+  const { reviewSessionId, expectedEventCount, reviewerNotes, feedbackTags, keepPending = false }: {
     reviewSessionId?: string;
+    expectedEventCount?: number;
     reviewerNotes?: string;
     feedbackTags?: string[];
     keepPending?: boolean;
@@ -36,6 +37,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     const result = await applyProposalReview({
       proposalId: params.id,
       reviewSessionId,
+      expectedEventCount,
       reviewer: auth.access.email,
       notes: reviewerNotes,
       feedbackTags,

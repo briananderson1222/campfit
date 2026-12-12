@@ -131,6 +131,7 @@ export function SchedulePanel() {
         <label className="text-xs font-medium text-bark-400 flex flex-col gap-1">
           Priority
           <select
+            aria-label="Priority"
             value={schedule.priority}
             disabled={saving}
             onChange={(e) => patch({ priority: e.target.value as CrawlSchedulePriority })}
@@ -145,6 +146,7 @@ export function SchedulePanel() {
         <label className="text-xs font-medium text-bark-400 flex flex-col gap-1">
           Batch size
           <select
+            aria-label="Batch size"
             value={schedule.batchSize}
             disabled={saving}
             onChange={(e) => patch({ batchSize: Number(e.target.value) })}

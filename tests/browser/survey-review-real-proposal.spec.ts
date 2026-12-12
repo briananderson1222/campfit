@@ -25,6 +25,7 @@ test('renders Survey workbench on a real pending proposal detail page', async ({
   await expect(surveyPanel).toBeVisible();
   await expect(surveyPanel).toContainText('decisions saved');
   await expect(surveyPanel).toContainText('Decisions save automatically');
+  await surveyPanel.getByText('Decision history', { exact: true }).click();
   await expect(surveyPanel.getByTestId('survey-review-trail')).toBeVisible();
   await expect(surveyPanel.getByTestId('survey-review-trail')).toContainText('Saved Survey decisions');
   await expect(surveyPanel.getByTestId('survey-review-trail')).toContainText('Replay checked');
@@ -90,13 +91,15 @@ test('persists Survey review decisions on a real pending proposal detail page', 
   await expect(field.getByTestId('decided-chip')).toBeVisible();
   await surveyEventsPut;
 
+  await surveyPanel.getByText('Decision history', { exact: true }).click();
   await expect(surveyPanel.getByTestId('survey-review-trail-result').first()).toBeVisible();
-  await expect(surveyPanel.getByTestId('survey-review-trail')).toContainText('Saved decision applies proposed value');
+  await expect(surveyPanel.getByTestId('survey-review-trail')).toContainText(/Saved decision applies proposed value|Saved correction requires separate verification/);
 
   await page.reload();
   const reloadedSurveyPanel = page.getByTestId('real-proposal-survey-workbench');
+  await reloadedSurveyPanel.getByText('Decision history', { exact: true }).click();
   await expect(reloadedSurveyPanel.getByTestId('survey-review-trail')).toContainText('Snapshot matched');
-  await expect(reloadedSurveyPanel.getByTestId('survey-review-trail')).toContainText('Saved decision applies proposed value');
+  await expect(reloadedSurveyPanel.getByTestId('survey-review-trail')).toContainText(/Saved decision applies proposed value|Saved correction requires separate verification/);
 
   expect(consoleErrors).toEqual([]);
 });

@@ -45,6 +45,7 @@ import { getPool as getProductionPool } from "@/lib/db";
 import {
   applyProposalReview,
   ReviewApplyConflictError,
+  ReviewApplyValueError,
   ReviewApplyEvidenceError,
   SurveyReviewSessionStaleError,
 } from "@/lib/admin/review-apply";
@@ -64,6 +65,7 @@ import { deriveCampApplyFromSurveySession } from "@/lib/admin/survey-review-appl
 import type { CampReviewQueueSession } from "@/lib/admin/survey-review-items";
 import {
   replaceSurveyReviewEvents,
+  SurveyReviewEventConflictError,
   SurveyReviewEventValidationError,
   validateSurveyReviewEventsForSession,
 } from "@/lib/admin/survey-review-events";
@@ -156,7 +158,7 @@ async function seedReview(opts: {
 async function decide(
   session: SurveyReviewSessionRecord,
   decisionsByField: Record<string, SurveyDecision>,
-  opts: { proposal?: CampChangeProposal } = {},
+  opts: { proposal?: CampChangeProposal; edits?: Record<string, unknown> } = {},
 ): Promise<void> {
   const decisionsByItemName: Record<string, SurveyDecision> = {};
   for (const item of session.snapshot.items) {
@@ -166,6 +168,9 @@ async function decide(
   const events = buildReviewSessionEvents({
     ...(session.snapshot as ReviewQueueSessionState),
     decisionsByItemName,
+    editedValuesByItemName: Object.fromEntries(session.snapshot.items
+      .filter(item => opts.edits && Object.hasOwn(opts.edits, item.spec.target))
+      .map(item => [item.metadata.name, opts.edits![item.spec.target]])),
   });
   await replaceSurveyReviewEvents({
     proposalId: session.proposalId,
@@ -229,6 +234,29 @@ afterAll(async () => {
 });
 
 describe("applyProposalReview", () => {
+  it("writes the typed correction, keeps the proposed value, and credits the reviewer", async () => {
+    const { session, campId, proposalId } = await seedReview({
+      proposedChanges: { lunchIncluded: fieldDiff(null, true), name: fieldDiff("Test Camp", "Old Name") },
+    });
+    await decide(session, { lunchIncluded: "accept-proposed", name: "accept-proposed" },
+      { edits: { lunchIncluded: false, name: "New Name" } });
+    await applyProposalReview({ proposalId, reviewSessionId: session.id, reviewer: REVIEWER });
+    const pool = getTestPool();
+    expect((await pool.query(`SELECT "lunchIncluded", name FROM "Camp" WHERE id = $1`, [campId])).rows[0])
+      .toEqual({ lunchIncluded: false, name: "New Name" });
+    expect((await getProposal(proposalId))?.proposedChanges.name.new).toBe("Old Name");
+    const evidence = await pool.query(`SELECT "sourceRef", "evidenceType" FROM "SurfaceEvidence" WHERE metadata->>'proposalId' = $1`, [proposalId]);
+    expect(evidence.rows).toHaveLength(2);
+    for (const row of evidence.rows) expect(row).toEqual({ sourceRef: `campfit-reviewer:${REVIEWER}`, evidenceType: "human_attestation" });
+  });
+
+  it("refuses an unusable website correction without closing the proposal", async () => {
+    const { session, proposalId } = await seedReview({ proposedChanges: { websiteUrl: fieldDiff(null, "https://example.test") } });
+    await decide(session, { websiteUrl: "accept-proposed" }, { edits: { websiteUrl: "invalid" } });
+    await expect(applyProposalReview({ proposalId, reviewSessionId: session.id, reviewer: REVIEWER })).rejects.toBeInstanceOf(ReviewApplyValueError);
+    expect((await getProposal(proposalId))?.status).toBe("PENDING");
+  });
+
   it("case 1: full apply resolves APPROVED, applies fields, and patches fieldSources", async () => {
     const pool = getTestPool();
     const { campId, proposalId, session } = await seedReview({
@@ -586,7 +614,7 @@ describe("applyProposalReview", () => {
       proposalStatus: "APPROVED",
     });
 
-    await decide(session, { description: "accept-proposed" });
+    await expect(decide(session, { description: "accept-proposed" })).rejects.toBeInstanceOf(SurveyReviewEventConflictError);
 
     await expect(
       applyProposalReview({

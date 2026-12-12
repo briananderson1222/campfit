@@ -74,9 +74,19 @@ export function BatchAcceptPanel({ proposals }: { proposals: RankedProposal[] })
     }
   }
 
+  const outcomes = Object.values(results);
+  const applied = outcomes.filter(row => row.status === 'applied').length;
+  const summary = state === 'done' && (
+    <p role="status" className="glass-panel px-5 py-3 text-sm">
+      Applied {applied} of {outcomes.length} selected changes.
+      {applied < outcomes.length && ' Review the remaining fields individually.'}
+    </p>
+  );
+
   if (proposals.length === 0) {
     return (
       <div className="glass-panel p-10 text-center text-bark-300 text-sm">
+        {summary}
         No batch-ready proposals. Review individual changes below.
       </div>
     );
@@ -98,6 +108,7 @@ export function BatchAcceptPanel({ proposals }: { proposals: RankedProposal[] })
         </button>
       </div>
 
+      {summary}
       {state === 'error' && errorMsg && (
         <div role="alert" className="glass-panel px-5 py-3 flex items-center gap-2 text-sm text-red-500">
           <XCircle className="w-4 h-4 shrink-0" />

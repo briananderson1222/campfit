@@ -1,6 +1,28 @@
 /* CampFit theme for the installed Survey workbench. */
 .survey-workbench-embed.theme-campfit {
+  color-scheme: light;
+  --k-bg: #fffdf6;
+  --k-panel: #fff;
+  --k-panel-raised: #fff;
+  --k-sunken: #f5f4ed;
+  --k-text: #242f26;
+  --k-text-muted: #465449;
+  --k-text-faint: #5a665d;
+  --k-line: #d9dfd6;
+  --k-line-strong: #a1b5a6;
+  --k-action: #175b41;
+  --k-brand: #175b41;
+  --k-brand-contrast: white;
+  --k-brand-wash: #e3f3e9;
+  --k-positive: #17603c;
+  --k-positive-wash: #eaf7ec;
+  --k-caution: #82510c;
+  --k-caution-wash: #fff7df;
+  --k-negative: #ac3923;
+}
+.dark .survey-workbench-embed.theme-campfit {
   color-scheme: dark;
+  --k-action: #83c9a9;
   --k-bg: #0c1510;
   --k-panel: #122119;
   --k-panel-raised: #16281d;
@@ -18,4 +40,12 @@
   --k-caution: #e4b54a;
   --k-caution-wash: #2a2411;
   --k-negative: #e76f51;
+}
+
+.survey-workbench-embed [data-applied="true"] .decide {
+  display: none;
+}
+.survey-workbench-embed [data-applied="true"] [data-testid="field-chip"] {
+  background: var(--k-positive-wash);
+  color: var(--k-positive);
 }

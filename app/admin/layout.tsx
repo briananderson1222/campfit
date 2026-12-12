@@ -9,7 +9,7 @@ import { redirect } from 'next/navigation';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAdminAccess({ allowModerator: true });
-  if ('error' in auth) redirect('/auth/login');
+  if ('error' in auth) redirect(auth.status === 403 ? '/dashboard' : '/auth/login');
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
   const [pendingCount, pendingProviderCount] = await Promise.all([
     getPendingCount(scope).catch(() => 0),

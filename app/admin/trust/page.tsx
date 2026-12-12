@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -16,21 +17,21 @@ function entityHref(entityType: string, entityId: string) {
 
 export default async function AdminTrustPage() {
   const auth = await requireAdminAccess();
-  if ('error' in auth) return null;
-  const { flags, attestations, aiActions } = await getTrustDashboard().catch(() => ({ flags: [], attestations: [], aiActions: [] }));
+  if ('error' in auth) redirect('/admin');
+  const { flags, attestations, aiActions } = await getTrustDashboard();
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">Trust Ops</h1>
         <p className="text-bark-400 text-sm mt-1">
-          Review flags, attestations, and AI-assisted admin actions
+          Review flags, legacy attestations and recorded actions.
         </p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         <section className="glass-panel p-5">
-          <h2 className="font-display font-bold text-bark-700 mb-3">Open Flags</h2>
+          <h2 className="font-display font-bold text-bark-700 mb-3">Review flags</h2>
           <div className="space-y-2">
             {flags.length === 0 ? (
               <p className="text-sm text-bark-300">No flags yet.</p>
@@ -39,9 +40,9 @@ export default async function AdminTrustPage() {
                 'rounded-lg border px-3 py-2 text-sm',
                 flag.status === 'OPEN' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-cream-300 text-bark-500'
               )}>
-                <div className="font-semibold flex items-center justify-between gap-2">
+                <div className="font-semibold flex flex-wrap items-center justify-between gap-2">
                   <span>{flag.entityType} · {flag.status}</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {entityHref(flag.entityType, flag.entityId) && (
                       <Link href={entityHref(flag.entityType, flag.entityId)!} className="text-xs text-pine-600 hover:text-pine-700">
                         Open
@@ -58,21 +59,24 @@ export default async function AdminTrustPage() {
         </section>
 
         <section className="glass-panel p-5">
-          <h2 className="font-display font-bold text-bark-700 mb-3">Recent Attestations</h2>
+          <h2 className="font-display font-bold text-bark-700 mb-3">Legacy attestations</h2>
+          <p className="mb-3 text-sm text-bark-500">
+            These controls update older attestations only. To verify a current camp field, open the camp editor.
+          </p>
           <div className="space-y-2">
             {attestations.length === 0 ? (
               <p className="text-sm text-bark-300">No attestations yet.</p>
             ) : attestations.map((att: any) => (
               <div key={att.id} className="rounded-lg border border-pine-200 bg-pine-50 px-3 py-2 text-sm text-pine-900">
-                <div className="font-semibold flex items-center justify-between gap-2">
+                <div className="font-semibold flex flex-wrap items-center justify-between gap-2">
                   <span>{att.entityType} · {att.fieldKey}</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {entityHref(att.entityType, att.entityId) && (
                       <Link href={entityHref(att.entityType, att.entityId)!} className="text-xs text-pine-700 hover:text-pine-800">
                         Open
                       </Link>
                     )}
-                    <AttestationActions attestationId={att.id} />
+                    <AttestationActions attestationId={att.id} status={att.status} />
                   </div>
                 </div>
                 <div className="text-xs opacity-80">{att.status} · {att.approvedBy ?? 'unapproved'}</div>
@@ -83,13 +87,13 @@ export default async function AdminTrustPage() {
         </section>
 
         <section className="glass-panel p-5">
-          <h2 className="font-display font-bold text-bark-700 mb-3">AI Action Log</h2>
+          <h2 className="font-display font-bold text-bark-700 mb-3">Record tool activity</h2>
           <div className="space-y-2">
             {aiActions.length === 0 ? (
-              <p className="text-sm text-bark-300">No AI actions yet.</p>
+              <p className="text-sm text-bark-300">No recorded actions yet.</p>
             ) : aiActions.map((action: any) => (
               <div key={action.id} className="rounded-lg border border-cream-300 px-3 py-2 text-sm text-bark-700">
-                <div className="font-semibold flex items-center justify-between gap-2">
+                <div className="font-semibold flex flex-wrap items-center justify-between gap-2">
                   <span>{action.action}</span>
                   {action.entityType && action.entityId && entityHref(action.entityType, action.entityId) && (
                     <Link href={entityHref(action.entityType, action.entityId)!} className="text-xs text-pine-600 hover:text-pine-700">

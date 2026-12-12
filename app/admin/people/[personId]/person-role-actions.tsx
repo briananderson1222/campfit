@@ -1,32 +1,23 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useAdminSave } from '@/components/admin/use-admin-save';
 import { Loader2, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 
-export function PersonRoleActions({
-  roleType,
-  roleId,
-}: {
-  roleType: 'camp' | 'provider';
-  roleId: string;
-}) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
+export function PersonRoleActions({ roleType, roleId }: { roleType: 'camp' | 'provider'; roleId: string }) {
+  const { saving: busy, error, saveJson } = useAdminSave();
 
   async function remove() {
-    setBusy(true);
-    const res = await fetch(`/api/admin/people/roles/${roleType}/${roleId}`, {
-      method: 'DELETE',
-    }).catch(() => null);
-    setBusy(false);
-    if (res?.ok) router.refresh();
+    if (!window.confirm(`Remove this ${roleType} role? The person will stay in the directory.`)) return;
+    await saveJson(`/api/admin/people/roles/${roleType}/${roleId}`, {}, 'DELETE');
   }
 
   return (
-    <button onClick={remove} disabled={busy} className="btn-secondary text-xs gap-1.5 text-red-600">
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-      Remove
-    </button>
+    <>
+      {error && <p role="alert">{error}</p>}
+      <button onClick={remove} disabled={busy} className="btn-secondary text-xs gap-1.5 text-red-600">
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+        Remove
+      </button>
+    </>
   );
 }

@@ -212,7 +212,7 @@ export async function getAdminCampDetail(campId: string): Promise<AdminCampDetai
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       WHERE c.id = $1`, [campId]),
     db().query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST`, [campId]),
-    db().query<CampSchedule>(`SELECT * FROM "CampSchedule" WHERE "campId" = $1 ORDER BY "startDate" ASC`, [campId]),
+    db().query<CampSchedule>(`SELECT id, label, "startDate"::text AS "startDate", "endDate"::text AS "endDate", "startTime", "endTime", "earlyDropOff", "latePickup" FROM "CampSchedule" WHERE "campId" = $1 AND "archivedAt" IS NULL ORDER BY "startDate" ASC`, [campId]),
     db().query<CampPricing>(`SELECT * FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC`, [campId]),
   ]);
   if (!campRes.rows[0]) return null;
@@ -252,7 +252,7 @@ export async function getAdminCampsWithQuality(
   const { rows } = await db().query<AdminCampRow>(`
     SELECT c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
       c."communitySlug", c."registrationStatus",
-      (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id) AS "scheduleCount",
+      (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL) AS "scheduleCount",
       (CASE WHEN c.description = '' OR c.description IS NULL THEN 1 ELSE 0 END +
        CASE WHEN c."websiteUrl" = '' OR c."websiteUrl" IS NULL THEN 1 ELSE 0 END +
        CASE WHEN c.neighborhood = '' OR c.neighborhood IS NULL THEN 1 ELSE 0 END +

@@ -1,13 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Bot, Loader2, MessageCircle, Minimize2, Sparkles, X } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Loader2, MessageCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { adminTheme } from './theme';
 
 type Message = {
   role: 'user' | 'assistant';
   content: string;
+  relatedCamps?: { id: string; name: string }[];
 };
 
 type PendingConfirmation = {
@@ -19,6 +22,7 @@ type PendingConfirmation = {
 type AssistantResponse = {
   error?: string;
   reply?: string;
+  relatedCamps?: Message['relatedCamps'];
   output?: { runId?: string };
   requiresConfirmation?: boolean;
   confirmation?: {
@@ -45,11 +49,12 @@ export function AdminCopilot({
   entityId: string;
   onContextChanged?: () => Promise<void> | void;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: 'Ask about this record or request an admin action. I can inspect related records, summarize trust state, and prepare writes for confirmation.',
+      content: 'Check related camps and flags, or request a change. You’ll confirm changes before they run.',
     },
   ]);
   const [input, setInput] = useState('');
@@ -64,6 +69,7 @@ export function AdminCopilot({
     if (!confirm) {
       setMessages((current) => [...current, { role: 'user', content: trimmed }]);
       setInput('');
+      setPendingConfirmation(null);
     }
     setBusy(true);
     setError(null);
@@ -89,10 +95,11 @@ export function AdminCopilot({
       : null;
     setBusy(false);
 
-    if (!res?.ok || !data) {
+    if (!res?.ok || !data || data.error) {
+      if (!confirm) setInput(trimmed);
       const errorMessage = typeof data?.error === 'string'
         ? data.error
-        : rawText || 'Assistant request failed';
+        : 'Request failed. Try again.';
       setError(errorMessage);
       return;
     }
@@ -100,6 +107,7 @@ export function AdminCopilot({
     if (confirm) {
       setPendingConfirmation(null);
       await onContextChanged?.();
+      router.refresh();
       setMessages((current) => [
         ...current,
         {
@@ -126,11 +134,12 @@ export function AdminCopilot({
 
     setMessages((current) => [
       ...current,
-      { role: 'assistant', content: typeof data.reply === 'string' ? data.reply : 'I reviewed the current admin context.' },
+      { role: 'assistant', relatedCamps: data.relatedCamps, content: typeof data.reply === 'string' ? data.reply : 'I reviewed the current admin context.' },
     ]);
 
     if (data.contextChanged) {
       await onContextChanged?.();
+      router.refresh();
     }
   }
 
@@ -138,25 +147,10 @@ export function AdminCopilot({
     <>
       <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
         {open && (
-          <div className={cn('w-[min(92vw,420px)] overflow-hidden rounded-3xl shadow-2xl backdrop-blur', adminTheme.panel)}>
+          <div className={cn('w-[min(92vw,420px)] max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl shadow-2xl backdrop-blur', adminTheme.panel)}>
             <div className="flex items-center justify-between border-b border-cream-300/70 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <div className="rounded-full bg-pine-600 p-2 text-cream-50">
-                  <Bot className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className={cn('text-sm font-semibold', adminTheme.textStrong)}>Admin copilot</div>
-                  <div className={cn('text-[11px]', adminTheme.textMuted)}>Tool-enabled chat for this record</div>
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setOpen(false)}
-                  className="rounded-full p-2 text-bark-400 transition-colors hover:bg-cream-100 hover:text-bark-600"
-                  title="Minimize"
-                >
-                  <Minimize2 className="h-4 w-4" />
-                </button>
+              <h2 className={cn('text-sm font-semibold', adminTheme.textStrong)}>Record tools</h2>
+              <div>
                 <button
                   onClick={() => setOpen(false)}
                   className="rounded-full p-2 text-bark-400 transition-colors hover:bg-cream-100 hover:text-bark-600"
@@ -178,6 +172,7 @@ export function AdminCopilot({
                     )}
                   >
                     <p className="whitespace-pre-wrap">{message.content}</p>
+                    {message.relatedCamps?.map(camp => <Link className="block underline" key={camp.id} href={`/admin/camps/${camp.id}`}>{camp.name}</Link>)}
                   </div>
                 ))}
                 {busy && (
@@ -196,7 +191,6 @@ export function AdminCopilot({
                     disabled={busy}
                     className={cn('rounded-full px-3 py-1.5 text-xs font-medium transition-colors hover:border-pine-300 hover:text-pine-600', adminTheme.chip)}
                   >
-                    <Sparkles className="mr-1 inline h-3 w-3" />
                     {starter}
                   </button>
                 ))}
@@ -206,7 +200,8 @@ export function AdminCopilot({
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 rows={3}
-                placeholder="Ask a question or request an action, for example: 'archive this provider because the site is gone' or 'show related camps'."
+                aria-label="Record request" disabled={busy}
+                placeholder="Add flag because the registration link is broken"
                 className={cn('w-full rounded-2xl', adminTheme.input)}
               />
 
@@ -230,16 +225,15 @@ export function AdminCopilot({
               </div>
 
               {pendingConfirmation && (
-                <p className="text-xs text-amber-700">
-                  Confirmation is required before the requested write action is applied.
-                </p>
+                <button className="text-xs underline" disabled={busy} onClick={() => setPendingConfirmation(null)}>Cancel request</button>
               )}
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
             </div>
           </div>
         )}
 
         <button
+          aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
           className={cn(
             'flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-lg transition-colors',
@@ -247,7 +241,7 @@ export function AdminCopilot({
           )}
         >
           <MessageCircle className="h-4 w-4" />
-          {open ? 'Hide copilot' : 'Admin copilot'}
+          {open ? 'Hide tools' : 'Record tools'}
         </button>
       </div>
     </>

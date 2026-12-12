@@ -111,7 +111,8 @@ export function ReviewPanel({
   const [refreshing, startRefresh] = useTransition();
   const [saveStatus, setSaveStatus] = useState<ReviewSessionPersistenceStatus>('idle');
   const busy = refreshing || !!loading || crawl.state === 'running';
-  const blocked = busy || saveStatus === 'saving' || saveStatus === 'error';
+  const [resolved, setResolved] = useState(false);
+  const blocked = resolved || busy || saveStatus === 'saving' || saveStatus === 'error';
   const [surveyCollapsed, setSurveyCollapsed] = useState(false);
   const [snapshotCollapsed, setSnapshotCollapsed] = useState(true);
   const [showAllMeta, setShowAllMeta] = useState(false);
@@ -189,6 +190,7 @@ export function ReviewPanel({
           reviewerNotes: notes,
           keepPending,
           reviewSessionId: surveyReviewSessionId,
+          expectedEventCount: persistedSurveyEvents.length,
         }),
       });
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to apply proposal'));
@@ -199,7 +201,8 @@ export function ReviewPanel({
         setErrorMessage(outcome.message);
         setKeptSessions(outcome.kept);
         setLoading(null);
-        router.refresh();
+        if (keepPending) router.refresh();
+        else setResolved(true);
         return;
       }
       if (keepPending) {
@@ -223,13 +226,19 @@ export function ReviewPanel({
   const handleApproveAndNext = () => callApprove(false, true);
 
   const handleReject = async () => {
+    if (!window.confirm(alreadyApplied.size
+      ? 'Reject the remaining changes? Already applied changes will stay on the camp.'
+      : 'Reject all proposed changes and close this review?')) return;
     setLoading('reject');
     setErrorMessage(null);
     try {
       const res = await fetch(`/api/admin/review/${proposal.id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewerNotes: notes }),
+        body: JSON.stringify({
+          reviewerNotes: notes, reviewSessionId: surveyReviewSessionId,
+          expectedEventCount: persistedSurveyEvents.length, appliedFields: [...alreadyApplied],
+        }),
       });
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to reject proposal'));
       const result = await res.json().catch(() => null);
@@ -292,7 +301,8 @@ export function ReviewPanel({
                     {INLINE_EDITABLE.has(field) && !isEditingCamp && (
                       <button
                         onClick={() => { setCampEditFields(p => ({ ...p, [field]: true })); setCampEdits(p => ({ ...p, [field]: String(val ?? '') })); }}
-                        className="opacity-0 group-hover:opacity-100 ml-1 text-bark-300 hover:text-pine-500 transition-opacity"
+                        aria-label={`Edit ${FIELD_LABELS[field] ?? field}`}
+                        className="sm:opacity-0 focus:opacity-100 group-hover:opacity-100 ml-1 text-bark-300 hover:text-pine-500 transition-opacity"
                       >
                         <Pencil className="w-3 h-3" />
                       </button>
@@ -355,10 +365,10 @@ export function ReviewPanel({
   return (
     <div className="space-y-6">
       {surveyReviewSession && (
-        <section className="glass-panel p-5 space-y-4 admin-surface-raised" data-testid="real-proposal-survey-workbench">
+        <section className="glass-panel p-3 sm:p-5 space-y-3 admin-surface-raised" data-testid="real-proposal-survey-workbench">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-pine-500 admin-link" />
                 <h2 className={cn('font-semibold text-bark-600 text-sm uppercase tracking-wide', adminTheme.textStrong)}>Review proposed changes</h2>
                 <span className="rounded-full bg-pine-100 px-2 py-0.5 text-[11px] font-semibold text-pine-700 admin-chip">
@@ -366,7 +376,7 @@ export function ReviewPanel({
                 </span>
               </div>
               <p className={cn('mt-1 max-w-3xl text-xs text-bark-400', adminTheme.textMuted)}>
-                Compare each change with its source. Decisions save automatically. Apply them to update the camp.
+                Decisions save automatically. Apply them to update the camp. Edited values still need verification.
               </p>
             </div>
             <button
@@ -380,26 +390,23 @@ export function ReviewPanel({
           </div>
 
           {saveStatus === 'saving' && <p role="status">Saving decisions…</p>}
-          {saveStatus === 'error' && (
-            <p role="alert" className="text-sm text-red-600">
-              Your latest decisions could not be saved. Check your connection and try the decision again, or{' '}
-              <button className="underline" onClick={() => window.location.reload()}>reload saved decisions</button>.
-            </p>
+          {surveyCollapsed && saveStatus === 'error' && (
+            <p role="alert">Could not save. Open Survey to retry or reload saved decisions.</p>
           )}
-          <div hidden={surveyCollapsed} inert={busy} className="space-y-4">
-            <SurveyReviewTrail
-              session={surveyReviewSession}
-              events={persistedSurveyEvents}
-              fieldLabels={FIELD_LABELS}
-            />
+          <div hidden={surveyCollapsed} inert={busy || resolved} className="space-y-4">
             <SurveyReviewWorkbench
               session={surveyReviewSession}
+              appliedFields={alreadyApplied}
               isNewCamp={isNewCamp}
               eventPersistence={surveyEventPersistence}
               onStatusChange={setSaveStatus}
               onPersistedEventsChange={handlePersistedSurveyEventsChange}
               fieldLabels={FIELD_LABELS}
             />
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">Decision history</summary>
+              <SurveyReviewTrail session={surveyReviewSession} events={persistedSurveyEvents} fieldLabels={FIELD_LABELS} />
+            </details>
           </div>
         </section>
       )}
@@ -427,6 +434,7 @@ export function ReviewPanel({
         Crawl complete. {crawl.progress?.proposals} proposals · {crawl.progress?.errors} errors.{' '}
         <Link className="underline" href={queueContext?.backHref ?? '/admin/review'}>Check the review queue</Link>
       </p>}
+      {resolved && <Link href={queueContext?.backHref ?? '/admin/review'} className="underline">Review closed. Return to queue</Link>}
       {keptSessions.length > 0 && (
         <div data-testid="kept-session-times" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <p className="font-semibold">Applied. These session times were kept on purpose, not replaced:</p>
@@ -436,38 +444,26 @@ export function ReviewPanel({
         </div>
       )}
       {errorMessage && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* ── Actions sidebar ───────────────────────────────────── */}
-      <div className="max-w-2xl space-y-4">
+      <div className="space-y-4">
         <div className="glass-panel p-5 admin-surface-raised">
           <h3 className={cn('font-semibold text-bark-600 mb-3', adminTheme.textStrong)}>Reviewer Notes</h3>
           <textarea
             aria-label="Reviewer notes"
             value={notes}
             onChange={e => setNotes(e.target.value)}
-            placeholder="Optional notes about this review..."
-            rows={4}
+            placeholder="Optional. Saved when you apply or reject changes."
+            rows={2}
             className="w-full text-sm border border-cream-400/60 rounded-xl p-3 focus:outline-none focus:border-pine-400 resize-none bg-cream-50 admin-surface"
           />
 
-          <div className="space-y-2 mt-4">
-            {queueContext?.campHref && (
-              <Link href={queueContext.campHref} className="btn-secondary w-full gap-2">
-                <ExternalLink className="w-4 h-4" />
-                Open Camp Data
-              </Link>
-            )}
-            {queueContext?.providerHref && (
-              <Link href={queueContext.providerHref} className="btn-secondary w-full gap-2">
-                <ExternalLink className="w-4 h-4" />
-                Open Provider
-              </Link>
-            )}
+          <div className="grid sm:grid-cols-2 gap-2 mt-3">
             <button
               onClick={handleApprove}
               disabled={blocked || !hasSurveyReviewSession || !canApplySurveyFull}
@@ -501,7 +497,7 @@ export function ReviewPanel({
               className="btn-secondary w-full gap-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
             >
               {loading === 'reject' ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
-              Reject All
+              {alreadyApplied.size ? 'Reject remaining changes' : 'Reject All'}
             </button>
           </div>
         </div>
@@ -660,7 +656,10 @@ function deriveSurveyReplaySummary(
 
   return {
     isValid: true,
-    resolvedCount: applyResult.results.length,
+    resolvedCount: session.items.filter(item =>
+      alreadyApplied.has(item.spec.target) ||
+      applyResult.results.some(result => result.reviewItemName === item.metadata.name),
+    ).length,
     newlyApplicableCount,
   };
 }

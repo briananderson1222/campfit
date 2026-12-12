@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { ReviewSessionEvent } from '@kontourai/survey';
 
 import { getPool } from '@/lib/db';
@@ -64,21 +65,38 @@ export async function replaceSurveyReviewEvents(opts: {
     await client.query('BEGIN');
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [opts.reviewSessionId]);
 
-    const existing = await client.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count FROM "SurveyReviewEvent" WHERE "proposalId" = $1 AND "reviewSessionId" = $2`,
+    const proposal = await client.query(
+      `SELECT status, "appliedFields" FROM "CampChangeProposal" WHERE id = $1 FOR UPDATE`,
+      [opts.proposalId],
+    );
+    const existing = await client.query<{ event: ReviewSessionEvent }>(
+      `SELECT event FROM "SurveyReviewEvent" WHERE "proposalId" = $1 AND "reviewSessionId" = $2 ORDER BY sequence`,
       [opts.proposalId, opts.reviewSessionId],
     );
-    const existingCount = Number(existing.rows[0]?.count ?? '0');
-    if (opts.expectedEventCount !== undefined && existingCount !== opts.expectedEventCount) {
+    const existingCount = existing.rows.length;
+    if (proposal.rows[0]?.status !== 'PENDING' ||
+        (opts.expectedEventCount !== undefined && existingCount !== opts.expectedEventCount)) {
       throw new SurveyReviewEventConflictError(existingCount);
     }
 
-    await client.query(
-      `DELETE FROM "SurveyReviewEvent" WHERE "proposalId" = $1 AND "reviewSessionId" = $2`,
-      [opts.proposalId, opts.reviewSessionId],
-    );
-
-    for (const event of opts.events) {
+    // A browser save carries the entire journal. Preserve each original
+    // actor, and refuse a divergent history even when the lengths match.
+    const append = opts.expectedEventCount !== undefined;
+    if (append && existing.rows.some(({ event }, i) => !isDeepStrictEqual(event, opts.events[i]))) {
+      throw new SurveyReviewEventConflictError(existingCount);
+    }
+    if (!append) {
+      await client.query(
+        `DELETE FROM "SurveyReviewEvent" WHERE "proposalId" = $1 AND "reviewSessionId" = $2`,
+        [opts.proposalId, opts.reviewSessionId],
+      );
+    }
+    const applied = new Set<string>(proposal.rows[0].appliedFields ?? []);
+    const locked = new Set(reviewSession.snapshot.items.filter(item => applied.has(item.spec.target)).map(item => item.metadata.name));
+    for (const event of opts.events.slice(append ? existingCount : 0)) {
+      if (append && event.spec.reviewItemName && locked.has(event.spec.reviewItemName)) {
+        throw new SurveyReviewEventConflictError(existingCount);
+      }
       const spec = event.spec;
 
       await client.query(

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
 import { useState, useEffect, useTransition } from 'react';
@@ -25,7 +26,7 @@ import {
 import { FieldTimelineNote } from '@/components/admin/field-timeline';
 import type { FieldTimeline } from '@/lib/admin/field-metadata';
 
-interface FieldSource { excerpt: string | null; sourceUrl: string; approvedAt: string; }
+import type { FieldSource } from '@/lib/types';
 
 interface Camp {
   id: string; name: string; slug: string; communitySlug: string; archivedAt?: string | null;
@@ -464,7 +465,7 @@ function EditableField({
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {onAttest && !isAttested && (
-                <button onClick={handleAttest} disabled={attesting}
+                <button aria-label={`Attest ${label}`} onClick={handleAttest} disabled={attesting}
                   className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-pine-200 dark:border-pine-700 text-pine-600 dark:text-pine-400 hover:bg-pine-50 dark:hover:bg-pine-900/20 transition-colors disabled:opacity-50"
                   title="Attest this field as reviewed/confirmed">
                   {attesting ? <Loader2 className="w-3 h-3 animate-spin" /> : <ShieldCheck className="w-3 h-3" />}
@@ -672,7 +673,7 @@ export function CampEditor({
   }
 
   function attestProp(field: string) { return () => attest(field); }
-  function isAttested(field: string) { return !!fieldSources?.[field]?.approvedAt; }
+  function isAttested(field: string) { return !!fieldSources?.[field]?.approvedAt && !fieldSources[field].correctedBy; }
 
   return (
     <div className="space-y-5">
@@ -737,8 +738,6 @@ export function CampEditor({
             field="name"
             label="Name"
             value={camp.name}
-            onAttest={attestProp('name')}
-            isAttested={isAttested('name')}
             timeline={fieldTimeline.name}
           />
           <ProviderField campId={camp.id} organizationName={camp.organizationName} provider={provider} />
@@ -823,16 +822,16 @@ export function CampEditor({
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">
               Schedules ({camp.schedules.length} session{camp.schedules.length !== 1 ? 's' : ''})
             </h2>
-            <AttestInlineButton isAttested={isAttested('schedules')} onAttest={attestProp('schedules')} />
+            <a href="#verification" className="text-xs underline">Check session requirements</a>
           </div>
           <div className="space-y-1.5">
             {camp.schedules.map(s => (
-              <div key={s.id} className="flex items-center gap-3 text-sm">
+              <div key={s.id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{s.label || 'Session'}</span>
                 <span className="text-bark-400 dark:text-bark-300 text-xs">
-                  {new Date(s.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  {formatCampDate(s.startDate)}
                   {' → '}
-                  {new Date(s.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  {formatCampDate(s.endDate)}
                 </span>
                 {s.startTime && <span className="text-bark-300 text-xs">{s.startTime}–{s.endTime}</span>}
               </div>

@@ -66,16 +66,16 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
             )}
           </div>
         </div>
-        <Link
+        {!camp.archivedAt && <Link
           href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
           target="_blank"
           className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-cream-300 text-bark-400 hover:text-pine-600 hover:border-pine-300 transition-colors shrink-0"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Public page
-        </Link>
+        </Link>}
       </div>
 
-      <div className="mb-5">
+      <div id="verification" className="mb-5 scroll-mt-20">
         <MissingRequirementsPanel guidance={missingRequirements} />
       </div>
 

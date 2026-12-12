@@ -8,7 +8,6 @@ import { CATEGORY_LABELS, STATUS_CONFIG } from '@/lib/types';
 import type { CampCategory, RegistrationStatus, DataConfidence } from '@/lib/types';
 import { ProviderEditor } from './provider-editor';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
-import { ProviderProposalActions } from './provider-proposals-actions';
 import { FirstCrawlOffer } from './first-crawl-offer';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getProviderCommunitySlug } from '@/lib/admin/community-access';
@@ -260,7 +259,7 @@ export default async function ProviderDetailPage(
                     {Object.keys(proposal.proposedChanges ?? {}).join(', ') || 'No fields'} · {shortDate(proposal.createdAt)}
                   </div>
                 </div>
-                <ProviderProposalActions proposalId={proposal.id} />
+                <Link className="btn-secondary text-xs" href={`/admin/provider-review/${proposal.id}?providerId=${provider.id}`}>Review changes</Link>
               </div>
             ))}
           </div>

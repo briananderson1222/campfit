@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { Users } from "lucide-react";
 import { UsersTable } from "./users-table";
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
   const auth = await requireAdminAccess();
-  if ('error' in auth) return null;
+  if ('error' in auth) redirect('/admin');
   const [users, summaries] = await Promise.all([getUsers(), getCommunitySummaries(auth.access)]);
   const communities = [...new Set<string>([
     ...summaries.map(row => row.communitySlug),
