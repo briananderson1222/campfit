@@ -125,7 +125,7 @@ export async function GET() {
   const lines: string[] = [
     `# CampFit — Complete Camp Directory`,
     ``,
-    `> CampFit lists ${camps.length} camps across ${communities.length} communities. All prices are in USD.`,
+    `> CampFit lists ${camps.length} ${camps.length === 1 ? 'camp' : 'camps'} in ${communities.length} ${communities.length === 1 ? 'community' : 'communities'}. All prices are in USD.`,
     ``,
     `**Base URL:** ${BASE}`,
     `Confirm dates, prices and availability with each provider before registering.`,

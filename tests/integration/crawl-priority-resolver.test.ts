@@ -352,7 +352,15 @@ it('keeps placeholder names in the staff queue and out of the public directory u
   expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(false);
   await db.query(`UPDATE "Camp" SET name = 'Renamed, see that row.' WHERE slug = 'never-crawled-1'`);
   expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(false);
-  await db.query(`UPDATE "Camp" SET name = 'New Name' WHERE slug = 'never-crawled-1'`);
+  const { looksLikeArtifactName } = await import('@/lib/ingestion/content-guards');
+  for (const name of ['Camp – DEPOSIT', 'Camp – Full Payment', ' Camp: FULL payment ', 'Camp - Deposit']) {
+    expect(looksLikeArtifactName(name)).toBe(true);
+    await db.query(`UPDATE "Camp" SET name = $1 WHERE slug = 'never-crawled-1'`, [name]);
+    expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(false);
+    expect((await getQueueSummary(['denver'])).needsName).toBe(1);
+  }
+  expect(looksLikeArtifactName('Camp Deposit Creek')).toBe(false);
+  await db.query(`UPDATE "Camp" SET name = 'Camp Deposit Creek' WHERE slug = 'never-crawled-1'`);
   expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(true);
 });
 

@@ -22,14 +22,14 @@ export default async function AdminCampsPage(
   return (
     <div>
       <div className="mb-8">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-extrabold text-bark-700">Camp Data</h1>
             <p className="text-bark-400 text-sm mt-1">
-              {camps.length} camps · sorted by missing fields then oldest verified · click Crawl to refresh a camp
+              {archived === 'active' ? 'Review pending changes before starting another crawl.' : 'Open a camp to review or restore it.'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link href={archived === 'archived' ? '/admin/camps' : '/admin/camps?archived=1'} className="btn-secondary text-sm">
               {archived === 'archived' ? 'View Active' : 'View Archived'}
             </Link>

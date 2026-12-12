@@ -431,6 +431,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
             <Link href="/admin/review">{queue.pending} awaiting review</Link>
             <Link href="/admin/camps?focus=name">{queue.needsName} hidden until named</Link>
             <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
+            <Link href="/admin/camps?focus=shared">Check shared program pages</Link>
             <Link href="/admin/crawl-failures">Review recent failures</Link>
           </div>
           <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.failed} failed on the last attempt · {queue.upcoming} with current or upcoming dates on file</p>

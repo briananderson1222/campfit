@@ -206,7 +206,7 @@ export interface AdminCampRow {
   lastVerifiedAt: string | null;
   communitySlug: string;
   registrationStatus: string;
-  scheduleCount: number;
+  upcomingCount: number;
   missingFieldCount: number;
   pendingProposals: number;
   hasName: boolean;
@@ -264,7 +264,8 @@ export async function getAdminCampsWithQuality(
   const { rows } = await db().query<AdminCampRow>(`
     SELECT ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
       c."communitySlug", c."registrationStatus",
-      (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL) AS "scheduleCount",
+      (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+        AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE) AS "upcomingCount",
       (CASE WHEN c.description = '' OR c.description IS NULL THEN 1 ELSE 0 END +
        CASE WHEN NOT ${WEBSITE_SQL} THEN 1 ELSE 0 END +
        CASE WHEN c.neighborhood = '' OR c.neighborhood IS NULL THEN 1 ELSE 0 END +
