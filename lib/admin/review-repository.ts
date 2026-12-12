@@ -374,9 +374,15 @@ export async function getRankedReviewQueue(opts: {
   );
   const ranked: RankedProposal[] = rows.map((proposal, index) => {
     const history = historyByCamp.get(proposal.campId) ?? [];
+    // A partial batch can leave the proposal open. Rank and display only
+    // outstanding fields, keeping the stored proposal intact for Survey.
+    const applied = new Set(proposal.appliedFields ?? []);
+    const proposedChanges = Object.fromEntries(
+      Object.entries(proposal.proposedChanges).filter(([field]) => !applied.has(field)),
+    );
     const fieldCorroboration: Record<string, FieldCorroboration> = {};
     let batchEligibleFieldCount = 0;
-    for (const field of Object.keys(proposal.proposedChanges)) {
+    for (const field of Object.keys(proposedChanges)) {
       if (!CAMP_SCALAR_FIELDS.includes(field)) continue;
       const corroboration = deriveFieldCorroboration({
         targetProposalId: proposal.id,
@@ -392,10 +398,10 @@ export async function getRankedReviewQueue(opts: {
     const snapshotResolved = snapshotResolutions[index] ?? false;
     const shadowAutoAccept = evaluateShadowAutoAccept({
       overallConfidence: proposal.overallConfidence,
-      proposedChanges: proposal.proposedChanges,
+      proposedChanges,
       snapshotResolved,
     }).wouldAutoAccept;
-    return { ...proposal, fieldCorroboration, batchEligibleFieldCount, shadowAutoAccept };
+    return { ...proposal, proposedChanges, fieldCorroboration, batchEligibleFieldCount, shadowAutoAccept };
   });
 
   const batchReady = ranked
@@ -510,6 +516,41 @@ export async function getPendingProposalQueue(opts: {
   };
 }
 
+/** Reject only the version that was on the reviewer’s screen. Serialize
+ * with both Survey saves and partial applies using the same proposal lock. */
+export async function rejectCurrentProposal(opts: {
+  id: string; reviewer: string; notes?: string; feedbackTags?: string[];
+  reviewSessionId: string; expectedEventCount: number; appliedFields: string[];
+}): Promise<boolean> {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const locked = await client.query(
+      `SELECT id FROM "CampChangeProposal" WHERE id = $1 AND status = 'PENDING'
+       AND "appliedFields" @> $2::text[] AND "appliedFields" <@ $2::text[] FOR UPDATE`,
+      [opts.id, opts.appliedFields],
+    );
+    const journal = await client.query(
+      `SELECT count(e.id) AS count FROM "SurveyReviewSession" s
+       LEFT JOIN "SurveyReviewEvent" e ON e."reviewSessionId" = s.id
+       WHERE s.id = $1 AND s."proposalId" = $2 GROUP BY s.id`,
+      [opts.reviewSessionId, opts.id],
+    );
+    if (!locked.rowCount || Number(journal.rows[0]?.count) !== opts.expectedEventCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const updated = await updateProposalStatus(opts.id, 'REJECTED', opts.reviewer, opts.notes, opts.feedbackTags, client);
+    await client.query('COMMIT');
+    return updated;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function updateProposalStatus(
   id: string,
   status: ProposalStatus,
@@ -517,19 +558,20 @@ export async function updateProposalStatus(
   notes?: string,
   feedbackTags?: string[],
   client?: PoolClient,
-): Promise<void> {
+): Promise<boolean> {
   // Optional trailing `client` lets a caller (e.g. lib/admin/review-apply.ts's
   // Review Apply transaction) run this status transition on the same
   // transaction client as the field writes, so the Proposal's status flip is
   // atomic with the writes it authorizes — mirrors the optional-client
   // pattern in survey-review-sessions.ts's findSurveyReviewSession.
   const queryable = client ?? getPool();
-  await queryable.query(
+  const result = await queryable.query(
     `UPDATE "CampChangeProposal"
      SET status = $1, "reviewedAt" = now(), "reviewedBy" = $2, "reviewerNotes" = $3, "feedbackTags" = $4
-     WHERE id = $5`,
+     WHERE id = $5 AND status = 'PENDING'`,
     [status, reviewedBy, notes ?? null, feedbackTags ?? null, id]
   );
+  return result.rowCount === 1;
 }
 
 /** Apply some fields and keep proposal PENDING at lower priority. */

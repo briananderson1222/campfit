@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getUserTier, FREE_SAVE_LIMIT } from "@/lib/tier";
-import { countSavedCamps, deleteSavedCamp, getSavedCampIds, saveCamp, upsertSaveUser } from "@/lib/save-repository";
+import { setRegistrationEmail, countSavedCamps, deleteSavedCamp, getSavedCampIds, saveCamp, upsertSaveUser } from "@/lib/save-repository";
 
 // GET /api/saves — list the current user's saved camp IDs
 export async function GET() {
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   }
 
   // Upsert the save
-  await saveCamp(user.id, campId);
+  if (!await saveCamp(user.id, campId)) return NextResponse.json({ error: "Camp unavailable" }, { status: 404 });
 
   return NextResponse.json({ success: true });
 }
@@ -75,5 +75,19 @@ export async function DELETE(request: Request) {
 
   await deleteSavedCamp(user.id, campId);
 
+  return NextResponse.json({ success: true });
+}
+
+export async function PATCH(request: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  const data = await request.json().catch(() => null);
+  if (typeof data?.campId !== "string" || typeof data.notifyEmail !== "boolean") {
+    return NextResponse.json({ error: "Choose a saved camp and email preference." }, { status: 400 });
+  }
+  if (!await setRegistrationEmail(user.id, data.campId, data.notifyEmail)) {
+    return NextResponse.json({ error: "Saved camp unavailable" }, { status: 404 });
+  }
   return NextResponse.json({ success: true });
 }

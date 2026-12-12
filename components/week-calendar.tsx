@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Camp, SUMMER_WEEKS, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
+import { Camp, SUMMER_WEEKS, scheduledInWeek, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
@@ -27,8 +27,6 @@ const CATEGORY_BAR_COLORS: Record<CampCategory, string> = {
 
 export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
   const { slug: communitySlug } = useCommunity();
-  const isAvailable = (camp: Camp, weekStart: string) =>
-    camp.schedules.some((s) => s.startDate === weekStart);
 
   return (
     <div className="overflow-x-auto -mx-4 sm:mx-0">
@@ -75,7 +73,7 @@ export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
 
                 {/* Week cells */}
                 {SUMMER_WEEKS.map((week) => {
-                  const available = isAvailable(camp, week.start);
+                  const available = scheduledInWeek(camp, week);
 
                   return (
                     <div

@@ -42,13 +42,13 @@ export async function GET(
       return NextResponse.json({ error: 'Related camps are only available for camps and providers' }, { status: 400 });
     }
     return NextResponse.json({
-      relatedCamps: await getEntityRelatedCamps(entityType, params.entityId),
+      relatedCamps: await getEntityRelatedCamps(entityType, params.entityId, auth.access.isAdmin ? undefined : auth.access.communities),
     });
   }
 
   const context = await getEntityContext(entityType, params.entityId);
   if (!context) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  return NextResponse.json(context);
+  return NextResponse.json({ ...context, canManagePeople: auth.access.isAdmin });
 }
 
 export async function POST(

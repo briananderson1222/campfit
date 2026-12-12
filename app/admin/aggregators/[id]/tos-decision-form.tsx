@@ -34,20 +34,23 @@ type Decision = 'APPROVED' | 'DECLINED';
 export function TosDecisionForm({
   aggregatorId,
   mode = 'initial',
+  onSaved,
 }: {
   aggregatorId: string;
   /** `'initial'` renders the prominent amber gate card (no decision yet);
    * `'redecide'` renders a smaller inline form for changing an existing
    * decision (still fully audited, never a silent unset — see header doc). */
   mode?: 'initial' | 'redecide';
+  onSaved?: () => void;
 }) {
   const router = useRouter();
-  const [decision, setDecision] = useState<Decision>('APPROVED');
+  const [decision, setDecision] = useState<Decision | null>(null);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
+    if (!decision || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -57,9 +60,10 @@ export function TosDecisionForm({
         body: JSON.stringify({ decision, notes: notes.trim() || null }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) {
+      if (!res.ok || !data || data.error) {
         throw new Error(data?.error ?? 'Failed to record ToS decision');
       }
+      onSaved?.();
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to record ToS decision');
@@ -69,10 +73,11 @@ export function TosDecisionForm({
 
   const body = (
     <>
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-4">
         <label className="flex items-center gap-2 text-sm text-bark-600">
           <input
             type="radio"
+            disabled={saving}
             name="tosDecision"
             checked={decision === 'APPROVED'}
             onChange={() => setDecision('APPROVED')}
@@ -83,6 +88,7 @@ export function TosDecisionForm({
         <label className="flex items-center gap-2 text-sm text-bark-600">
           <input
             type="radio"
+            disabled={saving}
             name="tosDecision"
             checked={decision === 'DECLINED'}
             onChange={() => setDecision('DECLINED')}
@@ -100,12 +106,12 @@ export function TosDecisionForm({
         className="mt-3 w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm resize-none"
       />
 
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
 
       <div className="mt-4 flex items-center gap-2">
         <button
           onClick={submit}
-          disabled={saving}
+          disabled={saving || !decision}
           className={
             decision === 'APPROVED'
               ? 'inline-flex items-center gap-2 rounded-xl bg-pine-600 px-4 py-2 text-sm font-semibold text-cream-50 transition-colors hover:bg-pine-700 disabled:opacity-50'
@@ -130,8 +136,7 @@ export function TosDecisionForm({
         <div>
           <p className="font-display font-bold text-bark-700">ToS review required before discovery can run</p>
           <p className="text-sm text-bark-400 mt-0.5">
-            Read this aggregator&apos;s Terms of Service, then record the decision below. Discovery stays blocked
-            until an APPROVED decision is recorded — both here and at the server.
+            Check whether the site permits automated fetching. Discovery stays off until you approve.
           </p>
         </div>
       </div>

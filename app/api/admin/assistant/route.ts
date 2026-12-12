@@ -140,6 +140,11 @@ export async function POST(request: Request) {
         const context = await getEntityContext(entityType, entityId);
         if (!context) return NextResponse.json({ error: 'Entity not found' }, { status: 404 });
         const response = buildChatResponse({ entityType, message, context });
+        if (response.related && entityType !== 'PERSON') {
+          const camps = await getEntityRelatedCamps(entityType, entityId, auth.access.isAdmin ? undefined : auth.access.communities);
+          return NextResponse.json({ ok: true, relatedCamps: camps.map(({ id, name }) => ({ id, name })),
+            reply: camps.length ? 'Related camps' : 'No related camps found.' });
+        }
 
         if (response.confirmation) {
           output = { reply: response.reply, confirmation: response.confirmation };
@@ -182,7 +187,7 @@ export async function POST(request: Request) {
         break;
       case 'get_connected_camps': {
         if (!entityId) return NextResponse.json({ error: 'entityId required' }, { status: 400 });
-        output = await getEntityRelatedCamps(entityType, entityId);
+        output = await getEntityRelatedCamps(entityType, entityId, auth.access.isAdmin ? undefined : auth.access.communities);
         reply = Array.isArray(output) && output.length > 0
           ? `Found ${output.length} related camp${output.length === 1 ? '' : 's'}.`
           : 'No related camps found.';
@@ -423,14 +428,26 @@ function buildChatResponse({
   message: string;
   context: NonNullable<Awaited<ReturnType<typeof getEntityContext>>>;
 }) {
-  const lower = message.toLowerCase();
+  const lower = message.trim().toLowerCase();
   const relatedPrompt = lower.includes('related') || lower.includes('connected');
   const stalePrompt = lower.includes('stale');
   const flagsPrompt = lower.includes('flag');
   const trustPrompt = lower.includes('trust') || lower.includes('attestation') || lower.includes('accreditation');
   const summaryPrompt = lower.includes('summary') || lower.includes('status') || lower.includes('what is going on');
 
-  if (lower.includes('archive')) {
+  if (flagsPrompt && (lower.startsWith('add flag') || lower.startsWith('flag this') || lower.includes('flag because'))) {
+    const comment = extractReason(message) || message;
+    return {
+      reply: 'I can add that review flag. Confirm to create it.',
+      confirmation: {
+        action: 'flag_entity',
+        payload: { comment },
+        label: 'Confirm review flag',
+      },
+    };
+  }
+
+  if (/^archive\b/.test(lower)) {
     return {
       reply: `I can archive this ${entityType.toLowerCase()}. Confirm to apply the archive state change.`,
       confirmation: {
@@ -441,7 +458,7 @@ function buildChatResponse({
     };
   }
 
-  if (lower.includes('restore') || lower.includes('unarchive')) {
+  if (/^(restore|unarchive)\b/.test(lower)) {
     return {
       reply: `I can restore this ${entityType.toLowerCase()}. Confirm to remove the archive state.`,
       confirmation: {
@@ -476,7 +493,7 @@ function buildChatResponse({
 
   if (entityType === 'CAMP' && lower.includes('verify')) {
     return {
-      reply: 'I can mark this camp as verified. Confirm to apply that verification update.',
+      reply: 'Confirm that you checked the camp’s required fields. Session requirements still apply.',
       confirmation: {
         action: 'mark_camp_verified',
         payload: { note: message },
@@ -485,21 +502,9 @@ function buildChatResponse({
     };
   }
 
-  if (flagsPrompt && (lower.startsWith('add flag') || lower.startsWith('flag this') || lower.includes('flag because'))) {
-    const comment = extractReason(message) || message;
-    return {
-      reply: 'I can add that review flag. Confirm to create it.',
-      confirmation: {
-        action: 'flag_entity',
-        payload: { comment },
-        label: 'Confirm review flag',
-      },
-    };
-  }
-
   if (relatedPrompt) {
     return {
-      reply: summarizeRelatedRecords(entityType, context),
+      related: true, reply: 'Related camps are available for camps and providers.'
     };
   }
 
@@ -523,18 +528,6 @@ function buildChatResponse({
 function extractReason(message: string) {
   const match = message.match(/\bbecause\b([\s\S]*)$/i);
   return match?.[1]?.trim() || null;
-}
-
-function summarizeRelatedRecords(entityType: AdminEntityType, context: NonNullable<Awaited<ReturnType<typeof getEntityContext>>>) {
-  const people = context.people.slice(0, 5).map((person) => person.fullName).filter(Boolean);
-  if (entityType === 'PROVIDER') {
-    return people.length > 0
-      ? `This provider currently has ${context.people.length} linked people. Key linked contacts: ${people.join(', ')}. Use “Show related camps” in Admin Status to load the full camp list inline.`
-      : 'Use “Show related camps” in Admin Status to load the provider’s camp list inline.';
-  }
-  return people.length > 0
-    ? `This camp is linked to ${context.people.length} people. Linked contacts include ${people.join(', ')}. Use “Show related camps” in Admin Status to load sibling camps from the same provider.`
-    : 'Use “Show related camps” in Admin Status to load sibling camps from the same provider.';
 }
 
 function summarizeStaleTrust(

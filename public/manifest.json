@@ -1,7 +1,7 @@
 {
-  "name": "CampFit — Denver Kids Camps",
+  "name": "CampFit — Kids Camps",
   "short_name": "CampFit",
-  "description": "Discover the perfect camps for your kids in Denver",
+  "description": "Find local camps and compare schedules",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FEFCF3",

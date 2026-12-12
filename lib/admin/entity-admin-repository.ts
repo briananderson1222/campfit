@@ -197,7 +197,7 @@ export async function getEntityContext(entityType: AdminEntityType, entityId: st
   };
 }
 
-export async function getEntityRelatedCamps(entityType: AdminEntityType | null, entityId: string) {
+export async function getEntityRelatedCamps(entityType: AdminEntityType | null, entityId: string, communities?: readonly string[]) {
   const pool = getPool();
   const providerId = entityType === 'PROVIDER'
     ? entityId
@@ -208,9 +208,10 @@ export async function getEntityRelatedCamps(entityType: AdminEntityType | null, 
   const { rows } = await pool.query(
     `SELECT id, name, slug, city, state, "lastVerifiedAt"
      FROM "Camp"
-     WHERE "providerId" = $1
+     WHERE "providerId" = $1 AND ($2::text[] IS NULL OR "communitySlug" = ANY($2::text[]))
+       AND ($3::text IS NULL OR id <> $3)
      ORDER BY name ASC`,
-    [providerId],
+    [providerId, communities ?? null, entityType === 'CAMP' ? entityId : null],
   );
   return rows;
 }
@@ -698,7 +699,7 @@ export async function logAiAction(opts: {
   const { rows } = await pool.query(
     `INSERT INTO "AiActionLog"
        (capability, action, "entityType", "entityId", status, "requestedBy", "requiresConfirmation", input, output, error, "completedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $5 IN ('COMPLETED', 'FAILED', 'REJECTED') THEN now() ELSE NULL END)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $5::"AiActionStatus" IN ('COMPLETED', 'FAILED', 'REJECTED') THEN now() ELSE NULL END)
      RETURNING *`,
     [
       opts.capability,

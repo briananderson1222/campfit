@@ -15,7 +15,10 @@ export async function PATCH(request: Request, props: { params: Promise<{ flagId:
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const body = await request.json().catch(() => ({})) as { action?: 'resolve' | 'dismiss' | 'reopen' };
-  const action = body.action ?? 'resolve';
+  const action = body?.action;
+  if (!['resolve', 'dismiss', 'reopen'].includes(action ?? '')) {
+    return NextResponse.json({ error: 'Choose a flag action.' }, { status: 400 });
+  }
 
   const status = action === 'dismiss'
     ? 'DISMISSED'

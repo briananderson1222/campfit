@@ -1,0 +1,649 @@
+import { expect, test, type Page } from '@playwright/test';
+import { assertTestDatabase, getTestPool, closeTestPool } from '../integration/test-db';
+
+test.beforeAll(assertTestDatabase);
+test.afterAll(closeTestPool);
+
+async function login(page: Page, role = 'admin', path = '/admin') {
+  await page.goto(path.startsWith('/admin') ? path : '/auth/login?next=' + encodeURIComponent(path));
+  await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
+  await page.getByPlaceholder('••••••••').fill('fixture-only');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page).toHaveURL('http://127.0.0.1:3198' + path);
+}
+
+test('admin screens load at desktop and phone widths', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await login(page);
+  for (const path of [
+    '',
+    '/review',
+    '/review?tab=reports',
+    '/review?tab=unverified',
+    '/review/clay-review',
+    '/provider-review',
+    '/provider-review/arts-review',
+    '/crawls',
+    '/crawl-failures',
+    '/providers',
+    '/providers/arts',
+    '/providers/new',
+    '/aggregators',
+    '/aggregators/guide',
+    '/camps',
+    '/camps/clay',
+    '/camps/new',
+    '/people',
+    '/people/staff',
+    '/trust',
+    '/users',
+  ]) {
+    await test.step('/admin' + path, async () => {
+      const res = await page.goto('/admin' + path);
+      expect.soft(res?.status(), path).toBe(200);
+      await page
+        .locator('main h1')
+        .first()
+        .waitFor({ timeout: 5500 })
+        .catch(() => {});
+      await expect.soft(page.locator('main h1').first(), path).toBeVisible({ timeout: 1200 });
+      await expect.soft(page.getByText('Could not load this page'), path).toHaveCount(0);
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        const overflow = await page
+          .locator('main')
+          .last()
+          .evaluate((main) => main.scrollWidth - main.clientWidth);
+        expect.soft(overflow, path + ' at ' + width).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('Survey saves a correction, retries a failed save, and preserves the decision after closing', async ({
+  page,
+}) => {
+  const path = '/admin/review/clay-review';
+  await login(page, 'admin', path);
+  const field = (name: string) => page.locator(`[data-testid="review-field"][data-field="${name}"]`);
+  const status = field('registrationStatus');
+  const apply = page.getByRole('button', { name: 'Apply & Keep Reviewing' });
+  const panel = page.getByTestId('real-proposal-survey-workbench');
+  await expect(status).toBeVisible();
+  expect((await page.getByTestId('review-field').first().boundingBox())!.y).toBeLessThan(800);
+  await expect(panel.getByTestId('apply-button')).toHaveCount(0);
+  await page.route(
+    '**/survey-events',
+    (route) => route.fulfill({ status: 503, json: { error: 'Offline' } }),
+    { times: 1 },
+  );
+  await status.getByTestId('edit-proposed-value').selectOption('CLOSED');
+  await status.getByTestId('use-proposed').click();
+  await expect(page.getByText(/Your latest decisions could not be saved/)).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(apply).toBeEnabled();
+  await page.reload();
+  await expect(status.getByTestId('decided-chip')).toBeVisible();
+  await panel.getByText('Decision history', { exact: true }).click();
+  await expect(panel.getByTestId('survey-review-trail-result')).toContainText(/Closed/i);
+  await expect(panel.getByTestId('survey-review-trail-result')).toContainText(/separate verification/);
+  await field('description').getByTestId('use-proposed').click();
+  await expect(panel).toContainText('2 of 3 decisions saved');
+  const db = getTestPool();
+  const session = (await db.query(`SELECT id FROM "SurveyReviewSession" WHERE "proposalId"='clay-review'`))
+    .rows[0];
+  const stale = await page.request.post('/api/admin/review/clay-review/approve', {
+    data: { reviewSessionId: session.id, expectedEventCount: 1, keepPending: true },
+  });
+  expect(stale.status()).toBe(409);
+  await apply.click();
+  await expect(status.getByTestId('undo-decision')).toBeDisabled();
+  expect(
+    (
+      await db.query(
+        `SELECT "evidenceType", "sourceRef" FROM "SurfaceEvidence" WHERE metadata->>'reviewKind'='reviewer-correction'`,
+      )
+    ).rows,
+  ).toEqual([{ evidenceType: 'human_attestation', sourceRef: 'campfit-reviewer:admin@campfit.test' }]);
+  const {
+    rows: [camp],
+  } = await db.query(`SELECT "registrationStatus", description, "fieldSources" FROM "Camp" WHERE id='clay'`);
+  expect(camp.registrationStatus).toBe('CLOSED');
+  expect(camp.description).toContain('glaze');
+  expect(camp.fieldSources.registrationStatus).toMatchObject({
+    excerpt: null,
+    sourceUrl: null,
+    correctedBy: 'admin@campfit.test',
+  });
+  await page.reload();
+  await expect(status).toContainText(/Closed/i);
+  await field('registrationCloseDate').getByTestId('keep-current').click();
+  await expect(panel).toContainText('3 of 3 decisions saved');
+  await page.getByRole('button', { name: 'Apply & Resolve' }).click();
+  await expect(page).toHaveURL(/\/admin\/review$/);
+  await page.goto(path.startsWith('/admin') ? path : '/auth/login?next=' + encodeURIComponent(path));
+  await expect(page.getByText(/This proposal is closed/)).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Applied changes' })).toBeVisible();
+  await expect(page.locator('dd').filter({ hasText: /closed/i })).toHaveCount(1);
+  expect(
+    (await db.query(`SELECT actor FROM "SurveyReviewEvent" WHERE "reviewSessionId"=$1`, [session.id]))
+      .rowCount,
+  ).toBeGreaterThanOrEqual(3);
+});
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+test('provider review applies only selected edits and logs them once', async ({ page }) => {
+  await login(page, 'admin', '/admin/providers/arts');
+  const url = '/api/admin/provider-proposals/arts-review/approve';
+  for (const approvedFields of [[], ['notes']]) {
+    expect((await page.request.post(url, { data: { approvedFields } })).status()).toBe(400);
+  }
+  await page.getByRole('link', { name: 'Review changes', exact: true }).click();
+  await page.getByLabel('Apply City').uncheck();
+  await button(page, 'Edit Address').click();
+  await page.getByLabel('Proposed Address').fill('123 Oak Avenue');
+  await expect(button(page, 'Apply & Resolve')).toBeDisabled();
+  await button(page, 'Save edit').click();
+  await button(page, 'Apply & Resolve').click();
+  await expect(page).toHaveURL(/\/admin\/provider-review\?providerId=arts/);
+  const db = getTestPool();
+  expect((await db.query(`SELECT address, city FROM "Provider" WHERE id='arts'`)).rows).toEqual([
+    { address: '123 Oak Avenue', city: null },
+  ]);
+  expect(
+    (await db.query(`SELECT "fieldName" FROM "ProviderChangeLog" WHERE "providerId"='arts'`)).rows,
+  ).toEqual([{ fieldName: 'address' }]);
+  expect((await page.request.post(url, { data: { approvedFields: ['city'] } })).status()).toBe(409);
+  await page.goto('/admin/provider-review/arts-review');
+  await expect(page.getByText(/This proposal is closed/)).toBeVisible();
+});
+
+test('moderator handles reports, retries flags, and sees only assigned communities', async ({ page }) => {
+  await login(page, 'moderator', '/admin/review?tab=reports');
+  await button(page, 'Mark reviewed').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/Internal note/).fill('Checked the date.');
+  await dialog.getByRole('button', { name: 'Mark reviewed' }).click();
+  await expect(dialog).toBeHidden();
+  expect(
+    (await getTestPool().query(`SELECT status,"adminNotes" FROM "CampReport" WHERE id='dates'`)).rows[0],
+  ).toMatchObject({ status: 'REVIEWED', adminNotes: 'Checked the date.' });
+  await page.goto('/admin/camps');
+  await expect(page.getByRole('link', { name: 'Printmaking', exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Forest School')).toHaveCount(0);
+  await page.goto('/admin/users');
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/admin/camps/print');
+  await button(page, 'Show related camps').click();
+  await expect(page.getByRole('link', { name: /Watercolor Workshop/ }).first()).toBeVisible();
+  const flag = page.getByLabel('Review flag', { exact: true });
+  await flag.fill('Check weekend hours');
+  await page.route(
+    '**/entities/camp/print',
+    (route) => route.fulfill({ status: 503, json: { error: 'Try later' } }),
+    { times: 1 },
+  );
+  await button(page, 'Add flag').click();
+  await expect(page.getByText('Try later')).toBeVisible();
+  await expect(flag).toHaveValue('Check weekend hours');
+  await button(page, 'Add flag').click();
+  await expect(flag).toHaveValue('');
+  const card = page.getByText('Check weekend hours', { exact: true }).locator('../..');
+  await card.getByRole('button', { name: 'Resolve' }).click();
+  await card.getByRole('button', { name: 'Reopen' }).click();
+  await card.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(card).toContainText('DISMISSED');
+  await page.reload();
+  await expect(card).toContainText('DISMISSED');
+});
+
+test('administrator can grant and revoke community moderation', async ({ page }) => {
+  await login(page, 'admin', '/admin/users');
+  await page.getByPlaceholder('Email, name, or community').fill('parent@');
+  const db = getTestPool();
+  for (const grant of [true, false]) {
+    await button(page, 'Edit communities').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('denver', { exact: true }).setChecked(grant);
+    await button(page, 'Save communities').click();
+    await expect(dialog).toBeHidden();
+    expect(
+      (
+        await db.query(
+          `SELECT * FROM "CommunityModeratorAssignment" WHERE "userId"='parent' AND "communitySlug"='denver'`,
+        )
+      ).rowCount,
+    ).toBe(Number(grant));
+  }
+});
+
+test('scheduled crawl settings persist and the run log opens', async ({ page }) => {
+  await login(page, 'admin', '/admin/crawls');
+  const priority = page.getByRole('combobox', { name: 'Priority' });
+  const batch = page.getByRole('combobox', { name: 'Batch size' });
+  const toggle = page.locator('button[title$="scheduled crawl"]');
+  const wasOn = (await toggle.getAttribute('aria-pressed')) === 'true';
+  const next = (await priority.inputValue()) === 'stale' ? 'never_crawled' : 'stale';
+  const size = (await batch.inputValue()) === '5' ? '10' : '5';
+  await priority.selectOption(next);
+  await batch.selectOption(size);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(!wasOn));
+  await page.reload();
+  await expect(priority).toHaveValue(next);
+  await expect(batch).toHaveValue(size);
+  await expect(toggle).toHaveAttribute('aria-pressed', String(!wasOn));
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(wasOn));
+  await page.goto('/admin/crawls?runId=failed');
+  await expect(page.locator('main').last()).toContainText(/failed/i);
+});
+
+test('source decisions gate discovery, can be changed, and allow candidate onboarding', async ({ page }) => {
+  await login(page, 'admin', '/admin/aggregators/guide');
+  const record = button(page, 'Record decision');
+  const run = button(page, 'Run discovery');
+  await expect(run).toBeDisabled();
+  await expect(record).toBeDisabled();
+  await page.getByRole('radio', { name: /Decline/ }).check();
+  await record.click();
+  await expect(page.getByText('ToS Declined', { exact: true })).toBeVisible();
+  await expect(run).toBeDisabled();
+  await button(page, 'Change decision').click();
+  await page.getByRole('radio', { name: /Approve/ }).check();
+  await record.click();
+  await expect(page.getByText('ToS Approved', { exact: true })).toBeVisible();
+  await expect(run).toBeEnabled();
+  await expect(record).toBeHidden();
+  await page.getByLabel('Select Music Club').check();
+  await button(page, 'Onboard selected (1)').click();
+  await expect(page.getByRole('link', { name: /View & run first crawl/ })).toBeVisible();
+  expect(
+    (await getTestPool().query(`SELECT "communitySlug" FROM "Provider" WHERE domain='music.example'`)).rows,
+  ).toEqual([{ communitySlug: 'denver' }]);
+});
+
+test('create provider and camp, link staff and accreditation, archive and restore', async ({ page }) => {
+  await login(page, 'admin', '/admin/providers/new');
+  await page.getByPlaceholder('Provider name').fill('Bluebird School');
+  await page.getByLabel('Community', { exact: true }).fill('denver');
+  await page.getByPlaceholder('https://...', { exact: true }).fill('invalid');
+  await expect(button(page, 'Create provider')).toBeDisabled();
+  await page.getByPlaceholder('https://...', { exact: true }).fill('https://bluebird.example');
+  await button(page, 'Create provider').click();
+  await expect(page).toHaveURL(/\/providers\/[^/]+\?created=1/);
+  await page.getByRole('link', { name: /Add camp/i }).click();
+  await page.getByPlaceholder('Camp name').fill('Bluebird Choir');
+  await page.getByLabel(/Camp Type/).selectOption('SUMMER_DAY');
+  await page.getByLabel(/Category/).selectOption('ARTS');
+  await button(page, 'Create camp').click();
+  await expect(page.getByRole('heading', { name: 'Bluebird Choir' })).toBeVisible();
+  await page.getByPlaceholder('Full name', { exact: true }).fill('Robin Smith');
+  await page.getByPlaceholder('Title', { exact: true }).fill('Director');
+  await button(page, 'Add person').click();
+  await expect(page.getByRole('link', { name: 'Robin Smith' })).toBeVisible();
+  await page.getByPlaceholder('Accreditation body').fill('Example Association');
+  await button(page, 'Add accreditation').click();
+  await expect(page.getByText('Example Association', { exact: true })).toBeVisible();
+  page.once('dialog', (d) => d.dismiss());
+  await button(page, 'Archive').click();
+  await expect(button(page, 'Archive')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Archive').click();
+  const slug = (await getTestPool().query(`SELECT slug FROM "Camp" WHERE name='Bluebird Choir'`)).rows[0]
+    .slug;
+  expect((await page.request.get('/api/camps/' + slug + '/calendar')).status()).toBe(404);
+  const hidden = await page.request.get('/c/denver');
+  expect(await hidden.text()).not.toContain('Bluebird Choir');
+  await button(page, 'Restore').click();
+  await expect(button(page, 'Archive')).toBeVisible();
+  await page.reload();
+  await expect(button(page, 'Archive')).toBeVisible();
+  await page.getByRole('link', { name: 'Robin Smith' }).click();
+  await page.getByLabel('Bio', { exact: true }).fill('Music director');
+  await button(page, 'Save Person').click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Bio', { exact: true })).toHaveValue('Music director');
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Remove').click();
+  await expect(button(page, 'Remove')).toBeHidden();
+});
+
+test('a parent saves a closed camp, exports the active dates, changes email alerts, and removes it', async ({
+  page,
+}) => {
+  await login(page, 'parent', '/c/denver/camps/print');
+  await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
+  expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
+  await button(page, 'Save').click();
+  await expect(button(page, 'Saved')).toBeVisible();
+  await page.reload();
+  await expect(button(page, 'Saved')).toBeVisible();
+  for (const url of ['/api/calendar/export', '/api/camps/print/calendar']) {
+    const calendar = await page.request.get(url);
+    expect(calendar.status()).toBe(200);
+    const text = await calendar.text();
+    expect(text).toContain('DTSTART;VALUE=DATE:20270608');
+    expect(text).toContain('DTEND;VALUE=DATE:20270619');
+    expect(text).not.toContain('20270621');
+    expect(text).toContain('/c/denver/camps/print');
+  }
+  await page.goto('/dashboard');
+  const email = page.getByLabel('Registration email alerts');
+  const previous = await email.isChecked();
+  const patched = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/saves'),
+  );
+  await email.click();
+  expect((await patched).status()).toBe(200);
+  await page.reload();
+  await expect(email).toBeChecked({ checked: !previous });
+  await page.getByTitle('Remove from saved').click();
+  await expect(page.getByText('No saved camps yet')).toBeVisible();
+  await page.goto('/admin');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/c/denver/camps/print');
+  await expect(button(page, 'Save')).toBeVisible();
+});
+
+test('phone navigation respects moderator scope and reject needs confirmation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await login(page, 'moderator');
+  await button(page, 'Open admin menu').click();
+  await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0);
+  await page.getByRole('link', { name: /Review Queue/ }).click();
+  await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+  await expect(page.getByText('Forest School')).toHaveCount(0);
+  await page.locator('a[href^="/admin/review/paint-review"]:visible').first().click();
+  await expect(page.getByTestId('review-field')).toBeVisible();
+  page.once('dialog', (d) => d.dismiss());
+  await button(page, 'Reject All').click();
+  await expect(button(page, 'Reject All')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Reject All').click();
+  await expect(page).toHaveURL(/\/admin\/review\?page=1$/);
+  expect(
+    (await getTestPool().query(`SELECT status FROM "CampChangeProposal" WHERE id='paint-review'`)).rows[0]
+      .status,
+  ).toBe('REJECTED');
+});
+
+test('stale reviewer reloads without overwriting another decision or its author', async ({
+  page,
+  browser,
+}) => {
+  const second = await browser.newPage({ baseURL: 'http://127.0.0.1:3198' });
+  try {
+    const path = '/admin/review/shared-review';
+    await login(page, 'admin', path);
+    await login(second, 'moderator', path);
+    await page.locator('[data-field="city"]').getByTestId('keep-current').click();
+    await expect(page.getByText('1 of 2 decisions saved')).toBeVisible();
+    const description = second.locator('[data-field="description"]');
+    second.once('dialog', (d) => d.accept());
+    await button(second, 'Reject All').click();
+    await expect(second.getByText(/The review changed/)).toBeVisible();
+    await description.getByTestId('use-proposed').click();
+    await expect(second.getByText(/Saved decisions changed/)).toBeVisible();
+    await expect(button(second, 'Apply & Resolve')).toBeDisabled();
+    await button(second, 'Reload saved decisions').click();
+    await expect(second.getByText('1 of 2 decisions saved')).toBeVisible();
+    await description.getByTestId('use-proposed').click();
+    await expect(second.getByText('2 of 2 decisions saved')).toBeVisible();
+    const { rows } = await getTestPool().query(
+      `SELECT actor FROM "SurveyReviewEvent" WHERE "proposalId"='shared-review' ORDER BY sequence`,
+    );
+    expect(rows.map((row) => row.actor)).toEqual(['admin@campfit.test', 'moderator@campfit.test']);
+  } finally {
+    await second.close();
+  }
+});
+
+test('camp editor, attestation and record tools respect current values and confirmation', async ({
+  page,
+}) => {
+  await login(page, 'admin', '/admin/camps/print');
+  await expect(page.getByText('Retired session')).toHaveCount(0);
+  await expect(page.getByText('Summer workshop', { exact: true })).toBeVisible();
+  await button(page, 'Edit City').click();
+  await button(page, 'Save City').locator('..').locator('input').fill('Lakewood');
+  await button(page, 'Save City').click();
+  await expect(button(page, 'Edit City')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Lakewood', { exact: true }).first()).toBeVisible();
+  page.once('dialog', (d) => d.accept('Confirmed with the director.'));
+  await button(page, 'Attest City').click();
+  await expect(button(page, 'Attest City')).toBeHidden();
+  await button(page, 'Record tools').click();
+  await page.getByLabel('Record request').fill('Show related camps');
+  await button(page, 'Send').click();
+  await expect(page.getByRole('link', { name: 'Watercolor Workshop', exact: true })).toBeVisible();
+  await page.getByLabel('Record request').fill('Unarchive this camp');
+  await button(page, 'Send').click();
+  await expect(button(page, 'Confirm restore camp')).toBeVisible();
+  await button(page, 'Cancel request').click();
+  await page.getByLabel('Record request').fill('Add flag because archive dates need review');
+  await button(page, 'Send').click();
+  await button(page, 'Confirm review flag').click();
+  await expect(page.getByText('archive dates need review', { exact: true })).toBeVisible();
+});
+
+test('Trust Ops records legacy attestation changes and confirms reactivation', async ({ page }) => {
+  await login(page, 'admin', '/admin/trust');
+  await expect(page.getByRole('heading', { name: 'Legacy attestations' })).toBeVisible();
+  await page.route('**/attestations/legacy', (route) => route.fulfill({ status: 503, json: {} }), {
+    times: 1,
+  });
+  await button(page, 'Mark stale').click();
+  await expect(page.getByText('Could not save changes. Try again.')).toBeVisible();
+  await button(page, 'Mark stale').click();
+  await expect(page.getByText('STALE · admin')).toBeVisible();
+  await button(page, 'Mark rechecked').click();
+  await expect(page.getByText('ACTIVE · admin')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Invalidate').click();
+  await expect(page.getByText('Invalidated from trust ops')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('INVALIDATED · admin')).toBeVisible();
+  await expect(button(page, 'Mark stale')).toHaveCount(0);
+  page.once('dialog', (d) => d.dismiss());
+  await button(page, 'Reactivate').click();
+  await expect(page.getByText('INVALIDATED · admin')).toBeVisible();
+  page.once('dialog', (d) => d.accept());
+  await button(page, 'Reactivate').click();
+  await expect(page.getByText('ACTIVE · admin')).toBeVisible();
+  await expect(page.getByText('Invalidated from trust ops')).toHaveCount(0);
+});
+
+test('families can search, compare and remove camps without crossing communities', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Boulder/ }).click();
+  await expect(page.getByRole('heading', { name: 'Find camps in Boulder' })).toBeVisible();
+  await expect(page.locator('footer').getByText('Weekly Calendar')).toHaveAttribute(
+    'href',
+    '/c/boulder/calendar',
+  );
+  await button(page, 'Compare').click();
+  await button(page, 'Compare selected camps').click();
+  await expect(page).toHaveURL(/\/c\/boulder\/compare\?camps=trees$/);
+  await expect(page.getByRole('table')).toContainText('Forest School');
+  await page.goto('/c/denver');
+  await expect(button(page, 'Compare selected camps')).toHaveCount(0);
+  const search = page.getByLabel('Search camps', { exact: true });
+  await search.fill('impossible-match');
+  await expect(page.getByText('No camps found')).toBeVisible();
+  await button(page, 'Clear all filters').click();
+  await expect(search).toHaveValue('');
+  for (const name of ['Printmaking', 'Watercolor Workshop']) {
+    await search.fill(name);
+    await button(page, 'Compare').click();
+  }
+  await page.reload();
+  await button(page, 'Compare selected camps').click();
+  await expect(page.getByRole('table')).toContainText('Watercolor Workshop');
+  await expect(page.getByRole('link', { name: 'Visit camp website' })).toHaveCount(1);
+  await button(page, 'Remove Printmaking from comparison').click();
+  await expect(page.getByRole('table')).not.toContainText('Printmaking');
+  await page.getByText('Back to camps').click();
+  await expect(page.getByText('1 camp selected')).toBeVisible();
+  await page.getByTitle('Clear selection').click();
+  await expect(button(page, 'Compare selected camps')).toHaveCount(0);
+  await page.goto('/c/denver/compare?camps=trees');
+  await expect(page.getByText('No camps to compare')).toBeVisible();
+});
+
+test('public and account routes load on mobile with working metadata and assets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of [
+    '/',
+    '/c/denver',
+    '/c/denver/camps/print',
+    '/c/denver/calendar',
+    '/c/denver/compare',
+    '/privacy',
+    '/auth/login',
+    '/auth/signup',
+    '/auth/forgot-password',
+    '/auth/update-password',
+  ]) {
+    await test.step(path, async () => {
+      expect((await page.goto(path))?.status()).toBe(200);
+      await expect(page.getByText('Could not load this page')).toHaveCount(0);
+      expect
+        .soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path)
+        .toBeLessThanOrEqual(1);
+      expect.soft(await page.title()).not.toContain('CampFit | CampFit');
+      if (path.startsWith('/c/'))
+        await expect
+          .soft(page.locator('link[rel="canonical"]'))
+          .toHaveAttribute('href', 'https://camp.fit' + path);
+      expect
+        .soft(
+          await page
+            .locator('img')
+            .evaluateAll(
+              (images) => images.filter((img) => img instanceof HTMLImageElement && !img.naturalWidth).length,
+            ),
+        )
+        .toBe(0);
+    });
+  }
+  for (const path of [
+    '/robots.txt',
+    '/sitemap.xml',
+    '/llms.txt',
+    '/llms-full.txt',
+    '/manifest.json',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
+  ]) {
+    expect.soft((await page.request.get(path)).status(), path).toBe(200);
+  }
+});
+
+test('accept two matching fields in bulk and resolve only the remaining change in Survey', async ({
+  page,
+}) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "CrawlRun" (id, status) VALUES ('batch-now','COMPLETED'),('batch-before','COMPLETED');
+    INSERT INTO "Camp" (id,slug,name,"providerId","communitySlug","campType",category,city,description)
+    VALUES ('hike','hike','Trail Days','arts','denver','SUMMER_DAY','OTHER','Denver','Trail maps'),
+           ('bike','bike','Bike Days','arts','denver','SUMMER_DAY','OTHER','Denver','Bike rides');
+    INSERT INTO "CampChangeProposal" (id,"campId","crawlRunId","sourceUrl","proposedChanges","overallConfidence","extractionModel",status)
+    SELECT c.id || '-' || r.id, c.id, r.id, 'https://arts.example/' || c.id,
+      '{"city":{"old":"Denver","new":"Golden","confidence":0.9,"sourceUrl":"https://arts.example/"}}'::jsonb ||
+      CASE WHEN c.id='hike' THEN '{"description":{"old":"Trail maps","new":"Map reading","confidence":0.9,"sourceUrl":"https://arts.example/"}}'::jsonb ELSE '{}'::jsonb END,
+      0.9, 'fixture', (CASE WHEN r.id='batch-now' THEN 'PENDING' ELSE 'APPROVED' END)::"ProposalStatus"
+    FROM "Camp" c CROSS JOIN "CrawlRun" r WHERE c.id IN ('hike','bike') AND r.id IN ('batch-now','batch-before');
+  `);
+  await login(page, 'admin', '/admin/review');
+  await page.getByLabel('Accept city for Trail Days').check();
+  await page.getByLabel('Accept city for Bike Days').check();
+  await button(page, 'Batch accept (2 selected)').click();
+  await expect(page.getByText('Applied 2 of 2 selected changes.')).toBeVisible();
+  await expect(page.getByLabel('Accept city for Trail Days')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel('Accept description for Trail Days')).not.toBeChecked();
+  await expect(page.getByLabel('Accept city for Trail Days')).toHaveCount(0);
+  expect((await db.query(`SELECT city FROM "Camp" WHERE id IN ('hike','bike')`)).rows).toEqual([
+    { city: 'Golden' },
+    { city: 'Golden' },
+  ]);
+  await page.getByRole('link', { name: 'Trail Days', exact: true }).click();
+  await expect(button(page, 'Apply & Resolve')).toBeDisabled();
+  await expect(page.locator('[data-field="city"]').getByTestId('field-chip')).toHaveText('Applied');
+  await expect(page.locator('[data-field="city"]').getByTestId('use-proposed')).toBeDisabled();
+  const session = await db.query(`SELECT id FROM "SurveyReviewSession" WHERE "proposalId"='hike-batch-now'`);
+  const premature = await page.request.post('/api/admin/review/hike-batch-now/approve', {
+    data: { reviewSessionId: session.rows[0].id, expectedEventCount: 0 },
+  });
+  expect(premature.status()).toBe(400);
+  await page.locator('[data-field="description"]').getByTestId('use-proposed').click();
+  await button(page, 'Apply & Resolve').click();
+  await expect(page).toHaveURL(/\/admin\/review$/);
+  expect((await db.query(`SELECT description FROM "Camp" WHERE id='hike'`)).rows[0].description).toBe(
+    'Map reading',
+  );
+  expect(
+    (await db.query(`SELECT "fieldName" FROM "CampChangeLog" WHERE "campId"='hike' ORDER BY "fieldName"`))
+      .rows,
+  ).toEqual([{ fieldName: 'city' }, { fieldName: 'description' }]);
+});
+
+test('provider controls fit narrow phones and switch between active and archived records', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await login(page, 'admin', '/admin/providers');
+  const main = page.getByRole('main');
+  const create = main.getByRole('link', { name: /New Provider/ });
+  const archive = main.getByRole('link', { name: 'View Archived' });
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.soft(create).toBeInViewport({ ratio: 1 });
+    await expect.soft(archive).toBeInViewport({ ratio: 1 });
+    expect
+      .soft(await main.evaluate((el) => el.scrollWidth - el.clientWidth), 'providers at ' + width)
+      .toBe(0);
+    const table = main.getByRole('table');
+    expect
+      .soft(
+        await table.evaluate((el) => el.clientWidth - el.parentElement!.clientWidth),
+        'provider table at ' + width,
+      )
+      .toBeLessThanOrEqual(0);
+  }
+  await main.getByLabel('Community', { exact: true }).selectOption('boulder');
+  await expect(main.getByRole('link', { name: 'Boulder Nature', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toHaveCount(0);
+  await main.getByLabel('Pending', { exact: true }).selectOption('NO_PENDING');
+  await expect(main.getByText('No providers match the current filters')).toBeVisible();
+  await main.getByLabel('Pending', { exact: true }).selectOption('PENDING');
+  await main.getByLabel('Crawl Status', { exact: true }).selectOption('NEVER');
+  await main.getByRole('link', { name: 'Review 1 pending camp proposal for Boulder Nature' }).click();
+  await expect(page).toHaveURL(/\/admin\/review\?providerId=boulder$/);
+  await expect(main.getByText('Forest School', { exact: true })).toBeVisible();
+  await expect(main.getByText('Printmaking', { exact: true })).toHaveCount(0);
+  await page.goto('/admin/providers');
+  await main.getByLabel('Search', { exact: true }).fill('arts.example');
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Boulder Nature', exact: true })).toHaveCount(0);
+  await main.getByLabel('Search', { exact: true }).clear();
+  await archive.click();
+  await expect(page).toHaveURL(/\/admin\/providers\?archived=1$/);
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toHaveCount(0);
+  await main.getByRole('link', { name: 'View Active' }).click();
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
+  await create.click();
+  await expect(page).toHaveURL(/\/admin\/providers\/new$/);
+});

@@ -22,27 +22,27 @@ export default async function AdminProvidersPage(
   return (
     <div>
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-3xl font-extrabold text-bark-700">Providers</h1>
           <p className="text-bark-400 text-sm mt-1">
             {providers.length} provider{providers.length !== 1 ? 's' : ''}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link
             href={archived === 'archived' ? '/admin/providers' : '/admin/providers?archived=1'}
-            className="btn-secondary text-sm"
+            className="btn-secondary flex-1 whitespace-nowrap px-3 text-sm sm:flex-none sm:px-5"
           >
             {archived === 'archived' ? 'View Active' : 'View Archived'}
           </Link>
-            <Link
-              href="/admin/providers/new"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-pine-600 hover:bg-pine-700 text-cream-100 text-sm font-semibold rounded-xl transition-colors"
-            >
-              <span className="text-lg leading-none">+</span>
-              New Provider
-            </Link>
+          <Link
+            href="/admin/providers/new"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-pine-600 px-3 py-2.5 text-sm font-semibold text-cream-100 transition-colors hover:bg-pine-700 sm:flex-none sm:px-4"
+          >
+            <span aria-hidden="true" className="text-lg leading-none">+</span>
+            New Provider
+          </Link>
         </div>
       </div>
 

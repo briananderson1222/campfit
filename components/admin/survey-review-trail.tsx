@@ -48,7 +48,7 @@ export function SurveyReviewTrail({
             </span>
           </div>
           <p className={cn('mt-1 max-w-3xl text-xs leading-relaxed text-bark-400', adminTheme.textMuted)}>
-            These are the decisions already saved for this proposal. CampFit replays the same Survey events on the server before applying field updates.
+            Compare the original proposal with each saved selection.
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-full bg-white/75 px-2.5 py-1 text-xs font-semibold text-bark-500 admin-chip">
@@ -85,7 +85,7 @@ export function SurveyReviewTrail({
         <div className="mt-4 space-y-2">
           {trail.results.length === 0 ? (
             <div className="rounded-xl border border-cream-300/70 bg-white/70 p-3 text-xs text-bark-400 admin-surface" data-testid="survey-review-trail-empty">
-              No saved Survey decisions yet. Choose candidates in the workbench below to build an auditable review record.
+              No saved Survey decisions yet. Choose a value to save a decision.
             </div>
           ) : (
             trail.results.map((result) => (
@@ -156,11 +156,11 @@ function TrailResult({
           <CampFieldValue field={target} value={proposedCandidate?.value} highlight={result.selectedCandidateRole === 'proposed'} expanded />
         </DecisionPill>
         <DecisionPill label="Saved selection">
-          <CampFieldValue field={target} value={result.selectedValue} highlight expanded />
+          <CampFieldValue field={target} value={result.effectiveValue} highlight expanded />
         </DecisionPill>
       </div>
       <p className={cn('mt-2 text-xs font-medium text-bark-500', adminTheme.text)}>
-        {presentation.applyMeaning} <span className="sr-only">Would apply proposed value</span>
+        {result.editedValue !== undefined ? 'Saved correction requires separate verification.' : presentation.applyMeaning}
       </p>
       {result.rationale && (
         <p className={cn('mt-2 rounded-lg bg-cream-50/80 px-2.5 py-2 text-xs leading-relaxed text-bark-500 admin-surface', adminTheme.text)}>

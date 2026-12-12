@@ -68,6 +68,7 @@ import { SESSION_SUBJECT_TYPE } from './session-identity';
 import { campfitSessionVocabulary } from '../trust-vocabulary';
 import type { DataConfidence } from '@/lib/types';
 import { buildCampReviewTrustInput, campCanonicalClaimId, type ReviewCitationSource } from './trust-projection';
+import { isValidHttpUrl } from './onboarding-validation';
 import { deriveCampApplyFromSurveySession, SurveyReviewApplyError } from './survey-review-apply';
 import { getSurveyReviewEvents } from './survey-review-events';
 import { applyScheduleReconciliation, distinctSessions, scheduleNaturalKey, sessionMatchKey, type ExistingScheduleRow, type IncomingScheduleSnapshot } from './session-identity';
@@ -187,6 +188,7 @@ export { ReviewCitationMismatchError } from './trust-projection';
 export interface ApplyProposalReviewOptions {
   readonly proposalId: string;
   readonly reviewSessionId: string;
+  readonly expectedEventCount?: number;
   readonly reviewer: string;
   readonly notes?: string;
   readonly feedbackTags?: string[];
@@ -401,6 +403,16 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
     // Canonical lock order (unreviewed-change.ts): camp, subjects, then rows.
     await lockCampForClaimWrites(client, proposal.campId);
     const alreadyAppliedFields = await lockAndCheckProposal(client, proposalId);
+    facts.editedFields = decision.editedFields;
+    if (opts.expectedEventCount !== undefined) {
+      const saved = await client.query(
+        `SELECT count(*) FROM "SurveyReviewEvent" WHERE "proposalId" = $1 AND "reviewSessionId" = $2`,
+        [proposalId, reviewSessionId],
+      );
+      if (opts.expectedEventCount !== decision.eventCount || Number(saved.rows[0].count) !== decision.eventCount) {
+        throw new ReviewApplyConflictError('Saved decisions changed. Reload this review before applying.');
+      }
+    }
 
     // Re-filter the derived approvedFields against the row's authoritative,
     // freshly-locked appliedFields — idempotency under the lock. Two
@@ -1052,6 +1064,7 @@ function checkSessionYearCitation(
 
 /** What the apply transaction learned that the evidence written after it needs. */
 interface AppliedFacts {
+  editedFields?: Set<string>;
   citations: Map<string, CitationCheck>;
   /** For each applied enum list: whether applying it changed its single-value twin column. */
   twinChanged: Map<string, boolean>;
@@ -1214,6 +1227,8 @@ async function deriveDecision(opts: {
   readonly approvedFields: string[];
   readonly rejectedFields: string[];
   readonly reviewerNotes: string | undefined;
+  readonly editedFields: Set<string>;
+  readonly eventCount: number;
   readonly effectiveChanges: ProposedChanges;
   readonly reviewedAt: string;
 }> {
@@ -1245,8 +1260,29 @@ async function deriveDecision(opts: {
 
   const unappliedProposalFields = unappliedFields(proposal);
   const effectiveChanges = pickFields(proposal.proposedChanges, unappliedProposalFields);
+  const editedFields = new Set<string>();
+  const targets = new Map(surveySessionRecord.snapshot.items.map(item => [item.metadata.name, item.spec.target]));
+  for (const result of surveyApply.results) {
+    const field = targets.get(result.reviewItemName);
+    if (!field || !surveyApply.approvedFields.includes(field) || result.editedValue === undefined) continue;
+    const diff = effectiveChanges[field];
+    const value = result.effectiveValue;
+    if (!diff || Object.is(value, diff.new)) continue;
+    if (!CAMP_SCALAR_FIELDS.includes(field) || field === 'socialLinks' ||
+        (field === 'lunchIncluded' ? typeof value !== 'boolean' : typeof value !== 'string') ||
+        (field === 'name' && !String(value).trim()) ||
+        (['websiteUrl', 'applicationUrl'].includes(field) && !isValidHttpUrl(String(value)))) {
+      throw new ReviewApplyValueError(`Check the correction to "${field}" before applying it.`, [field]);
+    }
+    // The crawl supported the original candidate only. Never transfer its
+    // citation, confidence or page fingerprint to a human correction.
+    effectiveChanges[field] = { old: diff.old, new: value, mode: diff.mode };
+    editedFields.add(field);
+  }
 
   return {
+    editedFields,
+    eventCount: surveyEvents.length,
     approvedFields: surveyApply.approvedFields,
     rejectedFields: surveyApply.rejectedFields,
     reviewerNotes: combineReviewerNotes(notes, surveyApply.reviewerNotes),
@@ -1308,7 +1344,9 @@ async function applyScalarField(
   diff: FieldDiff,
   facts: AppliedFacts,
 ): Promise<ChangeLogEntry> {
-  const fieldSource = approvedFieldSource(proposal, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
+  const fieldSource = facts.editedFields?.has(field)
+    ? { excerpt: null, sourceUrl: null, approvedAt: reviewedAt, correctedBy: reviewer }
+    : approvedFieldSource(proposal, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
   await client.query(
     `UPDATE "Camp" SET "${field}" = $1, "fieldSources" = COALESCE("fieldSources", '{}') || $2::jsonb WHERE id = $3`,
     [diff.new, JSON.stringify({ [field]: fieldSource }), proposal.campId]
@@ -1675,6 +1713,24 @@ async function recordApprovedClaim(
   const reviewKind = batch ? 'batch-accept' : 'crawl-proposal';
   const sourceEvidence: Evidence = { ...args.evidence, id: evidenceId, claimId, metadata: { ...args.evidence.metadata, reviewKind } };
   const eventId = `event.${claimId}.review.${suffix}`;
+
+  if (args.review.facts.editedFields?.has(args.field)) {
+    const { verifiedAt: _verifiedAt, ...event } = args.event;
+    await recordEvidenceOnLockedClient(w.pool, w.client, {
+      claim: args.draft,
+      evidence: {
+        id: evidenceId, claimId, evidenceType: 'human_attestation', method: 'attestation',
+        sourceRef: `campfit-reviewer:${args.review.reviewer}`,
+        sourceLocator: `proposal:${args.proposalId}:field:${args.field}`,
+        excerptOrSummary: `Reviewer corrected the proposed ${args.field} value.`,
+        observedAt: args.review.reviewedAt, collectedBy: args.review.reviewer,
+        metadata: { proposalId: args.proposalId, reviewKind: 'reviewer-correction' },
+      },
+      event: { ...event, id: eventId, claimId, createdAt: w.at, status: 'proposed',
+        method: 'attestation', evidenceIds: [evidenceId], notes: 'Reviewer correction. No matching source citation.' },
+    });
+    return;
+  }
 
   if (!args.reviewed) {
     const { verifiedAt: _verifiedAt, ...event } = args.event;

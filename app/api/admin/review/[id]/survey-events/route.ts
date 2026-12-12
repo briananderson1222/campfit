@@ -56,7 +56,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
     return NextResponse.json({ error: 'Expected events to be an array of Survey ReviewSessionEvent resources.' }, { status: 400 });
   }
 
-  if (expectedEventCount !== undefined && (typeof expectedEventCount !== 'number' || !Number.isInteger(expectedEventCount) || expectedEventCount < 0)) {
+  if (typeof expectedEventCount !== 'number' || !Number.isInteger(expectedEventCount) || expectedEventCount < 0) {
     return NextResponse.json({ error: 'Expected expectedEventCount to be a non-negative integer.' }, { status: 400 });
   }
 

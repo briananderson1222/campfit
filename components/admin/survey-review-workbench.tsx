@@ -26,6 +26,7 @@ const EMPTY_LABELS = {};
 export function SurveyReviewWorkbench({
   session,
   isNewCamp = false,
+  appliedFields,
   eventPersistence,
   onPersistedEventsChange,
   onStatusChange,
@@ -33,6 +34,7 @@ export function SurveyReviewWorkbench({
 }: {
   session: CampReviewQueueSession;
   isNewCamp?: boolean;
+  appliedFields?: ReadonlySet<string>;
   eventPersistence?: {
     readonly proposalId: string;
     readonly reviewSessionId: string;
@@ -44,6 +46,7 @@ export function SurveyReviewWorkbench({
 }) {
   const workbenchRef = useRef<HTMLDivElement | null>(null);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
   const storageKey = `campfit:${session.items.map((item) => item.metadata.name).join(',')}`;
   const presentationAdapter = useMemo(
     () => createCampSurveyPresentationAdapter(fieldLabels, { newCamp: isNewCamp }),
@@ -53,9 +56,8 @@ export function SurveyReviewWorkbench({
   useEffect(() => {
     if (!workbenchRef.current) return;
     let active = true;
-    mountReviewWorkbench(workbenchRef.current, session, {
-      presentationAdapter,
-      eventStore: eventPersistence
+    const root = workbenchRef.current;
+    const eventStore = eventPersistence
         ? createPersistentReviewSessionEventStore({
             initialEvents: eventPersistence.initialEvents,
             persist: async ({ events, expectedEventCount }) => {
@@ -71,13 +73,47 @@ export function SurveyReviewWorkbench({
             onStatusChange: (state) => {
               if (!active) return;
               onStatusChange?.(state.status);
-              setPersistenceError(!onStatusChange && state.status === 'error' ? 'Survey changes were not saved. Reload the review page before continuing.' : null);
+              const conflict = state.error instanceof Error && state.error.message.endsWith('409');
+              setRetry(() => state.status === 'error' && !conflict
+                ? () => eventStore.save(session, state.events)
+                : null);
+              setPersistenceError(state.status === 'error'
+                ? conflict ? 'Saved decisions changed. Reload before continuing.' : 'Your latest decisions could not be saved.'
+                : null);
             },
           })
-        : createSessionStorageEventStore(storageKey),
+        : createSessionStorageEventStore(storageKey);
+    // Use the host's submission controls only. Keep the attested server
+    // snapshot intact and disable text editing of structured values locally.
+    const items = session.items.map(item => {
+      const proposed = item.spec.candidates.find(candidate => candidate.role === 'proposed')?.value;
+      return proposed && typeof proposed === 'object'
+        ? { ...item, spec: { ...item.spec, editable: false } }
+        : item;
     });
-    return () => { active = false; };
-  }, [eventPersistence, onStatusChange, onPersistedEventsChange, presentationAdapter, session, storageKey]);
+    mountReviewWorkbench(root, { ...session, items }, {
+      presentationAdapter, hideApply: true, pageSize: 6, eventStore,
+      queuePresentation: { title: 'Camp fields' },
+    });
+    // Survey replaces its DOM when filtering, paging or making a decision.
+    const lockApplied = () => {
+      for (const card of root.querySelectorAll<HTMLElement>('[data-testid="review-field"]')) {
+        if (!appliedFields?.has(card.dataset.field ?? '')) continue;
+        card.dataset.applied = 'true';
+        const chip = card.querySelector<HTMLElement>('[data-testid="field-chip"]');
+        if (chip && chip.textContent !== 'Applied') chip.textContent = 'Applied';
+        card.querySelectorAll<HTMLButtonElement>('button, textarea, input, select').forEach(control => { control.disabled = true; });
+        const undo = card.querySelector<HTMLButtonElement>('[data-testid="undo-decision"]');
+        if (undo && undo.textContent !== 'Applied') undo.textContent = 'Applied';
+      }
+    };
+    const observer = new MutationObserver(lockApplied);
+    if (appliedFields?.size) {
+      lockApplied();
+      observer.observe(root, { childList: true, subtree: true });
+    }
+    return () => { active = false; observer.disconnect(); };
+  }, [appliedFields, eventPersistence, onStatusChange, onPersistedEventsChange, presentationAdapter, session, storageKey]);
 
   if (session.items.length === 0) {
     return (
@@ -95,7 +131,9 @@ export function SurveyReviewWorkbench({
 
       {persistenceError && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-medium text-amber-800" role="alert">
-          {persistenceError}
+          {persistenceError}{' '}
+          {retry && <button type="button" className="underline" onClick={retry}>Retry save</button>}{' '}
+          <button type="button" className="underline" onClick={() => window.location.reload()}>Reload saved decisions</button>
         </div>
       )}
     </section>

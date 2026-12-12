@@ -19,8 +19,14 @@ export async function PATCH(request: Request, props: { params: Promise<{ attesta
     : attestation.entityType === 'PROVIDER'
       ? await getProviderCommunitySlug(attestation.entityId)
       : null;
-  const auth = await requireAdminAccess({ communitySlug, allowModerator: attestation.entityType !== 'PERSON' });
+  const auth = await requireAdminAccess({ communitySlug, allowModerator: Boolean(communitySlug) });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  if (!body || !['recheck', 'mark_stale', 'invalidate'].includes(body.action ?? '') ||
+      (body.notes != null && typeof body.notes !== 'string') ||
+      (body.invalidationReason != null && typeof body.invalidationReason !== 'string')) {
+    return NextResponse.json({ error: 'Choose a valid attestation action.' }, { status: 400 });
+  }
 
   const attestationUpdate = await updateFieldAttestation(
     params.attestationId,

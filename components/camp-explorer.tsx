@@ -8,6 +8,7 @@ import { SearchBar } from "@/components/search-bar";
 import { CampFiltersPanel } from "@/components/camp-filters";
 import {
   Camp,
+  SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CampCategory,
   CampFilters,
   CATEGORY_LABELS,
@@ -23,7 +24,7 @@ interface CampExplorerProps {
 }
 
 export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
-  const { slug: communitySlug } = useCommunity();
+  const { slug: communitySlug, displayName } = useCommunity();
   const [query, setQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<CampFilters>({});
@@ -66,7 +67,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       }
 
       if (filters.week) {
-        const hasWeek = camp.schedules.some((s) => s.startDate === filters.week);
+        const week = SUMMER_WEEKS.find(w => w.start === filters.week);
+        const hasWeek = week && scheduledInWeek(camp, week);
         if (!hasWeek) return false;
       }
 
@@ -118,19 +120,18 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
           <div className="max-w-2xl mx-auto text-center mb-10">
             <div className="public-count-chip inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium mb-6 animate-fade-in">
               <Sparkles className="w-4 h-4" />
-              Denver Summer 2026 — {totalCount} camps
+              Summer {SUMMER_YEAR} · {totalCount} {totalCount === 1 ? "camp" : "camps"}
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-bark-700 dark:text-cream-200 tracking-tight mb-5 text-balance animate-fade-up">
-              Find the perfect camp for your{" "}
+              Find camps in{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-pine-500 to-pine-400">
-                little explorer
+                {displayName}
               </span>
             </h1>
 
             <p className="text-lg text-bark-400 dark:text-cream-400 leading-relaxed max-w-lg mx-auto mb-8 animate-fade-up stagger-1">
-              Search {totalCount} Denver camps by age, activity, neighborhood,
-              and availability. Never miss registration again.
+              Filter by age, activity, neighborhood or week. Save camps to get registration alerts.
             </p>
 
             <div className="max-w-xl mx-auto animate-fade-up stagger-2">

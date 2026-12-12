@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   X,
   Plus,
@@ -23,16 +23,21 @@ import {
   CATEGORY_COLORS,
   STATUS_CONFIG,
   CAMP_TYPE_LABELS,
-  SUMMER_WEEKS,
-  primaryCategory,
+  SUMMER_WEEKS, scheduledInWeek,
+  primaryCategory, getEffectiveStatus,
   primaryCampType,
 } from "@/lib/types";
 import { cn, formatCurrency, getAgeRangeSummary } from "@/lib/utils";
+import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
 import { routes } from "@/lib/routes";
 
 const MAX_COMPARE = 3;
+
+function comparisonStatus(camp: Camp) {
+  return getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
+}
 
 interface CompareClientProps {
   initialCamps: Camp[];
@@ -40,15 +45,20 @@ interface CompareClientProps {
 
 export function CompareClient({ initialCamps }: CompareClientProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [camps, setCamps] = useState<Camp[]>(initialCamps);
+  const camps = initialCamps;
+  const { setComparison } = useCompare();
+  const [shareLink, setShareLink] = useState("");
+  useEffect(() => {
+    if (initialCamps.length) setComparison(initialCamps.map(c => c.slug));
+    setShareLink("");
+  }, [initialCamps, setComparison]);
   const [shareToast, setShareToast] = useState(false);
   const { slug: communitySlug } = useCommunity();
 
   const removeCamp = useCallback(
     (slug: string) => {
       const next = camps.filter((c) => c.slug !== slug);
-      setCamps(next);
+      setComparison(next.map(c => c.slug));
       router.replace(
         next.length > 0
           ? routes.communityCompare(communitySlug, next.map((c) => c.slug))
@@ -56,15 +66,18 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
         { scroll: false }
       );
     },
-    [camps, router, communitySlug]
+    [camps, router, communitySlug, setComparison]
   );
 
-  const handleShare = () => {
+  const handleShare = async () => {
     const url = window.location.href;
-    navigator.clipboard.writeText(url).then(() => {
+    try {
+      await navigator.clipboard.writeText(url);
       setShareToast(true);
       setTimeout(() => setShareToast(false), 2500);
-    });
+    } catch {
+      setShareLink(url);
+    }
   };
 
   return (
@@ -103,21 +116,17 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
         )}
       </div>
 
-      {/* Add camp prompt if < MAX */}
-      {camps.length < MAX_COMPARE && (
+      {shareLink && <label className="block text-sm mb-4">
+        Copy this comparison link
+        <input className="input-field w-full" readOnly value={shareLink} onFocus={event => event.target.select()} />
+      </label>}
+      {camps.length > 0 && camps.length < MAX_COMPARE && (
         <div className="mb-6 p-4 rounded-2xl border-2 border-dashed border-pine-200 text-center animate-fade-up stagger-1">
           <Plus className="w-5 h-5 mx-auto mb-1.5 text-pine-400" />
           <p className="text-sm text-bark-400">
-            Add camps to compare by clicking{" "}
-            <strong className="text-bark-600">Compare</strong> on any camp page.
-            {camps.length === 0 && (
-              <>
-                {" "}
-                <Link href={routes.community(communitySlug)} className="text-pine-500 underline">
-                  Browse camps
-                </Link>
-              </>
-            )}
+            <Link href={routes.community(communitySlug)} className="text-pine-500 underline">
+              Browse camps
+            </Link>{" "}and choose <strong>Compare</strong> to add another camp.
           </p>
         </div>
       )}
@@ -151,12 +160,13 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                     <div className="glass-panel p-4 text-left relative group">
                       <button
                         onClick={() => removeCamp(camp.slug)}
-                        className="absolute top-3 right-3 p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-red-50 text-bark-300 hover:text-red-400 transition-all"
+                        className="absolute top-3 right-3 p-1 rounded-lg sm:opacity-0 focus:opacity-100 group-hover:opacity-100 hover:bg-red-50 text-bark-300 hover:text-red-400 transition-all"
+                        aria-label={`Remove ${camp.name} from comparison`}
                         title="Remove from comparison"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
-                      <div className="flex flex-wrap gap-1.5 mb-2">
+                      <div className="flex flex-wrap gap-1.5 mb-2 pr-6">
                         <span
                           className={cn(
                             "badge text-[10px]",
@@ -168,10 +178,10 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                         <span
                           className={cn(
                             "badge text-[10px]",
-                            STATUS_CONFIG[camp.registrationStatus].color
+                            STATUS_CONFIG[comparisonStatus(camp)].color
                           )}
                         >
-                          {STATUS_CONFIG[camp.registrationStatus].label}
+                          {STATUS_CONFIG[comparisonStatus(camp)].label}
                         </span>
                         <TrustBadge camp={camp} className="text-[10px]" />
                       </div>
@@ -312,9 +322,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                       <div>
                         <div className="flex flex-wrap gap-1 mb-1">
                           {SUMMER_WEEKS.map((week) => {
-                            const available = c.schedules.some(
-                              (s) => s.startDate === week.start
-                            );
+                            const available = scheduledInWeek(c, week);
                             return (
                               <div
                                 key={week.start}
@@ -332,7 +340,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                           })}
                         </div>
                         <p className="text-xs text-bark-400">
-                          {c.schedules.length}/{SUMMER_WEEKS.length} weeks
+                          {SUMMER_WEEKS.filter(week => scheduledInWeek(c, week)).length}/{SUMMER_WEEKS.length} weeks
                         </p>
                       </div>
                     ) : (
@@ -385,7 +393,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                           rel="noopener noreferrer"
                           className="btn-primary text-xs py-2 justify-center"
                         >
-                          Register
+                          {comparisonStatus(c) === "OPEN" ? "Register" : "Visit camp website"}
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}

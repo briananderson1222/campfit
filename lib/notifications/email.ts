@@ -3,6 +3,8 @@
  * Sends registration-opens alerts for saved camps.
  */
 
+import { formatCampDate } from "@/lib/date-format";
+import { safeExternalHref } from "@/lib/admin/safe-url";
 import { Resend } from "resend";
 
 let _resend: Resend | null = null;
@@ -19,9 +21,11 @@ function getResend(): Resend {
 const FROM = process.env.RESEND_FROM_EMAIL ?? "CampFit <notifications@campfit.app>";
 
 export interface RegistrationAlert {
+  idempotencyKey: string;
   to: string;
   campName: string;
   campSlug: string;
+  communitySlug: string;
   registrationDate: string; // ISO date string
   websiteUrl: string;
 }
@@ -29,12 +33,13 @@ export interface RegistrationAlert {
 export async function sendRegistrationAlert(alert: RegistrationAlert) {
   const resend = getResend();
 
-  const formattedDate = new Date(alert.registrationDate).toLocaleDateString(
-    "en-US",
-    { weekday: "long", month: "long", day: "numeric", year: "numeric" }
-  );
-
-  const campUrl = `https://camp.fit/camps/${alert.campSlug}`;
+  const formattedDate = formatCampDate(alert.registrationDate, {
+    weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
+  const website = safeExternalHref(alert.websiteUrl);
+  const escapeHtml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  const campUrl = `https://camp.fit/c/${encodeURIComponent(alert.communitySlug)}/camps/${encodeURIComponent(alert.campSlug)}`;
 
   const { error } = await resend.emails.send({
     from: FROM,
@@ -64,16 +69,15 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
 <body>
   <div class="wrapper">
     <div class="card">
-      <div class="logo">Camp<span>Scout</span></div>
+      <div class="logo">Camp<span>Fit</span></div>
       <h2>Registration opening soon!</h2>
-      <p>A camp you saved is opening registration. Don't miss your spot:</p>
+      <p>Registration is scheduled to open for a camp you saved.</p>
       <div class="highlight">
-        <strong>🏕️ ${alert.campName}</strong><br/>
+        <strong>${escapeHtml(alert.campName)}</strong><br/>
         <strong>📅 Registration opens: ${formattedDate}</strong>
       </div>
-      <p>Act fast — popular camps fill up within hours of opening.</p>
       <a href="${campUrl}" class="btn">View Camp Details →</a>
-      ${alert.websiteUrl ? `<p style="margin-top:16px;font-size:13px;">Or go directly to <a href="${alert.websiteUrl}">the camp's registration page</a>.</p>` : ""}
+      ${website ? `<p style="margin-top:16px;font-size:13px;">Or go directly to <a href="${escapeHtml(website)}">the camp's registration page</a>.</p>` : ""}
     </div>
     <div class="footer">
       <p>You're receiving this because you saved this camp on CampFit.<br/>
@@ -83,7 +87,7 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
 </body>
 </html>
     `.trim(),
-  });
+  }, { idempotencyKey: alert.idempotencyKey });
 
   if (error) throw new Error(`Resend error: ${error.message}`);
 }
@@ -129,7 +133,7 @@ export async function sendNewCampDigest(alert: NewCampAlert) {
 <body>
   <div class="wrapper">
     <div class="card">
-      <div class="logo">Camp<span>Scout</span></div>
+      <div class="logo">Camp<span>Fit</span></div>
       <h2>New camps just added</h2>
       <ul>${campItems}</ul>
       <a href="https://camp.fit" class="btn">Browse All Camps →</a>

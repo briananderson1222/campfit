@@ -57,7 +57,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
                 <span className="city-picker-card-title block truncate font-display font-bold text-lg transition-colors">
                   {community.displayName}
                 </span>
-                <p className="city-picker-card-meta text-sm">{community.count} camps available</p>
+                <p className="city-picker-card-meta text-sm">{community.count} {community.count === 1 ? "camp" : "camps"}</p>
               </div>
             </div>
             <ArrowRight className="city-picker-card-arrow w-5 h-5 shrink-0 group-hover:translate-x-1 transition-all" />

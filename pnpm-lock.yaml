@@ -34,8 +34,8 @@ importers:
         specifier: ^4.4.1
         version: 4.4.1(supports-color@7.2.0)
       '@kontourai/survey':
-        specifier: ^8.0.0
-        version: 8.0.0(supports-color@7.2.0)(typescript@6.0.3)
+        specifier: ^8.4.0
+        version: 8.4.0(supports-color@7.2.0)(typescript@6.0.3)
       '@kontourai/traverse':
         specifier: ^5.0.2
         version: 5.0.2(@anthropic-ai/sdk@0.102.0(zod@4.4.3))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.4.3)))(playwright@1.60.0)(typescript@6.0.3)
@@ -750,8 +750,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/survey@8.0.0':
-    resolution: {integrity: sha512-4cs94lxDoB+FQ34n1mP5I96/glVFF0GVDJ2o34thQ3HGL2d+xGmcn+4x48RdM59eH1prApbsOsOccyEuFZ+Udw==}
+  '@kontourai/survey@8.4.0':
+    resolution: {integrity: sha512-ziY5IbQGw1TSLiLqv7GTxDTdd8PdssKZOQW/iHBLLnTJwSYi9gXuOq3No9hs+e1uOU37ZI+fnZtswXYUDS0HIQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -4045,7 +4045,7 @@ snapshots:
       - kerberos
       - supports-color
 
-  '@kontourai/survey@8.0.0(supports-color@7.2.0)(typescript@6.0.3)':
+  '@kontourai/survey@8.4.0(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
       '@kontourai/surface': 4.4.1(supports-color@7.2.0)
       '@modelcontextprotocol/server': 2.0.0

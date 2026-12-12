@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 // Requires an isolated admin session, a seeded aggregator and a fixture extraction provider.
-test.skip(true, 'Waiting for local admin authentication and discovery fixtures (campfit#96).');
+// The local admin suite covers terms and onboarding with seeded candidates.
+// This live-discovery scenario also needs a fixture extraction provider.
+test.skip(true, 'Waiting for a fixture extraction provider.');
 
 test('register → ToS-approve → discover → curate → onboard → lands on FirstCrawlOffer', async ({ page }) => {
   const aggregatorName = `Playwright Fixture Aggregator ${Date.now()}`;

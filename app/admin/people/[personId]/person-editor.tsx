@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useAdminSave } from '@/components/admin/use-admin-save';
 import { Check, Loader2, Plus, Trash2 } from 'lucide-react';
 import { FieldTimelineNote } from '@/components/admin/field-timeline';
 import type { FieldTimeline } from '@/lib/admin/field-metadata';
@@ -24,24 +25,13 @@ export function PersonEditor({
   const [fullName, setFullName] = useState(person.fullName);
   const [bio, setBio] = useState(person.bio ?? '');
   const [contacts, setContacts] = useState<Contact[]>(initialContacts);
-  const [saving, setSaving] = useState(false);
+  const { saving, error, saveJson } = useAdminSave();
   const [message, setMessage] = useState<string | null>(null);
   const timeline = person.fieldTimeline ?? {};
 
   async function save() {
-    setSaving(true);
     setMessage(null);
-    const res = await fetch(`/api/admin/people/${person.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName, bio, contacts }),
-    }).catch(() => null);
-    const data = await res?.json().catch(() => null);
-    setSaving(false);
-    if (!res?.ok) {
-      setMessage(data?.error ?? 'Failed to save person');
-      return;
-    }
+    if (!await saveJson(`/api/admin/people/${person.id}`, { fullName, bio, contacts })) return;
     setMessage('Saved');
   }
 
@@ -51,12 +41,12 @@ export function PersonEditor({
         <div>
           <label className="text-xs uppercase tracking-wide text-bark-300">Full Name</label>
           <FieldTimelineNote timeline={timeline.fullName} className="mb-1 text-[11px] text-bark-300" />
-          <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm" />
+          <input aria-label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm" />
         </div>
         <div>
           <label className="text-xs uppercase tracking-wide text-bark-300">Bio</label>
           <FieldTimelineNote timeline={timeline.bio} className="mb-1 text-[11px] text-bark-300" />
-          <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={4} className="mt-1 w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm resize-none" />
+          <textarea aria-label="Bio" value={bio} onChange={(e) => setBio(e.target.value)} rows={4} className="mt-1 w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm resize-none" />
         </div>
       </div>
 
@@ -106,7 +96,8 @@ export function PersonEditor({
       </div>
 
       <div className="flex items-center gap-3">
-        <button onClick={save} disabled={saving} className="btn-primary gap-2">
+        {error && <p role="alert">{error}</p>}
+        <button onClick={save} disabled={saving || !fullName.trim()} className="btn-primary gap-2">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
           Save Person
         </button>

@@ -3,6 +3,8 @@ import { getPool } from '@/lib/db';
 import type { Provider, ProviderWithStats } from '@/lib/types';
 import { communityScopeSql } from './community-access';
 import type { ProviderChangeProposal } from './types';
+import { writeProviderChangeLogs } from './changelog-repository';
+import { isDeepStrictEqual } from 'node:util';
 import { parseDomain } from './onboarding-validation';
 
 function db() {
@@ -263,36 +265,66 @@ export async function getProviderProposalForRejection(
   return rows[0] ?? null;
 }
 
-export async function getProviderRecordForProposal(providerId: string): Promise<Record<string, unknown> | undefined> {
-  const { rows } = await db().query<Record<string, unknown>>(`SELECT * FROM "Provider" WHERE id = $1`, [providerId]);
-  return rows[0];
-}
+export const providerReviewFields = new Set([
+  'name', 'websiteUrl', 'logoUrl', 'address', 'city', 'neighborhood',
+  'contactEmail', 'contactPhone', 'notes', 'crawlRootUrl', 'applicationUrl', 'socialLinks',
+]);
 
-export async function applyProviderProposalFields(
-  providerId: string,
-  entries: [string, unknown][],
-): Promise<void> {
-  const setClauses = entries.map(([key], index) => `"${key}" = $${index + 2}`).join(', ');
-  await db().query(
-    `UPDATE "Provider" SET ${setClauses}, "updatedAt" = now() WHERE id = $1`,
-    [providerId, ...entries.map(([, value]) => {
-      const diff = value as { new?: unknown };
-      return diff?.new ?? value ?? null;
-    })],
-  );
-}
-
-export async function markProviderProposalApproved(
+export async function approveProviderProposal(
   id: string,
-  reviewedBy: string,
-  reviewerNotes: string | null,
-): Promise<void> {
-  await db().query(
-    `UPDATE "ProviderChangeProposal"
-     SET status = 'APPROVED', "reviewedAt" = now(), "reviewedBy" = $2, "reviewerNotes" = $3
-     WHERE id = $1`,
-    [id, reviewedBy, reviewerNotes],
-  );
+  proposal: ProviderProposalForApproval,
+  entries: [string, unknown][],
+  reviewer: string,
+  notes: string | null,
+): Promise<boolean> {
+  if (!entries.length || entries.some(([field]) => !providerReviewFields.has(field))) {
+    throw new Error('Select a supported provider field.');
+  }
+  const client = await db().connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [provider] } = await client.query(
+      `SELECT * FROM "Provider" WHERE id = $1 AND "communitySlug" = $2 FOR UPDATE`,
+      [proposal.providerId, proposal.communitySlug],
+    );
+    const stale = entries.some(([field]) => {
+      const diff = proposal.proposedChanges?.[field];
+      return diff && typeof diff === 'object' && 'old' in diff && !isDeepStrictEqual(provider?.[field], diff.old);
+    });
+    if (!provider || stale) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const { rowCount } = await client.query(
+      `UPDATE "ProviderChangeProposal"
+       SET status = 'APPROVED', "reviewedAt" = now(), "reviewedBy" = $2, "reviewerNotes" = $3
+       WHERE id = $1 AND status = 'PENDING' AND "providerId" = $4 AND "proposedChanges" = $5::jsonb`,
+      [id, reviewer, notes, proposal.providerId, JSON.stringify(proposal.proposedChanges)],
+    );
+    if (!rowCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const updates = [...entries];
+    const website = entries.find(([field]) => field === 'websiteUrl');
+    if (website) updates.push(['domain', parseDomain(website[1] as string | null)]);
+    const assignments = updates.map(([key], index) => `"${key}" = $${index + 2}`).join(', ');
+    await client.query(
+      `UPDATE "Provider" SET ${assignments}, "updatedAt" = now() WHERE id = $1`,
+      [proposal.providerId, ...updates.map(([field, value]) => field === 'socialLinks' && value != null ? JSON.stringify(value) : value)],
+    );
+    await writeProviderChangeLogs(entries.map(([field, value]) => ({
+      providerId: proposal.providerId, changedBy: reviewer, fieldName: field,
+      oldValue: provider[field], newValue: value, changeType: provider[field] == null ? 'FIELD_POPULATED' : 'UPDATE',
+    })), client);
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function markProviderProposalRejected(

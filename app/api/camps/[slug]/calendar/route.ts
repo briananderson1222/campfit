@@ -1,3 +1,4 @@
+import { exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/camps/[slug]/calendar — Download .ics file for a camp.
  * Returns all sessions as VEVENT entries.
@@ -56,7 +57,7 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
   }
 
   const baseUrl = "https://camp.fit";
-  const campUrl = `${baseUrl}/camps/${camp.slug}`;
+  const campUrl = `${baseUrl}/c/${camp.communitySlug}/camps/${camp.slug}`;
   const description = [
     camp.description?.slice(0, 200),
     camp.pricing.length > 0
@@ -67,33 +68,19 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
     .filter(Boolean)
     .join("\n");
 
-  const events = camp.schedules.map((s) => ({
+  const events = camp.schedules.filter(s => s.startDate).map((s) => ({
     uid: `campfit-${camp.id}-${s.id}@camp-scout-pied.vercel.app`,
     summary: camp.name,
     description,
-    location: camp.address || "Denver, CO",
+    location: camp.address || camp.city || "",
     dtstart: toIcsDate(s.startDate),
     // ICS all-day DTEND is exclusive (day after end)
-    dtend: (() => {
-      const d = new Date(s.endDate + "T12:00:00");
-      d.setDate(d.getDate() + 1);
-      return d.toISOString().slice(0, 10).replace(/-/g, "");
-    })(),
+    dtend: exclusiveEndDate(s.startDate, s.endDate),
     url: camp.websiteUrl || campUrl,
   }));
 
   if (events.length === 0) {
-    // Create a single placeholder event if no schedule
-    const today = new Date();
-    events.push({
-      uid: `campfit-${camp.id}@camp-scout-pied.vercel.app`,
-      summary: camp.name,
-      description,
-      location: camp.address || "Denver, CO",
-      dtstart: today.toISOString().slice(0, 10).replace(/-/g, ""),
-      dtend: today.toISOString().slice(0, 10).replace(/-/g, ""),
-      url: camp.websiteUrl || campUrl,
-    });
+    return NextResponse.json({ error: "No scheduled dates are available." }, { status: 404 });
   }
 
   const icsContent = buildIcs(events);
@@ -103,7 +90,7 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "no-store",
     },
   });
 }

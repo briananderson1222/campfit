@@ -15,6 +15,7 @@ export async function generateMetadata(
     params.community.charAt(0).toUpperCase() + params.community.slice(1);
 
   return {
+    alternates: { canonical: `/c/${params.community}` },
     title: `${displayName} Kids Camps`,
     description: `Browse the best kids camps in ${displayName}. Filter by age, activity, and weekly availability.`,
   };

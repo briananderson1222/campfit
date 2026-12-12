@@ -62,15 +62,14 @@ function summarizeCampValue(field: string, value: unknown): string | undefined {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
 
   if (Array.isArray(value)) {
-    if (field === 'ageGroups') return `${value.length} age group${value.length === 1 ? '' : 's'}`;
-    if (field === 'schedules') return `${value.length} schedule entr${value.length === 1 ? 'y' : 'ies'}`;
-    if (field === 'pricing') return `${value.length} pricing option${value.length === 1 ? '' : 's'}`;
-    return `${value.length} item${value.length === 1 ? '' : 's'}`;
+    return value.length ? value.map(row => summarizeCampValue(field, row)).join(' • ') : 'None';
   }
 
-  if (field === 'socialLinks' && typeof value === 'object') {
-    const count = Object.keys(value).length;
-    return `${count} social link${count === 1 ? '' : 's'}`;
+  if (typeof value === 'object') {
+    return Object.entries(value)
+      .filter(([, entry]) => entry != null && entry !== '')
+      .map(([key, entry]) => `${humanizeFieldName(key)}: ${summarizeCampValue(key, entry)}`)
+      .join(', ') || 'None';
   }
 
   return undefined;

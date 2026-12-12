@@ -228,11 +228,8 @@ export function CandidatesPanel({ aggregatorId, revision = 0 }: { aggregatorId: 
                   const copy = onboardResultCopy(result);
                   return (
                     <p className={`mt-2 text-xs ${result.status === 'error' ? 'text-red-600' : 'text-pine-600'}`}>
-                      {copy.href ? (
-                        <a href={copy.href} className="font-semibold underline">{copy.linkLabel}</a>
-                      ) : (
-                        copy.message
-                      )}
+                      {copy.message}{' '}
+                      {copy.href && <a href={copy.href} className="font-semibold underline">{copy.linkLabel}</a>}
                     </p>
                   );
                 })()}

@@ -1,5 +1,8 @@
 import { notFound } from 'next/navigation';
 import { getPendingProposalQueue, getProposal } from '@/lib/admin/review-repository';
+import { getAppliedChanges } from '@/lib/admin/changelog-repository';
+import { humanizeFieldName } from '@/lib/admin/survey-presentation';
+import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { ReviewPanel } from './review-panel';
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
@@ -56,6 +59,25 @@ export default async function ReviewDetailPage(
   const backHref = buildQueueHref(searchParams);
   const campHref = `/admin/camps/${proposal.campId}`;
   const providerHref = proposal.providerId ? `/admin/providers/${proposal.providerId}` : null;
+  if (proposal.status !== 'PENDING') {
+    const changes = await getAppliedChanges(proposal.id);
+    return <div className="space-y-4">
+      <Link className="underline" href={backHref}>Back to queue</Link>
+      <ReviewDetailHeading proposal={proposal} />
+      <p role="status">This proposal is closed. {proposal.status.toLowerCase()} {proposal.reviewedBy && `by ${proposal.reviewedBy}`}</p>
+      {changes.length > 0 && <section className="glass-panel p-4">
+        <h2 className="font-semibold">Applied changes</h2>
+        <dl className="divide-y divide-cream-200">
+          {changes.map(change => <div key={change.fieldName} className="py-2">
+            <dt>{humanizeFieldName(change.fieldName)} · {change.changedBy}</dt>
+            <dd><CampFieldValue field={change.fieldName} value={change.newValue} expanded /></dd>
+          </div>)}
+        </dl>
+      </section>}
+      {proposal.reviewerNotes && <p>{proposal.reviewerNotes}</p>}
+      <Link className="btn-secondary" href={campHref}>View camp data</Link>
+    </div>;
+  }
   const surveyReviewSessionRecord = await getOrCreateSurveyReviewSessionForProposal(proposal, {
     actorId: auth.access.email ?? auth.access.userId,
   });
@@ -76,7 +98,7 @@ export default async function ReviewDetailPage(
         <ArrowLeft className="w-4 h-4" />
         Back to queue
       </Link>
-      <div className="flex items-start justify-between mb-6 gap-4">
+      <div className="flex flex-wrap items-start justify-between mb-3 gap-2">
         <div>
           <ReviewDetailHeading proposal={proposal} />
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
@@ -105,9 +127,12 @@ export default async function ReviewDetailPage(
       </div>
       <ExtractionNotices rawExtraction={proposal.rawExtraction} />
       <RowCitations proposedChanges={proposal.proposedChanges} />
-      <div className="mb-4">
-        <MissingRequirementsPanel guidance={missingRequirements} />
-      </div>
+      {missingRequirements && (missingRequirements === 'unavailable' || missingRequirements.dataConfidence !== 'VERIFIED') && (
+        <details className="mb-3">
+          <summary className="cursor-pointer text-sm font-medium">What’s missing for verification</summary>
+          <MissingRequirementsPanel guidance={missingRequirements} />
+        </details>
+      )}
       <div className="mb-4 flex items-center justify-end gap-2">
         {queue.previousId && (
           <Link href={buildDetailHref(queue.previousId, searchParams)} className="btn-secondary gap-1.5 text-sm">

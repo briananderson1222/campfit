@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
@@ -12,9 +13,9 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPersonDetailPage(props: { params: Promise<{ personId: string }> }) {
   const params = await props.params;
   const auth = await requireAdminAccess();
-  if ('error' in auth) return null;
+  if ('error' in auth) redirect('/admin');
 
-  const detail = await getAdminPersonDetail(params.personId).catch(() => null);
+  const detail = await getAdminPersonDetail(params.personId);
   if (!detail) notFound();
   const fieldTimeline = await getPersonFieldTimeline(params.personId).catch(() => ({}));
 

@@ -1,3 +1,4 @@
+import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,7 +23,7 @@ import {
   STATUS_CONFIG,
   CAMP_TYPE_LABELS,
   CAMP_TYPE_DESCRIPTIONS,
-  SUMMER_WEEKS,
+  SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   getEffectiveStatus,
   primaryCategory,
   primaryCampType,
@@ -50,7 +51,7 @@ export async function generateMetadata(
 ): Promise<Metadata> {
   const params = await props.params;
   const camp = await getCampBySlug(params.slug);
-  if (!camp) return {};
+  if (!camp || camp.communitySlug !== params.community) return {};
 
   const minPrice = camp.pricing.length
     ? Math.min(...camp.pricing.map((p) => p.amount))
@@ -114,11 +115,13 @@ export default async function CommunityDetailPage(
   const params = await props.params;
   const camp = await getCampBySlug(params.slug);
 
-  if (!camp) notFound();
+  if (!camp || camp.communitySlug !== params.community) notFound();
   const trustDisplay = await loadCampTrustDisplays(camp.id);
 
   const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
   const status = STATUS_CONFIG[effectiveStatus];
+  const website = safeExternalHref(camp.websiteUrl);
+  const registrationLink = effectiveStatus === "OPEN" ? safeExternalHref(camp.applicationUrl) ?? website : website;
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
   const categoryColor = CATEGORY_COLORS[campCategory];
@@ -126,7 +129,7 @@ export default async function CommunityDetailPage(
 
   const weekAvailability = SUMMER_WEEKS.map((week) => ({
     ...week,
-    available: camp.schedules.some((s) => s.startDate === week.start),
+    available: scheduledInWeek(camp, week),
   }));
 
   const canonicalUrl = `${BASE_URL}/c/${params.community}/camps/${camp.slug}`;
@@ -145,8 +148,8 @@ export default async function CommunityDetailPage(
         address: {
           "@type": "PostalAddress",
           streetAddress: camp.address,
-          addressLocality: camp.displayName,
-          addressRegion: "CO",
+          addressLocality: camp.city || camp.displayName,
+          addressRegion: camp.state || undefined,
           addressCountry: "US",
         },
       },
@@ -161,10 +164,8 @@ export default async function CommunityDetailPage(
         name: p.label,
         price: p.amount,
         priceCurrency: "USD",
-        availability:
-          camp.registrationStatus === "OPEN"
-            ? "https://schema.org/InStock"
-            : "https://schema.org/SoldOut",
+        ...(effectiveStatus === "OPEN" ? { availability: "https://schema.org/InStock" }
+          : effectiveStatus === "FULL" || effectiveStatus === "CLOSED" ? { availability: "https://schema.org/SoldOut" } : {}),
         ...(camp.websiteUrl && { url: camp.websiteUrl }),
       })),
     }),
@@ -265,7 +266,7 @@ export default async function CommunityDetailPage(
               About
             </h2>
             <p className="text-bark-500 dark:text-cream-300 leading-relaxed">
-              <LinkifiedText text={camp.description} />
+              <LinkifiedText text={camp.description?.trim() || "No description yet. Check the camp website for program details."} />
             </p>
             {camp.interestingDetails && (
               <div className="mt-4 px-4 py-3 rounded-2xl bg-amber-300/10 border border-amber-300/30">
@@ -276,16 +277,16 @@ export default async function CommunityDetailPage(
             )}
           </section>
 
-          {/* Weekly Availability (summer camps only) */}
+          {/* Summer {SUMMER_YEAR} schedule (summer camps only) */}
           {campTypeVal === "SUMMER_DAY" && (
             <section className="glass-panel p-6 animate-fade-up stagger-2">
               <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-pine-400" />
-                Weekly Availability
+                Summer {SUMMER_YEAR} schedule
               </h2>
-              {camp.schedules.length === 0 ? (
+              {!weekAvailability.some(week => week.available) ? (
                 <p className="text-sm text-bark-400 dark:text-cream-400">
-                  Weekly schedule not yet available — check the camp website for dates.
+                  No dates listed for summer {SUMMER_YEAR}. Check the camp website for updates.
                 </p>
               ) : (
                 <>
@@ -301,8 +302,8 @@ export default async function CommunityDetailPage(
                         )}
                         title={
                           week.available
-                            ? `Available: ${week.label}`
-                            : `Not available: ${week.label}`
+                            ? `Scheduled for ${week.label}`
+                            : `No dates listed for ${week.label}`
                         }
                       >
                         <span className="text-[10px] leading-tight text-center">
@@ -314,7 +315,7 @@ export default async function CommunityDetailPage(
                     ))}
                   </div>
                   <p className="text-xs text-bark-300 dark:text-cream-400 mt-3">
-                    {camp.schedules.length} of {SUMMER_WEEKS.length} weeks available
+                    {weekAvailability.filter(week => week.available).length} of {SUMMER_WEEKS.length} weeks scheduled
                   </p>
                 </>
               )}
@@ -509,14 +510,14 @@ export default async function CommunityDetailPage(
           </section>
 
           {/* CTA */}
-          {camp.websiteUrl && (
+          {registrationLink && (
             <a
-              href={camp.websiteUrl}
+              href={registrationLink}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary w-full text-base py-4"
             >
-              Register at Camp Website
+              {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
               <ExternalLink className="w-4 h-4" />
             </a>
           )}

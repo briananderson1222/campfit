@@ -48,6 +48,8 @@ export function ProviderReviewPanel({
   const [editing, setEditing] = useState<Record<string, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const editingFields = Object.keys(editing).length > 0;
+  if (proposal.status !== 'PENDING') return <p role="status">This proposal is closed. {proposal.status.toLowerCase()}</p>;
   const providerData = (proposal.providerData ?? {}) as Record<string, unknown>;
 
   function toggleField(field: string) {
@@ -66,6 +68,7 @@ export function ProviderReviewPanel({
   function commitEdit(field: string) {
     const nextValue = editing[field];
     if (nextValue === undefined) return;
+    setSelected(prev => new Set(prev).add(field));
     setProposedChanges((prev) => ({
       ...prev,
       [field]: { ...prev[field], new: nextValue },
@@ -78,6 +81,8 @@ export function ProviderReviewPanel({
   }
 
   async function submit(action: 'approve' | 'reject', moveToNext = false) {
+    if (loading || Object.keys(editing).length) return;
+    if (action === 'reject' && !window.confirm('Reject all proposed changes for this provider?')) return;
     setLoading(action);
     setErrorMessage(null);
     try {
@@ -91,7 +96,7 @@ export function ProviderReviewPanel({
         }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error ?? `Failed to ${action} proposal`);
+      if (!res.ok || data?.ok !== true) throw new Error(data?.error ?? `Failed to ${action} proposal`);
 
       if (action === 'approve' && moveToNext && queueContext.nextHref) {
         router.push(queueContext.nextHref);
@@ -124,6 +129,7 @@ export function ProviderReviewPanel({
               <div className="flex items-start gap-3">
                 <input
                   type="checkbox"
+                  aria-label={`Apply ${FIELD_LABELS[field] ?? field}`} disabled={loading !== null || isEditing}
                   checked={selected.has(field)}
                   onChange={() => toggleField(field)}
                   className="mt-1 w-4 h-4 accent-pine-600 shrink-0"
@@ -151,7 +157,7 @@ export function ProviderReviewPanel({
                       <p className="text-xs text-pine-400 mb-1 uppercase tracking-wide flex items-center gap-1">
                         Proposed
                         {INLINE_EDITABLE.has(field) && !isEditing && (
-                          <button onClick={() => startEdit(field, diff.new)} className="text-bark-300 hover:text-pine-500">
+                          <button aria-label={`Edit ${FIELD_LABELS[field] ?? field}`} disabled={loading !== null} onClick={() => startEdit(field, diff.new)} className="text-bark-300 hover:text-pine-500">
                             <Pencil className="w-3 h-3" />
                           </button>
                         )}
@@ -159,15 +165,17 @@ export function ProviderReviewPanel({
                       {isEditing ? (
                         <div className="flex items-start gap-1">
                           <input
+                            aria-label={`Proposed ${FIELD_LABELS[field] ?? field}`}
                             autoFocus
                             value={editing[field] ?? ''}
                             onChange={(event) => setEditing((prev) => ({ ...prev, [field]: event.target.value }))}
                             className="flex-1 rounded-lg border border-cream-300 bg-cream-50 px-2.5 py-1.5 text-sm"
                           />
-                          <button onClick={() => commitEdit(field)} className="text-pine-500 hover:text-pine-700 p-1 shrink-0">
+                          <button aria-label="Save edit" onClick={() => commitEdit(field)} className="text-pine-500 hover:text-pine-700 p-1 shrink-0">
                             <Check className="w-3.5 h-3.5" />
                           </button>
                           <button
+                            aria-label="Cancel edit"
                             onClick={() => setEditing((prev) => {
                               const next = { ...prev };
                               delete next[field];
@@ -206,6 +214,7 @@ export function ProviderReviewPanel({
         <div className="glass-panel p-5">
           <h3 className="font-semibold text-bark-600 mb-3">Reviewer Notes</h3>
           <textarea
+            aria-label="Reviewer notes" disabled={loading !== null}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             placeholder="Optional notes about this review..."
@@ -213,6 +222,9 @@ export function ProviderReviewPanel({
             className="w-full text-sm border border-cream-400/60 rounded-xl p-3 focus:outline-none focus:border-pine-400 resize-none bg-cream-50"
           />
 
+          <p className="text-sm mt-2" role="status">
+            {editingFields ? 'Save or cancel your edits before continuing.' : `${selected.size} of ${fields.length} selected. Unchecked fields stay unchanged.`}
+          </p>
           <div className="space-y-2 mt-4">
             <Link href={queueContext.providerHref} className="btn-secondary w-full gap-2">
               <ExternalLink className="w-4 h-4" />
@@ -220,7 +232,7 @@ export function ProviderReviewPanel({
             </Link>
             <button
               onClick={() => submit('approve')}
-              disabled={loading !== null || selected.size === 0}
+              disabled={editingFields || loading !== null || selected.size === 0}
               className="btn-primary w-full gap-2 disabled:opacity-50"
             >
               {loading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
@@ -228,7 +240,7 @@ export function ProviderReviewPanel({
             </button>
             <button
               onClick={() => submit('approve', true)}
-              disabled={loading !== null || selected.size === 0 || !queueContext.nextHref}
+              disabled={editingFields || loading !== null || selected.size === 0 || !queueContext.nextHref}
               className="btn-secondary w-full gap-2 disabled:opacity-50"
             >
               {loading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
@@ -236,7 +248,7 @@ export function ProviderReviewPanel({
             </button>
             <button
               onClick={() => submit('reject')}
-              disabled={loading !== null}
+              disabled={editingFields || loading !== null}
               className="btn-secondary w-full gap-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
             >
               {loading === 'reject' ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
@@ -244,7 +256,7 @@ export function ProviderReviewPanel({
             </button>
           </div>
           {errorMessage && (
-            <p className="mt-3 text-sm text-red-600">{errorMessage}</p>
+            <p role="alert" className="mt-3 text-sm text-red-600">{errorMessage}</p>
           )}
         </div>
 

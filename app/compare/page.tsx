@@ -16,16 +16,16 @@ export default async function ComparePage(
   }
 ) {
   const searchParams = await props.searchParams;
-  const slugList = (searchParams.camps || "")
+  const slugList = [...new Set((searchParams.camps || "")
     .split(",")
     .map((s) => s.trim())
-    .filter(Boolean)
+    .filter(Boolean))]
     .slice(0, 3);
 
   const camps = await Promise.all(
     slugList.map((slug) => getCampBySlug(slug))
   );
-  const validCamps = camps.filter(Boolean) as NonNullable<(typeof camps)[number]>[];
+  const validCamps = camps.filter(camp => camp?.communitySlug === "denver") as NonNullable<(typeof camps)[number]>[];
 
   return (
     <Suspense>

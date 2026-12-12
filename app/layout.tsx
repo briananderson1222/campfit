@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "next-themes";
-import { CompareProvider } from "@/lib/compare-context";
 import { SavesProvider } from "@/lib/saves-context";
 import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
@@ -60,13 +59,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="min-h-screen flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <SavesProvider>
-            <CompareProvider>
-              <SiteShell>{children}</SiteShell>
-            </CompareProvider>
+            <SiteShell>{children}</SiteShell>
           </SavesProvider>
         </ThemeProvider>
         <Analytics />

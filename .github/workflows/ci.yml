@@ -182,8 +182,8 @@ jobs:
   # admin through hosted Supabase Auth, and records a Survey decision on the
   # first real PENDING proposal (PUT /survey-events), sometimes after editing
   # a field value. Nothing is cleaned up. It cannot run on the throwaway
-  # Postgres because login needs hosted Supabase Auth (see docs/local-dev.md,
-  # "Tier 2"), so it never runs on pull_request or push.
+  # Postgres with these credentials. The separate verify_admin job runs
+  # equivalent local workflows with synthetic users and an isolated database.
   survey_browser_proof:
     name: Survey browser proof (manual, live database)
     if: github.event_name == 'workflow_dispatch'
@@ -264,7 +264,8 @@ jobs:
   # secrets; DATABASE_URL is loopback with sslmode=disable.
   verify_admin:
     name: Verify admin platform
-    runs-on: ubuntu-latest
+    # Keep Chromium on the Ubuntu release supported by Playwright 1.60.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: validate
     services:
@@ -308,6 +309,14 @@ jobs:
 
       - name: Verify admin platform
         run: npm run verify:admin
+
+      - name: Exercise staff and family controls against isolated PostgreSQL
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/campfit_audit_test?sslmode=disable
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE campfit_audit_test'
+          pnpm exec playwright install --with-deps chromium
+          npm run test:admin-browser
 
   review_apply_unit_tests:
     name: Review Apply module tests (vitest, throwaway Postgres)

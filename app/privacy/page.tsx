@@ -91,7 +91,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Notification preferences. Your account records whether you want email notifications. Toggles for push and SMS also exist, but push and SMS notifications are not active features today — only email is actually sent.",
+          "Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
       },
       {
         kind: "p",

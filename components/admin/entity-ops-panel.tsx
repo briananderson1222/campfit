@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Archive, Flag, Loader2, Plus, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -10,6 +11,7 @@ import { AdminCopilot } from './admin-copilot';
 type EntityType = 'CAMP' | 'PROVIDER';
 
 type ContextPayload = {
+  canManagePeople: boolean;
   snapshot: {
     archivedAt?: string | null;
     archiveReason?: string | null;
@@ -62,6 +64,7 @@ export function EntityOpsPanel({
   entityId: string;
   allowAccreditation?: boolean;
 }) {
+  const router = useRouter();
   const [context, setContext] = useState<ContextPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -101,11 +104,13 @@ export function EntityOpsPanel({
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(null);
-    if (!res?.ok) {
-      setError(data?.error ?? 'Request failed');
-      return;
+    if (!res?.ok || !data || data.error) {
+      setError(data?.error ?? 'Could not save changes. Try again.');
+      return false;
     }
     await loadContext();
+    router.refresh();
+    return true;
   }
 
   async function loadRelatedCamps() {
@@ -173,7 +178,11 @@ export function EntityOpsPanel({
 
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => runEntityAction({ action: context?.snapshot.archivedAt ? 'unarchive' : 'archive', reason: 'Changed from admin status panel' }, 'archive')}
+                onClick={() => {
+                  const restore = Boolean(context?.snapshot.archivedAt);
+                  if (!restore && !window.confirm(`Archive this ${entityType.toLowerCase()}? You can restore it here.`)) return;
+                  void runEntityAction({ action: restore ? 'unarchive' : 'archive', reason: 'Changed from admin status panel' }, 'archive');
+                }}
                 disabled={busy !== null}
                 className="btn-secondary gap-2"
               >
@@ -233,6 +242,7 @@ export function EntityOpsPanel({
                   </div>
                 ))}
                 <textarea
+                  aria-label="Review flag" disabled={busy !== null}
                   value={flagComment}
                   onChange={(event) => setFlagComment(event.target.value)}
                   rows={2}
@@ -241,7 +251,7 @@ export function EntityOpsPanel({
                 />
                 <button
                   onClick={async () => {
-                    await runEntityAction({ action: 'flag', comment: flagComment }, 'flag');
+                    if (!await runEntityAction({ action: 'flag', comment: flagComment }, 'flag')) return;
                     setFlagComment('');
                   }}
                   disabled={!flagComment.trim() || busy !== null}
@@ -253,39 +263,36 @@ export function EntityOpsPanel({
               </div>
             </div>
 
-            {error && <p className="text-sm text-red-600">{error}</p>}
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           </>
         )}
       </div>
 
       <div className="space-y-5">
         <div className="glass-panel p-5 space-y-5">
-          <div className="rounded-xl border border-cream-300/70 p-3 text-xs text-bark-500">
-            Use the inline <span className="font-semibold">Attest</span> buttons next to each camp field or section. This side panel is only for linked records and admin tools.
-          </div>
-
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-pine-500" />
               <span className="text-sm font-semibold text-bark-600">People</span>
             </div>
             {(context?.people ?? []).map((person) => (
-              <Link
+              <div
                 key={person.roleId ?? person.id}
-                href={`/admin/people/${person.id}`}
                 className="block rounded-lg border border-cream-300 px-3 py-2 text-sm text-bark-600 transition-colors hover:border-pine-300 hover:text-pine-600"
               >
-                <span className="font-medium">{person.fullName ?? 'Person'}</span>
+                {context?.canManagePeople
+                  ? <Link className="font-medium underline" href={`/admin/people/${person.id}`}>{person.fullName ?? 'Person'}</Link>
+                  : <span className="font-medium">{person.fullName ?? 'Person'}</span>}
                 {(person.title || person.roleType) && <span className="text-bark-400"> · {person.title ?? person.roleType}</span>}
-              </Link>
+              </div>
             ))}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <input value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Full name" className="rounded-lg border border-cream-300 px-3 py-2 text-sm" />
-              <input value={personTitle} onChange={(event) => setPersonTitle(event.target.value)} placeholder="Title" className="rounded-lg border border-cream-300 px-3 py-2 text-sm" />
+              <input disabled={busy !== null} value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Full name" className="rounded-lg border border-cream-300 px-3 py-2 text-sm" />
+              <input disabled={busy !== null} value={personTitle} onChange={(event) => setPersonTitle(event.target.value)} placeholder="Title" className="rounded-lg border border-cream-300 px-3 py-2 text-sm" />
             </div>
             <button
               onClick={async () => {
-                await runEntityAction({ action: 'add_person', fullName: personName, title: personTitle }, 'person');
+                if (!await runEntityAction({ action: 'add_person', fullName: personName, title: personTitle }, 'person')) return;
                 setPersonName('');
                 setPersonTitle('');
               }}
@@ -354,12 +361,12 @@ export function EntityOpsPanel({
                 );
               })}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <input value={accreditationBody} onChange={(event) => setAccreditationBody(event.target.value)} placeholder="Accreditation body" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm" />
-                <input value={accreditationScope} onChange={(event) => setAccreditationScope(event.target.value)} placeholder="Scope (optional)" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm" />
+                <input disabled={busy !== null} value={accreditationBody} onChange={(event) => setAccreditationBody(event.target.value)} placeholder="Accreditation body" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm" />
+                <input disabled={busy !== null} value={accreditationScope} onChange={(event) => setAccreditationScope(event.target.value)} placeholder="Scope (optional)" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm" />
               </div>
               <button
                 onClick={async () => {
-                  await runEntityAction({ action: 'add_accreditation', bodyName: accreditationBody, scope: accreditationScope || null }, 'accreditation');
+                  if (!await runEntityAction({ action: 'add_accreditation', bodyName: accreditationBody, scope: accreditationScope || null }, 'accreditation')) return;
                   setAccreditationBody('');
                   setAccreditationScope('');
                 }}
