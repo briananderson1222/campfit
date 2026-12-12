@@ -79,7 +79,7 @@ export function ProvidersTable({
             >
               !
             </span>
-            <span className="text-xs uppercase tracking-wide text-bark-300">Visible Pending Proposals</span>
+            <span className="text-xs uppercase tracking-wide text-bark-300">Pending camp reviews</span>
           </div>
           <p className="font-display text-3xl font-extrabold text-bark-700">{totalPending}</p>
         </div>
@@ -88,8 +88,9 @@ export function ProvidersTable({
       <div className="glass-panel p-4 space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
+            <label htmlFor="providers-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
             <input
+              id="providers-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Provider, domain, city, or community"
@@ -97,8 +98,9 @@ export function ProvidersTable({
             />
           </div>
           <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
+            <label htmlFor="providers-communityFilter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
             <select
+              id="providers-communityFilter"
               value={communityFilter}
               onChange={(event) => setCommunityFilter(event.target.value)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -111,8 +113,9 @@ export function ProvidersTable({
             </select>
           </div>
           <div className="w-full lg:w-48">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Pending</label>
+            <label htmlFor="providers-pendingFilter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Pending</label>
             <select
+              id="providers-pendingFilter"
               value={pendingFilter}
               onChange={(event) => setPendingFilter(event.target.value as typeof pendingFilter)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -123,8 +126,9 @@ export function ProvidersTable({
             </select>
           </div>
           <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Crawl Status</label>
+            <label htmlFor="providers-crawlFilter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Crawl Status</label>
             <select
+              id="providers-crawlFilter"
               value={crawlFilter}
               onChange={(event) => setCrawlFilter(event.target.value as typeof crawlFilter)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -145,8 +149,8 @@ export function ProvidersTable({
           <p className="text-lg text-bark-300">No providers match the current filters</p>
         </div>
       ) : (
-        <div className="glass-panel overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="glass-panel overflow-x-auto">
+          <table className="w-full text-sm max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
             <thead>
               <tr className="border-b border-cream-300/60 text-xs uppercase tracking-wide text-bark-300">
                 <th className="px-4 py-3 text-left font-semibold">Name</th>
@@ -166,7 +170,7 @@ export function ProvidersTable({
                     index % 2 === 0 ? 'bg-white/20' : 'bg-cream-50/30',
                   )}
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 [overflow-wrap:anywhere]">
                     <Link href={`/admin/providers/${provider.id}`} className="font-medium text-bark-700 transition-colors hover:text-pine-600">
                       {provider.name}
                     </Link>
@@ -197,7 +201,8 @@ export function ProvidersTable({
                   <td className="px-4 py-3 text-center">
                     {(provider.pendingProposals ?? 0) > 0 ? (
                       <Link
-                        href={`/admin/provider-review?providerId=${provider.id}`}
+                        href={`/admin/review?providerId=${encodeURIComponent(provider.id)}`}
+                        aria-label={`Review ${provider.pendingProposals} pending camp proposal${provider.pendingProposals === 1 ? '' : 's'} for ${provider.name}`}
                         className="inline-flex min-w-[2rem] items-center justify-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-200"
                       >
                         {provider.pendingProposals}

@@ -12,6 +12,7 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 | Survey review | Change a proposed waitlist status to closed. Fail the first save, retry, reload and apply two fields. Check the actual camp, human evidence and locked fields. Keep a third field, resolve and revisit the closed proposal. |
 | Batch approval | Accept two city changes on separate proposals. Check the remaining description stays pending across reload, finish it in Survey and check that each field was written once. |
 | Concurrent review | Open the same proposal in two sessions. Reject stale apply, reject and autosave requests. Reload and add a second decision. Check both authors in the journal. |
+| Provider directory | Check both header actions and the table at 320 and 375 pixels. Filter by community, pending status, crawl history and domain. Follow a pending count to the matching camp queue, switch archive views and open the creation form. |
 | Provider review | Reject empty and unknown selections. Edit an address, leave city out, apply once and check the provider and change log. Reopening shows a closed proposal. |
 | Moderation | Record an internal report note. Retain a flag draft after a failed request. Resolve, reopen and dismiss a flag. Check community scope and grant and revoke a moderator assignment. |
 | Camp, provider and people | Create a provider and a camp, add a person and accreditation, cancel an archive, archive and restore, edit a biography and remove a role. Check the archived camp disappears from browse and calendar export. |

@@ -599,3 +599,51 @@ test('accept two matching fields in bulk and resolve only the remaining change i
       .rows,
   ).toEqual([{ fieldName: 'city' }, { fieldName: 'description' }]);
 });
+
+test('provider controls fit narrow phones and switch between active and archived records', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await login(page, 'admin', '/admin/providers');
+  const main = page.getByRole('main');
+  const create = main.getByRole('link', { name: /New Provider/ });
+  const archive = main.getByRole('link', { name: 'View Archived' });
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.soft(create).toBeInViewport({ ratio: 1 });
+    await expect.soft(archive).toBeInViewport({ ratio: 1 });
+    expect
+      .soft(await main.evaluate((el) => el.scrollWidth - el.clientWidth), 'providers at ' + width)
+      .toBe(0);
+    const table = main.getByRole('table');
+    expect
+      .soft(
+        await table.evaluate((el) => el.clientWidth - el.parentElement!.clientWidth),
+        'provider table at ' + width,
+      )
+      .toBeLessThanOrEqual(0);
+  }
+  await main.getByLabel('Community', { exact: true }).selectOption('boulder');
+  await expect(main.getByRole('link', { name: 'Boulder Nature', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toHaveCount(0);
+  await main.getByLabel('Pending', { exact: true }).selectOption('NO_PENDING');
+  await expect(main.getByText('No providers match the current filters')).toBeVisible();
+  await main.getByLabel('Pending', { exact: true }).selectOption('PENDING');
+  await main.getByLabel('Crawl Status', { exact: true }).selectOption('NEVER');
+  await main.getByRole('link', { name: 'Review 1 pending camp proposal for Boulder Nature' }).click();
+  await expect(page).toHaveURL(/\/admin\/review\?providerId=boulder$/);
+  await expect(main.getByText('Forest School', { exact: true })).toBeVisible();
+  await expect(main.getByText('Printmaking', { exact: true })).toHaveCount(0);
+  await page.goto('/admin/providers');
+  await main.getByLabel('Search', { exact: true }).fill('arts.example');
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Boulder Nature', exact: true })).toHaveCount(0);
+  await main.getByLabel('Search', { exact: true }).clear();
+  await archive.click();
+  await expect(page).toHaveURL(/\/admin\/providers\?archived=1$/);
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toHaveCount(0);
+  await main.getByRole('link', { name: 'View Active' }).click();
+  await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
+  await create.click();
+  await expect(page).toHaveURL(/\/admin\/providers\/new$/);
+});
