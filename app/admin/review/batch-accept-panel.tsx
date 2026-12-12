@@ -123,7 +123,7 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
           <div key={proposal.id} className="glass-panel p-5">
             <div className="flex items-center gap-2 mb-1">
               <h3 className="font-semibold text-bark-700 truncate">
-                <Link className="underline" href={`/admin/review/${proposal.id}${queueSearch ? `?${queueSearch}` : ''}`}>{proposal.campName}</Link>
+                <Link prefetch={false} className="underline" href={`/admin/review/${proposal.id}${queueSearch ? `?${queueSearch}` : ''}`}>{proposal.campName}</Link>
               </h3>
               <span className="text-xs text-bark-300 shrink-0">{proposal.communitySlug}</span>
               <ShadowAutoAcceptBadge show={proposal.shadowAutoAccept} />

@@ -1,3 +1,4 @@
+import { getReviewSnapshot, type CaptureIdentity } from '@/lib/ingestion/review-snapshot';
 import { parseAnySnapshotSourceRef, type Snapshot, type SnapshotStore } from '@kontourai/traverse/fetch';
 
 import { isSnapshotIntact } from '@/lib/ingestion/snapshot-integrity';
@@ -29,7 +30,7 @@ export function isProposalSnapshotResolved(
 
 async function resolveWithStore(
   proposal: ShadowSnapshotProposal,
-  getSnapshot: (sourceId: string, bodyHash: string) => Promise<Snapshot | undefined>,
+  getSnapshot: (ref: CaptureIdentity) => Promise<Snapshot | undefined>,
 ): Promise<boolean> {
   try {
     if (!proposal.snapshotRef || !proposal.snapshotBodyHash) return false;
@@ -38,7 +39,7 @@ async function resolveWithStore(
       || !/^[a-f0-9]{64}$/i.test(parsed.bodyHash)
       || parsed.bodyHash !== proposal.snapshotBodyHash) return false;
 
-    const snapshot = await getSnapshot(parsed.sourceId, parsed.bodyHash);
+    const snapshot = await getSnapshot(parsed);
     if (!snapshot
       || snapshot.sourceId !== parsed.sourceId
       || snapshot.bodyHash !== parsed.bodyHash
@@ -63,13 +64,13 @@ export async function resolveProposalSnapshot(
   proposal: ShadowSnapshotProposal,
   store: SnapshotStore = createCampfitSnapshotStore(),
 ): Promise<boolean> {
-  return resolveWithStore(proposal, (sourceId, bodyHash) => store.get(sourceId, bodyHash));
+  return resolveWithStore(proposal, (ref) => getReviewSnapshot(store, ref));
 }
 
 /**
  * Shared bulk resolver for queue/report reads. It constructs one store,
  * bounds active resolution work, and caches immutable snapshot reads by
- * source-id/hash while preserving input order. Each proposal fails closed
+ * capture identity while preserving input order. Each proposal fails closed
  * independently.
  */
 export async function resolveProposalSnapshots(
@@ -82,11 +83,11 @@ export async function resolveProposalSnapshots(
     ? Math.min(options.concurrency!, proposals.length)
     : Math.min(8, proposals.length);
   const snapshotCache = new Map<string, Promise<Snapshot | undefined>>();
-  const getSnapshot = (sourceId: string, bodyHash: string) => {
-    const key = `${sourceId}\0${bodyHash}`;
+  const getSnapshot = (ref: CaptureIdentity) => {
+    const key = JSON.stringify([ref.sourceId, ref.bodyHash, ref.fetchedAt, ref.url]);
     const cached = snapshotCache.get(key);
     if (cached) return cached;
-    const pending = store.get(sourceId, bodyHash).catch(() => undefined);
+    const pending = getReviewSnapshot(store, ref).catch(() => undefined);
     snapshotCache.set(key, pending);
     return pending;
   };

@@ -1,3 +1,4 @@
+import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 import { parseSnapshotSourceRef } from '@kontourai/traverse/fetch';
 
 import { getPool } from '@/lib/db';
@@ -26,7 +27,7 @@ export async function loadCampTrustDisplays(
   await Promise.all([...byKey].map(async ([key, evidence]) => {
     const parsed = parseSnapshotSourceRef(evidence.sourceRef);
     if (!parsed) return;
-    const snapshot = await store.get(parsed.sourceId, parsed.bodyHash);
+    const snapshot = await getReviewSnapshot(store, parsed);
     if (!snapshot || snapshot.bodyHash !== parsed.bodyHash || snapshot.url !== parsed.url || snapshot.fetchedAt !== parsed.fetchedAt) return;
     const citation = resolveCitationText({
       snapshotRef: evidence.sourceRef,

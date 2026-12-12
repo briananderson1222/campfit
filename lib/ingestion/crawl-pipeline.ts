@@ -864,7 +864,7 @@ async function runKnownCampStrategy(
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,
-                refreshGuard: options.staleReviewsOnly ? 'stale' : options.dueOnly ? 'empty' : undefined,
+                refreshGuard: options.staleReviewsOnly ? 'stale' : options.dueOnly ? 'empty' : 'manual',
                 sourceUrl: camp.websiteUrl,
                 rawExtraction: result.rawExtraction,
                 proposedChanges,
@@ -1075,7 +1075,19 @@ async function runSourceSweepBody(
             extractionModel: record.extractionModel,
             snapshotRef: meta.snapshotRef,
             snapshotBodyHash: meta.snapshotBodyHash,
+          }).catch(async (error: unknown) => {
+            if (!(error instanceof Error) || !error.message.startsWith('review-preserved:')) throw error;
+            // A pending review for one course must not drop the rest of the catalog.
+            await tracker.recordItemOutcome({
+              status: 'error', campId, campName: record.itemName, url: meta.sourceUrl,
+              model: record.extractionModel, durationMs: Date.now() - startMs, error: error.message,
+            });
+            return null;
           });
+          if (!proposalId) {
+            itemsProcessed++;
+            return null;
+          }
         }
         await tracker.recordItemOutcome({
           status: changesFound > 0 ? 'ok' : 'no_changes',

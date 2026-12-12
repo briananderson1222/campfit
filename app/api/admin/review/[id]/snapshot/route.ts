@@ -1,3 +1,4 @@
+import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 /**
  * GET /api/admin/review/[id]/snapshot — R2/AC2 (campfit#91
  * review-provenance-validation, Wave 1 Task 3): read-only drill-down that
@@ -53,8 +54,6 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
   if (!proposal) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
   if (!proposal.snapshotRef) {
-    // The honest, expected state for every real proposal today — see the
-    // file header note. Not a malfunction.
     return NextResponse.json({ error: 'no_snapshot_ref' }, { status: 404 });
   }
 
@@ -64,7 +63,7 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
   }
 
   const store = createCampfitSnapshotStore();
-  const snapshot = await store.get(parsed.sourceId, parsed.bodyHash);
+  const snapshot = await getReviewSnapshot(store, parsed);
   if (!snapshot) {
     return NextResponse.json({ error: 'snapshot_not_found_in_store' }, { status: 404 });
   }

@@ -1274,6 +1274,9 @@ describe('directory-wide refresh', () => {
     await expect(createProposal({ ...stale, rawExtraction: { incomplete: {} } })).rejects.toThrow('review-preserved');
     await expect(createProposal({ ...stale, snapshotRef: null })).rejects.toThrow('review-preserved');
     expect((await getProposal(id))!.status).toBe('PENDING');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "appliedFields" = ARRAY['city'] WHERE id = $1`, [id]);
+    await expect(createProposal({ ...input, refreshGuard: 'manual' })).rejects.toThrow('review-preserved');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "appliedFields" = '{}' WHERE id = $1`, [id]);
     const fresh = await createProposal(stale);
     expect((await getProposal(id))!.status).toBe('SKIPPED');
     expect((await getProposal(fresh))!.status).toBe('PENDING');

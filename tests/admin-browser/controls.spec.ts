@@ -672,6 +672,7 @@ test('a moderator follows a run to the correct changes and keeps the review filt
   await main.getByRole('link', { name: 'Dates, fees or registration' }).click();
   await expect(main.getByText('Watercolor Workshop')).toHaveCount(0);
   await main.getByRole('link', { name: /Clay Explorers/ }).click();
+  await expect(main.getByText(/No snapshot was saved/)).toBeVisible();
   await expect(page).toHaveURL(/check-fee\?.*runId=link-review.*focus=details/);
   await main.getByRole('link', { name: /Back to queue|Back to review/i }).first().click();
   await expect(main.getByRole('link', { name: 'Dates, fees or registration' })).toHaveAttribute('aria-current', 'page');
@@ -688,4 +689,25 @@ test('a moderator can locate an unnamed listing hidden from the directory', asyn
   await expect(main.getByText(/Showing 1 of/)).toBeVisible();
   await main.getByRole('link', { name: /Untitled item 12/ }).click();
   await expect(page).toHaveURL(/\/admin\/camps\/paint$/);
+});
+
+test('a large review queue pages through one run and keeps its filter on return', async ({ page }) => {
+  await getTestPool().query(`
+    INSERT INTO "CrawlRun" (id,status,"completedAt") VALUES ('large','COMPLETED',now());
+    INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category)
+      SELECT 'sample-'||n, 'sample-'||n, 'Program '||n, 'denver','SUMMER_DAY','ARTS' FROM generate_series(1, 26) n;
+    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","crawlRunId","overallConfidence","proposedChanges")
+      SELECT 'review-'||n, 'sample-'||n, 'https://example.org/camp', 'large', n/100.0,
+        '{"city":{"old":"Denver","new":"Aurora","mode":"update"}}' FROM generate_series(1, 26) n;
+  `);
+  await login(page, 'moderator', '/admin/review?runId=large&focus=recent');
+  const main = page.locator('main').last();
+  await expect(main.getByText('Page 1 of 2')).toBeVisible();
+  await expect(main.getByText('Program 26')).toHaveCount(0);
+  await main.getByRole('link', { name: 'Next', exact: true }).click();
+  await main.getByRole('link', { name: /Program 26/ }).click();
+  await main.getByRole('link', { name: /Back to queue|Back to review/i }).first().click();
+  await expect(main.getByText('Page 2 of 2')).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Past 24 hours' })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/runId=large/);
 });

@@ -130,6 +130,22 @@ describe('getRankedReviewQueue', () => {
     expect(proposals.find((row) => row.id === failingId)).toHaveProperty('shadowAutoAccept', false);
   });
 
+  it('separates upcoming changes from past sessions and partial approvals', async () => {
+    const pool = getTestPool();
+    const crawlRunId = await insertCrawlRun(pool);
+    for (const startDate of ['2020-10-01', '2099-01-12']) {
+      await insertProposal(pool, {
+        campId: await insertCamp(pool), crawlRunId, overallConfidence: 0.4,
+        proposedChanges: { schedules: { old: [], new: [{ startDate }] } },
+      });
+    }
+    const page = await getRankedReviewQueue({ focus: 'upcoming', runId: crawlRunId, limit: 1 });
+    expect(page.total).toBe(1);
+    expect(page.needsReview[0].proposedChanges.schedules.new).toEqual([{ startDate: '2099-01-12' }]);
+    await pool.query(`UPDATE "CampChangeProposal" SET "appliedFields" = ARRAY['schedules']`);
+    expect((await getRankedReviewQueue({ focus: 'upcoming' })).total).toBe(0);
+  });
+
   it('(a)-(c) lane membership matches deriveFieldCorroboration, batchReady DESC, needsReview ASC', async () => {
     const pool = getTestPool();
     const runA1 = await insertCrawlRun(pool);

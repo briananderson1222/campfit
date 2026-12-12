@@ -102,6 +102,7 @@ export function useCrawl() {
 
   return {
     state, error, outcome, start, reset,
+    reviewHref: runId ? `/admin/review?runId=${encodeURIComponent(runId)}` : undefined,
     logHref: runId ? `/admin/crawls?runId=${runId}` : undefined,
     progress: progress && {
       processed: progress.processedCamps, total: progress.totalCamps,

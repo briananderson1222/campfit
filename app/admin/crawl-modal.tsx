@@ -37,7 +37,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
   const [loading, setLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [revision, setRevision] = useState(0);
-  const { state, progress, start, reset, error, logHref, outcome } = useCrawl();
+  const { state, progress, start, reset, error, logHref, reviewHref, outcome } = useCrawl();
   const specific = priority === 'specific';
   const onboarding = priority === 'onboard_url';
   const camps = specific ? selected : results;
@@ -115,7 +115,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
           </> : <>
             {logHref && <Link onClick={close} href={logHref} className="text-sm underline">View crawl log</Link>}
             {state !== 'running' && <Button onClick={reset}>Configure another</Button>}
-            {state === 'done' && !!progress?.proposals && <Link href="/admin/review" className="btn-primary text-sm">Review changes</Link>}
+            {state === 'done' && !!progress?.proposals && reviewHref && <Link href={reviewHref} className="btn-primary text-sm">Review changes</Link>}
           </>}>
           {state === 'idle' ? (
             <div className="space-y-4 text-sm">
@@ -160,7 +160,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                   </Field>
                 )}
                 {priority === 'ready' && <p>Oldest attempts first. Skips camps checked in the last 24 hours and camps awaiting review.</p>}
-                {camps.some(c => c.pendingReview) && <p className="text-amber-800" role="status">New proposals will replace pending changes for selected camps. <Link className="underline" href="/admin/review">Review them first</Link></p>}
+                {camps.some(c => c.pendingReview) && <p className="text-amber-800" role="status">New proposals can replace pending changes. Saved decisions and partial approvals are protected. <Link className="underline" href="/admin/review">Review them first</Link></p>}
                 <div className="flex justify-between">
                   <strong>{specific ? 'Search results' : 'Camps to check'}</strong>
                   <button className="underline" disabled={loading} onClick={() => setRevision(r => r + 1)}>Refresh preview</button>

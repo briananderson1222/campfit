@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
+import { getPendingCount, getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
 import { reportedOverallConfidence, storedExtractionIncompleteness } from '@/lib/admin/proposal-extraction-status';
 import { cn } from '@/lib/utils';
 import { ChevronRight, AlertTriangle, Clock, Flag } from 'lucide-react';
@@ -102,17 +102,14 @@ export default async function ReviewQueuePage(
   const limit = 25;
   const offset = (page - 1) * limit;
 
-  const [{ batchReady, needsReview, total: proposalTotal, rankedCount }, { camps: unverifiedCamps, total: unverifiedTotal }, { reports, total: reportTotal }] =
+  const [{ batchReady, needsReview, total: proposalTotal, rankedCount, batchTotal, individualTotal }, { camps: unverifiedCamps, total: unverifiedTotal }, { reports, total: reportTotal }] =
     await Promise.all([
-      getRankedReviewQueue({
-        // Ranked-queue pagination is per-lane, not one combined page (see
-        // getRankedReviewQueue's own header comment) — the shared
-        // page/offset control below only applies to the unverified/reports
-        // tabs; the proposals tab renders each lane's full (safety-capped)
-        // set instead.
-        ...filters,
+      tab === 'proposals' ? getRankedReviewQueue({
+        ...filters, limit, offset,
         communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-      }),
+      }) : getPendingCount(auth.access.isAdmin ? undefined : auth.access.communities).then(total => ({
+        total, rankedCount: total, batchReady: [], needsReview: [], batchTotal: 0, individualTotal: 0,
+      })),
       getUnverifiedCamps({
         limit,
         offset,
@@ -126,15 +123,10 @@ export default async function ReviewQueuePage(
     ]);
 
   const activeTotal = tab === 'unverified' ? unverifiedTotal
-    : tab === 'reports' ? reportTotal
-    : proposalTotal;
-  // The proposals tab's two lanes are not paginated by this shared control
-  // (see the fetch comment above) — only unverified/reports show it.
-  const totalPages = tab === 'proposals' ? 1 : Math.ceil(activeTotal / limit);
-
-  if (tab !== 'proposals' && page > Math.max(1, totalPages)) {
-    redirect(buildReviewHref({ tab, page: Math.max(1, totalPages) }));
-  }
+    : tab === 'reports' ? reportTotal : Math.max(batchTotal, individualTotal);
+  const totalPages = Math.max(1, Math.ceil(activeTotal / limit));
+  if (page > totalPages) redirect(buildReviewHref({ tab, page: totalPages, ...filters }));
+  const queueHref = buildReviewHref({ ...filters, page: page > 1 ? page : undefined });
 
   return (
     <div>
@@ -201,7 +193,7 @@ export default async function ReviewQueuePage(
 
       {tab === 'proposals' && (
         <nav aria-label="Filter proposals" className="mb-5 flex flex-wrap gap-2 text-sm">
-          {Object.entries({ '': 'All changes', recent: 'Past 24 hours', details: 'Dates, fees or registration',
+          {Object.entries({ '': 'All changes', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
             incomplete: 'Partial reads', missing: 'Missing snapshot reference', older: 'Over 30 days old' }).map(([value, label]) => (
             <Link key={value} prefetch={false} href={buildReviewHref({ ...filters, focus: value })}
               aria-current={(focus ?? '') === value ? 'page' : undefined}
@@ -224,21 +216,23 @@ export default async function ReviewQueuePage(
               <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
                 Batch-ready
                 <span className="text-sm font-normal text-bark-400">
-                  ({batchReady.length}) — matching evidence, highest confidence first
+                  ({batchTotal}) · Matching evidence, highest confidence first
                 </span>
               </h2>
-              <BatchAcceptPanel key={buildReviewHref(filters)} proposals={batchReady} queueSearch={buildReviewHref(filters).split('?')[1]} />
+              {batchTotal > 0 && !batchReady.length
+                ? <p>Batch changes are on earlier pages.</p>
+                : <BatchAcceptPanel key={queueHref} proposals={batchReady} queueSearch={queueHref.split('?')[1]} />}
             </section>
 
             <section>
               <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
                 Needs individual review
                 <span className="text-sm font-normal text-bark-400">
-                  ({needsReview.length}) — lowest confidence first
+                  ({individualTotal}) · Lowest confidence first
                 </span>
               </h2>
               {needsReview.length === 0 ? (
-                <div className="glass-panel p-10 text-center text-bark-300 text-sm">Nothing needs individual review right now.</div>
+                <div className="glass-panel p-10 text-center text-bark-300 text-sm">{individualTotal ? 'Individual changes are on earlier pages.' : 'Nothing needs individual review right now.'}</div>
               ) : (
                 <div className="space-y-3">
                   {needsReview.map(proposal => {
@@ -246,7 +240,7 @@ export default async function ReviewQueuePage(
                     const conf = reportedOverallConfidence(proposal);
                     return (
                       <Link
-                        key={proposal.id}
+                        key={proposal.id} prefetch={false}
                         href={buildDetailHref(proposal.id, { page, ...filters })}
                         className="glass-panel p-5 flex items-center gap-4 hover:border-pine-300/60 transition-colors group"
                       >
@@ -374,11 +368,11 @@ export default async function ReviewQueuePage(
       {totalPages > 1 && (
         <div className="flex justify-center gap-2 mt-8">
           {page > 1 && (
-            <Link href={buildReviewHref({ tab, page: page - 1, campId, providerId })} className="btn-secondary text-sm">Previous</Link>
+            <Link href={buildReviewHref({ tab, page: page - 1, ...filters })} className="btn-secondary text-sm">Previous</Link>
           )}
           <span className="px-4 py-2 text-sm text-bark-400">Page {page} of {totalPages}</span>
           {page < totalPages && (
-            <Link href={buildReviewHref({ tab, page: page + 1, campId, providerId })} className="btn-secondary text-sm">Next</Link>
+            <Link href={buildReviewHref({ tab, page: page + 1, ...filters })} className="btn-secondary text-sm">Next</Link>
           )}
         </div>
       )}

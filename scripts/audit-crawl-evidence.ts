@@ -1,3 +1,4 @@
+import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 import { parseSnapshotSourceRef } from '@kontourai/traverse/fetch';
 import { getPool } from '@/lib/db';
 import { resolveCitationText, storedPreparedArtifact } from '@/lib/admin/citation-text';
@@ -34,7 +35,7 @@ async function audit() {
       if (!row.snapshotRef || !row.snapshotBodyHash) { counts.missingRef++; continue; }
       const ref = parseSnapshotSourceRef(row.snapshotRef);
       if (!ref || ref.bodyHash !== row.snapshotBodyHash) { counts.mismatch++; continue; }
-      const snapshot = await store.get(ref.sourceId, ref.bodyHash).catch(() => undefined);
+      const snapshot = await getReviewSnapshot(store, ref).catch(() => undefined);
       if (!snapshot) { counts.unavailable++; continue; }
       if (snapshot.url !== ref.url || snapshot.bodyHash !== ref.bodyHash || snapshot.fetchedAt !== ref.fetchedAt ||
           !isSnapshotIntact(snapshot)) { counts.mismatch++; continue; }
