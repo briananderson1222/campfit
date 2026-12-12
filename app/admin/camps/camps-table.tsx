@@ -19,19 +19,22 @@ interface CampRow {
   scheduleCount: number;
   missingFieldCount: number;
   pendingProposals: number;
+  hasWebsite: boolean;
 }
 
 export function CampsTable({
   camps,
+  needsWebsite,
   archived,
 }: {
   camps: CampRow[];
+  needsWebsite?: boolean;
   archived: 'active' | 'archived';
 }) {
   const [search, setSearch] = useState('');
   const [communityFilter, setCommunityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED'>('ALL');
+  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE'>(needsWebsite ? 'WEBSITE' : 'ALL');
 
   const communityOptions = useMemo(
     () => ['ALL', ...Array.from(new Set(camps.map((camp) => camp.communitySlug).filter(Boolean)))],
@@ -48,6 +51,7 @@ export function CampsTable({
       const matchesCommunity = communityFilter === 'ALL' || camp.communitySlug === communityFilter;
       const matchesStatus = statusFilter === 'ALL' || camp.registrationStatus === statusFilter;
       const matchesQuality = qualityFilter === 'ALL'
+        || (qualityFilter === 'WEBSITE' && !camp.hasWebsite)
         || (qualityFilter === 'PENDING' && camp.pendingProposals > 0)
         || (qualityFilter === 'MISSING' && camp.missingFieldCount > 0)
         || (qualityFilter === 'NEVER_VERIFIED' && !camp.lastVerifiedAt);
@@ -105,6 +109,7 @@ export function CampsTable({
             >
               <option value="ALL">All camps</option>
               <option value="PENDING">Pending proposals</option>
+              <option value="WEBSITE">Needs website fix</option>
               <option value="MISSING">Missing fields</option>
               <option value="NEVER_VERIFIED">Never verified</option>
             </select>
@@ -119,7 +124,7 @@ export function CampsTable({
         {filteredCamps.length === 0 ? (
           <p className="py-8 text-center text-sm text-bark-300">No camps match the current filters</p>
         ) : filteredCamps.map((camp) => (
-          <div key={camp.id} className={cn('glass-panel p-4', !camp.websiteUrl && 'border-red-200/60 bg-red-50/20')}>
+          <div key={camp.id} className={cn('glass-panel p-4', !camp.hasWebsite && 'border-red-200/60 bg-red-50/20')}>
             <div className="mb-2 flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <Link
@@ -130,7 +135,7 @@ export function CampsTable({
                 </Link>
                 <p className="mt-0.5 text-xs text-bark-300">{camp.communitySlug}</p>
               </div>
-              {camp.websiteUrl && (
+              {camp.hasWebsite && camp.websiteUrl && (
                 <a
                   href={camp.websiteUrl}
                   target="_blank"
@@ -169,9 +174,9 @@ export function CampsTable({
                   </span>
                 )}
               </div>
-              {archived === 'archived' ? null : camp.websiteUrl
+              {archived === 'archived' ? null : camp.hasWebsite
                 ? <RecrawlButton campId={camp.id} campName={camp.name} />
-                : <UrlEditor campId={camp.id} />}
+                : <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />}
             </div>
           </div>
         ))}
@@ -202,7 +207,7 @@ export function CampsTable({
                   key={camp.id}
                   className={cn(
                     'border-b border-cream-200/50 transition-colors hover:bg-cream-100/60',
-                    !camp.websiteUrl ? 'bg-red-50/30' : index % 2 === 0 ? 'bg-white/20' : 'bg-cream-50/30',
+                    !camp.hasWebsite ? 'bg-red-50/30' : index % 2 === 0 ? 'bg-white/20' : 'bg-cream-50/30',
                   )}
                 >
                   <td className="px-4 py-3">
@@ -247,10 +252,10 @@ export function CampsTable({
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      {archived === 'archived' ? null : camp.websiteUrl
+                      {archived === 'archived' ? null : camp.hasWebsite
                         ? <RecrawlButton campId={camp.id} campName={camp.name} />
-                        : <UrlEditor campId={camp.id} />}
-                      {camp.websiteUrl && (
+                        : <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />}
+                      {camp.hasWebsite && camp.websiteUrl && (
                         <a
                           href={camp.websiteUrl}
                           target="_blank"

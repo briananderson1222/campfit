@@ -71,5 +71,5 @@ export interface IngestionSourceConfig {
 export const INGESTION_SOURCES: IngestionSourceConfig[] = [
   { key: "avid4", name: "Avid4 Adventure", url: "https://avid4.com/day-camps/colorado/" },
   { key: "denver-art-museum", name: "Denver Art Museum", url: "https://www.denverartmuseum.org/en/summer-camps" },
-  { key: "idtech", name: "iD Tech", url: "https://www.idtech.com/courses" },
+  { key: "idtech", name: "iD Tech at University of Denver", url: "https://www.idtech.com/locations/colorado-summer-camps/university-of-denver" },
 ];

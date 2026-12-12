@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
 import { CrawlModal } from '@/app/admin/crawl-modal';
 import { SchedulePanel } from './schedule-panel';
 import type { CrawlRun, CrawlCampLogEntry } from '@/lib/admin/types';
-import { campLogHeldBackLabel, campLogModelLine, campLogOutcome, campLogOutcomeCounts, campLogOutcomeNote, outputCapCount } from './camp-log-view';
+import type { QueueSummary } from '@/lib/admin/crawl-queue';
+import { retryTargets, campLogHeldBackLabel, campLogModelLine, campLogOutcome, campLogOutcomeCounts, campLogOutcomeNote, outputCapCount } from './camp-log-view';
 
 function durationLabel(startedAt: string, completedAt: string | null, isRunning = false): string {
   const end = isRunning ? Date.now() : (completedAt ? new Date(completedAt).getTime() : Date.now());
@@ -142,6 +143,7 @@ interface RunWithLog extends CrawlRun {
 
 function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run: RunWithLog; highlight: boolean; campNames: Record<string, string>; onRetry: (campIds: string[] | undefined) => void }) {
   const run = initialRun;
+  const retryIds = retryTargets(run);
   const [expanded, setExpanded] = useState(highlight || run.status === 'RUNNING');
   const [elapsed, setElapsed] = useState(() => durationLabel(run.startedAt, run.completedAt, run.status === 'RUNNING'));
 
@@ -220,12 +222,12 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
               Review →
             </Link>
           )}
-          {(run.status === 'FAILED' || (run.status === 'RUNNING' && run.processedCamps === 0 && (Date.now() - new Date(run.startedAt).getTime()) > 300000)) && (
+          {retryIds.length > 0 && (
             <button
-              onClick={() => onRetry(run.campIds ?? undefined)}
-              className="text-xs px-2 py-1 bg-red-50 border border-red-200 text-red-500 rounded-lg font-medium hover:bg-red-100 transition-colors shrink-0 flex items-center gap-1"
+              onClick={() => onRetry(retryIds)}
+              className="text-xs px-2 py-1 bg-red-50 border border-red-200 text-red-700 rounded-lg font-medium hover:bg-red-100 shrink-0 flex items-center gap-1"
             >
-              <RefreshCw className="w-3 h-3" /> {run.campIds?.length ? 'Retry' : 'Choose camps'}
+              <RefreshCw className="w-3 h-3" /> Retry {retryIds.length}
             </button>
           )}
         </div>
@@ -311,9 +313,7 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
               <div className="px-3 py-4 space-y-1">
                 <p className="text-xs text-red-500 font-medium">No camps were crawled</p>
                 <p className="text-xs text-bark-300">
-                  {run.campIds?.length
-                    ? `The selected camp${run.campIds.length > 1 ? 's have' : ' has'} no website URL — add one to enable crawling.`
-                    : 'No camps matched the crawl criteria.'}
+                  No eligible camps remained when this run started. Refresh the preview to check availability.
                 </p>
                 {run.campIds && run.campIds.length > 0 && (
                   <p className="text-xs text-bark-300">{run.campIds.map(id => campNames[id] ?? id).join(', ')}</p>
@@ -330,6 +330,7 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
 export function CrawlMonitor({ communities }: { communities?: string[] }) {
   const searchParams = useSearchParams();
   const [runs, setRuns] = useState<RunWithLog[]>([]);
+  const [queue, setQueue] = useState<QueueSummary | null>(null);
   const [campNames, setCampNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const highlightId = searchParams.get('runId') ?? undefined;
@@ -355,6 +356,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
       if (controller.signal.aborted) return;
       if (!Array.isArray(data.runs)) throw new Error();
       setRuns(data.runs);
+      setQueue(data.queue ?? null);
       setCampNames(data.campNames ?? {});
       setLoadError(false);
     } catch {
@@ -414,6 +416,20 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
         </div>
       </div>
 
+      {queue ? (
+        <section aria-label="Directory coverage" className="glass-panel mb-4 space-y-3 p-4 text-sm">
+          <div className="flex flex-wrap justify-between gap-2">
+            <h2 className="font-semibold">{queue.ready} ready to crawl</h2>
+            <span>{queue.recent} of {queue.active} crawled in 30 days</span>
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-pine-700 underline">
+            <Link href="/admin/review">{queue.pending} awaiting review</Link>
+            <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
+            <Link href="/admin/crawl-failures">Review recent failures</Link>
+          </div>
+          <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.failed} failed on the last attempt · {queue.upcoming} with current or upcoming dates</p>
+        </section>
+      ) : !loading && !loadError && <p role="alert">Directory counts unavailable. Refresh to try again.</p>}
       {!communities && <SchedulePanel />}
       {loadError && <p role="alert" className="mb-4 text-red-600">Could not refresh crawl history. Try Refresh again.</p>}
       {!loading && !loadError && highlightId && !runs.some(run => run.id === highlightId) && (

@@ -243,6 +243,14 @@ test('scheduled crawl settings persist and the run log opens', async ({ page }) 
   await expect(toggle).toHaveAttribute('aria-pressed', String(wasOn));
   await page.goto('/admin/crawls?runId=failed');
   await expect(page.locator('main').last()).toContainText(/failed/i);
+  await expect(page.getByRole('region', { name: 'Directory coverage' })).toBeVisible();
+  await page.locator('#failed').getByRole('button', { name: 'Retry 1' }).click();
+  const retry = page.getByRole('dialog');
+  await expect(retry.getByRole('button', { name: 'Remove Watercolor Workshop' })).toBeVisible();
+  await expect(retry).toContainText('replace pending changes');
+  await retry.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('link', { name: /need a website fix/ }).click();
+  await expect(page.getByRole('combobox').filter({ has: page.locator('option[value="WEBSITE"]') })).toHaveValue('WEBSITE');
 });
 
 test('source decisions gate discovery, can be changed, and allow candidate onboarding', async ({ page }) => {

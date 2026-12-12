@@ -22,7 +22,7 @@ export default async function CrawlFailuresPage() {
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">Uncrawlable Camps</h1>
         <p className="mt-1 text-sm text-bark-400">
-          Camps with recent crawl failures that likely need manual data fixes, URL replacement, or archiving.
+          These camps failed in the past 45 days. A successful retry removes them from this list.
         </p>
       </div>
 

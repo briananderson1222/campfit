@@ -7,7 +7,9 @@ export const WEBSITE_SQL = `COALESCE(c."websiteUrl" ~* '^https?://[[:alnum:]-]+(
 export const CRAWLABLE_SQL = `${PUBLIC_CAMP_SQL} AND ${WEBSITE_SQL}`;
 export const PENDING_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND proposal.status = 'PENDING')`;
-export const DUE_SQL = `COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
+export const DUE_SQL = `(COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
+  OR EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
+    AND fix."fieldName" = 'websiteUrl' AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt")))
   AND NOT ${PENDING_SQL}`;
 
 export interface QueueSummary {

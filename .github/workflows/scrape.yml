@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: "Inspect the directory or scrape curated sources"
+        description: "Choose a directory operation"
         type: choice
-        default: sources
-        options: [sources, report, migrate-crawl-state, refresh]
+        default: report
+        options: [sources, report, migrate-crawl-state, refresh, repair-links]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.operation == 'refresh' && 330 || 30 }}
     concurrency:
-      group: campfit-scraper-${{ inputs.operation == 'report' && 'report' || 'live' }}
+      group: campfit-scraper-${{ (inputs.operation == 'report' || inputs.dry_run) && github.run_id || 'live' }}
       cancel-in-progress: false
 
     steps:
@@ -55,10 +55,12 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Report crawl queue
-        if: inputs.operation == 'report' || inputs.operation == 'migrate-crawl-state'
+        if: inputs.operation == 'report' || inputs.operation == 'migrate-crawl-state' || inputs.operation == 'repair-links'
         run: |
           if [[ "$OPERATION" == migrate-crawl-state && "$DRY_RUN" != true ]]; then
             pnpm exec tsx scripts/migrate-crawl-state.ts
+          elif [[ "$OPERATION" == repair-links ]]; then
+            pnpm exec tsx scripts/repair-camp-links.ts
           fi
           pnpm exec tsx scripts/crawl-queue-report.ts
         env:

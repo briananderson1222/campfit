@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
+import { getQueueSummary } from '@/lib/admin/crawl-queue';
 import { getCampNamesByIds, getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 
 export const dynamic = 'force-dynamic';
@@ -19,5 +20,6 @@ export async function GET(request: Request) {
     camps.forEach((c) => { campNames[c.id] = c.name; });
   }
 
-  return NextResponse.json({ runs, campNames });
+  const queue = await getQueueSummary(auth.access.isAdmin ? undefined : auth.access.communities).catch(() => null);
+  return NextResponse.json({ runs, campNames, queue });
 }

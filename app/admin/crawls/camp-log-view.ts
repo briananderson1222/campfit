@@ -7,7 +7,7 @@
  * its own outcome: "no changes" on such a run only means nothing changed in
  * the text that was read, so it must never be shown or counted as unchanged.
  */
-import type { CrawlCampLogEntry } from '@/lib/admin/types';
+import type { CrawlCampLogEntry, CrawlRun } from '@/lib/admin/types';
 import { listFieldLabel } from '@/lib/admin/proposal-extraction-status';
 
 export type CampLogOutcome = 'error' | 'incomplete' | 'changed' | 'unchanged';
@@ -98,4 +98,17 @@ export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'model
 export function outputCapCount(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'incomplete'>[]): { truncated: number; extracted: number } {
   const extracted = entries.filter((entry) => entry.status !== 'error');
   return { truncated: extracted.filter((entry) => entry.incomplete?.outputTruncated === true).length, extracted: extracted.length };
+}
+
+/** Partial runs finish as COMPLETED. A retry should never reprocess successes. */
+export function retryTargets(run: Pick<CrawlRun, 'campLog' | 'errorLog' | 'campIds' | 'status'>): string[] {
+  if (run.status === 'RUNNING') return [];
+  const failed = new Set((run.errorLog ?? []).map(item => item.campId));
+  const done = new Set<string>();
+  for (const item of run.campLog ?? []) {
+    if (item.status === 'error') failed.add(item.campId);
+    else done.add(item.campId);
+  }
+  const targets = run.status === 'FAILED' ? [...(run.campIds ?? []), ...failed] : [...failed];
+  return [...new Set(targets)].filter(id => id && id !== 'run' && !id.startsWith('source:') && !done.has(id));
 }

@@ -35,7 +35,8 @@ const SCHEDULE_ID = 'default';
 export async function getLastScheduledRun(): Promise<CrawlRun | null> {
   const pool = getPool();
   const result = await pool.query<CrawlRun>(
-    `SELECT * FROM "CrawlRun" WHERE trigger = 'SCHEDULED' ORDER BY "startedAt" DESC LIMIT 1`,
+    `SELECT * FROM "CrawlRun" WHERE trigger = 'SCHEDULED'
+       AND "triggeredBy" IS DISTINCT FROM 'scrape:traverse-pipeline' ORDER BY "startedAt" DESC LIMIT 1`,
   );
   return result.rows[0] ?? null;
 }

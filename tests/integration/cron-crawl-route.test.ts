@@ -137,7 +137,7 @@ describe('GET /api/cron/crawl', () => {
     const data = await res.json();
 
     expect(resolveCrawlCandidates).toHaveBeenCalledTimes(1);
-    expect(resolveCrawlCandidates).toHaveBeenCalledWith({ priority: 'stale', limit: 5 });
+    expect(resolveCrawlCandidates).toHaveBeenCalledWith({ priority: 'stale', limit: 5, dueOnly: true });
 
     expect(runCrawlPipeline).toHaveBeenCalledTimes(1);
     const [opts] = runCrawlPipeline.mock.calls[0];
@@ -167,28 +167,10 @@ describe('GET /api/cron/crawl', () => {
       updatedBy: 'admin@example.test',
     });
     resolveCrawlCandidates.mockResolvedValue([]);
-    runCrawlPipeline.mockResolvedValue({
-      id: 'run-scheduled-2',
-      startedAt: '2026-07-06T09:00:00.000Z',
-      completedAt: '2026-07-06T09:00:05.000Z',
-      status: 'COMPLETED',
-      totalCamps: 0,
-      processedCamps: 0,
-      errorCount: 0,
-      newProposals: 0,
-      trigger: 'SCHEDULED',
-      triggeredBy: 'cron:scheduled-crawl',
-      campIds: [],
-      errorLog: [],
-      campLog: [],
-    });
-
-    await GET(cronRequest());
-
-    expect(resolveCrawlCandidates).toHaveBeenCalledWith({ priority: 'never_crawled', limit: 10 });
-    const [opts] = runCrawlPipeline.mock.calls[0];
-    expect(opts.campIds).toEqual([]);
-    expect(opts.limit).toBe(10);
+    const res = await GET(cronRequest());
+    expect(resolveCrawlCandidates).toHaveBeenCalledWith({ priority: 'never_crawled', limit: 10, dueOnly: true });
+    expect(await res.json()).toEqual({ ran: false, reason: 'nothing_due' });
+    expect(runCrawlPipeline).not.toHaveBeenCalled();
   });
 
   it('degrades to an explicit 500 (never an unhandled rejection or a silent 200) when runCrawlPipeline rejects', async () => {

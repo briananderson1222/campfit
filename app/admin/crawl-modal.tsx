@@ -9,7 +9,7 @@ import { useCrawl } from './use-crawl';
 
 type Strategy = Exclude<CrawlPriority, 'stale'> | 'onboard_url';
 const strategies: Record<Strategy, string> = {
-  all: 'Highest priority', missing: 'Missing information',
+  ready: 'Ready to crawl', all: 'All eligible websites', missing: 'Missing information',
   coming_soon: 'Registration opening soon', never_crawled: 'Never crawled',
   specific: 'Choose camps by name', onboard_url: 'Discover programs from a website',
 };
@@ -24,7 +24,7 @@ interface Props {
 export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }: Props) {
   const id = useId();
   const [open, setOpen] = useState(!!forceOpen);
-  const [priority, setPriority] = useState<Strategy>(retryWithCampIds?.length ? 'specific' : 'all');
+  const [priority, setPriority] = useState<Strategy>(retryWithCampIds?.length ? 'specific' : 'ready');
   const [community, setCommunity] = useState(communities?.[0] ?? '');
   const [limit, setLimit] = useState(10);
   const [query, setQuery] = useState('');
@@ -89,7 +89,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
     if (onboarding) {
       void start('/api/admin/crawl/onboard-url', { url: url.trim(), communitySlug: community.trim() || 'denver' });
     } else {
-      void start('/api/admin/crawl/start', { campIds: camps.map(c => c.id), discover });
+      void start('/api/admin/crawl/start', { campIds: camps.map(c => c.id), discover, dueOnly: priority === 'ready' });
     }
   }
 
@@ -159,6 +159,8 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                     </Select>
                   </Field>
                 )}
+                {priority === 'ready' && <p>Oldest attempts first. Skips camps checked in the last 24 hours and camps awaiting review.</p>}
+                {camps.some(c => c.pendingReview) && <p className="text-amber-800" role="status">New proposals will replace pending changes for selected camps. <Link className="underline" href="/admin/review">Review them first</Link></p>}
                 <div className="flex justify-between">
                   <strong>{specific ? 'Search results' : 'Camps to check'}</strong>
                   <button className="underline" disabled={loading} onClick={() => setRevision(r => r + 1)}>Refresh preview</button>
@@ -169,15 +171,22 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                     {results.map(camp => <li key={camp.id} className="py-2">
                       {specific ? <Checkbox checked={selected.some(c => c.id === camp.id)} onChange={() => toggle(camp)}
                         label={`${camp.name} · ${camp.communitySlug}`} /> : <>{camp.name} · {camp.communitySlug}</>}
+                      <p className="mt-0.5 break-words text-xs text-bark-500">
+                        {camp.websiteUrl?.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}
+                        {' · '}{camp.lastCrawledAt ? 'Crawled ' + new Date(camp.lastCrawledAt).toLocaleDateString() : 'No completed crawl'}
+                        {camp.lastCrawlAttemptAt && (!camp.lastCrawledAt || new Date(camp.lastCrawlAttemptAt) > new Date(camp.lastCrawledAt)) &&
+                          ' · Failed ' + new Date(camp.lastCrawlAttemptAt).toLocaleDateString()}
+                        {camp.pendingReview && ' · Pending review'}
+                      </p>
                     </li>)}
                   </ul>
-                ) : !previewError && (!specific || query.trim()) && <p>No matching camps with a website.</p>}
+                ) : !previewError && (!specific || query.trim()) && <p>{priority === 'ready' ? 'Nothing is due. Choose another filter for a manual check.' : 'No matching camps with a valid website.'}</p>}
                 <Checkbox checked={discover} onChange={e => setDiscover(e.target.checked)} label="Also discover and add new programs from listing pages" />
               </>}
             </div>
           ) : (
             <div role="status" className="space-y-2">
-              <strong>{state === 'running' ? 'Crawl in progress…' : state === 'done' ? 'Complete' : error}</strong>
+              <strong>{state === 'running' ? 'Crawl in progress…' : state === 'done' ? (progress?.errors ? 'Finished with errors' : 'Complete') : error}</strong>
               {outcome && <p>{outcome.created} programs added · {outcome.skipped} already listed{outcome.providerCreated && ' · New provider created'}</p>}
               {!!outcome?.skipped && <p className="text-sm">{outcome.skippedNames.join(', ')}</p>}
               {progress && <p>{progress.processed} of {progress.total} camps · {progress.proposals} proposals · {progress.errors} errors</p>}

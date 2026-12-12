@@ -127,6 +127,7 @@ export function SchedulePanel() {
         </button>
       </div>
 
+      <p className="text-xs text-bark-500">Daily batches skip open reviews and camps attempted in the last 24 hours. The weekly source sweep runs separately.</p>
       <div className="flex flex-wrap gap-4">
         <label className="text-xs font-medium text-bark-400 flex flex-col gap-1">
           Priority
@@ -166,7 +167,7 @@ export function SchedulePanel() {
 
       <div className="text-xs text-bark-300 space-y-1 pt-1 border-t border-cream-200/40">
         <p className="pt-1.5">
-          Last run:{' '}
+          Last daily run:{' '}
           {lastRun
             ? <Link href={`/admin/crawls?runId=${lastRun.id}`} className="text-pine-500 hover:text-pine-600 font-medium">
                 {describeLastRun(lastRun)}

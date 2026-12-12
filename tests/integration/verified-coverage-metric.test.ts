@@ -81,6 +81,7 @@ function expectedVerified(scope?: string) {
 
 beforeAll(async () => {
   await assertTestDatabase();
+  await getTestPool().query('TRUNCATE TABLE "Camp" CASCADE');
 });
 
 afterEach(async () => {

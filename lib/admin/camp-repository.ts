@@ -5,6 +5,8 @@
  * no ORM. Schema source of truth is the SQL in `prisma/migrations/`, run
  * through node-pg-migrate (see `scripts/test-db-reset.ts`'s header comment).
  */
+import { WEBSITE_SQL, PENDING_SQL } from './crawl-queue';
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import type { Camp, CampType, CampCategory, CampAgeGroup, CampSchedule, CampPricing } from '@/lib/types';
 import { isValidHttpUrl } from './onboarding-validation';
@@ -65,6 +67,7 @@ export async function updateAdminCampFields(
   campId: string,
   updates: Array<[string, unknown]>,
   actor = 'admin',
+  condition?: { expectedWebsite: string },
 ): Promise<{ current: Record<string, unknown>; changes: Array<[string, unknown]> } | null> {
   const changes = [...updates];
   for (const [field] of updates) {
@@ -79,7 +82,9 @@ export async function updateAdminCampFields(
     await lockCampForClaimWrites(client, campId);
     const { rows } = await client.query<Record<string, unknown>>(`SELECT * FROM "Camp" WHERE id = $1 FOR UPDATE`, [campId]);
     current = rows[0];
-    if (!current) {
+    if (!current || (condition && ((current.websiteUrl ?? '') !== condition.expectedWebsite ||
+      !(await client.query(`SELECT c.id FROM "Camp" c WHERE c.id = $1 AND ${PUBLIC_CAMP_SQL}
+        AND NOT ${PENDING_SQL}`, [campId])).rowCount))) {
       await client.query('ROLLBACK');
       return null;
     }
@@ -97,6 +102,13 @@ export async function updateAdminCampFields(
       campId,
       ...changes.map(([, value]) => value ?? null),
     ]);
+    if (condition) {
+      // Audited link repairs must commit the URL and history together.
+      await writeChangeLogs(changes.map(([fieldName, newValue]) => ({
+        campId, proposalId: null, fieldName, newValue, oldValue: current![fieldName],
+        changedBy: actor, changeType: current![fieldName] ? 'UPDATE' : 'FIELD_POPULATED',
+      })), client);
+    }
     await clearApprovedPageFingerprints(client, campId, fields);
     // The edited values were not reviewed: none of them reads as verified.
     await withdrawEditedFields(client, campId, fields, {
@@ -199,6 +211,7 @@ export interface AdminCampRow {
   scheduleCount: number;
   missingFieldCount: number;
   pendingProposals: number;
+  hasWebsite: boolean;
 }
 
 export async function getAdminCampDetail(campId: string): Promise<AdminCampDetail | null> {
@@ -245,22 +258,22 @@ export async function getAdminCampsWithQuality(
   communitySlugs?: string[],
 ): Promise<AdminCampRow[]> {
   const values: unknown[] = [];
-  const communityClause = communitySlugs && communitySlugs.length > 0
+  const communityClause = communitySlugs
     ? `AND c."communitySlug" = ANY($1::text[])`
     : '';
   if (communityClause) values.push(communitySlugs);
   const { rows } = await db().query<AdminCampRow>(`
-    SELECT c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
+    SELECT ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
       c."communitySlug", c."registrationStatus",
       (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL) AS "scheduleCount",
       (CASE WHEN c.description = '' OR c.description IS NULL THEN 1 ELSE 0 END +
-       CASE WHEN c."websiteUrl" = '' OR c."websiteUrl" IS NULL THEN 1 ELSE 0 END +
+       CASE WHEN NOT ${WEBSITE_SQL} THEN 1 ELSE 0 END +
        CASE WHEN c.neighborhood = '' OR c.neighborhood IS NULL THEN 1 ELSE 0 END +
        CASE WHEN c."registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
       (SELECT COUNT(*)::int FROM "CampChangeProposal"
        WHERE "campId" = c.id AND status = 'PENDING') AS "pendingProposals"
     FROM "Camp" c
-    WHERE c."archivedAt" IS ${archived === 'archived' ? 'NOT NULL' : 'NULL'}
+    WHERE ${archived === 'archived' ? 'c."archivedAt" IS NOT NULL' : PUBLIC_CAMP_SQL}
       ${communityClause}
     ORDER BY "missingFieldCount" DESC, "lastVerifiedAt" ASC NULLS FIRST
   `, values);

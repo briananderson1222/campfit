@@ -48,6 +48,9 @@ function pipelineResult(overrides: Partial<TraversePipelineSourceResult> = {}): 
 }
 
 function testToIngestionReportEntry() {
+  assert.equal(toIngestionReportEntry(pipelineResult()).ok, false);
+  assert.equal(toIngestionReportEntry(pipelineResult({ notModified: true })).ok, true);
+  assert.equal(toIngestionReportEntry(pipelineResult({ contentUnchanged: true })).ok, true);
   const healthy = toIngestionReportEntry(
     pipelineResult({ ok: true, itemCount: 3, routedProposalIds: ["p1", "p2", null] })
   );

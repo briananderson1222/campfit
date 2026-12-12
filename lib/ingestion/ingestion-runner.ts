@@ -82,10 +82,12 @@ export function toIngestionReportEntry(result: TraversePipelineSourceResult): In
   const errors: string[] = [];
   if (result.fetchError) errors.push(`fetch: ${result.fetchError}`);
   if (result.extractionError) errors.push(`extract: ${result.extractionError}`);
+  const empty = result.ok && !result.notModified && !result.contentUnchanged && result.itemCount === 0;
+  if (empty) errors.push("No programs extracted. Check the listing URL and extraction coverage.");
   return {
     source: result.source,
     url: result.url,
-    ok: result.ok,
+    ok: result.ok && !empty,
     itemsFound: result.itemCount,
     itemsRouted: result.routedProposalIds.filter((id) => id !== null).length,
     errors,
@@ -153,8 +155,7 @@ export interface IngestionSummary {
 /**
  * Summarizes an ingestion report and decides whether the overall run should
  * be treated as failed (non-zero exit). "Failed" here means the source's
- * fetch/extraction step errored (`ok === false`) — NOT that it found zero
- * items or had zero fields routed.
+ * fetch/extraction failed or extracted no programs. An unchanged page can succeed with no changes.
  */
 export function summarizeReport(
   report: IngestionReportEntry[],

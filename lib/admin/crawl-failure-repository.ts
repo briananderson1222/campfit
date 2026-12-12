@@ -1,3 +1,4 @@
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import { communityScopeSql } from './community-access';
 
@@ -80,7 +81,8 @@ export async function getUncrawlableCamps(opts?: {
       FROM ranked
       JOIN "Camp" c ON c.id = ranked.camp_id
       WHERE ranked.rn = 1
-        AND c."archivedAt" IS NULL
+        AND ${PUBLIC_CAMP_SQL}
+        AND (c."lastCrawledAt" IS NULL OR c."lastCrawledAt" < ranked."startedAt")
         ${communityScope.clause}
       ORDER BY ranked.failure_count DESC, ranked."startedAt" DESC
       LIMIT $${values.length + 1}

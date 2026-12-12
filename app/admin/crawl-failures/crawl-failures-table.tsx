@@ -65,6 +65,8 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
   const [draftHints, setDraftHints] = useState<Record<string, string>>({});
   const [savingUrlFor, setSavingUrlFor] = useState<string | null>(null);
   const [savingHintFor, setSavingHintFor] = useState<string | null>(null);
+  const [savedUrls, setSavedUrls] = useState<Record<string, string>>({});
+  const [retryRuns, setRetryRuns] = useState<Record<string, string>>({});
   const [retryingFor, setRetryingFor] = useState<string | null>(null);
   const [rowMessages, setRowMessages] = useState<Record<string, string>>({});
 
@@ -121,6 +123,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               <option value="TOO_MANY_REDIRECTS">Too many redirects</option>
               <option value="TIMEOUT">Timeout</option>
               <option value="INVALID_URL">Invalid URL</option>
+              <option value="EXTRACTION_FAILED">No model response</option>
               <option value="CONFIG_ERROR">Config error</option>
               <option value="NO_SNAPSHOT">No snapshot</option>
               <option value="NO_ITEMS">No items found</option>
@@ -139,6 +142,8 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
           const kind = classifyError(row.latestError);
           const effectiveUrl = draftUrls[row.campId] ?? row.websiteUrl ?? row.latestUrl ?? '';
           const domain = domainOf(effectiveUrl);
+          const savedUrl = savedUrls[row.campId] ?? row.websiteUrl ?? '';
+          const dirty = effectiveUrl.trim() !== savedUrl;
           return (
             <div key={row.campId} className="glass-panel p-5 space-y-3">
               <div className="flex items-start justify-between gap-4">
@@ -157,14 +162,16 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                 <div className="flex flex-wrap gap-2">
                   <Link href={`/admin/camps/${row.campId}`} className="btn-secondary text-xs">Open camp</Link>
                   <Link href={`/admin/crawls?runId=${row.latestRunId}`} className="btn-secondary text-xs">View crawl log</Link>
-                  <button disabled={!!retryingFor}
+                  {retryRuns[row.campId] && <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-secondary text-xs">Follow retry</Link>}
+                  <button disabled={!!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
                     onClick={async () => {
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
                       try {
                         const res = await fetch(`/api/admin/camps/${row.campId}/crawl`, { method: 'POST' });
                         const body = await res.json().catch(() => ({}));
-                        if (!res.ok) throw new Error(body.error ?? 'Failed to retry crawl');
+                        if (!res.ok || !body.runId) throw new Error(body.error ?? 'Failed to retry crawl');
+                        setRetryRuns(prev => ({ ...prev, [row.campId]: body.runId }));
                         setRowMessages((prev) => ({ ...prev, [row.campId]: `Retry started · run ${body.runId}` }));
                       } catch (error) {
                         setRowMessages((prev) => ({ ...prev, [row.campId]: error instanceof Error ? error.message : 'Failed to retry crawl' }));
@@ -193,15 +200,17 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
 
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Fix website URL</label>
+                  <label htmlFor={`url-${row.campId}`} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Fix website URL</label>
+                  {dirty && <p className="mb-2 text-xs">Save the website before retrying.</p>}
                   <div className="flex gap-2">
                     <input
+                      id={`url-${row.campId}`}
                       value={effectiveUrl}
                       onChange={(event) => setDraftUrls((prev) => ({ ...prev, [row.campId]: event.target.value }))}
                       placeholder="https://..."
                       className="flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
-                    <button aria-label="Save website URL" disabled={!!savingUrlFor}
+                    <button aria-label="Save website URL" disabled={!!savingUrlFor || !dirty || !effectiveUrl.trim()}
                       onClick={async () => {
                         setSavingUrlFor(row.campId);
                         setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -213,6 +222,8 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                           });
                           const body = await res.json().catch(() => ({}));
                           if (!res.ok) throw new Error(body.error ?? 'Failed to save URL');
+                          setSavedUrls(prev => ({ ...prev, [row.campId]: effectiveUrl.trim() }));
+                          setRetryRuns(prev => ({ ...prev, [row.campId]: '' }));
                           setRowMessages((prev) => ({ ...prev, [row.campId]: 'Website URL saved' }));
                         } catch (error) {
                           setRowMessages((prev) => ({ ...prev, [row.campId]: error instanceof Error ? error.message : 'Failed to save URL' }));

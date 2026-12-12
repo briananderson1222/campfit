@@ -1147,6 +1147,13 @@ async function runSourceSweepBody(
           error,
         });
         itemsProcessed++;
+      } else if (!result.itemCount && !result.notModified && !result.contentUnchanged) {
+        await tracker.recordItemOutcome({
+          status: 'error', campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
+          model: result.model ?? 'unknown', durationMs: Date.now() - startMs,
+          error: 'traverse-recrawl:no-items: No programs extracted. Check the listing URL and extraction coverage.',
+        });
+        itemsProcessed++;
       } else if (result.itemCount === 0) {
         // Fetch + extraction both succeeded but the page grouped zero
         // items — nothing to anchor a camp to, but still one processed
