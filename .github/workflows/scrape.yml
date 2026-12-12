@@ -18,7 +18,8 @@ on:
 jobs:
   scrape:
     name: Scrape camp sites
-    runs-on: ubuntu-latest
+    # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
