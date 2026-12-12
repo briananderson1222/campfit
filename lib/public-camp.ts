@@ -8,7 +8,7 @@ export const COMMUNITY_LABEL_SQL = `COALESCE(
 export const ACTIVE_CAMP_SQL = `c."archivedAt" IS NULL
   AND NOT EXISTS (SELECT 1 FROM "Provider" owner WHERE owner.id = c."providerId" AND owner."archivedAt" IS NOT NULL)`;
 
-/** Traverse assigns this label when no program name could be extracted.
- * Keep those records in staff queues until someone supplies the real name. */
-export const NAMED_CAMP_SQL = `c.name !~* '^[[:space:]]*(Untitled item [0-9]+)?[[:space:]]*$'`;
+/** Retain unnamed rows and spreadsheet cross-references for staff repair. */
+export const NAMED_CAMP_SQL = `(c.name !~* '^[[:space:]]*(Untitled item [0-9]+)?[[:space:]]*$'
+  AND c.name !~* '(^|[^[:alpha:]])see (that|this|the) (row|cell|column|sheet|tab)([^[:alpha:]]|$)')`;
 export const PUBLIC_CAMP_SQL = `${ACTIVE_CAMP_SQL} AND ${NAMED_CAMP_SQL}`;

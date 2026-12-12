@@ -68,8 +68,8 @@ export function CampsTable({
       <div className="glass-panel p-4 space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
-            <input
+            <label htmlFor="camps-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
+            <input id="camps-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Camp name, slug, or community"
@@ -77,8 +77,8 @@ export function CampsTable({
             />
           </div>
           <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
-            <select
+            <label htmlFor="camps-community" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
+            <select id="camps-community"
               value={communityFilter}
               onChange={(event) => setCommunityFilter(event.target.value)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -91,8 +91,8 @@ export function CampsTable({
             </select>
           </div>
           <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Status</label>
-            <select
+            <label htmlFor="camps-status" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Status</label>
+            <select id="camps-status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -105,8 +105,8 @@ export function CampsTable({
             </select>
           </div>
           <div className="w-full lg:w-48">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Focus</label>
-            <select
+            <label htmlFor="camps-focus" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Focus</label>
+            <select id="camps-focus"
               value={qualityFilter}
               onChange={(event) => setQualityFilter(event.target.value as typeof qualityFilter)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"

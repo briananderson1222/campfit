@@ -4,6 +4,7 @@ import { getPool } from '@/lib/db';
 import { resolveCitationText, storedPreparedArtifact } from '@/lib/admin/citation-text';
 import { isSnapshotIntact } from '@/lib/ingestion/snapshot-integrity';
 import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
+import { UPCOMING_CHANGE_SQL } from '@/lib/admin/crawl-queue';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 
 // Verify the same source identity, bytes and prepared text used during review.
@@ -17,11 +18,7 @@ async function audit() {
   const { rows } = await getPool().query(`
     SELECT p."snapshotRef", p."snapshotBodyHash", p."rawExtraction"->'preparedArtifact' AS artifact,
       p."createdAt" >= now() - interval '24 hours' AS recent,
-      EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p."proposedChanges"#>'{schedules,new}') = 'array'
-        THEN p."proposedChanges"#>'{schedules,new}' ELSE '[]'::jsonb END) session
-        WHERE substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-        AND substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) >= to_char(current_date, 'YYYY-MM-DD')
-      ) AS upcoming
+      (${UPCOMING_CHANGE_SQL}) AS upcoming
     FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
     WHERE p.status = 'PENDING' AND ${ACTIVE_CAMP_SQL} ORDER BY p."createdAt" DESC LIMIT 1000`);
   const summary = () => ({ checked: 0, missingRef: 0, unavailable: 0, mismatch: 0, unreadable: 0, intact: 0, upcoming: 0 });

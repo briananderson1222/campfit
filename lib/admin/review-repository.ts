@@ -1,5 +1,5 @@
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
-import { NO_REVIEW_WORK_SQL, UNTOUCHED_REVIEW_SQL } from './crawl-queue';
+import { NO_REVIEW_WORK_SQL, UNTOUCHED_REVIEW_SQL, UPCOMING_CHANGE_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
 import type { Pool, PoolClient } from 'pg';
 import type { SnapshotStore } from '@kontourai/traverse/fetch';
@@ -137,11 +137,7 @@ function buildPendingProposalsBaseQuery(opts: {
     filters.push(`p."crawlRunId" = $${filterValues.length}`);
   }
   if (opts.focus === 'recent') filters.push(`p."createdAt" >= now() - interval '24 hours'`);
-  if (opts.focus === 'upcoming') filters.push(`NOT 'schedules' = ANY(COALESCE(p."appliedFields", '{}'))
-    AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p."proposedChanges"#>'{schedules,new}') = 'array'
-      THEN p."proposedChanges"#>'{schedules,new}' ELSE '[]'::jsonb END) session
-      WHERE substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-      AND substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) >= to_char(current_date, 'YYYY-MM-DD'))`);
+  if (opts.focus === 'upcoming') filters.push(UPCOMING_CHANGE_SQL);
   if (opts.focus === 'details') filters.push(`EXISTS (
     SELECT 1 FROM unnest(ARRAY['schedules','pricing','registrationStatus','registrationOpenDate','registrationCloseDate']) AS f(key)
     WHERE p."proposedChanges" ? f.key AND NOT f.key = ANY(COALESCE(p."appliedFields", '{}'))

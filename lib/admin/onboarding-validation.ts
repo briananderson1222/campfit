@@ -17,6 +17,8 @@
  */
 export function isValidHttpUrl(value: string | null | undefined): boolean {
   if (!value) return true;
+  // URL() silently percent-encodes a space between two pasted addresses.
+  if (/\s/.test(value) || !/^https?:\/\//i.test(value)) return false;
   try {
     const parsed = new URL(value);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';

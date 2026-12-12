@@ -45,6 +45,7 @@ import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { createCampfitSnapshotStore } from './traverse-snapshot-store';
 import { startRun } from './crawl-run-tracker';
+import { looksLikeArtifactName } from './content-guards';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
@@ -184,7 +185,7 @@ async function ensureAnchorCamp(
   sourceUrl: string
 ): Promise<string | null> {
   const slug = slugify(itemName);
-  if (!slug || /^untitled-item-[0-9]+$/.test(slug)) return null;
+  if (!slug || looksLikeArtifactName(itemName)) return null;
 
   const existing = await pool.query<{ id: string; sameSource: boolean }>(
     `SELECT c.id, (${ACTIVE_CAMP_SQL} AND (c."websiteUrl" = $2 OR c."sourceUrl" = $2)) AS "sameSource"

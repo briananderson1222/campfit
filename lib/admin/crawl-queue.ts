@@ -22,6 +22,13 @@ export const DUE_SQL = `(COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-i
     AND fix."fieldName" = 'websiteUrl' AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt")))
   AND NOT ${PENDING_SQL}`;
 
+// All three consumers use the same outstanding schedule test with proposal alias p.
+export const UPCOMING_CHANGE_SQL = `NOT 'schedules' = ANY(COALESCE(p."appliedFields", '{}'))
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p."proposedChanges"#>'{schedules,new}') = 'array'
+      THEN p."proposedChanges"#>'{schedules,new}' ELSE '[]'::jsonb END) session
+      WHERE substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      AND substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) >= to_char(current_date, 'YYYY-MM-DD'))`;
+
 export interface QueueSummary {
   active: number;
   needsName: number;
@@ -32,6 +39,7 @@ export interface QueueSummary {
   failed: number;
   recent: number;
   upcoming: number;
+  upcomingReviews: number;
 }
 
 export async function getQueueSummary(communities?: string[], db: Pick<PoolClient, 'query'> = getPool()) {
@@ -44,6 +52,8 @@ export async function getQueueSummary(communities?: string[], db: Pick<PoolClien
       count(*) FILTER (WHERE c."lastCrawledAt" IS NULL)::int AS "neverCompleted",
       count(*) FILTER (WHERE c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity'))::int AS failed,
       count(*) FILTER (WHERE c."lastCrawledAt" >= now() - interval '30 days')::int AS recent,
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "CampChangeProposal" p
+        WHERE p."campId" = c.id AND p.status = 'PENDING' AND ${UPCOMING_CHANGE_SQL}))::int AS "upcomingReviews",
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id
         AND s."archivedAt" IS NULL AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE))::int AS upcoming
     FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}

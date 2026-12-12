@@ -422,13 +422,18 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
             <h2 className="font-semibold">{queue.ready} ready to crawl</h2>
             <span>{queue.recent} of {queue.active} crawled in 30 days</span>
           </div>
+          {queue.upcomingReviews > 0 && (
+            <Link href="/admin/review?focus=upcoming" prefetch={false} className="block font-semibold text-pine-700 underline">
+              Review upcoming sessions for {queue.upcomingReviews} {queue.upcomingReviews === 1 ? 'camp' : 'camps'}
+            </Link>
+          )}
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-pine-700 underline">
             <Link href="/admin/review">{queue.pending} awaiting review</Link>
             <Link href="/admin/camps?focus=name">{queue.needsName} hidden until named</Link>
             <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
             <Link href="/admin/crawl-failures">Review recent failures</Link>
           </div>
-          <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.failed} failed on the last attempt · {queue.upcoming} with current or upcoming dates</p>
+          <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.failed} failed on the last attempt · {queue.upcoming} with current or upcoming dates on file</p>
         </section>
       ) : !loading && !loadError && <p role="alert">Directory counts unavailable. Refresh to try again.</p>}
       {!communities && <SchedulePanel />}

@@ -2,6 +2,7 @@
 
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
+import { safeExternalHref } from '@/lib/admin/safe-url';
 import { useMemo, useState } from 'react';
 import { ExternalLink, Loader2, RefreshCw, Save, Lightbulb } from 'lucide-react';
 
@@ -44,9 +45,9 @@ function recommendation(kind: string) {
     case 'INVALID_URL':
       return "Website URL isn't a valid absolute http(s) URL. Fix it below.";
     case 'CONFIG_ERROR':
-      return 'Crawl configuration issue (not site-specific) — likely a missing/misconfigured extraction provider key. Needs an engineer, not a URL fix.';
+      return 'Check the extraction provider settings before retrying.';
     case 'NO_SNAPSHOT':
-      return 'No page snapshot was captured for this fetch. Retry the crawl; if it recurs, check the traverse snapshot store.';
+      return 'No page snapshot was captured for this fetch. Retry the crawl. If it fails again, check snapshot storage.';
     case 'NO_ITEMS':
       return 'Traverse found no extractable camp/program content on this page. Verify the URL points at a program page.';
     case 'AMBIGUOUS_MATCH':
@@ -64,6 +65,16 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
   const [search, setSearch] = useState('');
   const [community, setCommunity] = useState('ALL');
   const [reason, setReason] = useState('ALL');
+  const [website, setWebsite] = useState('');
+  const [visible, setVisible] = useState(20);
+  const websites = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const host = domainOf(row.latestUrl ?? row.websiteUrl ?? '');
+      if (host) counts.set(host, (counts.get(host) ?? 0) + 1);
+    }
+    return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  }, [rows]);
   const [draftUrls, setDraftUrls] = useState<Record<string, string>>({});
   const [draftHints, setDraftHints] = useState<Record<string, string>>({});
   const [savingUrlFor, setSavingUrlFor] = useState<string | null>(null);
@@ -85,37 +96,47 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
       const matchesSearch = !query
         || row.campName.toLowerCase().includes(query)
         || row.campSlug.toLowerCase().includes(query)
-        || row.latestError.toLowerCase().includes(query);
+        || row.latestError.toLowerCase().includes(query)
+        || row.websiteUrl?.toLowerCase().includes(query);
+      const matchesWebsite = !website || domainOf(row.latestUrl ?? row.websiteUrl ?? '') === website;
       const matchesCommunity = community === 'ALL' || row.communitySlug === community;
       const matchesReason = reason === 'ALL' || kind === reason;
-      return matchesSearch && matchesCommunity && matchesReason;
+      return matchesSearch && matchesWebsite && matchesCommunity && matchesReason;
     });
-  }, [community, reason, rows, search]);
+  }, [community, reason, rows, search, website]);
 
   return (
     <div className="space-y-4">
       <div className="glass-panel p-4 space-y-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div className="flex-1">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
-            <input
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="min-w-0">
+            <label htmlFor="crawl-failures-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
+            <input id="crawl-failures-search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Camp name, slug, or error"
+              onChange={(event) => { setSearch(event.target.value); setVisible(20); }}
+              placeholder="Name, URL, slug or error"
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
             />
           </div>
-          <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
-            <select value={community} onChange={(event) => setCommunity(event.target.value)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+          <div className="min-w-0">
+            <label htmlFor="failed-website" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failed website</label>
+            <select id="failed-website" value={website} onChange={e => { setWebsite(e.target.value); setVisible(20); }}
+              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+              <option value="">All websites</option>
+              {websites.map(([host, count]) => <option key={host} value={host}>{host} ({count})</option>)}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="crawl-failures-community" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
+            <select id="crawl-failures-community" value={community} onChange={(event) => { setCommunity(event.target.value); setVisible(20); }} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               {communities.map((value) => (
                 <option key={value} value={value}>{value === 'ALL' ? 'All communities' : value}</option>
               ))}
             </select>
           </div>
-          <div className="w-full lg:w-56">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failure Type</label>
-            <select value={reason} onChange={(event) => setReason(event.target.value)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+          <div className="min-w-0">
+            <label htmlFor="crawl-failures-failure-type" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failure Type</label>
+            <select id="crawl-failures-failure-type" value={reason} onChange={(event) => { setReason(event.target.value); setVisible(20); }} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               <option value="ALL">All failure types</option>
               <option value="MISSING_PAGE">Missing page</option>
               <option value="BLOCKED">Blocked</option>
@@ -138,26 +159,27 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
             </select>
           </div>
         </div>
-        <p className="text-xs text-bark-400">Showing {filtered.length} of {rows.length} uncrawlable camps</p>
+        <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {rows.length} unresolved failures</p>
       </div>
 
       <div className="space-y-3">
-        {filtered.map((row) => {
+        {filtered.slice(0, visible).map((row) => {
           const kind = classifyError(row.latestError);
           const effectiveUrl = draftUrls[row.campId] ?? row.websiteUrl ?? row.latestUrl ?? '';
+          const source = row.latestUrl && safeExternalHref(row.latestUrl);
           const domain = domainOf(effectiveUrl);
           const savedUrl = savedUrls[row.campId] ?? row.websiteUrl ?? '';
           const dirty = effectiveUrl.trim() !== savedUrl;
           return (
-            <div key={row.campId} className="glass-panel p-5 space-y-3">
-              <div className="flex items-start justify-between gap-4">
+            <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/admin/camps/${row.campId}`} className="font-semibold text-bark-700 hover:text-pine-600">
                       {row.campName}
                     </Link>
                     <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">{kind}</span>
-                    <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">{row.failureCount} failures</span>
+                    <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">{row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'}</span>
                   </div>
                   <p className="mt-1 text-xs text-bark-400">
                     {row.communitySlug} · latest failure {new Date(row.latestStartedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -189,15 +211,15 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                     {retryingFor === row.campId ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 inline h-3 w-3" />}
                     Retry
                   </button>
-                  {row.latestUrl && (
-                    <a href={row.latestUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
+                  {source && (
+                    <a href={source} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
                       Source <ExternalLink className="ml-1 inline h-3 w-3" />
                     </a>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="break-words rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {row.latestError}
               </div>
 
@@ -214,7 +236,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                       value={effectiveUrl}
                       onChange={(event) => setDraftUrls((prev) => ({ ...prev, [row.campId]: event.target.value }))}
                       placeholder="https://..."
-                      className="flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
+                      className="min-w-0 flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
                     <button aria-label="Save website URL" disabled={!!savingUrlFor || !dirty || !effectiveUrl.trim()}
                       onClick={async () => {
@@ -245,13 +267,13 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                 </div>
 
                 {canManageHints && <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Add crawl hint</label>
+                  <label htmlFor={`hint-${row.campId}`} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Add crawl hint</label>
                   <div className="flex gap-2">
-                    <input
+                    <input id={`hint-${row.campId}`}
                       value={draftHints[row.campId] ?? ''}
                       onChange={(event) => setDraftHints((prev) => ({ ...prev, [row.campId]: event.target.value }))}
                       placeholder={domain ? `Hint for ${domain}` : 'Set/fix URL first if needed'}
-                      className="flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
+                      className="min-w-0 flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
                     <button
                       onClick={async () => {
@@ -289,12 +311,15 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               </div>
 
               {rowMessages[row.campId] && (
-                <p className="text-xs text-pine-600">{rowMessages[row.campId]}</p>
+                <p role="status" className="text-sm text-bark-700">{rowMessages[row.campId]}</p>
               )}
             </div>
           );
         })}
 
+        {visible < filtered.length && <button className="btn-secondary" onClick={() => setVisible(n => n + 20)}>
+          Show {Math.min(20, filtered.length - visible)} more
+        </button>}
         {filtered.length === 0 && (
           <div className="glass-panel p-12 text-center text-bark-300">No uncrawlable camps match the current filters.</div>
         )}

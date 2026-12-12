@@ -34,7 +34,7 @@ export function containsEditorialMarker(text: string | null | undefined): boolea
  */
 export function looksLikeArtifactName(name: string | null | undefined): boolean {
   if (!name) return false;
-  if (containsEditorialMarker(name)) return true;
+  if (/^untitled item [0-9]+$/i.test(name.trim()) || containsEditorialMarker(name)) return true;
   if (INSTRUCTION_ARTIFACT.test(name)) return true;
   // "… - Now <Something> … see …" style merge artifact.
   if (/\bnow\b.+\bsee\b/i.test(name)) return true;

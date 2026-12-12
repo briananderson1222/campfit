@@ -5,7 +5,8 @@
  * no ORM. Schema source of truth is the SQL in `prisma/migrations/`, run
  * through node-pg-migrate (see `scripts/test-db-reset.ts`'s header comment).
  */
-import { WEBSITE_SQL, PENDING_SQL } from './crawl-queue';
+import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
+import { WEBSITE_SQL } from './crawl-queue';
 import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import type { Camp, CampType, CampCategory, CampAgeGroup, CampSchedule, CampPricing } from '@/lib/types';
@@ -67,7 +68,6 @@ export async function updateAdminCampFields(
   campId: string,
   updates: Array<[string, unknown]>,
   actor = 'admin',
-  condition?: { expectedWebsite: string },
 ): Promise<{ current: Record<string, unknown>; changes: Array<[string, unknown]> } | null> {
   const changes = [...updates];
   for (const [field] of updates) {
@@ -82,9 +82,7 @@ export async function updateAdminCampFields(
     await lockCampForClaimWrites(client, campId);
     const { rows } = await client.query<Record<string, unknown>>(`SELECT * FROM "Camp" WHERE id = $1 FOR UPDATE`, [campId]);
     current = rows[0];
-    if (!current || (condition && ((current.websiteUrl ?? '') !== condition.expectedWebsite ||
-      !(await client.query(`SELECT c.id FROM "Camp" c WHERE c.id = $1 AND ${ACTIVE_CAMP_SQL}
-        AND NOT ${PENDING_SQL}`, [campId])).rowCount))) {
+    if (!current) {
       await client.query('ROLLBACK');
       return null;
     }
@@ -102,13 +100,13 @@ export async function updateAdminCampFields(
       campId,
       ...changes.map(([, value]) => value ?? null),
     ]);
-    if (condition) {
-      // Audited link repairs must commit the URL and history together.
-      await writeChangeLogs(changes.map(([fieldName, newValue]) => ({
-        campId, proposalId: null, fieldName, newValue, oldValue: current![fieldName],
-        changedBy: actor, changeType: current![fieldName] ? 'UPDATE' : 'FIELD_POPULATED',
-      })), client);
-    }
+    // A website correction makes a failed listing due again through this
+    // change log. The edit and the scheduling signal must commit together.
+    const before = current;
+    await writeChangeLogs(changes.map(([fieldName, newValue]) => ({
+      campId, proposalId: null, fieldName, newValue, oldValue: before[fieldName],
+      changedBy: actor, changeType: before[fieldName] == null || before[fieldName] === '' ? 'FIELD_POPULATED' : 'UPDATE',
+    })), client);
     await clearApprovedPageFingerprints(client, campId, fields);
     // The edited values were not reviewed: none of them reads as verified.
     await withdrawEditedFields(client, campId, fields, {
@@ -316,7 +314,10 @@ export async function createCamp(input: CreateCampInput): Promise<Camp> {
   if (!input.name?.trim()) {
     throw new CampCreateValidationError('name is required');
   }
-  if (input.websiteUrl && !isValidHttpUrl(input.websiteUrl)) {
+  if (looksLikeArtifactName(input.name)) {
+    throw new CampCreateValidationError('Enter the program name as shown by the provider.');
+  }
+  if (input.websiteUrl && !isValidHttpUrl(input.websiteUrl.trim())) {
     throw new CampCreateValidationError('Website URL must be a valid http(s) URL');
   }
 
@@ -367,7 +368,7 @@ async function insertCampWithUniqueSlug(
       ON CONFLICT (slug) DO NOTHING
       RETURNING *
     `, [
-      input.name.trim(), slug, input.websiteUrl ?? '', provider.communitySlug, provider.id,
+      input.name.trim(), slug, input.websiteUrl?.trim() ?? '', provider.communitySlug, provider.id,
       input.campType, input.category,
       input.city ?? 'Denver', input.neighborhood ?? '', input.address ?? '',
     ]);

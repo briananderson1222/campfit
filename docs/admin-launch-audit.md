@@ -18,6 +18,8 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 | Camp, provider and people | Create a provider and a camp, add a person and accreditation, cancel an archive, archive and restore, edit a biography and remove a role. Check the archived camp disappears from browse and calendar export. |
 | Record tools and trust | Edit and attest the current city. Open related camps, cancel a restore and confirm a flag. Retry a failed legacy attestation update, mark stale, recheck, invalidate and confirm reactivation. |
 | Crawl administration | Change priority, batch size and schedule status, reload, restore the toggle and open a failed run. Decline and revisit source terms, check the discovery gate and onboard a candidate. |
+| Crawl to review | Follow a run to its proposals, switch between enrollment changes and partial reads, open a proposal with missing evidence and return to the same filter. Page through a large queue without losing the run. |
+| Directory repair | Find a hidden listing in the staff directory and open its editor. Filter unresolved failures by website and reason on a phone. Correct a rejected URL, check the saved audit entry and follow a simulated retry. Confirm that a second camp with pending work sends the moderator to review. |
 | Family dashboard | Save a closed listing, refresh, export its active session both ways, change registration email preferences, reload and remove the save. Check the closed listing directs visitors to the provider without offering registration. |
 | Public navigation | Search by camp name, reset a zero-result search, compare in two communities, reload and remove a selection. Check ten mobile routes, canonical links for community pages, visible images, crawler resources and app icons. |
 | Email processing | Run overlapping and repeated jobs. Exercise a changed opening date, failed delivery, an interrupted job, opt-outs and archived camps and providers. |
@@ -33,6 +35,38 @@ The screen inventory is a rendering check. The action rows describe the workflow
 5. A correction is attributed to the reviewer. It does not inherit a crawler citation or automatic verification. Check the effective value in the camp editor before attesting it. Trust Ops manages legacy attestations separately from current Surface verification.
 
 CampFit uses Survey 8.4.0 with six fields per page and one set of submission controls owned by CampFit. The server owns the session and applies validated decisions. Survey currently replaces field controls on re-render, so CampFit also restores their disabled state after paging and filtering. A per-item locked state in Survey would remove that DOM dependency. Evaluate verification changes separately before adopting Survey 9.
+
+## Keeping the directory current
+
+1. Start in **Crawls**. Check current or upcoming sessions, crawl coverage over 30 days and failures separately. A camp can have a failed refresh and an older pending review at the same time. Zero ready can mean every remaining camp has a pending review, a recent attempt or a missing website.
+2. Follow **hidden until named** or **need a website fix** to the camp editor. Confirm the program name, location and season on the provider site. Use the specific program page when a provider has multiple camps. Keep spreadsheet instructions and temporary names out of the public directory.
+3. Open **Review recent failures**. The list covers 45 days. **Failed website** puts the sites with the most affected camps first. Narrow by community and failure type, then use **Show more** as needed. Save one corrected link, retry and follow the run. If review work exists, open it first. Check blocked pages manually. Only admins can save a hint that affects a whole domain.
+4. Open **Review this run** or go to **Review** and start with **Upcoming sessions**. Check the year, local site, dates, fees and registration status against the provider. **Dates, fees or registration** includes past seasons too. Check **Partial reads** for omitted information. A missing snapshot reference is one kind of evidence problem. The individual review also warns if a referenced snapshot cannot be verified. Resolve missing evidence before relying on a citation.
+5. Use the Survey steps above. Never treat a completed crawl or an intact snapshot as an endorsement of the proposed values. Check the public camp page after applying a change.
+
+### Operator checks
+
+In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch and leave **Dry run** enabled first. Read the operation summary in the job log. The workflow defaults to a read-only report.
+
+| Operation | Purpose |
+| --- | --- |
+| `report` | Count active listings, coverage, shared websites, review backlog and failure categories. |
+| `evidence` | Read and check stored captures and citation text for up to 1,000 recent pending proposals. Logs contain totals. |
+| `refresh` | Preview due existing camps. A live job skips pending reviews and attempts in the last 24 hours unless a website has since been corrected. Corrections do not override pending reviews. |
+| `stale-reviews` | Revisit untouched proposals older than 30 days after the 24-hour cooldown. Skip open Survey sessions. Require a complete capture covering every previous field before replacing a proposal. |
+| `retry-extraction` | Retry failed extractions with a smaller set of fields on unchanged URLs without pending reviews. Use a small limit and check whether it helps before repeating. |
+| `sources` | Test the curated sources or one source key. A live run can discover new listings. The Monday job runs this operation at 06:00 UTC. |
+
+The three existing-listing operations default to five camps and accept 1–300. A dry run previews selection. Clear **Dry run** to fetch pages and stage changes for review. Start small and inspect the run in CampFit. The daily schedule in the admin panel is separate from the weekly workflow.
+
+## Production findings on December 12, 2026
+
+The [directory and evidence audit](https://github.com/briananderson1222/campfit/actions/runs/49018517616) counted 292 active listings. All still carried placeholder confidence. Staff need to verify the provider, year and program before publishing enrollment information. There were no current or upcoming published sessions and 222 registration statuses were unknown.
+
+- After 18 website corrections and the [focused retry](https://github.com/briananderson1222/campfit/actions/runs/49017735633), 62 camps had completed a crawl in the previous 30 days. The last attempt failed for 215 camps. Of the listings, 156 shared just 25 pages. The most common problem was an ambiguous match. Check for individual program pages first.
+- All 60 new proposals had retrievable captures that passed the integrity and citation checks. Eighteen were partial reads. Five included schedules, six included prices and 14 included registration status. Only three included current or upcoming sessions. Changes can overlap.
+- The other 179 pending proposals were over a month old. Of those, 49 lacked a reference or hash and 130 captures were unavailable. Refreshing 169 eligible reviews did not yield a complete replacement covering the previous fields. Preserve decisions and check the provider before reusing these values.
+- A [dry run of all three curated sources](https://github.com/briananderson1222/campfit/actions/runs/49018277875) found one program each for Avid4 and Denver Art Museum with incomplete reads, and two on the University of Denver iD Tech page. This check wrote no discoveries.
 
 ## Running the checks
 
@@ -57,5 +91,5 @@ The separate manual command `verify:survey-browser` can change real pending prop
 
 - Registration alerts use one delivery key per account, camp and opening date within the existing seven-day window. Changing the date permits another alert. A failed attempt can retry, and a pending attempt can be reclaimed after 30 minutes. A provider acceptance followed by a database outage still relies on Resend's idempotency window. Verify the sending domain, reply address and delivery to a controlled inbox before promoting alerts.
 - The dashboard exposes email preferences. Push and SMS delivery are inactive. The privacy page remains a draft. Confirm the policy, contact mailbox and data practices before publishing a final version.
-- Hosted Google sign-in, recovery emails, Stripe checkout and billing changes require separate service checks. This run did not launch an external discovery crawl, retry a live failed crawl or change production schedules. Check those operations with an approved source and a controlled account.
+- Hosted Google sign-in, recovery emails, Stripe checkout and billing changes require separate service checks. The local walkthrough simulates retry dispatch. Production refreshes were run separately through Actions. The daily schedule remains disabled.
 - Review the [public launch criteria](launch-readiness-bar.md) against current listings. In particular, sample live provider links, verify camp descriptions and trust labels, and set the verified-coverage target. Fixture results cannot establish live data quality.

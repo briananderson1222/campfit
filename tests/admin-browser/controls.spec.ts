@@ -665,7 +665,15 @@ test('a moderator follows a run to the correct changes and keeps the review filt
       ('check-fee','clay','https://arts.example/clay','link-review','{"registrationStatus":{"old":"OPEN","new":"WAITLIST","mode":"update"}}',0.7,'{}'),
       ('check-city','paint','https://arts.example/paint','link-review','{"city":{"old":"Denver","new":"Aurora","mode":"update"}}',0.5,'{"incomplete":{"reason":"provider-failure"}}');
   `);
+  await db.query(`UPDATE "CampChangeProposal"
+    SET "proposedChanges" = '{"schedules":{"old":[],"new":[{"startDate":"2099-06-01"}],"mode":"update"}}'
+    WHERE id='shared-review'`);
   await login(page, 'moderator', '/admin/crawls?runId=link-review');
+  await page.getByRole('link', { name: 'Review upcoming sessions for 1 camp' }).click();
+  await expect(page).toHaveURL(/review\?focus=upcoming$/);
+  await expect(page.locator('main').last().getByText('Printmaking', { exact: true })).toBeVisible();
+  await expect(page.locator('main').last().getByText('Watercolor Workshop')).toHaveCount(0);
+  await page.goBack();
   await page.locator('#link-review').getByRole('link', { name: /Review this run/ }).click();
   const main = page.locator('main').last();
   await expect(main.locator('strong').filter({ hasText: 'Partial read' })).toBeVisible();
@@ -710,4 +718,40 @@ test('a large review queue pages through one run and keeps its filter on return'
   await expect(main.getByText('Page 2 of 2')).toBeVisible();
   await expect(main.getByRole('link', { name: 'Past 24 hours' })).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(/runId=large/);
+});
+
+test('repair a broken link, correct a rejected edit and follow the retry without losing pending work', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`UPDATE "CampChangeProposal" SET status='REJECTED' WHERE id='shared-review'`);
+  await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
+    { campId: 'clay', url: 'https://catalog.example/clay', error: 'http-error: HTTP 404' },
+    { campId: 'print', url: 'https://arts.example/print', error: 'http-error: HTTP 404' },
+    { campId: 'paint', url: 'https://arts.example/paint', error: 'review-preserved: pending changes' },
+  ])]);
+  await login(page, 'moderator', '/admin/crawl-failures');
+  const main = page.locator('main').last();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await main.getByLabel('Failed website').selectOption('arts.example');
+  await expect(main.getByText('Showing 2 of 2 matching camps · 3 unresolved failures')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await main.getByLabel('Failure Type').selectOption('REVIEW_PRESERVED');
+  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
+  await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=paint');
+  await main.getByLabel('Failure Type').selectOption('MISSING_PAGE');
+  const input = main.getByLabel('Fix website URL');
+  const save = main.getByRole('button', { name: 'Save website URL' });
+  const retry = main.getByRole('button', { name: 'Retry', exact: true });
+  await input.fill('https://arts.example/print https://arts.example/camps');
+  await save.click();
+  await expect(main.getByText(/Enter a full http or https/)).toBeVisible();
+  await expect(retry).toBeDisabled();
+  await input.fill('https://arts.example/camps');
+  await save.click();
+  await expect(main.getByText('Website URL saved')).toBeVisible();
+  await expect(retry).toBeEnabled();
+  expect((await db.query(`SELECT "websiteUrl" FROM "Camp" WHERE id='print'`)).rows[0].websiteUrl).toBe('https://arts.example/camps');
+  expect((await db.query(`SELECT * FROM "CampChangeLog" WHERE "campId"='print' AND "fieldName"='websiteUrl'`)).rowCount).toBe(1);
+  await page.route('**/api/admin/camps/print/crawl', route => route.fulfill({ json: { runId: 'retry-print' } }));
+  await retry.click();
+  await expect(main.getByRole('link', { name: 'Follow retry' })).toHaveAttribute('href', '/admin/crawls?runId=retry-print');
 });

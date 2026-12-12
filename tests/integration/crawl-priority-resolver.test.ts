@@ -293,9 +293,13 @@ it('rotates due work, scopes counts, and leaves open reviews available only for 
     UPDATE "Camp" SET "lastCrawlAttemptAt" = now() WHERE slug = 'never-crawled-1';
     UPDATE "Camp" SET "websiteUrl" = 'https://bad.test https://second.test' WHERE slug = 'very-stale';
     INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
-      SELECT id, "websiteUrl", '{}', 0.5 FROM "Camp" WHERE slug = 'never-crawled-2';
+      SELECT id, "websiteUrl", '{"schedules":{"new":[{"startDate":"2099-07-19"}]}}', 0.5 FROM "Camp" WHERE slug = 'never-crawled-2';
   `);
-  expect(await getQueueSummary(['denver'])).toMatchObject({ active: 7, ready: 1, failed: 1, pending: 1, needsUrl: 2, recent: 2 });
+  expect(await getQueueSummary(['denver'])).toMatchObject({ active: 7, ready: 1, failed: 1, pending: 1, needsUrl: 2, recent: 2, upcomingReviews: 1 });
+  expect((await getQueueSummary(['boulder'])).upcomingReviews).toBe(0);
+  await db.query(`UPDATE "CampChangeProposal" SET "appliedFields" = ARRAY['schedules'] WHERE "campId" =
+    (SELECT id FROM "Camp" WHERE slug = 'never-crawled-2')`);
+  expect((await getQueueSummary(['denver'])).upcomingReviews).toBe(0);
   expect((await getQueueSummary([])).active).toBe(0);
   const rows = await resolveCrawlCandidates({ priority: 'stale', limit: 20, dueOnly: true, communitySlug: 'denver' });
   expect(await sluggify(rows)).toEqual(['verified-never-crawled']);
@@ -346,6 +350,24 @@ it('keeps placeholder names in the staff queue and out of the public directory u
   expect((await getQueueSummary(['denver'])).needsName).toBe(1);
   expect((await getAdminCampsWithQuality('active', ['denver'])).find(c => c.slug === 'never-crawled-1')?.hasName).toBe(false);
   expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(false);
+  await db.query(`UPDATE "Camp" SET name = 'Renamed, see that row.' WHERE slug = 'never-crawled-1'`);
+  expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(false);
   await db.query(`UPDATE "Camp" SET name = 'New Name' WHERE slug = 'never-crawled-1'`);
   expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(true);
+});
+
+it('puts a corrected website back in rotation and records the exact link change', async () => {
+  const { updateAdminCampFields } = await import('@/lib/admin/camp-repository');
+  const { isValidHttpUrl } = await import('@/lib/admin/onboarding-validation');
+  expect(isValidHttpUrl('https://a.example/list https://b.example/list')).toBe(false);
+  await seedCamps();
+  const db = getTestPool();
+  const { rows: [camp] } = await db.query(`UPDATE "Camp" SET "lastCrawlAttemptAt" = now() - interval '10 minutes'
+    WHERE slug = 'never-crawled-1' RETURNING id`);
+  const due = async () => (await resolveCrawlCandidates({ priority: 'all', limit: 20, dueOnly: true })).some(c => c.id === camp.id);
+  expect(await due()).toBe(false);
+  await updateAdminCampFields(camp.id, [['websiteUrl', 'https://never-1.example.com/summer']], 'moderator');
+  expect(await due()).toBe(true);
+  expect((await db.query(`SELECT "oldValue"::jsonb AS "oldValue", "newValue"::jsonb AS "newValue" FROM "CampChangeLog" WHERE "campId" = $1`, [camp.id])).rows)
+    .toEqual([{ oldValue: 'https://never-1.example.com', newValue: 'https://never-1.example.com/summer' }]);
 });
