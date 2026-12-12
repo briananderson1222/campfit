@@ -24,6 +24,15 @@ async function report() {
       FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}`);
     console.log('Directory', JSON.stringify(directory));
     if (schema.crawl) console.log('Queue', JSON.stringify(await getQueueSummary(undefined, client)));
+    const { rows: [reviews] } = await client.query(`
+      SELECT count(*)::int AS proposals,
+        count(*) FILTER (WHERE cp."createdAt" < now() - interval '30 days')::int AS older_than_month,
+        count(*) FILTER (WHERE cp."snapshotRef" IS NULL)::int AS missing_snapshot_ref,
+        count(*) FILTER (WHERE cp."proposedChanges" ? 'schedules')::int AS with_dates,
+        count(*) FILTER (WHERE cp."proposedChanges" ? 'pricing')::int AS with_prices
+      FROM "CampChangeProposal" cp JOIN "Camp" c ON c.id = cp."campId"
+      WHERE cp.status = 'PENDING' AND ${PUBLIC_CAMP_SQL}`);
+    console.log('Queue reviews', JSON.stringify(reviews));
     const { rows: [schedule] } = await client.query(`
       SELECT enabled, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
         "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);

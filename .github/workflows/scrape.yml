@@ -10,7 +10,7 @@ on:
         description: "Inspect the directory or scrape curated sources"
         type: choice
         default: sources
-        options: [sources, report]
+        options: [sources, report, migrate-crawl-state]
       dry_run:
         description: "Dry run (extract but don't write to DB)"
         type: boolean
@@ -48,9 +48,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Report crawl queue
-        if: inputs.operation == 'report'
-        run: pnpm exec tsx scripts/crawl-queue-report.ts
+        if: inputs.operation == 'report' || inputs.operation == 'migrate-crawl-state'
+        run: |
+          if [[ "$OPERATION" == migrate-crawl-state && "$DRY_RUN" != true ]]; then
+            pnpm exec tsx scripts/migrate-crawl-state.ts
+          fi
+          pnpm exec tsx scripts/crawl-queue-report.ts
         env:
+          OPERATION: ${{ inputs.operation }}
+          DRY_RUN: ${{ inputs.dry_run }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}
@@ -70,11 +76,11 @@ jobs:
       # workflow change. Cheap (~20-30s) relative to this job's weekly
       # cadence.
       - name: "Install Playwright browser (for render: true sources)"
-        if: inputs.operation != 'report'
+        if: (inputs.operation == 'sources' || github.event_name == 'schedule')
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run traverse ingestion pipeline
-        if: inputs.operation != 'report'
+        if: (inputs.operation == 'sources' || github.event_name == 'schedule')
         run: |
           args=()
           if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
@@ -98,7 +104,7 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
 
       - name: Trigger Vercel revalidation
-        if: inputs.operation != 'report' && !inputs.dry_run
+        if: (inputs.operation == 'sources' || github.event_name == 'schedule') && !inputs.dry_run
         env:
           REVALIDATE_URL: ${{ secrets.VERCEL_REVALIDATE_URL }}
         run: |
