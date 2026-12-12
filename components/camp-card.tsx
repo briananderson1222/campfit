@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { scheduleSummary } from "@/lib/public-availability";
 import {
   MapPin,
   Clock,
@@ -35,7 +36,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
   const campTypeVal = primaryCampType(camp);
   const categoryColor = CATEGORY_COLORS[campCategory];
   const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek(camp, week)).length;
-  const firstSchedule = camp.schedules[0];
+  const summary = scheduleSummary(camp.schedules);
 
   return (
     <div className="camp-card group">
@@ -84,10 +85,10 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
                 {camp.neighborhood || camp.city}
               </span>
             )}
-            {firstSchedule?.startTime && (
+            {summary.hours && (
               <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-pine-400" />
-                {[firstSchedule.startTime, firstSchedule.endTime].filter(Boolean).join(" – ")}
+                {summary.hours}
               </span>
             )}
             {camp.lunchIncluded && (
@@ -96,7 +97,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
                 Lunch
               </span>
             )}
-            {firstSchedule?.earlyDropOff && (
+            {summary.earlyDropOff && (
               <span className="flex items-center gap-1.5 text-amber-500">
                 <Sunrise className="w-3.5 h-3.5" />
                 Early drop-off

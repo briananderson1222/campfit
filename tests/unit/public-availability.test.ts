@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { currentSessions, publicAvailability } from '@/lib/public-availability';
+import { currentSessions, publicAvailability, scheduleSummary } from '@/lib/public-availability';
 import { formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
 import { denverDate, type Camp, type CampPricing } from '@/lib/types';
 
@@ -48,4 +48,15 @@ it('preserves the unit on the lowest rate and leaves missing prices and ages uns
   expect(lowestRate([])).toBeNull();
   expect(formatCurrency(199.99) + priceUnit.PER_WEEK).toBe('$199.99/week');
   expect(getAgeRangeSummary([])).toBe('Ages not listed');
+});
+
+it('summarizes only hours and care shared by every current session', () => {
+  const morning = { startTime: '9:00 AM', endTime: '12:00 PM', earlyDropOff: '8:00 AM', latePickup: null };
+  const afternoon = { startTime: '1:00 PM', endTime: '4:00 PM', earlyDropOff: null, latePickup: '5:00 PM' };
+  const summary = (sessions: Partial<Camp['schedules'][number]>[]) => scheduleSummary(sessions as Camp['schedules']);
+  expect(summary([])).toEqual({ hours: '', earlyDropOff: null, latePickup: null });
+  expect(summary([morning, morning])).toMatchObject({ hours: '9:00 AM – 12:00 PM', earlyDropOff: '8:00 AM' });
+  expect(summary([morning, afternoon])).toEqual({ hours: 'Hours vary by session', earlyDropOff: null, latePickup: null });
+  expect(summary([morning, {}]).hours).toBe('Hours vary by session');
+  expect(summary([{ endTime: '4:00 PM' }]).hours).toBe('Ends at 4:00 PM');
 });

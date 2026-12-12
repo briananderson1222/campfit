@@ -875,3 +875,38 @@ test('empty calendars lead back to the local directory and weekly budgets compar
   await page.getByRole('button', { name: 'Any price' }).click();
   await expect(page.getByRole('heading', { name: 'Drop in' })).toBeVisible();
 });
+
+test('families can distinguish sessions on the same dates and download one choice', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Camp" (id, slug, name, "communitySlug", "campType", category, "registrationOpenDate", "registrationOpenTime")
+    VALUES ('studio','studio','Summer Studio','denver','SUMMER_DAY','ARTS','2099-01-08','9:00 AM');
+    INSERT INTO "CampSchedule" (id, "campId", label, "startDate", "endDate", "startTime", "endTime") VALUES
+      ('am','studio','Pottery','2099-06-15','2099-06-18','9:00 AM','12:00 PM'),
+      ('pm','studio','Pottery','2099-06-15','2099-06-18','1:00 PM','4:00 PM'),
+      ('studio-old','studio','Old theme','2022-06-13','2022-06-17','8:00 AM','3:00 PM');
+  `);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/c/denver/camps/studio');
+  const choices = page.getByRole('region', { name: 'Session dates' });
+  await expect(choices.getByRole('listitem')).toHaveCount(2);
+  await expect(choices).toContainText('Jun 15 – Jun 18, 2099');
+  await expect(page.getByText('January 8, 2099 at 9:00 AM')).toBeVisible();
+  await expect(page.getByText('Hours vary by session').first()).toBeVisible();
+  await expect(page.getByText('Old theme')).toHaveCount(0);
+  const link = choices.getByRole('link', { name: /Add Pottery.*1:00 PM – 4:00 PM to calendar/ });
+  const calendar = await page.request.get((await link.getAttribute('href'))!);
+  expect(calendar.status()).toBe(200);
+  const text = await calendar.text();
+  expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+  expect(text).toContain('SUMMARY:Summer Studio · Pottery · 1:00 PM – 4:00 PM');
+  expect(text).toContain('DTEND;VALUE=DATE:20990619');
+  expect(text).not.toContain('9:00 AM');
+  const all = page.getByRole('link', { name: 'Download all sessions (.ics)' });
+  const both = await page.request.get((await all.getAttribute('href'))!);
+  expect((await both.text()).match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  for (const session of ['studio-old', 'old', 'missing', '']) {
+    expect((await page.request.get('/api/camps/studio/calendar?session=' + session)).status()).toBe(404);
+  }
+  expect(await choices.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});

@@ -1,4 +1,4 @@
-import { exclusiveEndDate } from "@/lib/calendar-dates";
+import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/camps/[slug]/calendar — Download .ics file for a camp.
  * Returns all sessions as VEVENT entries.
@@ -10,7 +10,7 @@ import { NextResponse } from "next/server";
 import { getCampBySlug } from "@/lib/camp-repository";
 
 function escapeIcs(str: string) {
-  return str.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  return str.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 
 function toIcsDate(dateStr: string): string {
@@ -49,7 +49,7 @@ function buildIcs(events: { uid: string; summary: string; description: string; l
   return lines.join("\r\n") + "\r\n";
 }
 
-export async function GET(_request: Request, props: { params: Promise<{ slug: string }> }) {
+export async function GET(request: Request, props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
   const camp = await getCampBySlug(params.slug);
   if (!camp) {
@@ -68,9 +68,10 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
     .filter(Boolean)
     .join("\n");
 
-  const events = camp.schedules.filter(s => s.startDate).map((s) => ({
+  const sessionId = new URL(request.url).searchParams.get("session");
+  const events = camp.schedules.filter(s => sessionId === null || s.id === sessionId).map((s) => ({
     uid: `campfit-${camp.id}-${s.id}@camp-scout-pied.vercel.app`,
-    summary: camp.name,
+    summary: calendarSessionTitle(camp.name, s),
     description,
     location: camp.address || camp.city || "",
     dtstart: toIcsDate(s.startDate),

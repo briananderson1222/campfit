@@ -70,7 +70,7 @@ function campToMarkdown(camp: Camp): string {
       const range = session.endDate && session.endDate !== session.startDate
         ? `${session.startDate} to ${session.endDate}` : session.startDate;
       const hours = [session.startTime, session.endTime].filter(Boolean).join("–");
-      const details = [range, hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
+      const details = [session.label, range, hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
         session.latePickup && `Late pickup ${session.latePickup}`];
       lines.push(`- ${details.filter(Boolean).join(" · ")}`);
     }
@@ -85,7 +85,7 @@ function campToMarkdown(camp: Camp): string {
   }
 
   if (camp.registrationOpenDate) {
-    lines.push(`**Registration opens:** ${camp.registrationOpenDate}`);
+    lines.push(`**Registration opens:** ${[camp.registrationOpenDate, camp.registrationOpenTime].filter(Boolean).join(" at ")}`);
     lines.push(``);
   }
 

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
+import { scheduleSummary } from "@/lib/public-availability";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -272,13 +273,13 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
 
               <CompareRow label="Hours" icon={<Clock className="w-3.5 h-3.5" />}>
                 {camps.map((c) => {
-                  const s = c.schedules[0];
+                  const s = scheduleSummary(c.schedules);
                   return (
                     <td key={c.id} className="px-3 py-3 align-top">
-                      {s?.startTime ? (
+                      {s.hours ? (
                         <div>
                           <span className="text-sm text-bark-600">
-                            {[s.startTime, s.endTime].filter(Boolean).join(" – ")}
+                            {s.hours}
                           </span>
                           {(s.earlyDropOff || s.latePickup) && (
                             <p className="text-xs text-bark-400 mt-0.5">
