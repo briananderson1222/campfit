@@ -531,6 +531,8 @@ describe('a crawl advances the crawl clock, not the verification clock', () => {
   it('records the crawl on lastCrawledAt, leaves lastVerifiedAt alone, and stops reselecting the camp', async () => {
     const crawled = await seedCamp();
     const waiting = await seedCamp('pine-ridge-waiting', 'Pine Ridge Waiting');
+    // This test exercises rotation for two distinct provider pages.
+    await getTestPool().query(`UPDATE "Camp" SET "websiteUrl" = 'https://waiting.example.test/camps' WHERE id = $1`, [waiting]);
     fixture.proposals = recorded.programs;
     fixture.html = listingHtml();
 
@@ -1238,5 +1240,50 @@ describe('test isolation', () => {
   it('writes snapshots under a temp directory, not the developer\'s local store', () => {
     expect(SNAPSHOT_STORE_ROOT.startsWith(os.tmpdir())).toBe(true);
     expect(SNAPSHOT_STORE_ROOT).not.toContain('.kontourai');
+  });
+});
+
+describe('directory-wide refresh', () => {
+  it('shares one extraction across batches but refuses a different program at the same URL', async () => {
+    const junior = await seedCamp('junior', 'Pine Ridge Junior Camp');
+    const other = await seedCamp('other', 'Winter Lessons');
+    fixture.proposals = recorded.programs.filter(p => (p as {locator:string}).locator.startsWith('items[0]'));
+    fixture.html = listingHtml();
+    const pageCache = new Map();
+    const first = await crawl([junior], { pageCache, dueOnly: true });
+    expect(first.entry(junior).status).toBe('ok');
+    const second = await crawl([other], { pageCache, dueOnly: true });
+    expect(second.entry(other).error).toContain('ambiguous-multi-item');
+    expect(await proposalsFor(other)).toHaveLength(0);
+    expect(modelRequests()).toBe(1);
+  });
+
+  it('only supersedes an untouched old review with complete, captured evidence for every field', async () => {
+    const campId = await seedCamp();
+    const input = {
+      campId, crawlRunId: await seedRun(), sourceUrl: CAMP_URL, overallConfidence: 0.8,
+      rawExtraction: {}, extractionModel: 'fixture', snapshotRef: 'snapshot', snapshotBodyHash: 'hash',
+      proposedChanges: { city: { old: null, new: 'Denver', mode: 'populate' as const } },
+    };
+    const id = await createProposal(input);
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "createdAt" = now() - interval '40 days' WHERE id = $1`, [id]);
+    const stale = { ...input, refreshGuard: 'stale' as const };
+    expect(await resolveCrawlCandidates({ priority: 'all', limit: 2, staleReviewsOnly: true })).toHaveLength(1);
+    await expect(createProposal({ ...input, refreshGuard: 'empty' })).rejects.toThrow('review-preserved');
+    await expect(createProposal({ ...stale, proposedChanges: {} })).rejects.toThrow('review-preserved');
+    await expect(createProposal({ ...stale, rawExtraction: { incomplete: {} } })).rejects.toThrow('review-preserved');
+    await expect(createProposal({ ...stale, snapshotRef: null })).rejects.toThrow('review-preserved');
+    expect((await getProposal(id))!.status).toBe('PENDING');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "appliedFields" = ARRAY['city'] WHERE id = $1`, [id]);
+    await expect(createProposal({ ...input, refreshGuard: 'manual' })).rejects.toThrow('review-preserved');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "appliedFields" = '{}' WHERE id = $1`, [id]);
+    const fresh = await createProposal(stale);
+    expect((await getProposal(id))!.status).toBe('SKIPPED');
+    expect((await getProposal(fresh))!.status).toBe('PENDING');
+    await expect(createProposal(stale)).rejects.toThrow('review-preserved');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "createdAt" = now() - interval '40 days' WHERE id = $1`, [fresh]);
+    await openSession((await getProposal(fresh))!);
+    await expect(createProposal(stale)).rejects.toThrow('review-preserved');
+    expect(await resolveCrawlCandidates({ priority: 'all', limit: 2, staleReviewsOnly: true })).toEqual([]);
   });
 });

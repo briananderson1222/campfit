@@ -19,7 +19,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   const camp = await getCampCrawlTarget(params.campId);
 
   if (!camp) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
-  if (!camp.websiteUrl) return NextResponse.json({ error: 'Camp has no websiteUrl to crawl' }, { status: 400 });
+  if (!camp.websiteUrl) return NextResponse.json({ error: 'Add a valid camp website before crawling.' }, { status: 400 });
 
   // A reviewer asked for this recrawl: extract even if the page text is
   // unchanged. The pending proposal is NOT skipped up front: writing the new

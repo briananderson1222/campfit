@@ -690,7 +690,7 @@ export function CampEditor({
                 {pendingProposals.map(p => {
                   const pending = (p.fieldCount ?? 0) - (p.appliedFields?.length ?? 0);
                   return (
-                    <Link key={p.id} href={`/admin/review/${p.id}`}
+                    <Link prefetch={false} key={p.id} href={`/admin/review/${p.id}`}
                       className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 hover:text-pine-600 dark:hover:text-pine-300 transition-colors group">
                       <ClipboardList className="w-3.5 h-3.5 shrink-0" />
                       <span>

@@ -1,3 +1,4 @@
+import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 /**
  * lib/admin/review-apply.ts — Review Apply module.
  *
@@ -86,11 +87,11 @@ import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-st
  * checked against (see citation-text.ts): the prepared text the extraction
  * read, when the proposal recorded its digest, otherwise the raw body.
  */
-async function exactProposalSnapshot(proposal: CampChangeProposal): Promise<{ snapshotRef: string; citation: ReviewCitationSource }> {
+export async function exactProposalSnapshot(proposal: CampChangeProposal): Promise<{ snapshotRef: string; citation: ReviewCitationSource }> {
   if (!proposal.snapshotRef) throw new ReviewApplyCitationError(`Proposal ${proposal.id} has no immutable snapshot reference.`);
   const parsed = parseSnapshotSourceRef(proposal.snapshotRef);
   if (!parsed || !/^[a-f0-9]{64}$/i.test(parsed.bodyHash)) throw new ReviewApplyCitationError(`Proposal ${proposal.id} has a malformed snapshot reference.`);
-  const snapshot = await createCampfitSnapshotStore().get(parsed.sourceId, parsed.bodyHash);
+  const snapshot = await getReviewSnapshot(createCampfitSnapshotStore(), parsed);
   // The store checks a record's content against its bodyHash on read; this
   // repeats the check here so apply never cites text its reference does not
   // cover, whichever store is configured (snapshot-integrity.ts).

@@ -48,6 +48,13 @@ function pipelineResult(overrides: Partial<TraversePipelineSourceResult> = {}): 
 }
 
 function testToIngestionReportEntry() {
+  assert.equal(toIngestionReportEntry(pipelineResult()).ok, false);
+  assert.equal(toIngestionReportEntry(pipelineResult({ notModified: true })).ok, true);
+  assert.equal(toIngestionReportEntry(pipelineResult({ contentUnchanged: true })).ok, true);
+  const partial = toIngestionReportEntry(pipelineResult({ itemCount: 1, incomplete: { reason: "output-truncated" } }));
+  assert.match(partial.partialRead!, /output-truncated/);
+  assert.match(summarizeReport([partial]).reasonLine, /1 partial read/);
+  assert.equal(summarizeReport([partial]).shouldExitNonZero, false);
   const healthy = toIngestionReportEntry(
     pipelineResult({ ok: true, itemCount: 3, routedProposalIds: ["p1", "p2", null] })
   );

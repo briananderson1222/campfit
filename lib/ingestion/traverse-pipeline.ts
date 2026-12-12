@@ -379,6 +379,20 @@ function summarizeEmbeddedState(embedded: EmbeddedState | undefined): TraverseEm
   };
 }
 
+// A long catalog can exhaust the output budget on contact details before
+// reaching the individual courses. Keep the same indexed paths and evidence.
+function extractionRequest(src: IngestionSourceConfig, deps: TraversePipelineDeps) {
+  const fieldHints = mergeFieldHints(deps);
+  if (!src.catalog) return { targetSchema: CAMP_TARGET_SCHEMA, fieldHints };
+  const targetSchema = CAMP_TARGET_SCHEMA.filter(({ path }) =>
+    /^items\[\]\.(name$|ageGroups|schedules|pricing|registration|applicationUrl)/.test(path));
+  const paths = new Set(targetSchema.map(field => field.path));
+  return {
+    targetSchema,
+    fieldHints: Object.fromEntries(Object.entries(fieldHints).filter(([path]) => paths.has(path))),
+  };
+}
+
 /** Merge a per-run `deps.extraFieldHints` override on top of the static `CAMP_FIELD_HINTS` (see `TraversePipelineDeps.extraFieldHints`'s doc). */
 function mergeFieldHints(deps: TraversePipelineDeps): Record<string, string> {
   if (!deps.extraFieldHints || Object.keys(deps.extraFieldHints).length === 0) return CAMP_FIELD_HINTS;
@@ -532,8 +546,7 @@ async function runFetchAndExtractAttempt(
     ...(revalidateThisAttempt ? { revalidate: true } : {}),
   };
   const opts: FetchAndExtractOptions = {
-    targetSchema: CAMP_TARGET_SCHEMA,
-    fieldHints: mergeFieldHints(deps),
+    ...extractionRequest(src, deps),
     provider: deps.provider,
     store: deps.store,
     mode,
@@ -940,8 +953,7 @@ async function runTraverseCrawlPipelineForSource(
       content: snapshot.body,
       contentType: snapshot.contentType,
       sourceRef: page.sourceRef ?? `traverse-crawl:${src.key}:${page.url}`,
-      targetSchema: CAMP_TARGET_SCHEMA,
-      fieldHints: mergeFieldHints(deps),
+      ...extractionRequest(src, deps),
       provider: deps.provider,
       maxContentChars: deps.maxContentChars,
       chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(),
@@ -1052,6 +1064,13 @@ export async function runTraversePipelineForSource(
 
   const assembled = assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) });
   result.warnings.push(...unroutedMultiProgramWarnings(assembled));
+  if (process.env.GITHUB_ACTIONS === "true") {
+    log(`Extraction summary ${JSON.stringify({
+      fields: far.extraction.proposals.length, grouped: assembled.length,
+      ambiguous: assembled.filter(item => item.multiProgram).length,
+      warnings: result.warnings.length, incomplete: !!result.incomplete, calls: result.providerCalls,
+    })}`);
+  }
   const itemNames = assembled.map((item) => itemDisplayName(item));
   const currentByItemName = deps.currentByItemNames
     ? await deps.currentByItemNames(src.key, itemNames)

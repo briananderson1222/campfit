@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
-import { reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
+import { getPendingCount, getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
+import { reportedOverallConfidence, storedExtractionIncompleteness } from '@/lib/admin/proposal-extraction-status';
 import { cn } from '@/lib/utils';
 import { ChevronRight, AlertTriangle, Clock, Flag } from 'lucide-react';
 import { ReportActions } from './report-actions';
@@ -53,11 +53,15 @@ function buildReviewHref(params: {
   page?: number | string;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
 }) {
   const qs = new URLSearchParams();
   if (params.tab) qs.set('tab', params.tab);
   if (params.page) qs.set('page', String(params.page));
   if (params.campId) qs.set('campId', params.campId);
+  if (params.runId) qs.set('runId', params.runId);
+  if (params.focus) qs.set('focus', params.focus);
   if (params.providerId) qs.set('providerId', params.providerId);
   return `/admin/review?${qs.toString()}`;
 }
@@ -66,17 +70,21 @@ function buildDetailHref(proposalId: string, params: {
   page?: number | string;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
 }) {
   const qs = new URLSearchParams();
   if (params.page) qs.set('page', String(params.page));
   if (params.campId) qs.set('campId', params.campId);
+  if (params.runId) qs.set('runId', params.runId);
+  if (params.focus) qs.set('focus', params.focus);
   if (params.providerId) qs.set('providerId', params.providerId);
   return `/admin/review/${proposalId}${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
 
 export default async function ReviewQueuePage(
   props: {
-    searchParams: Promise<{ page?: string; tab?: string; campId?: string; providerId?: string }>;
+    searchParams: Promise<{ page?: string; tab?: string; campId?: string; providerId?: string; runId?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -88,21 +96,20 @@ export default async function ReviewQueuePage(
   const page = Math.max(1, parseInt(searchParams.page ?? '1', 10) || 1);
   const campId = tab === 'proposals' ? searchParams.campId : undefined;
   const providerId = tab === 'proposals' ? searchParams.providerId : undefined;
+  const runId = tab === 'proposals' ? searchParams.runId : undefined;
+  const focus = tab === 'proposals' ? searchParams.focus : undefined;
+  const filters = { campId, providerId, runId, focus };
   const limit = 25;
   const offset = (page - 1) * limit;
 
-  const [{ batchReady, needsReview, total: proposalTotal, rankedCount }, { camps: unverifiedCamps, total: unverifiedTotal }, { reports, total: reportTotal }] =
+  const [{ batchReady, needsReview, total: proposalTotal, rankedCount, batchTotal, individualTotal }, { camps: unverifiedCamps, total: unverifiedTotal }, { reports, total: reportTotal }] =
     await Promise.all([
-      getRankedReviewQueue({
-        // Ranked-queue pagination is per-lane, not one combined page (see
-        // getRankedReviewQueue's own header comment) — the shared
-        // page/offset control below only applies to the unverified/reports
-        // tabs; the proposals tab renders each lane's full (safety-capped)
-        // set instead.
-        campId,
-        providerId,
+      tab === 'proposals' ? getRankedReviewQueue({
+        ...filters, limit, offset,
         communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-      }),
+      }) : getPendingCount(auth.access.isAdmin ? undefined : auth.access.communities).then(total => ({
+        total, rankedCount: total, batchReady: [], needsReview: [], batchTotal: 0, individualTotal: 0,
+      })),
       getUnverifiedCamps({
         limit,
         offset,
@@ -116,15 +123,10 @@ export default async function ReviewQueuePage(
     ]);
 
   const activeTotal = tab === 'unverified' ? unverifiedTotal
-    : tab === 'reports' ? reportTotal
-    : proposalTotal;
-  // The proposals tab's two lanes are not paginated by this shared control
-  // (see the fetch comment above) — only unverified/reports show it.
-  const totalPages = tab === 'proposals' ? 1 : Math.ceil(activeTotal / limit);
-
-  if (tab !== 'proposals' && page > Math.max(1, totalPages)) {
-    redirect(buildReviewHref({ tab, page: Math.max(1, totalPages) }));
-  }
+    : tab === 'reports' ? reportTotal : Math.max(batchTotal, individualTotal);
+  const totalPages = Math.max(1, Math.ceil(activeTotal / limit));
+  if (page > totalPages) redirect(buildReviewHref({ tab, page: totalPages, ...filters }));
+  const queueHref = buildReviewHref({ ...filters, page: page > 1 ? page : undefined });
 
   return (
     <div>
@@ -142,9 +144,10 @@ export default async function ReviewQueuePage(
         </div>
       </div>
 
-      {(campId || providerId) && (
+      {(campId || providerId || runId || focus) && (
         <div className="mb-4 flex items-center gap-2 flex-wrap">
           <span className="text-xs text-bark-300 uppercase tracking-wide">Active filters</span>
+          {runId && <Link className="text-sm underline" href={`/admin/crawls?runId=${encodeURIComponent(runId)}`}>Return to crawl</Link>}
           {campId && (
             <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
               Camp: {campId}
@@ -162,7 +165,7 @@ export default async function ReviewQueuePage(
       )}
 
       <div className="flex flex-wrap gap-1 mb-5 border-b border-cream-300/60">
-        <TabLink href={buildReviewHref({ tab: 'proposals', page: 1, campId, providerId })} active={tab === 'proposals'}>
+        <TabLink href={buildReviewHref({ tab: 'proposals', page: 1, ...filters })} active={tab === 'proposals'}>
           Pending Proposals
           {proposalTotal > 0 && (
             <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-amber-400 text-white text-[10px] font-bold leading-none">
@@ -189,10 +192,23 @@ export default async function ReviewQueuePage(
       </div>
 
       {tab === 'proposals' && (
+        <nav aria-label="Filter proposals" className="mb-5 flex flex-wrap gap-2 text-sm">
+          {Object.entries({ '': 'All changes', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
+            incomplete: 'Partial reads', missing: 'Missing snapshot reference', older: 'Over 30 days old' }).map(([value, label]) => (
+            <Link key={value} prefetch={false} href={buildReviewHref({ ...filters, focus: value })}
+              aria-current={(focus ?? '') === value ? 'page' : undefined}
+              className={cn('rounded-lg px-3 py-2', (focus ?? '') === value ? 'bg-pine-700 text-white' : 'bg-cream-100 text-bark-600 hover:bg-cream-200')}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {tab === 'proposals' && (
         batchReady.length === 0 && needsReview.length === 0 ? (
           <div className="glass-panel p-16 text-center">
             <p className="text-bark-300 text-lg">No pending proposals</p>
-            <p className="text-bark-200 text-sm mt-2">Run a crawl to generate proposals for review</p>
+            <p className="text-bark-200 text-sm mt-2">{(campId || providerId || runId || focus) ? 'No pending changes match these filters.' : 'Run a crawl to generate proposals for review.'}</p>
           </div>
         ) : (
           <div className="space-y-8">
@@ -200,21 +216,23 @@ export default async function ReviewQueuePage(
               <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
                 Batch-ready
                 <span className="text-sm font-normal text-bark-400">
-                  ({batchReady.length}) — matching evidence, highest confidence first
+                  ({batchTotal}) · Matching evidence, highest confidence first
                 </span>
               </h2>
-              <BatchAcceptPanel proposals={batchReady} />
+              {batchTotal > 0 && !batchReady.length
+                ? <p>Batch changes are on earlier pages.</p>
+                : <BatchAcceptPanel key={queueHref} proposals={batchReady} queueSearch={queueHref.split('?')[1]} />}
             </section>
 
             <section>
               <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
                 Needs individual review
                 <span className="text-sm font-normal text-bark-400">
-                  ({needsReview.length}) — lowest confidence first
+                  ({individualTotal}) · Lowest confidence first
                 </span>
               </h2>
               {needsReview.length === 0 ? (
-                <div className="glass-panel p-10 text-center text-bark-300 text-sm">Nothing needs individual review right now.</div>
+                <div className="glass-panel p-10 text-center text-bark-300 text-sm">{individualTotal ? 'Individual changes are on earlier pages.' : 'Nothing needs individual review right now.'}</div>
               ) : (
                 <div className="space-y-3">
                   {needsReview.map(proposal => {
@@ -222,8 +240,8 @@ export default async function ReviewQueuePage(
                     const conf = reportedOverallConfidence(proposal);
                     return (
                       <Link
-                        key={proposal.id}
-                        href={buildDetailHref(proposal.id, { page, campId, providerId })}
+                        key={proposal.id} prefetch={false}
+                        href={buildDetailHref(proposal.id, { page, ...filters })}
                         className="glass-panel p-5 flex items-center gap-4 hover:border-pine-300/60 transition-colors group"
                       >
                         <ConfidenceBadge value={conf} />
@@ -238,6 +256,8 @@ export default async function ReviewQueuePage(
                           </div>
                           <p className="text-xs text-bark-400 mb-2">
                             {changeCount} field{changeCount !== 1 ? 's' : ''} changed
+                            {storedExtractionIncompleteness(proposal.rawExtraction) && <strong className="text-amber-800"> · Partial read</strong>}
+                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash) && <strong className="text-amber-800"> · Missing snapshot reference</strong>}
                             {proposal.crawlCompletedAt && (
                               <span> · Crawled {new Date(proposal.crawlCompletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}</span>
                             )}
@@ -348,11 +368,11 @@ export default async function ReviewQueuePage(
       {totalPages > 1 && (
         <div className="flex justify-center gap-2 mt-8">
           {page > 1 && (
-            <Link href={buildReviewHref({ tab, page: page - 1, campId, providerId })} className="btn-secondary text-sm">Previous</Link>
+            <Link href={buildReviewHref({ tab, page: page - 1, ...filters })} className="btn-secondary text-sm">Previous</Link>
           )}
           <span className="px-4 py-2 text-sm text-bark-400">Page {page} of {totalPages}</span>
           {page < totalPages && (
-            <Link href={buildReviewHref({ tab, page: page + 1, campId, providerId })} className="btn-secondary text-sm">Next</Link>
+            <Link href={buildReviewHref({ tab, page: page + 1, ...filters })} className="btn-secondary text-sm">Next</Link>
           )}
         </div>
       )}

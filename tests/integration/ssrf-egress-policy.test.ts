@@ -77,7 +77,7 @@ describe("server egress URL policy threat matrix", () => {
     },
     {
       route: "crawl/start",
-      arrange: () => { routeHarness.queryResults = []; },
+      arrange: () => { routeHarness.queryResults = [{ rows: [{ id: "camp-1", websiteUrl: "https://safe.example" }] }]; },
       invoke: () => crawlStart(new Request("http://local.test", { method: "POST", body: JSON.stringify({ campIds: ["camp-1"] }) })),
     },
   ])("keeps secret-bearing failures out of the serialized $route response", async ({ arrange, invoke }) => {

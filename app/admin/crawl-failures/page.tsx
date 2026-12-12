@@ -11,7 +11,7 @@ export default async function CrawlFailuresPage() {
 
   const rows = await getUncrawlableCamps({
     communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-    limit: 250,
+    limit: 1000,
   });
   const unassignedSourceFailures = auth.access.isAdmin
     ? await getUnassignedSourceFailures({ limit: 100 }).catch(() => null)
@@ -22,7 +22,8 @@ export default async function CrawlFailuresPage() {
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">Uncrawlable Camps</h1>
         <p className="mt-1 text-sm text-bark-400">
-          Camps with recent crawl failures that likely need manual data fixes, URL replacement, or archiving.
+          These attempts failed in the past 45 days. Filter by website to work through related camps. A successful retry removes the camp.
+          {rows.length === 1000 && ' Only the first 1,000 results are shown.'}
         </p>
       </div>
 

@@ -38,6 +38,8 @@ export interface IngestionSourceConfig {
    * `lib/ingestion/traverse-recrawl-adapter.ts`.
    */
   render?: boolean;
+  /** Focus dense course catalogs on program identity and enrollment facts. */
+  catalog?: boolean;
   /**
    * Hard per-attempt render timeout (ms). Only consulted when `render` is
    * true — becomes `SourceConfig.timeoutMs`, which traverse forwards
@@ -71,5 +73,5 @@ export interface IngestionSourceConfig {
 export const INGESTION_SOURCES: IngestionSourceConfig[] = [
   { key: "avid4", name: "Avid4 Adventure", url: "https://avid4.com/day-camps/colorado/" },
   { key: "denver-art-museum", name: "Denver Art Museum", url: "https://www.denverartmuseum.org/en/summer-camps" },
-  { key: "idtech", name: "iD Tech", url: "https://www.idtech.com/courses" },
+  { key: "idtech", catalog: true, name: "iD Tech at University of Denver", url: "https://www.idtech.com/locations/colorado-summer-camps/university-of-denver" },
 ];

@@ -29,6 +29,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
+  await getTestPool().query('TRUNCATE "Camp", "Provider", "User" CASCADE');
   await closeTestPool();
 });
 

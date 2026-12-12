@@ -1,21 +1,13 @@
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
+import { CRAWLABLE_SQL, PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
 import { getPool } from '@/lib/db';
 import type { CrawlRun, CrawlCampLogEntry, CrawlStatus } from './types';
 
-export interface CrawlPreviewCamp {
-  id: string;
-  name: string;
-  communitySlug: string;
-  websiteUrl: string;
-  dataConfidence: string;
-  registrationStatus: string;
-  lastVerifiedAt: string | null;
-  missingFieldCount: number;
-  priorityScore: number;
-}
+export type CrawlPreviewCamp = import('./crawl-priority').CrawlCandidate;
 
 export async function getCampCrawlTarget(campId: string): Promise<{ id: string; websiteUrl: string | null } | undefined> {
   const { rows } = await getPool().query<{ id: string; websiteUrl: string | null }>(
-    `SELECT id, "websiteUrl" FROM "Camp" WHERE id = $1 AND "archivedAt" IS NULL`,
+    `SELECT id, CASE WHEN ${WEBSITE_SQL} THEN "websiteUrl" END AS "websiteUrl" FROM "Camp" c WHERE id = $1 AND ${ACTIVE_CAMP_SQL}`,
     [campId]
   );
   return rows[0];
@@ -75,13 +67,13 @@ export async function getCrawlPreviewCampsByIds(
   const result = await getPool().query<CrawlPreviewCamp>(`
       SELECT
         id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
-        "lastVerifiedAt",
+        "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt", ${PENDING_SQL} AS "pendingReview",
         (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
          CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
          CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
         0 AS "priorityScore"
-      FROM "Camp"
-      WHERE id = ANY($1) AND "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''${communityFilter}
+      FROM "Camp" c
+      WHERE id = ANY($1) AND ${CRAWLABLE_SQL}${communityFilter}
     `, scopedCommunities ? [idList, scopedCommunities] : [idList]);
   return result.rows;
 }
@@ -94,13 +86,13 @@ export async function getCrawlPreviewCampById(
   const result = await getPool().query<CrawlPreviewCamp>(`
       SELECT
         id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
-        "lastVerifiedAt",
+        "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt", ${PENDING_SQL} AS "pendingReview",
         (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
          CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
          CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
         0 AS "priorityScore"
-      FROM "Camp"
-      WHERE id = $1 AND "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''
+      FROM "Camp" c
+      WHERE id = $1 AND ${CRAWLABLE_SQL}
       ${communityFilter}
     `, scopedCommunities ? [campId, scopedCommunities] : [campId]);
   return result.rows;
@@ -115,13 +107,13 @@ export async function searchCrawlPreviewCamps(
   const result = await getPool().query<CrawlPreviewCamp>(`
       SELECT
         id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
-        "lastVerifiedAt",
+        "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt", ${PENDING_SQL} AS "pendingReview",
         (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
          CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
          CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
         0 AS "priorityScore"
-      FROM "Camp"
-      WHERE "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''
+      FROM "Camp" c
+      WHERE ${CRAWLABLE_SQL}
         AND name ILIKE $1
         ${communityFilter}
       ORDER BY name ASC
@@ -132,7 +124,7 @@ export async function searchCrawlPreviewCamps(
 
 export async function countCrawlableCampsForCommunities(scopedCommunities: string[] | null): Promise<number> {
   const countResult = await getPool().query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM "Camp" WHERE "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''` +
+    `SELECT COUNT(*)::int AS total FROM "Camp" c WHERE ${CRAWLABLE_SQL}` +
     (scopedCommunities ? ` AND "communitySlug" = ANY($1::text[])` : ''),
     scopedCommunities ? [scopedCommunities] : [],
   );

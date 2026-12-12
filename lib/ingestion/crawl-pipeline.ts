@@ -32,6 +32,7 @@
  *    selection layered on top of `campIds`/`providerIds`/`limit`, or with a
  *    curated `sources` batch; #92 does not need a new seam, just this one.
  */
+import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, STALE_REVIEW_SQL } from '@/lib/admin/crawl-queue';
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
@@ -44,6 +45,8 @@ import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { createCampfitSnapshotStore } from './traverse-snapshot-store';
 import { startRun } from './crawl-run-tracker';
+import { looksLikeArtifactName } from './content-guards';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordRecrawlFreshness } from './recrawl-freshness';
@@ -180,11 +183,14 @@ async function ensureAnchorCamp(
   pool: import('pg').Pool,
   itemName: string,
   sourceUrl: string
-): Promise<string> {
-  const slug = slugify(itemName) || `item-${Date.now()}`;
+): Promise<string | null> {
+  const slug = slugify(itemName);
+  if (!slug || looksLikeArtifactName(itemName)) return null;
 
-  const existing = await pool.query<{ id: string }>(`SELECT id FROM "Camp" WHERE slug = $1`, [slug]);
-  if (existing.rows.length > 0) return existing.rows[0].id;
+  const existing = await pool.query<{ id: string; sameSource: boolean }>(
+    `SELECT c.id, (${ACTIVE_CAMP_SQL} AND (c."websiteUrl" = $2 OR c."sourceUrl" = $2)) AS "sameSource"
+     FROM "Camp" c WHERE c.slug = $1`, [slug, sourceUrl]);
+  if (existing.rows.length) return existing.rows[0].sameSource ? existing.rows[0].id : null;
 
   const inserted = await pool.query<{ id: string }>(
     `INSERT INTO "Camp" (
@@ -195,7 +201,7 @@ async function ensureAnchorCamp(
        gen_random_uuid()::text, $1, $2, '', NULL, 'SUMMER_DAY'::"CampType",
        'OTHER'::"CampCategory", $3, NULL, '', '', '', false,
        'UNKNOWN'::"RegistrationStatus", 'SCRAPER'::"SourceType", $3,
-       'PLACEHOLDER'::"DataConfidence", NOW()
+       'PLACEHOLDER'::"DataConfidence", NULL
      )
      RETURNING id`,
     [slug, itemName, sourceUrl]
@@ -354,6 +360,10 @@ export interface CrawlOptions {
   triggeredBy: string;
   trigger?: 'MANUAL' | 'SCHEDULED';
   campIds?: string[];
+  dueOnly?: boolean;
+  staleReviewsOnly?: boolean;
+  retryExtraction?: boolean;
+  pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
   limit?: number;
@@ -490,6 +500,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
+               EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
+                  AND other."websiteUrl" = c."websiteUrl") AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -498,7 +510,9 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c.id = ANY($1) AND c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != ''`
+         WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}
+           ${options.retryExtraction ? ` AND NOT ${PENDING_SQL} AND c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity')` : ''}
+           ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
@@ -520,6 +534,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
+               EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
+                  AND other."websiteUrl" = c."websiteUrl") AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -528,7 +544,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != '' ORDER BY c."lastCrawlAttemptAt" ASC NULLS FIRST${options.limit ? ` LIMIT ${options.limit}` : ''}`,
+         WHERE ${CRAWLABLE_SQL} ORDER BY c."lastCrawlAttemptAt" ASC NULLS FIRST${options.limit ? ` LIMIT ${options.limit}` : ''}`,
     resolvedCampIds !== undefined ? [resolvedCampIds] : []
   ).catch(async (err: unknown) => {
     const explained = asCrawlSchemaError(err);
@@ -542,19 +558,18 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     throw explained;
   });
 
-  // Fetch neighborhoods once for the run (community slug from first camp or
-  // default 'denver') — restored Wave 3 gap closure: this feeds the
-  // traverse-recrawl-adapter's `neighborhoods` field hint (the retired
-  // `llm-provider.ts` buildPrompt's neighborhood enum-constraint), which was
-  // dropped along with this query during the Wave 2 extraction-call rewire
-  // and is re-wired here through the adapter's `extraFieldHints` seam
-  // instead of a hardcoded prompt string.
-  const communitySlug = campsResult.rows[0]?.communitySlug ?? 'denver';
-  const neighborhoodsResult = await pool.query<{ name: string }>(
-    `SELECT name FROM "CommunityNeighborhood" WHERE "communitySlug" = $1 ORDER BY name ASC`,
-    [communitySlug]
+  // A directory run can span communities. Never constrain another city's
+  // extraction to the first camp's neighborhood list.
+  const neighborhoods = new Map<string, string[]>();
+  const neighborhoodsResult = await pool.query<{ communitySlug: string; name: string }>(
+    `SELECT "communitySlug", name FROM "CommunityNeighborhood" WHERE "communitySlug" = ANY($1::text[]) ORDER BY name ASC`,
+    [[...new Set(campsResult.rows.map(c => c.communitySlug ?? 'denver'))]]
   );
-  const neighborhoods = neighborhoodsResult.rows.map(r => r.name);
+  for (const { communitySlug, name } of neighborhoodsResult.rows) {
+    const names = neighborhoods.get(communitySlug) ?? [];
+    names.push(name);
+    neighborhoods.set(communitySlug, names);
+  }
 
   const camps = campsResult.rows;
 
@@ -581,7 +596,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   }
 }
 
-type KnownCampRow = Camp & { id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
+type KnownCampRow = Camp & { sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
 
 /**
  * The fingerprint a crawl may skip extraction on, or null when it must
@@ -612,7 +627,7 @@ async function runKnownCampStrategy(
   pool: import('pg').Pool,
   tracker: Awaited<ReturnType<typeof startRun>>,
   camps: KnownCampRow[],
-  neighborhoods: string[],
+  neighborhoods: Map<string, string[]>,
 ): Promise<CrawlRun> {
   const emit = tracker.emit;
   const runId = tracker.run.id;
@@ -654,6 +669,7 @@ async function runKnownCampStrategy(
   let globalIndex = 0;
 
   const providerDiscoveryRoots = options.providerDiscoveryRoots ?? {};
+  const pageCache = options.pageCache ?? new Map();
   const domainTasks = Array.from(domainMap.values()).map(domainCamps =>
     semaphore.run(async () => {
       // ── Discovery pre-pass ──────────────────────────────────────────────────
@@ -767,10 +783,13 @@ async function runKnownCampStrategy(
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
+                sharedPage: camp.sharedPage,
+                catalog: options.retryExtraction,
+                pageCache,
                 current: camp as unknown as Camp,
                 fieldSources,
                 siteHints,
-                neighborhoods,
+                neighborhoods: neighborhoods.get(camp.communitySlug ?? 'denver') ?? [],
                 provider: extractionProvider!,
                 store: snapshotStore!,
                 mode: 'live-with-capture',
@@ -849,6 +868,7 @@ async function runKnownCampStrategy(
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,
+                refreshGuard: options.staleReviewsOnly ? 'stale' : (options.dueOnly || options.retryExtraction) ? 'empty' : 'manual',
                 sourceUrl: camp.websiteUrl,
                 rawExtraction: result.rawExtraction,
                 proposedChanges,
@@ -1031,6 +1051,14 @@ async function runSourceSweepBody(
       // campId becomes available for a routed item.
       const sink: TraverseProposalSink = async (record, meta) => {
         const campId = await ensureAnchorCamp(pool, record.itemName, meta.sourceUrl);
+        if (!campId) {
+          await tracker.recordUnhandledError({
+            campId: sourceFailureCampId(src.key), campName: src.name, url: meta.sourceUrl,
+            error: 'traverse-recrawl:ambiguous-multi-item: Missing name or conflicting listing. Verify the program and source.',
+          });
+          itemsProcessed++;
+          return null;
+        }
         const changesFound = Object.keys(record.proposedChanges).length;
         // campfit#134 bugfix: an empty-diff item must never produce a
         // `CampChangeProposal` row — mirrors the camp strategy's own
@@ -1041,6 +1069,7 @@ async function runSourceSweepBody(
         let proposalId: string | null = null;
         if (changesFound > 0) {
           proposalId = await createProposal({
+            refreshGuard: 'empty',
             campId,
             crawlRunId: runId,
             sourceUrl: meta.sourceUrl,
@@ -1050,7 +1079,19 @@ async function runSourceSweepBody(
             extractionModel: record.extractionModel,
             snapshotRef: meta.snapshotRef,
             snapshotBodyHash: meta.snapshotBodyHash,
+          }).catch(async (error: unknown) => {
+            if (!(error instanceof Error) || !error.message.startsWith('review-preserved:')) throw error;
+            // A pending review for one course must not drop the rest of the catalog.
+            await tracker.recordItemOutcome({
+              status: 'error', campId, campName: record.itemName, url: meta.sourceUrl,
+              model: record.extractionModel, durationMs: Date.now() - startMs, error: error.message,
+            });
+            return null;
           });
+          if (!proposalId) {
+            itemsProcessed++;
+            return null;
+          }
         }
         await tracker.recordItemOutcome({
           status: changesFound > 0 ? 'ok' : 'no_changes',
@@ -1144,6 +1185,13 @@ async function runSourceSweepBody(
         await tracker.recordUnhandledError({
           campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
           error,
+        });
+        itemsProcessed++;
+      } else if (!result.itemCount && !result.notModified && !result.contentUnchanged) {
+        await tracker.recordItemOutcome({
+          status: 'error', campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
+          model: result.model ?? 'unknown', durationMs: Date.now() - startMs,
+          error: 'traverse-recrawl:no-items: No programs extracted. Check the listing URL and extraction coverage.',
         });
         itemsProcessed++;
       } else if (result.itemCount === 0) {

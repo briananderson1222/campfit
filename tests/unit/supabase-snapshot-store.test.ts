@@ -1,3 +1,4 @@
+import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
@@ -178,6 +179,9 @@ describe("createSupabaseSnapshotStore", () => {
     await store.put(newer);
 
     expect(await store.get(older.sourceId, older.bodyHash)).toEqual(newer);
+    expect(await getReviewSnapshot(store, older)).toEqual(older);
+    expect(await getReviewSnapshot(store, { ...older, url: "https://other.test/" })).toBeUndefined();
+    expect(await getReviewSnapshot(store, { ...older, bodyHash: older.bodyHash.slice(0, 16) })).toBeUndefined();
     expect(await store.get(older.sourceId, older.bodyHash.slice(0, 16))).toEqual(newer);
   });
 

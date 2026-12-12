@@ -1,3 +1,5 @@
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
+import { NO_REVIEW_WORK_SQL, UNTOUCHED_REVIEW_SQL, UPCOMING_CHANGE_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
 import type { Pool, PoolClient } from 'pg';
 import type { SnapshotStore } from '@kontourai/traverse/fetch';
@@ -15,6 +17,8 @@ import { isBatchSelectableFieldClaim } from './proposal-classification';
 export async function createProposal(opts: {
   campId: string;
   crawlRunId: string;
+  /** Recheck pending work inside the write transaction. */
+  refreshGuard?: 'empty' | 'stale' | 'manual';
   sourceUrl: string;
   rawExtraction: Record<string, unknown>;
   proposedChanges: ProposedChanges;
@@ -46,6 +50,22 @@ export async function createProposal(opts: {
     // with it over the Camp and proposal rows.
     await lockCampClaims(client, opts.campId);
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`camp-proposal:${opts.campId}`]);
+    if (opts.refreshGuard) {
+      const { rows } = await client.query<{ untouched: boolean; covered: boolean }>(`
+        SELECT (${opts.refreshGuard === 'manual' ? NO_REVIEW_WORK_SQL : UNTOUCHED_REVIEW_SQL}) AS untouched,
+          NOT EXISTS (SELECT 1 FROM jsonb_object_keys(proposal."proposedChanges") AS f(key)
+            WHERE NOT (f.key = ANY($2::text[]))) AS covered
+        FROM "CampChangeProposal" proposal
+        WHERE proposal."campId" = $1 AND proposal.status = 'PENDING' FOR UPDATE OF proposal`,
+        [opts.campId, Object.keys(opts.proposedChanges)]);
+      const preserve = opts.refreshGuard === 'manual' ? rows.some(row => !row.untouched)
+        : opts.refreshGuard === 'empty' ? rows.length > 0
+        : rows.length !== 1 || !rows[0].untouched || !rows[0].covered ||
+          !opts.snapshotRef || !opts.snapshotBodyHash || opts.rawExtraction.incomplete;
+      if (preserve) {
+        throw new Error('review-preserved: open review changed, has reviewer work, or contains evidence missing from this extraction.');
+      }
+    }
     // `createdAt` is stamped here, after the lock, not by the column default
     // (`now()`, the transaction's start, taken before the lock wait). Whoever
     // takes the lock last then also has the latest `createdAt`, so the crawl's
@@ -90,6 +110,8 @@ function buildPendingProposalsBaseQuery(opts: {
   minConfidence?: number;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   communitySlugs?: string[];
 }): { whereClause: string; filterValues: unknown[]; communityScopeClause: string } {
   const { minConfidence = 0, campId, providerId, communitySlugs } = opts;
@@ -110,6 +132,20 @@ function buildPendingProposalsBaseQuery(opts: {
     filters.push(`c."providerId" = $${filterValues.length}`);
   }
 
+  if (opts.runId) {
+    filterValues.push(opts.runId);
+    filters.push(`p."crawlRunId" = $${filterValues.length}`);
+  }
+  if (opts.focus === 'recent') filters.push(`p."createdAt" >= now() - interval '24 hours'`);
+  if (opts.focus === 'upcoming') filters.push(UPCOMING_CHANGE_SQL);
+  if (opts.focus === 'details') filters.push(`EXISTS (
+    SELECT 1 FROM unnest(ARRAY['schedules','pricing','registrationStatus','registrationOpenDate','registrationCloseDate']) AS f(key)
+    WHERE p."proposedChanges" ? f.key AND NOT f.key = ANY(COALESCE(p."appliedFields", '{}'))
+  )`);
+  if (opts.focus === 'incomplete') filters.push(`jsonb_typeof(p."rawExtraction"->'incomplete') = 'object'`);
+  if (opts.focus === 'missing') filters.push(`(p."snapshotRef" IS NULL OR p."snapshotBodyHash" IS NULL)`);
+  if (opts.focus === 'older') filters.push(`p."createdAt" < now() - interval '30 days'`);
+
   return { whereClause: filters.join(' AND '), filterValues, communityScopeClause: communityScope.clause };
 }
 
@@ -128,6 +164,8 @@ export async function getPendingProposals(opts: {
   minConfidence?: number;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   communitySlugs?: string[];
 }): Promise<{ proposals: CampChangeProposal[]; total: number }> {
   const pool = getPool();
@@ -138,7 +176,7 @@ export async function getPendingProposals(opts: {
   const [rows, countRow] = await Promise.all([
     pool.query(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."createdAt" DESC
        LIMIT $${filterValues.length + 1} OFFSET $${filterValues.length + 2}`,
       rowValues
@@ -147,7 +185,7 @@ export async function getPendingProposals(opts: {
       `SELECT COUNT(*)
        FROM "CampChangeProposal" p
        JOIN "Camp" c ON c.id = p."campId"
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}`,
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}`,
       filterValues
     ),
   ]);
@@ -159,25 +197,8 @@ export async function getPendingProposals(opts: {
 }
 
 /**
- * Safety ceiling on the ranked queue's per-lane retrieval (campfit#51 review
- * H2 fix) — mirrors the existing, already-accepted 500-row cap in
- * `getPendingProposalQueue` below (same class of documented limitation, not
- * new debt). The ranked queue needs the FULL pending set (both lanes)
- * rather than one page at a time (see `getRankedReviewQueue`'s own comment
- * for why), so its ceiling is somewhat higher.
- *
- * REVIEW H2 FIX (was: a single confidence-DESC-ordered query capped at this
- * value BEFORE the lane split): that ordering meant a backlog with more
- * than this many PENDING proposals silently DROPPED the lowest-confidence
- * rows from the fetch entirely — inverting the `needsReview` lane's whole
- * purpose (surfacing the riskiest/lowest-confidence proposals first) by
- * making it impossible for the truly lowest-confidence rows to ever be
- * fetched once the backlog outgrew the cap. Fixed by running the
- * cap PER LANE, with each lane's OWN ordering, in `getRankedReviewQueue`
- * (one confidence-DESC-capped query, one confidence-ASC-capped query, then
- * merged before lane-splitting) — see that function's own comment.
- * Exported so a test can override it via `getRankedReviewQueue`'s
- * `safetyCap` param without seeding 1000+ rows.
+ * Read both ends of the confidence range before splitting the two lanes.
+ * This keeps low-confidence rows visible even when a backlog exceeds the cap.
  */
 export const RANKED_QUEUE_SAFETY_CAP = 1000;
 
@@ -321,6 +342,8 @@ export async function getRankedReviewQueue(opts: {
    */
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   /**
    * Override for `RANKED_QUEUE_SAFETY_CAP` (review H2 fix) — a test can
    * lower this to prove lane-aware capping without seeding 1000+ rows.
@@ -329,7 +352,7 @@ export async function getRankedReviewQueue(opts: {
   safetyCap?: number;
   /** Test seam for a real isolated SnapshotStore; production uses the shared filesystem store. */
   snapshotStore?: SnapshotStore;
-}): Promise<{ batchReady: RankedProposal[]; needsReview: RankedProposal[]; total: number; rankedCount: number }> {
+}): Promise<{ batchReady: RankedProposal[]; needsReview: RankedProposal[]; total: number; rankedCount: number; batchTotal: number; individualTotal: number }> {
   const pool = getPool();
   const { limit, offset = 0, safetyCap = RANKED_QUEUE_SAFETY_CAP } = opts;
   const { whereClause, filterValues, communityScopeClause } = buildPendingProposalsBaseQuery(opts);
@@ -338,15 +361,15 @@ export async function getRankedReviewQueue(opts: {
   const [highConfidenceResult, lowConfidenceResult, countResult] = await Promise.all([
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}
-       ORDER BY p.priority DESC, p."overallConfidence" DESC
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
+       ORDER BY p.priority DESC, p."overallConfidence" DESC, p."createdAt" DESC, p.id
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
     ),
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}
-       ORDER BY p.priority DESC, p."overallConfidence" ASC
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
+       ORDER BY p.priority DESC, p."overallConfidence" ASC, p."createdAt" DESC, p.id
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
     ),
@@ -354,7 +377,7 @@ export async function getRankedReviewQueue(opts: {
       `SELECT COUNT(*)
        FROM "CampChangeProposal" p
        JOIN "Camp" c ON c.id = p."campId"
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}`,
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}`,
       filterValues,
     ),
   ]);
@@ -368,11 +391,7 @@ export async function getRankedReviewQueue(opts: {
   const campIds = Array.from(new Set(rows.map((row) => row.campId)));
   const historyByCamp = await getCampProposalHistoryBatch(pool, campIds);
 
-  const snapshotResolutions = await resolveProposalSnapshots(
-    rows.map((row) => ({ ...row, preparedArtifact: row.rawExtraction?.preparedArtifact })),
-    { store: opts.snapshotStore },
-  );
-  const ranked: RankedProposal[] = rows.map((proposal, index) => {
+  const ranked: RankedProposal[] = rows.map((proposal) => {
     const history = historyByCamp.get(proposal.campId) ?? [];
     // A partial batch can leave the proposal open. Rank and display only
     // outstanding fields, keeping the stored proposal intact for Survey.
@@ -395,13 +414,7 @@ export async function getRankedReviewQueue(opts: {
         batchEligibleFieldCount += 1;
       }
     }
-    const snapshotResolved = snapshotResolutions[index] ?? false;
-    const shadowAutoAccept = evaluateShadowAutoAccept({
-      overallConfidence: proposal.overallConfidence,
-      proposedChanges,
-      snapshotResolved,
-    }).wouldAutoAccept;
-    return { ...proposal, proposedChanges, fieldCorroboration, batchEligibleFieldCount, shadowAutoAccept };
+    return { ...proposal, proposedChanges, fieldCorroboration, batchEligibleFieldCount, shadowAutoAccept: false };
   });
 
   const batchReady = ranked
@@ -415,9 +428,24 @@ export async function getRankedReviewQueue(opts: {
 
   const paginate = (list: RankedProposal[]) => (limit === undefined ? list : list.slice(offset, offset + limit));
 
+  const batchPage = paginate(batchReady);
+  const individualPage = paginate(needsReview);
+  // Only read remote snapshots for visible rows whose advisory badge could
+  // pass. Never grant a badge without resolving the actual evidence.
+  const candidates = [...batchPage, ...individualPage].filter(row => evaluateShadowAutoAccept({
+    overallConfidence: row.overallConfidence, proposedChanges: row.proposedChanges, snapshotResolved: true,
+  }).wouldAutoAccept);
+  const resolved = await resolveProposalSnapshots(
+    candidates.map(row => ({ ...row, preparedArtifact: row.rawExtraction?.preparedArtifact })),
+    { store: opts.snapshotStore },
+  );
+  candidates.forEach((row, index) => { row.shadowAutoAccept = resolved[index] === true; });
+
   return {
-    batchReady: paginate(batchReady),
-    needsReview: paginate(needsReview),
+    batchReady: batchPage,
+    needsReview: individualPage,
+    batchTotal: batchReady.length,
+    individualTotal: needsReview.length,
     total: parseInt(countResult.rows[0]!.count, 10),
     rankedCount: batchReady.length + needsReview.length,
   };
@@ -496,24 +524,21 @@ export async function getPendingProposalQueue(opts: {
   currentId: string;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   minConfidence?: number;
   communitySlugs?: string[];
 }): Promise<{ previousId: string | null; nextId: string | null }> {
-  const { proposals } = await getPendingProposals({
-    limit: 500,
-    offset: 0,
-    campId: opts.campId,
-    providerId: opts.providerId,
-    minConfidence: opts.minConfidence,
-    communitySlugs: opts.communitySlugs,
-  });
-  const index = proposals.findIndex((proposal) => proposal.id === opts.currentId);
-  if (index === -1) return { previousId: null, nextId: null };
-
-  return {
-    previousId: proposals[index - 1]?.id ?? null,
-    nextId: proposals[index + 1]?.id ?? null,
-  };
+  const { whereClause, filterValues, communityScopeClause } = buildPendingProposalsBaseQuery(opts);
+  // Locate neighbors without loading every extraction or truncating at 500.
+  const result = await getPool().query<{ previousId: string | null; nextId: string | null }>(`
+    SELECT "previousId", "nextId" FROM (
+      SELECT p.id, lag(p.id) OVER queue AS "previousId", lead(p.id) OVER queue AS "nextId"
+      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
+      WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
+      WINDOW queue AS (ORDER BY p.priority DESC, p."createdAt" DESC, p.id)
+    ) neighbors WHERE id = $${filterValues.length + 1}`, [...filterValues, opts.currentId]);
+  return result.rows[0] ?? { previousId: null, nextId: null };
 }
 
 /** Reject only the version that was on the reviewer’s screen. Serialize
@@ -632,7 +657,7 @@ export async function getUnverifiedCamps(opts: {
 
   const base = `FROM "Camp" c
     WHERE c."dataConfidence" != 'VERIFIED'
-      AND c."archivedAt" IS NULL
+      AND ${ACTIVE_CAMP_SQL}
       ${communityScope.clause.trim()}
       AND NOT EXISTS (
         SELECT 1 FROM "CampChangeProposal" p
@@ -661,7 +686,7 @@ export async function getPendingCount(communitySlugs?: string[]): Promise<number
     `SELECT COUNT(*)
      FROM "CampChangeProposal" p
      JOIN "Camp" c ON c.id = p."campId"
-     WHERE p.status = 'PENDING'${communityScope.clause} AND c."archivedAt" IS NULL`,
+     WHERE p.status = 'PENDING'${communityScope.clause} AND ${ACTIVE_CAMP_SQL}`,
     communityScope.values,
   );
   return parseInt(result.rows[0].count);

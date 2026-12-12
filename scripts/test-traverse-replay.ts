@@ -263,6 +263,20 @@ function proposal(
 }
 
 async function testCrossChunkItemIndexRebase() {
+  const fromRequest = (digest: string, p: ExtractionProposal): ExtractionProposal =>
+    ({ ...p, producedBy: { model: "fixture", requestDigest: `sha256:${digest.repeat(64)}` } });
+  const indexed = assembleItems([
+    fromRequest("a", proposal("items[].name", "First", [0], 10)),
+    fromRequest("a", proposal("items[].name", "Second", [1], 30)),
+    fromRequest("a", proposal("items[].ageGroups[].minAge", 8, [0, 0], 50)),
+    fromRequest("b", proposal("items[].name", "Third", [0], 100)),
+    fromRequest("b", proposal("items[].ageGroups[].minAge", 11, [0, 0], 120)),
+    fromRequest("c", proposal("items[].name", "Fourth", [0], 140)),
+  ]);
+  assert.deepEqual(indexed.map(i => [i.scalars.name?.candidateValue, i.ageGroups[0]?.minAge]),
+    [["First", 8], ["Second", undefined], ["Third", 11], ["Fourth", undefined]]);
+  assert.ok(indexed.every(i => !i.multiProgram), "repeated item zero across model calls stays separate");
+
   // Simulates a REAL observed shape (live idtech run, 2026-07): two chunks,
   // each numbering items[0..N] from 0 again, but with monotonically
   // increasing `locator` offsets into the shared fullText (chunk 2's card

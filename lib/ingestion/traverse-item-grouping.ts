@@ -32,27 +32,10 @@
  *    way), and a warning is recorded so this degraded-but-still-item-scoped
  *    path stays visible rather than silent.
  *
- * Cross-CHUNK item-index rebasing (traverse 0.5.0+ structural chunking).
- * `pathIndices[0]` is derived from the indexed source path a provider echoes
- * back FOR ONE CHUNK's tool-use call (see traverse's extract.js
- * normalizeChunkProposals) — traverse itself does not (and, per its own
- * README/ADR 0004, cannot: `ExtractionProposal` carries no chunk id) make it
- * globally unique across chunks. Empirically (live idtech run, 2026-07),
- * glm-5.2 numbers each chunk's `items[N]` from N=0 again, so a naive "group by
- * raw pathIndices[0]" silently MERGES chunk 2's item 0 into chunk 1's item 0
- * (and so on) — reintroducing exactly the cross-item stitching class this
- * module exists to prevent, just at chunk granularity instead of field
- * granularity. `assignGlobalItemIndices()` below closes that gap with a
- * heuristic: proposals are collected chunk-by-chunk in order (extract.js
- * pushes each chunk's normalized proposals sequentially, and dedup preserves
- * first-seen order), and WITHIN one chunk a well-behaved provider emits a
- * given item's fields together before moving to the next item, so
- * `pathIndices[0]` is non-decreasing until a chunk boundary — a DECREASE is
- * therefore treated as "a new chunk started" and subsequent indices are
- * rebased past the highest index already used. This is a heuristic (traverse
- * does not expose a per-proposal chunk id to make it exact), so each rebase
- * point is recorded as a warning on the item where it was detected rather
- * than applied silently.
+ * Each model call numbers its own items, often starting with item zero.
+ * Traverse stamps proposals with producedBy.requestDigest. Keep different
+ * requests separate, even when each one only yielded a single item. Older
+ * recordings without attribution retain the index and locator fallback.
  *
  * ENUM-ARRAY FAMILIES (traverse-recrawl-cutover, 2026-07, AC5): `campTypes`
  * and `categories` are lists of enum STRINGS on one item — declared in
@@ -332,6 +315,10 @@ function locatorStart(locator: string): number | null {
  * (callers must pass `result.proposals` as-is — traverse preserves
  * chunk-then-emission order through collection/dedup).
  *
+ * Different Traverse request digests always start a new group. A digest
+ * identifies request content, so identical input can have the same digest.
+ * For legacy proposals without a digest, use the following fallback.
+ *
  * A DECREASE in the raw index alone is not a safe chunk-boundary signal on
  * its own: a provider is allowed to emit a schema-declared array's proposals
  * out of item order WITHIN one chunk (traverse's own grouping contract is
@@ -351,8 +338,8 @@ function locatorStart(locator: string): number | null {
  * i.e. never itself triggers a rebase.
  *
  * Returns each proposal paired with its rebased global index, plus
- * `chunkBoundaryIndices` — the global index of the FIRST item of every chunk
- * after the first (i.e. every point a rebase actually happened) — so callers
+ * `chunkBoundaryIndices` — the first rebased index at each inferred
+ * boundary without request attribution — so callers
  * can attach a visible warning instead of rebasing silently.
  */
 export function assignGlobalItemIndices(proposals: ExtractionProposal[]): {
@@ -360,6 +347,7 @@ export function assignGlobalItemIndices(proposals: ExtractionProposal[]): {
   chunkBoundaryIndices: Set<number>;
 } {
   let base = 0;
+  let previousRequest: string | undefined;
   let runningMaxIndex = -1;
   let maxLocatorStart = -1;
   const items: { globalIndex: number; proposal: ExtractionProposal }[] = [];
@@ -371,14 +359,16 @@ export function assignGlobalItemIndices(proposals: ExtractionProposal[]): {
 
     const indexWentBack = localIndex < runningMaxIndex;
     const documentWentBack = thisLocatorStart < maxLocatorStart;
-    if (indexWentBack && !documentWentBack) {
-      // Index restarted at/near 0 while the document position kept moving
-      // forward — a chunk boundary, not an out-of-order proposal within the
-      // same chunk. Rebase past every index already used in this run.
+    const request = p.producedBy?.requestDigest;
+    const attributed = request && previousRequest;
+    const heuristicBoundary = !attributed && indexWentBack && !documentWentBack;
+    if ((attributed && request !== previousRequest) || heuristicBoundary) {
       base += runningMaxIndex + 1;
       runningMaxIndex = -1;
-      chunkBoundaryIndices.add(base + localIndex);
+      maxLocatorStart = -1;
+      if (heuristicBoundary) chunkBoundaryIndices.add(base + localIndex);
     }
+    previousRequest = request;
     runningMaxIndex = Math.max(runningMaxIndex, localIndex);
     maxLocatorStart = Math.max(maxLocatorStart, thisLocatorStart);
     items.push({ globalIndex: base + localIndex, proposal: p });
@@ -879,7 +869,7 @@ export function assembleItems(
 
     if (chunkBoundaryIndices.has(itemIndex)) {
       warnings.push(
-        `item index ${itemIndex} was rebased across a traverse chunk boundary (the provider's raw pathIndices[0] restarted at 0 for a later chunk) — grouped via a decreasing-index heuristic, not a chunk id traverse itself exposes; verify this item is not merged with an unrelated one`
+        `item index ${itemIndex} was rebased across a traverse chunk boundary (the request identifier was unavailable). Check that these fields belong together.`
       );
     }
 

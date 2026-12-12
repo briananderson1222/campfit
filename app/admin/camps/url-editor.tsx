@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { Link2, Check, X, Loader2 } from 'lucide-react';
 
-export function UrlEditor({ campId }: { campId: string }) {
+export function UrlEditor({ campId, initialUrl }: { campId: string; initialUrl?: string | null }) {
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(initialUrl ?? '');
   const { saving, error, setError, saveJson } = useAdminSave();
   const [saved, setSaved] = useState(false);
 
@@ -32,7 +32,7 @@ export function UrlEditor({ campId }: { campId: string }) {
         onClick={() => setEditing(true)}
         className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg bg-red-50 border border-red-200 text-red-500 hover:bg-red-100 transition-colors font-medium"
       >
-        <Link2 className="w-3 h-3" /> Add URL
+        <Link2 className="w-3 h-3" /> {initialUrl ? 'Fix URL' : 'Add URL'}
       </button>
     );
   }

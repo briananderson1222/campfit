@@ -5,6 +5,9 @@
  * no ORM. Schema source of truth is the SQL in `prisma/migrations/`, run
  * through node-pg-migrate (see `scripts/test-db-reset.ts`'s header comment).
  */
+import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
+import { WEBSITE_SQL } from './crawl-queue';
+import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import type { Camp, CampType, CampCategory, CampAgeGroup, CampSchedule, CampPricing } from '@/lib/types';
 import { isValidHttpUrl } from './onboarding-validation';
@@ -97,6 +100,13 @@ export async function updateAdminCampFields(
       campId,
       ...changes.map(([, value]) => value ?? null),
     ]);
+    // A website correction makes a failed listing due again through this
+    // change log. The edit and the scheduling signal must commit together.
+    const before = current;
+    await writeChangeLogs(changes.map(([fieldName, newValue]) => ({
+      campId, proposalId: null, fieldName, newValue, oldValue: before[fieldName],
+      changedBy: actor, changeType: before[fieldName] == null || before[fieldName] === '' ? 'FIELD_POPULATED' : 'UPDATE',
+    })), client);
     await clearApprovedPageFingerprints(client, campId, fields);
     // The edited values were not reviewed: none of them reads as verified.
     await withdrawEditedFields(client, campId, fields, {
@@ -199,6 +209,8 @@ export interface AdminCampRow {
   scheduleCount: number;
   missingFieldCount: number;
   pendingProposals: number;
+  hasName: boolean;
+  hasWebsite: boolean;
 }
 
 export async function getAdminCampDetail(campId: string): Promise<AdminCampDetail | null> {
@@ -245,22 +257,22 @@ export async function getAdminCampsWithQuality(
   communitySlugs?: string[],
 ): Promise<AdminCampRow[]> {
   const values: unknown[] = [];
-  const communityClause = communitySlugs && communitySlugs.length > 0
+  const communityClause = communitySlugs
     ? `AND c."communitySlug" = ANY($1::text[])`
     : '';
   if (communityClause) values.push(communitySlugs);
   const { rows } = await db().query<AdminCampRow>(`
-    SELECT c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
+    SELECT ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
       c."communitySlug", c."registrationStatus",
       (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL) AS "scheduleCount",
       (CASE WHEN c.description = '' OR c.description IS NULL THEN 1 ELSE 0 END +
-       CASE WHEN c."websiteUrl" = '' OR c."websiteUrl" IS NULL THEN 1 ELSE 0 END +
+       CASE WHEN NOT ${WEBSITE_SQL} THEN 1 ELSE 0 END +
        CASE WHEN c.neighborhood = '' OR c.neighborhood IS NULL THEN 1 ELSE 0 END +
        CASE WHEN c."registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
       (SELECT COUNT(*)::int FROM "CampChangeProposal"
        WHERE "campId" = c.id AND status = 'PENDING') AS "pendingProposals"
     FROM "Camp" c
-    WHERE c."archivedAt" IS ${archived === 'archived' ? 'NOT NULL' : 'NULL'}
+    WHERE ${archived === 'archived' ? 'c."archivedAt" IS NOT NULL' : ACTIVE_CAMP_SQL}
       ${communityClause}
     ORDER BY "missingFieldCount" DESC, "lastVerifiedAt" ASC NULLS FIRST
   `, values);
@@ -302,7 +314,10 @@ export async function createCamp(input: CreateCampInput): Promise<Camp> {
   if (!input.name?.trim()) {
     throw new CampCreateValidationError('name is required');
   }
-  if (input.websiteUrl && !isValidHttpUrl(input.websiteUrl)) {
+  if (looksLikeArtifactName(input.name)) {
+    throw new CampCreateValidationError('Enter the program name as shown by the provider.');
+  }
+  if (input.websiteUrl && !isValidHttpUrl(input.websiteUrl.trim())) {
     throw new CampCreateValidationError('Website URL must be a valid http(s) URL');
   }
 
@@ -353,7 +368,7 @@ async function insertCampWithUniqueSlug(
       ON CONFLICT (slug) DO NOTHING
       RETURNING *
     `, [
-      input.name.trim(), slug, input.websiteUrl ?? '', provider.communitySlug, provider.id,
+      input.name.trim(), slug, input.websiteUrl?.trim() ?? '', provider.communitySlug, provider.id,
       input.campType, input.category,
       input.city ?? 'Denver', input.neighborhood ?? '', input.address ?? '',
     ]);

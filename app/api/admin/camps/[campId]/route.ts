@@ -3,7 +3,7 @@ import { CAMP_TYPE_LABELS, CATEGORY_LABELS } from '@/lib/types';
 import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
-import { writeChangeLogs } from '@/lib/admin/changelog-repository';
+import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
 import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 
@@ -40,7 +40,11 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid camp update' }, { status: 400 });
+  if ('name' in body && (typeof body.name !== 'string' || !body.name.trim() || looksLikeArtifactName(body.name))) {
+    return NextResponse.json({ error: 'Enter the program name as shown by the provider.' }, { status: 400 });
+  }
   for (const field of ['websiteUrl', 'applicationUrl']) {
+    if (typeof body[field] === 'string') body[field] = body[field].trim();
     const url = body[field];
     if (url != null && (typeof url !== 'string' || !isValidHttpUrl(url))) {
       return NextResponse.json({ error: 'Enter a full http or https website address.' }, { status: 400 });
@@ -60,21 +64,6 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
 
   const result = await updateAdminCampFields(params.campId, updates, auth.access.email);
   if (!result) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
-
-  const { current, changes } = result;
-  await writeChangeLogs(
-    changes.map(([field, newValue]) => ({
-      campId: params.campId,
-      proposalId: null,
-      changedBy: auth.access.email,
-      fieldName: field,
-      oldValue: current[field] ?? null,
-      newValue: newValue ?? null,
-      changeType: current[field] === null || current[field] === '' ? 'FIELD_POPULATED' : 'UPDATE',
-    })),
-  ).catch((error) => {
-    console.error('[camp PATCH] writeChangeLogs failed:', error);
-  });
 
   return NextResponse.json({ ok: true });
 }

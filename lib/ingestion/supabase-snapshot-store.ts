@@ -6,8 +6,9 @@
  * separators inside one Storage folder name instead of creating nested paths.
  */
 
+import type { CaptureStore } from './review-snapshot';
 import { createClient } from "@supabase/supabase-js";
-import { createInMemorySnapshotStore, type Snapshot, type SnapshotStore } from "@kontourai/traverse/fetch";
+import { createInMemorySnapshotStore, type Snapshot } from "@kontourai/traverse/fetch";
 
 import { decodedSnapshotText, snapshotIntegrityProblem } from "@/lib/ingestion/snapshot-integrity";
 
@@ -259,7 +260,7 @@ function createStorageClient(opts: SupabaseSnapshotStoreOptions): SnapshotStorag
 /** Create a durable Supabase Storage backend satisfying Traverse's SnapshotStore. */
 export function createSupabaseSnapshotStore(
   opts: SupabaseSnapshotStoreOptions = {},
-): SnapshotStore {
+): CaptureStore {
   const storage = createStorageClient(opts);
   const bucket = opts.bucket ?? SNAPSHOT_BUCKET;
   const objects = storage.from(bucket);
@@ -311,13 +312,14 @@ export function createSupabaseSnapshotStore(
     return names;
   }
 
-  async function readAll(sourceId: string): Promise<Snapshot[]> {
+  async function readAll(sourceId: string, hashPrefix = ""): Promise<Snapshot[]> {
     const prefix = encodeURIComponent(sourceId);
     const objectNames = await listObjectNames(sourceId);
     if (!objectNames) return [];
 
     const snapshots: Snapshot[] = [];
     for (const object of objectNames) {
+      if (!object.bodyHash.startsWith(hashPrefix)) continue;
       try {
         const result = await objects.download(`${prefix}/${object.name}`);
         if (result.error || !result.data) continue;
@@ -361,8 +363,23 @@ export function createSupabaseSnapshotStore(
       return (await readAll(sourceId))[0];
     },
 
+    async getCapture(ref) {
+      if (!/^[0-9TtZz:.+-]+$/.test(ref.fetchedAt) || !/^[a-f0-9]{64}$/.test(ref.bodyHash)
+          || !ref.sourceId || /^\.{1,2}$/.test(ref.sourceId)) return undefined;
+      const path = `${encodeURIComponent(ref.sourceId)}/${ref.fetchedAt}__${ref.bodyHash}.json`;
+      const result = await objects.download(path);
+      if (result.error || !result.data) return undefined;
+      try {
+        const item = readRecord(fromStoredShape(JSON.parse(await result.data.text())));
+        return item && item.sourceId === ref.sourceId && item.url === ref.url &&
+          item.bodyHash === ref.bodyHash && item.fetchedAt === ref.fetchedAt ? item : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+
     async get(sourceId, bodyHash) {
-      const snapshots = await readAll(sourceId);
+      const snapshots = await readAll(sourceId, bodyHash);
       const exact = snapshots.find((snapshot) => snapshot.bodyHash === bodyHash);
       if (exact) return exact;
 
@@ -376,5 +393,5 @@ export function createSupabaseSnapshotStore(
     async list(sourceId) {
       return readAll(sourceId);
     },
-  } satisfies SnapshotStore;
+  } satisfies CaptureStore;
 }

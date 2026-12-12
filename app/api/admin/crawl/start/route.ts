@@ -2,6 +2,7 @@ import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
+import { getCrawlPreviewCampsByIds } from '@/lib/admin/crawl-repository';
 import { getCampIdsCommunitySlugs } from '@/lib/admin/community-access';
 
 export const maxDuration = 300;
@@ -21,7 +22,8 @@ export async function POST(request: Request) {
   if (!auth.access.isAdmin && (!communities.length || !communities.every(slug => auth.access.communities.includes(slug)))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
-  if (!communities.length) {
+  const available = await getCrawlPreviewCampsByIds(campIds, auth.access.isAdmin ? null : auth.access.communities);
+  if (!communities.length || available.length !== campIds.length) {
     return NextResponse.json({ error: 'A selected camp is no longer available. Refresh the preview.' }, { status: 409 });
   }
 
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
     campIds,
+    dueOnly: body.dueOnly === true,
     model,
     discover,
     onProgress: (event) => {

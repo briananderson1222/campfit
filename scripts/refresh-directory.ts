@@ -1,0 +1,78 @@
+import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { getPool } from '@/lib/db';
+import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
+import { getCrawlRun } from '@/lib/admin/crawl-repository';
+import { classifyError } from '@/lib/admin/crawl-error-kind';
+import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
+
+// Never print site content, model output, or account information to public CI.
+const log = console.log.bind(console);
+async function refresh() {
+  const limit = Number(process.env.REFRESH_LIMIT);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
+  const dry = process.env.DRY_RUN !== 'false';
+  const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
+  const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
+  const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retryExtraction };
+  const targets = retryExtraction
+    ? (await getUncrawlableCamps({ limit: 1000 }))
+        .filter(row => !row.pendingReview && row.hasWebsite && row.websiteUrl === row.latestUrl &&
+          classifyError(row.latestError) === 'EXTRACTION_FAILED')
+        .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
+    : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit });
+  const pageCache = new Map();
+  log('Refresh selection', JSON.stringify({ dry, selected: targets.length, limit, staleReviewsOnly, retryExtraction }));
+  if (dry || !targets.length) return;
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    log('Refresh requires durable snapshot storage');
+    process.exitCode = 1;
+    return;
+  }
+  resolveExtractionProvider();
+  const totals = { processed: 0, errors: 0, incomplete: 0, proposals: 0 };
+  const failures: Record<string, number> = {};
+  const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
+  const failedPages = new Set<string>();
+  let modelAnswered = false;
+  // Take one bounded selection, then recheck eligibility between batches.
+  // A missing attempt write must never keep us selecting the same target.
+  for (let i = 0; i < targets.length; i += 10) {
+    const ids = targets.slice(i, i + 10).map(c => c.id);
+    const result = await runCrawlPipeline({
+      campIds: ids, ...scope, pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
+      discover: false, concurrency: 3,
+      onProgress(event) {
+        if (event.type === 'camp_error') {
+          const kind = classifyError(event.error);
+          failures[kind] = (failures[kind] ?? 0) + 1;
+          if (kind === 'EXTRACTION_FAILED') failedPages.add(selectedUrls.get(event.campId) ?? event.campId);
+          if (kind === 'REVIEW_PRESERVED' || kind === 'AMBIGUOUS_MATCH') modelAnswered = true;
+        }
+      },
+    });
+    const run = await getCrawlRun(result.id);
+    if (!run) throw new Error('Run missing');
+    totals.processed += run.processedCamps;
+    totals.errors += run.errorCount;
+    totals.incomplete += run.campLog.filter(item => item.incomplete).length;
+    totals.proposals += run.newProposals;
+    log('Batch totals', JSON.stringify({ ...totals, failures }));
+    // Dozens of camps may be on one page. Count independent failures
+    // before stopping for a provider outage. A guarded match is a response.
+    if (totals.processed > totals.errors) modelAnswered = true;
+    if (failures.CONFIG_ERROR || failures.NO_SNAPSHOT || (failedPages.size >= 10 && !modelAnswered)) {
+      process.exitCode = 1;
+      break;
+    }
+  }
+  if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
+}
+
+if (process.env.GITHUB_ACTIONS === 'true') {
+  console.log = console.warn = console.error = () => {};
+}
+refresh().catch(error => {
+  log('Refresh failed', error.code ?? 'unknown');
+  process.exitCode = 1;
+}).finally(() => getPool().end());

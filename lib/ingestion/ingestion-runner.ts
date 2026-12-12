@@ -21,6 +21,7 @@
  * var name) is unchanged so no deploy config needs updating.
  */
 
+import { describeIncompleteness } from "./extraction-completeness";
 import type {
   TraverseEmbeddedStateInfo,
   TraversePipelineSourceResult,
@@ -35,6 +36,7 @@ export interface IngestionReportEntry {
   ok: boolean;
   /** Number of items (camps/courses/programs) traverse grouped out of this source (0 if failed). */
   itemsFound: number;
+  partialRead?: string;
   /** Number of items successfully routed to the review sink (0 in dry-run or on failure). */
   itemsRouted: number;
   /** Error messages: source-level fetch/extraction errors. */
@@ -82,11 +84,14 @@ export function toIngestionReportEntry(result: TraversePipelineSourceResult): In
   const errors: string[] = [];
   if (result.fetchError) errors.push(`fetch: ${result.fetchError}`);
   if (result.extractionError) errors.push(`extract: ${result.extractionError}`);
+  const empty = result.ok && !result.notModified && !result.contentUnchanged && result.itemCount === 0;
+  if (empty) errors.push("No programs extracted. Check the listing URL and extraction coverage.");
   return {
     source: result.source,
     url: result.url,
-    ok: result.ok,
+    ok: result.ok && !empty,
     itemsFound: result.itemCount,
+    partialRead: result.incomplete ? describeIncompleteness(result.incomplete) : undefined,
     itemsRouted: result.routedProposalIds.filter((id) => id !== null).length,
     errors,
     rendered: result.rendered,
@@ -153,8 +158,7 @@ export interface IngestionSummary {
 /**
  * Summarizes an ingestion report and decides whether the overall run should
  * be treated as failed (non-zero exit). "Failed" here means the source's
- * fetch/extraction step errored (`ok === false`) — NOT that it found zero
- * items or had zero fields routed.
+ * fetch/extraction failed or extracted no programs. An unchanged page can succeed with no changes.
  */
 export function summarizeReport(
   report: IngestionReportEntry[],
@@ -180,11 +184,12 @@ export function summarizeReport(
   const renderRetryImprovedSources = report.filter((r) => r.renderImprovedProposalCount).length;
   const embeddedStateAvailableSources = report.filter((r) => r.embeddedStateAvailable !== undefined).length;
 
+  const partial = report.filter(r => r.ok && r.partialRead).length;
   const reasonLine = shouldExitNonZero
     ? `${failedSources}/${totalSources} sources failed (${Math.round(failureRatio * 100)}%), ` +
       `exceeding the >${Math.round(thresholdRatio * 100)}% threshold` +
       `${zeroSucceeded ? " (zero sources succeeded)" : ""}.`
-    : `${succeededSources}/${totalSources} sources succeeded, ${failedSources} failed ` +
+    : `${succeededSources}/${totalSources} sources succeeded${partial ? ` (including ${partial} partial read${partial === 1 ? "" : "s"})` : ""}, ${failedSources} failed ` +
       `(within the >${Math.round(thresholdRatio * 100)}% failure threshold).`;
 
   return {
@@ -212,7 +217,7 @@ export function printReport(report: IngestionReportEntry[], summary: IngestionSu
   console.log("\n📊 Ingestion Report:");
   console.log("─".repeat(60));
   for (const r of report) {
-    const status = !r.ok ? "❌" : r.errors.length > 0 ? "⚠️" : "✅";
+    const status = !r.ok ? "❌" : r.partialRead || r.errors.length > 0 ? "⚠️" : "✅";
     const failedTag = !r.ok ? " — SOURCE FAILED" : "";
     const renderTag = r.rendered ? " [rendered]" : "";
     const shellTag = r.shellDetected
@@ -230,7 +235,10 @@ export function printReport(report: IngestionReportEntry[], summary: IngestionSu
     console.log(
       `${status} ${r.source} (${r.url}): ${r.itemsFound} item(s) found, ${r.itemsRouted} routed${failedTag}${renderTag}${shellTag}${embeddedTag}`
     );
-    r.errors.slice(0, 3).forEach((e) => console.log(`   ✗ ${e}`));
+    if (r.partialRead) console.log(`   ${r.partialRead}`);
+    if (process.env.GITHUB_ACTIONS !== "true") {
+      r.errors.slice(0, 3).forEach((e) => console.log(`   ✗ ${e}`));
+    }
   }
   console.log("─".repeat(60));
   console.log(`\n${summary.reasonLine}`);
@@ -250,5 +258,5 @@ export function printReport(report: IngestionReportEntry[], summary: IngestionSu
       `📦 ${summary.embeddedStateAvailableSources} source(s) had usable embedded state available (render skipped).`
     );
   }
-  console.log(`✅ Done: ${summary.totalItemsRouted} items routed to review, ${summary.totalErrors} errors`);
+  console.log(`${summary.failedSources || report.some(r => r.partialRead) ? "⚠️" : "✅"} ${summary.totalItemsRouted} items routed to review, ${summary.totalErrors} errors`);
 }

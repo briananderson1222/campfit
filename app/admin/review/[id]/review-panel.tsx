@@ -112,7 +112,8 @@ export function ReviewPanel({
   const [saveStatus, setSaveStatus] = useState<ReviewSessionPersistenceStatus>('idle');
   const busy = refreshing || !!loading || crawl.state === 'running';
   const [resolved, setResolved] = useState(false);
-  const blocked = resolved || busy || saveStatus === 'saving' || saveStatus === 'error';
+  const replaced = crawl.state === 'done' && !!crawl.progress?.proposals;
+  const blocked = replaced || resolved || busy || saveStatus === 'saving' || saveStatus === 'error';
   const [surveyCollapsed, setSurveyCollapsed] = useState(false);
   const [snapshotCollapsed, setSnapshotCollapsed] = useState(true);
   const [showAllMeta, setShowAllMeta] = useState(false);
@@ -393,7 +394,7 @@ export function ReviewPanel({
           {surveyCollapsed && saveStatus === 'error' && (
             <p role="alert">Could not save. Open Survey to retry or reload saved decisions.</p>
           )}
-          <div hidden={surveyCollapsed} inert={busy || resolved} className="space-y-4">
+          <div hidden={surveyCollapsed} inert={busy || resolved || replaced} className="space-y-4">
             <SurveyReviewWorkbench
               session={surveyReviewSession}
               appliedFields={alreadyApplied}
@@ -420,7 +421,7 @@ export function ReviewPanel({
           {alreadyApplied.size > 0 && <span className="text-pine-500 mr-2">{alreadyApplied.size} applied</span>}
         </span>
         <button
-          disabled={blocked}
+          disabled={blocked || savedSurveyDecisionCount > 0 || alreadyApplied.size > 0 || !!notes.trim()}
           onClick={() => crawl.start(`/api/admin/camps/${proposal.campId}/crawl`)}
           className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-cream-300 disabled:opacity-40 admin-chip"
         >
@@ -429,10 +430,13 @@ export function ReviewPanel({
         </button>
         {crawl.logHref && <Link className="text-xs underline" href={crawl.logHref}>View log</Link>}
       </div>
+      {(savedSurveyDecisionCount > 0 || alreadyApplied.size > 0 || !!notes.trim()) && !resolved && (
+        <p className="text-xs text-bark-500">Finish this review before recrawling so saved work stays with the proposal.</p>
+      )}
       {crawl.error && <p role="alert">{crawl.error}</p>}
       {crawl.state === 'done' && <p role="status">
-        Crawl complete. {crawl.progress?.proposals} proposals · {crawl.progress?.errors} errors.{' '}
-        <Link className="underline" href={queueContext?.backHref ?? '/admin/review'}>Check the review queue</Link>
+        {replaced ? 'A new proposal replaced this review.' : 'Crawl complete.'} {crawl.progress?.proposals} proposals · {crawl.progress?.errors} errors.{' '}
+        <Link className="underline" href={crawl.reviewHref ?? queueContext?.backHref ?? '/admin/review'}>Check the review queue</Link>
       </p>}
       {resolved && <Link href={queueContext?.backHref ?? '/admin/review'} className="underline">Review closed. Return to queue</Link>}
       {keptSessions.length > 0 && (
@@ -532,10 +536,6 @@ export function ReviewPanel({
             <p>{fields.length + alreadyApplied.size} field{(fields.length + alreadyApplied.size) !== 1 ? 's' : ''} in proposal</p>
           </div>
 
-          {/* Proposal-level "view source snapshot" drill-down (R2, campfit#91).
-              Absent for every real proposal today (snapshotRef is not yet
-              populated by the ingestion lane) — SnapshotDrilldown renders
-              nothing in that case, distinct from R3's per-field marker. */}
           <SnapshotDrilldown proposalId={proposal.id} snapshotRef={proposal.snapshotRef} />
         </div>
 

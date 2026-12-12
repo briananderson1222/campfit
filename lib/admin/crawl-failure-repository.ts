@@ -1,3 +1,5 @@
+import { PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import { communityScopeSql } from './community-access';
 
@@ -5,6 +7,8 @@ export interface UncrawlableCampRow {
   campId: string;
   campName: string;
   campSlug: string;
+  pendingReview: boolean;
+  hasWebsite: boolean;
   communitySlug: string;
   websiteUrl: string | null;
   latestError: string;
@@ -70,6 +74,8 @@ export async function getUncrawlableCamps(opts?: {
         c.id AS "campId",
         c.name AS "campName",
         c.slug AS "campSlug",
+        ${PENDING_SQL} AS "pendingReview",
+        ${WEBSITE_SQL} AS "hasWebsite",
         c."communitySlug",
         c."websiteUrl",
         ranked.error AS "latestError",
@@ -80,7 +86,8 @@ export async function getUncrawlableCamps(opts?: {
       FROM ranked
       JOIN "Camp" c ON c.id = ranked.camp_id
       WHERE ranked.rn = 1
-        AND c."archivedAt" IS NULL
+        AND ${ACTIVE_CAMP_SQL}
+        AND (c."lastCrawledAt" IS NULL OR c."lastCrawledAt" < ranked."startedAt")
         ${communityScope.clause}
       ORDER BY ranked.failure_count DESC, ranked."startedAt" DESC
       LIMIT $${values.length + 1}

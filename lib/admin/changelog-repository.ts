@@ -19,9 +19,10 @@ export async function writeChangeLogs(
     campId: string;
     proposalId: string | null;
   } & BaseChangeLogEntry)[],
+  client?: PoolClient,
 ): Promise<void> {
   if (entries.length === 0) return;
-  const pool = getPool();
+  const pool = client ?? getPool();
   for (const entry of entries) {
     await pool.query(
       `INSERT INTO "CampChangeLog" ("campId", "proposalId", "changedBy", "fieldName", "oldValue", "newValue", "changeType")

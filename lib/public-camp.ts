@@ -5,5 +5,10 @@ export const COMMUNITY_LABEL_SQL = `COALESCE(
   initcap(replace(c."communitySlug", '-', ' ')))`;
 
 /** Active listings only. The outer query must alias Camp as c. */
-export const PUBLIC_CAMP_SQL = `c."archivedAt" IS NULL
+export const ACTIVE_CAMP_SQL = `c."archivedAt" IS NULL
   AND NOT EXISTS (SELECT 1 FROM "Provider" owner WHERE owner.id = c."providerId" AND owner."archivedAt" IS NOT NULL)`;
+
+/** Retain unnamed rows and spreadsheet cross-references for staff repair. */
+export const NAMED_CAMP_SQL = `(c.name !~* '^[[:space:]]*(Untitled item [0-9]+)?[[:space:]]*$'
+  AND c.name !~* '(^|[^[:alpha:]])see (that|this|the) (row|cell|column|sheet|tab)([^[:alpha:]]|$)')`;
+export const PUBLIC_CAMP_SQL = `${ACTIVE_CAMP_SQL} AND ${NAMED_CAMP_SQL}`;

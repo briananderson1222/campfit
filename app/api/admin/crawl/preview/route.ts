@@ -11,7 +11,7 @@ import {
 
 export type { CrawlPreviewCamp } from '@/lib/admin/crawl-repository';
 
-export type CrawlPriority = 'stale' | 'missing' | 'coming_soon' | 'never_crawled' | 'all' | 'specific';
+export type CrawlPriority = CrawlCandidatePriority | 'ready' | 'specific';
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -58,8 +58,12 @@ export async function GET(req: Request) {
     });
   }
 
+  if (!['ready', 'all', 'missing', 'never_crawled', 'coming_soon', 'stale'].includes(priority)) {
+    return NextResponse.json({ error: 'Choose a crawl filter or enter a camp name.' }, { status: 400 });
+  }
   const candidates = await resolveCrawlCandidates({
-    priority: priority as CrawlCandidatePriority,
+    priority: priority === 'ready' ? 'stale' : priority as CrawlCandidatePriority,
+    dueOnly: priority === 'ready',
     limit,
     communitySlug: community || scopedCommunities,
   });

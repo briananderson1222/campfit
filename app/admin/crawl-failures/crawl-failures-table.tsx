@@ -1,6 +1,8 @@
 'use client';
 
+import { classifyError } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
+import { safeExternalHref } from '@/lib/admin/safe-url';
 import { useMemo, useState } from 'react';
 import { ExternalLink, Loader2, RefreshCw, Save, Lightbulb } from 'lucide-react';
 
@@ -8,6 +10,7 @@ type Row = {
   campId: string;
   campName: string;
   campSlug: string;
+  pendingReview?: boolean;
   communitySlug: string;
   websiteUrl: string | null;
   latestError: string;
@@ -17,66 +20,12 @@ type Row = {
   failureCount: number;
 };
 
-/**
- * Error-vocabulary parity (traverse-recrawl-cutover plan, Task 2.2 / AC9):
- * two error vocabularies now reach this table:
- *
- *  1. LEGACY hand-rolled extractor strings (from the pre-migration per-camp
- *     extraction module, deleted in Wave 3 — see the migration doc for its
- *     retired name) — kept verbatim below so historical failure rows (crawl
- *     runs from before this migration) still classify correctly. Do not
- *     remove these even though the module that produced them is gone — the
- *     STRINGS persisted in `CrawlRun.errorLog`/`campLog` outlive the code
- *     that produced them.
- *  2. TRAVERSE's structured `FetchErrorKind` vocabulary
- *     (`node_modules/@kontourai/traverse/dist/src/fetch/types.d.ts`), which
- *     `traverse-pipeline.ts:401` formats as `` `${kind}: ${message}` ``, plus
- *     `traverse-recrawl-adapter.ts`'s own `traverse-recrawl:<reason>:` item-
- *     selection-failure strings (`no-items` / `ambiguous-multi-item`) and
- *     this route's own `traverse-recrawl:provider-unavailable:` (surfaced by
- *     `crawl-pipeline.ts` when the datum-resolved extraction provider itself
- *     fails to resolve, e.g. a missing API key — AC13's operational-readiness
- *     gap made visible here instead of silently no-oping).
- */
-function classifyError(error: string) {
-  const lower = error.toLowerCase();
-
-  // ── traverse-recrawl-adapter.ts / crawl-pipeline.ts's own tagged strings ──
-  // (`traverse-recrawl:<reason>: ...`) — checked first since they're the most
-  // specific/unambiguous prefix.
-  if (lower.startsWith('traverse-recrawl:no-items')) return 'NO_ITEMS';
-  if (lower.startsWith('traverse-recrawl:ambiguous-multi-item')) return 'AMBIGUOUS_MATCH';
-  if (lower.startsWith('traverse-recrawl:provider-unavailable')) return 'CONFIG_ERROR';
-
-  // ── traverse's FetchErrorKind vocabulary (`${kind}: ${message}`) ──────────
-  if (lower.startsWith('http-error:')) {
-    const status = Number(lower.match(/http (\d{3})/)?.[1] ?? NaN);
-    if (status === 404) return 'MISSING_PAGE';
-    if (status === 401 || status === 403 || status === 429) return 'BLOCKED';
-    if (status >= 500) return 'SERVER_ERROR';
-    return 'HTTP_ERROR';
-  }
-  if (lower.startsWith('invalid-url:')) return 'INVALID_URL';
-  if (lower.startsWith('invalid-config:')) return 'CONFIG_ERROR';
-  if (lower.startsWith('robots-denied:')) return 'ROBOTS_BLOCKED';
-  if (lower.startsWith('timeout:')) return 'TIMEOUT';
-  if (lower.startsWith('too-many-redirects:')) return 'TOO_MANY_REDIRECTS';
-  if (lower.startsWith('no-snapshot:')) return 'NO_SNAPSHOT';
-  if (lower.startsWith('network:')) return 'FETCH_FAILURE';
-
-  // ── legacy hand-rolled extractor strings (kept: historical rows) ─────────
-  if (lower.includes('http 404')) return 'MISSING_PAGE';
-  if (lower.includes('http 403')) return 'BLOCKED';
-  if (lower.includes('http 500') || lower.includes('http 502') || lower.includes('http 503') || lower.includes('http 522')) return 'SERVER_ERROR';
-  if (lower.includes('page text too short')) return 'JS_OR_THIN_PAGE';
-  if (lower.includes('parse error')) return 'PARSE_FAILURE';
-  if (lower.includes('fetch failed')) return 'FETCH_FAILURE';
-
-  return 'OTHER';
-}
-
 function recommendation(kind: string) {
   switch (kind) {
+    case 'REVIEW_PRESERVED':
+      return 'The pending proposal has been kept. Review it before requesting another crawl.';
+    case 'EXTRACTION_FAILED':
+      return 'No usable model response. Check the crawl log and retry with a narrower program page.';
     case 'MISSING_PAGE':
       return 'Likely stale record. Archive or replace the URL.';
     case 'BLOCKED':
@@ -96,9 +45,9 @@ function recommendation(kind: string) {
     case 'INVALID_URL':
       return "Website URL isn't a valid absolute http(s) URL. Fix it below.";
     case 'CONFIG_ERROR':
-      return 'Crawl configuration issue (not site-specific) — likely a missing/misconfigured extraction provider key. Needs an engineer, not a URL fix.';
+      return 'Check the extraction provider settings before retrying.';
     case 'NO_SNAPSHOT':
-      return 'No page snapshot was captured for this fetch. Retry the crawl; if it recurs, check the traverse snapshot store.';
+      return 'No page snapshot was captured for this fetch. Retry the crawl. If it fails again, check snapshot storage.';
     case 'NO_ITEMS':
       return 'Traverse found no extractable camp/program content on this page. Verify the URL points at a program page.';
     case 'AMBIGUOUS_MATCH':
@@ -116,10 +65,22 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
   const [search, setSearch] = useState('');
   const [community, setCommunity] = useState('ALL');
   const [reason, setReason] = useState('ALL');
+  const [website, setWebsite] = useState('');
+  const [visible, setVisible] = useState(20);
+  const websites = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const host = domainOf(row.latestUrl ?? row.websiteUrl ?? '');
+      if (host) counts.set(host, (counts.get(host) ?? 0) + 1);
+    }
+    return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  }, [rows]);
   const [draftUrls, setDraftUrls] = useState<Record<string, string>>({});
   const [draftHints, setDraftHints] = useState<Record<string, string>>({});
   const [savingUrlFor, setSavingUrlFor] = useState<string | null>(null);
   const [savingHintFor, setSavingHintFor] = useState<string | null>(null);
+  const [savedUrls, setSavedUrls] = useState<Record<string, string>>({});
+  const [retryRuns, setRetryRuns] = useState<Record<string, string>>({});
   const [retryingFor, setRetryingFor] = useState<string | null>(null);
   const [rowMessages, setRowMessages] = useState<Record<string, string>>({});
 
@@ -135,37 +96,47 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
       const matchesSearch = !query
         || row.campName.toLowerCase().includes(query)
         || row.campSlug.toLowerCase().includes(query)
-        || row.latestError.toLowerCase().includes(query);
+        || row.latestError.toLowerCase().includes(query)
+        || row.websiteUrl?.toLowerCase().includes(query);
+      const matchesWebsite = !website || domainOf(row.latestUrl ?? row.websiteUrl ?? '') === website;
       const matchesCommunity = community === 'ALL' || row.communitySlug === community;
       const matchesReason = reason === 'ALL' || kind === reason;
-      return matchesSearch && matchesCommunity && matchesReason;
+      return matchesSearch && matchesWebsite && matchesCommunity && matchesReason;
     });
-  }, [community, reason, rows, search]);
+  }, [community, reason, rows, search, website]);
 
   return (
     <div className="space-y-4">
       <div className="glass-panel p-4 space-y-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div className="flex-1">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
-            <input
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="min-w-0">
+            <label htmlFor="crawl-failures-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
+            <input id="crawl-failures-search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Camp name, slug, or error"
+              onChange={(event) => { setSearch(event.target.value); setVisible(20); }}
+              placeholder="Name, URL, slug or error"
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
             />
           </div>
-          <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
-            <select value={community} onChange={(event) => setCommunity(event.target.value)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+          <div className="min-w-0">
+            <label htmlFor="failed-website" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failed website</label>
+            <select id="failed-website" value={website} onChange={e => { setWebsite(e.target.value); setVisible(20); }}
+              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+              <option value="">All websites</option>
+              {websites.map(([host, count]) => <option key={host} value={host}>{host} ({count})</option>)}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="crawl-failures-community" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
+            <select id="crawl-failures-community" value={community} onChange={(event) => { setCommunity(event.target.value); setVisible(20); }} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               {communities.map((value) => (
                 <option key={value} value={value}>{value === 'ALL' ? 'All communities' : value}</option>
               ))}
             </select>
           </div>
-          <div className="w-full lg:w-56">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failure Type</label>
-            <select value={reason} onChange={(event) => setReason(event.target.value)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+          <div className="min-w-0">
+            <label htmlFor="crawl-failures-failure-type" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failure Type</label>
+            <select id="crawl-failures-failure-type" value={reason} onChange={(event) => { setReason(event.target.value); setVisible(20); }} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               <option value="ALL">All failure types</option>
               <option value="MISSING_PAGE">Missing page</option>
               <option value="BLOCKED">Blocked</option>
@@ -176,6 +147,8 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               <option value="TOO_MANY_REDIRECTS">Too many redirects</option>
               <option value="TIMEOUT">Timeout</option>
               <option value="INVALID_URL">Invalid URL</option>
+              <option value="REVIEW_PRESERVED">Review preserved</option>
+              <option value="EXTRACTION_FAILED">No model response</option>
               <option value="CONFIG_ERROR">Config error</option>
               <option value="NO_SNAPSHOT">No snapshot</option>
               <option value="NO_ITEMS">No items found</option>
@@ -186,24 +159,27 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
             </select>
           </div>
         </div>
-        <p className="text-xs text-bark-400">Showing {filtered.length} of {rows.length} uncrawlable camps</p>
+        <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {rows.length} unresolved failures</p>
       </div>
 
       <div className="space-y-3">
-        {filtered.map((row) => {
+        {filtered.slice(0, visible).map((row) => {
           const kind = classifyError(row.latestError);
           const effectiveUrl = draftUrls[row.campId] ?? row.websiteUrl ?? row.latestUrl ?? '';
+          const source = row.latestUrl && safeExternalHref(row.latestUrl);
           const domain = domainOf(effectiveUrl);
+          const savedUrl = savedUrls[row.campId] ?? row.websiteUrl ?? '';
+          const dirty = effectiveUrl.trim() !== savedUrl;
           return (
-            <div key={row.campId} className="glass-panel p-5 space-y-3">
-              <div className="flex items-start justify-between gap-4">
+            <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/admin/camps/${row.campId}`} className="font-semibold text-bark-700 hover:text-pine-600">
                       {row.campName}
                     </Link>
                     <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">{kind}</span>
-                    <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">{row.failureCount} failures</span>
+                    <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">{row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'}</span>
                   </div>
                   <p className="mt-1 text-xs text-bark-400">
                     {row.communitySlug} · latest failure {new Date(row.latestStartedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -212,14 +188,17 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                 <div className="flex flex-wrap gap-2">
                   <Link href={`/admin/camps/${row.campId}`} className="btn-secondary text-xs">Open camp</Link>
                   <Link href={`/admin/crawls?runId=${row.latestRunId}`} className="btn-secondary text-xs">View crawl log</Link>
-                  <button disabled={!!retryingFor}
+                  {row.pendingReview && <Link className="btn-secondary text-xs" href={`/admin/review?campId=${row.campId}`}>Review pending changes</Link>}
+                  {retryRuns[row.campId] && <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-secondary text-xs">Follow retry</Link>}
+                  <button disabled={!!row.pendingReview || !!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
                     onClick={async () => {
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
                       try {
                         const res = await fetch(`/api/admin/camps/${row.campId}/crawl`, { method: 'POST' });
                         const body = await res.json().catch(() => ({}));
-                        if (!res.ok) throw new Error(body.error ?? 'Failed to retry crawl');
+                        if (!res.ok || !body.runId) throw new Error(body.error ?? 'Failed to retry crawl');
+                        setRetryRuns(prev => ({ ...prev, [row.campId]: body.runId }));
                         setRowMessages((prev) => ({ ...prev, [row.campId]: `Retry started · run ${body.runId}` }));
                       } catch (error) {
                         setRowMessages((prev) => ({ ...prev, [row.campId]: error instanceof Error ? error.message : 'Failed to retry crawl' }));
@@ -232,31 +211,34 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                     {retryingFor === row.campId ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 inline h-3 w-3" />}
                     Retry
                   </button>
-                  {row.latestUrl && (
-                    <a href={row.latestUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
+                  {source && (
+                    <a href={source} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
                       Source <ExternalLink className="ml-1 inline h-3 w-3" />
                     </a>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="break-words rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {row.latestError}
               </div>
 
               <p className="text-sm text-bark-500">{recommendation(kind)}</p>
+              {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
 
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Fix website URL</label>
+                  <label htmlFor={`url-${row.campId}`} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Fix website URL</label>
+                  {dirty && <p className="mb-2 text-xs">Save the website before retrying.</p>}
                   <div className="flex gap-2">
                     <input
+                      id={`url-${row.campId}`}
                       value={effectiveUrl}
                       onChange={(event) => setDraftUrls((prev) => ({ ...prev, [row.campId]: event.target.value }))}
                       placeholder="https://..."
-                      className="flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
+                      className="min-w-0 flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
-                    <button aria-label="Save website URL" disabled={!!savingUrlFor}
+                    <button aria-label="Save website URL" disabled={!!savingUrlFor || !dirty || !effectiveUrl.trim()}
                       onClick={async () => {
                         setSavingUrlFor(row.campId);
                         setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -268,6 +250,8 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                           });
                           const body = await res.json().catch(() => ({}));
                           if (!res.ok) throw new Error(body.error ?? 'Failed to save URL');
+                          setSavedUrls(prev => ({ ...prev, [row.campId]: effectiveUrl.trim() }));
+                          setRetryRuns(prev => ({ ...prev, [row.campId]: '' }));
                           setRowMessages((prev) => ({ ...prev, [row.campId]: 'Website URL saved' }));
                         } catch (error) {
                           setRowMessages((prev) => ({ ...prev, [row.campId]: error instanceof Error ? error.message : 'Failed to save URL' }));
@@ -283,13 +267,13 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                 </div>
 
                 {canManageHints && <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Add crawl hint</label>
+                  <label htmlFor={`hint-${row.campId}`} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Add crawl hint</label>
                   <div className="flex gap-2">
-                    <input
+                    <input id={`hint-${row.campId}`}
                       value={draftHints[row.campId] ?? ''}
                       onChange={(event) => setDraftHints((prev) => ({ ...prev, [row.campId]: event.target.value }))}
                       placeholder={domain ? `Hint for ${domain}` : 'Set/fix URL first if needed'}
-                      className="flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
+                      className="min-w-0 flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
                     <button
                       onClick={async () => {
@@ -327,12 +311,15 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               </div>
 
               {rowMessages[row.campId] && (
-                <p className="text-xs text-pine-600">{rowMessages[row.campId]}</p>
+                <p role="status" className="text-sm text-bark-700">{rowMessages[row.campId]}</p>
               )}
             </div>
           );
         })}
 
+        {visible < filtered.length && <button className="btn-secondary" onClick={() => setVisible(n => n + 20)}>
+          Show {Math.min(20, filtered.length - visible)} more
+        </button>}
         {filtered.length === 0 && (
           <div className="glass-panel p-12 text-center text-bark-300">No uncrawlable camps match the current filters.</div>
         )}

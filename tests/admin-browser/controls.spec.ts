@@ -243,6 +243,14 @@ test('scheduled crawl settings persist and the run log opens', async ({ page }) 
   await expect(toggle).toHaveAttribute('aria-pressed', String(wasOn));
   await page.goto('/admin/crawls?runId=failed');
   await expect(page.locator('main').last()).toContainText(/failed/i);
+  await expect(page.getByRole('region', { name: 'Directory coverage' })).toBeVisible();
+  await page.locator('#failed').getByRole('button', { name: 'Retry 1' }).click();
+  const retry = page.getByRole('dialog');
+  await expect(retry.getByRole('button', { name: 'Remove Watercolor Workshop' })).toBeVisible();
+  await expect(retry).toContainText('replace pending changes');
+  await retry.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('link', { name: /need a website fix/ }).click();
+  await expect(page.getByRole('combobox').filter({ has: page.locator('option[value="WEBSITE"]') })).toHaveValue('WEBSITE');
 });
 
 test('source decisions gate discovery, can be changed, and allow candidate onboarding', async ({ page }) => {
@@ -646,4 +654,104 @@ test('provider controls fit narrow phones and switch between active and archived
   await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
   await create.click();
   await expect(page).toHaveURL(/\/admin\/providers\/new$/);
+});
+
+test('a moderator follows a run to the correct changes and keeps the review filter', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "CrawlRun" (id,"campIds",status,"totalCamps","processedCamps","newProposals","completedAt")
+      VALUES ('link-review',ARRAY['clay','paint'],'COMPLETED',2,2,2,now());
+    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","crawlRunId","proposedChanges","overallConfidence","rawExtraction") VALUES
+      ('check-fee','clay','https://arts.example/clay','link-review','{"registrationStatus":{"old":"OPEN","new":"WAITLIST","mode":"update"}}',0.7,'{}'),
+      ('check-city','paint','https://arts.example/paint','link-review','{"city":{"old":"Denver","new":"Aurora","mode":"update"}}',0.5,'{"incomplete":{"reason":"provider-failure"}}');
+  `);
+  await db.query(`UPDATE "CampChangeProposal"
+    SET "proposedChanges" = '{"schedules":{"old":[],"new":[{"startDate":"2099-06-01"}],"mode":"update"}}'
+    WHERE id='shared-review'`);
+  await login(page, 'moderator', '/admin/crawls?runId=link-review');
+  await page.getByRole('link', { name: 'Review upcoming sessions for 1 camp' }).click();
+  await expect(page).toHaveURL(/review\?focus=upcoming$/);
+  await expect(page.locator('main').last().getByText('Printmaking', { exact: true })).toBeVisible();
+  await expect(page.locator('main').last().getByText('Watercolor Workshop')).toHaveCount(0);
+  await page.goBack();
+  await page.locator('#link-review').getByRole('link', { name: /Review this run/ }).click();
+  const main = page.locator('main').last();
+  await expect(main.locator('strong').filter({ hasText: 'Partial read' })).toBeVisible();
+  await main.getByRole('link', { name: 'Dates, fees or registration' }).click();
+  await expect(main.getByText('Watercolor Workshop')).toHaveCount(0);
+  await main.getByRole('link', { name: /Clay Explorers/ }).click();
+  await expect(main.getByText(/No snapshot was saved/)).toBeVisible();
+  await expect(page).toHaveURL(/check-fee\?.*runId=link-review.*focus=details/);
+  await main.getByRole('link', { name: /Back to queue|Back to review/i }).first().click();
+  await expect(main.getByRole('link', { name: 'Dates, fees or registration' })).toHaveAttribute('aria-current', 'page');
+  await main.getByRole('link', { name: 'Partial reads' }).click();
+  await expect(main.getByText('Watercolor Workshop')).toBeVisible();
+  await expect(main.getByText('Clay Explorers')).toHaveCount(0);
+});
+
+test('a moderator can locate an unnamed listing hidden from the directory', async ({ page }) => {
+  await getTestPool().query(`UPDATE "Camp" SET name = 'Untitled item 12' WHERE id = 'paint'`);
+  await login(page, 'moderator', '/admin/crawls');
+  const main = page.locator('main').last();
+  await main.getByRole('link', { name: '1 hidden until named' }).click();
+  await expect(main.getByText(/Showing 1 of/)).toBeVisible();
+  await main.getByRole('link', { name: /Untitled item 12/ }).click();
+  await expect(page).toHaveURL(/\/admin\/camps\/paint$/);
+});
+
+test('a large review queue pages through one run and keeps its filter on return', async ({ page }) => {
+  await getTestPool().query(`
+    INSERT INTO "CrawlRun" (id,status,"completedAt") VALUES ('large','COMPLETED',now());
+    INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category)
+      SELECT 'sample-'||n, 'sample-'||n, 'Program '||n, 'denver','SUMMER_DAY','ARTS' FROM generate_series(1, 26) n;
+    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","crawlRunId","overallConfidence","proposedChanges")
+      SELECT 'review-'||n, 'sample-'||n, 'https://example.org/camp', 'large', n/100.0,
+        '{"city":{"old":"Denver","new":"Aurora","mode":"update"}}' FROM generate_series(1, 26) n;
+  `);
+  await login(page, 'moderator', '/admin/review?runId=large&focus=recent');
+  const main = page.locator('main').last();
+  await expect(main.getByText('Page 1 of 2')).toBeVisible();
+  await expect(main.getByText('Program 26')).toHaveCount(0);
+  await main.getByRole('link', { name: 'Next', exact: true }).click();
+  await main.getByRole('link', { name: /Program 26/ }).click();
+  await main.getByRole('link', { name: /Back to queue|Back to review/i }).first().click();
+  await expect(main.getByText('Page 2 of 2')).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Past 24 hours' })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/runId=large/);
+});
+
+test('repair a broken link, correct a rejected edit and follow the retry without losing pending work', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`UPDATE "CampChangeProposal" SET status='REJECTED' WHERE id='shared-review'`);
+  await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
+    { campId: 'clay', url: 'https://catalog.example/clay', error: 'http-error: HTTP 404' },
+    { campId: 'print', url: 'https://arts.example/print', error: 'http-error: HTTP 404' },
+    { campId: 'paint', url: 'https://arts.example/paint', error: 'review-preserved: pending changes' },
+  ])]);
+  await login(page, 'moderator', '/admin/crawl-failures');
+  const main = page.locator('main').last();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await main.getByLabel('Failed website').selectOption('arts.example');
+  await expect(main.getByText('Showing 2 of 2 matching camps · 3 unresolved failures')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await main.getByLabel('Failure Type').selectOption('REVIEW_PRESERVED');
+  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
+  await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=paint');
+  await main.getByLabel('Failure Type').selectOption('MISSING_PAGE');
+  const input = main.getByLabel('Fix website URL');
+  const save = main.getByRole('button', { name: 'Save website URL' });
+  const retry = main.getByRole('button', { name: 'Retry', exact: true });
+  await input.fill('https://arts.example/print https://arts.example/camps');
+  await save.click();
+  await expect(main.getByText(/Enter a full http or https/)).toBeVisible();
+  await expect(retry).toBeDisabled();
+  await input.fill('https://arts.example/camps');
+  await save.click();
+  await expect(main.getByText('Website URL saved')).toBeVisible();
+  await expect(retry).toBeEnabled();
+  expect((await db.query(`SELECT "websiteUrl" FROM "Camp" WHERE id='print'`)).rows[0].websiteUrl).toBe('https://arts.example/camps');
+  expect((await db.query(`SELECT * FROM "CampChangeLog" WHERE "campId"='print' AND "fieldName"='websiteUrl'`)).rowCount).toBe(1);
+  await page.route('**/api/admin/camps/print/crawl', route => route.fulfill({ json: { runId: 'retry-print' } }));
+  await retry.click();
+  await expect(main.getByRole('link', { name: 'Follow retry' })).toHaveAttribute('href', '/admin/crawls?runId=retry-print');
 });

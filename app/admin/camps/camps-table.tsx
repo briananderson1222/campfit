@@ -19,19 +19,25 @@ interface CampRow {
   scheduleCount: number;
   missingFieldCount: number;
   pendingProposals: number;
+  hasName: boolean;
+  hasWebsite: boolean;
 }
 
 export function CampsTable({
   camps,
+  focus,
   archived,
 }: {
   camps: CampRow[];
+  focus?: string;
   archived: 'active' | 'archived';
 }) {
   const [search, setSearch] = useState('');
   const [communityFilter, setCommunityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED'>('ALL');
+  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE' | 'NAME'>(
+    focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL',
+  );
 
   const communityOptions = useMemo(
     () => ['ALL', ...Array.from(new Set(camps.map((camp) => camp.communitySlug).filter(Boolean)))],
@@ -48,6 +54,8 @@ export function CampsTable({
       const matchesCommunity = communityFilter === 'ALL' || camp.communitySlug === communityFilter;
       const matchesStatus = statusFilter === 'ALL' || camp.registrationStatus === statusFilter;
       const matchesQuality = qualityFilter === 'ALL'
+        || (qualityFilter === 'NAME' && !camp.hasName)
+        || (qualityFilter === 'WEBSITE' && !camp.hasWebsite)
         || (qualityFilter === 'PENDING' && camp.pendingProposals > 0)
         || (qualityFilter === 'MISSING' && camp.missingFieldCount > 0)
         || (qualityFilter === 'NEVER_VERIFIED' && !camp.lastVerifiedAt);
@@ -60,8 +68,8 @@ export function CampsTable({
       <div className="glass-panel p-4 space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
-            <input
+            <label htmlFor="camps-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
+            <input id="camps-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Camp name, slug, or community"
@@ -69,8 +77,8 @@ export function CampsTable({
             />
           </div>
           <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
-            <select
+            <label htmlFor="camps-community" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
+            <select id="camps-community"
               value={communityFilter}
               onChange={(event) => setCommunityFilter(event.target.value)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -83,8 +91,8 @@ export function CampsTable({
             </select>
           </div>
           <div className="w-full lg:w-44">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Status</label>
-            <select
+            <label htmlFor="camps-status" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Status</label>
+            <select id="camps-status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
@@ -97,14 +105,16 @@ export function CampsTable({
             </select>
           </div>
           <div className="w-full lg:w-48">
-            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Focus</label>
-            <select
+            <label htmlFor="camps-focus" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Focus</label>
+            <select id="camps-focus"
               value={qualityFilter}
               onChange={(event) => setQualityFilter(event.target.value as typeof qualityFilter)}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
             >
               <option value="ALL">All camps</option>
               <option value="PENDING">Pending proposals</option>
+              <option value="NAME">Needs name (hidden)</option>
+              <option value="WEBSITE">Needs website fix</option>
               <option value="MISSING">Missing fields</option>
               <option value="NEVER_VERIFIED">Never verified</option>
             </select>
@@ -119,18 +129,18 @@ export function CampsTable({
         {filteredCamps.length === 0 ? (
           <p className="py-8 text-center text-sm text-bark-300">No camps match the current filters</p>
         ) : filteredCamps.map((camp) => (
-          <div key={camp.id} className={cn('glass-panel p-4', !camp.websiteUrl && 'border-red-200/60 bg-red-50/20')}>
+          <div key={camp.id} className={cn('glass-panel p-4', !camp.hasWebsite && 'border-red-200/60 bg-red-50/20')}>
             <div className="mb-2 flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <Link
                   href={`/admin/camps/${camp.id}`}
                   className="text-sm font-medium leading-snug text-bark-700 transition-colors hover:text-pine-600"
                 >
-                  {camp.name}
+                  {camp.name.trim() || camp.slug}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
                 </Link>
                 <p className="mt-0.5 text-xs text-bark-300">{camp.communitySlug}</p>
               </div>
-              {camp.websiteUrl && (
+              {camp.hasWebsite && camp.websiteUrl && (
                 <a
                   href={camp.websiteUrl}
                   target="_blank"
@@ -169,9 +179,9 @@ export function CampsTable({
                   </span>
                 )}
               </div>
-              {archived === 'archived' ? null : camp.websiteUrl
+              {archived === 'archived' ? null : camp.hasWebsite
                 ? <RecrawlButton campId={camp.id} campName={camp.name} />
-                : <UrlEditor campId={camp.id} />}
+                : <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />}
             </div>
           </div>
         ))}
@@ -202,12 +212,12 @@ export function CampsTable({
                   key={camp.id}
                   className={cn(
                     'border-b border-cream-200/50 transition-colors hover:bg-cream-100/60',
-                    !camp.websiteUrl ? 'bg-red-50/30' : index % 2 === 0 ? 'bg-white/20' : 'bg-cream-50/30',
+                    !camp.hasWebsite ? 'bg-red-50/30' : index % 2 === 0 ? 'bg-white/20' : 'bg-cream-50/30',
                   )}
                 >
                   <td className="px-4 py-3">
                     <Link href={`/admin/camps/${camp.id}`} className="font-medium text-bark-700 transition-colors hover:text-pine-600">
-                      {camp.name}
+                      {camp.name.trim() || camp.slug}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
                     </Link>
                     <p className="mt-0.5 text-xs text-bark-300">{camp.communitySlug}</p>
                   </td>
@@ -247,10 +257,10 @@ export function CampsTable({
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      {archived === 'archived' ? null : camp.websiteUrl
+                      {archived === 'archived' ? null : camp.hasWebsite
                         ? <RecrawlButton campId={camp.id} campName={camp.name} />
-                        : <UrlEditor campId={camp.id} />}
-                      {camp.websiteUrl && (
+                        : <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />}
+                      {camp.hasWebsite && camp.websiteUrl && (
                         <a
                           href={camp.websiteUrl}
                           target="_blank"

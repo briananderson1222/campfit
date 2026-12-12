@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminCampsPage(
   props: {
-    searchParams: Promise<{ archived?: string }>;
+    searchParams: Promise<{ archived?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -50,7 +50,7 @@ export default async function AdminCampsPage(
         </div>
       </div>
 
-      <CampsTable camps={camps} archived={archived} />
+      <CampsTable key={searchParams.focus ?? 'all'} focus={searchParams.focus} camps={camps} archived={archived} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { exactProposalSnapshot } from '@/lib/admin/review-apply';
 import { notFound } from 'next/navigation';
 import { getPendingProposalQueue, getProposal } from '@/lib/admin/review-repository';
 import { getAppliedChanges } from '@/lib/admin/changelog-repository';
@@ -21,18 +22,22 @@ import { MissingRequirementsPanel } from '@/components/admin/missing-requirement
 
 export const dynamic = 'force-dynamic';
 
-function buildQueueHref(searchParams: { campId?: string; providerId?: string; page?: string }) {
+function buildQueueHref(searchParams: { campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
   if (searchParams.campId) qs.set('campId', searchParams.campId);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
+  if (searchParams.focus) qs.set('focus', searchParams.focus);
+  if (searchParams.runId) qs.set('runId', searchParams.runId);
   if (searchParams.page) qs.set('page', searchParams.page);
   return `/admin/review${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
 
-function buildDetailHref(id: string, searchParams: { campId?: string; providerId?: string; page?: string }) {
+function buildDetailHref(id: string, searchParams: { campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
   if (searchParams.campId) qs.set('campId', searchParams.campId);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
+  if (searchParams.focus) qs.set('focus', searchParams.focus);
+  if (searchParams.runId) qs.set('runId', searchParams.runId);
   if (searchParams.page) qs.set('page', searchParams.page);
   return `/admin/review/${id}${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
@@ -40,7 +45,7 @@ function buildDetailHref(id: string, searchParams: { campId?: string; providerId
 export default async function ReviewDetailPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ campId?: string; providerId?: string; page?: string }>;
+    searchParams: Promise<{ campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -54,6 +59,8 @@ export default async function ReviewDetailPage(
     currentId: params.id,
     campId: searchParams.campId,
     providerId: searchParams.providerId,
+    runId: searchParams.runId,
+    focus: searchParams.focus,
     communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
   });
   const backHref = buildQueueHref(searchParams);
@@ -85,7 +92,12 @@ export default async function ReviewDetailPage(
     proposalId: proposal.id,
     reviewSessionId: surveyReviewSessionRecord.id,
   });
-  const trustDisplays = await loadCampTrustDisplays(proposal.campId);
+  const [trustDisplays, snapshotState] = await Promise.all([
+    loadCampTrustDisplays(proposal.campId),
+    proposal.snapshotRef
+      ? exactProposalSnapshot(proposal).then(() => 'available', () => 'unavailable')
+      : 'missing',
+  ]);
   const overallConfidence = reportedOverallConfidence(proposal);
   const missingRequirements = await loadMissingRequirements(proposal.campId).catch((err) => {
     console.error('[admin/review] loadMissingRequirements failed:', err);
@@ -125,6 +137,13 @@ export default async function ReviewDetailPage(
           )}
         </div>
       </div>
+      {snapshotState !== 'available' && (
+        <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {snapshotState === 'missing'
+            ? 'No snapshot was saved. Check the provider page before accepting changes. These excerpts cannot verify the camp.'
+            : 'The saved snapshot could not be verified. Reload or recrawl before accepting cited changes.'}
+        </p>
+      )}
       <ExtractionNotices rawExtraction={proposal.rawExtraction} />
       <RowCitations proposedChanges={proposal.proposedChanges} />
       {missingRequirements && (missingRequirements === 'unavailable' || missingRequirements.dataConfidence !== 'VERIFIED') && (
@@ -135,13 +154,13 @@ export default async function ReviewDetailPage(
       )}
       <div className="mb-4 flex items-center justify-end gap-2">
         {queue.previousId && (
-          <Link href={buildDetailHref(queue.previousId, searchParams)} className="btn-secondary gap-1.5 text-sm">
+          <Link prefetch={false} href={buildDetailHref(queue.previousId, searchParams)} className="btn-secondary gap-1.5 text-sm">
             <ChevronLeft className="w-4 h-4" />
             Previous
           </Link>
         )}
         {queue.nextId && (
-          <Link href={buildDetailHref(queue.nextId, searchParams)} className="btn-secondary gap-1.5 text-sm">
+          <Link prefetch={false} href={buildDetailHref(queue.nextId, searchParams)} className="btn-secondary gap-1.5 text-sm">
             Next
             <ChevronRight className="w-4 h-4" />
           </Link>

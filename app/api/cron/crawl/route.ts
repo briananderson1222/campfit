@@ -110,8 +110,10 @@ export async function GET(request: Request) {
 
     const candidates = await resolveCrawlCandidates({
       priority: schedule.priority,
+      dueOnly: true,
       limit: schedule.batchSize,
     });
+    if (!candidates.length) return NextResponse.json({ ran: false, reason: 'nothing_due' });
     const campIds = candidates.map((c) => c.id);
 
     // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
@@ -122,6 +124,7 @@ export async function GET(request: Request) {
     const run = await runCrawlPipeline({
       campIds,
       triggeredBy: 'cron:scheduled-crawl',
+      dueOnly: true,
       trigger: 'SCHEDULED',
       limit: schedule.batchSize,
     });

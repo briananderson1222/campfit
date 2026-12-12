@@ -23,7 +23,7 @@ function selectionKey(proposalId: string, field: string): string {
   return `${proposalId}::${field}`;
 }
 
-export function BatchAcceptPanel({ proposals }: { proposals: RankedProposal[] }) {
+export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: RankedProposal[]; queueSearch?: string }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [state, setState] = useState<SubmitState>('idle');
@@ -123,7 +123,7 @@ export function BatchAcceptPanel({ proposals }: { proposals: RankedProposal[] })
           <div key={proposal.id} className="glass-panel p-5">
             <div className="flex items-center gap-2 mb-1">
               <h3 className="font-semibold text-bark-700 truncate">
-                <Link className="underline" href={`/admin/review/${proposal.id}`}>{proposal.campName}</Link>
+                <Link prefetch={false} className="underline" href={`/admin/review/${proposal.id}${queueSearch ? `?${queueSearch}` : ''}`}>{proposal.campName}</Link>
               </h3>
               <span className="text-xs text-bark-300 shrink-0">{proposal.communitySlug}</span>
               <ShadowAutoAcceptBadge show={proposal.shadowAutoAccept} />
