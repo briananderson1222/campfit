@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { currentSessions, publicAvailability, scheduleSummary } from '@/lib/public-availability';
-import { formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
+import { formatAgeBand, formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
 import { denverDate, type Camp, type CampPricing } from '@/lib/types';
 
 const today = '2026-12-12';
@@ -59,4 +59,17 @@ it('summarizes only hours and care shared by every current session', () => {
   expect(summary([morning, afternoon])).toEqual({ hours: 'Hours vary by session', earlyDropOff: null, latePickup: null });
   expect(summary([morning, {}]).hours).toBe('Hours vary by session');
   expect(summary([{ endTime: '4:00 PM' }]).hours).toBe('Ends at 4:00 PM');
+});
+
+it('keeps program labels and grades while stating each age range once', () => {
+  const band = { minAge: 5, maxAge: 10, label: 'ages 5-10' };
+  expect(formatAgeBand(band)).toBe('Ages 5–10');
+  expect(formatAgeBand({ ...band, label: 'Ages 5 to 10 years old' })).toBe('Ages 5–10');
+  expect(getAgeRangeSummary([band, { minAge: 2, maxAge: 4.5, label: '' }])).toBe('Ages 5–10, Ages 2–4.5');
+  expect(formatAgeBand({ ...band, label: '5–10, entering grades K–5' })).toBe('Ages 5–10, entering grades K–5');
+  expect(formatAgeBand({ ...band, label: 'Grades 5–10' })).toBe('Grades 5–10 (ages 5–10)');
+  expect(getAgeRangeSummary([{ ...band, label: 'Morning' }])).toBe('Morning (ages 5–10)');
+  expect(getAgeRangeSummary([band, { minAge: 12, maxAge: 14, label: '' }])).toBe('Ages 5–10, Ages 12–14');
+  expect(getAgeRangeSummary([band, { minAge: 0, maxAge: 4, label: '' }])).toBe('Ages 0–10');
+  expect(getAgeRangeSummary([band, { minAge: null, maxAge: null, label: 'Grade 8' }])).toBe('Ages 5–10, Grade 8');
 });

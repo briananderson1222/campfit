@@ -28,7 +28,7 @@ import {
   primaryCategory, getEffectiveStatus,
   primaryCampType,
 } from "@/lib/types";
-import { cn, priceUnit, formatCurrency, getAgeRangeSummary } from "@/lib/utils";
+import { cn, priceUnit, formatCurrency, formatAgeBand } from "@/lib/utils";
 import { formatCampDate } from "@/lib/date-format";
 import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
@@ -228,21 +228,11 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
               <CompareRow label="Ages" icon={<Users className="w-3.5 h-3.5" />}>
                 {camps.map((c) => (
                   <td key={c.id} className="px-3 py-3 align-top">
-                    <span className="text-sm text-bark-600">
-                      {getAgeRangeSummary(c.ageGroups)}
-                    </span>
-                    {c.ageGroups.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {c.ageGroups.map((ag) => (
-                          <span
-                            key={ag.id}
-                            className="text-[10px] px-2 py-0.5 rounded-full bg-pine-50 text-pine-600 border border-pine-200/50"
-                          >
-                            {ag.label}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    {c.ageGroups.length ? (
+                      <ul className="space-y-1 text-sm text-bark-600 dark:text-cream-200">
+                        {c.ageGroups.map(group => <li key={group.id}>{formatAgeBand(group)}</li>)}
+                      </ul>
+                    ) : "Ages not listed"}
                   </td>
                 ))}
               </CompareRow>

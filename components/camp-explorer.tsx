@@ -51,8 +51,9 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       if (filters.neighborhood && camp.neighborhood !== filters.neighborhood)
         return false;
 
-      if (filters.minAge || filters.maxAge) {
+      if (filters.minAge != null || filters.maxAge != null) {
         const hasOverlap = camp.ageGroups.some((ag) => {
+          if (ag.minAge == null && ag.maxAge == null) return false;
           const campMin = ag.minAge ?? 0;
           const campMax = ag.maxAge ?? 99;
           return (

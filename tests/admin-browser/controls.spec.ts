@@ -332,6 +332,9 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
   page,
 }) => {
   await login(page, 'parent', '/c/denver/camps/print');
+  await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
+  const directory = await (await page.request.get('/llms-full.txt')).text();
+  expect(directory).toContain('**Ages:** Ages 5–10\n');
   await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
   expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
@@ -502,6 +505,7 @@ test('families can search, compare and remove camps without crossing communities
   await page.reload();
   await button(page, 'Compare selected camps').click();
   await expect(page.getByRole('table')).toContainText('Watercolor Workshop');
+  await expect(page.getByRole('table').getByText('Ages 5–10', { exact: true })).toHaveCount(1);
   // One closed listing and one undated placeholder. Neither offers registration.
   await expect(page.getByRole('link', { name: 'Visit camp website' })).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'Register', exact: true })).toHaveCount(0);
@@ -861,6 +865,8 @@ test('empty calendars lead back to the local directory and weekly budgets compar
       ('rates','rates','Studio rates','boulder','SUMMER_DAY','ARTS'),
       ('daily','daily','Drop in','boulder','SUMMER_DAY','ARTS'),
       ('limit','limit','At the limit','boulder','SUMMER_DAY','ARTS');
+    INSERT INTO "CampAgeGroup" (id,"campId",label,"minAge","maxAge") VALUES
+      ('rates-kids','rates','Ages 5-10',5,10),('daily-kids','daily','School age',null,null);
     INSERT INTO "CampPricing" (id,"campId",label,amount,unit) VALUES
       ('rates-day','rates','Daily',35,'PER_DAY'),('rates-week','rates','Weekly',175,'PER_WEEK'),
       ('daily-day','daily','Daily',28,'PER_DAY'),('limit-week','limit','Weekly',200,'PER_WEEK');
@@ -873,6 +879,11 @@ test('empty calendars lead back to the local directory and weekly budgets compar
   await expect(page.locator('.camp-card').filter({ hasText: 'Studio rates' })).toContainText('$35/day');
   await page.getByTitle('Toggle filters').click();
   await expect(page.getByText('No summer dates listed yet.')).toBeVisible();
+  const ageFilter = page.getByRole('button', { name: 'K-2nd (5-8)' });
+  await ageFilter.click();
+  await expect(page.locator('.camp-card')).toHaveCount(1);
+  await expect(page.locator('.camp-card')).toContainText('Ages 5–10');
+  await ageFilter.click();
   await page.getByRole('button', { name: 'Under $200' }).click();
   await expect(page.locator('.camp-card')).toHaveCount(1);
   await expect(page.locator('.camp-card')).toContainText('$175/week');

@@ -30,7 +30,7 @@ import {
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
-import { cn, lowestRate, priceUnit, formatCurrency } from "@/lib/utils";
+import { cn, formatAgeBand, getAgeRangeSummary, lowestRate, priceUnit, formatCurrency } from "@/lib/utils";
 import { SaveButton } from "@/components/save-button";
 import { CompareButton } from "@/components/compare-button";
 import { LinkifiedText } from "@/components/linkified-text";
@@ -56,23 +56,11 @@ export async function generateMetadata(
   if (!camp || camp.communitySlug !== params.community) return {};
 
   const minPrice = lowestRate(camp.pricing);
-  const ageRange =
-    camp.ageGroups.length
-      ? (() => {
-          const ages = camp.ageGroups.flatMap((ag) =>
-            ag.minAge !== null && ag.maxAge !== null
-              ? [ag.minAge, ag.maxAge]
-              : []
-          );
-          return ages.length
-            ? `ages ${Math.min(...ages)}–${Math.max(...ages)}`
-            : null;
-        })()
-      : null;
+  const ageRange = camp.ageGroups.length ? getAgeRangeSummary(camp.ageGroups) : null;
 
   const description = joinMetaDescription([
     camp.description ? truncateAtWord(camp.description, 120) : null,
-    ageRange && `For ${ageRange}.`,
+    ageRange && `${ageRange}.`,
     minPrice && `Starting at ${formatCurrency(minPrice.amount)}${priceUnit[minPrice.unit]}.`,
     camp.neighborhood && `Located in ${camp.neighborhood}, ${camp.displayName}.`,
   ]);
@@ -377,13 +365,8 @@ export default async function CommunityDetailPage(
                     className="px-4 py-3 rounded-2xl bg-pine-50 dark:bg-pine-900/30 border border-pine-200/50 dark:border-pine-700/40"
                   >
                     <span className="font-display font-semibold text-pine-600 dark:text-pine-300 text-sm">
-                      {ag.label}
+                      {formatAgeBand(ag)}
                     </span>
-                    {ag.minAge !== null && ag.maxAge !== null && (
-                      <p className="text-xs text-pine-400 dark:text-pine-300 mt-0.5">
-                        Ages {ag.minAge}–{ag.maxAge}
-                      </p>
-                    )}
                   </div>
                 ))}
               </div>

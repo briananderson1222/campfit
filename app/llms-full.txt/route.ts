@@ -17,7 +17,7 @@ import {
   getEffectiveStatus,
   Camp,
 } from "@/lib/types";
-import { formatCurrency, priceUnit } from "@/lib/utils";
+import { formatAgeBand, formatCurrency, priceUnit } from "@/lib/utils";
 
 const BASE = "https://camp.fit";
 
@@ -44,12 +44,7 @@ function campToMarkdown(camp: Camp): string {
 
   // Ages
   if (camp.ageGroups.length > 0) {
-    const ageStr = camp.ageGroups.map((ag) => {
-      if (ag.minAge !== null && ag.maxAge !== null) {
-        return `${ag.label} (ages ${ag.minAge}–${ag.maxAge})`;
-      }
-      return ag.label;
-    }).join(", ");
+    const ageStr = camp.ageGroups.map(formatAgeBand).join(", ");
     lines.push(`**Ages:** ${ageStr}`);
     lines.push(``);
   }

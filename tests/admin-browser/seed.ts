@@ -14,6 +14,7 @@ export async function seed() {
     ('print','print','Printmaking','arts','https://arts.example/print','denver','SUMMER_DAY','ARTS','OPEN','Denver','Print your own designs.'),
     ('trees','trees','Forest School','boulder','https://nature.example/trees','boulder','SUMMER_DAY','OTHER','OPEN','Boulder','Tree identification.');
     UPDATE "Camp" SET notes = 'Private audit note', "registrationStatus"='CLOSED' WHERE id = 'print';
+    INSERT INTO "CampAgeGroup" (id,"campId",label,"minAge","maxAge") VALUES ('kids','print','Ages 5-10',5,10);
     INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","archivedAt") VALUES
       ('week','print','Summer workshop','2027-06-08','2027-06-18',null),
       ('old','print','Retired session','2027-06-21','2027-06-25',now());
