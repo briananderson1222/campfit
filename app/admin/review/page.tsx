@@ -133,6 +133,7 @@ export default async function ReviewQueuePage(
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display text-3xl font-extrabold text-bark-700">Review Queue</h1>
+          <Link href="/admin/directory?tab=history" className="text-sm font-semibold underline">Decision history</Link>
           <p className="text-bark-400 text-sm mt-1">
             {proposalTotal} pending proposal{proposalTotal !== 1 ? 's' : ''}
             {rankedCount < proposalTotal && (

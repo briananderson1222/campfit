@@ -51,9 +51,9 @@ import { createProposal } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordRecrawlFreshness } from './recrawl-freshness';
 import { recordExtractionMetrics } from '@/lib/admin/metrics-repository';
-import { buildDiscoveryFieldSources, discoverCampsFromUrl, filterNewDiscoveries } from './llm-discovery';
+import { buildDiscoveryFieldSources, discoverCampsFromUrl } from './llm-discovery';
 import { runLookoutListingDiscovery } from './lookout-discovery';
-import { createDiscoveryPlaceholderRepository } from './lookout-discovery-repository';
+import { createDiscoveryPlaceholderRepository, insertDiscoveryDraft } from './lookout-discovery-repository';
 
 // Process-boundary flag: captured once on module initialization. Default OFF
 // until the owner accepts the complete DB-backed parity corpus.
@@ -90,85 +90,7 @@ export async function dispatchKnownCampRecrawl(
   return (deps.enabled ?? LOOKOUT_RECRAWL_ENABLED) ? lookout(options) : legacy(options);
 }
 
-// ── Provider matching helpers ──────────────────────────────────────────────────
-
-function parseDomain(url: string): string | null {
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return null; }
-}
-
-function domainToName(domain: string): string {
-  const base = domain.split('.')[0];
-  return base
-    .replace(/[-_]/g, ' ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split(' ')
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
-}
-
-function toSlug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-}
-
-async function makeUniqueSlug(pool: import('pg').Pool, name: string): Promise<string> {
-  const base = toSlug(name);
-  let slug = base;
-  let attempt = 2;
-  while (true) {
-    const { rows } = await pool.query('SELECT 1 FROM "Provider" WHERE slug = $1', [slug]);
-    if (rows.length === 0) return slug;
-    slug = `${base}-${attempt++}`;
-  }
-}
-
-/**
- * For a successfully-crawled camp, ensure it's linked to a Provider.
- * Matches by domain first; creates a new Provider if none exists.
- * No-ops if the camp already has a providerId.
- * Returns a short status string for logging.
- */
-async function matchOrCreateProvider(
-  pool: import('pg').Pool,
-  camp: { id: string; websiteUrl: string; communitySlug: string; city: string | null; providerId: string | null; organizationName?: string | null }
-): Promise<string | null> {
-  if (camp.providerId) return null; // already linked
-
-  const domain = parseDomain(camp.websiteUrl);
-  if (!domain) return null;
-
-  // Find existing provider by domain
-  const { rows: existing } = await pool.query<{ id: string; name: string }>(
-    `SELECT id, name FROM "Provider" WHERE domain = $1 LIMIT 1`,
-    [domain]
-  );
-
-  let providerId: string;
-  let action: string;
-
-  if (existing.length > 0) {
-    providerId = existing[0].id;
-    action = `matched → ${existing[0].name}`;
-  } else {
-    const name = camp.organizationName?.trim() || domainToName(domain);
-    const slug = await makeUniqueSlug(pool, name);
-    const { rows: [created] } = await pool.query<{ id: string }>(
-      `INSERT INTO "Provider" (name, slug, "websiteUrl", domain, city, "communitySlug")
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (slug) DO UPDATE SET domain = EXCLUDED.domain, "updatedAt" = now()
-       RETURNING id`,
-      [name, slug, camp.websiteUrl, domain, camp.city, camp.communitySlug]
-    );
-    providerId = created.id;
-    action = `created → ${name}`;
-  }
-
-  await pool.query(
-    `UPDATE "Camp" SET "providerId" = $1 WHERE id = $2 AND "providerId" IS NULL`,
-    [providerId, camp.id]
-  );
-
-  return action;
-}
+import { matchCampProvider } from './discovery/match-camp-provider';
 
 // ── Source-sweep sink helpers (campfit#85 Wave 3 additive strategy) ────────
 //
@@ -193,11 +115,11 @@ async function ensureAnchorCamp(
   if (existing.rows.length) return existing.rows[0].sameSource ? existing.rows[0].id : null;
 
   const inserted = await pool.query<{ id: string }>(
-    `INSERT INTO "Camp" (
+    `INSERT INTO "Camp" ("directoryStatus",
        id, slug, name, description, notes, "campType", category, "websiteUrl",
        "interestingDetails", city, neighborhood, address, "lunchIncluded",
        "registrationStatus", "sourceType", "sourceUrl", "dataConfidence", "lastVerifiedAt"
-     ) VALUES (
+     ) VALUES ('DRAFT',
        gen_random_uuid()::text, $1, $2, '', NULL, 'SUMMER_DAY'::"CampType",
        'OTHER'::"CampCategory", $3, NULL, '', '', '', false,
        'UNKNOWN'::"RegistrationStatus", 'SCRAPER'::"SourceType", $3,
@@ -679,7 +601,8 @@ async function runKnownCampStrategy(
       // 304 means unchanged and therefore produces no new inserts/provider work.
       const providerId = domainCamps[0]?.providerId ?? null;
       const preferredListingUrl = providerId ? providerDiscoveryRoots[providerId] : null;
-      if (options.discover === true && extractionProvider && snapshotStore) {
+      if (options.discover === true && extractionProvider && snapshotStore &&
+          domainCamps.every(c => c.communitySlug === domainCamps[0].communitySlug && c.providerId === providerId)) {
         const sharedCampUrl = domainCamps.length >= 2 ? domainCamps[0].websiteUrl : null;
         const sharedUrl = sharedCampUrl ? domainCamps.every(c => c.websiteUrl === sharedCampUrl) : false;
         const listingUrl = preferredListingUrl ?? (sharedUrl ? sharedCampUrl : null);
@@ -699,37 +622,24 @@ async function runKnownCampStrategy(
               console.error(`[crawl] Lookout discovery failed for ${listingUrl}:`, err);
             }
           } else {
-          const existingNames = domainCamps.map(c => c.name);
-          const discovery = await discoverCampsFromUrl(listingUrl, {
-            provider: extractionProvider,
-            store: snapshotStore,
-            revalidate: true,
-          }).catch(err => {
-            console.error(`[crawl] discovery failed for ${listingUrl}:`, err);
-            return null;
-          });
-          if (discovery && !discovery.error && discovery.isListingPage && discovery.stubs.length > 0) {
-            const newStubs = filterNewDiscoveries(discovery.stubs, existingNames);
-            if (newStubs.length > 0) {
-              console.log(`[crawl] discovery found ${newStubs.length} new programs at ${listingUrl}`);
-              // Resolve community/provider info from first camp in group
-              for (const stub of newStubs) {
+            const discovery = await discoverCampsFromUrl(listingUrl, {
+              provider: extractionProvider,
+              store: snapshotStore,
+              revalidate: true,
+            }).catch(err => {
+              console.error(`[crawl] discovery failed for ${listingUrl}:`, err);
+              return null;
+            });
+            if (discovery && !discovery.error && discovery.isListingPage && discovery.stubs.length > 0) {
+              for (const stub of discovery.stubs) {
                 try {
-                  const campUrl = stub.detailUrl ?? listingUrl;
-                  const campSlug = toSlug(stub.name) + '-' + Math.random().toString(36).slice(2, 6);
-                  const fieldSources = buildDiscoveryFieldSources(stub);
-                  const { rows: [newCamp] } = await pool.query<{ id: string; name: string; websiteUrl: string; communitySlug: string; city: string | null; fieldSources: Record<string, unknown> }>(
-                    `INSERT INTO "Camp" (name, slug, "websiteUrl", "communitySlug", city, "dataConfidence", "campType", category, "campTypes", "categories", "providerId", "fieldSources")
-                     VALUES ($1, $2, $3, $4, $5, 'PLACEHOLDER', 'SUMMER_DAY', 'OTHER', ARRAY['SUMMER_DAY'], ARRAY['OTHER'], $6, $7::jsonb)
-                     ON CONFLICT (slug) DO NOTHING
-                     RETURNING id, name, "websiteUrl", "communitySlug", city, COALESCE("fieldSources", '{}') AS "fieldSources"`,
-                    [stub.name, campSlug, campUrl, refCamp.communitySlug, refCamp.city, refCamp.providerId, JSON.stringify(fieldSources)]
-                  );
+                  const newCamp = await insertDiscoveryDraft(pool, refCamp, {
+                    stub, fieldSources: buildDiscoveryFieldSources(stub),
+                  });
                   if (newCamp) {
                     console.log(`[crawl] created discovered camp: ${newCamp.name} (${newCamp.id})`);
                     domainCamps.push({
                       ...newCamp,
-                      slug: campSlug,
                       neighborhood: null, description: null, campType: null, category: null,
                       registrationStatus: null, registrationOpenDate: null, registrationCloseDate: null, lunchIncluded: null,
                       address: null, applicationUrl: null, contactEmail: null, contactPhone: null, socialLinks: null,
@@ -744,7 +654,6 @@ async function runKnownCampStrategy(
                 }
               }
             }
-          }
           }
         }
       }
@@ -833,7 +742,7 @@ async function runKnownCampStrategy(
             // (`lastCrawledAt`) via the narrow repository seam; this deliberately
             // does NOT touch `lastVerifiedAt`/`dataConfidence` (owned by claim
             // verification — issue #77 orchestrator ruling 2026-07-10). Skip
-            // createProposal AND matchOrCreateProvider entirely, and record an
+            // createProposal AND matchCampProvider entirely, and record an
             // honest zero-change, zero-spend outcome. `providerCalls`/`tokensUsed`
             // on `result` are already 0/null (extraction never ran).
             const freshnessUpdated = await recordRecrawlFreshness(pool, { campId: camp.id });
@@ -881,13 +790,11 @@ async function runKnownCampStrategy(
             }
 
             // Provider matching — ensure camp is linked to a Provider by domain
-            const providerAction = await matchOrCreateProvider(pool, {
+            const providerAction = await matchCampProvider(pool, {
               id: camp.id,
               websiteUrl: camp.websiteUrl,
               communitySlug: camp.communitySlug,
-              city: camp.city ?? null,
               providerId: (camp as unknown as { providerId: string | null }).providerId ?? null,
-              organizationName: (camp as any).organizationName ?? null,
             }).catch(err => {
               console.error(`[crawl] provider match failed for camp ${camp.id}:`, err);
               return null;

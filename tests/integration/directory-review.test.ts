@@ -1,0 +1,210 @@
+import { editSeason } from '@/lib/admin/season-editor';
+import { matchCampProvider } from '@/lib/ingestion/discovery/match-camp-provider';
+import { rejectProviderCandidate } from '@/lib/ingestion/discovery/candidate-repository';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
+import { changeArchive, directoryDecision } from '@/lib/admin/directory-actions';
+import { getDirectory, getDirectoryHistory, getDraftStatus } from '@/lib/admin/directory-repository';
+import { getCampBySlug, getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
+import { saveCamp, getSavedCampIds } from '@/lib/save-repository';
+import { getUpcomingRegistrationCamps } from '@/lib/notification-repository';
+import { storeDiscoveredPrograms } from '@/lib/admin/crawl-onboarding-repository';
+
+beforeAll(assertTestDatabase);
+afterAll(closeTestPool);
+afterEach(async () => {
+  await getTestPool().query('TRUNCATE "Provider","Camp","User","ReviewFlag","ProviderCandidate" CASCADE');
+});
+const actor = 'staff';
+const scoped = ['denver'];
+async function setup() {
+  await getTestPool().query(`
+    INSERT INTO "User" (id,email) VALUES ('u','u@example.org');
+    INSERT INTO "Provider" (id,slug,name,"websiteUrl",domain,"communitySlug") VALUES
+      ('a','a','Arts','https://arts.example','arts.example','denver'), ('b','b','Arts Center','https://arts.example','arts.example','denver'),
+      ('c','c','Other','https://arts.example','arts.example','boulder');
+    INSERT INTO "Camp" (id,slug,name,"providerId","campType",category,"websiteUrl","communitySlug","directoryStatus","registrationOpenDate") VALUES
+      ('one','one','Art Camp','a','SUMMER_DAY','ARTS','https://arts.example/art','denver','PUBLISHED',now()),
+      ('two','two','Art Camp','b','SUMMER_DAY','ARTS','https://arts.example/two','denver','PUBLISHED',now()),
+      ('hidden','hidden','Discovery','b','SUMMER_DAY','ARTS','https://arts.example/new','denver','DRAFT',now()),
+      ('other','other','Elsewhere','c','SUMMER_DAY','ARTS','https://arts.example/location','boulder','DRAFT',now());
+    INSERT INTO "ReviewFlag" ("entityType","entityId",comment,"createdBy") VALUES
+      ('CAMP','hidden','Missing dates','staff'),('PROVIDER','c','Boulder check','staff');
+    INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate") VALUES ('two','Winter','2026-12-30','2027-01-02');
+  `);
+  return (await getDirectory(scoped, 2027)).records;
+}
+it('holds new programs on every public surface until the reviewed revision is published', async () => {
+  const rows = await setup();
+  const draft = rows.find((r) => r.id === 'hidden')!;
+  expect(rows.some((r) => r.id === 'other')).toBe(false);
+  expect(rows.find((r) => r.id === 'two')?.upcoming).toBe(1);
+  expect((await getDirectory(scoped, 2027)).flags.map((f) => f.comment)).toEqual(['Missing dates']);
+  expect((await getDistinctCommunities()).map((r) => r.communitySlug)).toEqual(['denver']);
+  expect(await getCampSlugs()).toHaveLength(2);
+  expect(await getCampBySlug('hidden')).toBeNull();
+  expect(await saveCamp('u', 'hidden')).toBe(false);
+  expect(await getUpcomingRegistrationCamps()).toHaveLength(2);
+  const cmd = {
+    kind: 'camp',
+    id: draft.id,
+    action: 'publish',
+    version: draft.version,
+    reason: 'Reviewed site',
+  } as const;
+  await expect(directoryDecision(cmd, actor, ['boulder'])).rejects.toThrow();
+  await getTestPool().query(`UPDATE "Camp" SET city='' WHERE id='hidden'`);
+  await expect(directoryDecision(cmd, actor, scoped)).rejects.toThrow('changed');
+  await expect(
+    directoryDecision({ ...cmd, version: (await getDraftStatus('hidden')).version }, actor, scoped),
+  ).rejects.toThrow('city');
+  await getTestPool().query(`UPDATE "Camp" SET city='Denver' WHERE id='hidden'`);
+  await directoryDecision({ ...cmd, version: (await getDraftStatus('hidden')).version }, actor, scoped);
+  expect(await getCampBySlug('hidden')).toMatchObject({ dataConfidence: 'PLACEHOLDER' });
+  expect(await getDirectoryHistory(scoped, 'Reviewed site', '', 1)).toHaveLength(1);
+  expect(await getDirectoryHistory(['boulder'], 'Reviewed site', '', 1)).toHaveLength(0);
+});
+it('keeps discovered program names private even with no proposals', async () => {
+  await setup();
+  const result = await storeDiscoveredPrograms({
+    domain: 'arts.example',
+    name: 'Arts',
+    url: 'https://arts.example',
+    communitySlug: 'denver',
+    existingProviderId: 'a',
+    stubs: [
+      {
+        name: 'Summer Studio',
+        snippet: null,
+        detailUrl: null,
+        detailUrlExcerpt: null,
+        detailUrlLocator: null,
+        sourceUrl: 'https://arts.example',
+        excerpt: 'Summer Studio',
+        nameExcerpt: 'Summer Studio',
+        locator: 'chars:0-13',
+        nameLocator: 'chars:0-13',
+        sourceRef:
+          'traverse-snapshot:campfit-discovery%3Ahttps%3A%2F%2Ffixture.example%2Fprograms?url=https%3A%2F%2Ffixture.example%2Fprograms&sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&fetchedAt=2026-07-10T00%3A00%3A00.000Z',
+      },
+    ],
+  });
+  expect(result.newCampIds).toHaveLength(1);
+  expect(await getDraftStatus(result.newCampIds![0])).toBeDefined();
+  expect(await getCampSlugs()).toHaveLength(2);
+});
+it('restores prior camp saves and keeps later saves, history and URLs intact', async () => {
+  const rows = await setup();
+  const version = (id: string) => rows.find((r) => r.id === id)!.version;
+  const merge = {
+    kind: 'camp',
+    id: 'one',
+    target: 'two',
+    version: version('one'),
+    targetVersion: version('two'),
+    action: 'merge',
+    reason: 'Same school',
+  } as const;
+  await saveCamp('u', 'one');
+  await directoryDecision(merge, actor, scoped);
+  expect(await getSavedCampIds('u')).toEqual(['two']);
+  expect((await getCampBySlug('one'))?.id).toBe('two');
+  expect(await getCampSlugs()).toHaveLength(1);
+  await changeArchive('camp', 'one', actor, false);
+  expect(await getSavedCampIds('u')).toEqual(['one']);
+  expect((await getCampBySlug('one'))?.id).toBe('one');
+  expect(await getDirectoryHistory(scoped, 'Same school', '', 1)).toHaveLength(2);
+  await saveCamp('u', 'two');
+  const current = (await getDirectory(scoped, 2027)).records.find((r) => r.id === 'one')!;
+  await expect(directoryDecision({ ...merge, version: current.version }, actor, scoped)).rejects.toThrow(
+    'both camps',
+  );
+});
+it('only reassigns related camps within the community and supports undo', async () => {
+  const rows = await setup();
+  const merge = {
+    kind: 'provider',
+    id: 'a',
+    target: 'b',
+    version: rows.find((r) => r.id === 'a')!.version,
+    targetVersion: rows.find((r) => r.id === 'b')!.version,
+    action: 'merge',
+    reason: 'Same website',
+  } as const;
+  await expect(directoryDecision({ ...merge, target: 'c' }, actor, scoped)).rejects.toThrow();
+  await directoryDecision(merge, actor, scoped);
+  expect((await getCampBySlug('one'))?.providerId).toBe('b');
+  await changeArchive('provider', 'a', actor, false);
+  expect((await getCampBySlug('one'))?.providerId).toBe('a');
+  expect((await getCampBySlug('two'))?.providerId).toBe('b');
+});
+
+it('edits a single session and linked fee, refuses stale changes and preserves removed sessions', async () => {
+  await setup();
+  const db = getTestPool();
+  const edit = (fields: Record<string, unknown>) => editSeason('one', fields, actor);
+  const session = {
+    action: 'add',
+    field: 'schedules',
+    label: 'July',
+    startDate: '2027-07-12',
+    endDate: '2027-07-16',
+    startTime: '9am',
+    endTime: '3pm',
+  };
+  await expect(edit({ ...session, startDate: '2027-02-30' })).rejects.toThrow('day');
+  await expect(edit({ ...session, startTime: '6pm' })).rejects.toThrow('times');
+  await edit(session);
+  await expect(edit({ ...session, label: ' JULY ' })).rejects.toThrow('already');
+  const read = async () =>
+    (await db.query(`SELECT id,xmin::text version FROM "CampSchedule" WHERE "campId"='one'`)).rows[0];
+  const update = { ...session, ...(await read()), action: 'update', label: 'Kayaking' };
+  await edit(update);
+  await expect(edit(update)).rejects.toThrow('changed');
+  const fee = { action: 'add', field: 'pricing', label: 'Member', amount: '300.25', unit: 'PER_WEEK' };
+  await expect(edit({ ...fee, amount: '-1' })).rejects.toThrow('fee');
+  await edit(fee);
+  const remove = { ...(await read()), field: 'schedules', action: 'remove' };
+  const {
+    rows: [price],
+  } = await db.query(
+    `UPDATE "CampPricing" SET "scheduleId"=$1 WHERE "campId"='one' RETURNING id,xmin::text version`,
+    [remove.id],
+  );
+  await expect(edit(remove)).rejects.toThrow('linked fees');
+  await edit({ ...price, field: 'pricing', action: 'remove' });
+  await edit(remove);
+  expect(
+    (await db.query(`SELECT "archivedAt" FROM "CampSchedule" WHERE id=$1`, [remove.id])).rows[0].archivedAt,
+  ).toBeTruthy();
+  expect(await getDirectoryHistory(scoped, 'Kayaking', 'one', 1)).toHaveLength(2);
+});
+it('queues unknown organizations once, respects rejection and matches only a unique active local provider', async () => {
+  const rows = await setup();
+  expect(rows.find((r) => r.id === 'one')?.matches).toEqual(['two']);
+  const db = getTestPool();
+  const camp = {
+    id: 'one',
+    communitySlug: 'denver',
+    websiteUrl: 'https://new.example/summer',
+    providerId: null,
+  };
+  await db.query(`UPDATE "Camp" SET "providerId"=null, "websiteUrl"=$1 WHERE id='one'`, [camp.websiteUrl]);
+  await Promise.all([matchCampProvider(db, camp), matchCampProvider(db, camp)]);
+  const candidates = (await getDirectory(scoped, 2027)).candidates;
+  expect(candidates).toHaveLength(1);
+  await rejectProviderCandidate(
+    candidates[0].id,
+    { reviewedBy: actor, reviewerNotes: 'Private tutoring' },
+    db,
+  );
+  expect(await matchCampProvider(db, camp)).toBeNull();
+  expect((await getDirectory(scoped, 2027)).candidates).toHaveLength(0);
+  expect(await getDirectoryHistory(scoped, 'Private tutoring', '', 1)).toHaveLength(1);
+  camp.websiteUrl = 'https://arts.example/art';
+  await db.query(`UPDATE "Camp" SET "websiteUrl"=$1 WHERE id='one'`, [camp.websiteUrl]);
+  expect(await matchCampProvider(db, camp)).toBeNull();
+  await changeArchive('provider', 'b', actor, true, 'Retired');
+  expect(await matchCampProvider(db, camp)).toContain('matched');
+  expect((await getCampBySlug('one'))?.providerId).toBe('a');
+});

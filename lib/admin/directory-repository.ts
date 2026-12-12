@@ -1,0 +1,184 @@
+import { getPool } from '@/lib/db';
+import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
+import { WEBSITE_SQL } from './crawl-queue';
+import { parseDomain } from './onboarding-validation';
+
+export interface DirectoryRecord {
+  id: string;
+  kind: 'camp' | 'provider';
+  name: string;
+  community: string;
+  url: string;
+  city: string;
+  address: string;
+  provider: string;
+  type: string;
+  draft: boolean;
+  visible: boolean;
+  version: string;
+  count: number;
+  upcoming: number;
+  prices: number;
+  opens: string | null;
+  registration: string;
+  reviews: number;
+  matches: string[];
+}
+
+interface Flag {
+  id: string;
+  entityType: 'CAMP' | 'PROVIDER';
+  entityId: string;
+  name: string;
+  url: string;
+  comment: string;
+  status: string;
+  community: string;
+}
+
+interface Candidate {
+  id: string;
+  name: string;
+  city: string;
+  communitySlug: string;
+  websiteUrl: string;
+  sourceLabel: string;
+  sourceKey: string;
+  provenanceExcerpt: string;
+  possibleDuplicateOfName: string | null;
+  aggregatorSourceId: string | null;
+}
+
+export async function getDirectory(scope: string[] | undefined, year: number) {
+  const db = getPool();
+  const [entries, flags, candidates] = await Promise.all([
+    db.query<DirectoryRecord>(
+      `
+      SELECT c.id, 'camp' kind, c.name, c."communitySlug" community, c."websiteUrl" url,
+        c.city, c.address, p.name provider, c."campType"::text type,
+        c."directoryStatus" = 'DRAFT' draft, (c."directoryStatus" = 'PUBLISHED' AND ${NAMED_CAMP_SQL}) visible,
+        c.xmin::text version, c."registrationOpenDate"::text opens, c."registrationStatus"::text registration,
+        (SELECT count(*)::int FROM "SavedCamp" WHERE "campId" = c.id) count,
+        (SELECT count(*)::int FROM "CampSchedule" WHERE "campId" = c.id AND "archivedAt" IS NULL
+          AND "endDate" >= make_date($2,1,1) AND "startDate" < make_date($2+1,1,1)) upcoming,
+        (SELECT count(*)::int FROM "CampPricing" WHERE "campId" = c.id) prices,
+        (SELECT count(*)::int FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING') reviews
+      FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
+      WHERE ${ACTIVE_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug" = ANY($1))
+      UNION ALL
+      SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, p.address, '', '',
+        false, false, p.xmin::text, null, null,
+        (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
+        0, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
+      FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))
+      ORDER BY name, id`,
+      [scope ?? null, year],
+    ),
+    db.query<Flag>(
+      `SELECT f.id, f."entityType", f."entityId", f.comment, f.status, coalesce(c."websiteUrl",p."websiteUrl") url,
+        coalesce(c.name,p.name) name, coalesce(c."communitySlug",p."communitySlug") community
+      FROM "ReviewFlag" f
+      LEFT JOIN "Camp" c ON f."entityType"='CAMP' AND c.id=f."entityId"
+      LEFT JOIN "Provider" p ON f."entityType"='PROVIDER' AND p.id=f."entityId"
+      WHERE f.status='OPEN' AND coalesce(c.id,p.id) IS NOT NULL
+        AND ($1::text[] IS NULL OR coalesce(c."communitySlug",p."communitySlug") = ANY($1))
+      ORDER BY f."createdAt" DESC, f.id`,
+      [scope ?? null],
+    ),
+    db.query<Candidate>(
+      `SELECT id,name,city,"communitySlug","websiteUrl","sourceLabel","sourceKey",
+      "provenanceExcerpt","possibleDuplicateOfName","aggregatorSourceId" FROM "ProviderCandidate"
+      WHERE status='PENDING' AND ($1::text[] IS NULL OR "communitySlug"=ANY($1)) ORDER BY "createdAt" DESC`,
+      [scope ?? null],
+    ),
+  ]);
+  const groups = new Map<string, DirectoryRecord[]>();
+  for (const row of entries.rows) {
+    row.matches = [];
+    const name = row.name
+      .toLowerCase()
+      .replace(/\bcamp(s)?\b/g, '')
+      .replace(/[^a-z0-9]/g, '');
+    const host = parseDomain(row.url);
+    // A shared host alone is useful for providers, but not for separate programs.
+    const key = row.kind === 'provider' ? host : name.length >= 3 && host ? host + '/' + name : null;
+    if (!key) continue;
+    const bucket = JSON.stringify([row.kind, row.community, key]);
+    const matches = groups.get(bucket) ?? [];
+    for (const other of matches) {
+      row.matches.push(other.id);
+      other.matches.push(row.id);
+    }
+    matches.push(row);
+    groups.set(bucket, matches);
+  }
+  return { records: entries.rows, flags: flags.rows, candidates: candidates.rows };
+}
+
+export interface Decision {
+  id: string;
+  kind: string;
+  entity: string | null;
+  name: string;
+  action: string;
+  actor: string;
+  details: string | null;
+  happened: Date | null;
+  proposal: string | null;
+  source: string | null;
+  total: number;
+}
+
+export async function getDirectoryHistory(
+  scope: string[] | undefined,
+  search: string,
+  entity: string,
+  page: number,
+) {
+  const { rows } = await getPool().query<Decision>(
+    `
+    WITH decisions AS (
+      SELECT 'camp' kind, c."communitySlug" community, c.id entity, c.name, p.id, p.status::text action,
+        p."reviewedBy" actor, p."reviewerNotes" details, coalesce(p."reviewedAt",p."createdAt") happened,
+        p.id proposal, p."sourceUrl" source
+      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId" WHERE p.status <> 'PENDING'
+      UNION ALL
+      SELECT 'provider', v."communitySlug", v.id, v.name, p.id, p.status::text,
+        p."reviewedBy",p."reviewerNotes",coalesce(p."reviewedAt",p."createdAt"),p.id,p."sourceUrl"
+      FROM "ProviderChangeProposal" p JOIN "Provider" v ON v.id=p."providerId" WHERE p.status <> 'PENDING'
+      UNION ALL
+      SELECT 'camp', c."communitySlug", c.id, c.name, l.id, l."fieldName", l."changedBy",
+        json_build_object('before',l."oldValue",'after',l."newValue")::text, l."changedAt", l."proposalId", null
+      FROM "CampChangeLog" l JOIN "Camp" c ON c.id=l."campId"
+      UNION ALL
+      SELECT 'provider', p."communitySlug", p.id, p.name, l.id, l."fieldName", l."changedBy",
+        json_build_object('before',l."oldValue",'after',l."newValue")::text, l."changedAt", null, null
+      FROM "ProviderChangeLog" l JOIN "Provider" p ON p.id=l."providerId"
+      UNION ALL
+      SELECT 'provider', "communitySlug", "approvedProviderId", name, id, status::text,
+        "reviewedBy","reviewerNotes","reviewedAt",null,"websiteUrl"
+      FROM "ProviderCandidate" WHERE status <> 'PENDING'
+      UNION ALL
+      SELECT lower(f."entityType"::text), coalesce(c."communitySlug",v."communitySlug"), f."entityId",
+        coalesce(c.name,v.name), f.id, 'Flag ' || f.status::text, f."resolvedBy", f.comment, f."resolvedAt",null,null
+      FROM "ReviewFlag" f LEFT JOIN "Camp" c ON f."entityType"='CAMP' AND c.id=f."entityId"
+      LEFT JOIN "Provider" v ON f."entityType"='PROVIDER' AND v.id=f."entityId"
+      WHERE f.status <> 'OPEN' AND coalesce(c.id,v.id) IS NOT NULL
+    ) SELECT *, count(*) OVER()::int total FROM decisions
+    WHERE ($1::text[] IS NULL OR community=ANY($1)) AND ($3='' OR entity=$3)
+      AND strpos(lower(concat_ws(' ', name, action, actor, details, source)),lower($2))>0
+    ORDER BY happened DESC NULLS LAST, kind, id LIMIT 30 OFFSET $4`,
+    [scope ?? null, search, entity, (page - 1) * 30],
+  );
+  return rows;
+}
+
+export async function getDraftStatus(id: string) {
+  const { rows } = await getPool().query<{ version: string; ready: boolean }>(
+    `
+    SELECT c.xmin::text version, (${NAMED_CAMP_SQL} AND ${WEBSITE_SQL} AND trim(c.city) <> ''
+      AND ${ACTIVE_CAMP_SQL}) ready FROM "Camp" c WHERE c.id=$1 AND c."directoryStatus"='DRAFT'`,
+    [id],
+  );
+  return rows[0];
+}

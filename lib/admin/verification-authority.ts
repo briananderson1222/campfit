@@ -809,6 +809,7 @@ export async function refreshCampVerificationCache(campId: string, options: { re
  * no-op, not a silent failure).
  */
 export async function revokeArchivedSessionClaims(params: {
+  readonly client?: PoolClient;
   readonly orphaned: readonly ExistingScheduleRow[];
   readonly actor: string;
   readonly method: string;
@@ -816,7 +817,7 @@ export async function revokeArchivedSessionClaims(params: {
 }): Promise<VerificationEvent[]> {
   if (params.orphaned.length === 0) return [];
 
-  const pool = getPool();
+  const pool = params.client ?? getPool();
   const subjectRefs: SubjectRef[] = params.orphaned.map((row) => ({ subjectType: SESSION_SUBJECT_TYPE, subjectId: row.id }));
   const bundle = await loadClaimBundle(pool, subjectRefs);
   if (bundle.claims.length === 0) return [];

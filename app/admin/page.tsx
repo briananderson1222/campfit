@@ -37,7 +37,10 @@ export default async function AdminDashboard() {
           <h1 className="font-display text-3xl font-extrabold text-bark-700">Dashboard</h1>
           <p className="mt-1 text-sm text-bark-500">{scope ? scope.join(', ') : 'All communities'}</p>
         </div>
-        <CrawlModal communities={scope} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/admin/directory" className="btn-secondary">Directory review</Link>
+          <CrawlModal communities={scope} />
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">

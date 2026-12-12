@@ -59,7 +59,7 @@ export async function clearApprovedPageFingerprints(
 
 const ADMIN_CAMP_EDITABLE_FIELDS = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
-  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationCloseDate',
+  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationOpenTime', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
   'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks',
 ]);
@@ -176,7 +176,7 @@ export async function replaceAdminCampAgeGroups(campId: string, ageGroups: AgeGr
   return rows;
 }
 
-export type AdminCampDetail = Omit<Camp, 'organizationName' | 'providerId' | 'fieldSources' | 'registrationCloseDate'> & {
+export type AdminCampDetail = { directoryStatus: string; mergedIntoId: string | null } & Omit<Camp, 'organizationName' | 'providerId' | 'fieldSources' | 'registrationCloseDate'> & {
   organizationName: string | null;
   providerId: string | null;
   fieldSources: Exclude<Camp['fieldSources'], undefined>;
@@ -198,6 +198,7 @@ export type AdminCampPendingProposal = {
 };
 
 export interface AdminCampRow {
+  directoryStatus?: string;
   id: string;
   name: string;
   slug: string;
@@ -224,8 +225,8 @@ export async function getAdminCampDetail(campId: string): Promise<AdminCampDetai
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       WHERE c.id = $1`, [campId]),
     db().query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST`, [campId]),
-    db().query<CampSchedule>(`SELECT id, label, "startDate"::text AS "startDate", "endDate"::text AS "endDate", "startTime", "endTime", "earlyDropOff", "latePickup" FROM "CampSchedule" WHERE "campId" = $1 AND "archivedAt" IS NULL ORDER BY "startDate" ASC`, [campId]),
-    db().query<CampPricing>(`SELECT * FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC`, [campId]),
+    db().query<CampSchedule>(`SELECT id, xmin::text AS version, label, "startDate"::text AS "startDate", "endDate"::text AS "endDate", "startTime", "endTime", "earlyDropOff", "latePickup" FROM "CampSchedule" WHERE "campId" = $1 AND "archivedAt" IS NULL ORDER BY "startDate" ASC`, [campId]),
+    db().query<CampPricing>(`SELECT *, xmin::text AS version FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC`, [campId]),
   ]);
   if (!campRes.rows[0]) return null;
   const camp = campRes.rows[0];
@@ -262,7 +263,7 @@ export async function getAdminCampsWithQuality(
     : '';
   if (communityClause) values.push(communitySlugs);
   const { rows } = await db().query<AdminCampRow>(`
-    SELECT ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
+    SELECT c."directoryStatus", ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
       c."communitySlug", c."registrationStatus",
       (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
         AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE) AS "upcomingCount",

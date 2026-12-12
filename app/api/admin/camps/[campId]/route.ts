@@ -1,8 +1,9 @@
+import { canonicalTime } from '@/lib/ingestion/session-time';
 import { NextResponse } from 'next/server';
 import { CAMP_TYPE_LABELS, CATEGORY_LABELS } from '@/lib/types';
 import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
 import { requireAdminAccess } from '@/lib/admin/access';
-import { getCampCommunitySlug } from '@/lib/admin/community-access';
+import { getCampCommunitySlug, getProviderCommunitySlug } from '@/lib/admin/community-access';
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
 import { updateAdminCampFields } from '@/lib/admin/camp-repository';
@@ -16,7 +17,7 @@ import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 // review SF1). See `tests/integration/editable-fields.test.ts`.
 export const EDITABLE_FIELDS = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
-  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationCloseDate',
+  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationOpenTime', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
   'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks',
 ]);
@@ -59,6 +60,15 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
     }
   }
 
+  if ('registrationOpenTime' in body) {
+    const time = canonicalTime(body.registrationOpenTime);
+    if (body.registrationOpenTime && !time) return NextResponse.json({ error: 'Enter a time with AM or PM.' }, { status: 400 });
+    body.registrationOpenTime = time;
+  }
+  if (body.providerId != null && (typeof body.providerId !== 'string' || !communitySlug ||
+    await getProviderCommunitySlug(body.providerId) !== communitySlug)) {
+    return NextResponse.json({ error: 'Choose a provider in this community.' }, { status: 400 });
+  }
   const updates = Object.entries(body).filter(([k]) => EDITABLE_FIELDS.has(k));
   if (updates.length === 0) return NextResponse.json({ error: 'No valid fields' }, { status: 400 });
 

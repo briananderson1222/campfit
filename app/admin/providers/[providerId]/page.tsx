@@ -126,6 +126,10 @@ export default async function ProviderDetailPage(
 
   return (
     <div className="space-y-8">
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Link href={`/admin/directory?tab=history&entity=${provider.id}`} className="underline">Decision history</Link>
+        <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}`} className="underline">Check duplicates</Link>
+      </div>
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="min-w-0">

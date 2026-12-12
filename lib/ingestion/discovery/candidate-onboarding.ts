@@ -35,8 +35,12 @@ import {
   type ProviderCandidateRow,
 } from "./candidate-repository";
 
+export class CandidateContextConflict extends Error {}
+
 export interface OnboardCandidateOptions {
   onboardedBy: string;
+  expectedCommunity?: string;
+  reviewerNotes?: string;
   /**
    * campfit#93 H1 defense-in-depth: when provided, the locked candidate row's
    * `aggregatorSourceId` must match exactly, or the whole onboard is rejected
@@ -133,12 +137,17 @@ export async function onboardProviderCandidate(
     // even for a domain-less candidate that a retry could not otherwise
     // dedupe against.
     const domain = parseDomain(candidate.websiteUrl);
+    if (opts.expectedCommunity && (candidate.communitySlug !== opts.expectedCommunity || candidate.aggregatorSourceId || candidate.sourceKey.startsWith('aggregator:'))) {
+      throw new CandidateContextConflict('Candidate context changed. Refresh before reviewing it.');
+    }
+    if (domain) await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`onboard:${domain}`]);
     const existing = domain ? await findProviderByDomain(domain, client) : null;
 
     let providerId: string;
     let providerSlug: string;
     let providerCreated: boolean;
 
+    if (existing && existing.communitySlug !== candidate.communitySlug) throw new CandidateContextConflict('This site is already assigned to another community. Ask an administrator to check its coverage.');
     if (existing) {
       providerId = existing.id;
       providerSlug = existing.slug;
@@ -149,7 +158,7 @@ export async function onboardProviderCandidate(
         websiteUrl: candidate.websiteUrl,
         city: candidate.city,
         neighborhood: candidate.neighborhood,
-        notes: `Onboarded from aggregator candidate "${candidate.name}" (source: ${candidate.sourceLabel}).`,
+        notes: `Onboarded from ${candidate.aggregatorSourceId || candidate.sourceKey.startsWith('aggregator:') ? 'aggregator candidate' : 'provider suggestion'} "${candidate.name}" (source: ${candidate.sourceLabel}).`,
         crawlRootUrl: candidate.websiteUrl,
         communitySlug: candidate.communitySlug,
       }, client);
@@ -166,6 +175,9 @@ export async function onboardProviderCandidate(
       [candidateId, providerId, opts.onboardedBy],
     );
 
+    if (opts.reviewerNotes) await client.query(
+      'UPDATE "ProviderCandidate" SET "reviewerNotes"=$2 WHERE id=$1', [candidateId, opts.reviewerNotes],
+    );
     await client.query("COMMIT");
     return { providerId, providerSlug, providerCreated };
   } catch (err) {

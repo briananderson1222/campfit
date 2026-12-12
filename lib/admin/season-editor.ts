@@ -1,0 +1,169 @@
+import { getPool } from '@/lib/db';
+import { canonicalTime, minutesOfCanonical } from '@/lib/ingestion/session-time';
+import { clearApprovedPageFingerprints } from './camp-repository';
+import { writeChangeLogs } from './changelog-repository';
+import { DirectoryConflict } from './directory-actions';
+import {
+  lockCampForClaimWrites,
+  nextClaimEventTime,
+  withdrawEditedFields,
+  withdrawVerification,
+} from './unreviewed-change';
+import {
+  refreshCampVerificationCacheOnLockedClient,
+  revokeArchivedSessionClaims,
+} from './verification-authority';
+import { sessionClaimId, VERIFIED_SESSION_ATTRIBUTES } from './verification-policy';
+
+function validDay(s: unknown): s is string {
+  if (typeof s !== 'string' || !/^20\d{2}-\d\d-\d\d$/.test(s)) return false;
+  const date = new Date(s);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === s;
+}
+function validate(input: Record<string, unknown>, schedule: boolean) {
+  const label = typeof input.label === 'string' ? input.label.trim() : '';
+  if (!label || label.length > 160) throw new DirectoryConflict('Enter a short label for this option.');
+  if (!schedule) {
+    const { unit, amount } = input;
+    if (
+      typeof unit !== 'string' ||
+      !['PER_WEEK', 'PER_DAY', 'PER_SESSION', 'FLAT', 'PER_CAMP'].includes(unit) ||
+      typeof amount !== 'string' ||
+      !/^\d{1,8}(\.\d{1,2})?$/.test(amount)
+    )
+      throw new DirectoryConflict('Check the fee and its unit.');
+    return { label, amount, unit };
+  }
+  const { startDate, endDate } = input;
+  if (!validDay(startDate) || !validDay(endDate) || endDate < startDate)
+    throw new DirectoryConflict('Check the first and last day.');
+  const startTime = canonicalTime(input.startTime);
+  const endTime = canonicalTime(input.endTime);
+  if (
+    (input.startTime || input.endTime) &&
+    (!startTime || !endTime || minutesOfCanonical(startTime) >= minutesOfCanonical(endTime))
+  ) {
+    throw new DirectoryConflict('Enter both daily times with AM or PM, in order, or leave both blank.');
+  }
+  return { label, startDate, endDate, startTime, endTime };
+}
+
+// Work on one row under the same locks as Survey. Hidden fee qualifiers,
+// linked prices and unrelated sessions survive every edit.
+export async function editSeason(campId: string, input: Record<string, unknown>, actor: string) {
+  const { field, id, version, action } = input;
+  if (
+    (field !== 'schedules' && field !== 'pricing') ||
+    (action !== 'add' && action !== 'update' && action !== 'remove') ||
+    (action !== 'add' && (!id || typeof id !== 'string' || typeof version !== 'string'))
+  ) {
+    throw new DirectoryConflict('Select a session or fee to edit.');
+  }
+  const schedule = field === 'schedules';
+  const table = schedule ? 'CampSchedule' : 'CampPricing';
+  const values = action === 'remove' ? null : validate(input, schedule);
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await lockCampForClaimWrites(client, campId);
+    if (
+      !(await client.query(`SELECT id FROM "Camp" WHERE id=$1 AND "archivedAt" IS NULL FOR UPDATE`, [campId]))
+        .rowCount
+    ) {
+      throw new DirectoryConflict('Restore the camp before changing its season.');
+    }
+    const old =
+      action === 'add'
+        ? null
+        : (
+            await client.query(
+              `SELECT * FROM "${table}" WHERE "campId"=$1 AND id=$2
+      AND xmin::text=$3 ${schedule ? 'AND "archivedAt" IS NULL' : ''} FOR UPDATE`,
+              [campId, id, version],
+            )
+          ).rows[0];
+    if (action !== 'add' && !old)
+      throw new DirectoryConflict('This option changed. Refresh before editing it.');
+    if (
+      values &&
+      'startDate' in values &&
+      (
+        await client.query(
+          `SELECT 1 FROM "CampSchedule" WHERE "campId"=$1
+      AND "archivedAt" IS NULL AND id<>$2 AND lower(trim(label))=lower($3) AND "startDate"=$4 AND "endDate"=$5`,
+          [campId, old?.id ?? '', values.label, values.startDate, values.endDate],
+        )
+      ).rowCount
+    ) {
+      throw new DirectoryConflict('This session already exists. Give separate time slots distinct labels.');
+    }
+    let updated = null;
+    if (values) {
+      const keys = Object.keys(values).map((k) => '"' + k + '"');
+      const params = keys.map((_, i) => '$' + (i + 2));
+      const sql = old
+        ? `UPDATE "${table}" SET (${keys})=(${params}) WHERE id=$1`
+        : `INSERT INTO "${table}" ("campId",${keys}) VALUES ($1,${params})`;
+      updated = (await client.query(sql + ' RETURNING *', [old?.id ?? campId, ...Object.values(values)]))
+        .rows[0];
+    } else if (schedule) {
+      if ((await client.query('SELECT 1 FROM "CampPricing" WHERE "scheduleId"=$1', [id])).rowCount) {
+        throw new DirectoryConflict('Remove this session’s linked fees first.');
+      }
+      await client.query('UPDATE "CampSchedule" SET "archivedAt"=now() WHERE id=$1', [id]);
+      await revokeArchivedSessionClaims({
+        client,
+        orphaned: [old],
+        actor,
+        method: 'manual-edit',
+        now: await nextClaimEventTime(client, campId),
+      });
+    } else {
+      await client.query('DELETE FROM "CampPricing" WHERE id=$1', [id]);
+    }
+    const edit = { actor, method: 'manual-edit', notes: 'Season details edited in Camp Data.' };
+    if (schedule && old && updated) {
+      await withdrawVerification(
+        client,
+        VERIFIED_SESSION_ATTRIBUTES.map((key) => sessionClaimId(old.id, key)),
+        { ...edit, createdAt: (await nextClaimEventTime(client, campId)).toISOString() },
+      );
+    }
+    if (!schedule) {
+      const { rows } = await client.query<{ id: string }>(
+        `SELECT id FROM "CampSchedule" WHERE "campId"=$1 AND "archivedAt" IS NULL
+          AND ($2::text IS NULL OR id=$2)`,
+        [campId, old?.scheduleId ?? null],
+      );
+      await withdrawVerification(
+        client,
+        rows.map((row) => sessionClaimId(row.id, 'price-options')),
+        { ...edit, createdAt: (await nextClaimEventTime(client, campId)).toISOString() },
+      );
+    }
+    await withdrawEditedFields(client, campId, [field], edit);
+    await clearApprovedPageFingerprints(client, campId, [field]);
+    await client.query('UPDATE "Camp" SET "updatedAt"=now() WHERE id=$1', [campId]);
+    await writeChangeLogs(
+      [
+        {
+          campId,
+          proposalId: null,
+          oldValue: old,
+          newValue: updated,
+          fieldName: field,
+          changeType: old ? 'UPDATE' : 'FIELD_POPULATED',
+          changedBy: actor,
+        },
+      ],
+      client,
+    );
+    await refreshCampVerificationCacheOnLockedClient(client, campId);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}

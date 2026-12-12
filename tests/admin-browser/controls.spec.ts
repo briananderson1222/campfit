@@ -19,6 +19,10 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
   await login(page);
   for (const path of [
     '',
+    '/directory',
+    '/directory?tab=history',
+    '/directory?tab=flags',
+    '/directory?tab=providers',
     '/review',
     '/review?tab=reports',
     '/review?tab=unverified',
@@ -909,4 +913,54 @@ test('families can distinguish sessions on the same dates and download one choic
     expect((await page.request.get('/api/camps/studio/calendar?session=' + session)).status()).toBe(404);
   }
   expect(await choices.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('a moderator adds dates and fees to a discovery, publishes it and finds the decision', async ({page})=>{
+  const db=getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,name,slug,"websiteUrl","campType",category,"directoryStatus")
+    VALUES ('camp-draft','Aspen Day Camp','camp-draft','https://arts.example/camp','SUMMER_DAY','ARTS','DRAFT')`);
+  await login(page,'moderator','/admin/directory?tab=drafts');
+  await expect(page.getByText('Aspen Day Camp')).toBeVisible();
+  await expect(page.getByText('Forest School')).toHaveCount(0);
+  const publicUrl='/c/denver/camps/camp-draft';
+  expect((await page.request.get(publicUrl)).status()).toBe(404);
+  await page.getByRole('article').filter({hasText:'Aspen Day Camp'}).getByRole('link',{name:'Review draft'}).click();
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await button('Add session').click();
+  await page.getByLabel('Option name').fill('Spring art');
+  await page.getByLabel('First day').fill('2027-03-22');
+  await page.getByLabel('Last day').fill('2027-03-26');
+  await button('Save session').click();
+  await expect(button('Edit session · Spring art')).toBeVisible();
+  await button('Add fee').click();
+  await page.getByLabel('Option name').fill('Full week');
+  await page.getByLabel('Fee in dollars').fill('275');
+  await button('Save fee').click();
+  await expect(button('Edit fee · Full week')).toBeVisible();
+  await button('Publish camp').click();
+  await page.getByLabel('Decision note').fill('Spring schedule checked');
+  await button('Confirm publish camp').click();
+  await expect(page.getByRole('link',{name:'Public page'})).toBeVisible();
+  expect((await page.request.get(publicUrl)).status()).toBe(200);
+  await page.getByRole('link',{name:'Decision history'}).click();
+  await expect(page.getByText(/Spring schedule checked/)).toBeVisible();
+  await page.getByRole('searchbox').fill('Spring schedule checked');
+  await button('Search').click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('a moderator can add a local provider lead and find the reviewer note', async ({ page }) => {
+  await getTestPool().query(`
+    INSERT INTO "ProviderCandidate" (id,name,"normalizedName","websiteUrl",domain,"sourceKey","sourceLabel","retrievedAt","communitySlug")
+      VALUES ('ranch','Cedar Ranch','cedar ranch','https://ranch.example/camps','ranch.example','camp-crawl','Camp website',now(),'denver'),
+             ('remote','Other Ranch','other ranch','https://remote.example','remote.example','camp-crawl','Camp website',now(),'boulder')`);
+  await login(page, 'moderator', '/admin/directory?tab=providers');
+  await expect(page.getByText('Other Ranch', { exact: false })).toHaveCount(0);
+  const card = page.getByRole('article').filter({hasText:'Cedar Ranch'});
+  await card.getByRole('button', {name:'Add provider'}).click();
+  await card.getByLabel('Decision note').fill('Checked the ranch website');
+  await card.getByRole('button', {name:'Confirm add provider'}).click();
+  await expect(page).toHaveURL(/\/admin\/providers\/[^/]+$/);
+  await page.getByRole('link',{name:'Decision history'}).click();
+  await expect(page.getByText('Checked the ranch website')).toBeVisible();
 });
