@@ -50,7 +50,7 @@ export default async function AdminCampsPage(
         </div>
       </div>
 
-      <CampsTable key={searchParams.focus ?? 'all'} needsWebsite={searchParams.focus === 'website'} camps={camps} archived={archived} />
+      <CampsTable key={searchParams.focus ?? 'all'} focus={searchParams.focus} camps={camps} archived={archived} />
     </div>
   );
 }

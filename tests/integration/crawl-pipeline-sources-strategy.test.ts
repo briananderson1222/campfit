@@ -124,7 +124,7 @@ function stubSourceResult(
     const proposalId = await deps.sink(
       {
         itemIndex: 0,
-        itemName: `Stub Camp (${src.key})`,
+        itemName: src.key === 'unnamed' ? 'Untitled item 34' : `Stub Camp (${src.key})`,
         sourceUrl: src.url,
         proposedChanges: {
           name: { old: null, new: `Stub Camp (${src.key})`, confidence: 0.9, mode: 'populate' },
@@ -237,11 +237,12 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     // The succeeding source's campId must be a REAL, joinable Camp row (the
     // whole point of ensureAnchorCamp — never an unresolvable placeholder).
     const { rows: campRows } = await pool.query(
-      `SELECT id, slug FROM "Camp" WHERE id = $1`,
+      `SELECT id, slug, "lastVerifiedAt" FROM "Camp" WHERE id = $1`,
       [stored!.campLog[0].campId]
     );
     expect(campRows).toHaveLength(1);
     expect(campRows[0].slug).toBe('stub-camp-succeeding-source');
+    expect(campRows[0].lastVerifiedAt).toBeNull();
 
     // (d) final status derivation: errorCount (1) !== processedCamps (2) → COMPLETED.
     expect(stored!.processedCamps).toBe(2);
@@ -249,6 +250,19 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect(stored!.newProposals).toBe(1);
     expect(stored!.status).toBe('COMPLETED');
     expect(stored!.totalCamps).toBe(2);
+  });
+
+  it('skips nameless items, prevents slug collisions and preserves open reviews', async () => {
+    runTraversePipelineForSource.mockImplementation(stubSourceResult);
+    const source = { key: 'valid', name: 'Valid', url: 'https://example.test/one' };
+    const options = { triggeredBy: 'test:protect', sources: [source] };
+    const first = await runCrawlPipeline({ ...options, sources: [{ ...source, key: 'unnamed' }, source] });
+    expect((await getCrawlRun(first.id))?.newProposals).toBe(1);
+    expect((await pool.query('SELECT name FROM "Camp"')).rows).toEqual([{ name: 'Stub Camp (valid)' }]);
+    await runCrawlPipeline(options);
+    await runCrawlPipeline({ ...options, sources: [{ ...source, url: 'https://other.test/' }] });
+    expect((await pool.query('SELECT status, "crawlRunId" FROM "CampChangeProposal"')).rows)
+      .toEqual([{ status: 'PENDING', crawlRunId: first.id }]);
   });
 
   it('(d) all-failing sweep derives FAILED, matching the camp path\'s existing formula', async () => {

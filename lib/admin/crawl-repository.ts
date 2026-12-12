@@ -1,4 +1,4 @@
-import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { CRAWLABLE_SQL, PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
 import { getPool } from '@/lib/db';
 import type { CrawlRun, CrawlCampLogEntry, CrawlStatus } from './types';
@@ -7,7 +7,7 @@ export type CrawlPreviewCamp = import('./crawl-priority').CrawlCandidate;
 
 export async function getCampCrawlTarget(campId: string): Promise<{ id: string; websiteUrl: string | null } | undefined> {
   const { rows } = await getPool().query<{ id: string; websiteUrl: string | null }>(
-    `SELECT id, CASE WHEN ${WEBSITE_SQL} THEN "websiteUrl" END AS "websiteUrl" FROM "Camp" c WHERE id = $1 AND ${PUBLIC_CAMP_SQL}`,
+    `SELECT id, CASE WHEN ${WEBSITE_SQL} THEN "websiteUrl" END AS "websiteUrl" FROM "Camp" c WHERE id = $1 AND ${ACTIVE_CAMP_SQL}`,
     [campId]
   );
   return rows[0];

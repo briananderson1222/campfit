@@ -424,6 +424,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-pine-700 underline">
             <Link href="/admin/review">{queue.pending} awaiting review</Link>
+            <Link href="/admin/camps?focus=name">{queue.needsName} hidden until named</Link>
             <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
             <Link href="/admin/crawl-failures">Review recent failures</Link>
           </div>

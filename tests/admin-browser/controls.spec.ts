@@ -679,3 +679,13 @@ test('a moderator follows a run to the correct changes and keeps the review filt
   await expect(main.getByText('Watercolor Workshop')).toBeVisible();
   await expect(main.getByText('Clay Explorers')).toHaveCount(0);
 });
+
+test('a moderator can locate an unnamed listing hidden from the directory', async ({ page }) => {
+  await getTestPool().query(`UPDATE "Camp" SET name = 'Untitled item 12' WHERE id = 'paint'`);
+  await login(page, 'moderator', '/admin/crawls');
+  const main = page.locator('main').last();
+  await main.getByRole('link', { name: '1 hidden until named' }).click();
+  await expect(main.getByText(/Showing 1 of/)).toBeVisible();
+  await main.getByRole('link', { name: /Untitled item 12/ }).click();
+  await expect(page).toHaveURL(/\/admin\/camps\/paint$/);
+});

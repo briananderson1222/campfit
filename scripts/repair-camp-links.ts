@@ -1,7 +1,7 @@
 // Public provider links checked on 2026-12-12. Each repair is conditional on
 // the old value still matching. No aliases, inferred dates or prices.
 import { getPool } from '@/lib/db';
-import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 
@@ -89,7 +89,7 @@ async function repair() {
   let changed = 0;
   for (const { slug, old, oldHash, url } of repairs) {
     const { rows } = await getPool().query<{id: string; websiteUrl: string | null}>(`
-      SELECT c.id, c."websiteUrl" FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}
+      SELECT c.id, c."websiteUrl" FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}
         AND c."communitySlug" = 'denver' AND c.slug = $1
         AND (COALESCE(c."websiteUrl", '') = $2 OR encode(sha256(convert_to(COALESCE(c."websiteUrl", ''), 'UTF8')), 'hex') = $3)
         AND NOT ${PENDING_SQL}`, [slug, old ?? null, oldHash ?? null]);

@@ -10,15 +10,15 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, report, migrate-crawl-state, refresh, repair-links, stale-reviews]
+        options: [sources, report, refresh, repair-links, stale-reviews]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
         default: 5
       dry_run:
-        description: "Dry run (extract but don't write to DB)"
+        description: "Dry run (preview directory selection or test source extraction)"
         type: boolean
-        default: false
+        default: true
       source:
         description: "Run a specific source (e.g. 'avid4')"
         type: string
@@ -55,11 +55,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Report crawl queue
-        if: inputs.operation == 'report' || inputs.operation == 'migrate-crawl-state' || inputs.operation == 'repair-links'
+        if: inputs.operation == 'report' || inputs.operation == 'repair-links'
         run: |
-          if [[ "$OPERATION" == migrate-crawl-state && "$DRY_RUN" != true ]]; then
-            pnpm exec tsx scripts/migrate-crawl-state.ts
-          elif [[ "$OPERATION" == repair-links ]]; then
+          if [[ "$OPERATION" == repair-links ]]; then
             pnpm exec tsx scripts/repair-camp-links.ts
           fi
           pnpm exec tsx scripts/crawl-queue-report.ts
@@ -116,8 +114,6 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCE: ${{ inputs.source }}
-          TRAVERSE_MODEL: ${{ inputs.source == 'idtech' && inputs.dry_run && 'glm-4.6' || '' }}
-          TRAVERSE_MAX_TOKENS: ${{ inputs.source == 'idtech' && inputs.dry_run && '8192' || '' }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ !inputs.dry_run && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ !inputs.dry_run && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}

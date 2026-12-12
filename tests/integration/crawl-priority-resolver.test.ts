@@ -336,3 +336,16 @@ it('offers only failed or interrupted targets, never a successful camp or synthe
   expect(retryTargets({ ...run, status: 'FAILED' })).toEqual(['broken', 'unstarted']);
   expect(retryTargets({ ...run, status: 'RUNNING' })).toEqual([]);
 });
+
+it('keeps placeholder names in the staff queue and out of the public directory until corrected', async () => {
+  const { getCampSlugs } = await import('@/lib/camp-repository');
+  const { getAdminCampsWithQuality } = await import('@/lib/admin/camp-repository');
+  await seedCamps();
+  const db = getTestPool();
+  await db.query(`UPDATE "Camp" SET name = ' Untitled item 0 ' WHERE slug = 'never-crawled-1'`);
+  expect((await getQueueSummary(['denver'])).needsName).toBe(1);
+  expect((await getAdminCampsWithQuality('active', ['denver'])).find(c => c.slug === 'never-crawled-1')?.hasName).toBe(false);
+  expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(false);
+  await db.query(`UPDATE "Camp" SET name = 'New Name' WHERE slug = 'never-crawled-1'`);
+  expect((await getCampSlugs()).some(c => c.slug === 'never-crawled-1')).toBe(true);
+});

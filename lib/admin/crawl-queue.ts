@@ -1,10 +1,10 @@
 import { getPool } from '@/lib/db';
-import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import type { PoolClient } from 'pg';
 
 // Basic URL hygiene only. Traverse remains responsible for public egress.
 export const WEBSITE_SQL = `COALESCE(c."websiteUrl" ~* '^https?://[[:alnum:]-]+([.][[:alnum:]-]+)+(:[0-9]{1,5})?([/?#][^[:space:]]*)?$', false)`;
-export const CRAWLABLE_SQL = `${PUBLIC_CAMP_SQL} AND ${WEBSITE_SQL}`;
+export const CRAWLABLE_SQL = `${ACTIVE_CAMP_SQL} AND ${WEBSITE_SQL}`;
 export const PENDING_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND proposal.status = 'PENDING')`;
 export const UNTOUCHED_REVIEW_SQL = `proposal.status = 'PENDING'
@@ -23,6 +23,7 @@ export const DUE_SQL = `(COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-i
 
 export interface QueueSummary {
   active: number;
+  needsName: number;
   needsUrl: number;
   pending: number;
   ready: number;
@@ -35,6 +36,7 @@ export interface QueueSummary {
 export async function getQueueSummary(communities?: string[], db: Pick<PoolClient, 'query'> = getPool()) {
   const { rows } = await db.query<QueueSummary>(`
     SELECT count(*)::int AS active,
+      count(*) FILTER (WHERE NOT ${NAMED_CAMP_SQL})::int AS "needsName",
       count(*) FILTER (WHERE NOT ${WEBSITE_SQL})::int AS "needsUrl",
       count(*) FILTER (WHERE ${PENDING_SQL})::int AS pending,
       count(*) FILTER (WHERE ${WEBSITE_SQL} AND ${DUE_SQL})::int AS ready,
@@ -43,7 +45,7 @@ export async function getQueueSummary(communities?: string[], db: Pick<PoolClien
       count(*) FILTER (WHERE c."lastCrawledAt" >= now() - interval '30 days')::int AS recent,
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id
         AND s."archivedAt" IS NULL AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE))::int AS upcoming
-    FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}
+    FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}
       AND ($1::text[] IS NULL OR c."communitySlug" = ANY($1::text[]))`, [communities ?? null]);
   return rows[0];
 }

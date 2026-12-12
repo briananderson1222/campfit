@@ -1,4 +1,4 @@
-import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { UNTOUCHED_REVIEW_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
 import type { Pool, PoolClient } from 'pg';
@@ -173,7 +173,7 @@ export async function getPendingProposals(opts: {
   const [rows, countRow] = await Promise.all([
     pool.query(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."createdAt" DESC
        LIMIT $${filterValues.length + 1} OFFSET $${filterValues.length + 2}`,
       rowValues
@@ -182,7 +182,7 @@ export async function getPendingProposals(opts: {
       `SELECT COUNT(*)
        FROM "CampChangeProposal" p
        JOIN "Camp" c ON c.id = p."campId"
-       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}`,
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}`,
       filterValues
     ),
   ]);
@@ -375,14 +375,14 @@ export async function getRankedReviewQueue(opts: {
   const [highConfidenceResult, lowConfidenceResult, countResult] = await Promise.all([
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."overallConfidence" DESC
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
     ),
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."overallConfidence" ASC
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
@@ -391,7 +391,7 @@ export async function getRankedReviewQueue(opts: {
       `SELECT COUNT(*)
        FROM "CampChangeProposal" p
        JOIN "Camp" c ON c.id = p."campId"
-       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}`,
+       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}`,
       filterValues,
     ),
   ]);
@@ -702,7 +702,7 @@ export async function getPendingCount(communitySlugs?: string[]): Promise<number
     `SELECT COUNT(*)
      FROM "CampChangeProposal" p
      JOIN "Camp" c ON c.id = p."campId"
-     WHERE p.status = 'PENDING'${communityScope.clause} AND ${PUBLIC_CAMP_SQL}`,
+     WHERE p.status = 'PENDING'${communityScope.clause} AND ${ACTIVE_CAMP_SQL}`,
     communityScope.values,
   );
   return parseInt(result.rows[0].count);

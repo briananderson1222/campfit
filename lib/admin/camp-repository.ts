@@ -6,7 +6,7 @@
  * through node-pg-migrate (see `scripts/test-db-reset.ts`'s header comment).
  */
 import { WEBSITE_SQL, PENDING_SQL } from './crawl-queue';
-import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import type { Camp, CampType, CampCategory, CampAgeGroup, CampSchedule, CampPricing } from '@/lib/types';
 import { isValidHttpUrl } from './onboarding-validation';
@@ -83,7 +83,7 @@ export async function updateAdminCampFields(
     const { rows } = await client.query<Record<string, unknown>>(`SELECT * FROM "Camp" WHERE id = $1 FOR UPDATE`, [campId]);
     current = rows[0];
     if (!current || (condition && ((current.websiteUrl ?? '') !== condition.expectedWebsite ||
-      !(await client.query(`SELECT c.id FROM "Camp" c WHERE c.id = $1 AND ${PUBLIC_CAMP_SQL}
+      !(await client.query(`SELECT c.id FROM "Camp" c WHERE c.id = $1 AND ${ACTIVE_CAMP_SQL}
         AND NOT ${PENDING_SQL}`, [campId])).rowCount))) {
       await client.query('ROLLBACK');
       return null;
@@ -211,6 +211,7 @@ export interface AdminCampRow {
   scheduleCount: number;
   missingFieldCount: number;
   pendingProposals: number;
+  hasName: boolean;
   hasWebsite: boolean;
 }
 
@@ -263,7 +264,7 @@ export async function getAdminCampsWithQuality(
     : '';
   if (communityClause) values.push(communitySlugs);
   const { rows } = await db().query<AdminCampRow>(`
-    SELECT ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
+    SELECT ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
       c."communitySlug", c."registrationStatus",
       (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL) AS "scheduleCount",
       (CASE WHEN c.description = '' OR c.description IS NULL THEN 1 ELSE 0 END +
@@ -273,7 +274,7 @@ export async function getAdminCampsWithQuality(
       (SELECT COUNT(*)::int FROM "CampChangeProposal"
        WHERE "campId" = c.id AND status = 'PENDING') AS "pendingProposals"
     FROM "Camp" c
-    WHERE ${archived === 'archived' ? 'c."archivedAt" IS NOT NULL' : PUBLIC_CAMP_SQL}
+    WHERE ${archived === 'archived' ? 'c."archivedAt" IS NOT NULL' : ACTIVE_CAMP_SQL}
       ${communityClause}
     ORDER BY "missingFieldCount" DESC, "lastVerifiedAt" ASC NULLS FIRST
   `, values);

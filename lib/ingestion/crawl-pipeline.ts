@@ -45,6 +45,7 @@ import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { createCampfitSnapshotStore } from './traverse-snapshot-store';
 import { startRun } from './crawl-run-tracker';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordRecrawlFreshness } from './recrawl-freshness';
@@ -181,11 +182,14 @@ async function ensureAnchorCamp(
   pool: import('pg').Pool,
   itemName: string,
   sourceUrl: string
-): Promise<string> {
-  const slug = slugify(itemName) || `item-${Date.now()}`;
+): Promise<string | null> {
+  const slug = slugify(itemName);
+  if (!slug || /^untitled-item-[0-9]+$/.test(slug)) return null;
 
-  const existing = await pool.query<{ id: string }>(`SELECT id FROM "Camp" WHERE slug = $1`, [slug]);
-  if (existing.rows.length > 0) return existing.rows[0].id;
+  const existing = await pool.query<{ id: string; sameSource: boolean }>(
+    `SELECT c.id, (${ACTIVE_CAMP_SQL} AND (c."websiteUrl" = $2 OR c."sourceUrl" = $2)) AS "sameSource"
+     FROM "Camp" c WHERE c.slug = $1`, [slug, sourceUrl]);
+  if (existing.rows.length) return existing.rows[0].sameSource ? existing.rows[0].id : null;
 
   const inserted = await pool.query<{ id: string }>(
     `INSERT INTO "Camp" (
@@ -196,7 +200,7 @@ async function ensureAnchorCamp(
        gen_random_uuid()::text, $1, $2, '', NULL, 'SUMMER_DAY'::"CampType",
        'OTHER'::"CampCategory", $3, NULL, '', '', '', false,
        'UNKNOWN'::"RegistrationStatus", 'SCRAPER'::"SourceType", $3,
-       'PLACEHOLDER'::"DataConfidence", NOW()
+       'PLACEHOLDER'::"DataConfidence", NULL
      )
      RETURNING id`,
     [slug, itemName, sourceUrl]
@@ -1043,6 +1047,14 @@ async function runSourceSweepBody(
       // campId becomes available for a routed item.
       const sink: TraverseProposalSink = async (record, meta) => {
         const campId = await ensureAnchorCamp(pool, record.itemName, meta.sourceUrl);
+        if (!campId) {
+          await tracker.recordUnhandledError({
+            campId: sourceFailureCampId(src.key), campName: src.name, url: meta.sourceUrl,
+            error: 'traverse-recrawl:ambiguous-multi-item: Missing name or conflicting listing. Verify the program and source.',
+          });
+          itemsProcessed++;
+          return null;
+        }
         const changesFound = Object.keys(record.proposedChanges).length;
         // campfit#134 bugfix: an empty-diff item must never produce a
         // `CampChangeProposal` row — mirrors the camp strategy's own
@@ -1053,6 +1065,7 @@ async function runSourceSweepBody(
         let proposalId: string | null = null;
         if (changesFound > 0) {
           proposalId = await createProposal({
+            refreshGuard: 'empty',
             campId,
             crawlRunId: runId,
             sourceUrl: meta.sourceUrl,

@@ -19,22 +19,25 @@ interface CampRow {
   scheduleCount: number;
   missingFieldCount: number;
   pendingProposals: number;
+  hasName: boolean;
   hasWebsite: boolean;
 }
 
 export function CampsTable({
   camps,
-  needsWebsite,
+  focus,
   archived,
 }: {
   camps: CampRow[];
-  needsWebsite?: boolean;
+  focus?: string;
   archived: 'active' | 'archived';
 }) {
   const [search, setSearch] = useState('');
   const [communityFilter, setCommunityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE'>(needsWebsite ? 'WEBSITE' : 'ALL');
+  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE' | 'NAME'>(
+    focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL',
+  );
 
   const communityOptions = useMemo(
     () => ['ALL', ...Array.from(new Set(camps.map((camp) => camp.communitySlug).filter(Boolean)))],
@@ -51,6 +54,7 @@ export function CampsTable({
       const matchesCommunity = communityFilter === 'ALL' || camp.communitySlug === communityFilter;
       const matchesStatus = statusFilter === 'ALL' || camp.registrationStatus === statusFilter;
       const matchesQuality = qualityFilter === 'ALL'
+        || (qualityFilter === 'NAME' && !camp.hasName)
         || (qualityFilter === 'WEBSITE' && !camp.hasWebsite)
         || (qualityFilter === 'PENDING' && camp.pendingProposals > 0)
         || (qualityFilter === 'MISSING' && camp.missingFieldCount > 0)
@@ -109,6 +113,7 @@ export function CampsTable({
             >
               <option value="ALL">All camps</option>
               <option value="PENDING">Pending proposals</option>
+              <option value="NAME">Needs name (hidden)</option>
               <option value="WEBSITE">Needs website fix</option>
               <option value="MISSING">Missing fields</option>
               <option value="NEVER_VERIFIED">Never verified</option>
@@ -131,7 +136,7 @@ export function CampsTable({
                   href={`/admin/camps/${camp.id}`}
                   className="text-sm font-medium leading-snug text-bark-700 transition-colors hover:text-pine-600"
                 >
-                  {camp.name}
+                  {camp.name.trim() || camp.slug}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
                 </Link>
                 <p className="mt-0.5 text-xs text-bark-300">{camp.communitySlug}</p>
               </div>
@@ -212,7 +217,7 @@ export function CampsTable({
                 >
                   <td className="px-4 py-3">
                     <Link href={`/admin/camps/${camp.id}`} className="font-medium text-bark-700 transition-colors hover:text-pine-600">
-                      {camp.name}
+                      {camp.name.trim() || camp.slug}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
                     </Link>
                     <p className="mt-0.5 text-xs text-bark-300">{camp.communitySlug}</p>
                   </td>

@@ -2,7 +2,7 @@ import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
 import { getQueueSummary, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
-import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 
 // This runs in a public Actions job. Only emit aggregate counts and fixed
 // configuration values, never raw errors, site content or account details.
@@ -23,7 +23,7 @@ async function report() {
         max(c."lastCrawledAt") AS last_completion,
         count(*) FILTER (WHERE c."registrationStatus" = 'UNKNOWN')::int AS unknown_registration,
         count(*) FILTER (WHERE c."dataConfidence" = 'PLACEHOLDER')::int AS placeholders
-      FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}`);
+      FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}`);
     console.log('Directory', JSON.stringify(directory));
     if (schema.crawl) console.log('Queue', JSON.stringify(await getQueueSummary(undefined, client)));
     const { rows: [reviews] } = await client.query(`
@@ -33,7 +33,7 @@ async function report() {
         count(*) FILTER (WHERE cp."proposedChanges" ? 'schedules')::int AS with_dates,
         count(*) FILTER (WHERE cp."proposedChanges" ? 'pricing')::int AS with_prices
       FROM "CampChangeProposal" cp JOIN "Camp" c ON c.id = cp."campId"
-      WHERE cp.status = 'PENDING' AND ${PUBLIC_CAMP_SQL}`);
+      WHERE cp.status = 'PENDING' AND ${ACTIVE_CAMP_SQL}`);
     console.log('Queue reviews', JSON.stringify(reviews));
     const { rows: problems } = await client.query<{ slug: string; issue: string | null }>(`
       WITH errors AS (
@@ -43,7 +43,7 @@ async function report() {
         ORDER BY e->>'campId', r."startedAt" DESC
       )
       SELECT c.slug, errors.issue FROM "Camp" c LEFT JOIN errors ON c.id = errors.id
-      WHERE ${PUBLIC_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR errors."startedAt" > COALESCE(c."lastCrawledAt", '-infinity'))`);
+      WHERE ${ACTIVE_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR errors."startedAt" > COALESCE(c."lastCrawledAt", '-infinity'))`);
     // Match public directory slugs offline without logging input text or URLs.
     const groups = new Map<string, string[]>();
     for (const row of problems) {
@@ -56,7 +56,7 @@ async function report() {
     const { rows: [sources] } = await client.query(`
       WITH sites AS (
         SELECT c."websiteUrl", count(*) AS n, count(*) FILTER (WHERE ${PENDING_SQL}) AS previews
-        FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL} AND ${WEBSITE_SQL} GROUP BY c."websiteUrl"
+        FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL} AND ${WEBSITE_SQL} GROUP BY c."websiteUrl"
       )
       SELECT count(*) AS sites, count(*) FILTER (WHERE n > 1) AS shared,
         sum(n) FILTER (WHERE n > 1) AS listings_on_shared_pages,
