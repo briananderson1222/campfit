@@ -30,3 +30,21 @@ export function publicAvailability(camp: Camp, today = denverDate()): Camp {
     registrationOpenTime: showOpening ? camp.registrationOpenTime : null,
   };
 }
+
+type Hours = Pick<Camp['schedules'][number], 'startTime' | 'endTime'>;
+
+export function sessionHours(session: Hours): string {
+  const { startTime, endTime } = session;
+  if (!startTime) return endTime ? `Ends at ${endTime}` : '';
+  return endTime ? `${startTime} – ${endTime}` : startTime;
+}
+
+export function scheduleSummary(schedules: Camp['schedules']) {
+  const hours = new Set(schedules.map(sessionHours));
+  const first = schedules[0];
+  return {
+    hours: hours.size > 1 ? 'Hours vary by session' : first ? sessionHours(first) : '',
+    earlyDropOff: schedules.every(s => s.earlyDropOff === first.earlyDropOff) ? first?.earlyDropOff ?? null : null,
+    latePickup: schedules.every(s => s.latePickup === first.latePickup) ? first?.latePickup ?? null : null,
+  };
+}

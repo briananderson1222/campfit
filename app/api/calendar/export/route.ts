@@ -1,4 +1,4 @@
-import { exclusiveEndDate } from "@/lib/calendar-dates";
+import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/calendar/export — Export all saved camps as a single .ics calendar.
  * Requires auth session.
@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSavedCampCalendarRows } from "@/lib/calendar-repository";
 
 function escapeIcs(str: string) {
-  return str.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  return str.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
 }
 
 function toIcsDate(dateStr: string): string {
@@ -58,7 +58,7 @@ export async function GET() {
         `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").split(".")[0]}Z`,
         `DTSTART;VALUE=DATE:${toIcsDate(s.startDate)}`,
         `DTEND;VALUE=DATE:${exclusiveEndDate(s.startDate, s.endDate)}`,
-        `SUMMARY:${escapeIcs(camp.name)}`,
+        `SUMMARY:${escapeIcs(calendarSessionTitle(camp.name, s))}`,
         `DESCRIPTION:${escapeIcs(description)}`,
         ...(camp.address ? [`LOCATION:${escapeIcs(camp.address)}`] : []),
         ...(camp.websiteUrl ? [`URL:${camp.websiteUrl}`] : []),

@@ -2,6 +2,7 @@ import { formatCampDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { scheduleSummary, sessionHours } from "@/lib/public-availability";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -125,6 +126,7 @@ export default async function CommunityDetailPage(
   const campTypeVal = primaryCampType(camp);
   const categoryColor = CATEGORY_COLORS[campCategory];
   const firstSchedule = camp.schedules[0];
+  const summary = scheduleSummary(camp.schedules);
 
   const weekAvailability = SUMMER_WEEKS.map((week) => ({
     ...week,
@@ -249,10 +251,10 @@ export default async function CommunityDetailPage(
               {camp.neighborhood}, {camp.displayName}
             </span>
           )}
-          {firstSchedule?.startTime && (
+          {summary.hours && (
             <span className="flex items-center gap-1.5">
               <Clock className="w-4 h-4 text-pine-400" />
-              {firstSchedule.startTime} – {firstSchedule.endTime}
+              {summary.hours}
             </span>
           )}
         </div>
@@ -307,10 +309,10 @@ export default async function CommunityDetailPage(
                             : `No dates listed for ${week.label}`
                         }
                       >
-                        <span className="text-[10px] leading-tight text-center">
+                        <span className="text-[10px] leading-tight text-center text-balance">
                           {week.label.split(" ")[0]}
                           <br />
-                          {week.label.split(" ")[1]?.replace("-", "\u2013") || ""}
+                          {week.label.split(" ").slice(1).join(" ").replace("-", "–")}
                         </span>
                       </div>
                     ))}
@@ -323,53 +325,40 @@ export default async function CommunityDetailPage(
             </section>
           )}
 
-          {/* Non-summer schedules */}
-          {campTypeVal !== "SUMMER_DAY" && camp.schedules.length > 0 && (
-            <section className="glass-panel p-6 animate-fade-up stagger-2">
-              <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-pine-400" />
-                Schedule
+          {camp.schedules.length > 0 && (
+            <section className="glass-panel p-6" aria-labelledby="session-heading">
+              <h2 id="session-heading" className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
+                Session dates
               </h2>
-              <div className="space-y-2">
-                {[...camp.schedules].sort((a, b) => (a.startDate ?? "").localeCompare(b.startDate ?? "")).map((s) => {
-                  const hasDate = s.startDate && s.startDate !== "1970-01-01";
-                  const dateRange = hasDate
-                    ? (() => {
-                        const fmt = (d: string) =>
-                          new Date(d + "T12:00:00").toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          });
-                        return s.endDate && s.endDate !== s.startDate
-                          ? `${fmt(s.startDate)} – ${fmt(s.endDate)}`
-                          : fmt(s.startDate);
-                      })()
-                    : null;
-
+              <ul className="divide-y divide-pine-200/50 dark:divide-pine-700/50">
+                {camp.schedules.map((session) => {
+                  const { startDate, endDate, earlyDropOff, latePickup } = session;
+                  const dates = endDate && endDate !== startDate
+                    ? `${formatCampDate(startDate, { month: "short", day: "numeric", ...(startDate.slice(0, 4) !== endDate.slice(0, 4) && { year: "numeric" }) })} – ${formatCampDate(endDate)}`
+                    : formatCampDate(startDate);
+                  const hours = sessionHours(session);
+                  const label = session.label.trim() || camp.name;
                   return (
-                  <div
-                    key={s.id}
-                    className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-pine-50 dark:bg-pine-900/30 border border-pine-200/40 dark:border-pine-700/30"
-                  >
-                    <div>
-                      <span className="text-sm font-medium text-bark-600 dark:text-cream-300">
-                        {s.label}
-                      </span>
-                      {dateRange ? (
-                        <p className="text-xs text-pine-500 mt-0.5">{dateRange}</p>
-                      ) : (
-                        <p className="text-xs text-bark-300 dark:text-cream-400 mt-0.5 italic">Dates TBD — check camp website</p>
-                      )}
-                    </div>
-                    {s.startTime && (
-                      <span className="text-xs text-bark-400 dark:text-cream-400 shrink-0 mt-0.5">
-                        {s.startTime} – {s.endTime}
-                      </span>
-                    )}
-                  </div>
+                    <li key={session.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0 break-words text-sm">
+                        <p className="font-semibold text-bark-700 dark:text-cream-100">{label}</p>
+                        <p className="text-bark-500 dark:text-cream-300">{dates}{hours && ` · ${hours}`}</p>
+                        {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
+                        {latePickup && <p>Late pickup until {latePickup}</p>}
+                      </div>
+                      <a
+                        href={`${routes.campCalendarApi(camp.slug)}?session=${encodeURIComponent(session.id)}`}
+                        download
+                        aria-label={`Add ${label}, ${dates}${hours && `, ${hours}`} to calendar`}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-pine-600 bg-pine-100 dark:text-pine-200 dark:bg-pine-900"
+                        title="Download this session (.ics)"
+                      >
+                        <CalendarPlus className="h-5 w-5" />
+                      </a>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </section>
           )}
 
@@ -460,11 +449,11 @@ export default async function CommunityDetailPage(
                   value={camp.neighborhood}
                 />
               )}
-              {firstSchedule?.startTime && (
+              {summary.hours && (
                 <DetailRow
                   icon={<Clock className="w-4 h-4 text-pine-400" />}
                   label="Hours"
-                  value={[firstSchedule.startTime, firstSchedule.endTime].filter(Boolean).join(" – ")}
+                  value={summary.hours}
                 />
               )}
               <DetailRow
@@ -472,25 +461,25 @@ export default async function CommunityDetailPage(
                 label="Lunch"
                 value={camp.lunchIncluded ? "Included" : "Not included"}
               />
-              {firstSchedule?.earlyDropOff && (
+              {summary.earlyDropOff && (
                 <DetailRow
                   icon={<Sunrise className="w-4 h-4 text-amber-400" />}
                   label="Early Drop-off"
-                  value={firstSchedule.earlyDropOff}
+                  value={summary.earlyDropOff}
                 />
               )}
-              {firstSchedule?.latePickup && (
+              {summary.latePickup && (
                 <DetailRow
                   icon={<Sunset className="w-4 h-4 text-terracotta-400" />}
                   label="Late Pickup"
-                  value={`Until ${firstSchedule.latePickup}`}
+                  value={`Until ${summary.latePickup}`}
                 />
               )}
               {camp.registrationOpenDate && (
                 <DetailRow
                   icon={<Calendar className="w-4 h-4 text-pine-400" />}
                   label="Registration Opens"
-                  value={formatCampDate(camp.registrationOpenDate, { month: "long", day: "numeric", year: "numeric" })}
+                  value={[formatCampDate(camp.registrationOpenDate, { month: "long", day: "numeric", year: "numeric" }), camp.registrationOpenTime].filter(Boolean).join(" at ")}
                 />
               )}
               <DetailRow
@@ -522,7 +511,7 @@ export default async function CommunityDetailPage(
               className="btn-secondary w-full text-sm py-3 flex items-center justify-center gap-2"
             >
               <CalendarPlus className="w-4 h-4" />
-              Add to Calendar (.ics)
+              {camp.schedules.length > 1 ? "Download all sessions (.ics)" : "Add to Calendar (.ics)"}
             </a>
           )}
 
