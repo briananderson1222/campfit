@@ -728,7 +728,7 @@ export function CampEditor({
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Core Info</h2>
           <div className="flex items-center gap-2">
-            {camp.websiteUrl && !camp.archivedAt && <RecrawlButton campId={camp.id} campName={camp.name} />}
+            {camp.websiteUrl && !camp.archivedAt && !pendingProposals.length && <RecrawlButton campId={camp.id} campName={camp.name} />}
             <MarkVerifiedButton campId={camp.id} status={camp.dataConfidence} />
           </div>
         </div>

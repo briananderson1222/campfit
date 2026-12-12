@@ -695,7 +695,7 @@ test('a moderator can locate an unnamed listing hidden from the directory', asyn
   const main = page.locator('main').last();
   await main.getByRole('link', { name: '1 hidden until named' }).click();
   await expect(main.getByText(/Showing 1 of/)).toBeVisible();
-  await main.getByRole('link', { name: /Untitled item 12/ }).click();
+  await main.getByRole('link', { name: 'Untitled item 12 · Hidden until named', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/camps\/paint$/);
 });
 
@@ -754,4 +754,53 @@ test('repair a broken link, correct a rejected edit and follow the retry without
   await page.route('**/api/admin/camps/print/crawl', route => route.fulfill({ json: { runId: 'retry-print' } }));
   await retry.click();
   await expect(main.getByRole('link', { name: 'Follow retry' })).toHaveAttribute('href', '/admin/crawls?runId=retry-print');
+});
+
+test('find shared pages and missing dates, review pending work and repair a website on mobile', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"registrationStatus") VALUES
+      ('prints','prints','Print Studio','https://arts.example/summer','denver','SUMMER_DAY','ARTS','FULL'),
+      ('water','water','Watercolor Studio','https://arts.example/summer','denver','SUMMER_DAY','ARTS','WAITLIST'),
+      ('other','other','Boulder Studio','https://arts.example/summer','boulder','SUMMER_DAY','ARTS','OPEN'),
+      ('kiln','kiln','Kiln Studio','','denver','SUMMER_DAY','ARTS','OPEN');
+    INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
+      SELECT id,'https://arts.example/summer','{"city":{"old":"","new":"Denver","mode":"update"}}',0.5
+      FROM "Camp" WHERE id IN ('prints','water','kiln');
+    INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate") VALUES
+      ('current','prints','Current',CURRENT_DATE,CURRENT_DATE + 10),
+      ('past','water','Last summer',CURRENT_DATE - 90,CURRENT_DATE - 85);
+  `);
+  await login(page, 'moderator', '/admin/crawls');
+  const main = page.locator('main').last();
+  await main.getByRole('link', { name: 'Check shared program pages' }).click();
+  await main.getByLabel('Search', { exact: true }).fill('arts.example/summer');
+  await expect(main.getByText(/Showing 2 of/)).toBeVisible();
+  await expect(main.getByRole('button', { name: /Recrawl/ })).toHaveCount(0);
+  await expect(main.getByRole('link', { name: 'Review changes for Print Studio' })).toHaveAttribute('href', '/admin/review?campId=prints');
+  await main.getByLabel('Status', { exact: true }).selectOption('FULL');
+  await expect(main.getByRole('link', { name: 'Print Studio', exact: true })).toBeVisible();
+  await main.getByLabel('Status', { exact: true }).selectOption('WAITLIST');
+  await expect(main.getByRole('link', { name: 'Watercolor Studio', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 750 });
+  await expect(main.getByText('2 camps · https://arts.example/summer').filter({ visible: true })).toBeVisible();
+  await main.getByLabel('Status', { exact: true }).selectOption('ALL');
+  await main.getByLabel('Focus').selectOption('DATES');
+  await main.getByLabel('Search', { exact: true }).fill('arts.example/summer');
+  await expect(main.getByText(/Showing 1 of/)).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Watercolor Studio', exact: true })).toBeVisible();
+  await main.getByLabel('Search', { exact: true }).fill('Kiln Studio');
+  await main.getByLabel('Focus').selectOption('WEBSITE');
+  await main.getByRole('button', { name: 'Add URL' }).click();
+  const input = main.getByLabel('Camp website');
+  await input.fill('https://arts.example/one https://arts.example/two');
+  await main.getByRole('button', { name: 'Save website' }).click();
+  await expect(main.getByRole('alert')).toContainText('Enter one full');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await input.fill('https://arts.example/pottery');
+  await main.getByRole('button', { name: 'Save website' }).click();
+  await expect(main.getByText(/Showing 0 of/)).toBeVisible();
+  await main.getByLabel('Focus').selectOption('ALL');
+  await main.getByRole('link', { name: 'Review changes for Kiln Studio' }).click();
+  await expect(page).toHaveURL(/review\?campId=kiln$/);
 });
