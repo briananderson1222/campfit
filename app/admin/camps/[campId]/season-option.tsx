@@ -1,0 +1,154 @@
+'use client';
+import { useState } from 'react';
+import { useAdminSave } from '@/components/admin/use-admin-save';
+
+type Row = {
+  id: string;
+  version?: string;
+  label: string;
+  startDate?: string;
+  endDate?: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  amount?: number;
+  unit?: string;
+};
+
+export function SeasonOption({
+  campId,
+  field,
+  row,
+}: {
+  campId: string;
+  field: 'schedules' | 'pricing';
+  row?: Row;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [version, setVersion] = useState(row?.version);
+  const { saving, error, setError, saveJson } = useAdminSave();
+  const noun = field === 'pricing' ? 'fee' : 'session';
+  const input = 'mt-1 block w-full rounded-lg border border-cream-300 p-2';
+  if (!editing)
+    return (
+      <button
+        type="button"
+        className="text-xs font-semibold underline"
+        aria-label={row ? `Edit ${noun} · ${row.label}` : undefined}
+        onClick={() => {
+          setVersion(row?.version);
+          setEditing(true);
+        }}
+      >
+        {row ? 'Edit ' + noun : 'Add ' + noun}
+      </button>
+    );
+  async function submit(action: string, data?: FormData) {
+    if (
+      await saveJson('/api/admin/camps/' + campId + '/season', {
+        ...Object.fromEntries(data ?? []),
+        field,
+        action,
+        id: row?.id,
+        version,
+      })
+    )
+      setEditing(false);
+  }
+  return (
+    <form
+      className="my-2 grid w-full min-w-0 basis-full grid-cols-1 gap-3 rounded-xl border border-cream-300 p-3 text-sm sm:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit(row ? 'update' : 'add', new FormData(event.currentTarget));
+      }}
+    >
+      <label className="sm:col-span-2">
+        Option name
+        <input className={input} required name="label" defaultValue={row?.label} maxLength={160} />
+      </label>
+      {field === 'schedules' ? (
+        <>
+          <label>
+            First day
+            <input className={input} required type="date" name="startDate" defaultValue={row?.startDate} />
+          </label>
+          <label>
+            Last day
+            <input className={input} required type="date" name="endDate" defaultValue={row?.endDate} />
+          </label>
+          <label>
+            Start time
+            <input
+              className={input}
+              name="startTime"
+              placeholder="9:00 AM"
+              defaultValue={row?.startTime ?? ''}
+            />
+          </label>
+          <label>
+            End time
+            <input className={input} name="endTime" placeholder="3:00 PM" defaultValue={row?.endTime ?? ''} />
+          </label>
+        </>
+      ) : (
+        <>
+          <label>
+            Fee in dollars
+            <input
+              className={input}
+              required
+              type="number"
+              min="0"
+              step="0.01"
+              name="amount"
+              defaultValue={row?.amount}
+            />
+          </label>
+          <label>
+            Unit
+            <select className={input} name="unit" defaultValue={row?.unit ?? 'PER_WEEK'}>
+              {['PER_WEEK', 'PER_DAY', 'PER_SESSION', 'PER_CAMP', 'FLAT'].map((v) => (
+                <option key={v} value={v}>
+                  {v.toLowerCase().replace('_', ' ')}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      {error && (
+        <p className="text-red-700 sm:col-span-2" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <button className="btn-primary" disabled={saving}>
+          Save {noun}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={saving}
+          onClick={() => {
+            setEditing(false);
+            setError('');
+          }}
+        >
+          Cancel
+        </button>
+        {row && (
+          <button
+            type="button"
+            className="text-red-700 underline"
+            disabled={saving}
+            onClick={() => {
+              if (window.confirm('Remove ' + row.label + ' from this camp?')) void submit('remove');
+            }}
+          >
+            Remove {noun}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

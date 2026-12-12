@@ -129,8 +129,8 @@ async function onboard(url: string) {
     const campSlug = toSlug(stub.name) + '-' + Math.random().toString(36).slice(2, 6);
     const fieldSources = buildDiscoveryFieldSources(stub);
     const { rows: [camp] } = await pool.query<{ id: string }>(
-      `INSERT INTO "Camp" (name, slug, "websiteUrl", "communitySlug", "dataConfidence", "campType", category, "campTypes", "categories", "providerId", "fieldSources")
-       VALUES ($1, $2, $3, 'denver', 'PLACEHOLDER', 'SUMMER_DAY', 'OTHER', ARRAY['SUMMER_DAY'], ARRAY['OTHER'], $4, $5::jsonb)
+      `INSERT INTO "Camp" ("directoryStatus", name, slug, "websiteUrl", "communitySlug", "dataConfidence", "campType", category, "campTypes", "categories", "providerId", "fieldSources")
+       VALUES ('DRAFT', $1, $2, $3, 'denver', 'PLACEHOLDER', 'SUMMER_DAY', 'OTHER', ARRAY['SUMMER_DAY'], ARRAY['OTHER'], $4, $5::jsonb)
        ON CONFLICT (slug) DO NOTHING RETURNING id`,
       [stub.name, campSlug, campUrl, providerId, JSON.stringify(fieldSources)]
     );

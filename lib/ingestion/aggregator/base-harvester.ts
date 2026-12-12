@@ -146,11 +146,10 @@ export abstract class BaseHarvester {
 
     const slug = await makeUniqueSlug(pool, listing.name);
     const { rows: [camp] } = await pool.query<{ id: string }>(
-      `INSERT INTO "Camp"
-         (slug, name, description, "websiteUrl", "campType", category, city,
+      `INSERT INTO "Camp" ("directoryStatus", slug, name, description, "websiteUrl", "campType", category, city,
           "communitySlug", "organizationName", "sourceType", "dataConfidence",
           "sourceUrl", "registrationStatus")
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'SCRAPER','PLACEHOLDER',$10,'UNKNOWN')
+       VALUES ('DRAFT', $1,$2,$3,$4,$5,$6,$7,$8,$9,'SCRAPER','PLACEHOLDER',$10,'UNKNOWN')
        RETURNING id`,
       [
         slug, listing.name,

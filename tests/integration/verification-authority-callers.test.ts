@@ -84,6 +84,8 @@ const ALLOWED_CALLER_FILES = new Set([
   'lib/admin/bulk-attestation.ts',
   // Re-derives the cache inside a manual edit's transaction (human-initiated).
   'lib/admin/camp-repository.ts',
+  // A manual session or price edit can invalidate existing evidence. Refresh only.
+  'lib/admin/season-editor.ts',
   // The standalone refresh, which runs the in-transaction writer under its own lock.
   'lib/admin/verification-authority.ts',
   // A steward's entry of a missing value, recorded as their attestation in its transaction.
@@ -165,6 +167,8 @@ describe('recordEvidence/refreshCampVerificationCache caller-set tripwire (R4/AC
 
     const offenders = callSites.filter((site) => !ALLOWED_CALLER_FILES.has(site.file));
     expect(offenders).toEqual([]);
+    expect(callSites.filter(site => site.file === 'lib/admin/season-editor.ts').map(site => site.target))
+      .toEqual(['refreshCampVerificationCacheOnLockedClient(']);
 
     const filesWithCalls = new Set(callSites.map((site) => site.file));
     expect(filesWithCalls).toEqual(ALLOWED_CALLER_FILES);

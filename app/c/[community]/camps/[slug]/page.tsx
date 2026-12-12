@@ -3,7 +3,7 @@ import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { scheduleSummary, sessionHours } from "@/lib/public-availability";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
   MapPin,
@@ -116,6 +116,7 @@ export default async function CommunityDetailPage(
   const camp = await getCampBySlug(params.slug);
 
   if (!camp || camp.communitySlug !== params.community) notFound();
+  if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const trustDisplay = await loadCampTrustDisplays(camp.id);
 
   const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);

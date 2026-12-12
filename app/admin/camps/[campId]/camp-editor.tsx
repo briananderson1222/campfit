@@ -1,5 +1,6 @@
 'use client';
 
+import { SeasonOption } from './season-option';
 import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
@@ -42,7 +43,7 @@ interface Camp {
   socialLinks?: Record<string, string> | null;
   interestingDetails: string | null; city: string | null; neighborhood: string | null;
   address: string | null; lunchIncluded: boolean | null;
-  registrationOpenDate: string | null; registrationCloseDate: string | null; registrationStatus: string | null;
+  registrationOpenDate: string | null; registrationOpenTime: string | null; registrationCloseDate: string | null; registrationStatus: string | null;
   dataConfidence: string | null; lastVerifiedAt: string | null;
   fieldSources: Record<string, FieldSource> | null;
   fieldTimeline?: Record<string, FieldTimeline>;
@@ -768,6 +769,7 @@ export function CampEditor({
           <EditableField campId={camp.id} field="registrationStatus" label="Registration Status" value={camp.registrationStatus} type="select"
             onAttest={attestProp('registrationStatus')} isAttested={isAttested('registrationStatus')} timeline={fieldTimeline.registrationStatus} />
           <EditableField campId={camp.id} field="registrationOpenDate" label="Registration Open Date" value={camp.registrationOpenDate} type="date" timeline={fieldTimeline.registrationOpenDate} />
+          <EditableField campId={camp.id} field="registrationOpenTime" label="Registration opening time (AM or PM)" value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
           <EditableField campId={camp.id} field="registrationCloseDate" label="Registration Close Date" value={camp.registrationCloseDate} type="date" timeline={fieldTimeline.registrationCloseDate} />
           {/* dataConfidence is derived (lib/admin/verification-authority.ts is the sole computer of it) — read-only here; MarkVerifiedButton above is the only UI action that can move it. */}
           <ReadOnlyField label="Data Confidence" value={camp.dataConfidence} field="dataConfidence" timeline={fieldTimeline.dataConfidence} />
@@ -816,7 +818,7 @@ export function CampEditor({
       <AgeGroupsEditor campId={camp.id} initial={camp.ageGroups}
         isAttested={isAttested('ageGroups')} onAttest={attestProp('ageGroups')} />
 
-      {camp.schedules.length > 0 && (
+      {(!camp.archivedAt || camp.schedules.length > 0) && (
         <div className="glass-panel p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">
@@ -825,6 +827,7 @@ export function CampEditor({
             <a href="#verification" className="text-xs underline">Check session requirements</a>
           </div>
           <div className="space-y-1.5">
+            {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules"/>}
             {camp.schedules.map(s => (
               <div key={s.id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{s.label || 'Session'}</span>
@@ -834,24 +837,27 @@ export function CampEditor({
                   {formatCampDate(s.endDate)}
                 </span>
                 {s.startTime && <span className="text-bark-300 text-xs">{s.startTime}–{s.endTime}</span>}
+                {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules" row={s}/>}
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {camp.pricing.length > 0 && (
+      {(!camp.archivedAt || camp.pricing.length > 0) && (
         <div className="glass-panel p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Pricing</h2>
             <AttestInlineButton isAttested={isAttested('pricing')} onAttest={attestProp('pricing')} />
           </div>
           <div className="space-y-1.5">
+            {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing"/>}
             {camp.pricing.map(p => (
-              <div key={p.id} className="flex items-center gap-3 text-sm">
+              <div key={p.id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{p.label || 'Standard'}</span>
                 <span className="text-bark-600 dark:text-cream-200 font-semibold">${p.amount}</span>
                 <span className="text-bark-300 text-xs">{p.unit?.replace('_', ' ').toLowerCase()}</span>
+                {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing" row={p}/>}
               </div>
             ))}
           </div>

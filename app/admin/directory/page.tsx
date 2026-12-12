@@ -1,0 +1,426 @@
+import Link from 'next/link';
+import { requireAdminAccess } from '@/lib/admin/access';
+import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
+import { safeExternalHref } from '@/lib/admin/safe-url';
+import { CAMP_TYPE_LABELS, type CampType, summerYear } from '@/lib/types';
+import { ReviewFlagActions } from '@/components/admin/review-flag-actions';
+import { DecisionForm } from './decision';
+
+export const dynamic = 'force-dynamic';
+
+const tabs = {
+  season: 'Season readiness',
+  drafts: 'Camp drafts',
+  providers: 'Provider leads',
+  flags: 'Maintenance',
+  duplicates: 'Duplicates',
+  history: 'Decision history',
+};
+const filters = {
+  all: 'Public camps',
+  dates: 'Missing dates',
+  prices: 'Missing prices',
+  status: 'Unknown registration',
+  unlinked: 'No provider',
+  openings: 'Opening dates',
+};
+function editor(kind: string, id: string) {
+  return '/admin/' + (kind === 'camp' ? 'camps' : 'providers') + '/' + encodeURIComponent(id);
+}
+function Source({ url }: { url?: string | null }) {
+  const href = safeExternalHref(url);
+  return href ? (
+    <a className="underline text-pine-700" href={href} target="_blank" rel="noopener noreferrer">
+      Check source ↗
+    </a>
+  ) : null;
+}
+function DecisionDetails({ details }: { details: string }) {
+  let values;
+  try {
+    values = JSON.parse(details);
+  } catch {
+    return <p className="whitespace-pre-wrap">{details}</p>;
+  }
+  if (!values || typeof values !== 'object' || !('before' in values && 'after' in values)) {
+    return <p className="whitespace-pre-wrap">{details}</p>;
+  }
+  function readable(value: string | null) {
+    if (value == null) return 'Empty';
+    try {
+      const item = JSON.parse(value);
+      if (typeof item === 'string') return item;
+      if (item?.reason) return [item.action, item.name, item.reason].filter(Boolean).join(' · ');
+      return JSON.stringify(item, null, 2);
+    } catch {
+      return String(value);
+    }
+  }
+  const before = readable(values.before);
+  const after = readable(values.after);
+  const change = (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <strong>Before</strong>
+        <p className="whitespace-pre-wrap">{before}</p>
+      </div>
+      <div>
+        <strong>After</strong>
+        <p className="whitespace-pre-wrap">{after}</p>
+      </div>
+    </div>
+  );
+  return before.length + after.length > 300 ? (
+    <details>
+      <summary className="cursor-pointer underline">Show changed values</summary>
+      {change}
+    </details>
+  ) : (
+    change
+  );
+}
+function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <Link className="text-base font-bold underline" href={editor(row.kind, row.id)}>
+        {row.name || 'Unnamed camp'}
+      </Link>
+      <p>
+        {[row.provider, row.address, row.city || row.community, CAMP_TYPE_LABELS[row.type as CampType]]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <p>
+        {row.kind === 'camp'
+          ? [
+              row.draft ? 'Draft' : row.visible ? '' : 'Hidden',
+              row.upcoming
+                ? row.upcoming + (row.upcoming === 1 ? ' session in ' : ' sessions in ') + year
+                : 'No dates in ' + year,
+              row.prices ? '' : 'No price',
+              row.registration?.toLowerCase().replace('_', ' '),
+              row.opens ? 'Opens ' + row.opens : '',
+              row.count ? row.count + ' saves' : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : row.count + ' related camps'}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Source url={row.url} />
+        {row.reviews > 0 && (
+          <Link
+            className="underline"
+            href={
+              row.kind === 'camp'
+                ? '/admin/review?campId=' + row.id
+                : '/admin/provider-review?providerId=' + row.id
+            }
+          >
+            Review changes ({row.reviews})
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+type Params = { tab?: string; q?: string; filter?: string; page?: string; year?: string; entity?: string };
+export default async function DirectoryPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const auth = await requireAdminAccess({ allowModerator: true });
+  if ('error' in auth) return null;
+  const scope = auth.access.isAdmin ? undefined : auth.access.communities;
+  const params = await searchParams;
+  const tab = params.tab && Object.hasOwn(tabs, params.tab) ? (params.tab as keyof typeof tabs) : 'season';
+  const year = /^20\d\d$/.test(params.year ?? '') ? Number(params.year) : summerYear(new Date());
+  const page = Math.min(100000, Math.max(1, parseInt(params.page || '1') || 1));
+  const q = String(params.q ?? '')
+    .trim()
+    .slice(0, 160);
+  const entity = tab === 'history' ? String(params.entity ?? '') : '';
+  const filter =
+    tab === 'season' && params.filter && Object.hasOwn(filters, params.filter)
+      ? (params.filter as keyof typeof filters)
+      : 'all';
+  function href(next: string, changes: Record<string, string> = {}) {
+    return '/admin/directory?' + new URLSearchParams({ tab: next, year: String(year), ...changes });
+  }
+  const { records, flags, candidates } =
+    tab === 'history' ? { records: [], flags: [], candidates: [] } : await getDirectory(scope, year);
+  const history = tab === 'history' ? await getDirectoryHistory(scope, q, entity, page) : [];
+  const matches = (...parts: (string | null)[]) => parts.join(' ').toLowerCase().includes(q.toLowerCase());
+  const byId = new Map(records.map((row) => [row.kind + row.id, row]));
+  const live = records.filter((r) => r.visible);
+  const groups = {
+    all: live,
+    dates: live.filter((r) => !r.upcoming),
+    prices: live.filter((r) => !r.prices),
+    status: live.filter((r) => r.registration === 'UNKNOWN'),
+    unlinked: live.filter((r) => !r.provider),
+    openings: live
+      .filter((r) => r.opens?.startsWith(String(year)) || r.opens?.startsWith(String(year - 1) + '-12'))
+      .sort((a, b) => a.opens!.localeCompare(b.opens!)),
+  };
+  const drafts = records.filter((r) => r.draft);
+  const pairs = records.flatMap((r) =>
+    r.matches.filter((id) => id > r.id).map((id) => [r, byId.get(r.kind + id)!]),
+  );
+  const counts: Record<string, number> = {
+    drafts: drafts.length,
+    providers: candidates.length,
+    flags: flags.length,
+    duplicates: pairs.length,
+  };
+  const start = (page - 1) * 30;
+  const items =
+    tab === 'history'
+      ? history.map((h) => (
+          <article key={h.kind + h.id} className="space-y-2">
+            <p className="text-xs">
+              {h.happened
+                ? new Date(h.happened).toLocaleString('en-US', { timeZone: 'America/Denver' }) + ' MT'
+                : 'Date unavailable'}{' '}
+              · {h.actor || 'System'}
+            </p>
+            <p className="font-semibold">
+              {h.entity ? (
+                <Link className="underline" href={editor(h.kind, h.entity)}>
+                  {h.name}
+                </Link>
+              ) : (
+                h.name
+              )}{' '}
+              · {h.action}
+            </p>
+            {h.details && <DecisionDetails details={h.details} />}
+            <div className="flex flex-wrap gap-3">
+              {h.proposal && (
+                <Link
+                  className="underline"
+                  href={'/admin/' + (h.kind === 'camp' ? 'review' : 'provider-review') + '/' + h.proposal}
+                >
+                  View decision
+                </Link>
+              )}
+              <Source url={h.source} />
+            </div>
+          </article>
+        ))
+      : tab === 'flags'
+        ? flags
+            .filter((f) => matches(f.name, f.comment, f.community))
+            .map((f) => (
+              <article key={f.id} className="space-y-2">
+                <Link href={editor(f.entityType.toLowerCase(), f.entityId)} className="font-bold underline">
+                  {f.name}
+                </Link>
+                <p>{f.comment}</p>
+                <Source url={f.url} />
+                <ReviewFlagActions flagId={f.id} status={f.status} />
+              </article>
+            ))
+        : tab === 'providers'
+          ? candidates
+              .filter((c) => matches(c.name, c.city, c.websiteUrl, c.sourceLabel))
+              .map((c) => (
+                <article key={c.id} className="space-y-2">
+                  <p className="font-bold">
+                    {c.name} · {c.city || c.communitySlug}
+                  </p>
+                  <p>
+                    {c.sourceLabel} · <Source url={c.websiteUrl} />
+                  </p>
+                  {c.provenanceExcerpt && <p>{c.provenanceExcerpt}</p>}
+                  {c.possibleDuplicateOfName && (
+                    <p className="text-amber-800">Possible duplicate of {c.possibleDuplicateOfName}</p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {c.aggregatorSourceId ? (
+                      <Link href={'/admin/aggregators/' + c.aggregatorSourceId} className="btn-secondary">
+                        Review source
+                      </Link>
+                    ) : c.sourceKey.startsWith('aggregator:') ? (
+                      <Link href="/admin/aggregators" className="btn-secondary">Check discovery source</Link>
+                    ) : c.websiteUrl && safeExternalHref(c.websiteUrl) ? (
+                      <DecisionForm id={c.id} action="onboard" kind="candidate" />
+                    ) : (
+                      <p>Website missing. Check the source before adding this provider.</p>
+                    )}
+                    <DecisionForm id={c.id} action="reject" kind="candidate" />
+                  </div>
+                </article>
+              ))
+          : tab === 'duplicates'
+            ? pairs
+                .filter((pair) => pair.some((r) => matches(r.name, r.url, r.city, r.provider)))
+                .map((pair) => (
+                  <article key={pair.map((r) => r.id).join('/')} className="grid gap-4 md:grid-cols-2">
+                    {pair.map((r, i) => {
+                      const other = pair[1 - i];
+                      return (
+                        <div key={r.id} className="space-y-3">
+                          <Listing row={r} year={year} />
+                          {other.visible || r.kind === 'provider' ? (
+                            <DecisionForm
+                              kind={r.kind}
+                              id={r.id}
+                              version={r.version}
+                              target={other.id}
+                              targetVersion={other.version}
+                              action="merge"
+                              effect={`Keep ${other.name}. Move ${r.count} ${r.kind === 'camp' ? 'saves' : 'camps'} from ${r.name}.`}
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </article>
+                ))
+            : (tab === 'drafts' ? drafts : groups[filter])
+                .filter((r) => matches(r.name, r.provider, r.city, r.url, r.address))
+                .map((r) => (
+                  <article key={r.id} className="flex flex-wrap items-center justify-between gap-3">
+                    <Listing row={r} year={year} />
+                    {!r.draft && <DecisionForm id={r.id} kind="camp" version={r.version} action="hold" />}
+                    <Link className="btn-secondary text-xs" href={editor('camp', r.id)}>
+                      {r.draft ? 'Review draft' : 'Edit camp'}
+                    </Link>
+                  </article>
+                ));
+  const total = tab === 'history' ? history[0]?.total || 0 : items.length;
+  const pages = Math.ceil(total / 30);
+  const listed = tab === 'history' ? items : items.slice(start, start + 30);
+  const context = { q, entity, filter };
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-extrabold">Directory review</h1>
+        <div className="flex flex-wrap gap-3 text-sm font-semibold">
+          <Link className="underline" href="/admin/camps/new">
+            Add camp
+          </Link>
+          <Link className="underline" href="/admin/providers/new">
+            Add provider
+          </Link>
+          <Link className="underline" href="/admin/review?tab=reports">
+            Parent reports
+          </Link>
+        </div>
+      </header>
+      <nav aria-label="Directory sections" className="flex flex-wrap gap-2">
+        {Object.entries(tabs).map(([key, label]) => (
+          <Link
+            key={key}
+            prefetch={false}
+            href={href(key)}
+            aria-current={tab === key ? 'page' : undefined}
+            className={tab === key ? 'btn-primary text-sm' : 'btn-secondary text-sm'}
+          >
+            {label}
+            {counts[key] ? ' (' + counts[key] + ')' : ''}
+          </Link>
+        ))}
+      </nav>
+      {tab === 'season' && (
+        <section className="space-y-3">
+          <h2 className="font-display text-xl font-bold">
+            {live.length - groups.dates.length} of {live.length} public camps have {year} dates
+          </h2>
+          <p className="text-sm">
+            Dates count sessions overlapping the calendar year. Prices and registration reflect the current
+            listing and may need a season check.
+          </p>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+            {Object.entries(filters).map(([key, label]) => (
+              <Link
+                key={key}
+                prefetch={false}
+                href={href(tab, { filter: key, q })}
+                aria-current={filter === key ? 'true' : undefined}
+                className={'glass-panel p-3 text-sm ' + (filter === key ? 'ring-2 ring-pine-600' : '')}
+              >
+                <span className="block text-xl font-bold">{groups[key as keyof typeof filters].length}</span>
+                {label}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      {tab === 'drafts' && (
+        <p>
+          Drafts are hidden from families. Open a camp to check the provider, location, type and dates before
+          publishing.
+        </p>
+      )}
+      {tab === 'duplicates' && (
+        <p>
+          Compare programs and locations before merging. The record you merge is archived. The other record
+          keeps its details.
+        </p>
+      )}
+      {tab === 'providers' && (
+        <Link className="inline-block underline" href="/admin/aggregators">
+          Manage discovery sources
+        </Link>
+      )}
+      <form className="flex flex-wrap items-end gap-2" action="/admin/directory">
+        <input type="hidden" name="tab" value={tab} />
+        <input type="hidden" name="filter" value={filter} />
+        {entity && <input type="hidden" name="entity" value={entity} />}
+        <label className="min-w-0 flex-1 text-sm font-semibold">
+          {tab === 'history'
+            ? 'Search names, decisions, reviewers or notes'
+            : 'Search ' + tabs[tab].toLowerCase()}
+          <input
+            className="mt-1 block w-full rounded-xl border border-cream-300 p-2"
+            name="q"
+            defaultValue={q}
+            maxLength={160}
+            type="search"
+          />
+        </label>
+        {tab !== 'season' && <input type="hidden" name="year" value={year} />}
+        {tab === 'season' && (
+          <label className="text-sm font-semibold">
+            Year
+            <input
+              type="number"
+              min="2000"
+              max="2099"
+              name="year"
+              defaultValue={year}
+              className="mt-1 block w-24 rounded-xl border border-cream-300 p-2"
+            />
+          </label>
+        )}
+        <button className="btn-secondary">Search</button>
+        {(q || entity) && (
+          <Link className="btn-secondary" href={href(tab)}>
+            Clear
+          </Link>
+        )}
+      </form>
+      <p role="status" className="text-sm">
+        {total} results{pages > 1 && ' · Page ' + page + ' of ' + pages}
+      </p>
+      <div className="glass-panel divide-y divide-cream-300 text-sm [overflow-wrap:anywhere] [&>article]:p-5">
+        {listed.length ? (
+          listed
+        ) : (
+          <p className="p-6">{q || page > 1 ? 'No matches on this page.' : 'Nothing to review here.'}</p>
+        )}
+      </div>
+      <nav aria-label="Results pages" className="flex flex-wrap gap-3">
+        {page > 1 && (
+          <Link className="btn-secondary" href={href(tab, { ...context, page: String(page - 1) })}>
+            Previous
+          </Link>
+        )}
+        {page < pages && (
+          <Link className="btn-secondary" href={href(tab, { ...context, page: String(page + 1) })}>
+            Next
+          </Link>
+        )}
+      </nav>
+    </div>
+  );
+}

@@ -77,7 +77,7 @@ export async function countSavedCamps(userId: string): Promise<string> {
 export async function saveCamp(userId: string, campId: string): Promise<boolean> {
   const result = await getPool().query(
     `INSERT INTO "SavedCamp" (id, "userId", "campId")
-     SELECT gen_random_uuid()::text, $1, c.id FROM "Camp" c WHERE c.id = $2 AND ${PUBLIC_CAMP_SQL}
+     SELECT gen_random_uuid()::text, $1, c.id FROM "Camp" c WHERE c.id = $2 AND ${PUBLIC_CAMP_SQL} FOR SHARE OF c
      ON CONFLICT ("userId", "campId") DO UPDATE SET "campId" = EXCLUDED."campId"`,
     [userId, campId]
   );

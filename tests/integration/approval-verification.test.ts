@@ -15,7 +15,7 @@ vi.mock('@/lib/ingestion/traverse-snapshot-store', async (importOriginal) => ({
 }));
 
 import { getPool as getProductionPool } from '@/lib/db';
-import { applyProposalReview } from '@/lib/admin/review-apply';
+import { applyProposalReview, ReviewApplyConflictError } from '@/lib/admin/review-apply';
 import { getProposal } from '@/lib/admin/review-repository';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
 import { acquireSubjectAdvisoryLock, appendEvent, appendEvidence, claimStoreTestHooks, persistClaim } from '@/lib/admin/claim-store';
@@ -705,15 +705,20 @@ describe('approving a crawl proposal re-derives the camp from reviewed claims', 
       }
     });
 
-    it('a review apply racing an edit ends either applied-and-reviewed or edited-and-unverified, and nothing deadlocks', async () => {
+    it('an edit racing a review wins even when the review takes the lock last', async () => {
       for (let round = 0; round < 6; round++) {
         const campId = await seedCamp();
         const proposal = await seedProposal(campId, { city: diff('', 'Golden', 'Located in Golden, Colorado.') }, { snapshot: true });
         const outcomes = await Promise.allSettled([review(proposal.id, 'all'), updateAdminCampFields(campId, [['city', 'Boulder']], REVIEWER)]);
-        expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
-        const latest = (await latestCity(campId))!;
-        if (latest.city === 'Golden') expect(latest.status).toBe('verified');
-        else expect([latest.city, latest.status]).toEqual(['Boulder', 'proposed']);
+        expect(outcomes[1].status).toBe('fulfilled');
+        if (outcomes[0].status === 'rejected') {
+          expect(outcomes[0].reason).toBeInstanceOf(ReviewApplyConflictError);
+          expect(outcomes[0].reason.message).toContain('Newer edits exist for city');
+        }
+        const latest = await latestCity(campId);
+        // When the edit wins the lock, no review claim may have been created.
+        expect((await getTestPool().query('SELECT city FROM "Camp" WHERE id=$1', [campId])).rows[0].city).toBe('Boulder');
+        if (outcomes[0].status === 'fulfilled' || latest) expect(latest?.status).toBe('proposed');
       }
     });
 

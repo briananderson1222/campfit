@@ -73,7 +73,10 @@ export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
 export async function getCampBySlug(slug: string): Promise<Camp | null> {
   const pool = getPool();
   const result = await pool.query<Camp>(
-    `${CAMPS_WITH_RELATIONS_SQL} AND c."slug" = $1 GROUP BY c."id"`,
+    `${CAMPS_WITH_RELATIONS_SQL} AND (c."slug" = $1 OR c.id = (
+      SELECT old."mergedIntoId" FROM "Camp" old WHERE old.slug = $1
+        AND old."communitySlug" = c."communitySlug" AND old."archivedAt" IS NOT NULL
+        AND old."directoryStatus" = 'PUBLISHED')) GROUP BY c."id"`,
     [slug]
   );
   return result.rows[0] ? publicAvailability(result.rows[0]) : null;

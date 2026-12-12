@@ -156,7 +156,7 @@ export function CampsTable({
                   href={`/admin/camps/${camp.id}`}
                   className="break-words text-sm font-medium leading-snug text-bark-700 transition-colors hover:text-pine-600"
                 >
-                  {camp.name.trim() || camp.slug}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
+                  {camp.name.trim() || camp.slug}{camp.directoryStatus === 'DRAFT' && <span className="text-amber-800"> · Draft</span>}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
                 </Link>
                 <p className="mt-0.5 text-xs text-bark-400">{camp.communitySlug}</p>
                 {qualityFilter === 'SHARED' && <p className="break-all text-xs text-bark-500">
@@ -238,7 +238,7 @@ export function CampsTable({
                 >
                   <td className="px-4 py-3">
                     <Link href={`/admin/camps/${camp.id}`} className="font-medium text-bark-700 transition-colors hover:text-pine-600">
-                      {camp.name.trim() || camp.slug}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
+                      {camp.name.trim() || camp.slug}{camp.directoryStatus === 'DRAFT' && <span className="text-amber-800"> · Draft</span>}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
                     </Link>
                     <p className="mt-0.5 text-xs text-bark-400">{camp.communitySlug}</p>
                     {qualityFilter === 'SHARED' && <p className="break-all text-xs text-bark-500">

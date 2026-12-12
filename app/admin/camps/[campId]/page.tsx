@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { getDraftStatus } from '@/lib/admin/directory-repository';
+import { DecisionForm } from '../../directory/decision';
 import { notFound } from 'next/navigation';
 import { ExternalLink, ArrowLeft } from 'lucide-react';
 import { CampEditor } from './camp-editor';
@@ -28,7 +30,8 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
   if (!camp) notFound();
 
   const domain = domainOf(camp.websiteUrl);
-  const [pendingProposals, siteHints, coverage] = await Promise.all([
+  const [draft, pendingProposals, siteHints, coverage] = await Promise.all([
+    getDraftStatus(camp.id),
     getAdminCampPendingProposals(params.campId),
     auth.access.isAdmin ? getAdminCampSiteHints(domain) : undefined,
     deriveCampVerification(params.campId)
@@ -66,7 +69,7 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
             )}
           </div>
         </div>
-        {!camp.archivedAt && <Link
+        {!camp.archivedAt && !draft && <Link
           href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
           target="_blank"
           className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-cream-300 text-bark-400 hover:text-pine-600 hover:border-pine-300 transition-colors shrink-0"
@@ -74,6 +77,20 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
           <ExternalLink className="w-3.5 h-3.5" /> Public page
         </Link>}
       </div>
+
+      <section className="mb-5 flex flex-wrap items-center gap-3 text-sm">
+        <Link href="/admin/directory?tab=drafts" className="underline">Camp drafts</Link>
+        <Link href={`/admin/directory?tab=history&entity=${camp.id}`} className="underline">Decision history</Link>
+        <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(camp.name)}`} className="underline">Check duplicates</Link>
+        {camp.mergedIntoId && <Link href={`/admin/camps/${camp.mergedIntoId}`} className="underline">Open primary camp</Link>}
+        {draft && !camp.archivedAt && <div className="glass-panel flex w-full flex-wrap gap-3 p-4" key={draft.version}>
+          <p className="w-full font-bold">Draft · Hidden from families</p>
+          <p className="w-full">Check the source, city, program type and session dates below. Review any matches before publishing.</p>
+          {draft.ready ? <DecisionForm id={camp.id} kind="camp" version={draft.version} action="publish"/> :
+            <p>Check the name, city, website and provider status before publishing.</p>}
+          <DecisionForm id={camp.id} kind="camp" version={draft.version} action="decline"/>
+        </div>}
+      </section>
 
       <div id="verification" className="mb-5 scroll-mt-20">
         <MissingRequirementsPanel guidance={missingRequirements} />

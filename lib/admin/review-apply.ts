@@ -428,6 +428,7 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
     appliedFields = decision.approvedFields.filter((field) => !alreadyAppliedFields.has(field));
 
     assertApplicableValues(decision.effectiveChanges, appliedFields);
+    await assertNoNewerEdits(client, proposalId, appliedFields);
     const proposalSnapshot = proposal.snapshotRef && approvedFieldsRequireSnapshot(decision.effectiveChanges, appliedFields)
       ? await exactProposalSnapshot(proposal)
       : undefined;
@@ -789,6 +790,7 @@ async function applyBatchAcceptedFieldsForProposal(
     if (newlyAppliedFields.length > 0) {
       narrowedChanges = pickFields(proposal.proposedChanges, newlyAppliedFields);
       assertApplicableValues(narrowedChanges, newlyAppliedFields);
+      await assertNoNewerEdits(client, proposal.id, newlyAppliedFields);
       const proposalSnapshot = proposal.snapshotRef && approvedFieldsRequireSnapshot(narrowedChanges, newlyAppliedFields)
         ? await exactProposalSnapshot(proposal)
         : undefined;
@@ -1313,6 +1315,33 @@ async function lockAndCheckProposal(client: PoolClient, proposalId: string): Pro
     throw new ReviewApplyConflictError();
   }
   return new Set(statusCheck.rows[0]?.appliedFields ?? []);
+}
+
+// The review snapshot can outlive a staff edit. Check only fields about to
+// be written, under the same camp lock as the editor. Keeping the current
+// value or finishing a partial review of other fields must still work.
+async function assertNoNewerEdits(client: PoolClient, proposalId: string, fields: string[]) {
+  if (!fields.length) return;
+  const relevant = new Set(fields);
+  for (const [list, { column }] of Object.entries(ENUM_ARRAY_TWIN)) {
+    if (relevant.has(list) || relevant.has(column)) {
+      relevant.add(list);
+      relevant.add(column);
+    }
+  }
+  const { rows } = await client.query<{ fieldName: string }>(
+    `SELECT DISTINCT edit."fieldName"
+       FROM "CampChangeProposal" p JOIN "CampChangeLog" edit ON edit."campId" = p."campId"
+      WHERE p.id = $1 AND edit."proposalId" IS DISTINCT FROM p.id
+        AND edit."changedAt" > p."createdAt" AND edit."fieldName" = ANY($2::text[])
+      ORDER BY edit."fieldName"`,
+    [proposalId, [...relevant]],
+  );
+  if (rows.length) {
+    throw new ReviewApplyConflictError(
+      `Newer edits exist for ${rows.map(row => row.fieldName).join(', ')}. Keep the current values for those fields and review the remaining changes. Nothing was applied.`,
+    );
+  }
 }
 
 /**

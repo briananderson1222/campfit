@@ -1,3 +1,5 @@
+import { writeChangeLogs } from './changelog-repository';
+import { changeArchive } from './directory-actions';
 import { clearApprovedPageFingerprints } from './camp-repository';
 import { lockCampForClaimWrites, nextClaimEventTime, withdrawEditedFields } from './unreviewed-change';
 import { getPool } from '@/lib/db';
@@ -41,7 +43,15 @@ async function updateAssistantEntityFields(
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
-    if (table === 'Camp') await lockCampForClaimWrites(client, id);
+    if (table === 'Camp') {
+      await lockCampForClaimWrites(client, id);
+      const { rows: [before] } = await client.query('SELECT * FROM "Camp" WHERE id=$1 FOR UPDATE', [id]);
+      if (!before) throw new Error('Camp not found');
+      await writeChangeLogs(entries.map(([fieldName, newValue]) => ({
+        campId: id, proposalId: null, fieldName, newValue, oldValue: before[fieldName],
+        changedBy: 'admin-assistant', changeType: before[fieldName] == null ? 'FIELD_POPULATED' : 'UPDATE',
+      })), client);
+    }
     await client.query(
       `UPDATE "${table}" SET ${setClauses}, "updatedAt" = now() WHERE id = $1`,
       [id, ...entries.map(([, value]) => value ?? null)],
@@ -81,11 +91,12 @@ export async function prepareAssistantCampCrawl(campId: string): Promise<void> {
   if (rows.length === 0) throw new Error('Camp not found');
   if (!rows[0].websiteUrl) throw new Error('Camp has no websiteUrl to crawl');
 
-  await pool.query(
-    `UPDATE "CampChangeProposal" SET status = 'SKIPPED'
-     WHERE "campId" = $1 AND status = 'PENDING'`,
-    [campId],
+  // Let the crawl pipeline preserve existing work under the camp lock.
+  // Starting a crawl must never discard a pending review on a failed fetch.
+  const pending = await pool.query(
+    `SELECT 1 FROM "CampChangeProposal" WHERE "campId"=$1 AND status='PENDING'`, [campId],
   );
+  if (pending.rowCount) throw new Error('Review the pending changes before starting another crawl.');
 }
 
 export async function deletePersonRole(roleType: 'camp' | 'provider', roleId: string): Promise<number | null> {
@@ -223,19 +234,8 @@ export async function setEntityArchiveState(opts: {
   actor: string;
   reason?: string;
 }) {
-  const pool = getPool();
-  const table = opts.entityType === 'CAMP' ? 'Camp' : opts.entityType === 'PROVIDER' ? 'Provider' : null;
-  if (!table) throw new Error(`Archiving not supported for ${opts.entityType}`);
-
-  await pool.query(
-    `UPDATE "${table}"
-     SET "archivedAt" = ${opts.archive ? 'now()' : 'NULL'},
-         "archivedBy" = $2,
-         "archiveReason" = $3,
-         "updatedAt" = now()
-     WHERE id = $1`,
-    [opts.entityId, opts.actor, opts.archive ? opts.reason ?? null : null],
-  );
+  if (opts.entityType === 'PERSON') throw new Error('People cannot be archived.');
+  return changeArchive(opts.entityType === 'CAMP' ? 'camp' : 'provider', opts.entityId, opts.actor, opts.archive, opts.reason ?? undefined);
 }
 
 export async function createReviewFlag(opts: {
