@@ -51,6 +51,8 @@
 
 import type { ExtractionProposal } from "@kontourai/traverse";
 import type { PricingUnit } from "@/lib/types";
+import { validAgeBounds } from "@/lib/age-bounds";
+import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
 import { sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
 import {
@@ -877,12 +879,22 @@ export function assembleItems(
     const collapsedPrograms = programNames.length > 1;
     const withheldProgramFields: string[] = [];
 
+    // Individual bookings can open on different dates or send families to a
+    // separate host. A window for one option cannot set camp-wide alerts.
+    const scopedRegistration = byItem.size === 1 && /^Registration for this schedule starts on /im.test(options.preparedText ?? "");
+    const registrationFields = ["registrationOpenDate", "registrationCloseDate", "registrationStatus"];
     for (const scalarPath of SCALAR_SCHEMA_PATHS) {
       const matches = entries.filter((e) => e.relPath === scalarPath).map((e) => toFieldProposal(e.proposal, e.relPath));
       if (matches.length === 0) continue;
       refuse(scalarPath, matches.filter((fp) => fp.refused));
       const valid = matches.filter((fp) => !fp.refused);
       if (valid.length === 0) continue;
+      if (scopedRegistration && registrationFields.includes(scalarPath)) {
+        refuse(scalarPath, valid.map(fp => ({
+          ...fp, refused: "registration is listed by booking option. Check the host before changing camp-wide registration",
+        })));
+        continue;
+      }
       // Several programs collapsed into this item: a value is the item's only
       // when every program states the same one. The name never is.
       if (collapsedPrograms && (scalarPath === "name" || distinctValues(valid.map((fp) => fp.candidateValue)).length > 1)) {
@@ -926,7 +938,13 @@ export function assembleItems(
         .filter((row) => row.minAge !== null || row.maxAge !== null),
       (row) => JSON.stringify([row.minAge, row.maxAge]),
     );
-    const ageGroups = ageGroupRows.rows;
+    // Approval replaces the whole list. Never drop just the unsupported
+    // bound or round a minimum stated in months to the nearest birthday.
+    const invalidAges = ageGroupRows.rows.some(row => !validAgeBounds(row)) || refusedIn(ageGroupResult.rows).length > 0;
+    if (invalidAges) {
+      operatorWarnings.push("Age group change withheld. Check the age ranges and keep any month cutoff in the label.");
+    }
+    const ageGroups = invalidAges ? [] : ageGroupRows.rows;
 
     // A session is its dates. One with no usable start date, or an unusable
     // end date, is dropped, and then the whole change is withheld: approving a
@@ -992,11 +1010,6 @@ export function assembleItems(
       datedRows.push({ row, dateParts, startDate, endDate, label, ...(yearCitation ? { yearCitation } : {}) });
     }
     const timed = assignSessionTimes(datedRows, undatedTimes, options.preparedText);
-    if (timed.notes.length > 0) {
-      operatorWarnings.push(
-        `${timed.notes.length} session time${timed.notes.length === 1 ? "" : "s"} not proposed (e.g. ${timed.notes.slice(0, 3).join("; ")}) — a time the page does not state for that session is left out, and the session is proposed without it`
-      );
-    }
     const completeSchedules: AssembledItem["schedules"] = datedRows.map((dated, index) => {
       const time = timed.times[index];
       return {
@@ -1012,7 +1025,18 @@ export function assembleItems(
         ...withConfidence(rowConfidence(dated.row)),
       };
     });
-    const scheduleRows = mergeSessionCopies(completeSchedules);
+    const grid = options.preparedText && byItem.size === 1 && !collapsedPrograms && !droppedScheduleLabels.length
+      ? bookingWeek(options.preparedText, completeSchedules) : undefined;
+    if (grid !== undefined) {
+      operatorWarnings.push(grid.length
+        ? "Check the three booking options against their weekday hours before applying."
+        : "Schedule change withheld. Check the dates and daily hours for every booking option.");
+    } else if (timed.notes.length > 0) {
+      operatorWarnings.push(
+        `${timed.notes.length} session time${timed.notes.length === 1 ? "" : "s"} not proposed (e.g. ${timed.notes.slice(0, 3).join("; ")}) — a time the page does not state for that session is left out, and the session is proposed without it`
+      );
+    }
+    const scheduleRows = mergeSessionCopies(grid ?? completeSchedules);
     const droppedSchedules = droppedScheduleLabels.length;
     if (droppedSchedules > 0) {
       // One note for the family, not one per row: a listing page can carry dozens.

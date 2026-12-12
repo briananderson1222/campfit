@@ -50,6 +50,7 @@ import { parseSnapshotSourceRef } from '@kontourai/traverse/fetch';
 import { getPool } from '@/lib/db';
 import { getProposal, updateProposalStatus, partialApprove } from './review-repository';
 import { CAMP_ENUM_ARRAY_FIELDS, CAMP_SCALAR_FIELDS, CAMP_RELATION_TABLES } from './proposal-fields';
+import { validAgeBounds } from '@/lib/age-bounds';
 import { invalidEnumMembers } from './review-format-validation';
 import { resolveCitationText, storedPreparedArtifact } from './citation-text';
 import { resolveReviewExcerpt } from './review-excerpt-resolution';
@@ -143,7 +144,10 @@ function assertApplicableValues(changes: ProposedChanges, fields: readonly strin
       ? (diff.new as { label?: unknown; startDate?: unknown; endDate?: unknown }[]).filter((row) =>
         typeof row?.startDate === 'string' && typeof row?.endDate === 'string' && row.endDate !== '' && row.endDate.slice(0, 10) < row.startDate.slice(0, 10))
       : [];
-    if (reversed.length > 0) {
+    if (field === 'ageGroups' && Array.isArray(diff.new) && !diff.new.every(validAgeBounds)) {
+      failing.push(field);
+      problems.push('check the age and grade ranges. Use whole years and put any month cutoff in the label');
+    } else if (reversed.length > 0) {
       failing.push(field);
       problems.push(`"${field}" has a session that ends before it starts (${reversed.map((row) => `${String(row.startDate)} – ${String(row.endDate)}`).join(', ')})`);
     } else if (invalid.length > 0) {
