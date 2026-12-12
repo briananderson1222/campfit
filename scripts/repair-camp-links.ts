@@ -5,7 +5,27 @@ import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 
-const repairs = [
+const repairs: { slug: string; old?: string; oldHash?: string; url: string }[] = [
+  {
+    "slug": "odassy-7-9",
+    "oldHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "url": "https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps"
+  },
+  {
+    "slug": "paddington-station-preschool",
+    "oldHash": "32abbb66f3a3c9e83ccd9aebb3524602d919cbf1b1a2e1f0af1f8a06eb901613",
+    "url": "https://www.paddingtonstation.org/summer-camp.html"
+  },
+  {
+    "slug": "spot-gym",
+    "oldHash": "68914ec7ed2e5ff184c9bb51f77fbb3ae4749f0abf102c6212623a5d5adb6857",
+    "url": "https://www.thespotgym.com/programs/youth/camps/"
+  },
+  {
+    "slug": "bluff-lake-camp",
+    "oldHash": "1c50f7dd1647343ff19907d78f98ecee8192b0e56f859ac517a0596225c799dd",
+    "url": "https://www.blufflake.org/camp-1"
+  },
   {
     "slug": "dardanos",
     "old": "https://www.dardanosgym.com/camp/",
@@ -67,16 +87,17 @@ async function repair() {
   const dry = process.env.DRY_RUN !== 'false';
   let matched = 0;
   let changed = 0;
-  for (const { slug, old, url } of repairs) {
-    const { rows } = await getPool().query<{id: string}>(`
-      SELECT c.id FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}
+  for (const { slug, old, oldHash, url } of repairs) {
+    const { rows } = await getPool().query<{id: string; websiteUrl: string | null}>(`
+      SELECT c.id, c."websiteUrl" FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}
         AND c."communitySlug" = 'denver' AND c.slug = $1
-        AND COALESCE(c."websiteUrl", '') = $2 AND NOT ${PENDING_SQL}`, [slug, old]);
+        AND (COALESCE(c."websiteUrl", '') = $2 OR encode(sha256(convert_to(COALESCE(c."websiteUrl", ''), 'UTF8')), 'hex') = $3)
+        AND NOT ${PENDING_SQL}`, [slug, old ?? null, oldHash ?? null]);
     if (rows.length !== 1) continue;
     matched++;
     if (dry) continue;
     const update = await updateAdminCampFields(rows[0].id, [['websiteUrl', url]], 'directory-link-repair',
-      { expectedWebsite: old });
+      { expectedWebsite: rows[0].websiteUrl ?? '' });
     if (update) changed++;
   }
   console.log('Link repairs', JSON.stringify({ dry, candidates: repairs.length, matched, changed }));

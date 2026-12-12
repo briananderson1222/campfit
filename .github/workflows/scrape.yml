@@ -116,7 +116,8 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCE: ${{ inputs.source }}
-          TRAVERSE_CHUNK_SIZE: ${{ inputs.source == 'idtech' && '3500' || '' }}
+          TRAVERSE_MODEL: ${{ inputs.source == 'idtech' && inputs.dry_run && 'glm-4.6' || '' }}
+          TRAVERSE_MAX_TOKENS: ${{ inputs.source == 'idtech' && inputs.dry_run && '8192' || '' }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ !inputs.dry_run && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ !inputs.dry_run && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}
