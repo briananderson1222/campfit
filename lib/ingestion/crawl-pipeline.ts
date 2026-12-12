@@ -32,7 +32,7 @@
  *    selection layered on top of `campIds`/`providerIds`/`limit`, or with a
  *    curated `sources` batch; #92 does not need a new seam, just this one.
  */
-import { CRAWLABLE_SQL, DUE_SQL, STALE_REVIEW_SQL } from '@/lib/admin/crawl-queue';
+import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, STALE_REVIEW_SQL } from '@/lib/admin/crawl-queue';
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
@@ -361,6 +361,7 @@ export interface CrawlOptions {
   campIds?: string[];
   dueOnly?: boolean;
   staleReviewsOnly?: boolean;
+  retryExtraction?: boolean;
   pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
@@ -509,6 +510,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
          WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}
+           ${options.retryExtraction ? ` AND NOT ${PENDING_SQL} AND c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity')` : ''}
            ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
@@ -781,6 +783,7 @@ async function runKnownCampStrategy(
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
                 sharedPage: camp.sharedPage,
+                catalog: options.retryExtraction,
                 pageCache,
                 current: camp as unknown as Camp,
                 fieldSources,
@@ -864,7 +867,7 @@ async function runKnownCampStrategy(
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,
-                refreshGuard: options.staleReviewsOnly ? 'stale' : options.dueOnly ? 'empty' : 'manual',
+                refreshGuard: options.staleReviewsOnly ? 'stale' : (options.dueOnly || options.retryExtraction) ? 'empty' : 'manual',
                 sourceUrl: camp.websiteUrl,
                 rawExtraction: result.rawExtraction,
                 proposedChanges,

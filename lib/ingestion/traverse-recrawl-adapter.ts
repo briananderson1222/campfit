@@ -74,6 +74,7 @@ export interface TraverseRecrawlOptions {
   campName: string;
   /** A provider page already linked to several listings needs a positive name match. */
   sharedPage?: boolean;
+  catalog?: boolean;
   /** Only within one refresh, never between jobs. */
   pageCache?: Map<string, TraverseCampFetchResult>;
   /** the known camp's full current row — `computeDiff`'s `current` (old-value diffing / populate-vs-update). */
@@ -377,13 +378,14 @@ export async function runTraverseRecrawlForCamp(
     name: opts.campName,
     url: opts.websiteUrl,
     render: opts.requiresRender,
+    catalog: opts.catalog,
   };
 
   const extraFieldHints = buildExtraFieldHints(opts);
   // The orchestrator serializes work on the same domain. Capture once for
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
-  const key = JSON.stringify([src.url, src.render, opts.provider.name, extraFieldHints]);
+  const key = JSON.stringify([src.url, src.render, src.catalog, opts.provider.name, extraFieldHints]);
   const cached = cache?.get(key);
   const fetchResult = cached ?? await runTraverseFetchAndAssemble(src, {
     provider: opts.provider,

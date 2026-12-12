@@ -1,3 +1,4 @@
+import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { getCrawlRun } from '@/lib/admin/crawl-repository';
@@ -12,10 +13,16 @@ async function refresh() {
   if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
   const dry = process.env.DRY_RUN !== 'false';
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
-  const scope = { staleReviewsOnly, dueOnly: !staleReviewsOnly };
-  const targets = await resolveCrawlCandidates({ priority: 'stale', ...scope, limit });
+  const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
+  const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retryExtraction };
+  const targets = retryExtraction
+    ? (await getUncrawlableCamps({ limit: 1000 }))
+        .filter(row => !row.pendingReview && row.hasWebsite && row.websiteUrl === row.latestUrl &&
+          classifyError(row.latestError) === 'EXTRACTION_FAILED')
+        .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
+    : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit });
   const pageCache = new Map();
-  log('Refresh selection', JSON.stringify({ dry, selected: targets.length, limit, staleReviewsOnly }));
+  log('Refresh selection', JSON.stringify({ dry, selected: targets.length, limit, staleReviewsOnly, retryExtraction }));
   if (dry || !targets.length) return;
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     log('Refresh requires durable snapshot storage');

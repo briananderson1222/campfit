@@ -9,6 +9,7 @@ type Row = {
   campId: string;
   campName: string;
   campSlug: string;
+  pendingReview?: boolean;
   communitySlug: string;
   websiteUrl: string | null;
   latestError: string;
@@ -165,8 +166,9 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                 <div className="flex flex-wrap gap-2">
                   <Link href={`/admin/camps/${row.campId}`} className="btn-secondary text-xs">Open camp</Link>
                   <Link href={`/admin/crawls?runId=${row.latestRunId}`} className="btn-secondary text-xs">View crawl log</Link>
+                  {row.pendingReview && <Link className="btn-secondary text-xs" href={`/admin/review?campId=${row.campId}`}>Review pending changes</Link>}
                   {retryRuns[row.campId] && <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-secondary text-xs">Follow retry</Link>}
-                  <button disabled={!!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
+                  <button disabled={!!row.pendingReview || !!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
                     onClick={async () => {
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -200,6 +202,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               </div>
 
               <p className="text-sm text-bark-500">{recommendation(kind)}</p>
+              {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
 
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
