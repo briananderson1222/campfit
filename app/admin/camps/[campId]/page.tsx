@@ -24,13 +24,13 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
   const communitySlug = await getCampCommunitySlug(params.campId);
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) notFound();
-  const camp = await getAdminCampDetail(params.campId).catch(() => null);
+  const camp = await getAdminCampDetail(params.campId);
   if (!camp) notFound();
 
   const domain = domainOf(camp.websiteUrl);
   const [pendingProposals, siteHints, coverage] = await Promise.all([
-    getAdminCampPendingProposals(params.campId).catch(err => { console.error('[admin/camps] getPendingProposals failed:', err); return []; }),
-    getAdminCampSiteHints(domain).catch(err => { console.error('[admin/camps] getSiteHints failed:', err); return []; }),
+    getAdminCampPendingProposals(params.campId),
+    auth.access.isAdmin ? getAdminCampSiteHints(domain) : undefined,
     deriveCampVerification(params.campId)
       .then(rollup => coverageFromRollup(rollup, camp))
       .catch(err => { console.error('[admin/camps] deriveCampVerification failed:', err); return null; }),
@@ -83,6 +83,7 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
         camp={{ ...camp, fieldTimeline }}
         pendingProposals={pendingProposals}
         siteHints={siteHints}
+        provider={camp.provider}
         domain={domain}
         coverage={coverage}
       />

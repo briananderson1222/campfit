@@ -11,8 +11,18 @@ export async function PUT(req: Request, props: { params: Promise<{ campId: strin
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { ageGroups } = await req.json() as { ageGroups: AgeGroupInput[] };
+  const { ageGroups } = (await req.json().catch(() => null) ?? {}) as { ageGroups: AgeGroupInput[] };
   if (!Array.isArray(ageGroups)) return NextResponse.json({ error: 'ageGroups array required' }, { status: 400 });
+
+  if (ageGroups.some(row => typeof row?.label !== 'string' || !row.label.trim())) {
+    return NextResponse.json({ error: 'Give every age group a label or remove the unused row.' }, { status: 400 });
+  }
+  if (ageGroups.some(row =>
+    [row.minAge, row.maxAge, row.minGrade, row.maxGrade].some(n => n != null && !Number.isInteger(n)) ||
+    (row.minAge != null && row.minAge < 0) || (row.maxAge != null && row.maxAge < 0) ||
+    (row.minAge != null && row.maxAge != null && row.minAge > row.maxAge) ||
+    (row.minGrade != null && row.maxGrade != null && row.minGrade > row.maxGrade)
+  )) return NextResponse.json({ error: 'Check the minimum and maximum age and grade for each group.' }, { status: 400 });
 
   try {
     const rows = await replaceAdminCampAgeGroups(params.campId, ageGroups, auth.access.email);

@@ -118,6 +118,26 @@ async function faultAndBoundaryChecks() {
   const url = "https://example.test/listings/faults";
   const store = createInMemorySnapshotStore();
   const live = await discoverCampsFromUrl(url, { provider: createStubProvider(specs(row)), store, fetchOptions: fixtureFetchOptions(body, true) });
+  const unindexed = await discoverCampsFromUrl(url, {
+    provider: createStubProvider(specs(row).map(spec => ({ ...spec, fieldPath: spec.fieldPath.replace(/\[\d+\]/, "[]") }))),
+    store: createInMemorySnapshotStore(),
+    fetchOptions: fixtureFetchOptions(body),
+  });
+  assert.deepEqual(unindexed.stubs.map(s => s.name), row.expectedNames);
+  assert.ok(unindexed.stubs.every(s => !s.detailUrl && !s.snippet), "never guess which generic link belongs to which program");
+  const namedLinks = await discoverCampsFromUrl(url, {
+    provider: createStubProvider([
+      { fieldPath: "items[].name", candidateValue: "River Makers", needle: "River Makers" },
+      { fieldPath: "items[].name", candidateValue: "Sky Studio", needle: "Sky Studio" },
+      { fieldPath: "items[].detailUrl", candidateValue: "/sky", needle: "[Sky Studio details](/sky)" },
+      { fieldPath: "items[].detailUrl", candidateValue: "/river", needle: "[River Makers details](/river)" },
+    ]),
+    store: createInMemorySnapshotStore(),
+    fetchOptions: fixtureFetchOptions('<main><a href="/river">River Makers details</a><a href="/sky">Sky Studio details</a></main>'),
+  });
+  assert.deepEqual(namedLinks.stubs.map(s => [s.name, s.detailUrl]), [
+    ["River Makers", "https://example.test/river"], ["Sky Studio", "https://example.test/sky"],
+  ]);
   assert.equal(live.stubs[0].detailUrl, "https://example.test/programs/river-makers");
   assert.equal(live.stubs[1].detailUrl, "https://example.test/programs/sky-studio");
 

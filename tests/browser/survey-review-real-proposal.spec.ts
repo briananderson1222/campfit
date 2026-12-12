@@ -23,8 +23,8 @@ test('renders Survey workbench on a real pending proposal detail page', async ({
 
   const surveyPanel = page.getByTestId('real-proposal-survey-workbench');
   await expect(surveyPanel).toBeVisible();
-  await expect(surveyPanel).toContainText('Apply source');
-  await expect(surveyPanel).toContainText('Apply actions below replay saved Survey decisions on the server');
+  await expect(surveyPanel).toContainText('decisions saved');
+  await expect(surveyPanel).toContainText('Decisions save automatically');
   await expect(surveyPanel.getByTestId('survey-review-trail')).toBeVisible();
   await expect(surveyPanel.getByTestId('survey-review-trail')).toContainText('Saved Survey decisions');
   await expect(surveyPanel.getByTestId('survey-review-trail')).toContainText('Replay checked');

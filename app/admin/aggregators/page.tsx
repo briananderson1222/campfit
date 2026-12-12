@@ -39,10 +39,10 @@ export default async function AdminAggregatorsPage() {
 
   const defaultCommunitySlug = auth.access.isAdmin ? 'denver' : (auth.access.communities[0] ?? 'denver');
   const aggregators = auth.access.isAdmin
-    ? await listAggregatorSources(undefined).catch(() => [])
+    ? await listAggregatorSources(undefined)
     : (
         await Promise.all(
-          auth.access.communities.map((slug) => listAggregatorSources(slug).catch(() => [])),
+          auth.access.communities.map((slug) => listAggregatorSources(slug)),
         )
       ).flat();
 
@@ -57,7 +57,7 @@ export default async function AdminAggregatorsPage() {
             candidate discovery
           </p>
         </div>
-        <RegisterAggregatorForm defaultCommunitySlug={defaultCommunitySlug} />
+        <RegisterAggregatorForm communities={auth.access.isAdmin ? undefined : auth.access.communities} defaultCommunitySlug={defaultCommunitySlug} />
       </div>
 
       {aggregators.length === 0 ? (

@@ -1,18 +1,3 @@
-/**
- * app/admin/aggregators/aggregators-view.ts — pure, framework-free
- * formatting/copy helpers for `page.tsx`/`register-form.tsx` (campfit#93
- * Wave 3, Task 3.2).
- *
- * Split out from both the Server Component (`page.tsx`) and the `'use
- * client'` form specifically so this logic has a real unit-test surface —
- * this repo has no jsdom/testing-library harness for rendering `'use
- * client'` components with hooks (verified: zero `.test.tsx` files, no
- * `testing-library` dependency; see campfit#96, the standing accepted gap
- * `app/admin/crawls/schedule-panel-view.ts` already documents for the exact
- * same reason). Every export here is a plain function over plain data — no
- * React import, no hooks — so it is exercised directly by
- * `tests/integration/aggregators-view.test.ts` without that harness.
- */
 import type { AggregatorSourceRow } from '@/lib/ingestion/aggregator/types';
 
 /** Visual tone + label for an `AggregatorSource.status` value. Mirrors the

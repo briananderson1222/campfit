@@ -103,25 +103,21 @@ export default async function ProviderDetailPage(
   const archived = searchParams.archived === '1' ? 'archived' : 'active';
 
   const [provider, camps, proposals] = await Promise.all([
-    getProvider(providerId).catch(() => null),
-    getProviderCamps(providerId, archived).catch(() => [] as any[]),
-    getProviderPendingProposals(providerId).catch(() => [] as any[]),
+    getProvider(providerId),
+    getProviderCamps(providerId, archived),
+    getProviderPendingProposals(providerId),
   ]);
 
   if (!provider) notFound();
 
-  // Guided first-crawl offer (campfit#90 R4/AC4) — shown right after create
-  // (?created=1, Wave 2 Task A's redirect) and stays discoverable afterward
-  // for any zero-camp provider, so navigating away before crawling doesn't
-  // permanently lose the offer. Requires a crawlable URL (crawlRootUrl or
-  // websiteUrl) — matches the backend crawl route's own discover-mode guard.
-  const crawlUrl = provider.crawlRootUrl || provider.websiteUrl;
-  const shouldOfferFirstCrawl = ((provider.campCount ?? 0) === 0 || searchParams.created === '1') && !!crawlUrl;
+  const canCrawl = !provider.archivedAt && !provider.requiresRender;
+  const hasListing = !!(provider.crawlRootUrl || provider.websiteUrl);
+  const shouldOfferFirstCrawl = canCrawl && hasListing && provider.crawlableCampCount === 0;
 
   // Fetch crawl site hints + provider proposals
   const [siteHints, providerChangeProposals] = await Promise.all([
-    getProviderEditorSiteHints(provider.domain).catch(() => [] as any[]),
-    getPendingProviderChangeProposals(providerId).catch(() => [] as any[]),
+    auth.access.isAdmin ? getProviderEditorSiteHints(provider.domain) : undefined,
+    getPendingProviderChangeProposals(providerId),
   ]);
   const fieldTimeline = await getProviderFieldTimeline(providerId).catch(() => ({}));
 
@@ -181,7 +177,6 @@ export default async function ProviderDetailPage(
         </div>
       </div>
 
-      {/* ── Guided first-crawl offer (campfit#90 R4/AC4) ── */}
       {shouldOfferFirstCrawl && <FirstCrawlOffer providerId={provider.id} />}
 
       {/* ── Rollup stats ── */}
@@ -243,7 +238,7 @@ export default async function ProviderDetailPage(
       )}
 
       {/* ── Provider info + crawl hints (inline editable) ── */}
-      <ProviderEditor provider={{ ...provider, fieldTimeline }} siteHints={siteHints} campCount={provider.campCount ?? 0} />
+      <ProviderEditor provider={{ ...provider, fieldTimeline }} siteHints={siteHints} campCount={canCrawl ? provider.crawlableCampCount : 0} />
 
       <EntityOpsPanel entityType="PROVIDER" entityId={provider.id} />
 

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -26,7 +26,6 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   // proposal supersedes it (createProposal), and if the crawl writes nothing
   // (no changes, an error) it must survive.
 
-  // Fire-and-forget — same pattern as /api/admin/crawl/start
   let resolveRunId!: (id: string) => void;
   let rejectRunId!: (err: Error) => void;
   const runIdPromise = new Promise<string>((resolve, reject) => {
@@ -39,7 +38,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
   // recrawled from here fails closed with traverse's typed `invalid-config`
   // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
-  runCrawlPipeline({
+  const completion = runCrawlPipeline({
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
     campIds: [params.campId],
@@ -52,6 +51,8 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     rejectRunId(err instanceof Error ? err : new Error(String(err)));
     console.error('[camps/crawl] pipeline error:', err);
   });
+  // Keep the request alive on Vercel while the client follows the run by ID.
+  after(completion);
 
   try {
     const runId = await Promise.race([

@@ -90,12 +90,21 @@ The extraction definition is independent of where it runs:
 # Use the locally authenticated Codex harness.
 TRAVERSE_RUNTIME_PROFILES=codex:gpt-5 npm run scrape:dry
 
-# Ordered fallback; OpenCode prompted JSON requires explicit consent.
+# OpenCode 2.5.1 with a locally authenticated GLM plan
+TRAVERSE_RUNTIME_PROFILES=opencode:zai-coding-plan/glm-5.4 \
+TRAVERSE_ALLOW_PROMPTED_STRUCTURED_OUTPUT=true npm run scrape:dry
+
+# Ordered fallback with explicit consent for prompted JSON
 TRAVERSE_RUNTIME_PROFILES=claude-code:sonnet,opencode:zai/glm-5 \
 TRAVERSE_ALLOW_PROMPTED_STRUCTURED_OUTPUT=true \
 TRAVERSE_DISPATCH_RECEIPT_PATH=.kontourai/campfit/dispatch-receipts.ndjson \
 npm run scrape:dry
 ```
+
+OpenCode runs from a temporary directory with tool permissions denied. The
+default standalone mode uses a private server and archives sessions. OpenCode
+may retain session data. For an older CLI that supports `--pure`, set
+`TRAVERSE_OPENCODE_CLI_MODE=pure`. The default hosted provider is unchanged.
 
 The receipt file contains routing outcomes and opaque runtime identifiers, not
 source content, prompts, endpoints, or credentials. Without multiple candidates,

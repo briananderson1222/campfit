@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Shield, ShieldOff, Crown, User as UserIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect } from "react";
+import { Button, Checkbox, Dialog } from "@kontourai/ui/react";
 
 interface UserRow {
   id: string;
@@ -13,6 +13,7 @@ interface UserRow {
   lastSignInAt: string | null;
   tier: "FREE" | "PREMIUM" | null;
   isAdmin: boolean | null;
+  configuredAdmin?: boolean;
   assignments: Array<{ communitySlug: string; role: "ADMIN" | "MODERATOR" }>;
   savedCount: number;
 }
@@ -23,7 +24,7 @@ interface ConfirmModal {
   action: "make_admin" | "remove_admin" | "upgrade" | "downgrade" | "save_moderators";
 }
 
-export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
+export function UsersTable({ initialUsers, communities }: { initialUsers: UserRow[]; communities: string[] }) {
   const [users, setUsers] = useState(initialUsers);
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<"ALL" | "FREE" | "PREMIUM">("ALL");
@@ -32,49 +33,43 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
   const [loading, setLoading] = useState<string | null>(null);
 
   const ACTION_CONFIG: Record<ConfirmModal["action"], {
-    label: string; description: string; color: string;
+    label: string; description: string;
   }> = {
     make_admin: {
       label: "Grant Admin Access",
       description: "This user will be able to access the admin portal and manage camps.",
-      color: "text-amber-600",
     },
     remove_admin: {
       label: "Revoke Admin Access",
-      description: "This user will no longer be able to access the admin portal.",
-      color: "text-red-600",
+      description: "Community moderator assignments will stay in place.",
     },
     upgrade: {
       label: "Upgrade to Premium",
       description: "This user will get Premium features without a Stripe subscription.",
-      color: "text-pine-600",
     },
     downgrade: {
       label: "Downgrade to Free",
       description: "This user will lose Premium features.",
-      color: "text-bark-500",
     },
     save_moderators: {
       label: "Save Moderator Communities",
-      description: "This user will have moderator access only for the communities listed.",
-      color: "text-sky-600",
+      description: "Select the communities this user can moderate. Clear all to remove moderator access. Global admin access is separate.",
     },
   };
-  const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, string>>(
-    Object.fromEntries(initialUsers.map(user => [user.id, user.assignments.map(a => a.communitySlug).join(", ")]))
-  );
-  const [communities, setCommunities] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  useEffect(() => {
-    fetch('/api/admin/communities')
-      .then(r => r.json())
-      .then(data => setCommunities(Array.isArray(data?.communities) ? data.communities.map((row: { communitySlug: string }) => row.communitySlug) : []))
-      .catch(() => {});
-  }, []);
+  function openAction(user: UserRow, action: ConfirmModal["action"]) {
+    setError('');
+    setNotice('');
+    setSelected(user.assignments.filter(a => a.role === 'MODERATOR').map(a => a.communitySlug));
+    setConfirm({ userId: user.id, email: user.email, action });
+  }
 
   async function applyAction(modal: ConfirmModal) {
     setLoading(modal.userId);
-    setConfirm(null);
+    setError("");
 
     const patch: Record<string, unknown> = {};
     if (modal.action === "make_admin") patch.isAdmin = true;
@@ -82,11 +77,7 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
     if (modal.action === "upgrade") patch.tier = "PREMIUM";
     if (modal.action === "downgrade") patch.tier = "FREE";
     if (modal.action === "save_moderators") {
-      patch.assignments = assignmentDrafts[modal.userId]
-        .split(",")
-        .map(v => v.trim())
-        .filter(Boolean)
-        .map(communitySlug => ({ communitySlug, role: "MODERATOR" }));
+      patch.assignments = selected.map(communitySlug => ({ communitySlug, role: "MODERATOR" }));
     }
 
     try {
@@ -95,19 +86,22 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...patch, email: modal.email }),
       });
-      if (!res.ok) throw new Error(await res.text());
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.ok) throw new Error(result?.error ?? "Could not save changes. Please try again.");
+      setConfirm(null);
+      setNotice(`Saved changes for ${modal.email}.`);
 
       setUsers(prev => prev.map(u =>
         u.id === modal.userId ? {
           ...u,
           ...patch,
           ...(modal.action === "save_moderators"
-            ? { assignments: patch.assignments as UserRow["assignments"] }
+            ? { assignments: [...u.assignments.filter(a => a.role !== "MODERATOR"), ...patch.assignments as UserRow["assignments"]] }
             : null),
         } : u
       ));
     } catch (err) {
-      alert(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      setError(err instanceof Error ? err.message : "Could not save changes.");
     } finally {
       setLoading(null);
     }
@@ -126,7 +120,7 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
 
     const matchesTier = tierFilter === "ALL" || (user.tier ?? "FREE") === tierFilter;
 
-    const hasModeratorAssignments = user.assignments.length > 0;
+    const hasModeratorAssignments = user.assignments.some(a => a.role === "MODERATOR");
     const matchesAccess = accessFilter === "ALL"
       || (accessFilter === "ADMIN" && !!user.isAdmin)
       || (accessFilter === "MODERATOR" && hasModeratorAssignments)
@@ -145,12 +139,12 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Email, name, or community"
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+              aria-label="Search accounts" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
             />
           </div>
           <div className="w-full md:w-44">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Tier</label>
-            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value as typeof tierFilter)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+            <select aria-label="Tier" value={tierFilter} onChange={(e) => setTierFilter(e.target.value as typeof tierFilter)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               <option value="ALL">All tiers</option>
               <option value="FREE">Free</option>
               <option value="PREMIUM">Premium</option>
@@ -158,7 +152,7 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
           </div>
           <div className="w-full md:w-48">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Access</label>
-            <select value={accessFilter} onChange={(e) => setAccessFilter(e.target.value as typeof accessFilter)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
+            <select aria-label="Access" value={accessFilter} onChange={(e) => setAccessFilter(e.target.value as typeof accessFilter)} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               <option value="ALL">All access</option>
               <option value="ADMIN">Admins</option>
               <option value="MODERATOR">Moderators</option>
@@ -171,6 +165,7 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
         </p>
       </div>
 
+      {notice && <p role="status" className="text-sm text-pine-600">{notice}</p>}
       <div className="overflow-x-auto rounded-xl border border-cream-300">
         <table className="w-full text-sm">
           <thead>
@@ -214,18 +209,11 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <div className="space-y-2">
-                    <datalist id={`communities-${u.id}`}>
-                      {communities.map(community => <option key={community} value={community} />)}
-                    </datalist>
-                    <input
-                      list={`communities-${u.id}`}
-                      value={assignmentDrafts[u.id] ?? ""}
-                      onChange={(e) => setAssignmentDrafts(prev => ({ ...prev, [u.id]: e.target.value }))}
-                      placeholder="denver, boulder"
-                      className="w-44 rounded-lg border border-cream-300 px-2.5 py-1.5 text-xs"
-                    />
+                    <button className="text-xs font-semibold text-pine-600 hover:underline" onClick={() => openAction(u, "save_moderators")}>
+                      Edit communities
+                    </button>
                     <div className="flex flex-wrap gap-1">
-                      {u.assignments.map(assignment => (
+                      {u.assignments.filter(a => a.role === "MODERATOR").map(assignment => (
                         <span key={`${u.id}-${assignment.communitySlug}`} className="inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 border border-sky-200">
                           {assignment.communitySlug}
                         </span>
@@ -237,39 +225,35 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
                   <div className="flex items-center gap-2 justify-end">
                     {u.tier === "PREMIUM" ? (
                       <button
-                        onClick={() => setConfirm({ userId: u.id, email: u.email, action: "downgrade" })}
+                        onClick={() => openAction(u, "downgrade")}
                         className="text-xs text-bark-400 hover:text-red-500 transition-colors"
                       >
                         Downgrade
                       </button>
                     ) : (
                       <button
-                        onClick={() => setConfirm({ userId: u.id, email: u.email, action: "upgrade" })}
+                        onClick={() => openAction(u, "upgrade")}
                         className="text-xs text-pine-500 hover:text-pine-700 font-medium transition-colors"
                       >
                         Upgrade
                       </button>
                     )}
-                    <button
-                      onClick={() => setConfirm({ userId: u.id, email: u.email, action: "save_moderators" })}
-                      className="text-xs text-sky-600 hover:text-sky-800 transition-colors"
-                    >
-                      Save Mods
-                    </button>
-                    {u.isAdmin ? (
+                    {u.configuredAdmin ? (
+                      <span className="text-xs text-bark-500">Admin via ADMIN_EMAILS</span>
+                    ) : u.isAdmin ? (
                       <button
-                        onClick={() => setConfirm({ userId: u.id, email: u.email, action: "remove_admin" })}
+                        onClick={() => openAction(u, "remove_admin")}
                         className="text-xs text-bark-400 hover:text-red-500 transition-colors"
                       >
-                        <ShieldOff className="w-3.5 h-3.5" />
+                        <ShieldOff className="inline w-3.5 h-3.5" /> Revoke admin
                       </button>
                     ) : (
                       <button
-                        onClick={() => setConfirm({ userId: u.id, email: u.email, action: "make_admin" })}
+                        onClick={() => openAction(u, "make_admin")}
                         className="text-xs text-bark-400 hover:text-amber-500 transition-colors"
                         title="Grant admin"
                       >
-                        <UserIcon className="w-3.5 h-3.5" />
+                        <UserIcon className="inline w-3.5 h-3.5" /> Grant admin
                       </button>
                     )}
                   </div>
@@ -279,35 +263,36 @@ export function UsersTable({ initialUsers }: { initialUsers: UserRow[] }) {
           </tbody>
         </table>
         {filteredUsers.length === 0 && (
-          <div className="text-center py-12 text-bark-300">No users yet.</div>
+          <div className="text-center py-12 text-bark-300">No accounts match these filters.</div>
         )}
       </div>
 
-      {/* Confirmation modal */}
       {confirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
-            <h3 className={cn("font-display font-bold text-lg mb-1", ACTION_CONFIG[confirm.action].color)}>
-              {ACTION_CONFIG[confirm.action].label}
-            </h3>
-            <p className="text-sm text-bark-500 mb-1">{confirm.email}</p>
-            <p className="text-sm text-bark-400 mb-6">{ACTION_CONFIG[confirm.action].description}</p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setConfirm(null)}
-                className="flex-1 px-4 py-2 rounded-lg border border-cream-300 text-sm text-bark-500 hover:bg-cream-100 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => applyAction(confirm)}
-                className="flex-1 px-4 py-2 rounded-lg bg-bark-700 text-white text-sm font-medium hover:bg-bark-800 transition-colors"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
+        <Dialog open dismissible={!loading} onClose={() => setConfirm(null)}
+          title={ACTION_CONFIG[confirm.action].label}
+          actions={<>
+            <Button disabled={!!loading} onClick={() => setConfirm(null)}>Cancel</Button>
+            <Button variant="primary" disabled={!!loading} onClick={() => applyAction(confirm)}>
+              {loading ? 'Saving…' : confirm.action === 'save_moderators' ? 'Save communities' : 'Confirm'}
+            </Button>
+          </>}>
+          <p className="font-semibold break-words">{confirm.email}</p>
+          <p className="mt-1 text-sm">{ACTION_CONFIG[confirm.action].description}</p>
+          {confirm.action === 'save_moderators' && (
+            <fieldset disabled={!!loading} className="mt-4 grid gap-2">
+              <legend className="sr-only">Moderator communities</legend>
+              {communities.filter(slug => !users.find(u => u.id === confirm.userId)?.assignments.some(
+                a => a.role !== 'MODERATOR' && a.communitySlug === slug
+              )).map(slug => (
+                <Checkbox key={slug} label={slug} checked={selected.includes(slug)}
+                  onChange={() => setSelected(prev => prev.includes(slug) ? prev.filter(s => s !== slug) : [...prev, slug])} />
+              ))}
+              {!communities.length && <p>No communities available yet.</p>}
+              <p className="text-sm font-medium">{selected.length ? `Selected communities · ${selected.join(', ')}` : 'No moderator access'}</p>
+            </fieldset>
+          )}
+          {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+        </Dialog>
       )}
     </>
   );

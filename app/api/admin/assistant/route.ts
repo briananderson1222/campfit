@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import {
   addCampAccreditation,
   addFieldAttestation,
@@ -10,7 +10,6 @@ import {
   getEntityContext,
   getEntityRelatedCamps,
   getEntitySnapshot,
-  getAssistantProviderCrawlability,
   linkPersonToEntity,
   logAiAction,
   setEntityArchiveState,
@@ -21,6 +20,7 @@ import {
   ASSISTANT_PROVIDER_UPDATE_FIELDS,
   type AdminEntityType,
 } from '@/lib/admin/entity-admin-repository';
+import { getProviderCrawlContext } from '@/lib/admin/provider-repository';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -579,15 +579,13 @@ async function startCampCrawl(campId: string, actor: string) {
 }
 
 async function startProviderCrawl(providerId: string, actor: string) {
-  const { provider, campIds } = await getAssistantProviderCrawlability(providerId);
-  if (campIds.length === 0 && !provider?.crawlRootUrl && !provider?.websiteUrl) {
-    throw new Error('No crawlable camps or provider root URL');
-  }
-
-  return startPipeline({ triggeredBy: actor, providerIds: [providerId] });
+  const { provider, campIds } = await getProviderCrawlContext(providerId);
+  if (!provider) throw new Error('Provider unavailable.');
+  if (!campIds.length) throw new Error('Use Discover programs on the provider page to add camps first.');
+  return startPipeline({ triggeredBy: actor, campIds });
 }
 
-async function startPipeline(opts: { triggeredBy: string; campIds?: string[]; providerIds?: string[] }) {
+async function startPipeline(opts: { triggeredBy: string; campIds: string[] }) {
   let resolveRunId!: (id: string) => void;
   let rejectRunId!: (err: Error) => void;
   const runIdPromise = new Promise<string>((resolve, reject) => {
@@ -600,17 +598,18 @@ async function startPipeline(opts: { triggeredBy: string; campIds?: string[]; pr
   // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
   // recrawled from here fails closed with traverse's typed `invalid-config`
   // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
-  runCrawlPipeline({
+  const completion = runCrawlPipeline({
     triggeredBy: opts.triggeredBy,
     trigger: 'MANUAL',
     campIds: opts.campIds,
-    providerIds: opts.providerIds,
     onProgress: (event) => {
       if (event.type === 'started') resolveRunId(event.runId);
     },
   }).catch((err) => {
     rejectRunId(err instanceof Error ? err : new Error(String(err)));
   });
+  // Keep the request alive on Vercel while the client follows the run by ID.
+  after(completion);
 
   const runId = await Promise.race([
     runIdPromise,

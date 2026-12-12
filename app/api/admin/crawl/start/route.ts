@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -7,16 +7,22 @@ import { getCampIdsCommunitySlugs } from '@/lib/admin/community-access';
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({}));
-  const campIds: string[] | undefined = body.campIds;
+  const body = await request.json().catch(() => null);
+  if (!Array.isArray(body?.campIds) || !body.campIds.length ||
+      body.campIds.some((id: unknown) => typeof id !== 'string' || !id.trim())) {
+    return NextResponse.json({ error: 'Select at least one camp.' }, { status: 400 });
+  }
+  const campIds = [...new Set<string>(body.campIds)];
   const model: string | undefined = typeof body.model === 'string' ? body.model : undefined;
   const discover: boolean = body.discover === true;
-  const communities = await getCampIdsCommunitySlugs(campIds ?? []);
-  const communitySlug = communities.length === 1 ? communities[0] : null;
-  const auth = await requireAdminAccess({ communitySlug, allowModerator: (campIds?.length ?? 0) > 0 && communities.length <= 1 });
+  const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  if (auth.access.isModerator && communities.length > 1) {
-    return NextResponse.json({ error: 'Moderators can only start crawls within a single assigned community' }, { status: 403 });
+  const communities = await getCampIdsCommunitySlugs(campIds);
+  if (!auth.access.isAdmin && (!communities.length || !communities.every(slug => auth.access.communities.includes(slug)))) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  if (!communities.length) {
+    return NextResponse.json({ error: 'A selected camp is no longer available. Refresh the preview.' }, { status: 409 });
   }
 
   let resolveRunId!: (id: string) => void;
@@ -32,7 +38,7 @@ export async function POST(request: Request) {
   // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
   // recrawled from here fails closed with traverse's typed `invalid-config`
   // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
-  runCrawlPipeline({
+  const completion = runCrawlPipeline({
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
     campIds,
@@ -45,6 +51,8 @@ export async function POST(request: Request) {
     rejectRunId(err instanceof Error ? err : new Error(String(err)));
     console.error('[crawl/start] pipeline error:', err);
   });
+  // Keep the request alive on Vercel while the client follows the run by ID.
+  after(completion);
 
   // Wait for the run to be created (happens at pipeline start before any camp processing)
   try {

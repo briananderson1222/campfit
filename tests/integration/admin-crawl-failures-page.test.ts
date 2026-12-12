@@ -94,7 +94,7 @@ describe('CrawlFailuresPage — unassigned source failures section (campfit#85 r
     expect(html).toContain('Unassigned Source Failures');
   });
 
-  it('falls back to an empty array (never throws) if getUnassignedSourceFailures rejects', async () => {
+  it('reports unassigned failures as unavailable if their query fails', async () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
     getUncrawlableCamps.mockResolvedValue([]);
     getUnassignedSourceFailures.mockRejectedValue(new Error('db blip'));
@@ -102,7 +102,15 @@ describe('CrawlFailuresPage — unassigned source failures section (campfit#85 r
     const page = await CrawlFailuresPage();
     const root = page as ReactElement;
     const unassignedTable = findChildOfType(root, UnassignedSourceFailuresTable);
-    expect((unassignedTable!.props as { rows: unknown[] }).rows).toEqual([]);
+    expect(unassignedTable).toBeUndefined();
+    expect(renderToStaticMarkup(root)).toContain('Unassigned source failures are unavailable');
+  });
+
+  it('only queries scoped failures for moderators', async () => {
+    requireAdminAccess.mockResolvedValue({ access: { isAdmin: false, communities: ['boulder'] } });
+    getUncrawlableCamps.mockResolvedValue([]);
+    await CrawlFailuresPage();
+    expect(getUnassignedSourceFailures).not.toHaveBeenCalled();
   });
 });
 

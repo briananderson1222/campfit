@@ -3,7 +3,6 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { resolveCrawlCandidates, type CrawlCandidatePriority } from '@/lib/admin/crawl-priority';
 import {
   countCrawlableCampsForCommunities,
-  countCrawlableCampsForCommunity,
   getCrawlPreviewCampById,
   getCrawlPreviewCampsByIds,
   searchCrawlPreviewCamps,
@@ -17,13 +16,16 @@ export type CrawlPriority = 'stale' | 'missing' | 'coming_soon' | 'never_crawled
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const priority = (url.searchParams.get('priority') ?? 'stale') as CrawlPriority;
-  const limit = Math.min(parseInt(url.searchParams.get('limit') ?? '10', 10), 100);
+  const limit = Number(url.searchParams.get('limit') ?? 10);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return NextResponse.json({ error: 'Choose a batch size between 1 and 100.' }, { status: 400 });
+  }
   const community = url.searchParams.get('community') ?? null;
   const auth = await requireAdminAccess({ communitySlug: community, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const campId = url.searchParams.get('campId') ?? null;
   const q = url.searchParams.get('q') ?? null;
-  const scopedCommunities = auth.access.isAdmin ? null : auth.access.communities;
+  const scopedCommunities = community ? [community] : auth.access.isAdmin ? null : auth.access.communities;
 
   // --- Batch lookup by IDs (for retry) ---
   const ids = url.searchParams.get('ids');
@@ -56,25 +58,6 @@ export async function GET(req: Request) {
     });
   }
 
-  // Base: priority-driven resolution (stale/missing/coming_soon/never_crawled/
-  // all/specific-without-q — the latter behaves like 'all', matching
-  // pre-extraction behavior where it fell through every priority-specific
-  // branch below unmatched). Extracted to `resolveCrawlCandidates`
-  // (lib/admin/crawl-priority.ts) — same SQL, same ordering, same output
-  // shape as before this refactor; also called directly by the scheduled
-  // cron route (campfit#92) so the two callers share one implementation.
-  //
-  // `community || scopedCommunities` (NOT `??`) deliberately reproduces the
-  // pre-refactor `if (community) {...} else if (scopedCommunities) {...}`
-  // truthy check (campfit#92 code review MEDIUM finding): `url.searchParams
-  // .get('community')` returns `''` (not `null`) for an explicit
-  // `?community=` with no value, which is falsy but not nullish — `??` would
-  // pass that empty string straight through to the resolver's `typeof ===
-  // 'string'` branch, matching zero camps instead of falling back to
-  // `scopedCommunities` (no filter for an admin; the moderator's own scoped
-  // communities otherwise) the way every other branch in this route already
-  // does (see the `countResult` query two lines below, which was already
-  // using the truthy `community ?` form pre-refactor and is unchanged here).
   const candidates = await resolveCrawlCandidates({
     priority: priority as CrawlCandidatePriority,
     limit,
@@ -82,7 +65,7 @@ export async function GET(req: Request) {
   });
 
   // Total crawlable camps count
-  const totalCrawlable = await countCrawlableCampsForCommunity(community, scopedCommunities);
+  const totalCrawlable = await countCrawlableCampsForCommunities(scopedCommunities);
 
   return NextResponse.json({
     camps: candidates as CrawlPreviewCamp[],

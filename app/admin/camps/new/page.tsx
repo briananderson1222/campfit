@@ -22,7 +22,7 @@ export default async function NewCampPage(
   const providers = await getProviders(
     auth.access.isAdmin ? [] : auth.access.communities,
     'active',
-  ).catch(() => []);
+  );
 
   return (
     <div className="space-y-6">
@@ -37,7 +37,7 @@ export default async function NewCampPage(
       </div>
 
       <NewCampForm
-        providers={providers.map((provider) => ({ id: provider.id, name: provider.name }))}
+        providers={providers.map((provider) => ({ id: provider.id, name: `${provider.name} · ${provider.communitySlug}` }))}
         defaultProviderId={searchParams.providerId ?? ''}
       />
     </div>

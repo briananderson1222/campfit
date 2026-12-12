@@ -36,6 +36,9 @@ export async function proxy(request: NextRequest) {
 
   if (isAdminRoute) {
     if (!user?.email) {
+      if (request.nextUrl.pathname.startsWith('/api/admin')) {
+        return NextResponse.json({ error: 'Sign in again to continue.' }, { status: 401 });
+      }
       const loginUrl = new URL("/auth/login", request.url);
       loginUrl.searchParams.set(
         "next",

@@ -1,33 +1,5 @@
 'use client';
 
-/**
- * app/admin/aggregators/register-form.tsx — aggregator registration form
- * (campfit#93 R1/AC1, Wave 3 Task 3.2).
- *
- * A collapsible inline form mounted directly on `/admin/aggregators`
- * (`page.tsx`) rather than a separate `/admin/aggregators/new` route — this
- * task's file list has no `new/` subdirectory, unlike
- * `app/admin/providers/new/provider-new-form.tsx`'s dedicated page, so the
- * "+ Register aggregator" affordance toggles this form open in place
- * (mirrors `first-crawl-offer.tsx`'s own idle→running→done state-machine
- * shape for the toggle, and `provider-new-form.tsx`'s controlled-input/
- * saving/error field conventions for the form itself).
- *
- * Calls the Wave 3 `POST /api/admin/aggregators` route per the plan's
- * declared contract (`{name, url, communitySlug, maxPages, maxDepth}` →
- * `201` with the created row, `400` on an invalid URL) — that route is
- * owned by a parallel worker and may not exist yet at the time this file is
- * authored; this component is coded directly against the plan's contract
- * (`aggregator-discovery--plan.md`, Wave 3 Task 3.2's Changes/Acceptance)
- * and will need no changes once the route lands unless its shape diverges
- * from that contract (reconciliation note: verify the success/`400` body
- * shape matches once the route ships).
- *
- * Validation + payload-shaping logic lives in `./aggregators-view.ts` (pure
- * functions, no React) so it has a real unit-test surface — this
- * component's own interactivity is the standing campfit#96 accepted gap (no
- * jsdom/testing-library harness in this repo).
- */
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronUp, Loader2 } from 'lucide-react';
@@ -39,7 +11,7 @@ import {
   type RegisterAggregatorFormState,
 } from './aggregators-view';
 
-export function RegisterAggregatorForm({ defaultCommunitySlug }: { defaultCommunitySlug: string }) {
+export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { defaultCommunitySlug: string; communities?: string[] }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [form, setForm] = useState<RegisterAggregatorFormState>(emptyRegisterFormState(defaultCommunitySlug));
@@ -108,12 +80,15 @@ export function RegisterAggregatorForm({ defaultCommunitySlug }: { defaultCommun
           />
         </Field>
         <Field label="Community">
-          <input
+          {communities ? <select aria-label="Community" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+            value={form.communitySlug} onChange={e => setForm({ ...form, communitySlug: e.target.value })}>
+            {communities.map(slug => <option key={slug}>{slug}</option>)}
+          </select> : <input aria-label="Community"
             value={form.communitySlug}
             onChange={(event) => setForm((current) => ({ ...current, communitySlug: event.target.value }))}
             className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
             placeholder="denver"
-          />
+          />}
         </Field>
         <Field label="URL" required className="sm:col-span-2">
           <input

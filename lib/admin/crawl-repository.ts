@@ -15,7 +15,7 @@ export interface CrawlPreviewCamp {
 
 export async function getCampCrawlTarget(campId: string): Promise<{ id: string; websiteUrl: string | null } | undefined> {
   const { rows } = await getPool().query<{ id: string; websiteUrl: string | null }>(
-    `SELECT id, "websiteUrl" FROM "Camp" WHERE id = $1`,
+    `SELECT id, "websiteUrl" FROM "Camp" WHERE id = $1 AND "archivedAt" IS NULL`,
     [campId]
   );
   return rows[0];
@@ -60,13 +60,6 @@ export async function recordUnstartedCrawlFailure(opts: {
   }
 }
 
-export async function getLatestCrawlRunsForAdmin(): Promise<CrawlRun[]> {
-  const result = await getPool().query<CrawlRun>(
-    `SELECT * FROM "CrawlRun" ORDER BY "startedAt" DESC LIMIT 50`
-  );
-  return result.rows;
-}
-
 export async function getCampNamesByIds(ids: string[]): Promise<{ id: string; name: string }[]> {
   const camps = await getPool().query<{ id: string; name: string }>(
     `SELECT id, name FROM "Camp" WHERE id = ANY($1)`, [ids]
@@ -88,7 +81,7 @@ export async function getCrawlPreviewCampsByIds(
          CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
         0 AS "priorityScore"
       FROM "Camp"
-      WHERE id = ANY($1)${communityFilter}
+      WHERE id = ANY($1) AND "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''${communityFilter}
     `, scopedCommunities ? [idList, scopedCommunities] : [idList]);
   return result.rows;
 }
@@ -107,7 +100,7 @@ export async function getCrawlPreviewCampById(
          CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
         0 AS "priorityScore"
       FROM "Camp"
-      WHERE id = $1 AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''
+      WHERE id = $1 AND "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''
       ${communityFilter}
     `, scopedCommunities ? [campId, scopedCommunities] : [campId]);
   return result.rows;
@@ -128,7 +121,7 @@ export async function searchCrawlPreviewCamps(
          CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
         0 AS "priorityScore"
       FROM "Camp"
-      WHERE "websiteUrl" IS NOT NULL AND "websiteUrl" != ''
+      WHERE "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''
         AND name ILIKE $1
         ${communityFilter}
       ORDER BY name ASC
@@ -139,25 +132,9 @@ export async function searchCrawlPreviewCamps(
 
 export async function countCrawlableCampsForCommunities(scopedCommunities: string[] | null): Promise<number> {
   const countResult = await getPool().query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM "Camp" WHERE "websiteUrl" IS NOT NULL AND "websiteUrl" != ''` +
+    `SELECT COUNT(*)::int AS total FROM "Camp" WHERE "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''` +
     (scopedCommunities ? ` AND "communitySlug" = ANY($1::text[])` : ''),
     scopedCommunities ? [scopedCommunities] : [],
-  );
-  return countResult.rows[0].total;
-}
-
-export async function countCrawlableCampsForCommunity(
-  community: string | null,
-  scopedCommunities: string[] | null,
-): Promise<number> {
-  const countResult = await getPool().query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM "Camp" WHERE "websiteUrl" IS NOT NULL AND "websiteUrl" != ''` +
-    (community ? ` AND "communitySlug" = $1` : ''),
-    community
-      ? [community]
-      : scopedCommunities
-        ? [scopedCommunities]
-        : []
   );
   return countResult.rows[0].total;
 }
@@ -251,10 +228,18 @@ export async function getCrawlRun(id: string): Promise<CrawlRun | null> {
   return result.rows[0] ?? null;
 }
 
-export async function getRecentCrawlRuns(limit = 10): Promise<CrawlRun[]> {
-  const pool = getPool();
-  const result = await pool.query(
-    `SELECT * FROM "CrawlRun" ORDER BY "startedAt" DESC LIMIT $1`, [limit]
+/** Apply the community filter before the limit, including every target of a run. */
+export async function getRecentCrawlRuns(limit: number, communities?: string[], highlightId?: string): Promise<CrawlRun[]> {
+  const scope = communities ? `WHERE cardinality(r."campIds") > 0 AND NOT EXISTS (
+    SELECT 1 FROM unnest(r."campIds") AS target(id)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM "Camp" c WHERE c.id = target.id AND c."communitySlug" = ANY($3::text[])
+    )
+  )` : '';
+  const result = await getPool().query<CrawlRun>(
+    `SELECT r.* FROM "CrawlRun" r ${scope}
+     ORDER BY (r.id = $2) DESC, r."startedAt" DESC LIMIT $1`,
+    communities ? [limit, highlightId ?? null, communities] : [limit, highlightId ?? null],
   );
   return result.rows;
 }

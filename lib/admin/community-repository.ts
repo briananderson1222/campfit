@@ -23,8 +23,12 @@ export async function getCommunitySummaries(scope: { isAdmin: boolean; communiti
   if (!scope.isAdmin) values.push(scope.communities);
 
   const { rows } = await getPool().query(
-    `SELECT "communitySlug", MAX("displayName") AS "displayName", COUNT(*)::int AS count
-     FROM "Camp"
+    `SELECT "communitySlug", COALESCE(MAX("displayName"), "communitySlug") AS "displayName", COUNT(camp)::int AS count
+     FROM (
+       SELECT "communitySlug", "displayName", 1 AS camp FROM "Camp"
+       UNION ALL
+       SELECT DISTINCT "communitySlug", NULL::text, NULL::int FROM "Provider"
+     ) communities
      ${scopedClause}
      GROUP BY "communitySlug"
      ORDER BY "communitySlug" ASC`,

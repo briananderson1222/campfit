@@ -1,33 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { requireAdminAccess } from '@/lib/admin/access';
-import { getAdminUserProfiles } from '@/lib/admin/user-repository';
+import { getUsers } from '@/lib/admin/user-directory';
 
 export async function GET() {
   const auth = await requireAdminAccess();
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const supabaseAdmin = createAdminClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  );
-  const { data: { users: authUsers }, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const profiles = await getAdminUserProfiles();
-  const profileMap = Object.fromEntries(profiles.map((p: { id: string }) => [p.id, p]));
-
-  const users = authUsers.map(u => ({
-    id: u.id,
-    email: u.email ?? '',
-    createdAt: u.created_at,
-    lastSignInAt: u.last_sign_in_at ?? null,
-    name: (profileMap[u.id] as { name?: string })?.name ?? null,
-    tier: (profileMap[u.id] as { tier?: string })?.tier ?? 'FREE',
-    isAdmin: (profileMap[u.id] as { isAdmin?: boolean })?.isAdmin ?? false,
-    assignments: (profileMap[u.id] as { assignments?: Array<{ communitySlug: string; role: string }> })?.assignments ?? [],
-    savedCount: (profileMap[u.id] as { savedCount?: number })?.savedCount ?? 0,
-  }));
-
-  return NextResponse.json({ users });
+  return NextResponse.json({ users: await getUsers() });
 }

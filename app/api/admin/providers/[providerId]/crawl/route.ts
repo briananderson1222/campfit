@@ -1,8 +1,9 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getProviderCommunitySlug } from '@/lib/admin/community-access';
+import { discoverPrograms } from '@/lib/admin/discover-programs';
 import { getProviderCrawlContext } from '@/lib/admin/provider-repository';
 
 export const maxDuration = 300;
@@ -20,13 +21,21 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
   // Fetch provider info (for crawlRootUrl) and its camp IDs
   const { provider, campIds } = await getProviderCrawlContext(params.providerId);
 
+  if (!provider || !communitySlug) return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
   if (campIds.length === 0 && !discover) {
     return NextResponse.json({ error: 'No crawlable camps for this provider' }, { status: 400 });
   }
 
-  // If doing discovery with no existing camps, we need at least a root URL to crawl
-  if (campIds.length === 0 && discover && !provider?.crawlRootUrl && !provider?.websiteUrl) {
-    return NextResponse.json({ error: 'No camps and no website URL — cannot discover' }, { status: 400 });
+  const firstCrawl = campIds.length === 0;
+  if (firstCrawl) {
+    const url = provider.crawlRootUrl || provider.websiteUrl;
+    if (!url) return NextResponse.json({ error: 'Add a provider website before discovering programs.' }, { status: 400 });
+    const discovery = await discoverPrograms(url, communitySlug, provider.id);
+    if (discovery.error) return NextResponse.json({ error: discovery.error }, { status: discovery.status });
+    if (!discovery.newCampIds.length) {
+      return NextResponse.json({ error: 'All discovered programs already exist. Check their provider and website links.' }, { status: 422 });
+    }
+    campIds.push(...discovery.newCampIds);
   }
 
   let resolveRunId!: (id: string) => void;
@@ -41,15 +50,15 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
   // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
   // recrawled from here fails closed with traverse's typed `invalid-config`
   // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
-  runCrawlPipeline({
+  const completion = runCrawlPipeline({
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
-    providerIds: [params.providerId],
+    campIds,
     providerDiscoveryRoots: provider?.crawlRootUrl || provider?.websiteUrl
       ? { [params.providerId]: provider.crawlRootUrl ?? provider.websiteUrl ?? '' }
       : undefined,
     model,
-    discover,
+    discover: discover && !firstCrawl,
     onProgress: (event) => {
       if (event.type === 'started') resolveRunId(event.runId);
     },
@@ -57,6 +66,8 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
     rejectRunId(err instanceof Error ? err : new Error(String(err)));
     console.error('[providers/crawl] pipeline error:', err);
   });
+  // Keep the request alive on Vercel while the client follows the run by ID.
+  after(completion);
 
   try {
     const runId = await Promise.race([

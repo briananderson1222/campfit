@@ -6,7 +6,7 @@ export async function updateCampReportReview(
   adminNotes: string | null,
 ): Promise<number | null> {
   const { rowCount } = await getPool().query(
-    `UPDATE "CampReport" SET status = $1, "adminNotes" = $2, "updatedAt" = now() WHERE id = $3`,
+    `UPDATE "CampReport" SET status = $1, "adminNotes" = $2, "updatedAt" = now() WHERE id = $3 AND status = 'PENDING'`,
     [status, adminNotes, reportId]
   );
   return rowCount;

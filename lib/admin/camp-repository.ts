@@ -56,7 +56,7 @@ export async function clearApprovedPageFingerprints(
 
 const ADMIN_CAMP_EDITABLE_FIELDS = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
-  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate',
+  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
   'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks',
 ]);
@@ -65,11 +65,11 @@ export async function updateAdminCampFields(
   campId: string,
   updates: Array<[string, unknown]>,
   actor = 'admin',
-): Promise<Record<string, unknown> | null> {
+): Promise<{ current: Record<string, unknown>; changes: Array<[string, unknown]> } | null> {
+  const changes = [...updates];
   for (const [field] of updates) {
     if (!ADMIN_CAMP_EDITABLE_FIELDS.has(field)) throw new Error(`Invalid editable camp field: ${field}`);
   }
-  const fields = updates.map(([field]) => field);
   const client = await db().connect().catch((error) => {
     throw new RepositoryConnectionError(error);
   });
@@ -83,10 +83,19 @@ export async function updateAdminCampFields(
       await client.query('ROLLBACK');
       return null;
     }
-    const setClauses = updates.map(([field], index) => `"${field}" = $${index + 2}`).join(', ');
+    // Match review apply. Preserve a primary category/type while it remains selected.
+    for (const [list, primary] of [['campTypes', 'campType'], ['categories', 'category']]) {
+      const values = updates.find(([field]) => field === list)?.[1];
+      if (Array.isArray(values) && values.length && !values.includes(current[primary]) &&
+          !updates.some(([field]) => field === primary)) {
+        changes.push([primary, values[0]]);
+      }
+    }
+    const fields = changes.map(([field]) => field);
+    const setClauses = changes.map(([field], index) => `"${field}" = $${index + 2}`).join(', ');
     await client.query(`UPDATE "Camp" SET ${setClauses}, "updatedAt" = NOW() WHERE id = $1`, [
       campId,
-      ...updates.map(([, value]) => value ?? null),
+      ...changes.map(([, value]) => value ?? null),
     ]);
     await clearApprovedPageFingerprints(client, campId, fields);
     // The edited values were not reviewed: none of them reads as verified.
@@ -101,7 +110,7 @@ export async function updateAdminCampFields(
   } finally {
     client.release();
   }
-  return current;
+  return { current, changes };
 }
 
 export interface AgeGroupInput {
@@ -162,6 +171,7 @@ export type AdminCampDetail = Omit<Camp, 'organizationName' | 'providerId' | 'fi
   providerId: string | null;
   fieldSources: Exclude<Camp['fieldSources'], undefined>;
   registrationCloseDate: string | null;
+  provider?: { id: string; name: string; domain: string | null } | null;
   createdAt: string;
   updatedAt: string;
   ageGroups: CampAgeGroup[];
@@ -197,7 +207,10 @@ export async function getAdminCampDetail(campId: string): Promise<AdminCampDetai
     registrationCloseDate: string | Date | null;
   };
   const [campRes, ageRes, schedRes, priceRes] = await Promise.all([
-    db().query<CampDatabaseRow>(`SELECT * FROM "Camp" WHERE id = $1`, [campId]),
+    db().query<CampDatabaseRow>(`SELECT c.*, CASE WHEN p.id IS NOT NULL THEN
+      json_build_object('id', p.id, 'name', p.name, 'domain', p.domain) END AS provider
+      FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
+      WHERE c.id = $1`, [campId]),
     db().query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST`, [campId]),
     db().query<CampSchedule>(`SELECT * FROM "CampSchedule" WHERE "campId" = $1 ORDER BY "startDate" ASC`, [campId]),
     db().query<CampPricing>(`SELECT * FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC`, [campId]),
@@ -210,8 +223,8 @@ export async function getAdminCampDetail(campId: string): Promise<AdminCampDetai
   if (camp.registrationCloseDate instanceof Date) {
     camp.registrationCloseDate = camp.registrationCloseDate.toISOString().split('T')[0];
   }
-  if (!Array.isArray(camp.campTypes)) camp.campTypes = camp.campType ? [camp.campType] : [];
-  if (!Array.isArray(camp.categories)) camp.categories = camp.category ? [camp.category] : [];
+  if (!camp.campTypes?.length) camp.campTypes = camp.campType ? [camp.campType] : [];
+  if (!camp.categories?.length) camp.categories = camp.category ? [camp.category] : [];
   return { ...camp, ageGroups: ageRes.rows, schedules: schedRes.rows, pricing: priceRes.rows } as AdminCampDetail;
 }
 

@@ -1,7 +1,8 @@
-import { createClient } from '@/lib/supabase/server';
 import { getPendingCount } from '@/lib/admin/review-repository';
 import { getPendingProviderProposalCount } from '@/lib/admin/provider-repository';
 import { AdminSidebar } from './admin-sidebar';
+import '@kontourai/survey/review-workbench.css';
+import '../../styles/survey-review-workbench.css';
 import './admin-dark.css';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { redirect } from 'next/navigation';
@@ -27,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
       {/* Main — offset for mobile top bar */}
       <main className="flex-1 overflow-auto pt-14 sm:pt-0 text-bark-700 dark:text-cream-200">
-        <div className="max-w-7xl mx-auto px-6 py-8">
+        <div className="admin-workspace max-w-7xl mx-auto px-4 sm:px-6 py-8">
           {children}
         </div>
       </main>

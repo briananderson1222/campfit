@@ -1,17 +1,20 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useTransition } from 'react';
+import { useCrawl } from '../../use-crawl';
 import { approveOutcome } from './approve-outcome';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, X, Loader2, ChevronDown, ChevronUp, ExternalLink, GitBranch, Link2, Pencil, BookmarkCheck, Lightbulb, ShieldCheck, ShieldAlert, RefreshCw, AlertCircle, ArrowRight } from 'lucide-react';
+import { Check, X, Loader2, ChevronDown, ChevronUp, ExternalLink, GitBranch, Link2, Pencil, BookmarkCheck, ShieldCheck, ShieldAlert, RefreshCw, AlertCircle, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CampChangeProposal, FieldDiff } from '@/lib/admin/types';
 import type { CampReviewQueueSession } from '@/lib/admin/survey-review-items';
 import type { ReviewSessionEvent } from '@kontourai/survey';
 import {
+  type ReviewSessionPersistenceStatus,
   deriveReviewSessionApplyResultForSnapshot,
 } from '@kontourai/survey/review-workbench';
+import { SiteHints } from '@/components/admin/site-hints';
 import { SurveyReviewWorkbench } from '@/components/admin/survey-review-workbench';
 import { SurveyReviewTrail } from '@/components/admin/survey-review-trail';
 import { adminTheme } from '@/components/admin/theme';
@@ -67,14 +70,18 @@ const FIELD_PRIORITY: Record<string, number> = {
   pricing: 9,
 };
 
+const EMPTY_EVENTS: readonly ReviewSessionEvent[] = [];
+
 export function ReviewPanel({
+  canManageHints = false,
   proposal,
   trustDisplays,
   surveyReviewSession,
   surveyReviewSessionId,
-  surveyReviewEvents = [],
+  surveyReviewEvents = EMPTY_EVENTS,
   queueContext,
 }: {
+  canManageHints?: boolean;
   proposal: CampChangeProposal;
   trustDisplays: Record<string, TrustDisplay>;
   surveyReviewSession?: CampReviewQueueSession;
@@ -91,7 +98,7 @@ export function ReviewPanel({
   const router = useRouter();
   const hasSurveyReviewSession = Boolean(surveyReviewSession && surveyReviewSessionId);
   const isNewCamp = isFreshDiscoveryProposal(proposal.proposedChanges);
-  const [proposedChanges] = useState<Record<string, FieldDiff>>(proposal.proposedChanges);
+  const proposedChanges = proposal.proposedChanges;
   // Fields already applied in previous partial-approval rounds
   const alreadyApplied = useMemo(() => new Set<string>(proposal.appliedFields ?? []), [proposal.appliedFields]);
   // Only show unapplied fields as selectable
@@ -99,8 +106,12 @@ export function ReviewPanel({
     .filter(([k]) => !alreadyApplied.has(k))
     .sort(([fieldA], [fieldB]) => compareFieldPriority(fieldA, fieldB));
   const [notes, setNotes] = useState('');
-  const [loading, setLoading] = useState<'approve' | 'keep' | 'reject' | 'recrawl' | null>(null);
-  const [recrawlMsg, setRecrawlMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState<'approve' | 'keep' | 'reject' | null>(null);
+  const crawl = useCrawl();
+  const [refreshing, startRefresh] = useTransition();
+  const [saveStatus, setSaveStatus] = useState<ReviewSessionPersistenceStatus>('idle');
+  const busy = refreshing || !!loading || crawl.state === 'running';
+  const blocked = busy || saveStatus === 'saving' || saveStatus === 'error';
   const [surveyCollapsed, setSurveyCollapsed] = useState(false);
   const [snapshotCollapsed, setSnapshotCollapsed] = useState(true);
   const [showAllMeta, setShowAllMeta] = useState(false);
@@ -111,6 +122,12 @@ export function ReviewPanel({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [keptSessions, setKeptSessions] = useState<string[]>([]);
   const [persistedSurveyEvents, setPersistedSurveyEvents] = useState<readonly ReviewSessionEvent[]>(surveyReviewEvents);
+  const [initialEvents, setInitialEvents] = useState(surveyReviewEvents);
+  if (initialEvents !== surveyReviewEvents) {
+    setInitialEvents(surveyReviewEvents);
+    setPersistedSurveyEvents(surveyReviewEvents);
+    setSaveStatus('idle');
+  }
   const surveyEventPersistence = useMemo(() => (
     surveyReviewSessionId
       ? {
@@ -132,13 +149,11 @@ export function ReviewPanel({
   const canApplySurveyPartial = surveyReplaySummary.newlyApplicableCount > 0;
   const canApplySurveyFull = surveyItemCount > 0 && surveyReplaySummary.isValid && savedSurveyDecisionCount >= surveyItemCount;
 
-  const campData = (proposal.campData ?? {}) as Record<string, unknown>;
+  const [savedFields, setSavedFields] = useState<Record<string, string>>({});
+  const campData: Record<string, unknown> = { ...proposal.campData, ...savedFields };
   const campDomain = (() => {
     try { return new URL(proposal.sourceUrl).hostname.replace(/^www\./, ''); } catch { return ''; }
   })();
-  const [hintText, setHintText] = useState('');
-  const [savingHint, setSavingHint] = useState(false);
-  const [savedHints, setSavedHints] = useState(0);
   const changedFieldNames = new Set(fields.map(([k]) => k));
 
   // Save a direct camp field edit (not via proposal)
@@ -155,8 +170,7 @@ export function ReviewPanel({
       });
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to save field'));
       setCampEditFields(prev => { const n = { ...prev }; delete n[field]; return n; });
-      // Optimistically update campData display
-      campData[field] = val;
+      setSavedFields(prev => ({ ...prev, [field]: val }));
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to save field');
     } finally {
@@ -178,7 +192,9 @@ export function ReviewPanel({
         }),
       });
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to apply proposal'));
-      const outcome = approveOutcome(await res.json().catch(() => null));
+      const result = await res.json().catch(() => null);
+      if (result?.success !== true) throw new Error('Could not confirm the approval. Refresh before trying again.');
+      const outcome = approveOutcome(result);
       if (outcome.stay) {
         setErrorMessage(outcome.message);
         setKeptSessions(outcome.kept);
@@ -187,8 +203,8 @@ export function ReviewPanel({
         return;
       }
       if (keepPending) {
-        // Stay on page — refresh to show updated applied state
-        router.refresh();
+        setLoading(null);
+        startRefresh(() => router.refresh());
       } else if (moveToNext && queueContext?.nextHref) {
         router.push(queueContext.nextHref);
         router.refresh();
@@ -216,6 +232,8 @@ export function ReviewPanel({
         body: JSON.stringify({ reviewerNotes: notes }),
       });
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to reject proposal'));
+      const result = await res.json().catch(() => null);
+      if (result?.success !== true) throw new Error('Could not confirm the rejection. Refresh before trying again.');
       router.push(queueContext?.backHref ?? '/admin/review');
       router.refresh();
     } catch (error) {
@@ -342,17 +360,17 @@ export function ReviewPanel({
             <div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-pine-500 admin-link" />
-                <h2 className={cn('font-semibold text-bark-600 text-sm uppercase tracking-wide', adminTheme.textStrong)}>Survey Review Workbench</h2>
+                <h2 className={cn('font-semibold text-bark-600 text-sm uppercase tracking-wide', adminTheme.textStrong)}>Review proposed changes</h2>
                 <span className="rounded-full bg-pine-100 px-2 py-0.5 text-[11px] font-semibold text-pine-700 admin-chip">
-                  Apply source
+                  {savedSurveyDecisionCount} of {surveyItemCount} decisions saved
                 </span>
               </div>
               <p className={cn('mt-1 max-w-3xl text-xs text-bark-400', adminTheme.textMuted)}>
-                Survey renders ReviewItems, candidate evidence, reviewer decisions, and Surface previews from this proposal.
-                Apply actions below replay saved Survey decisions on the server before CampFit writes the approved fields.
+                Compare each change with its source. Decisions save automatically. Apply them to update the camp.
               </p>
             </div>
             <button
+              aria-expanded={!surveyCollapsed}
               onClick={() => setSurveyCollapsed((value) => !value)}
               className="flex items-center gap-1.5 text-xs text-bark-400 hover:text-pine-600 admin-text-muted"
             >
@@ -361,22 +379,28 @@ export function ReviewPanel({
             </button>
           </div>
 
-          {!surveyCollapsed && (
-            <div className="space-y-4">
-              <SurveyReviewTrail
-                session={surveyReviewSession}
-                events={persistedSurveyEvents}
-                fieldLabels={FIELD_LABELS}
-              />
-              <SurveyReviewWorkbench
-                session={surveyReviewSession}
-                isNewCamp={isNewCamp}
-                eventPersistence={surveyEventPersistence}
-                onPersistedEventsChange={handlePersistedSurveyEventsChange}
-                fieldLabels={FIELD_LABELS}
-              />
-            </div>
+          {saveStatus === 'saving' && <p role="status">Saving decisions…</p>}
+          {saveStatus === 'error' && (
+            <p role="alert" className="text-sm text-red-600">
+              Your latest decisions could not be saved. Check your connection and try the decision again, or{' '}
+              <button className="underline" onClick={() => window.location.reload()}>reload saved decisions</button>.
+            </p>
           )}
+          <div hidden={surveyCollapsed} inert={busy} className="space-y-4">
+            <SurveyReviewTrail
+              session={surveyReviewSession}
+              events={persistedSurveyEvents}
+              fieldLabels={FIELD_LABELS}
+            />
+            <SurveyReviewWorkbench
+              session={surveyReviewSession}
+              isNewCamp={isNewCamp}
+              eventPersistence={surveyEventPersistence}
+              onStatusChange={setSaveStatus}
+              onPersistedEventsChange={handlePersistedSurveyEventsChange}
+              fieldLabels={FIELD_LABELS}
+            />
+          </div>
         </section>
       )}
 
@@ -388,35 +412,21 @@ export function ReviewPanel({
         <span className="text-bark-300 ml-auto text-xs">
           {alreadyApplied.size > 0 && <span className="text-pine-500 mr-2">{alreadyApplied.size} applied</span>}
         </span>
-        {/* Recrawl button */}
         <button
-          disabled={loading === 'recrawl'}
-          onClick={async () => {
-            setLoading('recrawl');
-            setRecrawlMsg(null);
-            try {
-              const res = await fetch(`/api/admin/camps/${proposal.campId}/crawl`, { method: 'POST' });
-              if (res.ok) {
-                setRecrawlMsg('Crawling… new proposal will replace this one when ready.');
-                setTimeout(() => { router.refresh(); }, 8000);
-              } else {
-                const j = await res.json().catch(() => ({}));
-                setRecrawlMsg(j.error ?? 'Crawl failed');
-              }
-            } finally {
-              setLoading(null);
-            }
-          }}
-          className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-cream-300 text-bark-400 hover:text-pine-600 hover:border-pine-300 disabled:opacity-40 transition-colors admin-chip"
-          title="Re-crawl this camp's website and replace this proposal with fresh results"
+          disabled={blocked}
+          onClick={() => crawl.start(`/api/admin/camps/${proposal.campId}/crawl`)}
+          className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-cream-300 disabled:opacity-40 admin-chip"
         >
-          {loading === 'recrawl' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+          {crawl.state === 'running' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
           Recrawl
         </button>
+        {crawl.logHref && <Link className="text-xs underline" href={crawl.logHref}>View log</Link>}
       </div>
-      {recrawlMsg && (
-        <p className="text-xs text-pine-600 bg-pine-50 border border-pine-200/60 rounded-lg px-3 py-2">{recrawlMsg}</p>
-      )}
+      {crawl.error && <p role="alert">{crawl.error}</p>}
+      {crawl.state === 'done' && <p role="status">
+        Crawl complete. {crawl.progress?.proposals} proposals · {crawl.progress?.errors} errors.{' '}
+        <Link className="underline" href={queueContext?.backHref ?? '/admin/review'}>Check the review queue</Link>
+      </p>}
       {keptSessions.length > 0 && (
         <div data-testid="kept-session-times" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <p className="font-semibold">Applied. These session times were kept on purpose, not replaced:</p>
@@ -437,6 +447,7 @@ export function ReviewPanel({
         <div className="glass-panel p-5 admin-surface-raised">
           <h3 className={cn('font-semibold text-bark-600 mb-3', adminTheme.textStrong)}>Reviewer Notes</h3>
           <textarea
+            aria-label="Reviewer notes"
             value={notes}
             onChange={e => setNotes(e.target.value)}
             placeholder="Optional notes about this review..."
@@ -459,34 +470,34 @@ export function ReviewPanel({
             )}
             <button
               onClick={handleApprove}
-              disabled={loading !== null || !hasSurveyReviewSession || !canApplySurveyFull}
+              disabled={blocked || !hasSurveyReviewSession || !canApplySurveyFull}
               className="btn-primary w-full gap-2 disabled:opacity-50"
-              title="Apply saved Survey decisions for every ReviewItem and close this proposal"
+              title="Apply all saved decisions and close this proposal"
             >
               {loading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               Apply & Resolve
             </button>
             <button
               onClick={handleApproveAndNext}
-              disabled={loading !== null || !hasSurveyReviewSession || !canApplySurveyFull || !queueContext?.nextHref}
+              disabled={blocked || !hasSurveyReviewSession || !canApplySurveyFull || !queueContext?.nextHref}
               className="btn-secondary w-full gap-2 disabled:opacity-50"
-              title="Apply saved Survey decisions for every ReviewItem and move straight to the next proposal in this queue"
+              title="Apply all saved decisions and move straight to the next proposal in this queue"
             >
               {loading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
               Apply & Next
             </button>
             <button
               onClick={handleKeep}
-              disabled={loading !== null || !hasSurveyReviewSession || !canApplySurveyPartial}
+              disabled={blocked || !hasSurveyReviewSession || !canApplySurveyPartial}
               className="btn-secondary w-full gap-2 disabled:opacity-50"
-              title="Apply currently resolved Survey decisions but keep this proposal in queue for future review"
+              title="Apply saved decisions but keep this proposal in queue for future review"
             >
               {loading === 'keep' ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookmarkCheck className="w-4 h-4" />}
               Apply & Keep Reviewing
             </button>
             <button
               onClick={handleReject}
-              disabled={loading !== null}
+              disabled={blocked}
               className="btn-secondary w-full gap-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
             >
               {loading === 'reject' ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
@@ -532,41 +543,7 @@ export function ReviewPanel({
           <SnapshotDrilldown proposalId={proposal.id} snapshotRef={proposal.snapshotRef} />
         </div>
 
-        {/* Crawl hint */}
-        <div className="glass-panel p-4 admin-surface-raised">
-          <div className="flex items-center gap-1.5 mb-2">
-            <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-            <h3 className={cn('text-xs font-semibold text-bark-500 uppercase tracking-wide', adminTheme.textSubtle)}>Add Crawl Hint</h3>
-            {savedHints > 0 && <span className="ml-auto text-xs text-pine-500">{savedHints} saved</span>}
-          </div>
-          <p className={cn('text-xs text-bark-300 mb-2', adminTheme.textMuted)}>
-            Teach future crawls how to extract correctly from <span className="font-mono">{campDomain}</span>
-          </p>
-          <textarea
-            value={hintText}
-            onChange={e => setHintText(e.target.value)}
-            placeholder={`e.g. "Session Full means FULL status, not CLOSED"`}
-            rows={2}
-            className="w-full text-xs border border-cream-400/60 rounded-lg p-2 focus:outline-none focus:border-pine-400 resize-none bg-cream-50 dark:bg-bark-700 dark:border-bark-500 dark:text-cream-200"
-          />
-          <button
-            disabled={!hintText.trim() || savingHint}
-            onClick={async () => {
-              setSavingHint(true);
-              const res = await fetch('/api/admin/site-hints', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ domain: campDomain, hint: hintText, source: 'from_review', sourceId: proposal.id }),
-              });
-              if (res.ok) { setHintText(''); setSavedHints(n => n + 1); }
-              setSavingHint(false);
-            }}
-            className="mt-2 w-full flex items-center justify-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 disabled:opacity-40 transition-colors dark:bg-amber-500/15 dark:border-amber-300/30 dark:text-amber-100"
-          >
-            {savingHint ? <Loader2 className="w-3 h-3 animate-spin" /> : <Lightbulb className="w-3 h-3" />}
-            Save hint for {campDomain}
-          </button>
-        </div>
+        {canManageHints && campDomain && <SiteHints domain={campDomain} proposalId={proposal.id} />}
       </div>
 
       {/* ── Current Camp Data (collapsed by default) ─── */}

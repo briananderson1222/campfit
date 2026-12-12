@@ -27,11 +27,13 @@ export async function getProviderCrawlContext(providerId: string): Promise<{
 }> {
   const [providerRes, campsRes] = await Promise.all([
     db().query<{ id: string; crawlRootUrl: string | null; websiteUrl: string | null }>(
-      `SELECT id, "crawlRootUrl", "websiteUrl" FROM "Provider" WHERE id = $1`,
+      `SELECT id, "crawlRootUrl", "websiteUrl" FROM "Provider" WHERE id = $1 AND "archivedAt" IS NULL`,
       [providerId]
     ),
     db().query<{ id: string }>(
-      `SELECT id FROM "Camp" WHERE "providerId" = $1 AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''`,
+      `SELECT c.id FROM "Camp" c
+       JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
+       WHERE p.id = $1 AND c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != ''`,
       [providerId]
     ),
   ]);
@@ -53,7 +55,7 @@ export async function getProviderCrawlContext(providerId: string): Promise<{
 const REPORTED_CONFIDENCE_PROPOSALS = `
   FROM "CampChangeProposal" rc
   JOIN "Camp" rcc ON rcc.id = rc."campId"
-  WHERE rcc."providerId" = p.id
+  WHERE rcc."providerId" = p.id AND rcc."communitySlug" = p."communitySlug"
     AND EXISTS (
       SELECT 1 FROM jsonb_each(rc."proposedChanges") f
       WHERE jsonb_typeof(f.value -> 'confidence') = 'number'
@@ -78,19 +80,13 @@ export async function getProviders(
     SELECT
       p.*,
       COUNT(DISTINCT c.id)::int                                          AS "campCount",
-      COUNT(DISTINCT cp.id) FILTER (WHERE cp.status = 'PENDING')::int   AS "pendingProposals",
-      MAX(cr."completedAt")                                              AS "lastCrawledAt",
+      COUNT(DISTINCT c.id) FILTER (WHERE c."archivedAt" IS NULL AND NULLIF(c."websiteUrl", '') IS NOT NULL)::int AS "crawlableCampCount",
+      COUNT(DISTINCT cp.id) FILTER (WHERE cp.status = 'PENDING' AND c."archivedAt" IS NULL)::int AS "pendingProposals",
+      MAX(c."lastCrawledAt") AS "lastCrawledAt",
       ${PROVIDER_CONFIDENCE_COLUMNS}
     FROM "Provider" p
-    LEFT JOIN "Camp" c ON c."providerId" = p.id
+    LEFT JOIN "Camp" c ON c."providerId" = p.id AND c."communitySlug" = p."communitySlug"
     LEFT JOIN "CampChangeProposal" cp ON cp."campId" = c.id
-    LEFT JOIN "CrawlRun" cr ON cr.id = (
-      SELECT cl."crawlRunId"
-      FROM "CampChangeProposal" cl
-      WHERE cl."campId" = c.id
-      ORDER BY cl."createdAt" DESC
-      LIMIT 1
-    )
     WHERE 1 = 1
       ${communityScope.clause}
       ${archivedClause}
@@ -106,19 +102,13 @@ export async function getProvider(id: string): Promise<ProviderWithStats | null>
     SELECT
       p.*,
       COUNT(DISTINCT c.id)::int                                          AS "campCount",
-      COUNT(DISTINCT cp.id) FILTER (WHERE cp.status = 'PENDING')::int   AS "pendingProposals",
-      MAX(cr."completedAt")                                              AS "lastCrawledAt",
+      COUNT(DISTINCT c.id) FILTER (WHERE c."archivedAt" IS NULL AND NULLIF(c."websiteUrl", '') IS NOT NULL)::int AS "crawlableCampCount",
+      COUNT(DISTINCT cp.id) FILTER (WHERE cp.status = 'PENDING' AND c."archivedAt" IS NULL)::int AS "pendingProposals",
+      MAX(c."lastCrawledAt") AS "lastCrawledAt",
       ${PROVIDER_CONFIDENCE_COLUMNS}
     FROM "Provider" p
-    LEFT JOIN "Camp" c ON c."providerId" = p.id
+    LEFT JOIN "Camp" c ON c."providerId" = p.id AND c."communitySlug" = p."communitySlug"
     LEFT JOIN "CampChangeProposal" cp ON cp."campId" = c.id
-    LEFT JOIN "CrawlRun" cr ON cr.id = (
-      SELECT cl."crawlRunId"
-      FROM "CampChangeProposal" cl
-      WHERE cl."campId" = c.id
-      ORDER BY cl."createdAt" DESC
-      LIMIT 1
-    )
     WHERE p.id = $1
     GROUP BY p.id
   `, [id]);
@@ -141,6 +131,7 @@ export async function getProviderCamps(
       c."dataConfidence", c."lastVerifiedAt", c."archivedAt",
       COUNT(cp.id) FILTER (WHERE cp.status = 'PENDING')::int AS "pendingCount"
     FROM "Camp" c
+    JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
     LEFT JOIN "CampChangeProposal" cp ON cp."campId" = c.id
     WHERE c."providerId" = $1
       ${archivedClause}
@@ -159,6 +150,7 @@ export async function getProviderPendingProposals(providerId: string) {
       c.name AS "campName"
     FROM "CampChangeProposal" cp
     JOIN "Camp" c ON c.id = cp."campId"
+    JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
     WHERE c."providerId" = $1 AND cp.status = 'PENDING' AND c."archivedAt" IS NULL
     ORDER BY cp.priority DESC, cp."createdAt" DESC
   `, [providerId]);

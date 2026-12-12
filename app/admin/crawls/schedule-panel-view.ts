@@ -1,39 +1,15 @@
-/**
- * app/admin/crawls/schedule-panel-view.ts — pure, framework-free formatting
- * helpers for `schedule-panel.tsx` (campfit#92, Wave 3).
- *
- * Split out from the `'use client'` panel component specifically so this
- * logic has a real unit-test surface: this repo has no jsdom/testing-library
- * harness for rendering `'use client'` components with hooks (verified —
- * zero `.test.tsx` files, no `testing-library` dependency; see campfit#96,
- * the standing accepted gap `scheduled-crawls--plan.md`'s Wave 3 task cites
- * for the panel's own interactivity). Every export here is a plain function
- * over plain data — no React import, no hooks — so it can be exercised
- * directly by `tests/integration/schedule-panel-view.test.ts` without that
- * harness.
- */
 import type { CrawlSchedule, CrawlSchedulePriority } from '@/lib/admin/schedule-repository';
 
-/** Batch sizes the panel offers — matches the admin route's own server-side
- * `VALID_BATCH_SIZES` ceiling (`app/api/admin/crawl-schedule/route.ts`).
- * Deliberately narrower than `crawl-modal.tsx`'s `LIMIT_OPTIONS`
- * (`[5, 10, 20, 50]`) for manual runs — 20/50 would exceed the serverless
- * batch-size budget documented in the plan for an unattended scheduled run. */
 export const BATCH_SIZE_OPTIONS = [5, 10] as const;
 
-/** Cron-automation priority vocabulary only (mirrors
- * `schedule-repository.ts`'s `CrawlSchedulePriority` and the route's
- * `VALID_PRIORITIES`) — copy reused verbatim from `crawl-modal.tsx`'s
- * `PRIORITY_OPTIONS` entries for `'stale'`/`'never_crawled'` so the panel
- * doesn't invent new wording for the same two concepts. */
 export const PRIORITY_COPY: Record<CrawlSchedulePriority, { label: string; description: string }> = {
   stale: {
-    label: 'Most Stale',
-    description: 'Not verified recently, scored by days since last crawl',
+    label: 'Highest priority',
+    description: 'Balances time since last attempt, missing details, and upcoming registration',
   },
   never_crawled: {
     label: 'Never Crawled',
-    description: 'Camps that have never been verified by the crawler',
+    description: 'Only camps without a completed crawl',
   },
 };
 
@@ -153,7 +129,16 @@ export function classifyScheduleLoad(outcome: ScheduleFetchOutcome): ScheduleLoa
         status: 'error',
         message: extractErrorMessage(outcome.body) ?? `Failed to load schedule (status ${outcome.status})`,
       };
-    case 'ok':
-      return { status: 'ready', data: outcome.body as ScheduleResponse };
+    case 'ok': {
+      const data = outcome.body as ScheduleResponse | null;
+      const schedule = data?.schedule;
+      if (!data || !schedule || typeof schedule.enabled !== 'boolean' ||
+          !Object.hasOwn(PRIORITY_COPY, schedule.priority) ||
+          !BATCH_SIZE_OPTIONS.some(size => size === schedule.batchSize) ||
+          typeof data.nextRun !== 'string' || !Number.isFinite(Date.parse(data.nextRun))) {
+        return { status: 'error', message: 'Could not confirm the crawl schedule. Reload to check the saved settings.' };
+      }
+      return { status: 'ready', data };
+    }
   }
 }

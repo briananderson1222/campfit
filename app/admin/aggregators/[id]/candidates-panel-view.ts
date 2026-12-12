@@ -1,28 +1,3 @@
-/**
- * app/admin/aggregators/[id]/candidates-panel-view.ts — pure,
- * framework-free helpers for `candidates-panel.tsx` (campfit#93 Wave 4,
- * Task 4.2).
- *
- * Split out from the `'use client'` panel specifically so this logic has a
- * real unit-test surface — this repo has no jsdom/testing-library harness
- * for rendering `'use client'` components with hooks (verified: zero
- * `.test.tsx` files, no `testing-library` dependency; see campfit#96, the
- * standing accepted gap `app/admin/crawls/schedule-panel-view.ts` already
- * documents for the same reason, and the deliver instruction for this task).
- * Every export here is a plain function over plain data — no React import,
- * no hooks — exercised directly by
- * `tests/integration/candidates-panel-view.test.ts`.
- *
- * Route contracts consumed here are declared, not yet built, at the time of
- * this task's execution (`GET/POST /api/admin/aggregators/[id]/candidates*`
- * are Wave 4, Task 4.1's files, owned by a parallel worker) — see this
- * file's shapes (`AggregatorCandidateRow`, `OnboardResultRow`) for the exact
- * contract asserted from the plan
- * (`aggregator-discovery--plan.md`, Wave 4 Tasks 4.1/4.2). Reconciliation:
- * if the shipped route's field names diverge from this shape once merged,
- * only this file + `candidates-panel.tsx`'s fetch/parse call sites need to
- * change — no other UI file depends on the wire shape directly.
- */
 import type { ProviderCandidateRow } from '@/lib/ingestion/discovery/candidate-repository';
 
 /** The exact fields the candidates panel reads off a `ProviderCandidateRow`

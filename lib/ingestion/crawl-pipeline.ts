@@ -450,9 +450,9 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
 
   // Resolve campIds from providerIds if provided
   let resolvedCampIds = options.campIds;
-  if (!resolvedCampIds?.length && options.providerIds?.length) {
+  if (resolvedCampIds === undefined && options.providerIds !== undefined) {
     const { rows } = await pool.query<{ id: string }>(
-      `SELECT id FROM "Camp" WHERE "providerId" = ANY($1) AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''`,
+      `SELECT id FROM "Camp" WHERE "providerId" = ANY($1) AND "archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''`,
       [options.providerIds]
     );
     resolvedCampIds = rows.map(r => r.id);
@@ -468,7 +468,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   // (never requires render) — mirrors this query's own `fieldSources`
   // COALESCE idiom.
   const campsResult = await pool.query<KnownCampRow>(
-    resolvedCampIds?.length
+    resolvedCampIds !== undefined
       ? `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
@@ -498,7 +498,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c.id = ANY($1) AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != ''`
+         WHERE c.id = ANY($1) AND c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != ''`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
@@ -528,14 +528,14 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c."websiteUrl" IS NOT NULL AND c."websiteUrl" != '' ORDER BY c."lastCrawlAttemptAt" ASC NULLS FIRST${options.limit ? ` LIMIT ${options.limit}` : ''}`,
-    resolvedCampIds?.length ? [resolvedCampIds] : []
+         WHERE c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != '' ORDER BY c."lastCrawlAttemptAt" ASC NULLS FIRST${options.limit ? ` LIMIT ${options.limit}` : ''}`,
+    resolvedCampIds !== undefined ? [resolvedCampIds] : []
   ).catch(async (err: unknown) => {
     const explained = asCrawlSchemaError(err);
     if (explained instanceof CrawlSchemaOutdatedError) {
       // No run exists yet. Leave a FAILED one so the cause is visible.
       await recordUnstartedCrawlFailure({
-        triggeredBy: options.triggeredBy, trigger: options.trigger ?? 'MANUAL', campIds: options.campIds, error: explained.message,
+        triggeredBy: options.triggeredBy, trigger: options.trigger ?? 'MANUAL', campIds: resolvedCampIds, error: explained.message,
       });
       explained.recorded = true;
     }
@@ -566,7 +566,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   const tracker = await startRun({
     triggeredBy: options.triggeredBy,
     trigger: options.trigger,
-    campIds: options.campIds,
+    campIds: resolvedCampIds,
     totalCamps: camps.length,
     onProgress: options.onProgress,
   });

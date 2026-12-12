@@ -1,13 +1,17 @@
 'use client';
 
+import { useAdminSave } from '@/components/admin/use-admin-save';
+
 import { useState, useEffect, useTransition } from 'react';
+import { RecrawlButton } from '../recrawl-button';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Check, X, Pencil, Loader2, AlertCircle,
-  Plus, Trash2, ToggleLeft, ToggleRight, ClipboardList,
-  Lightbulb, ShieldCheck, Building2, RefreshCw,
+  Plus, Trash2, ClipboardList,
+  ShieldCheck, Building2, RefreshCw,
 } from 'lucide-react';
+import { SiteHints, type SiteHint } from '@/components/admin/site-hints';
 import { cn } from '@/lib/utils';
 import type { CoverageResult } from '@/lib/admin/verification-authority';
 import {
@@ -24,7 +28,7 @@ import type { FieldTimeline } from '@/lib/admin/field-metadata';
 interface FieldSource { excerpt: string | null; sourceUrl: string; approvedAt: string; }
 
 interface Camp {
-  id: string; name: string; slug: string; communitySlug: string;
+  id: string; name: string; slug: string; communitySlug: string; archivedAt?: string | null;
   organizationName: string | null; providerId: string | null;
   description: string | null; notes: string | null;
   campType: string | null; category: string | null;
@@ -58,11 +62,6 @@ interface AgeGroup {
 interface PendingProposal {
   id: string; createdAt: string; overallConfidence: number;
   fieldCount: number | null; appliedFields: string[];
-}
-
-interface SiteHint {
-  id: string; domain: string; hint: string; source: string;
-  sourceId: string | null; active: boolean; createdBy: string; createdAt: string;
 }
 
 // ── Coverage meter ────────────────────────────────────────────────────────────
@@ -107,28 +106,20 @@ function CoverageMeter({ coverage }: {
 
 // ── Provider field ────────────────────────────────────────────────────────────
 
-function ProviderField({ campId, providerId, organizationName, provider }: {
+function ProviderField({ campId, organizationName, provider }: {
   campId: string;
-  providerId: string | null;
   organizationName: string | null;
   provider: Provider | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(organizationName ?? '');
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, saveJson } = useAdminSave();
   const [currentOrgName, setCurrentOrgName] = useState(organizationName);
-  const router = useRouter();
 
   async function save() {
-    setSaving(true);
-    await fetch(`/api/admin/camps/${campId}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ organizationName: draft || null }),
-    });
-    // The edit may change the camp's status; re-read it from the server.
-    router.refresh();
-    setSaving(false);
-    setCurrentOrgName(draft || null);
+    const organizationName = draft.trim() || null;
+    if (!await saveJson(`/api/admin/camps/${campId}`, { organizationName })) return;
+    setCurrentOrgName(organizationName);
     setEditing(false);
   }
 
@@ -152,17 +143,18 @@ function ProviderField({ campId, providerId, organizationName, provider }: {
     <div className="group">
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">Organization</dt>
       <dd className="flex items-start gap-2">
+        {editing && error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         {editing ? (
           <div className="flex-1 flex items-start gap-1.5">
             <input autoFocus value={draft} onChange={e => setDraft(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { setDraft(currentOrgName ?? ''); setEditing(false); } }}
               placeholder="Organization name…"
               className="flex-1 text-sm border border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-pine-400" />
-            <button onClick={save} disabled={saving}
+            <button aria-label={`Save organization`} onClick={save} disabled={saving}
               className="p-1.5 rounded-lg text-pine-600 hover:bg-pine-50 disabled:opacity-40 mt-0.5">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
             </button>
-            <button onClick={() => { setDraft(currentOrgName ?? ''); setEditing(false); }}
+            <button aria-label="Cancel edit" disabled={saving} onClick={() => { setDraft(currentOrgName ?? ''); setEditing(false); }}
               className="p-1.5 rounded-lg text-bark-300 hover:bg-cream-100 mt-0.5"><X className="w-4 h-4" /></button>
           </div>
         ) : (
@@ -170,8 +162,8 @@ function ProviderField({ campId, providerId, organizationName, provider }: {
             <span className={cn('text-sm', !currentOrgName ? 'text-bark-200 italic' : 'text-bark-600 dark:text-cream-300')}>
               {currentOrgName || 'No organization'}
             </span>
-            <button onClick={() => setEditing(true)}
-              className="sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded text-bark-300 hover:text-bark-500 hover:bg-cream-100 dark:hover:bg-bark-600 transition-all shrink-0">
+            <button aria-label={`Edit organization`} onClick={() => { setError(''); setEditing(true); }}
+              className="p-1 rounded text-bark-300 hover:text-bark-500 hover:bg-cream-100 dark:hover:bg-bark-600 transition-all shrink-0">
               <Pencil className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -192,35 +184,27 @@ function NeighborhoodField({ campId, value, communitySlug }: { campId: string; v
   const [editing, setEditing] = useState(false);
   const [current, setCurrent] = useState(value);
   const [draft, setDraft] = useState(value ?? '');
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, saveJson } = useAdminSave();
   const [options, setOptions] = useState<string[]>([]);
   const listId = `nbhd-${campId}`;
-  const router = useRouter();
 
   useEffect(() => {
     fetch(`/api/admin/neighborhoods?community=${communitySlug}`)
-      .then(r => r.json()).then(setOptions).catch(() => {});
+      .then(r => r.ok ? r.json() : []).then(rows => { if (Array.isArray(rows)) setOptions(rows); }).catch(() => {});
   }, [communitySlug]);
 
   async function save() {
-    setSaving(true);
-    const res = await fetch(`/api/admin/camps/${campId}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ neighborhood: draft || null }),
-    }).catch(() => null);
-    setSaving(false);
-    if (res?.ok) {
-      router.refresh();
-      // If the typed value isn't in the list, add it to the community reference
-      if (draft && !options.includes(draft)) {
-        fetch('/api/admin/neighborhoods', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ communitySlug, name: draft }),
-        }).catch(() => {});
-        setOptions(prev => [...prev, draft].sort());
-      }
-      setCurrent(draft || null);
-      setEditing(false);
+    const neighborhood = draft.trim() || null;
+    if (!await saveJson(`/api/admin/camps/${campId}`, { neighborhood })) return;
+    setCurrent(neighborhood);
+    setEditing(false);
+    if (neighborhood && !options.includes(neighborhood)) {
+      const res = await fetch('/api/admin/neighborhoods', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ communitySlug, name: neighborhood }),
+      }).catch(() => null);
+      if (res?.ok) setOptions(prev => [...prev, neighborhood].sort());
+      else setError('Camp saved. Could not add this neighborhood to suggestions.');
     }
   }
 
@@ -228,6 +212,7 @@ function NeighborhoodField({ campId, value, communitySlug }: { campId: string; v
     <div className="group">
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">Neighborhood</dt>
       <dd className="flex items-start gap-2">
+        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         {editing ? (
           <div className="flex-1 flex items-start gap-1.5">
             <datalist id={listId}>
@@ -240,11 +225,11 @@ function NeighborhoodField({ campId, value, communitySlug }: { campId: string; v
               placeholder="Start typing or select…"
               className="flex-1 text-sm border border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-pine-400"
             />
-            <button onClick={save} disabled={saving}
+            <button aria-label={`Save neighborhood`} onClick={save} disabled={saving}
               className="p-1.5 rounded-lg text-pine-600 hover:bg-pine-50 disabled:opacity-40 mt-0.5">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
             </button>
-            <button onClick={() => { setDraft(current ?? ''); setEditing(false); }}
+            <button aria-label="Cancel edit" disabled={saving} onClick={() => { setDraft(current ?? ''); setEditing(false); }}
               className="p-1.5 rounded-lg text-bark-300 hover:bg-cream-100 mt-0.5"><X className="w-4 h-4" /></button>
           </div>
         ) : (
@@ -252,8 +237,8 @@ function NeighborhoodField({ campId, value, communitySlug }: { campId: string; v
             <span className={cn('text-sm', !current ? 'text-bark-200 italic' : 'text-bark-600 dark:text-cream-300')}>
               {current || 'Not set'}
             </span>
-            <button onClick={() => { setDraft(current ?? ''); setEditing(true); }}
-              className="sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded text-bark-300 hover:text-bark-500 hover:bg-cream-100 dark:hover:bg-bark-600 transition-all shrink-0">
+            <button aria-label={`Edit neighborhood`} onClick={() => { setDraft(current ?? ''); setError(''); setEditing(true); }}
+              className="p-1 rounded text-bark-300 hover:text-bark-500 hover:bg-cream-100 dark:hover:bg-bark-600 transition-all shrink-0">
               <Pencil className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -272,10 +257,10 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
   const [groups, setGroups] = useState<AgeGroup[]>(initial);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Omit<AgeGroup, 'id'>[]>([]);
-  const [saving, setSaving] = useState(false);
-  const router = useRouter();
+  const { saving, error, setError, saveJson } = useAdminSave();
 
   function startEdit() {
+    setError('');
     setDraft(groups.map(g => ({ label: g.label, minAge: g.minAge, maxAge: g.maxAge, minGrade: g.minGrade, maxGrade: g.maxGrade })));
     setEditing(true);
   }
@@ -296,18 +281,11 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
   }
 
   async function save() {
-    setSaving(true);
-    const res = await fetch(`/api/admin/camps/${campId}/age-groups`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ageGroups: draft.filter(r => r.label.trim()) }),
-    });
-    if (res.ok) {
-      const saved = await res.json();
+    const saved = await saveJson<AgeGroup[]>(`/api/admin/camps/${campId}/age-groups`, { ageGroups: draft }, 'PUT');
+    if (saved) {
       setGroups(saved);
       setEditing(false);
-      router.refresh();
     }
-    setSaving(false);
   }
 
   const [attestingAg, setAttestingAg] = useState(false);
@@ -361,7 +339,7 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
           </div>
         )}
         <p className="text-xs text-bark-200 mt-2">
-          minAge/maxAge values power age filters — keep them accurate. Label is display-only.
+          Families filter by minimum and maximum age. The label appears on the listing.
         </p>
       </div>
     );
@@ -374,29 +352,30 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
         <p className="text-xs text-bark-300">Editing — changes replace all existing groups</p>
       </div>
 
-      <div className="space-y-2 mb-3">
-        <div className="grid grid-cols-[1fr_60px_60px_60px_60px_28px] gap-1.5 text-xs text-bark-300 font-semibold uppercase tracking-wide px-1">
+      <div className="space-y-2 mb-3 overflow-x-auto">
+        <div className="grid min-w-[440px] grid-cols-[1fr_60px_60px_60px_60px_28px] gap-1.5 text-xs text-bark-300 font-semibold uppercase tracking-wide px-1">
           <span>Label</span><span>Min Age</span><span>Max Age</span><span>Min Gr</span><span>Max Gr</span><span />
         </div>
         {draft.map((row, i) => (
-          <div key={i} className="grid grid-cols-[1fr_60px_60px_60px_60px_28px] gap-1.5 items-center">
-            <input value={row.label} onChange={e => updateRow(i, 'label', e.target.value)}
+          <div key={i} className="grid min-w-[440px] grid-cols-[1fr_60px_60px_60px_60px_28px] gap-1.5 items-center">
+            <input disabled={saving} aria-label={`Group ${i + 1} label`} value={row.label} onChange={e => updateRow(i, 'label', e.target.value)}
               placeholder="e.g. K–2nd, Ages 6–8"
               className="text-sm border border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-2 py-1 focus:outline-none focus:border-pine-400" />
             {(['minAge','maxAge','minGrade','maxGrade'] as const).map(f => (
-              <input key={f} type={f === 'minGrade' || f === 'maxGrade' ? 'text' : 'number'} min={0} max={99}
+              <input disabled={saving} aria-label={`Group ${i + 1} ${f}`} key={f} type={f === 'minGrade' || f === 'maxGrade' ? 'text' : 'number'} min={0} max={99}
                 value={row[f] == null ? '' : (f === 'minGrade' || f === 'maxGrade' ? formatGradeValue(row[f]) : row[f])}
                 onChange={e => updateRow(i, f, e.target.value)}
                 placeholder={f === 'minGrade' || f === 'maxGrade' ? 'K' : undefined}
                 className="text-sm border border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-2 py-1 focus:outline-none focus:border-pine-400 text-center" />
             ))}
-            <button onClick={() => setDraft(prev => prev.filter((_, idx) => idx !== i))}
+            <button disabled={saving} aria-label={`Remove group ${i + 1}`} onClick={() => setDraft(prev => prev.filter((_, idx) => idx !== i))}
               className="p-1 text-bark-200 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
           </div>
         ))}
       </div>
 
-      <button onClick={addRow}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <button disabled={saving} onClick={addRow}
         className="flex items-center gap-1 text-xs text-pine-500 hover:text-pine-700 mb-4">
         <Plus className="w-3.5 h-3.5" /> Add row
       </button>
@@ -431,9 +410,8 @@ function EditableField({
   const [editing, setEditing] = useState(false);
   const [current, setCurrent] = useState(value);
   const [draft, setDraft] = useState<unknown>(normalizeEditableValue(field, value, type));
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, saveJson } = useAdminSave();
   const [attesting, setAttesting] = useState(false);
-  const router = useRouter();
 
   async function handleAttest() {
     if (!onAttest) return;
@@ -443,18 +421,10 @@ function EditableField({
   }
 
   async function save() {
-    setSaving(true);
-    const payloadValue = parseEditableValue(field, draft, type);
-    const r = await fetch(`/api/admin/camps/${campId}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ [field]: payloadValue }),
-    }).catch(() => null);
-    setSaving(false);
-    if (r?.ok) {
-      setCurrent(payloadValue);
-      setEditing(false);
-      router.refresh();
-    }
+    const next = parseEditableValue(field, draft, type);
+    if (!await saveJson(`/api/admin/camps/${campId}`, { [field]: next })) return;
+    setCurrent(next);
+    setEditing(false);
   }
 
   function cancel() {
@@ -467,6 +437,7 @@ function EditableField({
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">{label}</dt>
       <FieldTimelineNote timeline={timeline} className="mb-1 text-[11px] text-bark-300" />
       <dd className="flex items-start gap-2">
+        {editing && error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         {editing ? (
           <div className="flex-1 flex items-start gap-1.5">
             <CampFieldInput
@@ -477,11 +448,11 @@ function EditableField({
               onCancel={cancel}
               className="border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 focus:border-pine-400"
             />
-            <button onClick={save} disabled={saving}
+            <button aria-label={`Save ${label}`} onClick={save} disabled={saving}
               className="p-1.5 rounded-lg text-pine-600 hover:bg-pine-50 disabled:opacity-40 transition-colors mt-0.5">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
             </button>
-            <button onClick={cancel}
+            <button aria-label="Cancel edit" disabled={saving} onClick={cancel}
               className="p-1.5 rounded-lg text-bark-300 hover:bg-cream-100 transition-colors mt-0.5">
               <X className="w-4 h-4" />
             </button>
@@ -505,8 +476,8 @@ function EditableField({
                   <ShieldCheck className="w-3 h-3" />
                 </span>
               )}
-              <button onClick={() => { setDraft(normalizeEditableValue(field, current, type)); setEditing(true); }}
-                className="sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded text-bark-300 hover:text-bark-500 hover:bg-cream-100 dark:hover:bg-bark-600 transition-all"
+              <button aria-label={`Edit ${label}`} onClick={() => { setDraft(normalizeEditableValue(field, current, type)); setError(''); setEditing(true); }}
+                className="p-1 rounded text-bark-300 hover:text-bark-500 hover:bg-cream-100 dark:hover:bg-bark-600 transition-all"
                 title={`Edit ${label}`}>
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -551,81 +522,6 @@ function AttestInlineButton({ isAttested, onAttest }: { isAttested: boolean; onA
       {attesting ? <Loader2 className="w-3 h-3 animate-spin" /> : <ShieldCheck className="w-3 h-3" />}
       Attest
     </button>
-  );
-}
-
-// ── Crawl button ──────────────────────────────────────────────────────────────
-
-function CrawlButton({ campId, websiteUrl }: { campId: string; websiteUrl: string | null }) {
-  const [phase, setPhase] = useState<'idle' | 'queued' | 'crawling' | 'done' | 'error'>('idle');
-  const [msg, setMsg] = useState('');
-  const [runId, setRunId] = useState<string | null>(null);
-
-  if (!websiteUrl) return null;
-
-  async function crawl() {
-    setPhase('queued');
-    setMsg('');
-    const res = await fetch(`/api/admin/camps/${campId}/crawl`, { method: 'POST' }).catch(() => null);
-    if (!res?.ok) {
-      const errText = await res?.text().catch(() => '');
-      setPhase('error');
-      setMsg(errText || 'Failed to start crawl.');
-      setTimeout(() => { setPhase('idle'); setMsg(''); }, 8000);
-      return;
-    }
-    const { runId: rid } = await res.json();
-    setRunId(rid);
-    setPhase('crawling');
-
-    // Poll until done
-    const poll = setInterval(async () => {
-      const r = await fetch(`/api/admin/crawl/${rid}/status-json`).catch(() => null);
-      if (!r?.ok) return;
-      const data = await r.json().catch(() => null);
-      if (!data) return;
-      if (data.status === 'COMPLETED') {
-        clearInterval(poll);
-        setPhase('done');
-        setMsg(data.newProposals > 0
-          ? `Done · ${data.newProposals} proposal${data.newProposals !== 1 ? 's' : ''} generated`
-          : 'Done · no changes detected');
-        setTimeout(() => { setPhase('idle'); setMsg(''); setRunId(null); }, 12000);
-      } else if (data.status === 'FAILED') {
-        clearInterval(poll);
-        setPhase('error');
-        setMsg('Crawl failed — check Crawl Monitor for details');
-        setTimeout(() => { setPhase('idle'); setMsg(''); setRunId(null); }, 10000);
-      }
-    }, 3000);
-    setTimeout(() => clearInterval(poll), 310_000);
-  }
-
-  const isActive = phase === 'queued' || phase === 'crawling';
-  const label = phase === 'queued' ? 'Queued…' : phase === 'crawling' ? 'Crawling…' : 'Crawl';
-
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      {msg && (
-        <span className={`text-xs ${phase === 'error' ? 'text-red-400' : phase === 'done' ? 'text-pine-600 dark:text-pine-400' : 'text-bark-400 dark:text-bark-300'}`}>
-          {msg}
-        </span>
-      )}
-      {runId && (phase === 'done' || phase === 'error') && (
-        <a href={`/admin/crawls?runId=${runId}`} className="text-xs text-pine-500 hover:text-pine-600 underline">
-          View log
-        </a>
-      )}
-      <button
-        onClick={crawl}
-        disabled={isActive}
-        className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-cream-300 dark:border-bark-500 text-bark-400 hover:text-pine-600 hover:border-pine-300 dark:hover:border-pine-500 dark:hover:text-pine-400 transition-colors disabled:opacity-50"
-        title="Crawl this camp's website and generate a change proposal"
-      >
-        {isActive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-        {label}
-      </button>
-    </div>
   );
 }
 
@@ -695,102 +591,6 @@ function MarkVerifiedButton({ campId, status }: { campId: string; status: string
   );
 }
 
-// ── Site hints ────────────────────────────────────────────────────────────────
-
-function SiteHintsSection({ domain, initialHints }: { domain: string; initialHints: SiteHint[] }) {
-  const [hints, setHints] = useState<SiteHint[]>(initialHints);
-  const [newHint, setNewHint] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [showAdd, setShowAdd] = useState(false);
-
-  async function addHint() {
-    if (!newHint.trim()) return;
-    setAdding(true);
-    const res = await fetch('/api/admin/site-hints', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domain, hint: newHint }),
-    });
-    if (res.ok) { const h = await res.json(); setHints(p => [...p, h]); setNewHint(''); setShowAdd(false); }
-    setAdding(false);
-  }
-
-  async function toggleActive(hint: SiteHint) {
-    const res = await fetch(`/api/admin/site-hints/${hint.id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ active: !hint.active }),
-    });
-    if (res.ok) setHints(p => p.map(h => h.id === hint.id ? { ...h, active: !h.active } : h));
-  }
-
-  async function deleteHint(id: string) {
-    const res = await fetch(`/api/admin/site-hints/${id}`, { method: 'DELETE' });
-    if (res.ok) setHints(p => p.filter(h => h.id !== id));
-  }
-
-  return (
-    <div className="glass-panel p-5">
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Crawl Hints</h2>
-          <p className="text-xs text-bark-300 mt-0.5">
-            Injected into the LLM prompt when crawling <span className="font-mono">{domain}</span>
-          </p>
-        </div>
-        <button onClick={() => setShowAdd(v => !v)}
-          className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-cream-300 dark:border-bark-500 text-bark-400 hover:text-pine-600 hover:border-pine-300 transition-colors">
-          <Plus className="w-3.5 h-3.5" /> Add hint
-        </button>
-      </div>
-
-      {hints.length === 0 && !showAdd && (
-        <p className="text-xs text-bark-300 italic">No hints yet. Add one to guide future extractions for this site.</p>
-      )}
-      <div className="space-y-2">
-        {hints.map(h => (
-          <div key={h.id} className={cn(
-            'flex items-start gap-2.5 rounded-xl px-3 py-2.5 border text-sm transition-opacity',
-            h.active ? 'bg-pine-50/30 dark:bg-pine-900/20 border-pine-200/60 dark:border-pine-700/40'
-                     : 'bg-cream-100/40 dark:bg-bark-700/30 border-cream-300/40 opacity-50'
-          )}>
-            <div className="flex-1 min-w-0">
-              <p className={cn('text-sm leading-relaxed', h.active ? 'text-bark-600 dark:text-cream-300' : 'text-bark-300 line-through')}>{h.hint}</p>
-              <p className="text-xs text-bark-300 mt-0.5">
-                {h.source === 'from_review' ? '↳ from review' : 'manual'} · {h.createdBy} · {new Date(h.createdAt).toLocaleDateString()}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <button onClick={() => toggleActive(h)} title={h.active ? 'Disable' : 'Enable'}
-                className="p-1 text-bark-300 hover:text-pine-500 transition-colors">
-                {h.active ? <ToggleRight className="w-4 h-4 text-pine-500" /> : <ToggleLeft className="w-4 h-4" />}
-              </button>
-              <button onClick={() => deleteHint(h.id)} className="p-1 text-bark-300 hover:text-red-400 transition-colors">
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-      {showAdd && (
-        <div className="mt-3 flex items-end gap-2">
-          <textarea autoFocus value={newHint} onChange={e => setNewHint(e.target.value)} rows={2}
-            placeholder={`e.g. "Session Full means FULL status, not CLOSED"`}
-            className="flex-1 text-sm border border-pine-300 dark:border-pine-600 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-3 py-2 focus:outline-none focus:border-pine-500 resize-none"
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addHint(); } if (e.key === 'Escape') setShowAdd(false); }} />
-          <div className="flex flex-col gap-1">
-            <button onClick={addHint} disabled={adding || !newHint.trim()}
-              className="p-2 rounded-lg text-pine-600 hover:bg-pine-50 disabled:opacity-40">
-              {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-            </button>
-            <button onClick={() => setShowAdd(false)} className="p-2 rounded-lg text-bark-300 hover:bg-cream-100 dark:hover:bg-bark-600">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Multi-select checkbox field ───────────────────────────────────────────────
 
 function MultiSelectField({ campId, field, label, value, options }: {
@@ -801,21 +601,14 @@ function MultiSelectField({ campId, field, label, value, options }: {
   options: { value: string; label: string }[];
 }) {
   const [current, setCurrent] = useState<string[]>(value ?? []);
-  const [saving, setSaving] = useState(false);
-  const router = useRouter();
+  const { saving, error, setError, saveJson } = useAdminSave();
 
   async function toggle(opt: string) {
     const next = current.includes(opt)
       ? current.filter(v => v !== opt)
       : [...current, opt];
-    if (next.length === 0) return; // require at least one
-    setSaving(true);
-    const res = await fetch(`/api/admin/camps/${campId}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ [field]: next }),
-    }).catch(() => null);
-    setSaving(false);
-    if (res?.ok) { setCurrent(next); router.refresh(); }
+    if (!next.length) return setError('Keep at least one option selected.');
+    if (await saveJson(`/api/admin/camps/${campId}`, { [field]: next })) setCurrent(next);
   }
 
   return (
@@ -827,6 +620,7 @@ function MultiSelectField({ campId, field, label, value, options }: {
         {options.map(opt => (
           <label key={opt.value} className="flex items-center gap-1.5 cursor-pointer">
             <input
+              disabled={saving}
               type="checkbox"
               checked={current.includes(opt.value)}
               onChange={() => toggle(opt.value)}
@@ -835,6 +629,7 @@ function MultiSelectField({ campId, field, label, value, options }: {
             <span className="text-sm text-bark-500 dark:text-cream-300">{opt.label}</span>
           </label>
         ))}
+        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       </dd>
     </div>
   );
@@ -843,13 +638,13 @@ function MultiSelectField({ campId, field, label, value, options }: {
 // ── Main editor ───────────────────────────────────────────────────────────────
 
 export function CampEditor({
-  camp, pendingProposals = [], siteHints = [], domain = '', provider = null, coverage = null,
+  camp, pendingProposals = [], siteHints, domain = '', provider = null, coverage = null,
 }: {
   camp: Camp; pendingProposals?: PendingProposal[];
   siteHints?: SiteHint[]; domain?: string; provider?: Provider | null;
   coverage?: CoverageResult | null;
 }) {
-  const [fieldSources, setFieldSources] = useState<Record<string, FieldSource> | null>(camp.fieldSources);
+  const fieldSources = camp.fieldSources;
   const [attestError, setAttestError] = useState<string | null>(null);
   const fieldTimeline = camp.fieldTimeline ?? {};
   const router = useRouter();
@@ -868,11 +663,6 @@ export function CampEditor({
       body: JSON.stringify({ fields: [field], notes }),
     }).catch(() => null);
     if (res?.ok) {
-      const now = new Date().toISOString();
-      setFieldSources(prev => ({
-        ...(prev ?? {}),
-        [field]: { excerpt: null, sourceUrl: 'admin:attested', approvedAt: now },
-      }));
       // An attestation can change the camp's status.
       router.refresh();
     } else {
@@ -937,7 +727,7 @@ export function CampEditor({
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Core Info</h2>
           <div className="flex items-center gap-2">
-            <CrawlButton campId={camp.id} websiteUrl={camp.websiteUrl} />
+            {camp.websiteUrl && !camp.archivedAt && <RecrawlButton campId={camp.id} campName={camp.name} />}
             <MarkVerifiedButton campId={camp.id} status={camp.dataConfidence} />
           </div>
         </div>
@@ -951,7 +741,7 @@ export function CampEditor({
             isAttested={isAttested('name')}
             timeline={fieldTimeline.name}
           />
-          <ProviderField campId={camp.id} providerId={camp.providerId} organizationName={camp.organizationName} provider={provider} />
+          <ProviderField campId={camp.id} organizationName={camp.organizationName} provider={provider} />
           <EditableField campId={camp.id} field="websiteUrl" label="Website URL" value={camp.websiteUrl}
             onAttest={attestProp('websiteUrl')} isAttested={isAttested('websiteUrl')} timeline={fieldTimeline.websiteUrl} />
           <MultiSelectField campId={camp.id} field="campTypes" label="Camp Types" value={camp.campTypes ?? []}
@@ -1070,7 +860,7 @@ export function CampEditor({
       )}
 
       {/* Site hints — managed at provider level if linked */}
-      {domain && provider ? (
+      {siteHints && domain && provider?.domain === domain ? (
         <div className="glass-panel p-5">
           <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-2">Crawl Hints</h2>
           <p className="text-sm text-bark-400 dark:text-bark-300">
@@ -1080,8 +870,8 @@ export function CampEditor({
             </Link>
           </p>
         </div>
-      ) : domain ? (
-        <SiteHintsSection domain={domain} initialHints={siteHints} />
+      ) : siteHints && domain ? (
+        <SiteHints key={domain} domain={domain} initialHints={siteHints} />
       ) : null}
 
       {/* Metadata */}

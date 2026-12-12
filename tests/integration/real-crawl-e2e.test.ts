@@ -31,6 +31,12 @@ const fixture = vi.hoisted(() => ({
   store: null as unknown,
 }));
 
+// Route tests run outside Next's request context. The promise is already running.
+vi.mock('next/server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/server')>(),
+  after: vi.fn(),
+}));
+
 vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
   resolveExtractionProvider: () => {
     const { provider, runtime } = createReplayProvider(fixture.proposals, fixture.model);
@@ -635,6 +641,17 @@ describe('an unchanged page is not re-read by the model', () => {
     expect(modelRequests()).toBe(before);
     expect(third.entry(campId).status).toBe('no_changes');
     expect(third.entry(campId).skipped).toBe('content_unchanged');
+  });
+});
+
+describe('explicit crawl targets', () => {
+  it('never expands an empty target set or an archived camp to a directory crawl', async () => {
+    const id = await seedCamp();
+    expect((await crawl([])).stored.totalCamps).toBe(0);
+    expect((await crawl([], { campIds: undefined, providerIds: ['absent'] })).stored.totalCamps).toBe(0);
+    await getTestPool().query('UPDATE "Camp" SET "archivedAt" = now() WHERE id = $1', [id]);
+    expect((await crawl([id])).stored.totalCamps).toBe(0);
+    expect(await proposalsFor(id)).toEqual([]);
   });
 });
 

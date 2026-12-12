@@ -6,9 +6,12 @@ import type { ReviewSessionEvent } from '@kontourai/survey';
 import {
   createPersistentReviewSessionEventStore,
   mountReviewWorkbench,
+  type ReviewSessionPersistenceStatus,
 } from '@kontourai/survey/review-workbench';
 import type { CampReviewQueueSession } from '@/lib/admin/survey-review-items';
 import { createCampSurveyPresentationAdapter } from '@/lib/admin/survey-presentation';
+
+const EMPTY_LABELS = {};
 
 /**
  * Mounts the embeddable Survey review workbench (field-diff cards, per-field
@@ -25,7 +28,8 @@ export function SurveyReviewWorkbench({
   isNewCamp = false,
   eventPersistence,
   onPersistedEventsChange,
-  fieldLabels = {},
+  onStatusChange,
+  fieldLabels = EMPTY_LABELS,
 }: {
   session: CampReviewQueueSession;
   isNewCamp?: boolean;
@@ -34,6 +38,7 @@ export function SurveyReviewWorkbench({
     readonly reviewSessionId: string;
     readonly initialEvents: readonly ReviewSessionEvent[];
   };
+  onStatusChange?: (status: ReviewSessionPersistenceStatus) => void;
   onPersistedEventsChange?: (events: readonly ReviewSessionEvent[]) => void;
   fieldLabels?: Record<string, string>;
 }) {
@@ -47,6 +52,7 @@ export function SurveyReviewWorkbench({
 
   useEffect(() => {
     if (!workbenchRef.current) return;
+    let active = true;
     mountReviewWorkbench(workbenchRef.current, session, {
       presentationAdapter,
       eventStore: eventPersistence
@@ -59,21 +65,24 @@ export function SurveyReviewWorkbench({
                 events,
                 expectedEventCount,
               );
-              onPersistedEventsChange?.(persisted.events);
+              if (active) onPersistedEventsChange?.(persisted.events);
               return persisted;
             },
             onStatusChange: (state) => {
-              setPersistenceError(state.status === 'error' ? 'Survey changes were not saved. Reload the review page before continuing.' : null);
+              if (!active) return;
+              onStatusChange?.(state.status);
+              setPersistenceError(!onStatusChange && state.status === 'error' ? 'Survey changes were not saved. Reload the review page before continuing.' : null);
             },
           })
         : createSessionStorageEventStore(storageKey),
     });
-  }, [eventPersistence, onPersistedEventsChange, presentationAdapter, session, storageKey]);
+    return () => { active = false; };
+  }, [eventPersistence, onStatusChange, onPersistedEventsChange, presentationAdapter, session, storageKey]);
 
   if (session.items.length === 0) {
     return (
       <div className="rounded-xl border border-cream-300/70 bg-cream-50/80 p-3 text-xs text-bark-400 admin-surface">
-        No Survey ReviewItems were generated for this proposal.
+        There are no fields to review.
       </div>
     );
   }
@@ -124,7 +133,8 @@ async function persistProposalReviewEvents(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reviewSessionId, events, expectedEventCount }),
   });
-  if (!response.ok) {
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.ok !== true || result.count !== events.length) {
     throw new Error(`Failed to persist Survey review events: ${response.status}`);
   }
   return {

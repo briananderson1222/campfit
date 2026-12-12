@@ -169,7 +169,7 @@ export function CampsTable({
                   </span>
                 )}
               </div>
-              {camp.websiteUrl
+              {archived === 'archived' ? null : camp.websiteUrl
                 ? <RecrawlButton campId={camp.id} campName={camp.name} />
                 : <UrlEditor campId={camp.id} />}
             </div>
@@ -247,7 +247,7 @@ export function CampsTable({
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      {camp.websiteUrl
+                      {archived === 'archived' ? null : camp.websiteUrl
                         ? <RecrawlButton campId={camp.id} campName={camp.name} />
                         : <UrlEditor campId={camp.id} />}
                       {camp.websiteUrl && (

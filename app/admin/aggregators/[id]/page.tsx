@@ -1,26 +1,3 @@
-/**
- * app/admin/aggregators/[id]/page.tsx — aggregator detail shell
- * (campfit#93, Wave 3 Task 3.2 + Wave 4 Task 4.2's wiring into this file's
- * reserved slot).
- *
- * Fetches `getAggregatorSource(id)` directly (same "Server Component calls
- * the repository, not its own API route" convention
- * `app/admin/providers/[providerId]/page.tsx` already uses for
- * `getProvider`) — `notFound()` for a missing row. Auth uses the row's own
- * `communitySlug` (an `AggregatorSource` column, unlike `Provider` which
- * needs a separate `getProviderCommunitySlug` lookup) — fetched BEFORE the
- * auth check here (opposite order from the provider page, which looks up
- * just the slug first) since `getAggregatorSource` returns the full row in
- * one query anyway; either order returns an identical `notFound()` with no
- * body on failure, so this reordering leaks no additional information.
- *
- * Renders, top to bottom: the ToS-gate status (always visible, per the
- * deliver instruction's "gate status must be prominent") — either the
- * prominent unrecorded-decision card (`TosDecisionForm mode="initial"`) or
- * a read-only decision receipt PLUS a collapsed re-decide form; the
- * "Run discovery" affordance (`RunDiscoveryButton`, disabled until
- * APPROVED); and the candidates curation panel (`CandidatesPanel`).
- */
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
@@ -28,8 +5,7 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { getAggregatorSource } from '@/lib/ingestion/aggregator/aggregator-repository';
 import { relativeDate, statusBadge, isTosApproved } from '../aggregators-view';
 import { TosDecisionForm } from './tos-decision-form';
-import { RunDiscoveryButton } from './run-discovery-button';
-import { CandidatesPanel } from './candidates-panel';
+import { AggregatorDiscovery } from './candidates-panel';
 import { TosReceiptWithRedecide } from './tos-receipt';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export default async function AggregatorDetailPage(props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
 
-  const aggregator = await getAggregatorSource(id).catch(() => null);
+  const aggregator = await getAggregatorSource(id);
   if (!aggregator) notFound();
 
   const auth = await requireAdminAccess({ communitySlug: aggregator.communitySlug, allowModerator: true });
@@ -80,14 +56,14 @@ export default async function AggregatorDetailPage(props: { params: Promise<{ id
           header, per the deliver instruction that gate status must be
           prominent. */}
       {aggregator.tosDecision === null ? (
-        <TosDecisionForm aggregatorId={aggregator.id} mode="initial" />
+        auth.access.isAdmin
+          ? <TosDecisionForm aggregatorId={aggregator.id} mode="initial" />
+          : <p className="glass-panel p-4">An admin must approve this site’s terms before you can run discovery.</p>
       ) : (
-        <TosReceiptWithRedecide aggregator={aggregator} />
+        <TosReceiptWithRedecide aggregator={aggregator} canEdit={auth.access.isAdmin} />
       )}
 
-      {/* Run discovery + curation (Wave 4, Task 4.2) */}
-      <RunDiscoveryButton aggregatorId={aggregator.id} tosApproved={tosApproved} />
-      <CandidatesPanel aggregatorId={aggregator.id} />
+      <AggregatorDiscovery aggregatorId={aggregator.id} tosApproved={tosApproved} />
     </div>
   );
 }

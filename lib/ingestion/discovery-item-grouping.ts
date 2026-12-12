@@ -50,20 +50,40 @@ export function groupDiscoveryItems(
     return FIELDS.has(proposal.fieldPath.slice(DISCOVERY_ITEMS_PREFIX.length) as Field);
   });
   const { items: indexedProposals, chunkBoundaryIndices } = assignGlobalItemIndices(filtered);
-  const groups = new Map<number, Partial<Record<Field, ExtractionProposal>>>();
+  const groups = new Map<number, ExtractionProposal[]>();
   for (const { globalIndex, proposal } of indexedProposals) {
-    const field = proposal.fieldPath.slice(DISCOVERY_ITEMS_PREFIX.length) as Field;
-    groups.set(globalIndex, { ...(groups.get(globalIndex) ?? {}), [field]: proposal });
+    const group = groups.get(globalIndex) ?? [];
+    group.push(proposal);
+    groups.set(globalIndex, group);
   }
 
   const warnings: string[] = [];
-  const items: GroupedDiscoveryItem[] = [];
-  for (const [index, fields] of [...groups].sort((a, b) => a[0] - b[0])) {
+  const records: Array<{ index: number; fields: Partial<Record<Field, ExtractionProposal>> }> = [];
+  for (const [index, group] of [...groups].sort((a, b) => a[0] - b[0])) {
     if (chunkBoundaryIndices.has(index)) {
-      warnings.push(
-        `items[${index}] was rebased across a traverse chunk boundary (the provider's raw pathIndices[0] restarted for a later chunk)`,
-      );
+      warnings.push(`items[${index}] was rebased across a traverse chunk boundary (the provider's raw pathIndices[0] restarted for a later chunk)`);
     }
+    const names = group.filter(p => p.fieldPath === "items[].name");
+    if (new Set(names.map(p => p.candidateValue)).size <= 1) {
+      records.push({ index, fields: Object.fromEntries(group.map(p => [p.fieldPath.slice(DISCOVERY_ITEMS_PREFIX.length), p])) });
+      continue;
+    }
+    // A provider can echo items[].name literally for every program. In that
+    // case encounter order alone cannot bind a URL or snippet to a name.
+    warnings.push(`items[${index}] contains several programs. Only explicitly named links were retained.`);
+    for (const name of names) {
+      const links = group.filter(p => {
+        if (p.fieldPath !== "items[].detailUrl") return false;
+        const label = p.provenance.excerpt.match(/^\[([^\]]+)\]\([^)]+\)$/)?.[1];
+        if (!label || !label.includes(String(name.candidateValue))) return false;
+        return !names.some(other => other.candidateValue !== name.candidateValue && label.includes(String(other.candidateValue)));
+      });
+      records.push({ index, fields: { name, ...(links.length === 1 ? { detailUrl: links[0] } : {}) } });
+    }
+  }
+
+  const items: GroupedDiscoveryItem[] = [];
+  for (const { index, fields } of records) {
     const name = String(fields.name?.candidateValue ?? "").trim();
     const nameExcerpt = fields.name?.provenance.excerpt ?? "";
     const nameLocator = fields.name?.provenance.locator ?? "";

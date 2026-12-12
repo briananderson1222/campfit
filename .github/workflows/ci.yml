@@ -53,7 +53,8 @@ jobs:
 
   render_fetch_proof:
     name: Render-fetch proof (Playwright headless fetch, #41)
-    runs-on: ubuntu-latest
+    # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: validate
 
@@ -82,7 +83,8 @@ jobs:
 
   shell_detect_retry_proof:
     name: Shell-detection auto-retry proof (traverse#11)
-    runs-on: ubuntu-latest
+    # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: validate
 
@@ -185,7 +187,8 @@ jobs:
   survey_browser_proof:
     name: Survey browser proof (manual, live database)
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
