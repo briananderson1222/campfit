@@ -11,8 +11,11 @@ async function refresh() {
   const limit = Number(process.env.REFRESH_LIMIT);
   if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
   const dry = process.env.DRY_RUN !== 'false';
-  const targets = await resolveCrawlCandidates({ priority: 'stale', dueOnly: true, limit });
-  log('Refresh selection', JSON.stringify({ dry, selected: targets.length, limit }));
+  const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
+  const scope = { staleReviewsOnly, dueOnly: !staleReviewsOnly };
+  const targets = await resolveCrawlCandidates({ priority: 'stale', ...scope, limit });
+  const pageCache = new Map();
+  log('Refresh selection', JSON.stringify({ dry, selected: targets.length, limit, staleReviewsOnly }));
   if (dry || !targets.length) return;
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     log('Refresh requires durable snapshot storage');
@@ -27,7 +30,7 @@ async function refresh() {
   for (let i = 0; i < targets.length; i += 10) {
     const ids = targets.slice(i, i + 10).map(c => c.id);
     const result = await runCrawlPipeline({
-      campIds: ids, dueOnly: true, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
+      campIds: ids, ...scope, pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
       discover: false, concurrency: 3,
       onProgress(event) {
         if (event.type === 'camp_error') {

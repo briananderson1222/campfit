@@ -50,7 +50,7 @@ import type { ExtractionCoverageEntry, ExtractionModelSource, ExtractionProvider
 import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetch";
 import type { Camp } from "@/lib/types";
 import type { ProposedChanges } from "@/lib/admin/types";
-import { runTraverseFetchAndAssemble } from "./traverse-pipeline";
+import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
 import { itemDisplayName } from "./traverse-extractor";
 import type { AssembledItem } from "./traverse-item-grouping";
 import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
@@ -72,6 +72,10 @@ export interface TraverseRecrawlOptions {
    * EXTRACTED name) — see this module's file doc / Stop-short risk 5.
    */
   campName: string;
+  /** A provider page already linked to several listings needs a positive name match. */
+  sharedPage?: boolean;
+  /** Only within one refresh, never between jobs. */
+  pageCache?: Map<string, TraverseCampFetchResult>;
   /** the known camp's full current row — `computeDiff`'s `current` (old-value diffing / populate-vs-update). */
   current: Camp;
   /** the known camp's `fieldSources` — `computeDiff` flags changes to fields approved in the last 30 days. */
@@ -328,7 +332,7 @@ type ItemSelection =
  * Select which of the page's `AssembledItem`s corresponds to the known
  * target camp. Never guesses on ambiguity (Stop-short risk 5):
  *  - 0 items: fails as `no-items`.
- *  - 1 item: unambiguous — a single-item page is assumed to be about the
+ *  - 1 item on a URL unique to the listing: assume it is about the
  *    requested camp (mirrors the retired legacy per-camp extractor's
  *    behavior, which had no multi-item concept at all).
  *  - >1 items: matched by normalized-name equality against the KNOWN camp's
@@ -336,17 +340,17 @@ type ItemSelection =
  *    multiple matches fail as `ambiguous-multi-item` rather than silently
  *    picking one and risking a wrong-camp write.
  */
-function selectTargetItem(items: AssembledItem[], campName: string): ItemSelection {
+function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false): ItemSelection {
   if (items.length === 0) {
     return { reason: "no-items", detail: "traverse extracted zero items from this page" };
   }
-  if (items.length === 1) {
+  if (items.length === 1 && !sharedPage) {
     return { item: items[0] };
   }
   const targetNorm = normalizeItemName(campName);
   const matches = items.filter((it) => {
     const candidate = it.scalars.name?.candidateValue;
-    return typeof candidate === "string" && normalizeItemName(candidate) === targetNorm;
+    return !!targetNorm && typeof candidate === "string" && normalizeItemName(candidate) === targetNorm;
   });
   if (matches.length === 1) {
     return { item: matches[0] };
@@ -375,7 +379,13 @@ export async function runTraverseRecrawlForCamp(
     render: opts.requiresRender,
   };
 
-  const fetchResult = await runTraverseFetchAndAssemble(src, {
+  const extraFieldHints = buildExtraFieldHints(opts);
+  // The orchestrator serializes work on the same domain. Capture once for
+  // identical jobs, retain the real snapshot reference and count spend once.
+  const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
+  const key = JSON.stringify([src.url, src.render, opts.provider.name, extraFieldHints]);
+  const cached = cache?.get(key);
+  const fetchResult = cached ?? await runTraverseFetchAndAssemble(src, {
     provider: opts.provider,
     store: opts.store,
     // `runTraverseFetchAndAssemble` never calls `sink` (it only fetches +
@@ -392,7 +402,7 @@ export async function runTraverseRecrawlForCamp(
     revalidate: true,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,
-    extraFieldHints: buildExtraFieldHints(opts),
+    extraFieldHints,
     maxContentChars: opts.maxContentChars,
     maxProviderCalls: opts.maxProviderCalls,
     maxTotalTokens: opts.maxTotalTokens,
@@ -400,13 +410,14 @@ export async function runTraverseRecrawlForCamp(
     now: opts.now,
   });
 
+  if (!cached) cache?.set(key, fetchResult);
   const coverage = summarizeCoverage(fetchResult.coverage);
   const shared = {
     model: fetchResult.model ? `traverse:${fetchResult.model}` : "traverse:unknown",
     snapshot: { ref: fetchResult.snapshotRef, bodyHash: fetchResult.snapshotBodyHash },
-    tokensUsed: fetchResult.tokensUsed,
-    providerCalls: fetchResult.providerCalls,
-    latencyMs: fetchResult.latencyMs,
+    tokensUsed: cached ? null : fetchResult.tokensUsed,
+    providerCalls: cached ? 0 : fetchResult.providerCalls,
+    latencyMs: cached ? 0 : fetchResult.latencyMs,
     warnings: fetchResult.warnings,
     ...(fetchResult.contentFingerprint ? { contentFingerprint: fetchResult.contentFingerprint } : {}),
     ...(fetchResult.modelSource ? { modelSource: fetchResult.modelSource } : {}),
@@ -459,7 +470,7 @@ export async function runTraverseRecrawlForCamp(
     };
   }
 
-  const selection = selectTargetItem(fetchResult.items, opts.campName);
+  const selection = selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage);
   if ("reason" in selection) {
     const error = `traverse-recrawl:${selection.reason}: ${selection.detail}`;
     return {

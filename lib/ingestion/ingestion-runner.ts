@@ -251,5 +251,5 @@ export function printReport(report: IngestionReportEntry[], summary: IngestionSu
       `📦 ${summary.embeddedStateAvailableSources} source(s) had usable embedded state available (render skipped).`
     );
   }
-  console.log(`✅ Done: ${summary.totalItemsRouted} items routed to review, ${summary.totalErrors} errors`);
+  console.log(`${summary.failedSources ? "⚠️" : "✅"} ${summary.totalItemsRouted} items routed to review, ${summary.totalErrors} errors`);
 }

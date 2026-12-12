@@ -21,6 +21,7 @@
  */
 export function classifyError(error: string) {
   const lower = error.toLowerCase();
+  if (lower.startsWith('review-preserved:')) return 'REVIEW_PRESERVED';
 
   // ── traverse-recrawl-adapter.ts / crawl-pipeline.ts's own tagged strings ──
   // (`traverse-recrawl:<reason>: ...`) — checked first since they're the most

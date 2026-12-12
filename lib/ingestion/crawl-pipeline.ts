@@ -32,7 +32,7 @@
  *    selection layered on top of `campIds`/`providerIds`/`limit`, or with a
  *    curated `sources` batch; #92 does not need a new seam, just this one.
  */
-import { CRAWLABLE_SQL, DUE_SQL } from '@/lib/admin/crawl-queue';
+import { CRAWLABLE_SQL, DUE_SQL, STALE_REVIEW_SQL } from '@/lib/admin/crawl-queue';
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
@@ -356,6 +356,8 @@ export interface CrawlOptions {
   trigger?: 'MANUAL' | 'SCHEDULED';
   campIds?: string[];
   dueOnly?: boolean;
+  staleReviewsOnly?: boolean;
+  pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
   limit?: number;
@@ -492,6 +494,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
+               EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
+                  AND other."websiteUrl" = c."websiteUrl") AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -500,7 +504,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}`
+         WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}
+           ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
@@ -522,6 +527,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
+               EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
+                  AND other."websiteUrl" = c."websiteUrl") AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -582,7 +589,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   }
 }
 
-type KnownCampRow = Camp & { id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
+type KnownCampRow = Camp & { sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
 
 /**
  * The fingerprint a crawl may skip extraction on, or null when it must
@@ -655,6 +662,7 @@ async function runKnownCampStrategy(
   let globalIndex = 0;
 
   const providerDiscoveryRoots = options.providerDiscoveryRoots ?? {};
+  const pageCache = options.pageCache ?? new Map();
   const domainTasks = Array.from(domainMap.values()).map(domainCamps =>
     semaphore.run(async () => {
       // ── Discovery pre-pass ──────────────────────────────────────────────────
@@ -768,6 +776,8 @@ async function runKnownCampStrategy(
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
+                sharedPage: camp.sharedPage,
+                pageCache,
                 current: camp as unknown as Camp,
                 fieldSources,
                 siteHints,
@@ -850,6 +860,7 @@ async function runKnownCampStrategy(
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,
+                refreshGuard: options.staleReviewsOnly ? 'stale' : options.dueOnly ? 'empty' : undefined,
                 sourceUrl: camp.websiteUrl,
                 rawExtraction: result.rawExtraction,
                 proposedChanges,

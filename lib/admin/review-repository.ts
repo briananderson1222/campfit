@@ -1,3 +1,4 @@
+import { UNTOUCHED_REVIEW_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
 import type { Pool, PoolClient } from 'pg';
 import type { SnapshotStore } from '@kontourai/traverse/fetch';
@@ -15,6 +16,8 @@ import { isBatchSelectableFieldClaim } from './proposal-classification';
 export async function createProposal(opts: {
   campId: string;
   crawlRunId: string;
+  /** Only unattended refreshes need a compare-and-set on the review queue. */
+  refreshGuard?: 'empty' | 'stale';
   sourceUrl: string;
   rawExtraction: Record<string, unknown>;
   proposedChanges: ProposedChanges;
@@ -46,6 +49,20 @@ export async function createProposal(opts: {
     // with it over the Camp and proposal rows.
     await lockCampClaims(client, opts.campId);
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`camp-proposal:${opts.campId}`]);
+    if (opts.refreshGuard) {
+      const { rows } = await client.query<{ untouched: boolean; covered: boolean }>(`
+        SELECT (${UNTOUCHED_REVIEW_SQL}) AS untouched,
+          NOT EXISTS (SELECT 1 FROM jsonb_object_keys(proposal."proposedChanges") AS f(key)
+            WHERE NOT (f.key = ANY($2::text[]))) AS covered
+        FROM "CampChangeProposal" proposal
+        WHERE proposal."campId" = $1 AND proposal.status = 'PENDING' FOR UPDATE OF proposal`,
+        [opts.campId, Object.keys(opts.proposedChanges)]);
+      if (opts.refreshGuard === 'empty' ? rows.length > 0 :
+          rows.length !== 1 || !rows[0].untouched || !rows[0].covered ||
+          !opts.snapshotRef || !opts.snapshotBodyHash || opts.rawExtraction.incomplete) {
+        throw new Error('review-preserved: open review changed, has reviewer work, or contains evidence missing from this extraction.');
+      }
+    }
     // `createdAt` is stamped here, after the lock, not by the column default
     // (`now()`, the transaction's start, taken before the lock wait). Whoever
     // takes the lock last then also has the latest `createdAt`, so the crawl's

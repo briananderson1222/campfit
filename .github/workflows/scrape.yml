@@ -10,7 +10,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, report, migrate-crawl-state, refresh, repair-links]
+        options: [sources, report, migrate-crawl-state, refresh, repair-links, stale-reviews]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
@@ -32,7 +32,7 @@ jobs:
     name: Scrape camp sites
     # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ inputs.operation == 'refresh' && 330 || 30 }}
+    timeout-minutes: ${{ (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews') && 330 || 30 }}
     concurrency:
       group: campfit-scraper-${{ (inputs.operation == 'report' || inputs.dry_run) && github.run_id || 'live' }}
       cancel-in-progress: false
@@ -73,12 +73,13 @@ jobs:
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
       - name: Refresh existing listings
-        if: inputs.operation == 'refresh'
+        if: inputs.operation == 'refresh' || inputs.operation == 'stale-reviews'
         run: |
           pnpm exec tsx scripts/refresh-directory.ts
           pnpm exec tsx scripts/crawl-queue-report.ts
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          REFRESH_SCOPE: ${{ inputs.operation }}
           REFRESH_LIMIT: ${{ inputs.limit }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -115,6 +116,7 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCE: ${{ inputs.source }}
+          TRAVERSE_CHUNK_SIZE: ${{ inputs.source == 'idtech' && '3500' || '' }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ !inputs.dry_run && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ !inputs.dry_run && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}

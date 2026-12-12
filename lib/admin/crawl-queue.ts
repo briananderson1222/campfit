@@ -7,6 +7,15 @@ export const WEBSITE_SQL = `COALESCE(c."websiteUrl" ~* '^https?://[[:alnum:]-]+(
 export const CRAWLABLE_SQL = `${PUBLIC_CAMP_SQL} AND ${WEBSITE_SQL}`;
 export const PENDING_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND proposal.status = 'PENDING')`;
+export const UNTOUCHED_REVIEW_SQL = `proposal.status = 'PENDING'
+  AND proposal."createdAt" < now() - interval '30 days'
+  AND proposal."reviewedAt" IS NULL AND proposal."reviewedBy" IS NULL
+  AND COALESCE(proposal."reviewerNotes", '') = '' AND cardinality(proposal."appliedFields") = 0
+  AND NOT EXISTS (SELECT 1 FROM "SurveyReviewSession" s WHERE s."proposalId" = proposal.id)
+  AND NOT EXISTS (SELECT 1 FROM "SurveyReviewEvent" e WHERE e."proposalId" = proposal.id)`;
+export const STALE_REVIEW_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
+  WHERE proposal."campId" = c.id AND ${UNTOUCHED_REVIEW_SQL})
+  AND COALESCE(c."lastCrawlAttemptAt", '-infinity') < now() - interval '24 hours'`;
 export const DUE_SQL = `(COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
   OR EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
     AND fix."fieldName" = 'websiteUrl' AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt")))

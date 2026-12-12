@@ -1,5 +1,5 @@
 /** Shared ranking for the admin preview, scheduled jobs and directory refresh. */
-import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL } from './crawl-queue';
+import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, STALE_REVIEW_SQL } from './crawl-queue';
 import { getPool } from '@/lib/db';
 import { asCrawlSchemaError } from './crawl-repository';
 
@@ -30,6 +30,7 @@ export interface ResolveCrawlCandidatesOptions {
   limit: number;
   /** Keep recent attempts and open reviews out of automatic batches. */
   dueOnly?: boolean;
+  staleReviewsOnly?: boolean;
   /**
    * `string` — a single explicit community filter (the route's `community`
    * query param). `string[]` — a moderator's scoped-communities restriction
@@ -47,6 +48,7 @@ export async function resolveCrawlCandidates(
 
   let whereClause = CRAWLABLE_SQL;
   if (opts.dueOnly) whereClause += ` AND ${DUE_SQL}`;
+  if (opts.staleReviewsOnly) whereClause += ` AND ${STALE_REVIEW_SQL}`;
   const params: unknown[] = [];
 
   if (typeof opts.communitySlug === 'string') {

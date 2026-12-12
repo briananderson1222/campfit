@@ -20,6 +20,8 @@ type Row = {
 
 function recommendation(kind: string) {
   switch (kind) {
+    case 'REVIEW_PRESERVED':
+      return 'The pending proposal has been kept. Review it before requesting another crawl.';
     case 'EXTRACTION_FAILED':
       return 'No usable model response. Check the crawl log and retry with a narrower program page.';
     case 'MISSING_PAGE':
@@ -123,6 +125,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               <option value="TOO_MANY_REDIRECTS">Too many redirects</option>
               <option value="TIMEOUT">Timeout</option>
               <option value="INVALID_URL">Invalid URL</option>
+              <option value="REVIEW_PRESERVED">Review preserved</option>
               <option value="EXTRACTION_FAILED">No model response</option>
               <option value="CONFIG_ERROR">Config error</option>
               <option value="NO_SNAPSHOT">No snapshot</option>
