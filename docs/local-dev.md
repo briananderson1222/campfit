@@ -51,7 +51,9 @@ Running a DB-backed test against `campfit_local` erases any seed data in that da
 
 ## Tier 2: full admin UI and authentication
 
-The complete admin browser flow still needs Supabase Auth, or a future compatible auth shim. Reproducing authentication is outside this DB-only environment. Data-layer jobs and tests that do not enter authenticated UI flows do not need Supabase credentials.
+For a repeatable walkthrough, follow the [admin and family workflow audit](admin-launch-audit.md). The `test:admin-browser` command starts a test-only local Auth service and a Next.js server with synthetic accounts and a separate, disposable `campfit_audit_test` database. It resets that database on each run.
+
+Hosted authentication, OAuth callbacks and password recovery still require configured Supabase credentials. The local test service only covers fixture sessions and the admin user list.
 
 ## CI and the live database
 
@@ -59,7 +61,7 @@ No `pull_request` or `push` job in `.github/workflows/ci.yml` receives the
 repo's `PG*` or `SUPABASE_SERVICE_ROLE_KEY` secrets. DB-backed jobs
 (`verify_admin`, `review_apply_unit_tests`) run against a throwaway `postgres:16`
 service container built from `prisma/migrations`, and `build` uses placeholder
-public Supabase values. The Survey browser proof needs hosted Supabase Auth and
+public Supabase values. The separate manual Survey browser proof needs hosted Supabase Auth and
 writes a decision onto a real pending proposal, so it runs only as the manual
 `survey_browser_proof` job (`workflow_dispatch`) and touches the live database.
 
