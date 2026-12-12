@@ -51,10 +51,11 @@ export function statesADate(text: string): boolean {
  *  - every two-digit number chained after such a year by up to three
  *    non-alphanumeric characters (any dash, "/", ",", ";", "|", "~", "+",
  *    "·", an apostrophe...) or by "to", "through", "thru", "and", "or", "&":
- *    "2026-27", "2026 '27", "2026/27/28", "2026 - 12 spots". Two exceptions
- *    only: a valid time ("10:00" with the hour 0-23 and minutes 00-59, or
- *    "9 am" with the hour 1-12) ends the chain, and so does a date written
- *    year first ("2027-06-14");
+ *    "2026-27", "2026 '27", "2026/27/28", "2026 - 12 spots". A valid time
+ *    ("10:00" with the hour 0-23 and minutes 00-59, or "9 am" with the
+ *    hour 1-12) interrupts the chain. It also stops at a date written
+ *    year first ("2027-06-14") or a complete numeric date after a range
+ *    separator ("06/21/2027-06/25/2027");
  *  - a numeric date's two-digit year ("6/14/26"), an abbreviated year ("Summer
  *    '26") and a fiscal year ("FY27", "FY'27").
  * Any Unicode decimal digit (full-width, Arabic-Indic, Devanagari,
@@ -133,8 +134,12 @@ export function yearsStatedIn(raw: string): Set<number> {
         rest = after.replace(/^(?::[0-5]\d|\s*[ap]\.?\s?m\b\.?)/i, "");
         continue;
       }
-      // A date written year first ("2027-06-14", "2027/06/14"): month, then day.
       const separator = chained[0].slice(0, chained[0].length - 2);
+      // A second MM/DD/YYYY starts a new date. The outer loop reads its
+      // year independently, including when a session crosses New Year.
+      const nextDate = /^\/(\d{1,2})\/((?:19|20)\d{2})(?![\d/])/.exec(after);
+      if (nextDate && RANGE_JOINER_RE.test(separator) && isoDate(Number(nextDate[2]), value, Number(nextDate[1]))) break;
+      // A date written year first ("2027-06-14", "2027/06/14"): month, then day.
       const day = /^([-/.])(\d{1,2})(?!\d)/.exec(after);
       if (/^[-/.]$/.test(separator) && day && day[1] === separator && value >= 1 && value <= 12 && Number(day[2]) >= 1 && Number(day[2]) <= 31) break;
       years.add(first - (first % 100) + value);
