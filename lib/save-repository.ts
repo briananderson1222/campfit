@@ -1,11 +1,12 @@
-import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL } from './public-camp';
+import { publicAvailability } from './public-availability';
+import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
 import type { SavedCamp } from '@/lib/types';
 
 export async function getSavedCamps(userId: string): Promise<SavedCamp[]> {
   const { rows } = await getPool().query(
     `SELECT sc.id AS "saveId", sc."campId", sc."savedAt"::text, sc."notifyEmail", sc."notifyPush", sc."notifySms", sc.notes AS "saveNotes",
-      c.*, ${COMMUNITY_LABEL_SQL} AS "communityLabel", c."registrationOpenDate"::text AS "registrationOpenDate",
+      c.*, ${PUBLIC_NAME_SQL} AS "publicName", ${COMMUNITY_LABEL_SQL} AS "communityLabel", c."registrationOpenDate"::text AS "registrationOpenDate",
       c."registrationCloseDate"::text AS "registrationCloseDate",
       COALESCE(json_agg(DISTINCT jsonb_build_object(
         'id', ag."id", 'label', ag."label", 'minAge', ag."minAge", 'maxAge', ag."maxAge",
@@ -29,8 +30,8 @@ export async function getSavedCamps(userId: string): Promise<SavedCamp[]> {
   return rows.map((row) => ({
     id: row.saveId, campId: row.campId, savedAt: row.savedAt,
     notifyEmail: row.notifyEmail, notifyPush: row.notifyPush, notifySms: row.notifySms, notes: row.saveNotes,
-    camp: {
-      id: row.campId, slug: row.slug, name: row.name, description: row.description, notes: null,
+    camp: publicAvailability({
+      id: row.campId, slug: row.slug, name: row.publicName, description: row.description, notes: null,
       campType: row.campType, category: row.category,
       campTypes: row.campTypes ?? (row.campType ? [row.campType] : []),
       categories: row.categories ?? (row.category ? [row.category] : []),
@@ -42,7 +43,7 @@ export async function getSavedCamps(userId: string): Promise<SavedCamp[]> {
       communitySlug: row.communitySlug, displayName: row.communityLabel, dataConfidence: row.dataConfidence,
       lastVerifiedAt: row.lastVerifiedAt ?? null, sourceUrl: row.sourceUrl ?? null,
       ageGroups: row.ageGroups, schedules: row.schedules, pricing: row.pricing,
-    },
+    }),
   }));
 }
 

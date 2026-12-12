@@ -27,7 +27,8 @@ import {
   primaryCategory, getEffectiveStatus,
   primaryCampType,
 } from "@/lib/types";
-import { cn, formatCurrency, getAgeRangeSummary } from "@/lib/utils";
+import { cn, priceUnit, formatCurrency, getAgeRangeSummary } from "@/lib/utils";
+import { formatCampDate } from "@/lib/date-format";
 import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
@@ -256,7 +257,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                             <span className="font-display font-bold text-bark-700 text-sm whitespace-nowrap">
                               {formatCurrency(p.amount)}
                               <span className="text-xs font-normal text-bark-300">
-                                {p.unit === "PER_WEEK" ? "/wk" : p.unit === "PER_DAY" ? "/day" : ""}
+                                {priceUnit[p.unit]}
                               </span>
                             </span>
                           </div>
@@ -277,7 +278,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                       {s?.startTime ? (
                         <div>
                           <span className="text-sm text-bark-600">
-                            {s.startTime} – {s.endTime}
+                            {[s.startTime, s.endTime].filter(Boolean).join(" – ")}
                           </span>
                           {(s.earlyDropOff || s.latePickup) && (
                             <p className="text-xs text-bark-400 mt-0.5">
@@ -358,10 +359,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                     {c.registrationOpenDate ? (
                       <span className="text-sm text-amber-600 font-medium">
                         Opens{" "}
-                        {new Date(c.registrationOpenDate).toLocaleDateString(
-                          "en-US",
-                          { month: "short", day: "numeric" }
-                        )}
+                        {formatCampDate(c.registrationOpenDate, { month: "short", day: "numeric" })}
                       </span>
                     ) : (
                       <span className="text-sm text-bark-400">—</span>

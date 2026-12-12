@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface CampFiltersProps {
+  weeks: typeof SUMMER_WEEKS;
   filters: CampFilters;
   onFiltersChange: (filters: CampFilters) => void;
   onClose?: () => void;
@@ -36,6 +37,7 @@ const COST_RANGES = [
 ];
 
 export function CampFiltersPanel({
+  weeks,
   filters,
   onFiltersChange,
   onClose,
@@ -75,7 +77,7 @@ export function CampFiltersPanel({
           )}
           {onClose && (
             <button
-              onClick={onClose}
+              aria-label="Close filters" onClick={onClose}
               className="p-1.5 rounded-lg hover:bg-cream-200 transition-colors"
             >
               <X className="w-4 h-4 text-bark-400" />
@@ -199,7 +201,8 @@ export function CampFiltersPanel({
         </FilterSection>
 
         {/* Cost */}
-        <FilterSection title="Max Cost per Week">
+        <FilterSection title="Weekly price">
+          <p className="mb-2 text-sm text-bark-500">A price limit includes only camps with a listed weekly rate.</p>
           <div className="flex flex-wrap gap-2">
             {COST_RANGES.map((range) => (
               <button
@@ -224,9 +227,10 @@ export function CampFiltersPanel({
         </FilterSection>
 
         {/* Week */}
-        <FilterSection title="Available Week">
+        <FilterSection title="Scheduled week">
           <div className="flex flex-wrap gap-2">
-            {SUMMER_WEEKS.map((week) => (
+            {!weeks.length && <p className="text-sm text-bark-500">No summer dates listed yet.</p>}
+            {weeks.map((week) => (
               <button
                 key={week.start}
                 onClick={() =>

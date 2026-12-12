@@ -1,0 +1,51 @@
+import { expect, it } from 'vitest';
+import { currentSessions, publicAvailability } from '@/lib/public-availability';
+import { formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
+import { denverDate, type Camp, type CampPricing } from '@/lib/types';
+
+const today = '2026-12-12';
+const expired = { startDate: '2026-07-04', endDate: '2026-07-08' };
+const current = { startDate: '2026-12-11', endDate: today };
+const single = { startDate: today, endDate: null };
+const future = { startDate: '2027-01-03', endDate: '2027-01-08' };
+
+it('includes ongoing, single-day and future sessions through the end of their last day in Denver', () => {
+  const schedules = [expired, current, single, future, { startDate: '1970-01-01', endDate: today }];
+  expect(currentSessions(schedules, denverDate(new Date('2026-12-13T06:59:59Z')))).toEqual([current, single, future]);
+  expect(currentSessions(schedules, denverDate(new Date('2026-12-13T07:00:00Z')))).toEqual([future]);
+});
+
+const camp = {
+  schedules: [expired], dataConfidence: 'PLACEHOLDER', registrationStatus: 'COMING_SOON',
+  registrationOpenDate: '2026-01-04', registrationOpenTime: '9:00 AM',
+} as Camp;
+
+it('does not recycle last season’s opening, hours or registration status', () => {
+  expect(publicAvailability(camp, today)).toMatchObject({
+    schedules: [], registrationStatus: 'UNKNOWN', registrationOpenDate: null, registrationOpenTime: null,
+  });
+  expect(camp.schedules).toHaveLength(1);
+  expect(camp.registrationOpenDate).toBe('2026-01-04');
+  const status = (changes: Partial<Camp>) => publicAvailability({ ...camp, ...changes }, today).registrationStatus;
+  expect(status({ registrationStatus: 'OPEN', registrationOpenDate: null, schedules: [] })).toBe('UNKNOWN');
+  expect(status({ registrationStatus: 'CLOSED' })).toBe('CLOSED');
+  expect(status({ registrationOpenDate: '2027-02-04' })).toBe('COMING_SOON');
+  expect(status({ registrationOpenDate: today })).toBe('OPEN');
+  expect(status({ registrationCloseDate: '2026-12-15' })).toBe('OPEN');
+  expect(status({ registrationCloseDate: '2026-12-01' })).toBe('CLOSED');
+  expect(status({ registrationStatus: 'OPEN', dataConfidence: 'VERIFIED', registrationOpenDate: null, schedules: [] })).toBe('OPEN');
+});
+
+it('preserves the unit on the lowest rate and leaves missing prices and ages unspecified', () => {
+  const prices = [
+    { amount: 199.99, unit: 'PER_WEEK' },
+    { amount: 49, unit: 'PER_DAY' },
+    { amount: 125, unit: 'PER_SESSION' },
+  ] as CampPricing[];
+  expect(lowestRate(prices)).toEqual(prices[1]);
+  expect(lowestRate(prices, 'PER_WEEK')).toEqual(prices[0]);
+  expect(lowestRate(prices, 'PER_CAMP')).toBeNull();
+  expect(lowestRate([])).toBeNull();
+  expect(formatCurrency(199.99) + priceUnit.PER_WEEK).toBe('$199.99/week');
+  expect(getAgeRangeSummary([])).toBe('Ages not listed');
+});

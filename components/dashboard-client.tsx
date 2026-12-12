@@ -11,7 +11,7 @@ import {
 import {
   CATEGORY_LABELS, CATEGORY_COLORS, STATUS_CONFIG, getEffectiveStatus, SavedCamp, primaryCategory,
 } from "@/lib/types";
-import { cn, formatCurrency, getLowestPrice } from "@/lib/utils";
+import { cn, priceUnit, formatCurrency, lowestRate } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 
 const MAX_FREE_SAVES = 5;
@@ -89,12 +89,12 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {savedCamps.length > 0 && (
+          {savedCamps.some(({ camp }) => camp.schedules.length > 0) && (
             <a
               href="/api/calendar/export"
               download="my-campfit-camps.ics"
               className="btn-secondary text-sm gap-1.5"
-              title="Export all saved camps to calendar"
+              title="Export current and upcoming sessions"
             >
               <CalendarArrowDown className="w-4 h-4" />
               Export .ics
@@ -154,7 +154,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
             const camp = saved.camp;
             const status = STATUS_CONFIG[getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null)];
             const categoryColor = CATEGORY_COLORS[primaryCategory(camp)];
-            const lowestPrice = getLowestPrice(camp.pricing);
+            const lowestPrice = lowestRate(camp.pricing);
 
             return (
               <div
@@ -198,8 +198,8 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
                   )}
                   {lowestPrice !== null && (
                     <span className="font-semibold text-bark-500">
-                      {formatCurrency(lowestPrice)}
-                      {camp.pricing[0]?.unit === "PER_WEEK" ? "/wk" : ""}
+                      {formatCurrency(lowestPrice.amount)}
+                      {priceUnit[lowestPrice.unit]}
                     </span>
                   )}
                   {camp.registrationOpenDate && (

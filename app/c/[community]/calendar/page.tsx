@@ -16,7 +16,7 @@ export async function generateMetadata(
   return {
     alternates: { canonical: `/c/${params.community}/calendar` },
     title: `${displayName} Camp Calendar`,
-    description: `Browse kids' summer camp availability by week in ${displayName}. Find open spots that match your schedule.`,
+    description: `Browse summer camp dates by week in ${displayName}. Confirm availability with each provider.`,
   };
 }
 

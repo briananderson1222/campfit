@@ -381,8 +381,8 @@ export function getEffectiveStatus(
   status: RegistrationStatus,
   registrationOpenDate: string | null,
   registrationCloseDate: string | null,
+  today = denverDate(),
 ): RegistrationStatus {
-  const today = todayInDenver.format(new Date());
   if (registrationCloseDate && registrationCloseDate < today) return 'CLOSED';
   if (registrationOpenDate && registrationOpenDate > today) return 'COMING_SOON';
   if (status === 'COMING_SOON' && registrationOpenDate && registrationOpenDate <= today) return 'OPEN';
@@ -423,6 +423,9 @@ export function scheduledInWeek(camp: Pick<Camp, 'schedules'>, week: { start: st
 }
 
 const todayInDenver = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Denver' });
+export function denverDate(date = new Date()) {
+  return todayInDenver.format(date);
+}
 export function summerYear(date: Date) {
   const [year, month] = todayInDenver.format(date).split('-').map(Number);
   return month >= 9 ? year + 1 : year;

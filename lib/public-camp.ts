@@ -1,3 +1,6 @@
+// Spreadsheet line wraps break Markdown headings and calendar summaries.
+export const PUBLIC_NAME_SQL = `trim(regexp_replace(c.name, '[[:space:]]+', ' ', 'g'))`;
+
 // Older Camp rows can have Denver as the column default in any community.
 export const COMMUNITY_LABEL_SQL = `COALESCE(
   CASE WHEN c."communitySlug" = 'denver' OR c."displayName" <> 'Denver'

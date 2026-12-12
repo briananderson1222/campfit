@@ -7,13 +7,13 @@ import { CampCard } from "@/components/camp-card";
 import { SearchBar } from "@/components/search-bar";
 import { CampFiltersPanel } from "@/components/camp-filters";
 import {
-  Camp,
+  Camp, denverDate,
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CampCategory,
   CampFilters,
   CATEGORY_LABELS,
 } from "@/lib/types";
-import { cn, getLowestPrice } from "@/lib/utils";
+import { cn, lowestRate } from "@/lib/utils";
 import { useCommunity } from "@/lib/community-context";
 import { applyDefaultRanking } from "@/lib/trust";
 import { routes } from "@/lib/routes";
@@ -29,6 +29,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<CampFilters>({});
 
+  const weeks = useMemo(() => SUMMER_WEEKS.filter(week =>
+    camps.some(camp => scheduledInWeek(camp, week))), [camps]);
   const filteredCamps = useMemo(() => {
     const matched = camps.filter((camp) => {
       if (query) {
@@ -62,8 +64,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       }
 
       if (filters.maxCost) {
-        const lowestPrice = getLowestPrice(camp.pricing);
-        if (lowestPrice !== null && lowestPrice > filters.maxCost) return false;
+        const weekly = lowestRate(camp.pricing, "PER_WEEK");
+        if (!weekly || weekly.amount >= filters.maxCost) return false;
       }
 
       if (filters.week) {
@@ -79,7 +81,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
     return applyDefaultRanking(matched);
   }, [camps, query, filters]);
 
-  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+  const today = denverDate();
   const comingSoonCamps = camps
     .filter((c) => {
       if (c.registrationStatus !== "COMING_SOON") return false;
@@ -120,7 +122,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
           <div className="max-w-2xl mx-auto text-center mb-10">
             <div className="public-count-chip inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium mb-6 animate-fade-in">
               <Sparkles className="w-4 h-4" />
-              Summer {SUMMER_YEAR} · {totalCount} {totalCount === 1 ? "camp" : "camps"}
+              {totalCount} {totalCount === 1 ? "camp" : "camps"}
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-bark-700 dark:text-cream-200 tracking-tight mb-5 text-balance animate-fade-up">
@@ -131,7 +133,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
             </h1>
 
             <p className="text-lg text-bark-400 dark:text-cream-400 leading-relaxed max-w-lg mx-auto mb-8 animate-fade-up stagger-1">
-              Filter by age, activity, neighborhood or week. Save camps to get registration alerts.
+              {weeks.length ? "Filter by age, activity, neighborhood or week." :
+                `Summer ${SUMMER_YEAR} dates aren’t listed yet. Check each provider for current dates.`} Save camps to get registration alerts.
             </p>
 
             <div className="max-w-xl mx-auto animate-fade-up stagger-2">
@@ -173,6 +176,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       {/* Filters panel */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <CampFiltersPanel
+          weeks={weeks}
           filters={filters}
           onFiltersChange={setFilters}
           onClose={() => setShowFilters(false)}
@@ -201,7 +205,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
                 className="animate-fade-up"
                 style={{ animationDelay: `${i * 0.1}s` }}
               >
-                <CampCard camp={camp} />
+                <CampCard camp={camp} weeklyOnly={!!filters.maxCost} />
               </div>
             ))}
           </div>
@@ -252,9 +256,9 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
               <div
                 key={camp.id}
                 className="animate-fade-up"
-                style={{ animationDelay: `${i * 0.08}s` }}
+                style={{ animationDelay: `${Math.min(i, 6) * 0.05}s` }}
               >
-                <CampCard camp={camp} />
+                <CampCard camp={camp} weeklyOnly={!!filters.maxCost} />
               </div>
             ))}
           </div>

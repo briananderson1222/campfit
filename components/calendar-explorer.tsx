@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import { useCommunity } from "@/lib/community-context";
+import { routes } from "@/lib/routes";
 import { useState, useMemo } from "react";
 import { CalendarDays, Filter } from "lucide-react";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
   Camp,
-  SUMMER_YEAR,
+  SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek,
   CampCategory,
   CampType,
   CATEGORY_LABELS,
@@ -25,7 +28,10 @@ interface CalendarExplorerProps {
   camps: Camp[];
 }
 
-export function CalendarExplorer({ camps }: CalendarExplorerProps) {
+export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
+  const { slug, displayName } = useCommunity();
+  const camps = useMemo(() => listings.filter(camp =>
+    SUMMER_WEEKS.some(week => scheduledInWeek(camp, week))), [listings]);
   const [selectedCategory, setSelectedCategory] = useState<CampCategory | "ALL">("ALL");
   const [selectedAge, setSelectedAge] = useState(AGE_FILTERS[0]);
   const [selectedType, setSelectedType] = useState<CampType | "ALL">("ALL");
@@ -74,10 +80,18 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
           </h1>
         </div>
         <p className="text-bark-400 ml-[52px]">
-          See which camps are running each week at a glance
+          {camps.length ? "Weeks show scheduled dates. Check with the provider for open spots." :
+            `No summer dates are listed for ${displayName} yet.`}
         </p>
       </div>
 
+      {!camps.length ? (
+        <div className="glass-panel p-6">
+          <p className="mb-4">Browse camps by age or activity and check each provider’s website for dates.</p>
+          <Link className="btn-primary" href={routes.community(slug)}>Browse camps in {displayName}</Link>
+        </div>
+      ) : (
+      <>
       {/* Filters */}
       <div className="glass-panel p-5 mb-8 animate-fade-up stagger-1">
         <div className="flex items-center gap-2 mb-4 text-bark-400">
@@ -185,8 +199,10 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       </div>
 
       <p className="text-center text-xs text-bark-300 mt-6">
-        Showing {filteredCamps.length} of {camps.length} camps
+        Showing {filteredCamps.length} of {camps.length} scheduled camps
       </p>
+      </>
+      )}
     </div>
   );
 }
