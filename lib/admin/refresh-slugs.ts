@@ -1,0 +1,10 @@
+/** A malformed targeted request must never become a general queue refresh. */
+export function parseRefreshSlugs(input: string | undefined, operation: string | undefined, limit: number) {
+  if (input === undefined || input === '') return undefined;
+  const slugs = [...new Set(input.split(',').map(value => value.trim()))];
+  if (operation !== 'refresh' || slugs.length > limit ||
+      slugs.some(slug => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
+    throw Object.assign(new Error('Check camp slugs, operation and limit'), { code: 'INVALID_REFRESH_SELECTION' });
+  }
+  return slugs;
+}

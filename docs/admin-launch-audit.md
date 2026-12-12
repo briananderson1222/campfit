@@ -60,7 +60,9 @@ In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch an
 
 The three existing-listing operations default to five camps and accept 1–300. A dry run previews selection. Clear **Dry run** to fetch pages and stage changes for review. Start small and inspect the run in CampFit. The daily schedule in the admin panel is separate from the weekly workflow.
 
-## Production findings on December 12, 2026
+For a targeted **refresh**, copy the last part of each public camp URL into **camp_slugs**, separated by commas. Set **limit** at least as high as the number of unique slugs. Check the requested and selected counts in the dry run. An unknown or ineligible camp leaves its spot empty. Clear the field before choosing another operation.
+
+## Initial production findings on December 12, 2026
 
 The [directory and evidence audit](https://github.com/briananderson1222/campfit/actions/runs/49018517616) counted 292 active listings. All still carried placeholder confidence. Staff need to verify the provider, year and program before publishing enrollment information. There were no current or upcoming published sessions and 222 registration statuses were unknown.
 

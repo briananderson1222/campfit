@@ -31,6 +31,8 @@ export interface ResolveCrawlCandidatesOptions {
   /** Keep recent attempts and open reviews out of automatic batches. */
   dueOnly?: boolean;
   staleReviewsOnly?: boolean;
+  /** Optional allowlist. An empty list selects no camps. */
+  campSlugs?: string[];
   /**
    * `string` — a single explicit community filter (the route's `community`
    * query param). `string[]` — a moderator's scoped-communities restriction
@@ -57,6 +59,11 @@ export async function resolveCrawlCandidates(
   } else if (Array.isArray(opts.communitySlug)) {
     params.push(opts.communitySlug);
     whereClause += ` AND "communitySlug" = ANY($${params.length}::text[])`;
+  }
+
+  if (opts.campSlugs !== undefined) {
+    params.push(opts.campSlugs);
+    whereClause += ` AND c.slug = ANY($${params.length}::text[])`;
   }
 
   // Priority-specific filters (same three branches as the pre-extraction

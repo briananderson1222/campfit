@@ -19,6 +19,10 @@ on:
         description: "Dry run (preview directory selection or test source extraction)"
         type: boolean
         default: true
+      camp_slugs:
+        description: "Refresh only these due camps (comma-separated slugs, refresh operation only)"
+        type: string
+        required: false
       source:
         description: "Run a specific source (e.g. 'avid4')"
         type: string
@@ -38,6 +42,12 @@ jobs:
       cancel-in-progress: false
 
     steps:
+      - name: Validate selection
+        if: inputs.camp_slugs != '' && inputs.operation != 'refresh'
+        run: |
+          echo "::error::Camp slugs require the refresh operation."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -78,6 +88,7 @@ jobs:
           pnpm exec tsx scripts/crawl-queue-report.ts
         env:
           DRY_RUN: ${{ inputs.dry_run }}
+          REFRESH_CAMP_SLUGS: ${{ inputs.camp_slugs }}
           REFRESH_SCOPE: ${{ inputs.operation }}
           REFRESH_LIMIT: ${{ inputs.limit }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
