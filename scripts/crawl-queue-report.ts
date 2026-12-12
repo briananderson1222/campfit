@@ -1,3 +1,5 @@
+import { classifyError } from '@/lib/admin/crawl-error-kind';
+import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
 import { getQueueSummary, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
@@ -33,6 +35,42 @@ async function report() {
       FROM "CampChangeProposal" cp JOIN "Camp" c ON c.id = cp."campId"
       WHERE cp.status = 'PENDING' AND ${PUBLIC_CAMP_SQL}`);
     console.log('Queue reviews', JSON.stringify(reviews));
+    const { rows: problems } = await client.query<{ slug: string; issue: string | null }>(`
+      WITH errors AS (
+        SELECT DISTINCT ON (e->>'campId') e->>'campId' AS id, e->>'error' AS issue, r."startedAt"
+        FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."errorLog") e
+        WHERE r."startedAt" >= now() - interval '45 days'
+        ORDER BY e->>'campId', r."startedAt" DESC
+      )
+      SELECT c.slug, errors.issue FROM "Camp" c LEFT JOIN errors ON c.id = errors.id
+      WHERE ${PUBLIC_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR errors."startedAt" > COALESCE(c."lastCrawledAt", '-infinity'))`);
+    // Match public directory slugs offline without logging input text or URLs.
+    const groups = new Map<string, string[]>();
+    for (const row of problems) {
+      const kind = row.issue ? classifyError(row.issue) : 'INVALID_URL';
+      const hashes = groups.get(kind) ?? [];
+      hashes.push(createHash('sha256').update(row.slug).digest('hex').slice(0, 10));
+      groups.set(kind, hashes);
+    }
+    for (const [kind, hashes] of groups) console.log('Queue issue', kind, hashes.length, hashes.join(','));
+    const { rows: [sources] } = await client.query(`
+      WITH sites AS (
+        SELECT c."websiteUrl", count(*) AS n, count(*) FILTER (WHERE ${PENDING_SQL}) AS previews
+        FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL} AND ${WEBSITE_SQL} GROUP BY c."websiteUrl"
+      )
+      SELECT count(*) AS sites, count(*) FILTER (WHERE n > 1) AS shared,
+        sum(n) FILTER (WHERE n > 1) AS listings_on_shared_pages,
+        sum(previews) FILTER (WHERE n > 1) AS pending_on_shared_pages FROM sites`);
+    console.log('Queue sites', JSON.stringify(sources));
+    const { rows: [changes] } = await client.query(`
+      SELECT count(*)::int AS proposed,
+        count(*) FILTER (WHERE cp."snapshotRef" IS NOT NULL AND cp."snapshotBodyHash" IS NOT NULL)::int AS snapshots,
+        count(*) FILTER (WHERE cp."rawExtraction" ? 'incomplete')::int AS incomplete,
+        count(*) FILTER (WHERE cp."proposedChanges" ? 'schedules')::int AS dates,
+        count(*) FILTER (WHERE cp."proposedChanges" ? 'pricing')::int AS prices,
+        count(*) FILTER (WHERE cp."proposedChanges" ? 'registrationStatus')::int AS registration
+      FROM "CampChangeProposal" cp WHERE cp."createdAt" >= now() - interval '24 hours'`);
+    console.log('Queue last day', JSON.stringify(changes));
     const { rows: [schedule] } = await client.query(`
       SELECT enabled, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
         "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);
