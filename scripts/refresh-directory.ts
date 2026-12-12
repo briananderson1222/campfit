@@ -1,0 +1,60 @@
+import { getPool } from '@/lib/db';
+import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
+import { getCrawlRun } from '@/lib/admin/crawl-repository';
+import { classifyError } from '@/lib/admin/crawl-error-kind';
+import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
+
+// Never print site content, model output, or account information to public CI.
+const log = console.log.bind(console);
+async function refresh() {
+  const limit = Number(process.env.REFRESH_LIMIT);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
+  const dry = process.env.DRY_RUN !== 'false';
+  const targets = await resolveCrawlCandidates({ priority: 'stale', dueOnly: true, limit });
+  log('Refresh selection', JSON.stringify({ dry, selected: targets.length, limit }));
+  if (dry || !targets.length) return;
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    log('Refresh requires durable snapshot storage');
+    process.exitCode = 1;
+    return;
+  }
+  resolveExtractionProvider();
+  const totals = { processed: 0, errors: 0, incomplete: 0, proposals: 0 };
+  const failures: Record<string, number> = {};
+  // Take one bounded selection, then recheck eligibility between batches.
+  // A missing attempt write must never keep us selecting the same target.
+  for (let i = 0; i < targets.length; i += 10) {
+    const ids = targets.slice(i, i + 10).map(c => c.id);
+    const result = await runCrawlPipeline({
+      campIds: ids, dueOnly: true, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
+      discover: false, concurrency: 3,
+      onProgress(event) {
+        if (event.type === 'camp_error') {
+          const kind = classifyError(event.error);
+          failures[kind] = (failures[kind] ?? 0) + 1;
+        }
+      },
+    });
+    const run = await getCrawlRun(result.id);
+    if (!run) throw new Error('Run missing');
+    totals.processed += run.processedCamps;
+    totals.errors += run.errorCount;
+    totals.incomplete += run.campLog.filter(item => item.incomplete).length;
+    totals.proposals += run.newProposals;
+    log('Batch totals', JSON.stringify({ ...totals, failures }));
+    if (failures.CONFIG_ERROR || failures.NO_SNAPSHOT || failures.EXTRACTION_FAILED >= 10 && totals.processed === totals.errors) {
+      process.exitCode = 1;
+      break;
+    }
+  }
+  if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
+}
+
+if (process.env.GITHUB_ACTIONS === 'true') {
+  console.log = console.warn = console.error = () => {};
+}
+refresh().catch(error => {
+  log('Refresh failed', error.code ?? 'unknown');
+  process.exitCode = 1;
+}).finally(() => getPool().end());

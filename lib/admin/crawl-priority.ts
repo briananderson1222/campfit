@@ -1,31 +1,5 @@
-/**
- * lib/admin/crawl-priority.ts — the priority→campIds resolver (campfit#92,
- * Wave 1).
- *
- * Extracted verbatim (same WHERE/ORDER BY/scoring SQL, same parameter
- * binding) from `app/api/admin/crawl/preview/route.ts`'s base-priority
- * branch (the `never_crawled`/`coming_soon`/`missing`/staleness-score
- * branch — NOT the `ids`/`campId`/`specific`-search branches, which stay
- * route-local since the cron path never needs them and this module must not
- * grow scope beyond what both callers actually share).
- *
- * Two callers, one implementation (consume-never-fork):
- *  - `app/api/admin/crawl/preview/route.ts`'s base-priority branch — calls
- *    this for its existing response, unchanged shape/ordering/behavior.
- *  - `app/api/cron/crawl/route.ts` (Wave 2) — calls this directly with
- *    `priority` restricted to `'stale'|'never_crawled'` only (the schedule's
- *    own vocabulary; see `lib/admin/schedule-repository.ts`'s
- *    `CrawlSchedulePriority`) and `limit` = the schedule's `batchSize`, then
- *    maps the result to `campIds` for `runCrawlPipeline`.
- *
- * Return shape is intentionally the FULL row shape the preview route's
- * response already exposes (id/name/communitySlug/websiteUrl/dataConfidence/
- * registrationStatus/lastVerifiedAt/missingFieldCount/priorityScore) — a
- * superset of the `{ id, websiteUrl }` the cron caller actually reads off of
- * it — rather than a narrower `{ id, websiteUrl }[]`, so the preview route's
- * JSON response contract stays byte-for-byte unchanged after this refactor
- * (one shared query, not a second one re-fetched for display fields).
- */
+/** Shared ranking for the admin preview, scheduled jobs and directory refresh. */
+import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL } from './crawl-queue';
 import { getPool } from '@/lib/db';
 import { asCrawlSchemaError } from './crawl-repository';
 
@@ -45,6 +19,8 @@ export interface CrawlCandidate {
   lastVerifiedAt: string | null;
   /** When a crawl of this camp last completed. Null = never crawled. */
   lastCrawledAt: string | null;
+  lastCrawlAttemptAt: string | null;
+  pendingReview: boolean;
   missingFieldCount: number;
   priorityScore: number;
 }
@@ -52,6 +28,8 @@ export interface CrawlCandidate {
 export interface ResolveCrawlCandidatesOptions {
   priority: CrawlCandidatePriority;
   limit: number;
+  /** Keep recent attempts and open reviews out of automatic batches. */
+  dueOnly?: boolean;
   /**
    * `string` — a single explicit community filter (the route's `community`
    * query param). `string[]` — a moderator's scoped-communities restriction
@@ -62,18 +40,13 @@ export interface ResolveCrawlCandidatesOptions {
   communitySlug?: string | string[] | null;
 }
 
-/**
- * Resolves the base-priority branch's candidate camps: only camps with a
- * crawlable URL, filtered/scored per `priority`, ordered by `priorityScore`
- * DESC then `lastVerifiedAt` ASC NULLS FIRST (never-crawled camps first
- * among equally-scored rows), limited to `limit`.
- */
 export async function resolveCrawlCandidates(
   opts: ResolveCrawlCandidatesOptions
 ): Promise<CrawlCandidate[]> {
   const pool = getPool();
 
-  let whereClause = `"archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''`;
+  let whereClause = CRAWLABLE_SQL;
+  if (opts.dueOnly) whereClause += ` AND ${DUE_SQL}`;
   const params: unknown[] = [];
 
   if (typeof opts.communitySlug === 'string') {
@@ -99,7 +72,8 @@ export async function resolveCrawlCandidates(
     `
     SELECT
       id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
-      "lastVerifiedAt", "lastCrawledAt",
+      "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt",
+      ${PENDING_SQL} AS "pendingReview",
       (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
        CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
        CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
@@ -126,9 +100,10 @@ export async function resolveCrawlCandidates(
         -- Coming soon bonus (time-sensitive)
         CASE WHEN "registrationStatus" = 'COMING_SOON' THEN 40 ELSE 0 END
       ) AS "priorityScore"
-    FROM "Camp"
+    FROM "Camp" c
     WHERE ${whereClause}
-    ORDER BY "priorityScore" DESC, "lastCrawlAttemptAt" ASC NULLS FIRST, id ASC
+    ORDER BY ${opts.dueOnly ? `date_trunc('day', COALESCE("lastCrawlAttemptAt", "lastCrawledAt")) ASC NULLS FIRST,` : ''}
+      "priorityScore" DESC, "lastCrawlAttemptAt" ASC NULLS FIRST, id ASC
     LIMIT $${params.length + 1}
   `,
     [...params, opts.limit]

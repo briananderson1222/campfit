@@ -32,6 +32,7 @@
  *    selection layered on top of `campIds`/`providerIds`/`limit`, or with a
  *    curated `sources` batch; #92 does not need a new seam, just this one.
  */
+import { CRAWLABLE_SQL, DUE_SQL } from '@/lib/admin/crawl-queue';
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
@@ -354,6 +355,7 @@ export interface CrawlOptions {
   triggeredBy: string;
   trigger?: 'MANUAL' | 'SCHEDULED';
   campIds?: string[];
+  dueOnly?: boolean;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
   limit?: number;
@@ -498,7 +500,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c.id = ANY($1) AND c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != ''`
+         WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
@@ -528,7 +530,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
-         WHERE c."archivedAt" IS NULL AND c."websiteUrl" IS NOT NULL AND c."websiteUrl" != '' ORDER BY c."lastCrawlAttemptAt" ASC NULLS FIRST${options.limit ? ` LIMIT ${options.limit}` : ''}`,
+         WHERE ${CRAWLABLE_SQL} ORDER BY c."lastCrawlAttemptAt" ASC NULLS FIRST${options.limit ? ` LIMIT ${options.limit}` : ''}`,
     resolvedCampIds !== undefined ? [resolvedCampIds] : []
   ).catch(async (err: unknown) => {
     const explained = asCrawlSchemaError(err);
@@ -542,19 +544,18 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     throw explained;
   });
 
-  // Fetch neighborhoods once for the run (community slug from first camp or
-  // default 'denver') — restored Wave 3 gap closure: this feeds the
-  // traverse-recrawl-adapter's `neighborhoods` field hint (the retired
-  // `llm-provider.ts` buildPrompt's neighborhood enum-constraint), which was
-  // dropped along with this query during the Wave 2 extraction-call rewire
-  // and is re-wired here through the adapter's `extraFieldHints` seam
-  // instead of a hardcoded prompt string.
-  const communitySlug = campsResult.rows[0]?.communitySlug ?? 'denver';
-  const neighborhoodsResult = await pool.query<{ name: string }>(
-    `SELECT name FROM "CommunityNeighborhood" WHERE "communitySlug" = $1 ORDER BY name ASC`,
-    [communitySlug]
+  // A directory run can span communities. Never constrain another city's
+  // extraction to the first camp's neighborhood list.
+  const neighborhoods = new Map<string, string[]>();
+  const neighborhoodsResult = await pool.query<{ communitySlug: string; name: string }>(
+    `SELECT "communitySlug", name FROM "CommunityNeighborhood" WHERE "communitySlug" = ANY($1::text[]) ORDER BY name ASC`,
+    [[...new Set(campsResult.rows.map(c => c.communitySlug ?? 'denver'))]]
   );
-  const neighborhoods = neighborhoodsResult.rows.map(r => r.name);
+  for (const { communitySlug, name } of neighborhoodsResult.rows) {
+    const names = neighborhoods.get(communitySlug) ?? [];
+    names.push(name);
+    neighborhoods.set(communitySlug, names);
+  }
 
   const camps = campsResult.rows;
 
@@ -612,7 +613,7 @@ async function runKnownCampStrategy(
   pool: import('pg').Pool,
   tracker: Awaited<ReturnType<typeof startRun>>,
   camps: KnownCampRow[],
-  neighborhoods: string[],
+  neighborhoods: Map<string, string[]>,
 ): Promise<CrawlRun> {
   const emit = tracker.emit;
   const runId = tracker.run.id;
@@ -770,7 +771,7 @@ async function runKnownCampStrategy(
                 current: camp as unknown as Camp,
                 fieldSources,
                 siteHints,
-                neighborhoods,
+                neighborhoods: neighborhoods.get(camp.communitySlug ?? 'denver') ?? [],
                 provider: extractionProvider!,
                 store: snapshotStore!,
                 mode: 'live-with-capture',
