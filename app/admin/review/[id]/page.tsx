@@ -21,18 +21,22 @@ import { MissingRequirementsPanel } from '@/components/admin/missing-requirement
 
 export const dynamic = 'force-dynamic';
 
-function buildQueueHref(searchParams: { campId?: string; providerId?: string; page?: string }) {
+function buildQueueHref(searchParams: { campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
   if (searchParams.campId) qs.set('campId', searchParams.campId);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
+  if (searchParams.focus) qs.set('focus', searchParams.focus);
+  if (searchParams.runId) qs.set('runId', searchParams.runId);
   if (searchParams.page) qs.set('page', searchParams.page);
   return `/admin/review${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
 
-function buildDetailHref(id: string, searchParams: { campId?: string; providerId?: string; page?: string }) {
+function buildDetailHref(id: string, searchParams: { campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
   if (searchParams.campId) qs.set('campId', searchParams.campId);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
+  if (searchParams.focus) qs.set('focus', searchParams.focus);
+  if (searchParams.runId) qs.set('runId', searchParams.runId);
   if (searchParams.page) qs.set('page', searchParams.page);
   return `/admin/review/${id}${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
@@ -40,7 +44,7 @@ function buildDetailHref(id: string, searchParams: { campId?: string; providerId
 export default async function ReviewDetailPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ campId?: string; providerId?: string; page?: string }>;
+    searchParams: Promise<{ campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -54,6 +58,8 @@ export default async function ReviewDetailPage(
     currentId: params.id,
     campId: searchParams.campId,
     providerId: searchParams.providerId,
+    runId: searchParams.runId,
+    focus: searchParams.focus,
     communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
   });
   const backHref = buildQueueHref(searchParams);

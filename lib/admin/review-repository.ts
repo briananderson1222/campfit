@@ -1,3 +1,4 @@
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { UNTOUCHED_REVIEW_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
 import type { Pool, PoolClient } from 'pg';
@@ -107,6 +108,8 @@ function buildPendingProposalsBaseQuery(opts: {
   minConfidence?: number;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   communitySlugs?: string[];
 }): { whereClause: string; filterValues: unknown[]; communityScopeClause: string } {
   const { minConfidence = 0, campId, providerId, communitySlugs } = opts;
@@ -127,6 +130,19 @@ function buildPendingProposalsBaseQuery(opts: {
     filters.push(`c."providerId" = $${filterValues.length}`);
   }
 
+  if (opts.runId) {
+    filterValues.push(opts.runId);
+    filters.push(`p."crawlRunId" = $${filterValues.length}`);
+  }
+  if (opts.focus === 'recent') filters.push(`p."createdAt" >= now() - interval '24 hours'`);
+  if (opts.focus === 'details') filters.push(`EXISTS (
+    SELECT 1 FROM unnest(ARRAY['schedules','pricing','registrationStatus','registrationOpenDate','registrationCloseDate']) AS f(key)
+    WHERE p."proposedChanges" ? f.key AND NOT f.key = ANY(COALESCE(p."appliedFields", '{}'))
+  )`);
+  if (opts.focus === 'incomplete') filters.push(`jsonb_typeof(p."rawExtraction"->'incomplete') = 'object'`);
+  if (opts.focus === 'missing') filters.push(`(p."snapshotRef" IS NULL OR p."snapshotBodyHash" IS NULL)`);
+  if (opts.focus === 'older') filters.push(`p."createdAt" < now() - interval '30 days'`);
+
   return { whereClause: filters.join(' AND '), filterValues, communityScopeClause: communityScope.clause };
 }
 
@@ -145,6 +161,8 @@ export async function getPendingProposals(opts: {
   minConfidence?: number;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   communitySlugs?: string[];
 }): Promise<{ proposals: CampChangeProposal[]; total: number }> {
   const pool = getPool();
@@ -155,7 +173,7 @@ export async function getPendingProposals(opts: {
   const [rows, countRow] = await Promise.all([
     pool.query(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}
+       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."createdAt" DESC
        LIMIT $${filterValues.length + 1} OFFSET $${filterValues.length + 2}`,
       rowValues
@@ -164,7 +182,7 @@ export async function getPendingProposals(opts: {
       `SELECT COUNT(*)
        FROM "CampChangeProposal" p
        JOIN "Camp" c ON c.id = p."campId"
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}`,
+       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}`,
       filterValues
     ),
   ]);
@@ -338,6 +356,8 @@ export async function getRankedReviewQueue(opts: {
    */
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   /**
    * Override for `RANKED_QUEUE_SAFETY_CAP` (review H2 fix) — a test can
    * lower this to prove lane-aware capping without seeding 1000+ rows.
@@ -355,14 +375,14 @@ export async function getRankedReviewQueue(opts: {
   const [highConfidenceResult, lowConfidenceResult, countResult] = await Promise.all([
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}
+       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."overallConfidence" DESC
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
     ),
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}
+       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}
        ORDER BY p.priority DESC, p."overallConfidence" ASC
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
@@ -371,7 +391,7 @@ export async function getRankedReviewQueue(opts: {
       `SELECT COUNT(*)
        FROM "CampChangeProposal" p
        JOIN "Camp" c ON c.id = p."campId"
-       WHERE ${whereClause} AND c."archivedAt" IS NULL${communityScopeClause}`,
+       WHERE ${whereClause} AND ${PUBLIC_CAMP_SQL}${communityScopeClause}`,
       filterValues,
     ),
   ]);
@@ -513,6 +533,8 @@ export async function getPendingProposalQueue(opts: {
   currentId: string;
   campId?: string;
   providerId?: string;
+  runId?: string;
+  focus?: string;
   minConfidence?: number;
   communitySlugs?: string[];
 }): Promise<{ previousId: string | null; nextId: string | null }> {
@@ -521,6 +543,8 @@ export async function getPendingProposalQueue(opts: {
     offset: 0,
     campId: opts.campId,
     providerId: opts.providerId,
+    runId: opts.runId,
+    focus: opts.focus,
     minConfidence: opts.minConfidence,
     communitySlugs: opts.communitySlugs,
   });
@@ -678,7 +702,7 @@ export async function getPendingCount(communitySlugs?: string[]): Promise<number
     `SELECT COUNT(*)
      FROM "CampChangeProposal" p
      JOIN "Camp" c ON c.id = p."campId"
-     WHERE p.status = 'PENDING'${communityScope.clause} AND c."archivedAt" IS NULL`,
+     WHERE p.status = 'PENDING'${communityScope.clause} AND ${PUBLIC_CAMP_SQL}`,
     communityScope.values,
   );
   return parseInt(result.rows[0].count);

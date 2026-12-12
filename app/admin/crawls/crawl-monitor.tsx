@@ -217,9 +217,9 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
           </button>
 
           {run.newProposals > 0 && (
-            <Link href="/admin/review"
+            <Link href={`/admin/review?runId=${encodeURIComponent(run.id)}`} prefetch={false}
               className="text-xs px-2 py-1 bg-amber-100 text-amber-700 rounded-lg font-medium hover:bg-amber-200 transition-colors shrink-0">
-              Review →
+              Review this run →
             </Link>
           )}
           {retryIds.length > 0 && (

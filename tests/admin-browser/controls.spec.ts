@@ -655,3 +655,27 @@ test('provider controls fit narrow phones and switch between active and archived
   await create.click();
   await expect(page).toHaveURL(/\/admin\/providers\/new$/);
 });
+
+test('a moderator follows a run to the correct changes and keeps the review filter', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "CrawlRun" (id,"campIds",status,"totalCamps","processedCamps","newProposals","completedAt")
+      VALUES ('link-review',ARRAY['clay','paint'],'COMPLETED',2,2,2,now());
+    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","crawlRunId","proposedChanges","overallConfidence","rawExtraction") VALUES
+      ('check-fee','clay','https://arts.example/clay','link-review','{"registrationStatus":{"old":"OPEN","new":"WAITLIST","mode":"update"}}',0.7,'{}'),
+      ('check-city','paint','https://arts.example/paint','link-review','{"city":{"old":"Denver","new":"Aurora","mode":"update"}}',0.5,'{"incomplete":{"reason":"provider-failure"}}');
+  `);
+  await login(page, 'moderator', '/admin/crawls?runId=link-review');
+  await page.locator('#link-review').getByRole('link', { name: /Review this run/ }).click();
+  const main = page.locator('main').last();
+  await expect(main.locator('strong').filter({ hasText: 'Partial read' })).toBeVisible();
+  await main.getByRole('link', { name: 'Dates, fees or registration' }).click();
+  await expect(main.getByText('Watercolor Workshop')).toHaveCount(0);
+  await main.getByRole('link', { name: /Clay Explorers/ }).click();
+  await expect(page).toHaveURL(/check-fee\?.*runId=link-review.*focus=details/);
+  await main.getByRole('link', { name: /Back to queue|Back to review/i }).first().click();
+  await expect(main.getByRole('link', { name: 'Dates, fees or registration' })).toHaveAttribute('aria-current', 'page');
+  await main.getByRole('link', { name: 'Partial reads' }).click();
+  await expect(main.getByText('Watercolor Workshop')).toBeVisible();
+  await expect(main.getByText('Clay Explorers')).toHaveCount(0);
+});
