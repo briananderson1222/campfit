@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { CampsTable } from './camps-table';
-import { getAdminCampsWithQuality, type AdminCampRow } from '@/lib/admin/camp-repository';
+import { getAdminCampsWithQuality } from '@/lib/admin/camp-repository';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ export default async function AdminCampsPage(
   const camps = await getAdminCampsWithQuality(
     archived,
     auth.access.isAdmin ? undefined : auth.access.communities,
-  ).catch(() => [] as AdminCampRow[]);
+  );
 
   return (
     <div>

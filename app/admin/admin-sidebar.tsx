@@ -28,7 +28,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push('/login');
+    router.push('/auth/login');
     router.refresh();
   }
 
@@ -47,7 +47,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
   ].filter((link) => isAdmin || !['/admin/trust', '/admin/users', '/admin/people'].includes(link.href));
 
   const isActive = (href: string, exact = false) =>
-    exact ? pathname === href : pathname.startsWith(href);
+    exact ? pathname === href : pathname === href || pathname.startsWith(href + "/");
 
   const SidebarContent = () => (
     <>
@@ -63,6 +63,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
           </p>
         </div>
         <button
+          aria-label="Close admin menu"
           className="sm:hidden p-1.5 rounded-lg hover:bg-pine-600 text-pine-300"
           onClick={() => setOpen(false)}
         >
@@ -74,6 +75,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
         {navLinks.map(({ href, icon, label, exact, badge }) => (
           <Link
             key={href}
+            aria-current={isActive(href, exact) ? "page" : undefined}
             href={href}
             onClick={() => setOpen(false)}
             className={cn(
@@ -126,6 +128,8 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
           <span className="text-pine-300 font-normal text-sm">Admin</span>
         </Link>
         <button
+          aria-expanded={open}
+          aria-label="Open admin menu"
           onClick={() => setOpen(true)}
           className="p-2 rounded-lg hover:bg-pine-600 text-pine-200"
         >
@@ -143,8 +147,10 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
 
       {/* Mobile drawer */}
       <aside
+        inert={!open}
+        onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
         className={cn(
-          "sm:hidden fixed top-0 left-0 z-50 h-full w-64 bg-pine-700 text-pine-100 flex flex-col transition-transform duration-200",
+          "sm:hidden fixed top-0 left-0 z-50 h-full overflow-y-auto w-64 bg-pine-700 text-pine-100 flex flex-col transition-transform duration-200",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >

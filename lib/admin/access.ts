@@ -17,11 +17,11 @@ export function evaluateAdminAccess(input: {
   requestedCommunity?: string | null;
   allowModerator?: boolean;
 }): { access: AdminAccess } | { error: 'Forbidden'; status: 403 } {
-  const communities = input.assignments.map((row) => row.communitySlug);
+  const communities = input.assignments
+    .filter(row => row.role === 'MODERATOR')
+    .map(row => row.communitySlug);
   const requestedCommunity = input.requestedCommunity ?? null;
-  const isModerator = input.assignments.some((row) =>
-    row.role === 'MODERATOR' && (!requestedCommunity || row.communitySlug === requestedCommunity),
-  );
+  const isModerator = requestedCommunity ? communities.includes(requestedCommunity) : communities.length > 0;
 
   if (input.isAdmin || (input.allowModerator && isModerator)) {
     return {
@@ -36,6 +36,10 @@ export function evaluateAdminAccess(input: {
   }
 
   return { error: 'Forbidden', status: 403 };
+}
+
+export function isConfiguredAdmin(email: string) {
+  return !!email && (process.env.ADMIN_EMAILS ?? '').split(',').some(entry => entry.trim() === email);
 }
 
 export async function requireAdminAccess(opts?: {
@@ -58,8 +62,7 @@ export async function requireAdminAccess(opts?: {
     ),
   ]);
 
-  const adminEmails = (process.env.ADMIN_EMAILS ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
-  const isAdmin = adminEmails.includes(user.email) || userRes.rows[0]?.isAdmin === true;
+  const isAdmin = isConfiguredAdmin(user.email) || userRes.rows[0]?.isAdmin === true;
   return evaluateAdminAccess({
     userId: user.id,
     email: user.email,

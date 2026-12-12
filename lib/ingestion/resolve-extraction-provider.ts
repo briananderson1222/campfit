@@ -143,7 +143,13 @@ export function resolveExtractionProvider(): ResolvedExtractionProvider {
   const candidates = profileSpecs.map((spec, index) => {
     const runtime = createModelRuntimeProfile({
       ...spec,
-      cwd: process.cwd(),
+      ...(spec.profile === "opencode"
+        ? {
+            // Keep crawled content out of the repository context and disable tools.
+            openCodeCliMode: process.env.TRAVERSE_OPENCODE_CLI_MODE === "pure" ? "pure" as const : "standalone" as const,
+            environment: { NODE_ENV: process.env.NODE_ENV, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: { "*": "deny" } }) },
+          }
+        : { cwd: process.cwd() }),
       allowPromptedStructuredOutput,
       ...(spec.profile === "anthropic"
         ? { apiKey: resolved!.apiKey, maxRetries: DEFAULT_EXTRACTION_MAX_RETRIES, ...(baseUrl ? { baseUrl } : {}) }

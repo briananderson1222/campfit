@@ -73,7 +73,7 @@ export async function resolveCrawlCandidates(
 ): Promise<CrawlCandidate[]> {
   const pool = getPool();
 
-  let whereClause = `"websiteUrl" IS NOT NULL AND "websiteUrl" != ''`;
+  let whereClause = `"archivedAt" IS NULL AND "websiteUrl" IS NOT NULL AND "websiteUrl" != ''`;
   const params: unknown[] = [];
 
   if (typeof opts.communitySlug === 'string') {

@@ -8,7 +8,8 @@ import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
 
 type ExistingProvider = { id: string; name: string; slug: string };
 
-export function NewProviderForm({ defaultCommunitySlug }: { defaultCommunitySlug: string }) {
+export function NewProviderForm({ communities }: { communities?: string[] }) {
+  const defaultCommunitySlug = communities?.[0] ?? 'denver';
   const router = useRouter();
   const [form, setForm] = useState({
     name: '',
@@ -96,12 +97,15 @@ export function NewProviderForm({ defaultCommunitySlug }: { defaultCommunitySlug
           />
         </Field>
         <Field label="Community">
-          <input
+          {communities ? <select aria-label="Community" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+            value={form.communitySlug} onChange={e => setForm({ ...form, communitySlug: e.target.value })}>
+            {communities.map(slug => <option key={slug}>{slug}</option>)}
+          </select> : <input aria-label="Community"
             value={form.communitySlug}
             onChange={(event) => setForm((current) => ({ ...current, communitySlug: event.target.value }))}
             className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
             placeholder="denver"
-          />
+          />}
         </Field>
         <Field label="Website URL">
           <input

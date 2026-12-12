@@ -266,6 +266,7 @@ export interface AiActionLog {
 }
 
 export interface ProviderWithStats extends Provider {
+  crawlableCampCount: number;
   campCount: number;
   pendingProposals: number;
   lastCrawledAt: string | null;

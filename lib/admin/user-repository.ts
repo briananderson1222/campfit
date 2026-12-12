@@ -26,41 +26,44 @@ export async function getAdminUserProfiles(): Promise<AdminUserProfile[]> {
   return rows;
 }
 
-export async function upsertAdminUser(
+/** The profile write also serializes concurrent assignment replacements for this user. */
+export async function updateAdminUser(
   userId: string,
-  email: string,
-  update: { tier?: string; isAdmin?: boolean },
-): Promise<void> {
-  const queryValues: unknown[] = [userId, email];
-  const updates: string[] = [];
-  if (update.tier !== undefined) {
-    queryValues.push(update.tier);
-    updates.push(`tier = $${queryValues.length}`);
+  patch: { email: string; tier?: 'FREE' | 'PREMIUM'; isAdmin?: boolean; communities?: string[] },
+  actor: string,
+): Promise<boolean> {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query(
+      `INSERT INTO "User" (id, email, tier, "isAdmin")
+       SELECT $1, COALESCE(NULLIF($2, ''), (SELECT email FROM "User" WHERE id = $1)),
+              COALESCE($3::"UserTier", 'FREE'), COALESCE($4::boolean, false)
+       WHERE $2 <> '' OR EXISTS (SELECT 1 FROM "User" WHERE id = $1)
+       ON CONFLICT (id) DO UPDATE SET
+         tier = COALESCE($3, "User".tier),
+         "isAdmin" = COALESCE($4, "User"."isAdmin"), "updatedAt" = now()`,
+      [userId, patch.email, patch.tier, patch.isAdmin],
+    );
+    if (result.rowCount && patch.communities !== undefined) {
+      await client.query(
+        `DELETE FROM "CommunityModeratorAssignment"
+         WHERE "userId" = $1 AND role = 'MODERATOR' AND "communitySlug" <> ALL($2::text[])`,
+        [userId, patch.communities],
+      );
+      await client.query(
+        `INSERT INTO "CommunityModeratorAssignment" ("userId", "communitySlug", role, "createdBy")
+         SELECT $1, slug, 'MODERATOR', $3 FROM unnest($2::text[]) AS slug
+         ON CONFLICT ("userId", "communitySlug") DO NOTHING`,
+        [userId, patch.communities, actor],
+      );
+    }
+    await client.query('COMMIT');
+    return result.rowCount === 1;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
-  if (update.isAdmin !== undefined) {
-    queryValues.push(update.isAdmin);
-    updates.push(`"isAdmin" = $${queryValues.length}`);
-  }
-  await getPool().query(
-    `INSERT INTO "User" (id, email, tier, "isAdmin")
-     VALUES ($1, $2, 'FREE', false)
-     ON CONFLICT (id) DO UPDATE SET ${updates.join(', ')}, "updatedAt" = now()`,
-    queryValues
-  );
-}
-
-export async function deleteModeratorAssignments(userId: string): Promise<void> {
-  await getPool().query(`DELETE FROM "CommunityModeratorAssignment" WHERE "userId" = $1`, [userId]);
-}
-
-export async function createModeratorAssignment(
-  userId: string,
-  assignment: { communitySlug: string; role?: 'ADMIN' | 'MODERATOR' },
-  createdBy: string,
-): Promise<void> {
-  await getPool().query(
-    `INSERT INTO "CommunityModeratorAssignment" ("userId", "communitySlug", role, "createdBy")
-         VALUES ($1, $2, $3, $4)`,
-    [userId, assignment.communitySlug, assignment.role ?? 'MODERATOR', createdBy],
-  );
 }

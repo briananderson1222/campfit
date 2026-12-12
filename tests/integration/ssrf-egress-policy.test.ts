@@ -34,6 +34,12 @@ const routeHarness = vi.hoisted(() => ({
   runCrawlPipeline: vi.fn(),
 }));
 
+// Route tests run outside Next's request context. The promise is already running.
+vi.mock('next/server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/server')>(),
+  after: vi.fn(),
+}));
+
 vi.mock("@/lib/ingestion/crawl-pipeline", () => ({
   runCrawlPipeline: (...args: unknown[]) => routeHarness.runCrawlPipeline(...args),
 }));
@@ -41,7 +47,7 @@ vi.mock("@/lib/db", () => ({
   getPool: () => ({ query: vi.fn(async () => routeHarness.queryResults.shift() ?? { rows: [] }) }),
 }));
 vi.mock("@/lib/admin/access", () => ({
-  requireAdminAccess: vi.fn(async () => ({ access: { email: "admin@example.test", isModerator: false } })),
+  requireAdminAccess: vi.fn(async () => ({ access: { email: "admin@example.test", isAdmin: true, isModerator: false } })),
 }));
 vi.mock("@/lib/admin/community-access", () => ({
   getCampCommunitySlug: vi.fn(async () => "community"),

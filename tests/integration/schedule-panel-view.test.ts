@@ -1,25 +1,4 @@
-/**
- * tests/integration/schedule-panel-view.test.ts — campfit#92 Wave 3 unit
- * coverage for `app/admin/crawls/schedule-panel-view.ts`'s pure formatting
- * helpers.
- *
- * `schedule-panel.tsx` itself (the `'use client'` component that consumes
- * these helpers) has no runnable render test in this repo — no jsdom/
- * testing-library harness exists (verified: zero `.test.tsx` files, no
- * `testing-library` dependency) and it is a hooks-bearing client component,
- * not an `async` Server Component callable directly the way
- * `admin-crawl-failures-page.test.ts` calls `CrawlFailuresPage()`. That gap
- * is accepted per campfit#96 (open, tracked there), matching the same
- * accepted-gap framing the plan already applies to `crawl-runner-button.tsx`
- * and the schedule panel itself (`scheduled-crawls--plan.md`, Wave 3 task's
- * own Acceptance note). This file exercises everything in that panel that
- * *can* be tested without a render harness: the plain, React-free formatting
- * functions the panel imports.
- *
- * No real Postgres/network dependency — these are pure functions over plain
- * data, run under the shared `vitest.config.ts` (`environment: "node"`)
- * alongside the rest of `tests/integration/**`.
- */
+// Formatting and response handling. Interactive controls are exercised in admin-controls.test.tsx.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -44,7 +23,7 @@ describe('BATCH_SIZE_OPTIONS / PRIORITY_COPY — matches the route\'s own server
   });
 
   it('priorityLabel reuses crawl-modal.tsx\'s existing copy verbatim', () => {
-    expect(priorityLabel('stale')).toBe('Most Stale');
+    expect(priorityLabel('stale')).toBe('Highest priority');
     expect(priorityLabel('never_crawled')).toBe('Never Crawled');
   });
 });

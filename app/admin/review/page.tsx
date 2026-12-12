@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
 import { reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
@@ -84,9 +85,9 @@ export default async function ReviewQueuePage(
   const tab = searchParams.tab === 'unverified' ? 'unverified'
     : searchParams.tab === 'reports' ? 'reports'
     : 'proposals';
-  const page = Math.max(1, parseInt(searchParams.page ?? '1'));
-  const campId = searchParams.campId || undefined;
-  const providerId = searchParams.providerId || undefined;
+  const page = Math.max(1, parseInt(searchParams.page ?? '1', 10) || 1);
+  const campId = tab === 'proposals' ? searchParams.campId : undefined;
+  const providerId = tab === 'proposals' ? searchParams.providerId : undefined;
   const limit = 25;
   const offset = (page - 1) * limit;
 
@@ -101,17 +102,17 @@ export default async function ReviewQueuePage(
         campId,
         providerId,
         communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-      }).catch(() => ({ batchReady: [], needsReview: [], total: 0, rankedCount: 0 })),
+      }),
       getUnverifiedCamps({
         limit,
         offset,
         communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-      }).catch(() => ({ camps: [], total: 0 })),
+      }),
       getPendingReports({
         limit,
         offset,
         communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-      }).catch(() => ({ reports: [], total: 0 })),
+      }),
     ]);
 
   const activeTotal = tab === 'unverified' ? unverifiedTotal
@@ -120,6 +121,10 @@ export default async function ReviewQueuePage(
   // The proposals tab's two lanes are not paginated by this shared control
   // (see the fetch comment above) — only unverified/reports show it.
   const totalPages = tab === 'proposals' ? 1 : Math.ceil(activeTotal / limit);
+
+  if (tab !== 'proposals' && page > Math.max(1, totalPages)) {
+    redirect(buildReviewHref({ tab, page: Math.max(1, totalPages) }));
+  }
 
   return (
     <div>
@@ -132,7 +137,7 @@ export default async function ReviewQueuePage(
               <span className="text-amber-600"> (showing {rankedCount} of {proposalTotal} — ranked queue is capped)</span>
             )} ·{' '}
             {unverifiedTotal} unverified camp{unverifiedTotal !== 1 ? 's' : ''} ·{' '}
-            {reportTotal} user report{reportTotal !== 1 ? 's' : ''}
+            {reportTotal} parent correction{reportTotal !== 1 ? 's' : ''}
           </p>
         </div>
       </div>
@@ -156,7 +161,7 @@ export default async function ReviewQueuePage(
         </div>
       )}
 
-      <div className="flex gap-1 mb-5 border-b border-cream-300/60">
+      <div className="flex flex-wrap gap-1 mb-5 border-b border-cream-300/60">
         <TabLink href={buildReviewHref({ tab: 'proposals', page: 1, campId, providerId })} active={tab === 'proposals'}>
           Pending Proposals
           {proposalTotal > 0 && (
@@ -165,7 +170,7 @@ export default async function ReviewQueuePage(
             </span>
           )}
         </TabLink>
-        <TabLink href={buildReviewHref({ tab: 'unverified', page: 1, campId, providerId })} active={tab === 'unverified'}>
+        <TabLink href={buildReviewHref({ tab: 'unverified' })} active={tab === 'unverified'}>
           Unverified Camps
           {unverifiedTotal > 0 && (
             <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-red-400 text-white text-[10px] font-bold leading-none">
@@ -173,8 +178,8 @@ export default async function ReviewQueuePage(
             </span>
           )}
         </TabLink>
-        <TabLink href={buildReviewHref({ tab: 'reports', page: 1, campId, providerId })} active={tab === 'reports'}>
-          User Reports
+        <TabLink href={buildReviewHref({ tab: 'reports' })} active={tab === 'reports'}>
+          Parent corrections
           {reportTotal > 0 && (
             <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
               {reportTotal}
@@ -195,7 +200,7 @@ export default async function ReviewQueuePage(
               <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
                 Batch-ready
                 <span className="text-sm font-normal text-bark-400">
-                  ({batchReady.length}) — exact-corroborated field claims, highest confidence first
+                  ({batchReady.length}) — matching evidence, highest confidence first
                 </span>
               </h2>
               <BatchAcceptPanel proposals={batchReady} />
@@ -262,7 +267,7 @@ export default async function ReviewQueuePage(
       {tab === 'unverified' && (
         unverifiedCamps.length === 0 ? (
           <div className="glass-panel p-16 text-center">
-            <p className="text-bark-300 text-lg">All camps are verified!</p>
+            <p className="text-bark-300 text-lg">No unverified camps outside the proposal queue.</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -306,12 +311,12 @@ export default async function ReviewQueuePage(
         reports.length === 0 ? (
           <div className="glass-panel p-16 text-center">
             <Flag className="w-8 h-8 text-bark-200 mx-auto mb-3" />
-            <p className="text-bark-300 text-lg">No pending reports</p>
+            <p className="text-bark-300 text-lg">No pending parent corrections</p>
           </div>
         ) : (
           <div className="space-y-3">
             {reports.map(report => (
-              <div key={report.id} className="glass-panel p-5 flex items-start gap-4">
+              <div key={report.id} className="glass-panel p-5 flex flex-col sm:flex-row sm:flex-wrap items-start gap-4">
                 <div className={cn(
                   'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
                   REPORT_TYPE_COLORS[report.type] ?? 'bg-cream-200 text-bark-400'
@@ -333,7 +338,7 @@ export default async function ReviewQueuePage(
                     {new Date(report.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
                   </p>
                 </div>
-                <ReportActions reportId={report.id} campId={report.campId} campSlug={report.campSlug} communitySlug={report.communitySlug} />
+                <ReportActions reportId={report.id} campName={report.campName} campSlug={report.campSlug} communitySlug={report.communitySlug} />
               </div>
             ))}
           </div>
@@ -359,6 +364,7 @@ function TabLink({ href, active, children }: { href: string; active: boolean; ch
   return (
     <Link
       href={href}
+      aria-current={active ? "page" : undefined}
       className={cn(
         'px-4 py-2.5 text-sm font-medium flex items-center border-b-2 -mb-px transition-colors',
         active

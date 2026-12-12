@@ -110,13 +110,14 @@ export async function getFlagCommunity(flagId: string): Promise<{ entityType: Ad
 
 export async function getCampIdsCommunitySlugs(campIds: string[]): Promise<string[]> {
   if (campIds.length === 0) return [];
-  const { rows } = await getPool().query<{ communitySlug: string }>(
-    `SELECT DISTINCT "communitySlug"
-     FROM "Camp"
-     WHERE id = ANY($1::text[])`,
+  const { rows } = await getPool().query<{ communitySlug: string | null }>(
+    `SELECT DISTINCT c."communitySlug" FROM unnest($1::text[]) AS target(id)
+     LEFT JOIN "Camp" c ON c.id = target.id`,
     [campIds],
   );
-  return rows.map((row) => row.communitySlug);
+  // An unresolved target makes the entire run unsuitable for scoped access.
+  if (rows.some(row => !row.communitySlug)) return [];
+  return rows.map(row => row.communitySlug!);
 }
 
 export function communityScopeSql(

@@ -1,48 +1,75 @@
+import { randomUUID } from 'node:crypto';
 import { getPool } from '@/lib/db';
+import { buildDiscoveryFieldSources, filterNewDiscoveries, type DiscoveredCampStub } from '@/lib/ingestion/llm-discovery';
+import { parseDomain } from './onboarding-validation';
+import { createProvider, findProviderByDomain } from './provider-repository';
 
-function toSlug(name: string) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+interface ProgramListing {
+  domain: string;
+  name: string;
+  url: string;
+  communitySlug: string;
+  existingProviderId?: string;
+  stubs: DiscoveredCampStub[];
 }
 
-export async function findOrCreateCrawlProvider(input: {
-  domain: string; name: string; url: string; communitySlug: string;
-}): Promise<{ providerId: string; providerCreated: boolean }> {
-  const pool = getPool();
-  const { rows: existing } = await pool.query<{ id: string; name: string }>(
-    `SELECT id, name FROM "Provider" WHERE domain = $1 LIMIT 1`, [input.domain]);
-  if (existing.length > 0) return { providerId: existing[0].id, providerCreated: false };
-  const base = toSlug(input.name);
-  let slug = base;
-  let attempt = 2;
-  while (true) {
-    const { rows } = await pool.query('SELECT 1 FROM "Provider" WHERE slug = $1', [slug]);
-    if (rows.length === 0) break;
-    slug = `${base}-${attempt++}`;
+/** Only hold locks during the database write, after the network and extraction work. */
+export async function storeDiscoveredPrograms({ domain, name, url, communitySlug, existingProviderId, stubs }: ProgramListing) {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    // Two operators may submit the same listing before its provider exists.
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`onboard:${domain}`]);
+    const existing = existingProviderId ? null : await findProviderByDomain(domain, client);
+    const providerCreated = !existingProviderId && !existing;
+    const providerId = existingProviderId ?? existing?.id ?? (await createProvider({
+      name, websiteUrl: url, crawlRootUrl: url, communitySlug,
+    }, client)).id;
+
+    // A provider can have several listing hosts. Serialize those imports too.
+    const provider = await client.query(
+      `SELECT id FROM "Provider" WHERE id = $1 AND "communitySlug" = $2 AND "archivedAt" IS NULL FOR UPDATE`,
+      [providerId, communitySlug],
+    );
+    if (!provider.rowCount) {
+      await client.query('ROLLBACK');
+      return { error: 'Provider unavailable in this community.', status: 409 } as const;
+    }
+
+    const { rows } = await client.query<{ name: string; providerId: string | null; websiteUrl: string | null }>(
+      `SELECT name, "providerId", "websiteUrl" FROM "Camp"
+       WHERE "communitySlug" = $1 AND ("providerId" = $2 OR ("providerId" IS NULL AND "websiteUrl" IS NOT NULL))`,
+      [communitySlug, providerId],
+    );
+    const names = rows.filter(row => row.providerId === providerId || parseDomain(row.websiteUrl) === domain).map(row => row.name);
+    const newStubs = new Set(filterNewDiscoveries(stubs, names));
+    const skippedNames = stubs.filter(stub => !newStubs.has(stub)).map(stub => stub.name);
+    const createdNames: string[] = [];
+    const newCampIds: string[] = [];
+    for (const stub of newStubs) {
+      const base = stub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'camp';
+      const slug = `${base}-${randomUUID().slice(0, 8)}`;
+      const { rows: [camp] } = await client.query<{ id: string }>(
+        `INSERT INTO "Camp" (name, slug, "websiteUrl", "communitySlug", "dataConfidence", "campType", category, "campTypes", "categories", "providerId", "fieldSources")
+         VALUES ($1, $2, $3, $4, 'PLACEHOLDER', 'SUMMER_DAY', 'OTHER', ARRAY['SUMMER_DAY'], ARRAY['OTHER'], $5, $6::jsonb)
+         RETURNING id`,
+        [stub.name, slug, stub.detailUrl ?? url, communitySlug, providerId, JSON.stringify(buildDiscoveryFieldSources(stub))],
+      );
+      newCampIds.push(camp.id);
+      createdNames.push(stub.name);
+    }
+    await client.query('COMMIT');
+    return {
+      newCampIds,
+      outcome: {
+        providerId, providerCreated, discovered: stubs.length,
+        created: createdNames.length, createdNames, skipped: skippedNames.length, skippedNames,
+      },
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
-  const { rows: [created] } = await pool.query<{ id: string }>(
-    `INSERT INTO "Provider" (name, slug, "websiteUrl", domain, "crawlRootUrl", "communitySlug")
-     VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (slug) DO UPDATE SET domain = EXCLUDED.domain RETURNING id`,
-    [input.name, slug, input.url, input.domain, input.url, input.communitySlug]);
-  return { providerId: created.id, providerCreated: true };
-}
-
-export async function listCampNamesForWebsiteDomain(domain: string): Promise<string[]> {
-  const { rows } = await getPool().query<{ name: string }>(
-    `SELECT name FROM "Camp" WHERE "websiteUrl" LIKE $1`, [`%${domain}%`]);
-  return rows.map((row) => row.name);
-}
-
-export type DiscoveredCampStubInput = {
-  name: string; slug: string; websiteUrl: string; communitySlug: string;
-  providerId: string; fieldSourcesJson: string;
-};
-
-export async function insertDiscoveredCampStub(input: DiscoveredCampStubInput): Promise<string | null> {
-  const { rows: [camp] } = await getPool().query<{ id: string }>(
-    `INSERT INTO "Camp" (name, slug, "websiteUrl", "communitySlug", "dataConfidence", "campType", category, "campTypes", "categories", "providerId", "fieldSources")
-     VALUES ($1, $2, $3, $4, 'PLACEHOLDER', 'SUMMER_DAY', 'OTHER', ARRAY['SUMMER_DAY'], ARRAY['OTHER'], $5, $6::jsonb)
-     ON CONFLICT (slug) DO NOTHING RETURNING id`,
-    [input.name, input.slug, input.websiteUrl, input.communitySlug, input.providerId, input.fieldSourcesJson]);
-  return camp?.id ?? null;
 }

@@ -1,3 +1,5 @@
+@import "@kontourai/ui/react/styles.css" layer(components);
+
 /*
  * Admin dark mode — override hardcoded cream/bark Tailwind utilities.
  * Admin components use text-bark-* / bg-cream-* without dark: variants.
@@ -178,3 +180,39 @@
 
 .dark main input::placeholder { color: color-mix(in srgb, var(--color-cream-400) 75%, transparent); }
 .dark main textarea::placeholder { color: color-mix(in srgb, var(--color-cream-400) 75%, transparent); }
+
+/* Kontour controls use CampFit's typography and follow the app theme. */
+.admin-workspace {
+  --k-font-ui: "Nunito Sans", system-ui, sans-serif;
+  --k-font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --k-action: var(--color-pine-700);
+  --k-action-contrast: white;
+  --k-focus: var(--color-pine-600);
+  --k-panel: var(--color-cream-50);
+  --k-panel-raised: white;
+  --k-line: var(--color-cream-400);
+  --k-line-strong: var(--color-bark-300);
+  --k-text: var(--color-bark-700);
+  --k-text-muted: var(--color-bark-500);
+  --k-text-faint: var(--color-bark-400);
+  --k-radius-control: 0.625rem;
+  --k-radius-overlay: 1rem;
+}
+.dark .admin-workspace {
+  --k-action: var(--color-pine-200);
+  --k-action-contrast: var(--color-pine-900);
+  --k-focus: var(--color-pine-200);
+  --k-panel: var(--admin-surface);
+  --k-panel-raised: var(--admin-surface-raised);
+  --k-line: var(--admin-border);
+  --k-line-strong: var(--admin-border-strong);
+  --k-text: var(--admin-text-strong);
+  --k-text-muted: var(--admin-text-subtle);
+  --k-text-faint: var(--admin-text-muted);
+}
+.admin-workspace .dialog { margin: auto; }
+.admin-workspace .dialog__title { text-transform: none; font-weight: 700; }
+.admin-workspace .dialog__actions { flex-wrap: wrap; }
+.admin-workspace .dialog__close { width: 2.25rem; height: 2.25rem; }
+.admin-workspace .btn:disabled { opacity: .55; cursor: not-allowed; }
+.admin-workspace .dialog .btn { text-transform: none; font-size: .875rem; font-weight: 600; }

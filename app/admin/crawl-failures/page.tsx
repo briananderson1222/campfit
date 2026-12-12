@@ -12,14 +12,10 @@ export default async function CrawlFailuresPage() {
   const rows = await getUncrawlableCamps({
     communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
     limit: 250,
-  }).catch(() => []);
-
-  // Unassigned source failures (campfit#85 code-review finding M3) — no
-  // community scoping exists for this surface yet: `source:<sourceKey>`
-  // rows have no Camp/communitySlug to scope by (sweep sources aren't
-  // community-scoped today), so this always shows admin + moderator alike,
-  // matching `getUnassignedSourceFailures`'s own unscoped signature.
-  const unassignedSourceFailures = await getUnassignedSourceFailures({ limit: 100 }).catch(() => []);
+  });
+  const unassignedSourceFailures = auth.access.isAdmin
+    ? await getUnassignedSourceFailures({ limit: 100 }).catch(() => null)
+    : undefined;
 
   return (
     <div className="space-y-6">
@@ -30,9 +26,11 @@ export default async function CrawlFailuresPage() {
         </p>
       </div>
 
-      <CrawlFailuresTable rows={rows} />
+      <CrawlFailuresTable rows={rows} canManageHints={auth.access.isAdmin} />
 
-      <UnassignedSourceFailuresTable rows={unassignedSourceFailures} />
+      {unassignedSourceFailures === null
+        ? <p role="alert">Unassigned source failures are unavailable. Reload to try again.</p>
+        : unassignedSourceFailures && <UnassignedSourceFailuresTable rows={unassignedSourceFailures} />}
     </div>
   );
 }

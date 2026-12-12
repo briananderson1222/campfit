@@ -7,8 +7,14 @@ export async function PATCH(req: Request, props: { params: Promise<{ hintId: str
   const auth = await requireAdminAccess();
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const body = await req.json() as { active?: boolean; hint?: string };
-  return NextResponse.json(await updateSiteHint(params.hintId, body));
+  const body = await req.json().catch(() => null);
+  if (!body || (body.active === undefined && body.hint === undefined) ||
+      (body.active !== undefined && typeof body.active !== 'boolean') ||
+      (body.hint !== undefined && (typeof body.hint !== 'string' || !body.hint.trim()))) {
+    return NextResponse.json({ error: 'Choose a status or enter a hint.' }, { status: 400 });
+  }
+  const hint = await updateSiteHint(params.hintId, body);
+  return hint ? NextResponse.json(hint) : NextResponse.json({ error: 'Hint no longer exists.' }, { status: 404 });
 }
 
 export async function DELETE(_req: Request, props: { params: Promise<{ hintId: string }> }) {

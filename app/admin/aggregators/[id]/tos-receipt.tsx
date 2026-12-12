@@ -18,7 +18,7 @@ import type { AggregatorSourceRow } from '@/lib/ingestion/aggregator/types';
 import { relativeDate } from '../aggregators-view';
 import { TosDecisionForm } from './tos-decision-form';
 
-export function TosReceiptWithRedecide({ aggregator }: { aggregator: AggregatorSourceRow }) {
+export function TosReceiptWithRedecide({ aggregator, canEdit }: { aggregator: AggregatorSourceRow; canEdit: boolean }) {
   const [redecideOpen, setRedecideOpen] = useState(false);
   const approved = aggregator.tosDecision === 'APPROVED';
 
@@ -44,12 +44,12 @@ export function TosReceiptWithRedecide({ aggregator }: { aggregator: AggregatorS
               )}
             </div>
           </div>
-          <button onClick={() => setRedecideOpen((v) => !v)} className="btn-secondary text-xs">
+          {canEdit && <button onClick={() => setRedecideOpen((v) => !v)} className="btn-secondary text-xs">
             {redecideOpen ? 'Cancel' : 'Change decision'}
-          </button>
+          </button>}
         </div>
       </div>
-      {redecideOpen && <TosDecisionForm aggregatorId={aggregator.id} mode="redecide" />}
+      {canEdit && redecideOpen && <TosDecisionForm aggregatorId={aggregator.id} mode="redecide" />}
     </div>
   );
 }

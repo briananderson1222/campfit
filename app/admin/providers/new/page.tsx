@@ -9,9 +9,7 @@ export default async function NewProviderPage() {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
 
-  const communitySlug = auth.access.isAdmin
-    ? (auth.access.communities[0] ?? 'denver')
-    : (auth.access.communities[0] ?? 'denver');
+  const communities = auth.access.isAdmin ? undefined : auth.access.communities;
 
   return (
     <div className="space-y-6">
@@ -25,7 +23,7 @@ export default async function NewProviderPage() {
         <p className="mt-1 text-sm text-bark-400">Create a provider record, then use crawl/discovery from the provider page.</p>
       </div>
 
-      <NewProviderForm defaultCommunitySlug={communitySlug} />
+      <NewProviderForm communities={communities} />
     </div>
   );
 }

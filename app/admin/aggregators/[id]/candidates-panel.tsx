@@ -1,36 +1,6 @@
 'use client';
 
-/**
- * app/admin/aggregators/[id]/candidates-panel.tsx — the curation screen
- * (campfit#93 R3/AC3, Wave 4 Task 4.2): dedupe status, per-candidate
- * provenance, multi-select onboard.
- *
- * Fetch-on-mount + `setState` shape mirrors `schedule-panel.tsx`
- * (`app/admin/crawls/schedule-panel.tsx`): a distinct loading/ready/error
- * `PanelState`, with the GET's response classified via a pure helper
- * (`classifyCandidatesLoad`, `./candidates-panel-view.ts`) so a non-2xx or
- * network-rejected response is never passed to `setState` as if it were
- * ready data (the same campfit#92 code-review HIGH-finding discipline that
- * file's own header doc explains). The dedupe badge follows
- * `app/admin/providers/page.tsx`'s badge/pill visual idiom
- * (`providers-table.tsx`'s pending-proposals pill); the provenance
- * disclosure follows `provider-review-panel.tsx`'s excerpt-quote-card idiom
- * (`app/admin/provider-review/[id]/provider-review-panel.tsx`'s
- * `diff.excerpt` rendering, amber quote card + external source link).
- *
- * Calls the Wave 4 Task 4.1 routes per the plan's declared contract:
- * `GET /api/admin/aggregators/[id]/candidates?status=PENDING` → candidate
- * rows; `POST /api/admin/aggregators/[id]/candidates/onboard` with
- * `{candidateIds}` → `{results: [...]}`. Both routes are owned by a
- * parallel worker and may not exist yet at authoring time; this component
- * is coded directly against the plan's contract (see
- * `candidates-panel-view.ts`'s header doc for the reconciliation note).
- *
- * This component's own interactivity (fetch/select/onboard) is the standing
- * campfit#96 accepted gap — no jsdom/testing-library harness exists in this
- * repo to render it. `tests/browser/aggregator-curation.spec.ts` records
- * that gap explicitly rather than silently omitting browser coverage.
- */
+import { RunDiscoveryButton } from './run-discovery-button';
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Loader2, Quote, XCircle } from 'lucide-react';
 import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
@@ -51,7 +21,15 @@ type PanelState =
   | { status: 'ready'; candidates: AggregatorCandidateRow[] }
   | { status: 'error'; message: string };
 
-export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
+export function AggregatorDiscovery({ aggregatorId, tosApproved }: { aggregatorId: string; tosApproved: boolean }) {
+  const [revision, setRevision] = useState(0);
+  return <>
+    <RunDiscoveryButton aggregatorId={aggregatorId} tosApproved={tosApproved} onDiscovered={() => setRevision(n => n + 1)} />
+    <CandidatesPanel aggregatorId={aggregatorId} revision={revision} />
+  </>;
+}
+
+export function CandidatesPanel({ aggregatorId, revision = 0 }: { aggregatorId: string; revision?: number }) {
   const [panelState, setPanelState] = useState<PanelState>({ status: 'loading' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [onboarding, setOnboarding] = useState(false);
@@ -69,6 +47,10 @@ export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
       .catch(() => classifyCandidatesLoad({ kind: 'network-error' }))
       .then((result) => {
         if (cancelled) return;
+        if (result.status === 'ready') {
+          const pending = new Set(result.candidates.map(c => c.id));
+          setSelected(prev => new Set([...prev].filter(id => pending.has(id))));
+        }
         setPanelState(
           result.status === 'ready'
             ? { status: 'ready', candidates: result.candidates }
@@ -78,7 +60,7 @@ export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
     return () => { cancelled = true; };
   }, [aggregatorId]);
 
-  useEffect(() => load(), [load]);
+  useEffect(() => load(), [load, revision]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -146,6 +128,7 @@ export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
   }
 
   const { candidates } = panelState;
+  const pendingCount = candidates.filter(c => !results[c.id] || results[c.id].status === 'error').length;
 
   if (candidates.length === 0) {
     return (
@@ -160,7 +143,7 @@ export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
       <div className="px-5 py-4 border-b border-cream-300/60 flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-display font-bold text-bark-700">
           Candidates
-          <span className="ml-2 text-sm font-normal text-bark-400">({candidates.length} pending)</span>
+          <span className="ml-2 text-sm font-normal text-bark-400">({pendingCount} pending)</span>
         </h2>
         <button
           onClick={onboardSelected}
@@ -173,7 +156,7 @@ export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
       </div>
 
       {onboardError && (
-        <p className="px-5 py-2 text-sm text-red-600 bg-red-50 border-b border-red-100">{onboardError}</p>
+        <p role="alert" className="px-5 py-2 text-sm text-red-600 bg-red-50 border-b border-red-100">{onboardError}</p>
       )}
 
       <div className="divide-y divide-cream-200/60">
@@ -188,6 +171,7 @@ export function CandidatesPanel({ aggregatorId }: { aggregatorId: string }) {
           return (
             <div key={candidate.id} className="px-5 py-4 flex items-start gap-3">
               <input
+                aria-label={`Select ${candidate.name}`}
                 type="checkbox"
                 checked={selected.has(candidate.id)}
                 onChange={() => toggle(candidate.id)}

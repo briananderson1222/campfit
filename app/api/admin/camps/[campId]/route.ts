@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { CAMP_TYPE_LABELS, CATEGORY_LABELS } from '@/lib/types';
+import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
 import { writeChangeLogs } from '@/lib/admin/changelog-repository';
@@ -14,7 +16,7 @@ import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 // review SF1). See `tests/integration/editable-fields.test.ts`.
 export const EDITABLE_FIELDS = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
-  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate',
+  'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
   'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks',
 ]);
@@ -36,16 +38,32 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid camp update' }, { status: 400 });
+  for (const field of ['websiteUrl', 'applicationUrl']) {
+    const url = body[field];
+    if (url != null && (typeof url !== 'string' || !isValidHttpUrl(url))) {
+      return NextResponse.json({ error: 'Enter a full http or https website address.' }, { status: 400 });
+    }
+  }
+  for (const [list, primary, labels] of [['campTypes', 'campType', CAMP_TYPE_LABELS], ['categories', 'category', CATEGORY_LABELS]] as const) {
+    const values = body[list];
+    if (values !== undefined && (!Array.isArray(values) || !values.length ||
+        values.some(v => typeof v !== 'string' || !Object.hasOwn(labels, v)) ||
+        (primary in body && !values.includes(body[primary])))) {
+      return NextResponse.json({ error: 'Select at least one valid option including the primary value.' }, { status: 400 });
+    }
+  }
 
   const updates = Object.entries(body).filter(([k]) => EDITABLE_FIELDS.has(k));
   if (updates.length === 0) return NextResponse.json({ error: 'No valid fields' }, { status: 400 });
 
-  const current = await updateAdminCampFields(params.campId, updates, auth.access.email);
-  if (!current) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
+  const result = await updateAdminCampFields(params.campId, updates, auth.access.email);
+  if (!result) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
 
+  const { current, changes } = result;
   await writeChangeLogs(
-    updates.map(([field, newValue]) => ({
+    changes.map(([field, newValue]) => ({
       campId: params.campId,
       proposalId: null,
       changedBy: auth.access.email,

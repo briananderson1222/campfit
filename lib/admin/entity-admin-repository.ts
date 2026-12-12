@@ -88,24 +88,6 @@ export async function prepareAssistantCampCrawl(campId: string): Promise<void> {
   );
 }
 
-export async function getAssistantProviderCrawlability(providerId: string): Promise<{
-  provider: { crawlRootUrl: string | null; websiteUrl: string | null } | undefined;
-  campIds: string[];
-}> {
-  const pool = getPool();
-  const [providerRes, campsRes] = await Promise.all([
-    pool.query<{ crawlRootUrl: string | null; websiteUrl: string | null }>(
-      `SELECT "crawlRootUrl", "websiteUrl" FROM "Provider" WHERE id = $1`,
-      [providerId],
-    ),
-    pool.query<{ id: string }>(
-      `SELECT id FROM "Camp" WHERE "providerId" = $1 AND "websiteUrl" IS NOT NULL AND "websiteUrl" != '' AND "archivedAt" IS NULL`,
-      [providerId],
-    ),
-  ]);
-  return { provider: providerRes.rows[0], campIds: campsRes.rows.map((row) => row.id) };
-}
-
 export async function deletePersonRole(roleType: 'camp' | 'provider', roleId: string): Promise<number | null> {
   const table = roleType === 'camp' ? 'CampPersonRole' : 'ProviderPersonRole';
   const { rowCount } = await getPool().query(

@@ -1,85 +1,24 @@
 'use client';
 
-// Guided first-crawl offer (campfit#90 R4/AC4) — UI-only, no backend changes.
-// Wires the existing discover-mode `POST /api/admin/providers/{id}/crawl`
-// (unmodified) and polls the existing `GET /api/admin/crawl/{runId}/status-json`
-// (unmodified, same 3s-interval/5-minute-cap pattern as crawl-modal.tsx's
-// onboard-url flow) then links into the existing `/admin/review?providerId=`
-// filter (unmodified).
-
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCrawl } from '../../use-crawl';
 import Link from 'next/link';
 import { CheckCircle, Loader2, Telescope, XCircle } from 'lucide-react';
 
-type OfferState = 'offer' | 'running' | 'done' | 'error' | 'dismissed';
-
 export function FirstCrawlOffer({ providerId }: { providerId: string }) {
-  const [state, setState] = useState<OfferState>('offer');
-  const [progress, setProgress] = useState<{ processed: number; total: number; proposals: number } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const capRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => {
-    if (pollRef.current) clearInterval(pollRef.current);
-    if (capRef.current) clearTimeout(capRef.current);
-  }, []);
-
-  async function runFirstCrawl() {
-    setState('running');
-    setProgress({ processed: 0, total: 0, proposals: 0 });
-    setErrorMsg(null);
-
-    try {
-      const res = await fetch(`/api/admin/providers/${providerId}/crawl`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ discover: true }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setState('error');
-        setErrorMsg(data.error ?? 'Failed to start crawl');
-        return;
-      }
-
-      const { runId } = data as { runId: string };
-      const poll = setInterval(async () => {
-        const r = await fetch(`/api/admin/crawl/${runId}/status-json`).catch(() => null);
-        if (!r) return;
-        const d = await r.json().catch(() => null);
-        if (!d) return;
-        setProgress({ processed: d.processedCamps ?? 0, total: d.totalCamps ?? 0, proposals: d.newProposals ?? 0 });
-        if (d.status === 'COMPLETED') {
-          clearInterval(poll);
-          pollRef.current = null;
-          setState('done');
-        } else if (d.status === 'FAILED') {
-          clearInterval(poll);
-          pollRef.current = null;
-          setState('error');
-          setErrorMsg('Crawl failed');
-        }
-      }, 3000);
-      pollRef.current = poll;
-
-      capRef.current = setTimeout(() => {
-        if (pollRef.current === poll) {
-          clearInterval(poll);
-          pollRef.current = null;
-        }
-      }, 310_000);
-    } catch (err) {
-      setState('error');
-      setErrorMsg(err instanceof Error ? err.message : 'Error');
-    }
-  }
-
-  if (state === 'dismissed') return null;
+  const [dismissed, setDismissed] = useState(false);
+  const { state, progress, error: errorMsg, start, logHref } = useCrawl();
+  const router = useRouter();
+  useEffect(() => {
+    if (state === 'done') router.refresh();
+  }, [router, state]);
+  if (dismissed) return null;
+  const runFirstCrawl = () => start(`/api/admin/providers/${providerId}/crawl`, { discover: true });
 
   return (
     <div className="glass-panel p-5 border-pine-300/60 bg-pine-50/20">
-      {state === 'offer' && (
+      {state === 'idle' && (
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-start gap-3">
             <Telescope className="w-5 h-5 text-pine-500 mt-0.5 shrink-0" />
@@ -91,7 +30,7 @@ export function FirstCrawlOffer({ providerId }: { providerId: string }) {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button onClick={() => setState('dismissed')} className="btn-secondary text-sm">
+            <button onClick={() => setDismissed(true)} className="btn-secondary text-sm">
               Skip for now
             </button>
             <button onClick={runFirstCrawl} className="btn-primary text-sm gap-2">
@@ -102,6 +41,7 @@ export function FirstCrawlOffer({ providerId }: { providerId: string }) {
         </div>
       )}
 
+      {logHref && <Link href={logHref} className="text-sm underline">View crawl log</Link>}
       {state === 'running' && (
         <div className="flex items-center gap-3">
           <Loader2 className="w-5 h-5 text-pine-500 animate-spin shrink-0" />
@@ -117,7 +57,7 @@ export function FirstCrawlOffer({ providerId }: { providerId: string }) {
           <div className="flex items-center gap-3">
             <CheckCircle className="w-5 h-5 text-pine-500 shrink-0" />
             <p className="text-sm font-medium text-bark-700">
-              {progress?.proposals ?? 0} item{(progress?.proposals ?? 0) !== 1 ? 's' : ''} ready for review
+              {progress?.proposals ?? 0} item{(progress?.proposals ?? 0) !== 1 ? 's' : ''} ready for review · {progress?.errors ?? 0} errors
             </p>
           </div>
           <Link href={`/admin/review?providerId=${providerId}`} className="btn-primary text-sm">

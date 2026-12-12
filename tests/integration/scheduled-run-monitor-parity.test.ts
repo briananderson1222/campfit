@@ -99,7 +99,7 @@ describe('SCHEDULED CrawlRun — parity with MANUAL through GET /api/admin/crawl
     const scheduledId = await seedCompletedScheduledRun();
     const manualId = await seedCompletedManualRun();
 
-    const res = await listGet();
+    const res = await listGet(new Request('http://localhost/api/admin/crawl/list'));
     expect(res.status).toBe(200);
     const data = await res.json();
 

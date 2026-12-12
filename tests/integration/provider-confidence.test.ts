@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { getPool as getProductionPool } from '@/lib/db';
-import { getProvider, getProviders } from '@/lib/admin/provider-repository';
+import { getProvider, getProviders, getProviderCrawlContext, getProviderCamps, getProviderPendingProposals } from '@/lib/admin/provider-repository';
 import { formatReportedConfidence, reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
 
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
@@ -53,4 +53,20 @@ describe('provider confidence', () => {
     expect(formatReportedConfidence(reportedOverallConfidence(providerProposal))).toBe('Not reported');
     expect(formatReportedConfidence(reportedOverallConfidence({ overallConfidence: 0.42, proposedChanges: { name: { confidence: 0.42 } } }))).toBe('42%');
   });
+});
+
+it('counts only active website targets in the provider community and shows crawls without proposals', async () => {
+  const provider = await seedProvider([]);
+  const pool = getTestPool();
+  await pool.query(`INSERT INTO "Camp" (slug, name, "campType", category, "websiteUrl", "providerId", "communitySlug", "archivedAt", "lastCrawledAt")
+    VALUES ('local', 'Active', 'SUMMER_DAY', 'SPORTS', 'https://local.example', $1, 'denver', null, now()),
+           ('old', 'Old', 'SUMMER_DAY', 'SPORTS', 'https://old.example', $1, 'denver', now(), null),
+           ('offline', 'Offline', 'SUMMER_DAY', 'SPORTS', '', $1, 'denver', null, null),
+           ('other', 'Other', 'SUMMER_DAY', 'SPORTS', 'https://other.example', $1, 'boulder', null, null)`, [provider]);
+  const stats = await getProvider(provider);
+  expect(stats).toMatchObject({ campCount: 3, crawlableCampCount: 1, pendingProposals: 0 });
+  expect(stats?.lastCrawledAt).toBeTruthy();
+  expect((await getProviderCrawlContext(provider)).campIds).toHaveLength(1);
+  expect((await getProviderCamps(provider)).map(c => c.name)).toEqual(['Active', 'Offline']);
+  expect(await getProviderPendingProposals(provider)).toEqual([]);
 });

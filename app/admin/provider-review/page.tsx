@@ -30,7 +30,7 @@ export default async function ProviderReviewQueuePage(
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
 
-  const page = Math.max(1, parseInt(searchParams.page ?? '1', 10));
+  const page = Math.max(1, parseInt(searchParams.page ?? '1', 10) || 1);
   const providerId = searchParams.providerId || undefined;
   const limit = 25;
   const offset = (page - 1) * limit;
@@ -39,7 +39,7 @@ export default async function ProviderReviewQueuePage(
     offset,
     providerId,
     communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-  }).catch(() => ({ proposals: [], total: 0 }));
+  });
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (

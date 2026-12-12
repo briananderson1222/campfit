@@ -1,100 +1,26 @@
 'use client';
 
-import { useState } from 'react';
-import { RefreshCw, CheckCircle, XCircle, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-
-type State = 'idle' | 'running' | 'done' | 'error';
+import { Loader2, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { useCrawl } from '../use-crawl';
 
 export function RecrawlButton({ campId, campName }: { campId: string; campName: string }) {
-  const [state, setState] = useState<State>('idle');
-  const [msg, setMsg] = useState<string | null>(null);
-
-  const run = async () => {
-    setState('running');
-    setMsg(null);
-    try {
-      const res = await fetch('/api/admin/crawl/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ campIds: [campId] }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      const { runId } = await res.json();
-
-      // Poll for completion
-      const poll = setInterval(async () => {
-        const r = await fetch(`/api/admin/crawl/${runId}/status-json`).catch(() => null);
-        if (!r) return;
-        const data = await r.json().catch(() => null);
-        if (!data) return;
-        if (data.status === 'COMPLETED') {
-          clearInterval(poll);
-          setState('done');
-          setMsg(`${data.newProposals ?? 0} proposals`);
-        } else if (data.status === 'FAILED') {
-          clearInterval(poll);
-          setState('error');
-          setMsg('Crawl failed');
-        }
-      }, 3000);
-
-      // Timeout after 5 minutes
-      setTimeout(() => {
-        clearInterval(poll);
-        if (state === 'running') {
-          setState('error');
-          setMsg('Timed out');
-        }
-      }, 300_000);
-    } catch (err) {
-      setState('error');
-      setMsg(err instanceof Error ? err.message : 'Error');
-    }
-  };
-
-  if (state === 'running') {
-    return (
-      <span className="flex items-center gap-1 text-xs text-pine-500">
-        <Loader2 className="w-3 h-3 animate-spin" />
-        Crawling…
-      </span>
-    );
-  }
-
-  if (state === 'done') {
-    return (
-      <span className="flex items-center gap-1 text-xs text-pine-600">
-        <CheckCircle className="w-3 h-3" />
-        {msg}
-      </span>
-    );
-  }
-
-  if (state === 'error') {
-    return (
-      <button
-        onClick={run}
-        className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
-        title={msg ?? 'Error — click to retry'}
-      >
-        <XCircle className="w-3 h-3" />
-        Retry
-      </button>
-    );
-  }
-
+  const { state, start, progress, error, logHref } = useCrawl();
+  const running = state === 'running';
   return (
-    <button
-      onClick={run}
-      className={cn(
-        'flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors',
-        'text-bark-400 hover:text-pine-600 hover:bg-pine-50'
-      )}
-      title={`Recrawl ${campName}`}
-    >
-      <RefreshCw className="w-3 h-3" />
-      Crawl
-    </button>
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <button
+        onClick={() => start(`/api/admin/camps/${campId}/crawl`)}
+        disabled={running}
+        className="flex items-center gap-1 rounded-lg px-2 py-1 text-pine-600 hover:bg-pine-50"
+        aria-label={`Recrawl ${campName}`}
+      >
+        {running ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+        {running ? 'Crawling…' : 'Crawl'}
+      </button>
+      {error && <span role="alert" className="text-red-600">{error}</span>}
+      {state === 'done' && progress && <span role="status">{progress.proposals} proposals · {progress.errors} errors</span>}
+      {logHref && <Link className="underline" href={logHref}>View log</Link>}
+    </div>
   );
 }

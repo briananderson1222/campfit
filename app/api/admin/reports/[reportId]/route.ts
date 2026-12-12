@@ -10,11 +10,15 @@ export async function PATCH(req: Request, props: { params: Promise<{ reportId: s
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const body = await req.json().catch(() => ({}));
-  const status = body.status === 'REVIEWED' ? 'REVIEWED' : 'DISMISSED';
+  if (!communitySlug) return NextResponse.json({ error: 'Report not found' }, { status: 404 });
+  const status = body?.status;
+  if (status !== 'REVIEWED' && status !== 'DISMISSED') {
+    return NextResponse.json({ error: 'Choose reviewed or dismissed.' }, { status: 400 });
+  }
   const adminNotes = typeof body.adminNotes === 'string' ? body.adminNotes.trim() || null : null;
 
   const rowCount = await updateCampReportReview(params.reportId, status, adminNotes);
 
-  if (!rowCount) return NextResponse.json({ error: 'Report not found' }, { status: 404 });
+  if (!rowCount) return NextResponse.json({ error: 'This correction is no longer pending. Reload the queue.' }, { status: 409 });
   return NextResponse.json({ ok: true, status });
 }

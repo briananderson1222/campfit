@@ -31,26 +31,35 @@ export function Nav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [managerId, setManagerId] = useState<string | null>(null);
+  const userId = user?.id;
+  const canManageSite = !!userId && managerId === userId;
 
   useEffect(() => {
     const supabase = createClient();
-
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
-      if (user) fetch('/api/me').then(r => r.json()).then(d => setIsAdmin(d.isAdmin === true));
-    });
-
+    // Supabase sends INITIAL_SESSION on subscription, then subsequent changes.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_, session) => {
         setUser(session?.user ?? null);
-        if (session?.user) fetch('/api/me').then(r => r.json()).then(d => setIsAdmin(d.isAdmin === true));
-        else setIsAdmin(false);
+        if (!session) setManagerId(null);
       }
     );
-
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    fetch("/api/me", { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setManagerId(data?.isAdmin === true || data?.isModerator === true ? userId : null);
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setManagerId(null); });
+    return () => controller.abort();
+  }, [userId]);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -127,7 +136,7 @@ export function Nav() {
                       <User className="w-4 h-4" />
                       {t("nav.myDashboard")}
                     </Link>
-                    {isAdmin && (
+                    {canManageSite && (
                       <Link
                         href="/admin"
                         onClick={() => setUserMenuOpen(false)}
@@ -209,7 +218,7 @@ export function Nav() {
                   <ThemeToggle />
                 </div>
               </div>
-              {isAdmin && (
+              {canManageSite && (
                 <Link
                   href="/admin"
                   onClick={() => setMobileOpen(false)}

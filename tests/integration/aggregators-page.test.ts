@@ -110,13 +110,10 @@ describe('AdminAggregatorsPage — admin view', () => {
     expect(html).toContain('0 aggregators');
   });
 
-  it('falls back to an empty list (never throws) if listAggregatorSources rejects', async () => {
+  it('lets the admin error boundary offer a retry when the list fails', async () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
     listAggregatorSources.mockRejectedValue(new Error('db blip'));
-
-    const page = await AdminAggregatorsPage();
-    const html = renderToStaticMarkup(page as ReactElement);
-    expect(html).toContain('No aggregators registered yet');
+    await expect(AdminAggregatorsPage()).rejects.toThrow('db blip');
   });
 });
 

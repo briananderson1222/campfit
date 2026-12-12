@@ -123,6 +123,8 @@ export default async function ReviewDetailPage(
         )}
       </div>
       <ReviewPanel
+        key={proposal.id}
+        canManageHints={auth.access.isAdmin}
         proposal={proposal}
         trustDisplays={trustDisplays.fields}
         surveyReviewSession={surveyReviewSessionRecord.snapshot}

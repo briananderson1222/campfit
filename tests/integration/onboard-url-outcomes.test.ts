@@ -34,6 +34,12 @@ const runCrawlPipeline = vi.fn(async (opts: { onProgress?: (event: unknown) => v
 });
 const ROUTE_FIXTURE_SNAPSHOT_REF = 'traverse-snapshot:campfit-discovery%3Ahttps%3A%2F%2Ffixture.example%2Fprograms?url=https%3A%2F%2Ffixture.example%2Fprograms&sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&fetchedAt=2026-07-10T00%3A00%3A00.000Z';
 
+// Route tests run outside Next's request context. The promise is already running.
+vi.mock('next/server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('next/server')>(),
+  after: vi.fn(),
+}));
+
 vi.mock('@/lib/ingestion/llm-discovery', () => ({
   discoverCampsFromUrl: (...args: unknown[]) => discoverCampsFromUrl(...args),
   buildDiscoveryFieldSources: (stub: { name: string }) => ({
@@ -81,6 +87,7 @@ vi.mock('@/lib/security/egress-url-policy', async (importOriginal) => {
   return { ...actual, evaluateEgressUrl: (...args: unknown[]) => evaluateEgressUrl(...args) };
 });
 
+import { POST as crawlProvider } from '@/app/api/admin/providers/[providerId]/crawl/route';
 import { POST } from '@/app/api/admin/crawl/onboard-url/route';
 import { EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 
@@ -310,4 +317,54 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
     expect(await pool.query(`SELECT COUNT(*)::int AS count FROM "Provider"`)).toMatchObject({ rows: [{ count: 0 }] });
     expect(await pool.query(`SELECT COUNT(*)::int AS count FROM "Camp"`)).toMatchObject({ rows: [{ count: 0 }] });
   });
+});
+
+it('targets only newly discovered camps on a provider’s first crawl, even with an external listing domain', async () => {
+  const other = await insertProvider(pool, { name: 'Other', domain: 'elsewhere.example' });
+  await insertCamp(pool, { name: 'Outside', websiteUrl: 'https://elsewhere.example', providerId: other });
+  const providerId = await insertProvider(pool, { name: 'New', domain: 'new.example', communitySlug: 'boulder' });
+  await pool.query(`UPDATE "Provider" SET "crawlRootUrl" = 'https://listing.example/programs' WHERE id = $1`, [providerId]);
+  discoverCampsFromUrl.mockResolvedValue({ isListingPage: true, stubs: [{ name: 'First' }] });
+  const response = await crawlProvider(postRequest({ discover: true }), { params: Promise.resolve({ providerId }) });
+  expect(response.status).toBe(200);
+  const { rows } = await pool.query(`SELECT id, "communitySlug" FROM "Camp" WHERE "providerId" = $1`, [providerId]);
+  expect(rows).toMatchObject([{ communitySlug: 'boulder' }]);
+  expect(runCrawlPipeline).toHaveBeenCalledWith(expect.objectContaining({ campIds: [rows[0].id], discover: false }));
+});
+
+it('imports a listing only once when two discovery requests overlap', async () => {
+  discoverCampsFromUrl.mockResolvedValue({ isListingPage: true, stubs: [{ name: 'Clay' }] });
+  const submit = async () => (await POST(postRequest({ url: 'https://clay.example/programs' }))).json();
+  const results = await Promise.all([submit(), submit()]);
+  expect(results.map(result => result.created).sort()).toEqual([0, 1]);
+  expect(results[0].providerId).toBe(results[1].providerId);
+  expect(await campCountForProvider(pool, results[0].providerId)).toBe(1);
+  expect(runCrawlPipeline).toHaveBeenCalledOnce();
+});
+
+it('ignores archived providers and unrelated websites when matching a program', async () => {
+  const archived = await insertProvider(pool, { name: 'Archived', domain: 'clay.example' });
+  await pool.query(`UPDATE "Provider" SET "archivedAt" = now() WHERE id = $1`, [archived]);
+  await pool.query(`INSERT INTO "Camp" (name, slug, "websiteUrl", "communitySlug", "campType", category)
+    VALUES ('Clay', 'other-clay', 'https://otherclay.example/', 'denver', 'SUMMER_DAY', 'OTHER'),
+           ('Pottery', 'pottery', 'https://www.clay.example/old', 'denver', 'SUMMER_DAY', 'OTHER')`);
+  discoverCampsFromUrl.mockResolvedValue({ isListingPage: true, stubs: [{ name: 'Clay' }, { name: 'Pottery' }] });
+  const response = await POST(postRequest({ url: 'https://clay.example/programs' }));
+  const result = await response.json();
+  expect(result).toMatchObject({ providerCreated: true, createdNames: ['Clay'], skippedNames: ['Pottery'] });
+  expect(result.providerId).not.toBe(archived);
+});
+
+it('rolls back the provider and all new camps if one camp cannot be saved', async () => {
+  discoverCampsFromUrl.mockResolvedValue({ isListingPage: true, stubs: [{ name: 'Clay' }, { name: 'Bad\u0000name' }] });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const response = await POST(postRequest({ url: 'https://clay.example/programs' }));
+    expect(response.status).toBe(500);
+    expect((await pool.query('SELECT id FROM "Provider"')).rows).toHaveLength(0);
+    expect((await pool.query('SELECT id FROM "Camp"')).rows).toHaveLength(0);
+    expect(runCrawlPipeline).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
 });

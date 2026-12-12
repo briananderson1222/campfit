@@ -112,7 +112,7 @@ function recommendation(kind: string) {
   }
 }
 
-export function CrawlFailuresTable({ rows }: { rows: Row[] }) {
+export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canManageHints: boolean }) {
   const [search, setSearch] = useState('');
   const [community, setCommunity] = useState('ALL');
   const [reason, setReason] = useState('ALL');
@@ -212,7 +212,7 @@ export function CrawlFailuresTable({ rows }: { rows: Row[] }) {
                 <div className="flex flex-wrap gap-2">
                   <Link href={`/admin/camps/${row.campId}`} className="btn-secondary text-xs">Open camp</Link>
                   <Link href={`/admin/crawls?runId=${row.latestRunId}`} className="btn-secondary text-xs">View crawl log</Link>
-                  <button
+                  <button disabled={!!retryingFor}
                     onClick={async () => {
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -256,7 +256,7 @@ export function CrawlFailuresTable({ rows }: { rows: Row[] }) {
                       placeholder="https://..."
                       className="flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
-                    <button
+                    <button aria-label="Save website URL" disabled={!!savingUrlFor}
                       onClick={async () => {
                         setSavingUrlFor(row.campId);
                         setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -282,7 +282,7 @@ export function CrawlFailuresTable({ rows }: { rows: Row[] }) {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
+                {canManageHints && <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Add crawl hint</label>
                   <div className="flex gap-2">
                     <input
@@ -317,13 +317,13 @@ export function CrawlFailuresTable({ rows }: { rows: Row[] }) {
                           setSavingHintFor(null);
                         }
                       }}
-                      disabled={!domain || !(draftHints[row.campId] ?? '').trim()}
+                      aria-label="Save crawl hint" disabled={!!savingHintFor || !domain || !(draftHints[row.campId] ?? '').trim()}
                       className="btn-secondary text-xs disabled:opacity-40"
                     >
                       {savingHintFor === row.campId ? <Loader2 className="inline h-3 w-3 animate-spin" /> : <Lightbulb className="inline h-3 w-3" />}
                     </button>
                   </div>
-                </div>
+                </div>}
               </div>
 
               {rowMessages[row.campId] && (

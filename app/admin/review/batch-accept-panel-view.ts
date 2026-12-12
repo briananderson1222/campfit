@@ -1,17 +1,3 @@
-/**
- * app/admin/review/batch-accept-panel-view.ts — pure, framework-free
- * helpers for `batch-accept-panel.tsx` (campfit#51, Wave 3 Task 3.2).
- *
- * Split out from the `'use client'` panel specifically so this logic has a
- * real unit-test surface — this repo has no jsdom/testing-library harness
- * for rendering `'use client'` components with hooks (verified: zero
- * `.test.tsx` files, no `testing-library` dependency; see campfit#96, the
- * standing accepted gap `candidates-panel-view.ts`'s own header doc records
- * for the same reason). Every export here is a plain function over plain
- * data — no React import, no hooks — exercised directly by
- * `tests/integration/batch-accept-panel-view.test.ts`, following
- * `candidates-panel-view.ts`'s exact split (campfit#93).
- */
 import type { RankedProposal } from '@/lib/admin/review-repository';
 import type { TrustDisplay } from '@/lib/admin/trust-display';
 import { isBatchSelectableFieldClaim } from '@/lib/admin/proposal-classification';

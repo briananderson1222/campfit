@@ -15,9 +15,9 @@ export default async function AdminProvidersPage(
   if ('error' in auth) return null;
   const archived = searchParams.archived === '1' ? 'archived' : 'active';
   const providers = await getProviders(
-    auth.access.isAdmin ? 'denver' : auth.access.communities,
+    auth.access.isAdmin ? [] : auth.access.communities,
     archived,
-  ).catch(() => []);
+  );
 
   return (
     <div>
@@ -26,7 +26,7 @@ export default async function AdminProvidersPage(
         <div>
           <h1 className="font-display text-3xl font-extrabold text-bark-700">Providers</h1>
           <p className="text-bark-400 text-sm mt-1">
-            {providers.length} provider{providers.length !== 1 ? 's' : ''} · camp organizations &amp; scraped sources
+            {providers.length} provider{providers.length !== 1 ? 's' : ''}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -36,7 +36,6 @@ export default async function AdminProvidersPage(
           >
             {archived === 'archived' ? 'View Active' : 'View Archived'}
           </Link>
-          {(auth.access.isAdmin || auth.access.communities.length === 1) && (
             <Link
               href="/admin/providers/new"
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-pine-600 hover:bg-pine-700 text-cream-100 text-sm font-semibold rounded-xl transition-colors"
@@ -44,7 +43,6 @@ export default async function AdminProvidersPage(
               <span className="text-lg leading-none">+</span>
               New Provider
             </Link>
-          )}
         </div>
       </div>
 
