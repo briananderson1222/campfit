@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { Compass, Heart } from "lucide-react";
+import { Compass } from "lucide-react";
+import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 
 export function Footer() {
+  const { slug } = useCommunity();
   return (
     <footer className="mt-24 border-t border-cream-400/40 bg-pine-600 text-pine-100">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
@@ -18,8 +20,7 @@ export function Footer() {
               </span>
             </div>
             <p className="text-sm text-pine-200/70 leading-relaxed max-w-xs">
-              Helping Denver parents discover the best camps for their kids.
-              Summer, winter, sleepaway, and everything in between.
+              Find local camps, compare schedules and save your picks.
             </p>
           </div>
 
@@ -29,8 +30,8 @@ export function Footer() {
               Explore
             </h3>
             <div className="flex flex-col gap-2.5">
-              <FooterLink href={routes.home()}>Browse Camps</FooterLink>
-              <FooterLink href="/calendar">Weekly Calendar</FooterLink>
+              <FooterLink href={routes.community(slug)}>Browse Camps</FooterLink>
+              <FooterLink href={routes.communityCalendar(slug)}>Weekly Calendar</FooterLink>
               <FooterLink href="/dashboard">Saved Camps</FooterLink>
             </div>
           </div>
@@ -47,10 +48,7 @@ export function Footer() {
         </div>
 
         <div className="mt-12 pt-6 border-t border-pine-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-pine-200/50">
-          <p>2026 CampFit. Built in Denver, CO.</p>
-          <p className="flex items-center gap-1">
-            Made with <Heart className="w-3 h-3 text-terracotta-400 fill-terracotta-400" /> for Colorado families
-          </p>
+          <p>© {new Date().getFullYear()} CampFit. Built in Denver, CO.</p>
         </div>
       </div>
     </footer>

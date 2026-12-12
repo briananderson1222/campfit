@@ -1,3 +1,4 @@
+import { exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/calendar/export — Export all saved camps as a single .ics calendar.
  * Requires auth session.
@@ -42,28 +43,23 @@ export async function GET() {
     const schedules = camp.schedules || [];
     const description = [
       camp.description?.slice(0, 200),
-      `Details: ${baseUrl}/camps/${camp.slug}`,
+      `Details: ${baseUrl}/c/${camp.communitySlug}/camps/${camp.slug}`,
     ]
       .filter(Boolean)
-      .join("\\n");
+      .join("\n");
 
     if (schedules.length === 0) continue;
 
     for (const s of schedules) {
-      const dtend = (() => {
-        const d = new Date(s.startDate + "T12:00:00");
-        d.setDate(d.getDate() + 7);
-        return d.toISOString().slice(0, 10).replace(/-/g, "");
-      })();
-
+      if (!s.startDate) continue;
       lines.push(
         "BEGIN:VEVENT",
         `UID:campfit-${camp.id}-${s.id}@camp-scout-pied.vercel.app`,
         `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").split(".")[0]}Z`,
         `DTSTART;VALUE=DATE:${toIcsDate(s.startDate)}`,
-        `DTEND;VALUE=DATE:${s.endDate ? toIcsDate(s.endDate) : dtend}`,
+        `DTEND;VALUE=DATE:${exclusiveEndDate(s.startDate, s.endDate)}`,
         `SUMMARY:${escapeIcs(camp.name)}`,
-        `DESCRIPTION:${description}`,
+        `DESCRIPTION:${escapeIcs(description)}`,
         ...(camp.address ? [`LOCATION:${escapeIcs(camp.address)}`] : []),
         ...(camp.websiteUrl ? [`URL:${camp.websiteUrl}`] : []),
         "END:VEVENT"

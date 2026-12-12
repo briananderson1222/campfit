@@ -21,7 +21,7 @@ export function CompareBar() {
   return (
     <div
       className={cn(
-        "fixed bottom-4 left-1/2 -translate-x-1/2 z-50",
+        "fixed w-max max-w-[calc(100%-1rem)] bottom-4 left-1/2 -translate-x-1/2 z-50",
         "flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl",
         "bg-bark-700 text-white border border-bark-600/50 backdrop-blur-sm",
         "animate-fade-up"
@@ -31,7 +31,7 @@ export function CompareBar() {
       <span className="text-sm font-medium">
         {compareList.length} camp{compareList.length !== 1 ? "s" : ""} selected
       </span>
-      <div className="flex gap-1.5 ml-1">
+      <div className="hidden sm:flex gap-1.5 ml-1">
         {compareList.map((_, i) => (
           <div
             key={i}
@@ -46,6 +46,7 @@ export function CompareBar() {
         ))}
       </div>
       <button
+        aria-label="Compare selected camps"
         onClick={handleCompare}
         className="ml-1 px-3 py-1.5 rounded-xl bg-pine-500 hover:bg-pine-400 text-white text-sm font-semibold transition-colors"
       >

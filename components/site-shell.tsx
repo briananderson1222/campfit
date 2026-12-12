@@ -1,6 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { CompareProvider } from "@/lib/compare-context";
+import { CommunityProvider } from "@/lib/community-context";
+import { useParams, usePathname } from "next/navigation";
 import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { CompareBar } from "@/components/compare-bar";
@@ -9,6 +11,7 @@ import { AdsenseLoader } from "@/components/adsense-loader";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { community = "denver" } = useParams<{ community?: string }>();
   const isAdmin = pathname.startsWith("/admin");
 
   if (isAdmin) return <>{children}</>;
@@ -16,10 +19,14 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <LangProvider>
       <AdsenseLoader />
-      <Nav />
-      <main className="flex-1">{children}</main>
-      <Footer />
-      <CompareBar />
+      <CommunityProvider slug={community} displayName={community}>
+        <CompareProvider key={community} community={community}>
+          <Nav />
+          <main className="flex-1">{children}</main>
+          <Footer />
+          {pathname.startsWith("/c/") && !pathname.endsWith("/compare") && <CompareBar />}
+        </CompareProvider>
+      </CommunityProvider>
     </LangProvider>
   );
 }

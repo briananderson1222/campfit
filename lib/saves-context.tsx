@@ -1,69 +1,90 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 interface SavesContextValue {
   savedIds: Set<string>;
-  toggle: (campId: string) => Promise<void>;
   isSaved: (campId: string) => boolean;
+  isSaving: (campId: string) => boolean;
+  setSaved: (campId: string, save: boolean) => Promise<boolean>;
 }
 
-const SavesContext = createContext<SavesContextValue>({
-  savedIds: new Set(),
-  toggle: async () => {},
-  isSaved: () => false,
-});
+const SavesContext = createContext<SavesContextValue | null>(null);
 
 export function SavesProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const path = usePathname();
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const [message, setMessage] = useState('');
+  const revision = useRef(0);
 
   useEffect(() => {
-    fetch("/api/saves")
-      .then((r) => r.json())
+    const current = revision.current;
+    const controller = new AbortController();
+    fetch("/api/saves", { signal: controller.signal })
+      .then(r => r.json())
       .then(({ savedIds: ids }) => {
-        if (Array.isArray(ids)) setSavedIds(new Set(ids));
+        if (revision.current === current && Array.isArray(ids)) setSavedIds(new Set(ids));
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        if (!controller.signal.aborted) setMessage("Could not load saved camps. Refresh to try again.");
+      });
+    return () => controller.abort();
+  }, [path]);
 
-  const toggle = useCallback(async (campId: string) => {
-    const already = savedIds.has(campId);
-
-    if (already) {
-      // Optimistic remove
-      setSavedIds((prev) => { const s = new Set(prev); s.delete(campId); return s; });
-      const res = await fetch(`/api/saves?campId=${campId}`, { method: "DELETE" });
-      if (!res.ok) {
-        // Revert
-        setSavedIds((prev) => new Set(prev).add(campId));
-      }
-    } else {
-      // Optimistic add
-      setSavedIds((prev) => new Set(prev).add(campId));
-      const res = await fetch("/api/saves", {
-        method: "POST",
+  const setSaved = useCallback(async (campId: string, save: boolean) => {
+    if (pending.has(campId)) return false;
+    setPending(prev => new Set(prev).add(campId));
+    setMessage('');
+    try {
+      const res = await fetch(save ? "/api/saves" : "/api/saves?campId=" + encodeURIComponent(campId), {
+        method: save ? "POST" : "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campId }),
+        body: save ? JSON.stringify({ campId }) : undefined,
       });
       if (res.status === 401) {
-        // Not logged in — revert and redirect
-        setSavedIds((prev) => { const s = new Set(prev); s.delete(campId); return s; });
-        router.push("/auth/login");
-        return;
+        router.push("/auth/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
+        return false;
       }
-      if (!res.ok) {
-        setSavedIds((prev) => { const s = new Set(prev); s.delete(campId); return s; });
+      if (res.status === 403) {
+        setMessage("Save limit reached. Remove a camp from Saved to make room.");
+        return false;
       }
+      if (!res.ok || !(await res.json()).success) throw new Error();
+      revision.current++;
+      setSavedIds(prev => {
+        const ids = new Set(prev);
+        if (save) ids.add(campId);
+        else ids.delete(campId);
+        return ids;
+      });
+      return true;
+    } catch {
+      setMessage("Could not update saved camps. Try again.");
+      return false;
+    } finally {
+      setPending(prev => {
+        const ids = new Set(prev);
+        ids.delete(campId);
+        return ids;
+      });
     }
-  }, [savedIds, router]);
+  }, [pending, router]);
 
   return (
-    <SavesContext.Provider value={{ savedIds, toggle, isSaved: (id) => savedIds.has(id) }}>
+    <SavesContext.Provider value={{ savedIds, setSaved, isSaved: id => savedIds.has(id), isSaving: id => pending.has(id) }}>
       {children}
+      {message && <div role="alert" className="fixed bottom-4 inset-x-4 mx-auto max-w-md z-50 rounded-xl bg-bark-700 text-white p-4 shadow-lg">
+        {message} <button className="underline" onClick={() => setMessage('')}>Dismiss</button>
+      </div>}
     </SavesContext.Provider>
   );
 }
 
-export const useSaves = () => useContext(SavesContext);
+export function useSaves() {
+  const value = useContext(SavesContext);
+  if (!value) throw new Error("Missing SavesProvider");
+  return value;
+}

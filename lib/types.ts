@@ -67,7 +67,8 @@ export interface CampPricing {
 
 export interface FieldSource {
   excerpt: string | null;
-  sourceUrl: string;
+  sourceUrl: string | null;
+  correctedBy?: string;
   approvedAt: string; // ISO
 }
 
@@ -381,7 +382,7 @@ export function getEffectiveStatus(
   registrationOpenDate: string | null,
   registrationCloseDate: string | null,
 ): RegistrationStatus {
-  const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD comparable string
+  const today = todayInDenver.format(new Date());
   if (registrationCloseDate && registrationCloseDate < today) return 'CLOSED';
   if (registrationOpenDate && registrationOpenDate > today) return 'COMING_SOON';
   if (status === 'COMING_SOON' && registrationOpenDate && registrationOpenDate <= today) return 'OPEN';
@@ -398,20 +399,36 @@ export function primaryCampType(camp: Camp): CampType {
   return camp.campTypes?.[0] ?? camp.campType;
 }
 
-export const SUMMER_WEEKS = [
-  { label: "Jun 1-5", start: "2026-06-01", end: "2026-06-05" },
-  { label: "Jun 8-12", start: "2026-06-08", end: "2026-06-12" },
-  { label: "Jun 15-19", start: "2026-06-15", end: "2026-06-19" },
-  { label: "Jun 22-26", start: "2026-06-22", end: "2026-06-26" },
-  { label: "Jun 29-Jul 3", start: "2026-06-29", end: "2026-07-03" },
-  { label: "Jul 6-10", start: "2026-07-06", end: "2026-07-10" },
-  { label: "Jul 13-17", start: "2026-07-13", end: "2026-07-17" },
-  { label: "Jul 20-24", start: "2026-07-20", end: "2026-07-24" },
-  { label: "Jul 27-31", start: "2026-07-27", end: "2026-07-31" },
-  { label: "Aug 3-7", start: "2026-08-03", end: "2026-08-07" },
-  { label: "Aug 10-14", start: "2026-08-10", end: "2026-08-14" },
-  { label: "Aug 17-21", start: "2026-08-17", end: "2026-08-21" },
-];
+export function summerWeeks(year: number) {
+  // Include the week containing June 1 and all weeks starting in August.
+  const monday = new Date(Date.UTC(year, 5, 1));
+  monday.setUTCDate(1 - (monday.getUTCDay() + 6) % 7);
+  const weeks = [];
+  const month = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+  while (monday.getUTCMonth() < 8) {
+    const friday = new Date(monday);
+    friday.setUTCDate(monday.getUTCDate() + 4);
+    const secondMonth = monday.getUTCMonth() !== friday.getUTCMonth() ? month.format(friday) + ' ' : '';
+    weeks.push({
+      label: `${month.format(monday)} ${monday.getUTCDate()}-${secondMonth}${friday.getUTCDate()}`,
+      start: monday.toISOString().slice(0, 10), end: friday.toISOString().slice(0, 10),
+    });
+    monday.setUTCDate(monday.getUTCDate() + 7);
+  }
+  return weeks;
+}
+
+export function scheduledInWeek(camp: Pick<Camp, 'schedules'>, week: { start: string; end: string }) {
+  return camp.schedules.some(s => s.startDate && s.startDate <= week.end && (s.endDate || s.startDate) >= week.start);
+}
+
+const todayInDenver = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Denver' });
+export function summerYear(date: Date) {
+  const [year, month] = todayInDenver.format(date).split('-').map(Number);
+  return month >= 9 ? year + 1 : year;
+}
+export const SUMMER_YEAR = summerYear(new Date());
+export const SUMMER_WEEKS = summerWeeks(SUMMER_YEAR);
 
 export const NEIGHBORHOODS = [
   "Central Park",

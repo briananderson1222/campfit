@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 import { LangToggle } from "@/components/lang-toggle";
@@ -27,6 +28,7 @@ import { useLang } from "@/lib/i18n/lang-context";
 export function Nav() {
   const router = useRouter();
   const { slug: communitySlug } = useCommunity();
+  const { compareList } = useCompare();
   const { t } = useLang();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -94,7 +96,7 @@ export function Nav() {
           <NavLink href={routes.communityCalendar(communitySlug)} icon={<CalendarDays className="w-4 h-4" />}>
             {t("nav.calendar")}
           </NavLink>
-          <NavLink href={routes.communityCompare(communitySlug)} icon={<GitCompareArrows className="w-4 h-4" />}>
+          <NavLink href={routes.communityCompare(communitySlug, compareList)} icon={<GitCompareArrows className="w-4 h-4" />}>
             {t("nav.compare")}
           </NavLink>
           <NavLink href="/dashboard" icon={<Heart className="w-4 h-4" />}>
@@ -197,7 +199,7 @@ export function Nav() {
               {t("nav.weeklyCalendar")}
             </MobileNavLink>
             <MobileNavLink
-              href={routes.communityCompare(communitySlug)}
+              href={routes.communityCompare(communitySlug, compareList)}
               icon={<GitCompareArrows className="w-5 h-5" />}
               onClick={() => setMobileOpen(false)}
             >

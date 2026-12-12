@@ -5,6 +5,7 @@ import { CalendarDays, Filter } from "lucide-react";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
   Camp,
+  SUMMER_YEAR,
   CampCategory,
   CampType,
   CATEGORY_LABELS,
@@ -69,7 +70,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             <CalendarDays className="w-5 h-5 text-cream-100" />
           </div>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 tracking-tight">
-            Summer 2026 Calendar
+            Summer {SUMMER_YEAR} Calendar
           </h1>
         </div>
         <p className="text-bark-400 ml-[52px]">

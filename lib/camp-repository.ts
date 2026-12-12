@@ -1,3 +1,4 @@
+import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL } from './public-camp';
 /**
  * lib/camp-repository.ts — typed queries for the Camp domain
  *
@@ -12,9 +13,13 @@ import { Camp, CampCategory, CampType, Community } from "@/lib/types";
 
 const CAMPS_WITH_RELATIONS_SQL = `
   SELECT
-    c.*,
+    c.id, c.slug, c.name, c.description, NULL::text AS notes, c."campType", c.category,
+    c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
+    c."interestingDetails", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
+    c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
+    c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", c."organizationName", c."providerId",
     c."campTypes", c."categories", c.state, c.zip,
-    c."communitySlug", c."displayName",
+    c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
     c."registrationOpenDate"::text AS "registrationOpenDate",
     c."registrationCloseDate"::text AS "registrationCloseDate",
     COALESCE((
@@ -32,7 +37,7 @@ const CAMPS_WITH_RELATIONS_SQL = `
         'startTime', s."startTime", 'endTime', s."endTime",
         'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
       ) ORDER BY s."startDate" ASC NULLS LAST, s."label" ASC)
-      FROM "CampSchedule" s WHERE s."campId" = c."id"
+      FROM "CampSchedule" s WHERE s."campId" = c."id" AND s."archivedAt" IS NULL
     ), '[]') AS "schedules",
     COALESCE((
       SELECT json_agg(jsonb_build_object(
@@ -44,6 +49,7 @@ const CAMPS_WITH_RELATIONS_SQL = `
       FROM "CampPricing" p WHERE p."campId" = c."id"
     ), '[]') AS "pricing"
   FROM "Camp" c
+  WHERE ${PUBLIC_CAMP_SQL}
 `;
 
 // ─── Public API ───────────────────────────────────────────────────────────
@@ -54,7 +60,7 @@ const CAMPS_WITH_RELATIONS_SQL = `
 export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
   const pool = getPool();
   const result = await pool.query<Camp>(
-    `${CAMPS_WITH_RELATIONS_SQL} WHERE c."communitySlug" = $1 GROUP BY c."id" ORDER BY c."name"`,
+    `${CAMPS_WITH_RELATIONS_SQL} AND c."communitySlug" = $1 GROUP BY c."id" ORDER BY c."name"`,
     [communitySlug]
   );
   return result.rows;
@@ -66,7 +72,7 @@ export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
 export async function getCampBySlug(slug: string): Promise<Camp | null> {
   const pool = getPool();
   const result = await pool.query<Camp>(
-    `${CAMPS_WITH_RELATIONS_SQL} WHERE c."slug" = $1 GROUP BY c."id"`,
+    `${CAMPS_WITH_RELATIONS_SQL} AND c."slug" = $1 GROUP BY c."id"`,
     [slug]
   );
   return result.rows[0] ?? null;
@@ -94,7 +100,7 @@ export async function getCampsByType(
     conditions.push(`c."category" = $${params.length}::"CampCategory"`);
   }
 
-  const where = `WHERE ${conditions.join(" AND ")}`;
+  const where = `AND ${conditions.join(" AND ")}`;
 
   const result = await pool.query<Camp>(
     `${CAMPS_WITH_RELATIONS_SQL} ${where} GROUP BY c."id" ORDER BY c."name"`,
@@ -109,7 +115,7 @@ export async function getCampsByType(
 export async function getCampSlugs(): Promise<{ slug: string; name: string; communitySlug: string }[]> {
   const pool = getPool();
   const result = await pool.query<{ slug: string; name: string; communitySlug: string }>(
-    `SELECT "slug", "name", "communitySlug" FROM "Camp" ORDER BY "name"`
+    `SELECT "slug", "name", "communitySlug" FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL} ORDER BY "name"`
   );
   return result.rows;
 }
@@ -120,10 +126,14 @@ export async function getCampSlugs(): Promise<{ slug: string; name: string; comm
 export async function getDistinctCommunities(): Promise<Community[]> {
   const pool = getPool();
   const result = await pool.query<Community>(
-    `SELECT "communitySlug", "displayName", COUNT(*)::int AS count
-     FROM "Camp"
-     GROUP BY "communitySlug", "displayName"
-     ORDER BY count DESC`
+    // Camp.displayName defaults to Denver even when staff add camps elsewhere.
+    `SELECT "communitySlug", COUNT(*)::int AS count,
+       COALESCE(mode() WITHIN GROUP (ORDER BY NULLIF(trim("displayName"), ''))
+         FILTER (WHERE "communitySlug" = 'denver' OR "displayName" <> 'Denver'),
+         initcap(replace("communitySlug", '-', ' '))) AS "displayName"
+     FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}
+     GROUP BY "communitySlug"
+     ORDER BY count DESC, "communitySlug"`
   );
   return result.rows;
 }

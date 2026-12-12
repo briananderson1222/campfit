@@ -15,6 +15,7 @@ export async function generateMetadata(
     params.community.charAt(0).toUpperCase() + params.community.slice(1);
 
   return {
+    alternates: { canonical: `/c/${params.community}/compare` },
     title: `Compare Camps — ${displayName}`,
     description: `Compare up to 3 ${displayName} kids camps side by side — pricing, schedules, age groups, and more.`,
   };
@@ -26,17 +27,18 @@ export default async function CommunityComparePage(
     searchParams: Promise<{ camps?: string }>;
   }
 ) {
+  const { community } = await props.params;
   const searchParams = await props.searchParams;
-  const slugList = (searchParams.camps || "")
+  const slugList = [...new Set((searchParams.camps || "")
     .split(",")
     .map((s) => s.trim())
-    .filter(Boolean)
+    .filter(Boolean))]
     .slice(0, 3);
 
   const camps = await Promise.all(
     slugList.map((slug) => getCampBySlug(slug))
   );
-  const validCamps = camps.filter(Boolean) as NonNullable<(typeof camps)[number]>[];
+  const validCamps = camps.filter(camp => camp?.communitySlug === community) as NonNullable<(typeof camps)[number]>[];
 
   return (
     <Suspense>

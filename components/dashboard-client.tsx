@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSaves } from "@/lib/saves-context";
+import { formatCampDate } from "@/lib/date-format";
 import {
-  Heart, Bell, Mail, Smartphone, MessageSquare,
+  Heart, Mail,
   Trash2, ExternalLink, Crown, MapPin, Calendar, CalendarArrowDown, Loader2,
 } from "lucide-react";
 import {
-  CATEGORY_LABELS, CATEGORY_COLORS, STATUS_CONFIG, SavedCamp, primaryCategory,
+  CATEGORY_LABELS, CATEGORY_COLORS, STATUS_CONFIG, getEffectiveStatus, SavedCamp, primaryCategory,
 } from "@/lib/types";
 import { cn, formatCurrency, getLowestPrice } from "@/lib/utils";
 import { routes } from "@/lib/routes";
@@ -22,11 +23,28 @@ interface DashboardClientProps {
 }
 
 export function DashboardClient({ initialSaves, userEmail, isPremium = false }: DashboardClientProps) {
-  const router = useRouter();
+  const { setSaved, isSaving } = useSaves();
   const [savedCamps, setSavedCamps] = useState<SavedCamp[]>(initialSaves);
-  const [globalEmail, setGlobalEmail] = useState(true);
-  const [globalPush, setGlobalPush] = useState(false);
-  const [globalSms, setGlobalSms] = useState(false);
+  const [error, setError] = useState('');
+  const [updating, setUpdating] = useState<string | null>(null);
+
+  async function setEmail(campId: string, notifyEmail: boolean) {
+    setUpdating(campId);
+    setError('');
+    try {
+      const response = await fetch('/api/saves', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campId, notifyEmail }),
+      });
+      if (!response.ok || !(await response.json()).success) throw new Error();
+      setSavedCamps(prev => prev.map(saved => saved.campId === campId ? { ...saved, notifyEmail } : saved));
+    } catch {
+      setError('Could not update email alerts. Try again.');
+    } finally {
+      setUpdating(null);
+    }
+  }
+
   const [upgrading, setUpgrading] = useState(false);
 
   const handleUpgrade = async () => {
@@ -35,15 +53,16 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
       const res = await fetch("/api/stripe/checkout", { method: "POST" });
       const { url, error } = await res.json();
       if (url) window.location.href = url;
-      else console.error("Checkout error:", error);
+      else setError(error || "Checkout is currently unavailable.");
+    } catch {
+      setError("Could not start checkout. Try again.");
     } finally {
       setUpgrading(false);
     }
   };
 
   const removeCamp = async (savedId: string, campId: string) => {
-    const res = await fetch(`/api/saves?campId=${campId}`, { method: "DELETE" });
-    if (res.ok) {
+    if (await setSaved(campId, false)) {
       setSavedCamps((camps) => camps.filter((c) => c.id !== savedId));
     }
   };
@@ -98,6 +117,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
         </div>
       </div>
 
+      {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
       {/* Save limit bar */}
       <div className="mb-8 animate-fade-up stagger-1">
         <div className="h-2 rounded-full bg-cream-300/60 overflow-hidden">
@@ -106,10 +126,10 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
             style={{ width: `${Math.min((savedCamps.length / MAX_FREE_SAVES) * 100, 100)}%` }}
           />
         </div>
-        {savedCamps.length >= MAX_FREE_SAVES - 1 && (
+        {!isPremium && savedCamps.length >= MAX_FREE_SAVES - 1 && (
           <p className="text-xs text-amber-500 mt-2 flex items-center gap-1">
             <Crown className="w-3 h-3" />
-            Upgrade to Premium for unlimited saves and all notification channels
+            Upgrade to Premium for unlimited saves
           </p>
         )}
       </div>
@@ -132,7 +152,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
         ) : (
           savedCamps.map((saved, i) => {
             const camp = saved.camp;
-            const status = STATUS_CONFIG[camp.registrationStatus];
+            const status = STATUS_CONFIG[getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null)];
             const categoryColor = CATEGORY_COLORS[primaryCategory(camp)];
             const lowestPrice = getLowestPrice(camp.pricing);
 
@@ -160,6 +180,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
                     </Link>
                   </div>
                   <button
+                    disabled={isSaving(saved.campId) || updating !== null}
                     onClick={() => removeCamp(saved.id, saved.campId)}
                     className="p-2 rounded-xl hover:bg-red-50 text-bark-300 hover:text-red-400 transition-colors shrink-0"
                     title="Remove from saved"
@@ -185,7 +206,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
                     <span className="flex items-center gap-1.5 text-amber-500">
                       <Calendar className="w-3.5 h-3.5" />
                       Reg. opens{" "}
-                      {new Date(camp.registrationOpenDate).toLocaleDateString("en-US", {
+                      {formatCampDate(camp.registrationOpenDate, {
                         month: "short", day: "numeric",
                       })}
                     </span>
@@ -193,14 +214,12 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-cream-300/60">
-                  <div className="flex items-center gap-1 text-xs text-bark-300">
-                    <Bell className="w-3.5 h-3.5" />
-                    <span className="font-medium">Notify me via:</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <NotifyToggle icon={<Mail className="w-3.5 h-3.5" />} label="Email" active={saved.notifyEmail} />
-                    <NotifyToggle icon={<Smartphone className="w-3.5 h-3.5" />} label="Push" active={saved.notifyPush} premium />
-                    <NotifyToggle icon={<MessageSquare className="w-3.5 h-3.5" />} label="SMS" active={saved.notifySms} premium />
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={saved.notifyEmail} disabled={updating !== null || isSaving(camp.id)}
+                      onChange={event => setEmail(camp.id, event.target.checked)} />
+                    <Mail className="w-4 h-4" /> Registration email alerts
+                  </label>
+                  <div>
                     {camp.websiteUrl && (
                       <a
                         href={camp.websiteUrl}
@@ -220,112 +239,6 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
         )}
       </div>
 
-      {/* Global notification settings */}
-      <section className="glass-panel p-6 animate-fade-up stagger-4">
-        <h2 className="font-display font-bold text-bark-700 text-lg mb-4 flex items-center gap-2">
-          <Bell className="w-5 h-5 text-pine-400" />
-          Notification Settings
-        </h2>
-        <p className="text-sm text-bark-400 mb-5">
-          Choose how you want to be notified about your saved camps
-        </p>
-
-        <div className="space-y-3">
-          <GlobalToggle
-            icon={<Mail className="w-4 h-4" />}
-            label="Email Notifications"
-            description="Get notified when registration opens"
-            active={globalEmail}
-            onChange={setGlobalEmail}
-          />
-          <GlobalToggle
-            icon={<Smartphone className="w-4 h-4" />}
-            label="Push Notifications"
-            description="Browser & mobile push alerts"
-            active={globalPush}
-            onChange={setGlobalPush}
-            premium
-          />
-          <GlobalToggle
-            icon={<MessageSquare className="w-4 h-4" />}
-            label="SMS Notifications"
-            description="Text message reminders"
-            active={globalSms}
-            onChange={setGlobalSms}
-            premium
-          />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function NotifyToggle({
-  icon, label, active, premium = false,
-}: {
-  icon: React.ReactNode; label: string; active: boolean; premium?: boolean;
-}) {
-  return (
-    <button
-      className={cn(
-        "flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all",
-        active
-          ? "bg-pine-100 text-pine-600 border border-pine-200/60"
-          : "bg-cream-200/50 text-bark-300 border border-transparent hover:bg-cream-200",
-        premium && !active && "opacity-50"
-      )}
-      title={premium ? `${label} (Premium)` : label}
-    >
-      {icon}
-      {label}
-      {premium && <Crown className="w-2.5 h-2.5 text-amber-400" />}
-    </button>
-  );
-}
-
-function GlobalToggle({
-  icon, label, description, active, onChange, premium = false,
-}: {
-  icon: React.ReactNode; label: string; description: string;
-  active: boolean; onChange: (v: boolean) => void; premium?: boolean;
-}) {
-  return (
-    <div className={cn(
-      "flex items-center justify-between p-4 rounded-2xl transition-colors",
-      active ? "bg-pine-50 border border-pine-200/50" : "bg-cream-200/30"
-    )}>
-      <div className="flex items-center gap-3">
-        <div className={cn(
-          "w-8 h-8 rounded-lg flex items-center justify-center",
-          active ? "bg-pine-500 text-white" : "bg-cream-300/60 text-bark-300"
-        )}>
-          {icon}
-        </div>
-        <div>
-          <span className="text-sm font-medium text-bark-600 flex items-center gap-1.5">
-            {label}
-            {premium && (
-              <span className="badge bg-amber-100 text-amber-600 text-[10px] py-0">
-                <Crown className="w-2.5 h-2.5" />
-                Premium
-              </span>
-            )}
-          </span>
-          <p className="text-xs text-bark-300">{description}</p>
-        </div>
-      </div>
-      <button
-        onClick={() => onChange(!active)}
-        className={cn(
-          "relative w-11 h-6 rounded-full transition-colors duration-200",
-          active ? "bg-pine-500" : "bg-bark-200"
-        )}
-      >
-        <span className={cn(
-          "absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200",
-          active && "translate-x-5"
-        )} />
-      </button>
     </div>
   );
 }

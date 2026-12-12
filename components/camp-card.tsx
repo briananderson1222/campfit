@@ -5,11 +5,11 @@ import {
   MapPin,
   Clock,
   UtensilsCrossed,
-  Heart,
   Sunrise,
 } from "lucide-react";
 import {
   Camp,
+  SUMMER_WEEKS, scheduledInWeek,
   CATEGORY_LABELS,
   CATEGORY_COLORS,
   STATUS_CONFIG,
@@ -22,13 +22,11 @@ import { cn, formatCurrency, getLowestPrice, getAgeRangeSummary } from "@/lib/ut
 import { CompareButton } from "@/components/compare-button";
 import { TrustBadge } from "@/components/trust-badge";
 import { useCommunity } from "@/lib/community-context";
-import { useSaves } from "@/lib/saves-context";
+import { SaveButton } from "@/components/save-button";
 import { routes } from "@/lib/routes";
 
 export function CampCard({ camp }: { camp: Camp }) {
   const { slug: communitySlug } = useCommunity();
-  const { isSaved, toggle } = useSaves();
-  const saved = isSaved(camp.id);
   const lowestPrice = getLowestPrice(camp.pricing);
   const ageRange = getAgeRangeSummary(camp.ageGroups);
   const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
@@ -36,7 +34,7 @@ export function CampCard({ camp }: { camp: Camp }) {
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
   const categoryColor = CATEGORY_COLORS[campCategory];
-  const weeksAvailable = camp.schedules.length;
+  const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek(camp, week)).length;
   const firstSchedule = camp.schedules[0];
 
   return (
@@ -64,26 +62,7 @@ export function CampCard({ camp }: { camp: Camp }) {
             <TrustBadge camp={camp} className="badge-contrast" />
           </div>
 
-          {/* Save button — always visible, stops link navigation */}
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              toggle(camp.id);
-            }}
-            className={cn(
-              "shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors border",
-              saved
-                ? "bg-terracotta-50 border-terracotta-300 dark:bg-terracotta-400/20 dark:border-terracotta-300/70"
-                : "bg-cream-200/60 hover:bg-terracotta-50 border-cream-400/40 dark:bg-bark-600/80 dark:hover:bg-terracotta-400/15 dark:border-cream-300/35"
-            )}
-            title={saved ? "Remove from saved" : "Save camp"}
-          >
-            <Heart className={cn(
-              "w-3.5 h-3.5 transition-colors",
-              saved ? "text-terracotta-400 fill-terracotta-400 dark:text-terracotta-300 dark:fill-terracotta-300" : "text-bark-400 hover:text-terracotta-400 dark:text-cream-300 dark:hover:text-terracotta-300"
-            )} />
-          </button>
+          <SaveButton campId={camp.id} size="sm" />
         </div>
 
         {/* Name — full-width link */}
@@ -135,7 +114,7 @@ export function CampCard({ camp }: { camp: Camp }) {
             {campTypeVal === "SUMMER_DAY" && (
               <span className="text-xs text-bark-300 dark:text-cream-400">
                 {weeksAvailable > 0
-                  ? `${weeksAvailable} week${weeksAvailable !== 1 ? "s" : ""} available`
+                  ? `${weeksAvailable} week${weeksAvailable !== 1 ? "s" : ""} scheduled`
                   : "Contact for schedule"}
               </span>
             )}

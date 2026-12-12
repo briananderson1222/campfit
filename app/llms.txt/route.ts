@@ -21,9 +21,7 @@ export async function GET() {
   const lines: string[] = [
     `# CampFit`,
     ``,
-    `> CampFit is a directory of kids' camps in Denver, Colorado. Parents can search, filter, save, and compare camps by age group, category (sports, arts, STEM, nature, theater, cooking, music, academic), camp type (summer day, sleepaway, winter break, school break), neighborhood, weekly availability, and cost. The site currently lists ${camps.length} camps.`,
-    ``,
-    `CampFit is built for Denver-area parents planning summer and school-break activities for children. All camp data includes pricing tiers, age ranges, weekly schedules, registration status, and direct links to camp registration pages.`,
+    `> CampFit lists ${camps.length} camps. Families can filter by age, activity, week and cost, then compare up to three camps.`,
     ``,
     `## Key Pages`,
     ``,
@@ -47,7 +45,7 @@ export async function GET() {
     ``,
     `## All Camps (${camps.length} total)`,
     ``,
-    `Each camp page includes: full description, pricing tiers, age groups, weekly schedule availability, registration status and opening date, location/neighborhood, lunch/extended care info, and a direct link to the camp's registration website.`,
+    `Listings vary in detail. Confirm dates, prices and availability with the provider.`,
     ``,
     ...camps.map(
       (c) => `- [${c.name}](${BASE}/c/${c.communitySlug}/camps/${c.slug})`
@@ -62,7 +60,7 @@ export async function GET() {
   return new Response(lines.join("\n"), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, max-age=300",
     },
   });
 }

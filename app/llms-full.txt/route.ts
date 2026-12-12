@@ -14,6 +14,7 @@ import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
   CAMP_TYPE_LABELS,
+  getEffectiveStatus,
   Camp,
 } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
@@ -32,7 +33,7 @@ function campToMarkdown(camp: Camp): string {
     `**Type:** ${CAMP_TYPE_LABELS[camp.campType]}`,
   ];
   if (camp.neighborhood) meta.push(`**Neighborhood:** ${camp.neighborhood}`);
-  if (camp.registrationStatus) meta.push(`**Registration:** ${camp.registrationStatus}`);
+  if (camp.registrationStatus) meta.push(`**Registration:** ${getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null)}`);
   lines.push(meta.join(" · "));
   lines.push(``);
 
@@ -94,7 +95,7 @@ function campToMarkdown(camp: Camp): string {
   }
 
   if (camp.websiteUrl) {
-    lines.push(`**Register:** ${camp.websiteUrl}`);
+    lines.push(`**Camp website:** ${camp.websiteUrl}`);
     lines.push(``);
   }
 
@@ -124,12 +125,12 @@ export async function GET() {
   const lines: string[] = [
     `# CampFit — Complete Camp Directory`,
     ``,
-    `> CampFit lists ${camps.length} kids' camps in Denver, Colorado. Data includes pricing, age groups, weekly schedule availability, registration status, and direct registration links. All prices are in USD.`,
+    `> CampFit lists ${camps.length} camps across ${communities.length} communities. All prices are in USD.`,
     ``,
     `**Base URL:** ${BASE}`,
-    `**Data freshness:** Updated hourly (ISR). Registration status and dates reflect the 2025–2026 season.`,
+    `Confirm dates, prices and availability with each provider before registering.`,
     ``,
-    `**How to use this file:** Search for camp names, filter by category headers, or scan pricing and age data to answer parent questions about Denver kids' camps.`,
+    `**How to use this file:** Search for camp names, filter by category headers, or scan pricing and age data to answer parent questions about kids' camps.`,
     ``,
     `---`,
     ``,
@@ -148,7 +149,7 @@ export async function GET() {
   return new Response(lines.join("\n"), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, max-age=300",
     },
   });
 }

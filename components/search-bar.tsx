@@ -35,6 +35,7 @@ export function SearchBar({
         />
         <input
           type="text"
+          aria-label="Search camps"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
