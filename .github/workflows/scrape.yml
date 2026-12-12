@@ -10,7 +10,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, report, refresh, repair-links, stale-reviews]
+        options: [sources, report, refresh, evidence, stale-reviews]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews') && 330 || 30 }}
     concurrency:
-      group: campfit-scraper-${{ (inputs.operation == 'report' || inputs.dry_run) && github.run_id || 'live' }}
+      group: campfit-scraper-${{ (inputs.operation == 'report' || inputs.operation == 'evidence' || inputs.dry_run) && github.run_id || 'live' }}
       cancel-in-progress: false
 
     steps:
@@ -55,15 +55,16 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Report crawl queue
-        if: inputs.operation == 'report' || inputs.operation == 'repair-links'
+        if: inputs.operation == 'report' || inputs.operation == 'evidence'
         run: |
-          if [[ "$OPERATION" == repair-links ]]; then
-            pnpm exec tsx scripts/repair-camp-links.ts
+          if [[ "$OPERATION" == evidence ]]; then
+            pnpm exec tsx scripts/audit-crawl-evidence.ts
           fi
           pnpm exec tsx scripts/crawl-queue-report.ts
         env:
           OPERATION: ${{ inputs.operation }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.operation == 'evidence' && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ inputs.operation == 'evidence' && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}
