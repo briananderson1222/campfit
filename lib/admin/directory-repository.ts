@@ -18,6 +18,7 @@ export interface DirectoryRecord {
   version: string;
   count: number;
   upcoming: number;
+  hasCurrentSessions: boolean;
   prices: number;
   opens: string | null;
   registration: string;
@@ -61,6 +62,8 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
         (SELECT count(*)::int FROM "SavedCamp" WHERE "campId" = c.id) count,
         (SELECT count(*)::int FROM "CampSchedule" WHERE "campId" = c.id AND "archivedAt" IS NULL
           AND "endDate" >= make_date($2,1,1) AND "startDate" < make_date($2+1,1,1)) upcoming,
+        EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+          AND s."endDate" >= CURRENT_DATE) AS "hasCurrentSessions",
         (SELECT count(*)::int FROM "CampPricing" WHERE "campId" = c.id) prices,
         (SELECT count(*)::int FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING') reviews
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
@@ -69,7 +72,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, p.address, '', '',
         false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
-        0, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
+        0, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
       FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))
       ORDER BY name, id`,
       [scope ?? null, year],

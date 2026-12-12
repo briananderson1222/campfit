@@ -45,6 +45,8 @@ CampFit uses Survey 8.4.0 with six fields per page and one set of submission con
 4. Open **Review this run** or go to **Review** and start with **Upcoming sessions**. Check the year, local site, dates, fees and registration status against the provider. **Dates, fees or registration** includes past seasons too. Check **Partial reads** for omitted information. A missing snapshot reference is one kind of evidence problem. The individual review also warns if a referenced snapshot cannot be verified. Resolve missing evidence before relying on a citation.
 5. Use the Survey steps above. Never treat a completed crawl or an intact snapshot as an endorsement of the proposed values. Check the public camp page after applying a change.
 
+When a camp appears twice under different names, open **Compare camps on this site** on a public listing or draft. Find the other program by name or address. Check location, provider, age group and dates before choosing **Merge duplicate** on the record to archive. The confirmation names the record that will remain. Decision history opens after the merge.
+
 ### Operator checks
 
 In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch and leave **Dry run** enabled first. Read the operation summary in the job log. The workflow defaults to a read-only report.
@@ -71,11 +73,18 @@ The [directory and evidence audit](https://github.com/briananderson1222/campfit/
 - The other 179 pending proposals were over a month old. Of those, 49 lacked a reference or hash and 130 captures were unavailable. Refreshing 169 eligible reviews did not yield a complete replacement covering the previous fields. Preserve decisions and check the provider before reusing these values.
 - A [dry run of all three curated sources](https://github.com/briananderson1222/campfit/actions/runs/49018277875) found one program each for Avid4 and Denver Art Museum with incomplete reads, and two on the University of Denver iD Tech page. This check wrote no discoveries.
 
+## Follow-up on December 12, 2026
+
+After staff review, the [directory totals](https://github.com/briananderson1222/campfit/actions/runs/49041997892) showed 203 public camps with 932 dated options across 125 listings for 2027. All public listings had provider links. Fifty-two lacked prices. The [evidence audit](https://github.com/briananderson1222/campfit/actions/runs/49042079795) found 44 pending changes. All 11 recent captures reproduced. Of 33 older proposals, 23 lacked a reference and ten captures were unavailable. No pending proposal had an unapplied upcoming schedule. Check the live directory for current numbers.
+
+For booking pages, compare the date heading and each weekday’s hours with the registration page. A host can open half days separately or handle enrollment elsewhere. Keep a cutoff such as “4 years and 11 months” in the age group label and leave the numeric minimum blank. Rounding can change eligibility.
+
 ## How dates and prices appear to families
 
 - A session stays on the calendar through its final day in Denver. A single date counts for that day. Staff retain past sessions. The family directory, calendar downloads and text exports omit expired sessions.
 - An unverified listing without current sessions or a current or future registration window points families to the provider. A past opening date alone cannot establish that registration is still open. Explicit closures remain closed. Staff can inspect the original fields in Camp Data.
 - The summer calendar lists camps with dates in its displayed weeks. A scheduled week does not guarantee a place. When there are no dates, the calendar links back to the community directory.
+- Age filters use grade bounds first and age bounds when no grades are recorded. A group without either stays in the unfiltered listing. Check the exact cutoff on the provider page.
 - Weekly price limits compare only weekly rates and exclude amounts equal to the selected “Under” limit. Clear the limit to see daily rates, session prices and camps without a listed price.
 
 ## Running the checks

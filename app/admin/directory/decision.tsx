@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import Link from 'next/link';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
@@ -44,6 +45,7 @@ export function DecisionForm({
   effect?: string;
 }) {
   const router = useRouter();
+  const ready = useHydrated();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [result, setResult] = useState<{ providerId?: string }>();
@@ -62,7 +64,7 @@ export function DecisionForm({
     );
   if (!open)
     return (
-      <button type="button" className="btn-secondary text-xs" onClick={() => setOpen(true)}>
+      <button type="button" disabled={!ready} className="btn-secondary text-xs disabled:opacity-60" onClick={() => setOpen(true)}>
         {label}
       </button>
     );
@@ -81,6 +83,7 @@ export function DecisionForm({
           reason,
         });
         if (saved?.providerId) router.push('/admin/providers/' + encodeURIComponent(saved.providerId));
+        else if (saved && action === 'merge') router.push('/admin/directory?tab=history&entity=' + encodeURIComponent(id));
         else if (saved) setResult(saved);
       }}
     >
