@@ -1,4 +1,5 @@
-import { PUBLIC_CAMP_SQL } from './public-camp';
+import { currentSessions } from './public-availability';
+import { PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
 
 type CalendarSchedule = { id: string; startDate: string; endDate: string | null; startTime: string | null; endTime: string | null; label: string | null };
@@ -7,7 +8,7 @@ export type SavedCampCalendarRow = { id: string; communitySlug: string; slug: st
 export async function getSavedCampCalendarRows(authUserId: string): Promise<SavedCampCalendarRow[]> {
   const { rows } = await getPool().query<SavedCampCalendarRow>(
     `SELECT
-       c.id, c."communitySlug", c.slug, c.name, c.description, c.address, c."websiteUrl",
+       c.id, c."communitySlug", c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, c.address, c."websiteUrl",
        json_agg(
          json_build_object(
            'id', cs.id,
@@ -25,5 +26,5 @@ export async function getSavedCampCalendarRows(authUserId: string): Promise<Save
      GROUP BY c.id`,
     [authUserId]
   );
-  return rows;
+  return rows.map(row => ({ ...row, schedules: currentSessions(row.schedules ?? []) }));
 }

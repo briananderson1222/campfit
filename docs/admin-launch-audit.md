@@ -69,6 +69,13 @@ The [directory and evidence audit](https://github.com/briananderson1222/campfit/
 - The other 179 pending proposals were over a month old. Of those, 49 lacked a reference or hash and 130 captures were unavailable. Refreshing 169 eligible reviews did not yield a complete replacement covering the previous fields. Preserve decisions and check the provider before reusing these values.
 - A [dry run of all three curated sources](https://github.com/briananderson1222/campfit/actions/runs/49018277875) found one program each for Avid4 and Denver Art Museum with incomplete reads, and two on the University of Denver iD Tech page. This check wrote no discoveries.
 
+## How dates and prices appear to families
+
+- A session stays on the calendar through its final day in Denver. A single date counts for that day. Staff retain past sessions. The family directory, calendar downloads and text exports omit expired sessions.
+- An unverified listing without current sessions or a current or future registration window points families to the provider. A past opening date alone cannot establish that registration is still open. Explicit closures remain closed. Staff can inspect the original fields in Camp Data.
+- The summer calendar lists camps with dates in its displayed weeks. A scheduled week does not guarantee a place. When there are no dates, the calendar links back to the community directory.
+- Weekly price limits compare only weekly rates and exclude amounts equal to the selected “Under” limit. Clear the limit to see daily rates, session prices and camps without a listed price.
+
 ## Running the checks
 
 **Both database suites drop and recreate the public schema.** Create two empty, disposable databases on loopback. The browser harness requires the exact database name below, explicit credentials and port, and free ports 3198 and 54349. Substitute local test credentials in these examples.

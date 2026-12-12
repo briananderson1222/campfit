@@ -1,3 +1,4 @@
+import { formatCampDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -28,7 +29,7 @@ import {
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, lowestRate, priceUnit, formatCurrency } from "@/lib/utils";
 import { SaveButton } from "@/components/save-button";
 import { CompareButton } from "@/components/compare-button";
 import { LinkifiedText } from "@/components/linkified-text";
@@ -53,9 +54,7 @@ export async function generateMetadata(
   const camp = await getCampBySlug(params.slug);
   if (!camp || camp.communitySlug !== params.community) return {};
 
-  const minPrice = camp.pricing.length
-    ? Math.min(...camp.pricing.map((p) => p.amount))
-    : null;
+  const minPrice = lowestRate(camp.pricing);
   const ageRange =
     camp.ageGroups.length
       ? (() => {
@@ -73,7 +72,7 @@ export async function generateMetadata(
   const description = joinMetaDescription([
     camp.description ? truncateAtWord(camp.description, 120) : null,
     ageRange && `For ${ageRange}.`,
-    minPrice && `Starting at ${formatCurrency(minPrice)}.`,
+    minPrice && `Starting at ${formatCurrency(minPrice.amount)}${priceUnit[minPrice.unit]}.`,
     camp.neighborhood && `Located in ${camp.neighborhood}, ${camp.displayName}.`,
   ]);
 
@@ -183,10 +182,12 @@ export default async function CommunityDetailPage(
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      {firstSchedule && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
       <AdminCampBar campId={camp.id} campName={camp.name} />
       {/* Breadcrumb */}
       <Link
@@ -428,13 +429,7 @@ export default async function CommunityDetailPage(
                         {formatCurrency(p.amount)}
                       </span>
                       <span className="text-xs text-bark-300 dark:text-cream-400 block">
-                        {p.unit === "FLAT"
-                          ? "total"
-                          : p.unit === "PER_CAMP"
-                            ? "/session"
-                            : p.unit === "PER_DAY"
-                              ? "/day"
-                              : "/week"}
+                        {priceUnit[p.unit]}
                       </span>
                     </div>
                   </div>
@@ -469,7 +464,7 @@ export default async function CommunityDetailPage(
                 <DetailRow
                   icon={<Clock className="w-4 h-4 text-pine-400" />}
                   label="Hours"
-                  value={`${firstSchedule.startTime} – ${firstSchedule.endTime}`}
+                  value={[firstSchedule.startTime, firstSchedule.endTime].filter(Boolean).join(" – ")}
                 />
               )}
               <DetailRow
@@ -495,10 +490,7 @@ export default async function CommunityDetailPage(
                 <DetailRow
                   icon={<Calendar className="w-4 h-4 text-pine-400" />}
                   label="Registration Opens"
-                  value={new Date(camp.registrationOpenDate).toLocaleDateString(
-                    "en-US",
-                    { month: "long", day: "numeric", year: "numeric" }
-                  )}
+                  value={formatCampDate(camp.registrationOpenDate, { month: "long", day: "numeric", year: "numeric" })}
                 />
               )}
               <DetailRow

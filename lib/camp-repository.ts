@@ -1,4 +1,5 @@
-import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL } from './public-camp';
+import { publicAvailability } from './public-availability';
+import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 /**
  * lib/camp-repository.ts — typed queries for the Camp domain
  *
@@ -13,7 +14,7 @@ import { Camp, CampCategory, CampType, Community } from "@/lib/types";
 
 const CAMPS_WITH_RELATIONS_SQL = `
   SELECT
-    c.id, c.slug, c.name, c.description, NULL::text AS notes, c."campType", c.category,
+    c.id, c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, NULL::text AS notes, c."campType", c.category,
     c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
     c."interestingDetails", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
     c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
@@ -63,7 +64,7 @@ export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
     `${CAMPS_WITH_RELATIONS_SQL} AND c."communitySlug" = $1 GROUP BY c."id" ORDER BY c."name"`,
     [communitySlug]
   );
-  return result.rows;
+  return result.rows.map(camp => publicAvailability(camp));
 }
 
 /**
@@ -75,7 +76,7 @@ export async function getCampBySlug(slug: string): Promise<Camp | null> {
     `${CAMPS_WITH_RELATIONS_SQL} AND c."slug" = $1 GROUP BY c."id"`,
     [slug]
   );
-  return result.rows[0] ?? null;
+  return result.rows[0] ? publicAvailability(result.rows[0]) : null;
 }
 
 /**
@@ -106,7 +107,7 @@ export async function getCampsByType(
     `${CAMPS_WITH_RELATIONS_SQL} ${where} GROUP BY c."id" ORDER BY c."name"`,
     params
   );
-  return result.rows;
+  return result.rows.map(camp => publicAvailability(camp));
 }
 
 /**
@@ -115,7 +116,7 @@ export async function getCampsByType(
 export async function getCampSlugs(): Promise<{ slug: string; name: string; communitySlug: string }[]> {
   const pool = getPool();
   const result = await pool.query<{ slug: string; name: string; communitySlug: string }>(
-    `SELECT "slug", "name", "communitySlug" FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL} ORDER BY "name"`
+    `SELECT "slug", ${PUBLIC_NAME_SQL} AS name, "communitySlug" FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL} ORDER BY "name"`
   );
   return result.rows;
 }

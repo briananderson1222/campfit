@@ -18,16 +18,16 @@ import {
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
-import { cn, formatCurrency, getLowestPrice, getAgeRangeSummary } from "@/lib/utils";
+import { cn, priceUnit, formatCurrency, lowestRate, getAgeRangeSummary } from "@/lib/utils";
 import { CompareButton } from "@/components/compare-button";
 import { TrustBadge } from "@/components/trust-badge";
 import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
 import { routes } from "@/lib/routes";
 
-export function CampCard({ camp }: { camp: Camp }) {
+export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolean }) {
   const { slug: communitySlug } = useCommunity();
-  const lowestPrice = getLowestPrice(camp.pricing);
+  const lowestPrice = lowestRate(camp.pricing, weeklyOnly ? "PER_WEEK" : undefined);
   const ageRange = getAgeRangeSummary(camp.ageGroups);
   const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
   const status = STATUS_CONFIG[effectiveStatus];
@@ -87,7 +87,7 @@ export function CampCard({ camp }: { camp: Camp }) {
             {firstSchedule?.startTime && (
               <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-pine-400" />
-                {firstSchedule.startTime} - {firstSchedule.endTime}
+                {[firstSchedule.startTime, firstSchedule.endTime].filter(Boolean).join(" – ")}
               </span>
             )}
             {camp.lunchIncluded && (
@@ -126,14 +126,10 @@ export function CampCard({ camp }: { camp: Camp }) {
             {lowestPrice !== null ? (
               <>
                 <span className="font-display font-bold text-xl text-bark-700 dark:text-cream-200">
-                  {formatCurrency(lowestPrice)}
+                  {formatCurrency(lowestPrice.amount)}
                 </span>
                 <span className="text-xs text-bark-300 dark:text-cream-400 block">
-                  {camp.pricing[0]?.unit === "FLAT"
-                    ? "total"
-                    : camp.pricing[0]?.unit === "PER_CAMP"
-                      ? "/session"
-                      : "/week"}
+                  {priceUnit[lowestPrice.unit]}
                 </span>
               </>
             ) : (

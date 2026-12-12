@@ -17,7 +17,7 @@ import {
   getEffectiveStatus,
   Camp,
 } from "@/lib/types";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, priceUnit } from "@/lib/utils";
 
 const BASE = "https://camp.fit";
 
@@ -56,32 +56,27 @@ function campToMarkdown(camp: Camp): string {
 
   // Pricing
   if (camp.pricing.length > 0) {
-    const priceStr = camp.pricing.map((p) => {
-      const unit = p.unit === "PER_WEEK" ? "/week" : p.unit === "PER_DAY" ? "/day" : p.unit === "FLAT" ? " total" : "/session";
+    const priceStr = camp.pricing.filter(p => Number.isFinite(p.amount)).map((p) => {
       const discount = p.discountNotes ? ` (${p.discountNotes})` : "";
-      return `${p.label}: ${formatCurrency(p.amount)}${unit}${discount}`;
+      return `${p.label}: ${formatCurrency(p.amount)}${priceUnit[p.unit]}${discount}`;
     }).join("; ");
-    lines.push(`**Pricing:** ${priceStr}`);
+    if (priceStr) lines.push(`**Pricing:** ${priceStr}`);
     lines.push(``);
   }
 
-  // Schedule / hours
-  if (camp.schedules.length > 0) {
-    const first = camp.schedules[0];
-    if (first.startTime) {
-      lines.push(`**Hours:** ${first.startTime}–${first.endTime}`);
+  if (camp.schedules.length) {
+    lines.push("**Current and upcoming sessions**");
+    for (const session of camp.schedules) {
+      const range = session.endDate && session.endDate !== session.startDate
+        ? `${session.startDate} to ${session.endDate}` : session.startDate;
+      const hours = [session.startTime, session.endTime].filter(Boolean).join("–");
+      const details = [range, hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
+        session.latePickup && `Late pickup ${session.latePickup}`];
+      lines.push(`- ${details.filter(Boolean).join(" · ")}`);
     }
-    if (first.earlyDropOff) lines.push(`**Early drop-off:** ${first.earlyDropOff}`);
-    if (first.latePickup) lines.push(`**Late pickup:** until ${first.latePickup}`);
-
-    if (camp.campType === "SUMMER_DAY") {
-      const weekDates = camp.schedules
-        .map((s) => s.startDate)
-        .sort()
-        .join(", ");
-      lines.push(`**Available weeks (start dates):** ${weekDates}`);
-    }
-    lines.push(``);
+    lines.push("");
+  } else {
+    lines.push("No current or upcoming dates listed.", "");
   }
 
   if (camp.lunchIncluded) {

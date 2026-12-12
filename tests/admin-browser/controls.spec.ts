@@ -498,7 +498,9 @@ test('families can search, compare and remove camps without crossing communities
   await page.reload();
   await button(page, 'Compare selected camps').click();
   await expect(page.getByRole('table')).toContainText('Watercolor Workshop');
-  await expect(page.getByRole('link', { name: 'Visit camp website' })).toHaveCount(1);
+  // One closed listing and one undated placeholder. Neither offers registration.
+  await expect(page.getByRole('link', { name: 'Visit camp website' })).toHaveCount(2);
+  await expect(page.getByRole('link', { name: 'Register', exact: true })).toHaveCount(0);
   await button(page, 'Remove Printmaking from comparison').click();
   await expect(page.getByRole('table')).not.toContainText('Printmaking');
   await page.getByText('Back to camps').click();
@@ -803,4 +805,73 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await main.getByLabel('Focus').selectOption('ALL');
   await main.getByRole('link', { name: 'Review changes for Kiln Studio' }).click();
   await expect(page).toHaveURL(/review\?campId=kiln$/);
+});
+
+test('families see only current sessions and old opening dates do not advertise registration', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"registrationStatus","registrationOpenDate")
+      VALUES ('historic','historic',E' Old  Arts \\n Studio ','https://arts.example/studio','denver','SUMMER_DAY','ARTS','COMING_SOON','2022-04-12');
+    INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","startTime","endTime") VALUES
+      ('expired','historic','Previous season','2022-08-01','2022-08-05','8:00 AM','2:00 PM');
+  `);
+  const url = '/c/denver/camps/historic';
+  await login(page, 'parent', url);
+  await expect(page.getByRole('heading', { name: 'Old Arts Studio' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Register at|Add to Calendar/ })).toHaveCount(0);
+  await expect(page.getByText('Registration Opens', { exact: true })).toHaveCount(0);
+  await expect(page.locator('script[type="application/ld+json"]').filter({ hasText: 'EventScheduled' })).toHaveCount(0);
+  await button(page, 'Save').click();
+  await expect(button(page, 'Saved')).toBeVisible();
+  expect((await page.request.get('/api/camps/historic/calendar')).status()).toBe(404);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('link', { name: 'Export .ics' })).toHaveCount(0);
+  await expect(page.getByText('Check Website', { exact: true })).toBeVisible();
+  const index = await (await page.request.get('/llms.txt')).text();
+  expect(index).toContain('[Old Arts Studio](https://camp.fit/c/denver/camps/historic)');
+  const listing = async () => (await (await page.request.get('/llms-full.txt')).text())
+    .split('### [Old Arts Studio]')[1].split('---')[0];
+  expect(await listing()).toContain('No current or upcoming dates listed.');
+  expect(await listing()).not.toContain('2022-');
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","startTime")
+    VALUES ('future','historic','Next season','2099-08-02','2099-08-06','9:00 AM')`);
+  await page.goto(url);
+  await expect(page.getByRole('link', { name: 'Add to Calendar (.ics)' })).toBeVisible();
+  const next = await listing();
+  expect(next).toContain('2099-08-02 to 2099-08-06 · 9:00 AM');
+  expect(next).not.toMatch(/2022-|null|undefined/);
+  for (const endpoint of ['/api/calendar/export', '/api/camps/historic/calendar']) {
+    const response = await page.request.get(endpoint);
+    expect(response.ok()).toBe(true);
+    const calendar = await response.text();
+    expect(calendar).toContain('DTSTART;VALUE=DATE:20990802');
+    expect(calendar).not.toContain('20220801');
+  }
+  expect((await db.query(`SELECT id FROM "CampSchedule" WHERE id='expired'`)).rowCount).toBe(1);
+});
+
+test('empty calendars lead back to the local directory and weekly budgets compare only weekly rates', async ({ page }) => {
+  await getTestPool().query(`
+    INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category) VALUES
+      ('rates','rates','Studio rates','boulder','SUMMER_DAY','ARTS'),
+      ('daily','daily','Drop in','boulder','SUMMER_DAY','ARTS'),
+      ('limit','limit','At the limit','boulder','SUMMER_DAY','ARTS');
+    INSERT INTO "CampPricing" (id,"campId",label,amount,unit) VALUES
+      ('rates-day','rates','Daily',35,'PER_DAY'),('rates-week','rates','Weekly',175,'PER_WEEK'),
+      ('daily-day','daily','Daily',28,'PER_DAY'),('limit-week','limit','Weekly',200,'PER_WEEK');
+  `);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/c/boulder/calendar');
+  await expect(page.getByText('No summer dates are listed for Boulder yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Browse camps in Boulder' }).click();
+  await expect(page).toHaveURL(/\/c\/boulder$/);
+  await expect(page.locator('.camp-card').filter({ hasText: 'Studio rates' })).toContainText('$35/day');
+  await page.getByTitle('Toggle filters').click();
+  await expect(page.getByText('No summer dates listed yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Under $200' }).click();
+  await expect(page.locator('.camp-card')).toHaveCount(1);
+  await expect(page.locator('.camp-card')).toContainText('$175/week');
+  await page.getByRole('button', { name: 'Any price' }).click();
+  await expect(page.getByRole('heading', { name: 'Drop in' })).toBeVisible();
 });
