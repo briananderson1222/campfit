@@ -6,6 +6,11 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
+      operation:
+        description: "Inspect the directory or scrape curated sources"
+        type: choice
+        default: sources
+        options: [sources, report]
       dry_run:
         description: "Dry run (extract but don't write to DB)"
         type: boolean
@@ -14,6 +19,9 @@ on:
         description: "Run a specific source (e.g. 'avid4')"
         type: string
         required: false
+
+permissions:
+  contents: read
 
 jobs:
   scrape:
@@ -39,6 +47,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Report crawl queue
+        if: inputs.operation == 'report'
+        run: pnpm exec tsx scripts/crawl-queue-report.ts
+        env:
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+
       # Provisions headless Chromium for any lib/ingestion/sources.ts entry
       # with `render: true` (traverse 0.13.0's native rendered-fetch seam,
       # campfit#53 spa-ingestion — see docs/decisions/spa-rendered-provider-pages.md).
@@ -52,15 +70,21 @@ jobs:
       # workflow change. Cheap (~20-30s) relative to this job's weekly
       # cadence.
       - name: "Install Playwright browser (for render: true sources)"
+        if: inputs.operation != 'report'
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run traverse ingestion pipeline
+        if: inputs.operation != 'report'
         run: |
-          ARGS=""
-          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="--dry-run"; fi
-          if [ -n "${{ inputs.source }}" ]; then ARGS="$ARGS --source ${{ inputs.source }}"; fi
-          npx tsx scripts/scrape.ts $ARGS
+          args=()
+          if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
+          if [[ -n "$SOURCE" ]]; then args+=(--source "$SOURCE"); fi
+          pnpm exec tsx scripts/scrape.ts "${args[@]}"
         env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          SOURCE: ${{ inputs.source }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ !inputs.dry_run && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ !inputs.dry_run && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}
@@ -74,6 +98,8 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
 
       - name: Trigger Vercel revalidation
-        if: ${{ inputs.dry_run != 'true' }}
+        if: inputs.operation != 'report' && !inputs.dry_run
+        env:
+          REVALIDATE_URL: ${{ secrets.VERCEL_REVALIDATE_URL }}
         run: |
-          curl -s -X POST "${{ secrets.VERCEL_REVALIDATE_URL }}" || true
+          if [[ -n "$REVALIDATE_URL" ]]; then curl -fsS -o /dev/null -X POST "$REVALIDATE_URL"; fi
