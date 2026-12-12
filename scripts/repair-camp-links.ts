@@ -7,6 +7,26 @@ import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 
 const repairs: { slug: string; old?: string; oldHash?: string; url: string }[] = [
   {
+    slug: 'friend-assembly-studio',
+    old: 'https://friendassembly.com/summer-camp-2024',
+    url: 'https://friendassembly.com/kids-classes',
+  },
+  {
+    slug: 'denver-center-for-the-performing-arts',
+    old: 'https://www.denvercenter.org',
+    url: 'https://www.denvercenter.org/education/child-teen-acting-classes/',
+  },
+  {
+    slug: 'jcc-winter-break',
+    old: 'https://jccdenver.campintouch.com/ui/forms/application/camper/App',
+    url: 'https://www.jccdenver.org/camps/schools-out-camp/',
+  },
+  {
+    slug: 'curious-jane',
+    old: 'https://curiousjane.fun/camp/denver/',
+    url: 'https://curiousjane.fun/colorado/',
+  },
+  {
     "slug": "odassy-7-9",
     "oldHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "url": "https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps"
@@ -91,7 +111,7 @@ async function repair() {
     const { rows } = await getPool().query<{id: string; websiteUrl: string | null}>(`
       SELECT c.id, c."websiteUrl" FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}
         AND c."communitySlug" = 'denver' AND c.slug = $1
-        AND (COALESCE(c."websiteUrl", '') = $2 OR encode(sha256(convert_to(COALESCE(c."websiteUrl", ''), 'UTF8')), 'hex') = $3)
+        AND (btrim(COALESCE(c."websiteUrl", ''), E' \t\r\n') = $2 OR encode(sha256(convert_to(COALESCE(c."websiteUrl", ''), 'UTF8')), 'hex') = $3)
         AND NOT ${PENDING_SQL}`, [slug, old ?? null, oldHash ?? null]);
     if (rows.length !== 1) continue;
     matched++;

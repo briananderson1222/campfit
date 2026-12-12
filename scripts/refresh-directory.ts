@@ -25,6 +25,9 @@ async function refresh() {
   resolveExtractionProvider();
   const totals = { processed: 0, errors: 0, incomplete: 0, proposals: 0 };
   const failures: Record<string, number> = {};
+  const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
+  const failedPages = new Set<string>();
+  let modelAnswered = false;
   // Take one bounded selection, then recheck eligibility between batches.
   // A missing attempt write must never keep us selecting the same target.
   for (let i = 0; i < targets.length; i += 10) {
@@ -36,6 +39,8 @@ async function refresh() {
         if (event.type === 'camp_error') {
           const kind = classifyError(event.error);
           failures[kind] = (failures[kind] ?? 0) + 1;
+          if (kind === 'EXTRACTION_FAILED') failedPages.add(selectedUrls.get(event.campId) ?? event.campId);
+          if (kind === 'REVIEW_PRESERVED' || kind === 'AMBIGUOUS_MATCH') modelAnswered = true;
         }
       },
     });
@@ -46,7 +51,10 @@ async function refresh() {
     totals.incomplete += run.campLog.filter(item => item.incomplete).length;
     totals.proposals += run.newProposals;
     log('Batch totals', JSON.stringify({ ...totals, failures }));
-    if (failures.CONFIG_ERROR || failures.NO_SNAPSHOT || failures.EXTRACTION_FAILED >= 10 && totals.processed === totals.errors) {
+    // Dozens of camps may be on one page. Count independent failures
+    // before stopping for a provider outage. A guarded match is a response.
+    if (totals.processed > totals.errors) modelAnswered = true;
+    if (failures.CONFIG_ERROR || failures.NO_SNAPSHOT || (failedPages.size >= 10 && !modelAnswered)) {
       process.exitCode = 1;
       break;
     }
