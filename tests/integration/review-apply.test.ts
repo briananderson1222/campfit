@@ -234,6 +234,22 @@ afterAll(async () => {
 });
 
 describe("applyProposalReview", () => {
+  it("protects newer staff edits while allowing the rest of a saved review", async () => {
+    const { session, campId, proposalId } = await seedReview({
+      proposedChanges: { description: fieldDiff("", "Old suggestion"), lunchIncluded: fieldDiff(null, true) },
+    });
+    await decide(session, { description: "accept-proposed", lunchIncluded: "accept-proposed" });
+    const { updateAdminCampFields } = await import("@/lib/admin/camp-repository");
+    await updateAdminCampFields(campId, [["description", "Current camp"]], REVIEWER);
+    const apply = () => applyProposalReview({ proposalId, reviewSessionId: session.id, reviewer: REVIEWER });
+    await expect(apply()).rejects.toThrow("Newer edits exist for description");
+    expect((await getProposal(proposalId))?.status).toBe("PENDING");
+    await decide(session, { description: "keep-current", lunchIncluded: "accept-proposed" });
+    await apply();
+    expect((await getTestPool().query(`SELECT description, "lunchIncluded" FROM "Camp" WHERE id=$1`, [campId])).rows[0])
+      .toEqual({ description: "Current camp", lunchIncluded: true });
+  });
+
   it("writes the typed correction, keeps the proposed value, and credits the reviewer", async () => {
     const { session, campId, proposalId } = await seedReview({
       proposedChanges: { lunchIncluded: fieldDiff(null, true), name: fieldDiff("Test Camp", "Old Name") },

@@ -77,9 +77,11 @@ await resetTestDatabase();
 await seed();
 await closeTestPool();
 auth.listen(authPort, host, () => {
+  // Turbopack dev intermittently failed JSON parsing on the calendar route in CI.
+  // Keep the real responses and strict status checks, with the webpack dev server.
   const next = spawn(
     process.execPath,
-    ['node_modules/next/dist/bin/next', 'dev', '-H', host, '-p', String(port)],
+    ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-H', host, '-p', String(port)],
     {
       stdio: 'inherit',
       env: {

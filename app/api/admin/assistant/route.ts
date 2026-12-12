@@ -72,7 +72,7 @@ function capabilityFor(action: AssistantAction) {
 // `VERIFIED` with zero backing Claim/Evidence/Event and no cache refresh
 // (V13, mirroring V5/security review SF1 in the sibling PATCH route). See
 // `tests/integration/editable-fields.test.ts`.
-export const CAMP_UPDATE_FIELDS = ASSISTANT_CAMP_UPDATE_FIELDS;
+const CAMP_UPDATE_FIELDS = ASSISTANT_CAMP_UPDATE_FIELDS;
 
 /** Structural guardrail (V13/V5): fail loud if either derived column ever reappears here. */
 const FORBIDDEN_CAMP_UPDATE_FIELDS = ['dataConfidence', 'lastVerifiedAt'] as const;

@@ -57,7 +57,7 @@ export async function clearApprovedPageFingerprints(
   );
 }
 
-const ADMIN_CAMP_EDITABLE_FIELDS = new Set([
+export const ADMIN_CAMP_EDITABLE_FIELDS: ReadonlySet<string> = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
   'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationOpenTime', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
@@ -159,6 +159,12 @@ export async function replaceAdminCampAgeGroups(campId: string, ageGroups: AgeGr
     await refreshCampVerificationCacheOnLockedClient(client, campId);
     const saved = await client.query(
       `SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST`, [campId]);
+    // Proposal approval checks this log while holding the same camp lock.
+    await writeChangeLogs([{
+      campId, proposalId: null, changedBy, fieldName: 'ageGroups', oldValue: previous,
+      newValue: ageGroups.filter((row) => row.label?.trim()),
+      changeType: previous.length === 0 ? 'FIELD_POPULATED' : 'UPDATE',
+    }], client);
     await client.query('COMMIT');
     rows = saved.rows;
   } catch (error) {
@@ -167,12 +173,6 @@ export async function replaceAdminCampAgeGroups(campId: string, ageGroups: AgeGr
   } finally {
     client.release();
   }
-  // After the connection is back in the pool: the change log takes its own.
-  await writeChangeLogs([{
-    campId, proposalId: null, changedBy, fieldName: 'ageGroups', oldValue: previous,
-    newValue: ageGroups.filter((row) => row.label?.trim()),
-    changeType: previous.length === 0 ? 'FIELD_POPULATED' : 'UPDATE',
-  }]).catch((error) => console.error('[age-groups PUT] writeChangeLogs failed:', error));
   return rows;
 }
 

@@ -49,7 +49,6 @@ import {
   type BatchAcceptRouteResult,
 } from '@/lib/admin/batch-accept-repository';
 import type { BatchAcceptSelection } from '@/lib/admin/review-apply';
-export { BATCH_ACCEPT_CRITERIA } from '@/lib/admin/batch-accept-repository';
 export type { BatchAcceptRouteResult, BatchAcceptRouteStatus } from '@/lib/admin/batch-accept-repository';
 
 function parseSelections(body: unknown): BatchAcceptSelection[] | null {

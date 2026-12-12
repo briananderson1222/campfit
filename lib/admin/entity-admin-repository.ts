@@ -1,3 +1,4 @@
+import { writeChangeLogs } from './changelog-repository';
 import { changeArchive } from './directory-actions';
 import { clearApprovedPageFingerprints } from './camp-repository';
 import { lockCampForClaimWrites, nextClaimEventTime, withdrawEditedFields } from './unreviewed-change';
@@ -42,7 +43,15 @@ async function updateAssistantEntityFields(
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
-    if (table === 'Camp') await lockCampForClaimWrites(client, id);
+    if (table === 'Camp') {
+      await lockCampForClaimWrites(client, id);
+      const { rows: [before] } = await client.query('SELECT * FROM "Camp" WHERE id=$1 FOR UPDATE', [id]);
+      if (!before) throw new Error('Camp not found');
+      await writeChangeLogs(entries.map(([fieldName, newValue]) => ({
+        campId: id, proposalId: null, fieldName, newValue, oldValue: before[fieldName],
+        changedBy: 'admin-assistant', changeType: before[fieldName] == null ? 'FIELD_POPULATED' : 'UPDATE',
+      })), client);
+    }
     await client.query(
       `UPDATE "${table}" SET ${setClauses}, "updatedAt" = now() WHERE id = $1`,
       [id, ...entries.map(([, value]) => value ?? null)],
