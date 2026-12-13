@@ -92,6 +92,24 @@ The runner may print `Can't determine timestamp` for the historical three-digit
 prefixes. Version 8 then uses their numeric value, so the warning is harmless;
 the order is 001, admin, 002 through 020.
 
+### Parent invitations
+
+The deployment workflow runs `scripts/deploy-invitations.ts` for migration
+024 only. An empty database still needs the normal full migration process.
+CampFit uses its server database connection for account and save access.
+Migration 024 removes direct browser role access to those tables and the new
+invitation tables. The deployment checks these permissions before publishing.
+
+The public share link can be reused. Each new visit issues a separate signed
+signup proof. The new account must be created within 24 hours of that visit.
+Email confirmation and the first public camp save can happen later. An account
+can earn the increased free limit once. Premium remains unlimited.
+
+Use `npm run test:admin-browser -- invites.spec.ts` with the local test database
+to run both signup methods against the simulated auth service. Live Supabase
+must allow CampFit’s `/auth/callback` URL with return parameters, require email
+confirmation and have Google enabled for the Google flow.
+
 ### Baseline an existing database
 
 Baselining writes history rows without executing migration SQL. First inspect

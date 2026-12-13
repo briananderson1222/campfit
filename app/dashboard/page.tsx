@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { checkoutPriceId } from "@/lib/stripe";
-import { getUserTier, FREE_SAVE_LIMIT } from "@/lib/tier";
+import { savePlan } from "@/lib/tier";
 import { DashboardClient } from "@/components/dashboard-client";
 import { getSavedCamps } from "@/lib/save-repository";
 
@@ -15,17 +15,15 @@ export default async function DashboardPage() {
     redirect("/auth/login");
   }
 
-  const savedCamps = await getSavedCamps(user.id);
-
-  const tier = await getUserTier(user.id);
+  const [savedCamps, plan] = await Promise.all([getSavedCamps(user.id), savePlan(user.id)]);
 
   return (
     <DashboardClient
       initialSaves={savedCamps}
       userEmail={user.email ?? ""}
-      isPremium={tier === "PREMIUM"}
+      isPremium={plan.isPremium}
       canUpgrade={Boolean(checkoutPriceId())}
-      freeSaveLimit={FREE_SAVE_LIMIT}
+      freeSaveLimit={plan.freeSaveLimit}
     />
   );
 }

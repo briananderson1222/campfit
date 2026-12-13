@@ -1,3 +1,4 @@
+import { sharedSlugs } from "@/lib/invite-links";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getCampBySlug } from "@/lib/camp-repository";
@@ -26,16 +27,12 @@ export async function generateMetadata(
 export default async function CommunityComparePage(
   props: {
     params: Promise<{ community: string }>;
-    searchParams: Promise<{ camps?: string }>;
+    searchParams: Promise<{ camps?: string | string[] }>;
   }
 ) {
   const { community } = await props.params;
   const searchParams = await props.searchParams;
-  const slugList = [...new Set((searchParams.camps || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean))]
-    .slice(0, 3);
+  const slugList = sharedSlugs(searchParams.camps);
 
   const camps = await Promise.all(
     slugList.map((slug) => getCampBySlug(slug))

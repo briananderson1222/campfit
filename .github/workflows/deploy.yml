@@ -58,6 +58,16 @@ jobs:
         if: steps.preflight.outputs.enabled == 'true'
         run: pnpm install --frozen-lockfile
 
+      - name: Apply invitation migration and verify private table access
+        if: steps.preflight.outputs.enabled == 'true'
+        env:
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+        run: pnpm exec tsx scripts/deploy-invitations.ts
+
       - name: Install Vercel CLI
         if: steps.preflight.outputs.enabled == 'true'
         run: npm install --global vercel@latest

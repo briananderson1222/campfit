@@ -1,5 +1,6 @@
 "use client";
 
+import { InviteParents } from "@/components/invite-parents";
 import { useState } from "react";
 import Link from "next/link";
 import { SavedWeeks } from "./saved-weeks";
@@ -129,6 +130,16 @@ export function DashboardClient({ initialSaves, userEmail, isPremium, canUpgrade
           </p>
         )}
       </div>}
+
+      <section className="glass-panel p-4 mb-6 flex flex-wrap gap-4 items-center justify-between">
+        <div className="flex-1 basis-56">
+          <h2 className="font-display font-bold text-lg">{!isPremium && freeSaveLimit === 5 ? "Double your free saves" : "Plan with a friend"}</h2>
+          <p className="text-sm mt-1">{!isPremium && freeSaveLimit === 5
+            ? "You both get 10 saves when a new parent joins, verifies their email and saves a camp."
+            : "Send a link with up to three camps. Your list stays private."}</p>
+        </div>
+        <InviteParents fromSaved camps={savedCamps.map(({ camp }) => ({ name: camp.name, slug: camp.slug }))} />
+      </section>
 
       {savedCamps.length > 0 && (
         <p className="mb-4 text-sm text-bark-500 dark:text-cream-300">

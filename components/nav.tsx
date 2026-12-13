@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { InstallCampFit, type InstallOptions } from "./install-campfit";
 import { useRef, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/use-hydrated";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Compass,
   CalendarDays,
@@ -29,6 +30,11 @@ import { useLang } from "@/lib/i18n/lang-context";
 export function Nav({ install }: { install: InstallOptions }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const router = useRouter();
+  const pathname = usePathname();
+  const ready = useHydrated();
+  const login = ready && pathname === "/invite"
+    ? "/auth/login?next=" + encodeURIComponent(pathname + window.location.search)
+    : "/auth/login";
   const { slug: communitySlug } = useCommunity();
   const { compareList } = useCompare();
   const { t } = useLang();
@@ -178,7 +184,7 @@ export function Nav({ install }: { install: InstallOptions }) {
               )}
             </div>
           ) : (
-            <Link href="/auth/login" className="btn-primary text-sm px-4 py-2">
+            <Link href={login} className="btn-primary text-sm px-4 py-2">
               <LogIn className="w-4 h-4" />
               {t("nav.signIn")}
             </Link>
@@ -263,7 +269,7 @@ export function Nav({ install }: { install: InstallOptions }) {
                 </button>
               ) : (
                 <Link
-                  href="/auth/login"
+                  href={login}
                   onClick={() => setMobileOpen(false)}
                   className="btn-primary w-full text-sm flex items-center justify-center gap-2"
                 >

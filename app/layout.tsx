@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SiteMetrics } from "@/components/site-metrics";
 import { ThemeProvider } from "next-themes";
 import { SavesProvider } from "@/lib/saves-context";
 import { SiteShell } from "@/components/site-shell";
@@ -64,8 +63,7 @@ export default function RootLayout({
             <SiteShell>{children}</SiteShell>
           </SavesProvider>
         </ThemeProvider>
-        <Analytics />
-        <SpeedInsights />
+        <SiteMetrics />
       </body>
     </html>
   );

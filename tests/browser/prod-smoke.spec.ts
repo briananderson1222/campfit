@@ -18,11 +18,16 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/contact');
   await expect(page.getByRole('link', { name: 'Sign in to send a message' })).toBeVisible();
 
+  await expectOkNavigation(page, '/invite');
+  await expect(page.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+
   await expectOkNavigation(page, '/auth/forgot-password');
   await expect(page.getByRole('heading', { name: /reset your password/i })).toBeVisible();
 
   await signIn(page);
   const blockedMutations = await blockFirstPartyMutations(page);
+  await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
   await expectOkNavigation(page, '/contact');
   await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
 

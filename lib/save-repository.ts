@@ -1,3 +1,7 @@
+import type { User } from '@supabase/supabase-js';
+import type { PoolClient } from 'pg';
+import { recordReferral, qualifyReferral } from './referrals';
+import { savePlan } from './tier';
 import { publicAvailability } from './public-availability';
 import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
@@ -55,8 +59,10 @@ export async function getSavedCampIds(userId: string): Promise<string[]> {
   return result.rows.map((r) => r.campId);
 }
 
-export async function upsertSaveUser(user: { id: string; email: string; name: string }): Promise<void> {
-  await getPool().query(
+type Db = Pick<PoolClient, 'query'>;
+
+export async function upsertSaveUser(user: { id: string; email: string; name: string }, db: Db = getPool()): Promise<void> {
+  await db.query(
     `INSERT INTO "User" (id, email, name)
      VALUES ($1, $2, $3)
      ON CONFLICT (id) DO UPDATE SET
@@ -66,16 +72,43 @@ export async function upsertSaveUser(user: { id: string; email: string; name: st
   );
 }
 
-export async function countSavedCamps(userId: string): Promise<string> {
-  const result = await getPool().query<{ count: string }>(
-    `SELECT COUNT(*) FROM "SavedCamp" sc JOIN "Camp" c ON c.id = sc."campId" WHERE sc."userId" = $1 AND ${PUBLIC_CAMP_SQL}`,
-    [userId]
-  );
-  return result.rows[0].count;
+// The user upsert takes a row lock. Keep the limit check and insert in
+// that transaction so simultaneous saves cannot spend the last slot twice.
+export async function updateParent(user: User, campId?: string, proof: unknown = user.user_metadata?.campfit_invite) {
+  const db = await getPool().connect();
+  try {
+    await db.query('BEGIN');
+    await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.user_metadata?.name ?? '' }, db);
+    await recordReferral(user, proof, db);
+    if (campId) {
+      const plan = await savePlan(user.id, db);
+      if (!plan.isPremium) {
+        const result = await db.query(
+          `SELECT count(*) FROM "SavedCamp" sc JOIN "Camp" c ON c.id = sc."campId"
+           WHERE sc."userId" = $1 AND sc."campId" <> $2 AND ${PUBLIC_CAMP_SQL}`, [user.id, campId]);
+        if (Number(result.rows[0].count) >= plan.freeSaveLimit) {
+          await db.query('ROLLBACK');
+          return { status: 403, body: { error: 'Save limit reached', limit: plan.freeSaveLimit } };
+        }
+      }
+      if (!await saveCamp(user.id, campId, db)) {
+        await db.query('ROLLBACK');
+        return { status: 404, body: { error: 'Camp unavailable' } };
+      }
+    }
+    const rewarded = await qualifyReferral(user, db);
+    await db.query('COMMIT');
+    return { status: 200, body: { success: true, rewarded } };
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally {
+    db.release();
+  }
 }
 
-export async function saveCamp(userId: string, campId: string): Promise<boolean> {
-  const result = await getPool().query(
+export async function saveCamp(userId: string, campId: string, db: Db = getPool()): Promise<boolean> {
+  const result = await db.query(
     `INSERT INTO "SavedCamp" (id, "userId", "campId")
      SELECT gen_random_uuid()::text, $1, c.id FROM "Camp" c WHERE c.id = $2 AND ${PUBLIC_CAMP_SQL} FOR SHARE OF c
      ON CONFLICT ("userId", "campId") DO UPDATE SET "campId" = EXCLUDED."campId"`,
