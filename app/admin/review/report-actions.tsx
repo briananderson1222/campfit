@@ -4,8 +4,8 @@ import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Dialog, Field, Textarea } from '@kontourai/ui/react';
 
-export function ReportActions({ reportId, campName, campSlug, communitySlug }: {
-  reportId: string; campName: string; campSlug: string; communitySlug: string;
+export function ReportActions({ reportId, campName, campSlug, communitySlug, description }: {
+  reportId: string; campName: string; campSlug: string; communitySlug: string; description: string;
 }) {
   const router = useRouter();
   const id = useId();
@@ -51,7 +51,9 @@ export function ReportActions({ reportId, campName, campSlug, communitySlug }: {
             <Button disabled={saving} onClick={() => { setStatus(undefined); setError(''); }}>Cancel</Button>
             <Button variant="primary" disabled={saving} onClick={submit}>{saving ? 'Saving…' : action}</Button>
           </>}>
-          <p className="mb-4">This closes the correction for {campName}. Edit the camp separately to change its public listing.</p>
+          <p className="font-semibold [overflow-wrap:anywhere]">{campName}</p>
+          <blockquote className="my-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{description}</blockquote>
+          <p className="mb-4">This closes the correction. Edit the camp separately to change its public listing.</p>
           <Field htmlFor={id} label="Internal note (optional)">
             <Textarea id={id} value={notes} rows={3} onChange={e => setNotes(e.target.value)} />
           </Field>

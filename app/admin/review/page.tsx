@@ -331,7 +331,7 @@ export default async function ReviewQueuePage(
         ) : (
           <div className="space-y-3">
             {reports.map(report => (
-              <div key={report.id} className="glass-panel p-5 flex flex-col sm:flex-row sm:flex-wrap items-start gap-4">
+              <article key={report.id} className="glass-panel p-5 flex flex-col sm:flex-row sm:flex-wrap items-start gap-4">
                 <div className={cn(
                   'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
                   REPORT_TYPE_COLORS[report.type] ?? 'bg-cream-200 text-bark-400'
@@ -353,8 +353,9 @@ export default async function ReviewQueuePage(
                     {new Date(report.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
                   </p>
                 </div>
-                <ReportActions reportId={report.id} campName={report.campName} campSlug={report.campSlug} communitySlug={report.communitySlug} />
-              </div>
+                <ReportActions reportId={report.id} campName={report.campName} campSlug={report.campSlug}
+                  communitySlug={report.communitySlug} description={report.description} />
+              </article>
             ))}
           </div>
         )

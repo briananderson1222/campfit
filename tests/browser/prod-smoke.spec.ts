@@ -25,6 +25,17 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   const blockedMutations = await blockFirstPartyMutations(page);
   await expectOkNavigation(page, '/contact');
   await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
+
+  // Check queue availability without opening a live report or starting a crawl.
+  await expectOkNavigation(page, '/admin/review?tab=reports');
+  await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+  await expect(page.getByText('No pending listing corrections', { exact: true })
+    .or(page.getByRole('article').getByRole('button', { name: 'Mark reviewed' })).first()).toBeVisible();
+  await expectOkNavigation(page, '/admin/directory?filter=sources');
+  await expect(page.getByText(/session dates checked by AI in the \d{4} season/)).toBeVisible();
+  await expectOkNavigation(page, '/admin/crawls');
+  await expect(page.getByRole('region', { name: 'Directory coverage' })).toContainText(/\d+ ready to crawl/, { timeout: 15_000 });
+
   await expectOkNavigation(page, adminReviewPath);
 
   await expect(page.getByRole('heading', { name: 'Survey review workbench' })).toBeVisible();

@@ -22,9 +22,14 @@ export async function POST(req: Request, props: { params: Promise<{ slug: string
     return NextResponse.json({ error: `Use up to ${REPORT_MAX_LENGTH} characters.` }, { status: 400 });
   }
 
+  const submissionId = body.submissionId;
+  if (submissionId !== undefined && (typeof submissionId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId))) {
+    return NextResponse.json({ error: 'Invalid submission ID.' }, { status: 400 });
+  }
   // The public report button sends the camp ID in the dynamic route segment.
-  const created = await createCampReport(params.slug, user.id, user.email, body.type, description);
-  if (!created) return NextResponse.json({ error: 'This listing is no longer available.' }, { status: 404 });
+  const accepted = await createCampReport(params.slug, user.id, user.email, body.type, description, submissionId);
+  if (!accepted) return NextResponse.json({ error: 'This listing is no longer available.' }, { status: 404 });
 
   return NextResponse.json({ ok: true });
 }

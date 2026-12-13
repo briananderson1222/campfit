@@ -14,7 +14,7 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 | Concurrent review | Open the same proposal in two sessions. Reject stale apply, reject and autosave requests. Reload and add a second decision. Check both authors in the journal. |
 | Provider directory | Check both header actions and the table at 320 and 375 pixels. Filter by community, pending status, crawl history and domain. Follow a pending count to the matching camp queue, switch archive views and open the creation form. |
 | Provider review | Reject empty and unknown selections. Edit an address, leave city out, apply once and check the provider and change log. Reopening shows a closed proposal. |
-| Moderation | Follow the link from **About CampFitBot** to the directory. Sign in from **Report an issue** on a listing, retry after a network error, then check **Listing corrections** as a moderator. Record an internal report note. Retain a flag draft after a failed request. Resolve, reopen and dismiss a flag. Check community scope and grant and revoke a moderator assignment. |
+| Moderation | Follow the link from **About CampFitBot** to the directory. Sign in from **Report an issue** and retry after a lost response. Check that only one copy reached **Listing corrections**. Review it on a phone and confirm the other correction for the same camp stays open after a reload. Record an internal note. Retain a flag draft after a failed request. Resolve, reopen and dismiss a flag. Check community scope and grant and revoke a moderator assignment. |
 | Camp, provider and people | Create a provider and a camp, add a person and accreditation, cancel an archive, archive and restore, edit a biography and remove a role. Check the archived camp disappears from browse and calendar export. |
 | Record tools and trust | Edit and attest the current city. Open related camps, cancel a restore and confirm a flag. Retry a failed legacy attestation update, mark stale, recheck, invalidate and confirm reactivation. |
 | Crawl administration | Change priority, batch size and schedule status, reload, restore the toggle and open a failed run. Decline and revisit source terms, check the discovery gate, inspect partial results and onboard a candidate. |
@@ -26,6 +26,8 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 | Email processing | Run overlapping and repeated jobs. Exercise a changed opening date, failed delivery, an interrupted job, opt-outs and archived camps and providers. |
 
 The screen inventory is a rendering check. The action rows describe the workflows actually exercised. Opening a page alone does not verify every action on it.
+
+After deployment, the signed-in production check looks for a correction or an empty queue, the season's AI source counts, the crawl coverage summary and the Survey fixture. It blocks writes after login. The local tests use disposable records for submissions and decisions.
 
 ## Review workflow for moderators
 
@@ -108,6 +110,8 @@ Site admins can check **Email delivery** on the dashboard. The seven-day totals 
 If Resend reports an unverified domain, confirm that the sending key belongs to the team showing the verified domain. An MX record alone cannot confirm forwarding. Check the receiving webhook and confirm delivery to the owner before advertising the address.
 
 The [contact form](https://camp.fit/contact) sends private requests from confirmed accounts to the site owner. The [correction queue](https://camp.fit/admin/review?tab=reports) is for listing details that local staff can review. Never copy private account requests into that queue.
+
+Several corrections can refer to the same camp. Compare each report with the provider, edit the listing separately if needed, then check the quoted report before choosing **Mark reviewed** or **Dismiss**. Each decision closes only that report. If a submission loses its response, retrying the same text and issue type in the open form reuses the report. Closing and reopening the form starts a new submission.
 
 Configure the owner address as the production-only `CAMPFIT_FORWARD_TO` setting. The form uses `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Inbound forwarding also requires receiving on the verified domain, a separate `RESEND_INBOUND_API_KEY` with read access to received messages, and the signing secret for an `email.received` webhook at `https://camp.fit/api/mail/inbound` in `RESEND_INBOUND_WEBHOOK_SECRET`. Keep keys and private addresses outside source control. Redeploy after configuration. After confirming delivery to the owner, set `CAMPFIT_PUBLIC_INBOX_VERIFIED=true` and redeploy to display the address. In Resend, review failed webhook deliveries and replay after fixing the cause. A repeated forward uses the same email ID for deduplication within Resend’s idempotency window.
 

@@ -68,9 +68,10 @@ it('keeps Survey decisions mounted and blocks stale actions until a save succeed
 it('preserves a correction note after a failed request and closes only after confirmation', async () => {
   const fetch = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(Response.json({ ok: true }));
   vi.stubGlobal('fetch', fetch);
-  render(<ReportActions reportId="r" campName="Clay" campSlug="clay" communitySlug="denver" />);
+  render(<ReportActions reportId="r" campName="Clay" campSlug="clay" communitySlug="denver" description="June dates changed." />);
   fireEvent.click(button('Mark reviewed'));
   const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('June dates changed.')).toBeTruthy();
   fireEvent.change(dialog.getByLabelText(/Internal note/), { target: { value: 'Fixed dates' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Mark reviewed' }));
   await dialog.findByRole('alert');
