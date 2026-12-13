@@ -147,6 +147,13 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
           Registration emails may not arrive. Check opening dates on each camp’s website.
         </p>
       )}
+      <section className="glass-panel p-4 mb-6 flex flex-wrap gap-4 items-center justify-between">
+        <div className="flex-1 basis-56">
+          <h2 className="font-display font-bold text-lg">Find a week together</h2>
+          <p className="text-sm mt-1">Compare summer weeks and mark sessions privately with another family.</p>
+        </div>
+        <Link href="/plan" className="btn-secondary">Plan together</Link>
+      </section>
       {following}
       <SavedWeeks saves={savedCamps} />
       {/* Saved camps list */}

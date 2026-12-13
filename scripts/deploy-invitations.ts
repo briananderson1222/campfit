@@ -7,7 +7,7 @@ import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
 const pool = getPool();
 const client = await pool.connect();
 try {
-  for (const file of ['024_parent_invitations', '025_directory_follows']) {
+  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans']) {
     await runner({
       dbClient: client, dir: MIGRATIONS_DIR, migrationsTable: MIGRATIONS_TABLE,
       direction: 'up', file, checkOrder: false, verbose: false,
@@ -16,10 +16,18 @@ try {
   await client.query('SELECT "userId", "communitySlug", filters, seen FROM "DirectoryFollow" LIMIT 0');
   await client.query('SELECT code, "signingKey" FROM "ParentInvite" LIMIT 0');
   await client.query('SELECT "recipientId", "inviterId", "signupNonce", "qualifiedAt" FROM "ParentReferral" LIMIT 0');
+  const protectedTables = ['FamilyPlan', 'PlanChoice', 'PlanSession', 'PrivateRequest', 'PublicActivity'];
+  const protectedResult = await client.query(`
+    SELECT relname FROM pg_class
+    WHERE relnamespace = current_schema()::regnamespace AND relname = ANY($1::text[]) AND relrowsecurity
+  `, [protectedTables]);
+  if (protectedResult.rowCount !== protectedTables.length) {
+    throw new Error('Missing tables or row level security for private plans, messages and counts.');
+  }
   const { rows } = await client.query(`
     SELECT rolname FROM pg_roles
     WHERE rolname IN ('anon','authenticated') AND EXISTS (
-      SELECT FROM (VALUES ('"DirectoryFollow"'), ('"ParentInvite"'), ('"ParentReferral"'), ('"SavedCamp"'), ('"User"')) t(name)
+      SELECT FROM (VALUES ('"PublicActivity"'), ('"PrivateRequest"'), ('"FamilyPlan"'), ('"PlanChoice"'), ('"PlanSession"'), ('"DirectoryFollow"'), ('"ParentInvite"'), ('"ParentReferral"'), ('"SavedCamp"'), ('"User"')) t(name)
       WHERE has_table_privilege(rolname, t.name, 'SELECT,INSERT,UPDATE,DELETE')
     )
   `);

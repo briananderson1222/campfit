@@ -20,6 +20,7 @@ test('only site admins see mail setup and aggregate alert failures', async ({ pa
   await login(page);
   const panel = page.getByRole('region', { name: 'Email delivery' });
   await expect(panel).toContainText('1 failed');
+  await expect(page.getByRole('region', {name:'Public activity'})).toContainText('Provider clicks');
   await expect(page.getByRole('region', { name: 'Parent activity' })).toContainText('Qualified referrals');
   await expect(panel).toContainText('Public inbox hidden');
   await expect(panel).not.toContainText('Private message body');
@@ -186,7 +187,7 @@ test('provider review applies only selected edits and logs them once', async ({ 
   await expect(page.getByText(/This proposal is closed/)).toBeVisible();
 });
 
-test('private requests keep their drafts on mail failure and stay out of listing corrections', async ({ page }) => {
+test('private requests reach admins during mail outages and stay out of listing corrections', async ({ page, context }) => {
   const db = getTestPool();
   const before = (await db.query('SELECT count(*) FROM "CampReport"')).rows;
   await page.goto('/privacy');
@@ -196,8 +197,17 @@ test('private requests keep their drafts on mail failure and stay out of listing
   const message = page.getByRole('textbox', { name: 'Message' });
   await message.fill('Private question for the site owner.');
   await page.getByRole('button', { name: 'Send private message' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'confirm delivery' })).toBeVisible();
-  await expect(message).toHaveValue('Private question for the site owner.');
+  await expect(page.getByText(/Your request is in the private CampFit inbox/)).toBeVisible();
+  await context.clearCookies();
+  await login(page,'moderator');
+  await page.goto('/admin/inbox');
+  await expect(page.locator('body')).not.toContainText('Private question for the site owner.');
+  await context.clearCookies();
+  await login(page, 'admin', '/admin/inbox');
+  await expect(page.getByText('Private question for the site owner.')).toBeVisible();
+  await page.getByLabel('I’ve handled this request').check();
+  await page.getByRole('button',{name:'Delete message'}).click();
+  await expect(page.getByText('No open requests.')).toBeVisible();
   expect((await db.query('SELECT count(*) FROM "CampReport"')).rows).toEqual(before);
 });
 
@@ -1762,6 +1772,7 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   await context.clearCookies();
   await login(page, 'moderator');
   await expect(page.getByRole('region', { name: 'Parent activity' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Public activity' })).toHaveCount(0);
   expect((await page.request.get(url)).status()).toBe(403);
   await page.goto('/admin/directory?community=boulder');
   await expect(page.getByText('Choose an assigned community')).toBeVisible();
@@ -1786,4 +1797,64 @@ test('guest filters survive login privately and require confirmation', async ({ 
   await expect(page.locator('#follow')).toContainText('Arts & Crafts');
   expect(await page.evaluate(() => sessionStorage.getItem('pendingFollow'))).toBeNull();
   expect(await follows()).toEqual(before);
+});
+
+test('two verified families can share a week and revoke access on mobile', async ({ page, browser }) => {
+  const db = getTestPool();
+  const friend = await browser.newPage({ viewport: { width: 375, height: 740 } });
+  const week = SUMMER_WEEKS[2];
+  const cleanup = async () => {
+    await db.query(`DELETE FROM "FamilyPlan" WHERE owner='parent';
+      DELETE FROM "Camp" WHERE id='plan-fixture'`);
+  };
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category,"registrationStatus")
+      VALUES ('plan-fixture','plan-fixture','Studio by the Lake','denver','SUMMER_DAY','ARTS','OPEN')`);
+    await db.query(`INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate","startTime","endTime")
+      VALUES ('plan-fixture','Afternoon painting',$1,$2,'1:00 PM','4:00 PM')`, [week.start,week.end]);
+    await login(page, 'parent', '/dashboard');
+    await page.getByRole('link', {name:'Plan together'}).click();
+    await page.getByLabel('Friend’s account email').fill('moderator@campfit.test');
+    await page.getByRole('button', { name:'Create private plan' }).click();
+    await page.getByRole('button', { name:'Copy private link' }).click();
+    const invite = await page.getByLabel('Private plan link').inputValue();
+    const plan = page.url();
+    await page.getByLabel(week.label).check();
+    await page.getByLabel('Arts & Crafts').check();
+    await page.getByRole('button', {name:'Share my choices'}).click();
+    const card = page.getByRole('article').filter({hasText:'Studio by the Lake'});
+    await card.getByRole('button', {name:'Interested'}).click();
+    await expect(card).toContainText('You · interested');
+    await friend.goto(invite);
+    await friend.getByRole('link',{name:'Sign in',exact:true}).last().click();
+    await expect(friend).toHaveURL(/auth\/login\?next=%2Fplan%3Fresume%3D1/);
+    await friend.getByPlaceholder('you@example.com').fill('moderator@campfit.test');
+    await friend.getByPlaceholder('••••••••').fill('fixture-only');
+    await friend.getByRole('button',{name:'Sign In',exact:true}).click();
+    await expect(friend).toHaveURL(/\/plan\?resume=1$/);
+    await expect(friend.getByRole('button',{name:'Join private plan'})).toBeVisible();
+    await friend.goto(plan);
+    await expect(friend.getByRole('alert')).toContainText('unavailable');
+    await friend.goto(invite);
+    await friend.getByRole('button',{name:'Join private plan'}).click();
+    await expect(friend.getByText('Friend available')).toBeVisible();
+    await friend.getByLabel(week.label).check();
+    await friend.getByRole('button',{name:'Share my choices'}).click();
+    await expect(friend.getByText('Both families',{exact:true})).toBeVisible();
+    const otherCard = friend.getByRole('article').filter({hasText:'Studio by the Lake'});
+    await expect(otherCard).toContainText('Matches both families');
+    await expect(otherCard).toContainText('Friend · interested');
+    await otherCard.getByRole('button',{name:'Attending'}).click();
+    await expect(otherCard).toContainText('You · attending');
+    expect(await friend.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.reload();
+    await expect(card).toContainText('Friend · attending');
+    await friend.getByText('End this plan').click();
+    await friend.getByLabel('Delete both families’ choices',{exact:false}).check();
+    await friend.getByRole('button',{name:'Delete shared plan'}).click();
+    await expect(friend.getByRole('heading',{name:'Find a week with a friend'})).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('unavailable');
+  } finally { await friend.close(); await cleanup(); }
 });

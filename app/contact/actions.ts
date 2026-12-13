@@ -1,6 +1,7 @@
 'use server';
 
 import { createHash } from 'node:crypto';
+import { storeRequest } from '@/lib/private-requests';
 import { Resend } from 'resend';
 import { createClient } from '@/lib/supabase/server';
 import { contactDestination } from '@/lib/contact';
@@ -17,7 +18,6 @@ export async function contactStaff(_: string, form: FormData): Promise<string> {
   const to = contactDestination();
   const from = process.env.RESEND_FROM_EMAIL;
   const key = process.env.RESEND_API_KEY;
-  if (!to || !from || !key) return failed;
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -26,12 +26,15 @@ export async function contactStaff(_: string, form: FormData): Promise<string> {
     // window get an explicit retry instruction instead of a false success.
     const bucket = Math.floor(Date.now() / 600_000);
     const id = createHash('sha256').update(user.id).digest('hex');
-    const { data, error } = await new Resend(key).emails.send({
+    if (!await storeRequest(id, bucket, user.email, topic, message.trim())) {
+      return 'You sent a different message recently. Try again in 10 minutes.';
+    }
+    if (!to || !from || !key) return 'received';
+    const result = await new Resend(key).emails.send({
       from, to, replyTo: user.email, subject: `CampFit ${topic.toLowerCase()} request`,
       text: `From ${user.email}\n\n${message.trim()}`,
-    }, { idempotencyKey: `campfit-contact/${id}/${bucket}` });
-    if (error?.name === 'invalid_idempotent_request') return 'You sent a different message recently. Try again in 10 minutes.';
-    return data?.id ? 'sent' : failed;
+    }, { idempotencyKey: `campfit-contact/${id}/${bucket}` }).catch(() => null);
+    return result?.data?.id ? 'sent' : 'received';
   } catch {
     return failed;
   }

@@ -29,8 +29,16 @@ The area configuration is in `lib/communities.ts`. Empty areas can receive moder
 
 Parents can follow a community or a filtered search from the directory. Each account can follow 20 searches for free. Follows do not spend a camp save or earn referral credit. The initial matching IDs establish a baseline. A newly published camp or a previously unmatched listing that gains matching dates can appear as new. A change to a listing that already matched does not qualify. The current release shows results in Saved. Registration email preferences remain separate.
 
-Use the admin dashboard to count accounts with saves, recent retained saves, followed searches, created invitation links and qualified referrals. The dashboard does not measure unique visitors, deleted saves, messages sent or conversions. Compare public directory visits, filter opens, calendar export clicks and provider clicks in Vercel Web Analytics when the project supports custom events. Page views and clicks alone cannot establish a booking. Never add raw searches, referral codes, emails or family attributes to analytics.
+Use **Admin → Parent activity** to count accounts with saves, recent retained saves, follows, invitation links, qualified referrals and plans with two participating families. The dashboard does not measure deleted saves or bookings.
+
+**Public activity** shows the last 30 days of page views, filter opens, calendar download clicks and provider clicks. Repeated views count again. These daily totals use Denver dates, expire after 90 days and do not depend on Vercel custom event support. They exclude private pages, automated browser tests and browsers that send Global Privacy Control or Do Not Track. They cannot tell you how many different people visited or returned. Keep raw searches, referral codes, emails and family attributes out of analytics.
 
 Measure the next improvement by whether families return to review new results. Consider an optional weekly email only after verifying the sender, consent and unsubscribe flow. Deduplicate overlapping searches by stable camp ID, send nothing for an empty week and avoid child details in messages.
 
-For reuse across independent sites, see [the directory package](../packages/directory/README.md).
+## Plan a week together
+
+From **Saved → Plan together**, choose an area and enter a friend's account email. Send the private link yourself. The link works for one confirmed account and expires after seven days. If sign-in opens in another tab, reopen the invitation in the signed-in tab. Each account can host ten plans.
+
+Each family picks possible weeks, activities and any required hours. Save choices to share them. Refresh to see the other family's updates. Mark a session **Interested** or **Attending** to keep it at the top. Confirm prices, ages, hours, registration and capacity with the provider. The plan does not reserve a place. Either family can end the plan for both, and the daily cleanup removes old plans in September. Plans use a separate invitation from the referral program and never share saved camps.
+
+For reuse across independent sites, see [the directory package](https://github.com/kontourai/directory/tree/v0.2.0).

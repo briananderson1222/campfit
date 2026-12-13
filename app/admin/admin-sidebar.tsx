@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ClipboardList, History, Database,
   ExternalLink, Menu, X, Users, LogOut, Building2, ShieldCheck, GitBranch,
-  AlertTriangle, Globe2,
+  AlertTriangle, Globe2, Mail,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -44,8 +44,9 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
     { href: "/admin/camps", icon: <Database className="w-4 h-4" />, label: "Camp Data" },
     { href: "/admin/people", icon: <Users className="w-4 h-4" />, label: "People" },
     { href: "/admin/trust", icon: <ShieldCheck className="w-4 h-4" />, label: "Trust Ops" },
+    { href: "/admin/inbox", icon: <Mail className="w-4 h-4" />, label: "Private requests" },
     { href: "/admin/users", icon: <Users className="w-4 h-4" />, label: "Users" },
-  ].filter((link) => isAdmin || !['/admin/trust', '/admin/users', '/admin/people'].includes(link.href));
+  ].filter((link) => isAdmin || !['/admin/inbox', '/admin/trust', '/admin/users', '/admin/people'].includes(link.href));
 
   const isActive = (href: string, exact = false) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(href + "/");

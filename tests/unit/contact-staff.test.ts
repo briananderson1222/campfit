@@ -4,6 +4,8 @@ import { contactStaff } from '@/app/contact/actions';
 
 const getUser = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { getUser } }) }));
+const storeRequest = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/private-requests', () => ({ storeRequest }));
 const network = vi.fn();
 const form = new FormData();
 form.set('topic', 'Provider');
@@ -15,6 +17,7 @@ beforeEach(() => {
   vi.stubEnv('CAMPFIT_FORWARD_TO', 'staff@example.test');
   vi.stubEnv('RESEND_API_KEY', 'fixture');
   vi.stubEnv('RESEND_FROM_EMAIL', 'notifications@example.test');
+  storeRequest.mockReset().mockResolvedValue(true);
   vi.stubGlobal('fetch', network);
   getUser.mockResolvedValue({ data: { user: { id: 'user', email: 'real@example.test', email_confirmed_at: '2026-11-01' } } });
 });
@@ -54,9 +57,12 @@ it('rejects invalid messages and does not claim delivery when sending fails', as
     expect(await contactStaff('', draft)).toContain('4,000');
   }
   expect(network).not.toHaveBeenCalled();
-  network.mockResolvedValueOnce(Response.json({ name: 'invalid_idempotent_request' }, { status: 409 }));
+  storeRequest.mockResolvedValueOnce(false);
   expect(await contactStaff('', form)).toContain('10 minutes');
   network.mockRejectedValueOnce(new Error('private detail'));
+  expect(await contactStaff('', form)).toBe('received');
+  expect(storeRequest).toHaveBeenCalledWith(expect.any(String),expect.any(Number),'real@example.test','Provider','Please check our programs.');
+  storeRequest.mockRejectedValueOnce(new Error('private detail'));
   expect(await contactStaff('', form)).toContain('couldn’t confirm');
 });
 

@@ -62,9 +62,12 @@ export async function getSavedCampIds(userId: string): Promise<string[]> {
 type Db = Pick<PoolClient, 'query'>;
 
 export async function upsertSaveUser(user: { id: string; email: string; name: string }, db: Db = getPool()): Promise<void> {
+  // The first two actions for an account can race on the separate unique
+  // email index before ON CONFLICT (id) sees a row. Serialize by account
+  // even on the first insert, without ever joining accounts by email.
   await db.query(
     `INSERT INTO "User" (id, email, name)
-     VALUES ($1, $2, $3)
+     SELECT $1, $2, $3 FROM pg_advisory_xact_lock(hashtextextended($1::text, 0))
      ON CONFLICT (id) DO UPDATE SET
        email = EXCLUDED.email,
        name = COALESCE(NULLIF(EXCLUDED.name, ''), "User".name)`,

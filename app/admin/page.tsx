@@ -4,7 +4,8 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { getPendingCount, getPendingReports, getUnverifiedCamps } from '@/lib/admin/review-repository';
 import { getPendingProviderProposalCount } from '@/lib/admin/provider-repository';
-import { getParentActivity, getDashboardMetrics, getVerifiedCoverageMetric } from '@/lib/admin/metrics-repository';
+import { activityLabels } from '@/lib/public-metrics';
+import { publicActivity, getParentActivity, getDashboardMetrics, getVerifiedCoverageMetric } from '@/lib/admin/metrics-repository';
 import { mailSetup } from '@/lib/contact';
 import { registrationAlertSummary } from '@/lib/notification-repository';
 import { CrawlModal } from './crawl-modal';
@@ -15,7 +16,7 @@ export default async function AdminDashboard() {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity] = await Promise.all([
+  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity, traffic] = await Promise.all([
     getPendingCount(scope),
     getPendingProviderProposalCount(scope),
     getPendingReports({ communitySlugs: scope, limit: 0 }),
@@ -25,9 +26,11 @@ export default async function AdminDashboard() {
     auth.access.isAdmin ? getDashboardMetrics() : null,
     auth.access.isAdmin ? registrationAlertSummary() : null,
     auth.access.isAdmin ? getParentActivity() : null,
+    auth.access.isAdmin ? publicActivity() : null,
   ]);
 
   const queues = [
+    ...(activity ? [{ name: 'Private requests', count: activity.requests, href: '/admin/inbox' }] : []),
     { name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
     { name: 'Camp proposals', count: proposals, href: '/admin/review' },
     { name: 'Provider proposals', count: providers, href: '/admin/provider-review' },
@@ -99,13 +102,22 @@ export default async function AdminDashboard() {
           ))}
         </div>
       </section>
+      {traffic && <section className="glass-panel p-5 text-sm" aria-label="Public activity">
+        <h2 className="font-display text-lg font-bold">Public activity · Last 30 days</h2>
+        <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Object.entries(activityLabels).map(([key,label]) => <div key={key}><dt>{label}</dt>
+            <dd className="text-xl font-bold tabular-nums">{traffic[key] ?? 0}</dd></div>)}
+        </dl>
+        <p>Counts include guests and signed-in families from December 13, 2026. Repeat views count again.
+          Provider clicks don’t confirm bookings. Browsers with tracking disabled may be missing.</p>
+      </section>}
       {activity && <section className="glass-panel p-5 text-sm" aria-label="Parent activity">
         <h2 className="font-display text-lg font-bold">Parent activity</h2>
         <dl className="my-4 grid gap-4 sm:grid-cols-3">
           {[
             ['Accounts with saved camps', activity.savers], ['Saves in the last 30 days', activity.recent],
             ['Accounts following searches', activity.followers], ['Followed searches', activity.follows],
-            ['Accounts with invite links', activity.links], ['Qualified referrals', activity.qualified],
+            ['Accounts with invite links', activity.links], ['Qualified referrals', activity.qualified], ['Shared plans with two families', activity.plans],
           ].map(([label, value]) => <div key={label}>
             <dt>{label}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd>
           </div>)}

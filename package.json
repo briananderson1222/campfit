@@ -80,7 +80,7 @@
     "report:shadow": "tsx scripts/shadow-precision-report.ts"
   },
   "dependencies": {
-    "@kontourai/directory": "workspace:*",
+    "@kontourai/directory": "https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz",
     "@anthropic-ai/sdk": "^0.102.0",
     "@kontourai/datum": "^0.8.0",
     "@kontourai/dispatch": "^0.7.0",
