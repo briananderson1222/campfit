@@ -14,10 +14,6 @@
  * F1 defense-in-depth: all seed/truncate/assert SQL goes through `./test-db`'s
  * `getTestPool()` (a pool built straight from TEST_DATABASE_URL), and
  * `beforeAll` awaits `assertTestDatabase()` before anything destructive runs.
- * The ProviderCandidate table is provisioned here via the same idempotent
- * `ensureProviderCandidateSchema()` the discovery CLI uses — the additive
- * migration 013 is intentionally not yet wired into scripts/test-db-reset.ts
- * (that file is being modified on feat/verification-authority; see the PR body).
  */
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
@@ -291,6 +287,19 @@ describe("AC3 — approval gate", () => {
 // ── AC4: provenance ──────────────────────────────────────────────────────────
 
 describe("AC4 — provenance", () => {
+  it("can record sources while staff read the existing queue", async () => {
+    const reader = await pool.connect();
+    try {
+      await reader.query('BEGIN');
+      await reader.query('SELECT id FROM "ProviderCandidate" LIMIT 1');
+      const result = await runDiscovery(stubSource([{ name: "Denver Camp", city: "Denver", websiteUrl: "https://example.org" }]), { pool });
+      expect(result.enqueuedNew).toBe(1);
+    } finally {
+      await reader.query('ROLLBACK');
+      reader.release();
+    }
+  });
+
   it("records source, query, and retrieval time on every queued candidate", async () => {
     const retrievedAt = new Date("2026-07-04T12:00:00.000Z");
     const source: DiscoverySource = {
