@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { currentSessions, publicAvailability, scheduleSummary } from '@/lib/public-availability';
+import { currentSessions, lunchSummary, publicAvailability, scheduleSummary } from '@/lib/public-availability';
 import { matchesAgeGroup, formatAgeBand, formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
 import { denverDate, type Camp, type CampPricing } from '@/lib/types';
 
@@ -116,4 +116,11 @@ it.each([
   for (const status of ['FULL', 'WAITLIST', 'CLOSED'] as const) {
     expect(publicAvailability({ ...source, registrationStatus: status }, at).registrationStatus).toBe(status);
   }
+});
+
+it('does not turn a default meal flag or an old season into a lunch guarantee', () => {
+  expect(lunchSummary({ lunchIncluded: false, schedules: [] })).toBe('Check with the camp');
+  const past = publicAvailability({ ...camp, lunchIncluded: true }, now);
+  expect(lunchSummary(past)).toBe('Check with the camp');
+  expect(lunchSummary({ ...camp, lunchIncluded: true })).toContain('Confirm for your session');
 });

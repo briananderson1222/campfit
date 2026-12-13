@@ -134,6 +134,11 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
         )}
       </div>
 
+      {savedCamps.length > 0 && (
+        <p className="mb-4 text-sm text-bark-500 dark:text-cream-300">
+          Registration emails may not arrive. Check opening dates on each camp’s website.
+        </p>
+      )}
       {/* Saved camps list */}
       <div className="space-y-4 mb-12">
         {savedCamps.length === 0 ? (

@@ -4,17 +4,16 @@ import { X } from "lucide-react";
 import {
   CampCategory,
   CampType,
-  CATEGORY_LABELS,
-  CAMP_TYPE_LABELS,
   CAMP_TYPE_DESCRIPTIONS,
   AGE_RANGES,
-  NEIGHBORHOODS,
   SUMMER_WEEKS,
   CampFilters,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import type { browseOptions } from "@/lib/camp-search";
 
 interface CampFiltersProps {
+  options: ReturnType<typeof browseOptions>;
   weeks: typeof SUMMER_WEEKS;
   filters: CampFilters;
   onFiltersChange: (filters: CampFilters) => void;
@@ -30,6 +29,7 @@ const COST_RANGES = [
 ];
 
 export function CampFiltersPanel({
+  options,
   weeks,
   filters,
   onFiltersChange,
@@ -83,9 +83,10 @@ export function CampFiltersPanel({
         {/* Category */}
         <FilterSection title="Category">
           <div className="flex flex-wrap gap-2">
-            {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+            {options.categories.map(([key, label]) => (
               <button
                 key={key}
+                aria-pressed={filters.category === key}
                 onClick={() =>
                   update({
                     category:
@@ -110,9 +111,10 @@ export function CampFiltersPanel({
         {/* Camp Type */}
         <FilterSection title="Camp Type">
           <div className="flex flex-wrap gap-2">
-            {Object.entries(CAMP_TYPE_LABELS).map(([key, label]) => (
+            {options.campTypes.map(([key, label]) => (
               <button
                 key={key}
+                aria-pressed={filters.campType === key}
                 title={CAMP_TYPE_DESCRIPTIONS[key as CampType]}
                 onClick={() =>
                   update({
@@ -133,7 +135,9 @@ export function CampFiltersPanel({
               </button>
             ))}
           </div>
-          <p className="text-xs text-bark-300 mt-2">Hover a type for details.</p>
+          {filters.campType && (
+            <p className="text-sm text-bark-500 mt-2">{CAMP_TYPE_DESCRIPTIONS[filters.campType]}</p>
+          )}
         </FilterSection>
 
         {/* Age Range */}
@@ -158,30 +162,19 @@ export function CampFiltersPanel({
           </div>
         </FilterSection>
 
-        {/* Neighborhood */}
-        <FilterSection title="Neighborhood">
-          <div className="flex flex-wrap gap-2">
-            {NEIGHBORHOODS.slice(0, 8).map((hood) => (
-              <button
-                key={hood}
-                onClick={() =>
-                  update({
-                    neighborhood:
-                      filters.neighborhood === hood ? undefined : hood,
-                  })
-                }
-                className={cn(
-                  "filter-chip",
-                  filters.neighborhood === hood
-                    ? "filter-chip-active"
-                    : "filter-chip-inactive"
-                )}
-              >
-                {hood}
-              </button>
-            ))}
-          </div>
-        </FilterSection>
+        {options.locations.length > 0 && (
+          <FilterSection title="City or neighborhood">
+            <select
+              aria-label="City or neighborhood"
+              className="input-field max-w-sm"
+              value={filters.neighborhood ?? ""}
+              onChange={e => update({ neighborhood: e.target.value || undefined })}
+            >
+              <option value="">All locations</option>
+              {options.locations.map(place => <option key={place}>{place}</option>)}
+            </select>
+          </FilterSection>
+        )}
 
         {/* Cost */}
         <FilterSection title="Weekly price">
@@ -190,6 +183,7 @@ export function CampFiltersPanel({
             {COST_RANGES.map((range) => (
               <button
                 key={range.label}
+                aria-pressed={filters.maxCost === range.max}
                 onClick={() =>
                   update({
                     maxCost:
@@ -216,6 +210,7 @@ export function CampFiltersPanel({
             {weeks.map((week) => (
               <button
                 key={week.start}
+                aria-pressed={filters.week === week.start}
                 onClick={() =>
                   update({
                     week: filters.week === week.start ? undefined : week.start,

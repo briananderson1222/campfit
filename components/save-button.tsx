@@ -1,5 +1,6 @@
 "use client";
 
+import { useHydrated } from "@/lib/use-hydrated";
 import { useSaves } from "@/lib/saves-context";
 import { Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ export function SaveButton({
   showLabel = false,
 }: SaveButtonProps) {
   const { isSaved, isSaving, setSaved } = useSaves();
+  const ready = useHydrated();
   const saved = isSaved(campId);
   const loading = isSaving(campId);
 
@@ -26,7 +28,7 @@ export function SaveButton({
     <button
       aria-pressed={saved}
       onClick={() => setSaved(campId, !saved)}
-      disabled={loading}
+      disabled={!ready || loading}
       className={cn(
         "rounded-full flex items-center justify-center gap-2 transition-all duration-300",
         "border shadow-sm hover:shadow-md active:scale-95",

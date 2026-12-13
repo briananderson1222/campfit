@@ -56,6 +56,14 @@ export function publicAvailability(camp: Camp, now = new Date()): Camp {
   };
 }
 
+// False is also the database default for an unanswered meal question.
+// A listing-wide yes can still exclude half days or specific programs.
+export function lunchSummary(camp: Pick<Camp, 'lunchIncluded' | 'schedules'>) {
+  return camp.lunchIncluded && camp.schedules.length
+    ? 'Listed as included. Confirm for your session.'
+    : 'Check with the camp';
+}
+
 type Hours = Pick<Camp['schedules'][number], 'startTime' | 'endTime'>;
 
 export function sessionHours(session: Hours): string {
