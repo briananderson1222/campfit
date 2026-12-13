@@ -1,24 +1,19 @@
-import type { Metadata } from "next";
+import { publicMetadata } from '@/lib/seo/public-metadata';
+import { cache } from 'react';
 import { getAllCamps } from "@/lib/camp-repository";
-import { SUMMER_WEEKS, scheduledInWeek } from "@/lib/types";
+import { SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek } from "@/lib/types";
 import { CalendarExplorer } from "@/components/calendar-explorer";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(
-  props: {
-    params: Promise<{ community: string }>;
-  }
-): Promise<Metadata> {
-  const params = await props.params;
-  const displayName =
-    params.community.charAt(0).toUpperCase() + params.community.slice(1);
+const loadCamps = cache(getAllCamps);
 
-  return {
-    alternates: { canonical: `/c/${params.community}/calendar` },
-    title: `${displayName} Camp Calendar`,
-    description: `Browse summer camp dates by week in ${displayName}. Confirm availability with each provider.`,
-  };
+export async function generateMetadata({ params }: { params: Promise<{ community: string }> }) {
+  const { community } = await params;
+  const [camp] = await loadCamps(community);
+  if (!camp) return {};
+  return publicMetadata(`/c/${community}/calendar`, `${camp.displayName} Summer Camp Calendar ${SUMMER_YEAR}`,
+    `Find summer camps by week in ${camp.displayName} for ${SUMMER_YEAR}. Compare dates and hours, then check availability with each provider.`);
 }
 
 export default async function CommunityCalendarPage(
@@ -27,7 +22,7 @@ export default async function CommunityCalendarPage(
   }
 ) {
   const params = await props.params;
-  const camps = await getAllCamps(params.community);
+  const camps = await loadCamps(params.community);
   const summerCamps = camps.filter(camp => SUMMER_WEEKS.some(week => scheduledInWeek(camp, week)));
 
   return <CalendarExplorer camps={summerCamps} />;

@@ -1,11 +1,8 @@
+import { publicMetadata } from '@/lib/seo/public-metadata';
 import Link from "next/link";
-import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description:
-    "How CampFit collects, uses, and protects your information. Draft under review.",
-};
+export const metadata = publicMetadata('/privacy', 'Privacy Policy',
+  'How CampFit collects, uses and protects your information. Draft under review.');
 
 const LAST_UPDATED = "DRAFT — 2026-12-12";
 

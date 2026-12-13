@@ -1,15 +1,12 @@
 "use client";
 import { useSearchInput } from "@/lib/use-search-input";
-import { useHydrated } from "@/lib/use-hydrated";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { MapPin, Search, ArrowRight } from "lucide-react";
-import { Community } from "@/lib/types";
+import { type Community, SUMMER_YEAR } from "@/lib/types";
 import { routes } from "@/lib/routes";
 
 export function CityPicker({ communities }: { communities: Community[] }) {
-  const router = useRouter();
   const { query, setQuery, inputRef } = useSearchInput();
-  const ready = useHydrated();
 
   const filtered = communities.filter((c) =>
     c.displayName.toLowerCase().includes(query.trim().toLowerCase())
@@ -24,7 +21,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
           <span className="city-picker-title-accent">your city</span>
         </h1>
         <p className="city-picker-copy text-lg max-w-md mx-auto">
-          Browse kids&apos; camps by age, activity, and availability — all in one place.
+          Plan for {SUMMER_YEAR}. Compare camp dates, ages, activities and prices near you.
         </p>
       </div>
 
@@ -48,10 +45,9 @@ export function CityPicker({ communities }: { communities: Community[] }) {
       {/* Community cards */}
       <div className="w-full max-w-2xl grid gap-3 animate-fade-up stagger-2">
         {filtered.map((community) => (
-          <button
+          <Link
             key={community.communitySlug}
-            disabled={!ready}
-            onClick={() => router.push(routes.community(community.communitySlug))}
+            href={routes.community(community.communitySlug)}
             className="city-picker-card flex items-center justify-between w-full px-6 py-5 group"
           >
             <div className="flex items-center gap-4 min-w-0">
@@ -66,7 +62,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
               </div>
             </div>
             <ArrowRight className="city-picker-card-arrow w-5 h-5 shrink-0 group-hover:translate-x-1 transition-all" />
-          </button>
+          </Link>
         ))}
         {filtered.length === 0 && (
           <p className="city-picker-copy text-center py-8">No cities found matching &ldquo;{query}&rdquo;</p>

@@ -1,14 +1,17 @@
+import { summerYear } from '@/lib/types';
+import { publicMetadata } from '@/lib/seo/public-metadata';
 import { getDistinctCommunities } from "@/lib/camp-repository";
 import { CityPicker } from "@/components/city-picker";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  // `absolute` opts out of the "%s | CampFit" template so the brand home
-  // title isn't rendered as "… | CampFit" (avoids a redundant suffix).
-  title: { absolute: "CampFit — Find Kids Camps in Your City" },
-  description: "Discover the best kids camps in your city. Browse by age, activity, and availability.",
-};
+export async function generateMetadata() {
+  const title = `Find Kids Camps for ${summerYear(new Date())} | CampFit`;
+  return {
+    ...publicMetadata('/', title, 'Compare camp dates, hours, ages and prices. Find programs by city and plan summer weeks around your family’s schedule.'),
+    title: { absolute: title },
+  };
+}
 
 export default async function HomePage() {
   const communities = await getDistinctCommunities();

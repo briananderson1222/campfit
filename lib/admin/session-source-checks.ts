@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { DATE_CHECK_JOIN, sessionDigest } from '../session-date-checks';
+import { denverDate } from '../types';
 import { getPool } from '@/lib/db';
 import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 
@@ -23,25 +24,16 @@ export async function pendingSessionSourceChecks(scope: string[] | undefined, ye
            to_char(ev."observedAt" AT TIME ZONE 'America/Denver', 'YYYY-MM-DD') observed,
            ev.metadata->>'valueSha256' AS digest
     FROM "Camp" c JOIN "CampSchedule" s ON c.id=s."campId"
-    CROSS JOIN LATERAL (
-      SELECT status, actor, "claimId", "evidenceIds", type FROM "SurfaceVerificationEvent"
-      WHERE "claimId"='session.' || s.id || '.dates'
-      ORDER BY "createdAt" DESC, id DESC LIMIT 1
-    ) latest
-    JOIN "SurfaceEvidence" ev ON ev."claimId"=latest."claimId" AND ev.id=ANY(latest."evidenceIds")
+    ${DATE_CHECK_JOIN}
     WHERE ($1::text[] IS NULL OR c."communitySlug"=ANY($1)) AND ${PUBLIC_CAMP_SQL}
       AND c."dataConfidence" <> 'VERIFIED' AND s."archivedAt" IS NULL
-      AND s."endDate" >= greatest(CURRENT_DATE, make_date($2,1,1)) AND s."startDate" < make_date($2+1,1,1)
-      AND latest.status='proposed' AND latest.type='verification' AND latest.actor=ev."collectedBy"
-      AND ev."evidenceType"='crawl_observation' AND ev.method='observation'
-      AND ev.metadata->>'reviewKind'='ai-source-review' AND ev.metadata->>'season'=$2::int::text
-      AND ev."integrityRef" ~ '^sha256:[a-f0-9]{64}$'
+      AND COALESCE(s."endDate",s."startDate") >= greatest($3::date, make_date($2,1,1)) AND s."startDate" < make_date($2+1,1,1)
+      AND ev.metadata->>'season'=$2::int::text
     ORDER BY c.id, s."startDate", s.label, s.id
-  `, [scope ?? null, year]);
+  `, [scope ?? null, year, denverDate()]);
   const grouped = new Map<string, SessionSourceCheck[]>();
   for (const { camp, startTime, endTime, digest, ...check } of rows) {
-    const value = [check.label, check.startDate, check.endDate, startTime, endTime];
-    if (createHash('sha256').update(JSON.stringify(value)).digest('hex') !== digest) continue;
+    if (sessionDigest({ ...check, startTime, endTime }) !== digest) continue;
     const entries = grouped.get(camp) ?? [];
     entries.push(check);
     grouped.set(camp, entries);

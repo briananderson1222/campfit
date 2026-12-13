@@ -499,6 +499,38 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
   await expect(button(page, 'Save')).toBeVisible();
 });
 
+test('parents can compare saved sessions by week privately on a phone', async ({ page, context }) => {
+  const db = getTestPool();
+  const [first, second] = SUMMER_WEEKS;
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","startTime","endTime") VALUES
+    ('clay-first','clay','Morning tiles',$1,$2,'9:00 AM','Noon'),
+    ('clay-next','clay','Glaze lab',$3,$4,'1:00 PM','3:00 PM'),
+    ('paint-first','paint','Watercolor lab',$1,$2,null,null)`, [first.start, first.end, second.start, second.end]);
+  await db.query(`INSERT INTO "SavedCamp" (id,"userId","campId") VALUES
+    ('parent-clay','parent','clay'),('parent-paint','parent','paint')`);
+  try {
+    await page.setViewportSize({ width: 375, height: 740 });
+    await login(page, 'parent', '/dashboard');
+    const weeks = page.getByRole('region', { name: /Summer .* by week/ });
+    await expect(weeks.getByRole('option', { name: /2 camps/ })).toHaveCount(1);
+    await expect(weeks.getByRole('link', { name: /Morning tiles.*9:00 AM/ })).toBeVisible();
+    await expect(weeks.getByRole('link', { name: /Watercolor lab/ })).toBeVisible();
+    await weeks.getByLabel('Week to compare').selectOption(second.start);
+    await expect(weeks.getByText('Watercolor lab')).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+    await weeks.getByRole('link', { name: /Glaze lab/ }).click();
+    await expect(page).toHaveURL(/camps\/clay#session-clay-next$/);
+    await expect(page.locator('#session-clay-next')).toContainText('Glaze lab');
+    await context.clearCookies();
+    await login(page, 'moderator', '/dashboard');
+    await expect(page.getByText('No saved camps yet')).toBeVisible();
+    await expect(weeks).toHaveCount(0);
+  } finally {
+    await db.query(`DELETE FROM "SavedCamp" WHERE id IN ('parent-clay','parent-paint');
+      DELETE FROM "CampSchedule" WHERE id IN ('clay-first','clay-next','paint-first')`);
+  }
+});
+
 test('phone navigation respects moderator scope and reject needs confirmation', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, 'moderator');
@@ -678,7 +710,7 @@ test('city and camp searches keep text entered before JavaScript arrives', async
     try {
       await page.goto(path, { waitUntil: 'commit' });
       await search.fill(value);
-      if (path === '/') await expect(page.getByRole('button', { name: /Denver/ })).toBeDisabled();
+      if (path === '/') await expect(page.locator('a.city-picker-card').filter({ hasText: 'Denver' })).toHaveAttribute('href', '/c/denver');
       else await expect(button(page, 'Toggle filters')).toBeDisabled();
     } finally {
       resume();
@@ -686,8 +718,8 @@ test('city and camp searches keep text entered before JavaScript arrives', async
       await page.unroute(assets);
     }
     if (path === '/') {
-      await expect(page.getByRole('button', { name: /Boulder/ })).toBeEnabled();
-      await expect(page.getByRole('button', { name: /Denver/ })).toHaveCount(0);
+      await expect(page.locator('a.city-picker-card').filter({ hasText: 'Boulder' })).toHaveAttribute('href', '/c/boulder');
+      await expect(page.locator('a.city-picker-card').filter({ hasText: 'Denver' })).toHaveCount(0);
     } else {
       await expect(page.getByText('No camps found')).toBeVisible();
       await expect(button(page, 'Toggle filters')).toBeEnabled();
@@ -699,7 +731,7 @@ test('city and camp searches keep text entered before JavaScript arrives', async
 test('families can search, compare and remove camps without crossing communities', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: /Boulder/ }).click();
+  await page.locator('a.city-picker-card').filter({ hasText: 'Boulder' }).click();
   await expect(page.getByRole('heading', { name: 'Find camps in Boulder' })).toBeVisible();
   await expect(page.locator('footer').getByText('Weekly Calendar')).toHaveAttribute(
     'href',
@@ -763,7 +795,28 @@ test('public and account routes load on mobile with working metadata and assets'
         .soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path)
         .toBeLessThanOrEqual(1);
       expect.soft(await page.title()).not.toContain('CampFit | CampFit');
-      if (path.startsWith('/c/'))
+      if (path.startsWith('/auth/') || path.endsWith('/compare')) {
+        await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      }
+      if (path === '/c/denver') {
+        const listing = JSON.parse((await page.locator('main script[type="application/ld+json"]').textContent())!);
+        expect(listing['@type']).toBe('ItemList');
+        expect(listing.itemListElement).toContainEqual(expect.objectContaining({ url: 'https://camp.fit/c/denver/camps/print' }));
+        expect(listing.numberOfItems).toBe(listing.itemListElement.length);
+        await expect(page.getByText(/sessions? in 2027 across/)).toBeVisible();
+        const dated = page.getByRole('button', { name: 'Has 2027 dates' });
+        await dated.click();
+        await expect(dated).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByRole('heading', { name: 'Printmaking', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Clay Explorers', exact: true })).toHaveCount(0);
+        await dated.click();
+      }
+      if (['/c/denver', '/c/denver/calendar', '/c/denver/camps/print'].includes(path)) {
+        await expect(page).toHaveTitle(/2027/);
+      }
+      if (path.startsWith('/c/') || path === '/privacy')
+        await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://camp.fit' + path);
+      if (path.startsWith('/c/') || path === '/privacy')
         await expect
           .soft(page.locator('link[rel="canonical"]'))
           .toHaveAttribute('href', 'https://camp.fit' + path);
@@ -778,6 +831,11 @@ test('public and account routes load on mobile with working metadata and assets'
         .toBe(0);
     });
   }
+  const xml = await (await page.request.get('/sitemap.xml')).text();
+  expect(xml).toContain('https://camp.fit/c/denver/camps/print');
+  expect(xml).not.toMatch(/lastmod|\/compare|dashboard|\/admin|\/auth/);
+  const guide = await (await page.request.get('/llms.txt')).text();
+  expect(guide).toContain('https://camp.fit/c/boulder/calendar');
   for (const path of [
     '/robots.txt',
     '/sitemap.xml',
@@ -970,8 +1028,24 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await db.query(`UPDATE "CampChangeProposal" SET status='PENDING' WHERE id='shared-review'`);
   await main.getByRole('button', { name: 'Retry camp details' }).click();
   await expect(main.getByText(/Reload the queue before retrying/)).toBeVisible();
-  await page.reload();
-  await main.getByLabel('Failure Type').selectOption('EXTRACTION_FAILED');
+  const filter = main.getByLabel('Failure Type');
+  let release!: () => void;
+  const scripts = new Promise<void>(resolve => { release = resolve; });
+  const assets = '**/_next/static/**';
+  await page.route(assets, async route => {
+    if (route.request().resourceType() === 'script') await scripts;
+    await route.continue();
+  });
+  try {
+    await page.reload({ waitUntil: 'commit' });
+    await expect(filter).toBeDisabled();
+  } finally {
+    release();
+    await page.waitForLoadState('load');
+    await page.unroute(assets);
+  }
+  await filter.selectOption('EXTRACTION_FAILED');
+  await expect(main.getByText(/Showing 1 of 1 matching camps/)).toBeVisible();
   await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=print');
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
 });
@@ -1072,6 +1146,7 @@ test('families see only current sessions and old opening dates do not advertise 
   const url = '/c/denver/camps/historic';
   await login(page, 'parent', url);
   await expect(page.getByRole('heading', { name: 'Old Arts Studio' })).toBeVisible();
+  await expect(page).not.toHaveTitle(/2027/);
   await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Register at|Add to Calendar/ })).toHaveCount(0);
   await expect(page.getByText('Registration Opens', { exact: true })).toHaveCount(0);

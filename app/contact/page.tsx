@@ -1,12 +1,11 @@
+import { publicMetadata } from '@/lib/seo/public-metadata';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { CONTACT_ADDRESS, mailSetup } from '@/lib/contact';
 import { ContactForm } from './contact-form';
 
-export const metadata = {
-  title: 'Contact CampFit',
-  alternates: { canonical: 'https://camp.fit/contact' },
-};
+export const metadata = publicMetadata('/contact', 'Contact CampFit',
+  'Contact CampFit about your account, privacy, a provider website or a listing correction.');
 
 export default async function ContactPage() {
   const supabase = await createClient();

@@ -7,6 +7,15 @@ test.afterAll(closeTestPool);
 
 test('a moderator compares an AI observation with the provider before verifying', async ({ page }) => {
   await seedSessionSource();
+  const path = '/c/denver/camps/source-camp';
+  await page.goto(path);
+  await expect(page.locator('#session-source-session time')).toBeVisible();
+  await expect(page.getByText('Unverified', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('Waitlist');
+  const feed = (await (await page.request.get('/llms-full.txt')).text()).split('### [Blue Ridge Test Camp]')[1].split('---')[0];
+  expect(feed).toContain('AI date check on ');
+  expect(feed).toContain('https://camp.fit' + path + '#session-source-session');
+  expect(feed).not.toMatch(/Waitlist|example.test\/one|valueSha256/);
   await page.goto('/admin/directory?year=2098&filter=verification');
   await page.getByPlaceholder('you@example.com').fill('moderator@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');

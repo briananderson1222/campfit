@@ -10,21 +10,26 @@
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
-import { lunchSummary } from "@/lib/public-availability";
+import { publicDateChecks } from '@/lib/session-date-checks';
+import { coverageText, reviewText, seasonCoverage } from '@/lib/season-coverage';
+import { trustStatus } from '@/lib/trust';
+import { safeExternalHref } from '@/lib/admin/safe-url';
+import { lunchSummary, sessionHours } from "@/lib/public-availability";
 import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
-  CAMP_TYPE_LABELS,
+  CAMP_TYPE_LABELS, denverDate,
   Camp,
 } from "@/lib/types";
 import { formatAgeBand, formatCurrency, priceUnit } from "@/lib/utils";
 
 const BASE = "https://camp.fit";
 
-function campToMarkdown(camp: Camp): string {
+function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string {
+  const canonical = `${BASE}/c/${camp.communitySlug}/camps/${camp.slug}`;
   const lines: string[] = [];
 
-  lines.push(`### [${camp.name}](${BASE}/c/${camp.communitySlug}/camps/${camp.slug})`);
+  lines.push(`### [${camp.name}](${canonical})`);
   lines.push(``);
 
   const meta: string[] = [
@@ -32,6 +37,8 @@ function campToMarkdown(camp: Camp): string {
     `**Category:** ${CATEGORY_LABELS[camp.category]}`,
     `**Type:** ${CAMP_TYPE_LABELS[camp.campType]}`,
   ];
+  meta.push(`**Listing review:** ${trustStatus(camp).label}`);
+  if (camp.address) meta.push(`**Listed address:** ${camp.address}`);
   if (camp.neighborhood) meta.push(`**Neighborhood:** ${camp.neighborhood}`);
   if (camp.registrationStatus) meta.push(`**Registration:** ${camp.registrationStatus}`);
   lines.push(meta.join(" · "));
@@ -53,7 +60,8 @@ function campToMarkdown(camp: Camp): string {
   if (camp.pricing.length > 0) {
     const priceStr = camp.pricing.filter(p => Number.isFinite(p.amount)).map((p) => {
       const discount = p.discountNotes ? ` (${p.discountNotes})` : "";
-      return `${p.label}: ${formatCurrency(p.amount)}${priceUnit[p.unit]}${discount}`;
+      const age = p.ageQualifier ? ` (${p.ageQualifier})` : "";
+      return `${p.label}${age}: ${formatCurrency(p.amount)}${priceUnit[p.unit]}${discount}`;
     }).join("; ");
     if (priceStr) lines.push(`**Pricing:** ${priceStr}`);
     lines.push(``);
@@ -64,9 +72,12 @@ function campToMarkdown(camp: Camp): string {
     for (const session of camp.schedules) {
       const range = session.endDate && session.endDate !== session.startDate
         ? `${session.startDate} to ${session.endDate}` : session.startDate;
-      const hours = [session.startTime, session.endTime].filter(Boolean).join("–");
+      const hours = sessionHours(session);
       const details = [session.label, range, hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
         session.latePickup && `Late pickup ${session.latePickup}`];
+      const checked = checks.get(session.id);
+      if (checked) details.push(`AI date check on ${checked}`);
+      details.push(`[Session](${canonical}#session-${encodeURIComponent(session.id)})`);
       lines.push(`- ${details.filter(Boolean).join(" · ")}`);
     }
     lines.push("");
@@ -84,8 +95,9 @@ function campToMarkdown(camp: Camp): string {
     lines.push(``);
   }
 
-  if (camp.websiteUrl) {
-    lines.push(`**Camp website:** ${camp.websiteUrl}`);
+  const website = safeExternalHref(camp.websiteUrl);
+  if (website) {
+    lines.push(`**Camp website:** ${website}`);
     lines.push(``);
   }
 
@@ -103,6 +115,8 @@ export async function GET() {
     communities.map((c) => getAllCamps(c.communitySlug))
   );
   const camps = campArrays.flat();
+  const checks = await publicDateChecks(camps);
+  const coverage = seasonCoverage(camps, checks);
 
   // Group camps by category
   const byCategory = new Map<string, Camp[]>();
@@ -113,14 +127,17 @@ export async function GET() {
   }
 
   const lines: string[] = [
-    `# CampFit — Complete Camp Directory`,
+    `# CampFit public camp directory`,
     ``,
     `> CampFit lists ${camps.length} ${camps.length === 1 ? 'camp' : 'camps'} in ${communities.length} ${communities.length === 1 ? 'community' : 'communities'}. All prices are in USD.`,
     ``,
     `**Base URL:** ${BASE}`,
+    `**Export date:** ${denverDate()} (Mountain time). Each session has its own year. The export date does not establish when a listing was checked.`,
+    coverageText(coverage), reviewText(coverage),
+    `[About these checks](${BASE}/bot#date-checks). AI checks cover session dates only. Open registration does not guarantee seats. Rates and age ranges can vary by session.`,
     `Confirm dates, prices and availability with each provider before registering.`,
     ``,
-    `**How to use this file:** Search for camp names, filter by category headers, or scan pricing and age data to answer parent questions about kids' camps.`,
+    `Cite the individual session link and the provider website. Missing dates or prices mean the details are unknown.`,
     ``,
     `---`,
     ``,
@@ -130,7 +147,7 @@ export async function GET() {
     lines.push(`## ${CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] ?? category} (${categoryCamps.length} camps)`);
     lines.push(``);
     for (const camp of categoryCamps) {
-      lines.push(campToMarkdown(camp));
+      lines.push(campToMarkdown(camp, checks));
       lines.push(`---`);
       lines.push(``);
     }

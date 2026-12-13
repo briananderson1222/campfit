@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/dashboard", "/auth/", "/api/"],
+      disallow: ["/admin", "/dashboard", "/auth/", "/api/"],
     },
     sitemap: "https://camp.fit/sitemap.xml",
   };

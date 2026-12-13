@@ -1,66 +1,20 @@
-import { MetadataRoute } from "next";
-import { getCampSlugs, getDistinctCommunities } from "@/lib/camp-repository";
-import { resolvePgConfig } from "@/lib/db-config";
+import type { MetadataRoute } from 'next';
+import { getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
+import { resolvePgConfig } from '@/lib/db-config';
+import { routes } from '@/lib/routes';
 
-const BASE_URL = "https://camp.fit";
-
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  if (!resolvePgConfig()) {
-    return [
-      {
-        url: BASE_URL,
-        lastModified: new Date(),
-        changeFrequency: "daily",
-        priority: 1,
-      },
-    ];
+  // A crawl attempt also bumps Camp.updatedAt. Omit lastmod until we can
+  // distinguish substantive public edits from internal bookkeeping.
+  const paths = ['/', '/bot', '/contact', '/privacy'];
+  if (resolvePgConfig()) {
+    const [camps, communities] = await Promise.all([getCampSlugs(), getDistinctCommunities()]);
+    for (const { communitySlug } of communities) {
+      paths.push(routes.community(communitySlug), routes.communityCalendar(communitySlug));
+    }
+    for (const camp of camps) paths.push(routes.campDetail(camp.communitySlug, camp.slug));
   }
-
-  const [slugs, communities] = await Promise.all([
-    getCampSlugs(),
-    getDistinctCommunities(),
-  ]);
-
-  const communityEntries: MetadataRoute.Sitemap = communities.flatMap(
-    (community) => [
-      {
-        url: `${BASE_URL}/c/${community.communitySlug}`,
-        lastModified: new Date(),
-        changeFrequency: "daily" as const,
-        priority: 0.9,
-      },
-      {
-        url: `${BASE_URL}/c/${community.communitySlug}/calendar`,
-        lastModified: new Date(),
-        changeFrequency: "daily" as const,
-        priority: 0.8,
-      },
-      {
-        url: `${BASE_URL}/c/${community.communitySlug}/compare`,
-        lastModified: new Date(),
-        changeFrequency: "monthly" as const,
-        priority: 0.6,
-      },
-    ]
-  );
-
-  const campEntries: MetadataRoute.Sitemap = slugs.map((camp) => ({
-    url: `${BASE_URL}/c/${camp.communitySlug}/camps/${camp.slug}`,
-    lastModified: new Date(),
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  return [
-    {
-      url: BASE_URL,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 1,
-    },
-    ...communityEntries,
-    ...campEntries,
-  ];
+  return paths.map(path => ({ url: 'https://camp.fit' + path }));
 }

@@ -2,6 +2,7 @@ import {
   type Camp, type CampFilters, CATEGORY_LABELS, CAMP_TYPE_LABELS,
   scheduledInWeek, SUMMER_WEEKS,
 } from "./types";
+import { seasonSessions } from './season-coverage';
 import { lowestRate, matchesAgeGroup } from "./utils";
 
 // Some listings predate the multi-select fields. Use the same fallback as the cards.
@@ -45,7 +46,9 @@ export function filterCamps(camps: Camp[], filters: CampFilters) {
       const weekly = lowestRate(camp.pricing, "PER_WEEK");
       if (!weekly || weekly.amount >= filters.maxCost) return false;
     }
-    if (week && !scheduledInWeek(camp, week)) return false;
+    const schedules = filters.sessionYear ? seasonSessions(camp, filters.sessionYear) : camp.schedules;
+    if (filters.sessionYear && !schedules.length) return false;
+    if (week && !scheduledInWeek({ schedules }, week)) return false;
     if (!query) return true;
 
     const fields = [
@@ -55,7 +58,7 @@ export function filterCamps(camps: Camp[], filters: CampFilters) {
     ];
     if (fields.some(field => field && normalize(field).includes(query))) return true;
     // A named activity in July must not qualify a different session in June.
-    return camp.schedules.some(session => session.label && normalize(session.label).includes(query)
+    return schedules.some(session => session.label && normalize(session.label).includes(query)
       && (!week || scheduledInWeek({ schedules: [session] }, week)));
   });
 }

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   Camp,
-  SUMMER_WEEKS, scheduledInWeek,
+  SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CATEGORY_LABELS,
   CATEGORY_COLORS,
   STATUS_CONFIG,
@@ -115,7 +115,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
             {campTypeVal === "SUMMER_DAY" && (
               <span className="text-xs text-bark-300 dark:text-cream-400">
                 {weeksAvailable > 0
-                  ? `${weeksAvailable} week${weeksAvailable !== 1 ? "s" : ""} scheduled`
+                  ? `${weeksAvailable} week${weeksAvailable !== 1 ? "s" : ""} in summer ${SUMMER_YEAR}`
                   : "Contact for schedule"}
               </span>
             )}
