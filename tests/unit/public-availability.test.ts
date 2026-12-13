@@ -20,6 +20,16 @@ const camp = {
   registrationOpenDate: '2026-01-04', registrationOpenTime: '9:00 AM',
 } as Camp;
 
+it('hides standalone spreadsheet flags without altering staff notes or complete sentences', () => {
+  for (const interestingDetails of ['Y', 'n', ' TBD ', 'N/A', 'Yes', 'No', '']) {
+    const source = { ...camp, interestingDetails };
+    expect(publicAvailability(source, today).interestingDetails).toBeNull();
+    expect(source.interestingDetails).toBe(interestingDetails);
+  }
+  const interestingDetails = 'No camp on June 18.';
+  expect(publicAvailability({ ...camp, interestingDetails }, today).interestingDetails).toBe(interestingDetails);
+});
+
 it('does not recycle last season’s opening, hours or registration status', () => {
   expect(publicAvailability(camp, today)).toMatchObject({
     schedules: [], registrationStatus: 'UNKNOWN', registrationOpenDate: null, registrationOpenTime: null,

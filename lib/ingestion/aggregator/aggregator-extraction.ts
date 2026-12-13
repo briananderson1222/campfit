@@ -118,6 +118,7 @@ export interface AggregatorDiscoveryOutcome {
 }
 
 export interface AggregatorDiscoveryPageError {
+  kind?: "fetch" | "extraction" | "ambiguous" | "partial";
   url: string;
   error: string;
 }
@@ -232,7 +233,7 @@ export async function runAggregatorDiscovery(
   for (const page of manifest.pages) {
     if (!page.fetch.snapshot) {
       if (page.fetch.error) {
-        summary.pageErrors.push({ url: page.url, error: `${page.fetch.error.kind}: ${page.fetch.error.message}` });
+        summary.pageErrors.push({ url: page.url, kind: "fetch", error: `${page.fetch.error.kind}: ${page.fetch.error.message}` });
         log(`[aggregator-extraction] ${source.id}: fetch failed for ${page.url} (${page.fetch.error.kind})`);
       }
       continue;
@@ -251,12 +252,18 @@ export async function runAggregatorDiscovery(
     });
 
     if (result.error) {
-      summary.pageErrors.push({ url: page.url, error: result.error });
-      log(`[aggregator-extraction] ${source.id}: extraction failed for ${page.url} (${result.error})`);
+      summary.pageErrors.push({ url: page.url, kind: "extraction", error: "The crawler could not read provider details." });
+      log(`[aggregator-extraction] ${source.id}: extraction failed for ${page.url}`);
       continue;
     }
 
-    const items = groupAggregatorCandidates(result.proposals);
+    let ambiguous = false;
+    const items = groupAggregatorCandidates(result.proposals, () => { ambiguous = true; });
+    if (ambiguous) {
+      summary.pageErrors.push({ url: page.url, kind: "ambiguous", error: "Could not separate provider details." });
+    } else if (result.partial) {
+      summary.pageErrors.push({ url: page.url, kind: "partial", error: "Only part of this page was read." });
+    }
 
     for (const item of items) {
       // The schema declares `name` required; an item that never got one from

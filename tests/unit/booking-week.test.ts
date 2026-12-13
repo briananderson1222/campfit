@@ -74,8 +74,10 @@ describe('one booking week with separate attendance options', () => {
   it('withholds partial options if the model lists the bookings as separate programs', async () => {
     const { item, preparedText } = await readGrid(grid.replaceAll('Registration ends',
       'Registration for this schedule starts on 12/04/2026 and ends on'));
-    const second = item!.allProposals.map(proposal => ({ ...proposal, pathIndices: [1] }));
-    const items = assembleItems([...item!.allProposals, ...second], { preparedText });
+    const program = (index: number) => item!.allProposals.map(proposal => ({
+      ...proposal, pathIndices: proposal.fieldPath.includes('schedules[]') ? [index, 0] : [index],
+    }));
+    const items = assembleItems([...program(0), ...program(1)], { preparedText });
     expect(items).toHaveLength(2);
     for (const program of items) {
       expect(program.schedules).toEqual([]);

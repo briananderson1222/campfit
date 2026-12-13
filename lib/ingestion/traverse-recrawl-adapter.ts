@@ -335,6 +335,26 @@ function normalizeItemName(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+// A long single-program page can repeat the heading in a later chunk.
+// Never join facts across calls or collapse two records from the same call.
+function singleProgramWithRepeatedHeading(items: AssembledItem[]): AssembledItem | undefined {
+  const requests = new Set<string>();
+  const name = items[0].scalars.name?.candidateValue;
+  if (typeof name !== "string" || !name.trim()) return;
+  let program: AssembledItem | undefined;
+  for (const item of items) {
+    const request = item.allProposals[0]?.producedBy?.requestDigest;
+    if (!request || requests.has(request) || item.multiProgram || item.scalars.name?.candidateValue !== name ||
+        item.allProposals.some(p => p.producedBy?.requestDigest !== request)) return;
+    requests.add(request);
+    if (item.allProposals.some(p => p.fieldPath !== "items[].name")) {
+      if (program) return;
+      program = item;
+    }
+  }
+  return program;
+}
+
 type ItemSelectionFailureReason = "no-items" | "ambiguous-multi-item";
 
 type ItemSelection =
@@ -349,12 +369,13 @@ type ItemSelection =
  *  - 1 distinct item on a URL unique to the listing: assume it is about the
  *    requested camp (mirrors the retired legacy per-camp extractor's
  *    behavior, which had no multi-item concept at all).
- *  - >1 items: matched by normalized-name equality against the KNOWN camp's
+ *  - Repeated name-only headings on independent chunks of a unique URL may be ignored.
+ *  - Other multi-item pages: matched by normalized-name equality against the KNOWN camp's
  *    OWN name (not a DB-wide lookup). Exactly one match wins; zero or
  *    multiple matches fail as `ambiguous-multi-item` rather than silently
  *    picking one and risking a wrong-camp write.
  */
-function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false): ItemSelection {
+export function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false): ItemSelection {
   if (items.length === 0) {
     return { reason: "no-items", detail: "traverse extracted zero items from this page" };
   }
@@ -366,6 +387,10 @@ function selectTargetItem(items: AssembledItem[], campName: string, sharedPage =
   }
   if (items.length === 1 && !sharedPage) {
     return { item: items[0] };
+  }
+  if (!sharedPage) {
+    const program = singleProgramWithRepeatedHeading(items);
+    if (program) return { item: program };
   }
   const targetNorm = normalizeItemName(campName);
   const matches = items.filter((it) => {

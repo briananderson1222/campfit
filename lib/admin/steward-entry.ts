@@ -13,6 +13,8 @@
  * claim's newest event is `assumed` and cites only attestation evidence.
  *
  * What a steward can enter here:
+ *  - confirmation of an existing session's dates with a source note,
+ *    without editing the schedule or attesting the hours;
  *  - a session's start and end time (sessions have no other editor; this is
  *    the only session field this path writes);
  *  - a missing single-value camp requirement: description, registration
@@ -73,6 +75,7 @@ export const INTENTIONALLY_EMPTY_FIELDS = ['ageGroups', 'pricing', 'schedules'] 
 export type IntentionallyEmptyField = (typeof INTENTIONALLY_EMPTY_FIELDS)[number];
 
 export type StewardEntry =
+  | { readonly kind: 'session-dates'; readonly scheduleId: string; readonly label: string; readonly startDate: string; readonly endDate: string; readonly reason: string }
   | { readonly kind: 'session-time'; readonly scheduleId: string; readonly startTime: string; readonly endTime: string }
   | { readonly kind: 'session-no-fixed-time'; readonly scheduleId: string; readonly reason: string }
   | { readonly kind: 'camp-field'; readonly field: StewardCampField; readonly value: string }
@@ -81,6 +84,7 @@ export type StewardEntry =
 /** Event methods, one per kind of steward attestation. */
 const EVENT_METHOD: Record<StewardEntry['kind'], string> = {
   'session-time': 'steward-entry',
+  'session-dates': 'steward-entry',
   'camp-field': 'steward-entry',
   'session-no-fixed-time': 'no-fixed-time',
   'intentionally-empty': INTENTIONALLY_EMPTY_METHOD,
@@ -118,6 +122,15 @@ const MAX_TEXT = { description: 5000, city: 100, websiteUrl: 2048 } as const;
  */
 export function parseStewardEntry(body: unknown): StewardEntry {
   const input = (body ?? {}) as Record<string, unknown>;
+  if (input.kind === 'session-dates') {
+    const { scheduleId, label, startDate, endDate } = input;
+    if (typeof scheduleId !== 'string' || !scheduleId.trim() || typeof label !== 'string' ||
+        typeof startDate !== 'string' || typeof endDate !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) {
+      throw new StewardEntryValidationError('Choose a current session with both dates in order.');
+    }
+    return { kind: input.kind, scheduleId: scheduleId.trim(), label, startDate, endDate, reason: parseReason(input.reason) };
+  }
   if (input.kind === 'session-time') {
     if (typeof input.scheduleId !== 'string' || !input.scheduleId.trim()) throw new StewardEntryValidationError('scheduleId is required.');
     const startTime = canonicalTime(input.startTime);
@@ -157,7 +170,7 @@ export function parseStewardEntry(body: unknown): StewardEntry {
     }
     return { kind: 'intentionally-empty', field: field as IntentionallyEmptyField, reason: parseReason(input.reason) };
   }
-  throw new StewardEntryValidationError('kind must be "session-time", "session-no-fixed-time", "camp-field" or "intentionally-empty".');
+  throw new StewardEntryValidationError('kind must be "session-dates", "session-time", "session-no-fixed-time", "camp-field" or "intentionally-empty".');
 }
 
 export interface StewardEntryResult {
@@ -202,7 +215,37 @@ export async function recordStewardEntry(
     let entered: unknown;
     let described: string;
     let reason: string | undefined;
-    if (entry.kind === 'session-time' || entry.kind === 'session-no-fixed-time') {
+    if (entry.kind === 'session-dates') {
+      // The staff member checked these dates for this program. The session
+      // may have changed while the provider calendar was open in another tab.
+      const { rows } = await client.query<{ id: string; label: string; startDate: string; endDate: string }>(
+        `SELECT id, label, to_char("startDate", 'YYYY-MM-DD') AS "startDate", to_char("endDate", 'YYYY-MM-DD') AS "endDate"
+           FROM "CampSchedule" WHERE id = $1 AND "campId" = $2 AND "archivedAt" IS NULL FOR UPDATE`,
+        [entry.scheduleId, campId],
+      );
+      const session = rows[0];
+      if (!session) throw new StewardEntryNotFoundError('This session is no longer listed here. Reload to check the current sessions.');
+      if (session.label !== entry.label || session.startDate !== entry.startDate || session.endDate !== entry.endDate) {
+        throw new StewardEntryValidationError('This session changed. Reload and check the new dates before confirming.');
+      }
+      const pending = await client.query(
+        `SELECT 1 FROM "CampChangeProposal" WHERE "campId" = $1 AND status = 'PENDING'
+           AND "proposedChanges" ? 'schedules' AND NOT ('schedules' = ANY(COALESCE("appliedFields", '{}'))) LIMIT 1`,
+        [campId],
+      );
+      if (pending.rowCount) throw new StewardEntryValidationError('Review the pending session changes before confirming these dates.');
+      claim = {
+        id: sessionClaimId(session.id, 'dates'), subjectType: SESSION_SUBJECT_TYPE, subjectId: session.id,
+        facet: campfitSessionVocabulary.facet, claimType: campfitSessionVocabulary.claimTypes.dates,
+        fieldOrBehavior: 'dates', impactLevel: 'medium',
+        metadata: { reviewKind: 'steward-entry', sessionLabel: session.label },
+      };
+      reason = entry.reason;
+      entered = session;
+      described = `confirmed session "${session.label}" from ${session.startDate} to ${session.endDate}`;
+      changeLog = { campId, proposalId: null, changedBy: steward, fieldName: 'schedules',
+        oldValue: session, newValue: { ...session, datesConfirmed: true }, changeType: 'UPDATE' };
+    } else if (entry.kind === 'session-time' || entry.kind === 'session-no-fixed-time') {
       const { rows } = await client.query<{ id: string; label: string; startTime: string | null; endTime: string | null }>(
         `SELECT id, label, "startTime", "endTime" FROM "CampSchedule"
           WHERE id = $1 AND "campId" = $2 AND "archivedAt" IS NULL FOR UPDATE`,

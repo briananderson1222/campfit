@@ -118,6 +118,14 @@ async function faultAndBoundaryChecks() {
   const url = "https://example.test/listings/faults";
   const store = createInMemorySnapshotStore();
   const live = await discoverCampsFromUrl(url, { provider: createStubProvider(specs(row)), store, fetchOptions: fixtureFetchOptions(body, true) });
+  const mixed = await discoverCampsFromUrl(url, {
+    provider: createStubProvider(specs(row).map(spec => spec.fieldPath.endsWith(".name")
+      ? spec : { ...spec, fieldPath: spec.fieldPath.replace(/\[\d+\]/, "[]") })),
+    store: createInMemorySnapshotStore(),
+    fetchOptions: fixtureFetchOptions(body),
+  });
+  assert.match(mixed.error ?? "", /without a program or row number/);
+  assert.deepEqual(mixed.stubs, []);
   const unindexed = await discoverCampsFromUrl(url, {
     provider: createStubProvider(specs(row).map(spec => ({ ...spec, fieldPath: spec.fieldPath.replace(/\[\d+\]/, "[]") }))),
     store: createInMemorySnapshotStore(),
@@ -204,6 +212,14 @@ function crossChunkDiscoveryGroupingCheck() {
   ];
 
   const grouped = groupDiscoveryItems(proposals, "https://example.test/listing");
+  const conflicting = groupDiscoveryItems([
+    ...proposals.slice(0, 3),
+    discoveryProposal("items[].detailUrl", "/other", 0, "[Other](/other)", 70),
+  ], "https://example.test/listing");
+  assert.equal(conflicting.items[0]?.detailUrl, null);
+  assert.ok(conflicting.warnings.some(warning => warning.includes("conflicting values")));
+  const unassigned = { ...proposals[1]!, pathIndices: undefined };
+  assert.deepEqual(groupDiscoveryItems([proposals[0]!, unassigned], "https://example.test/listing").items, []);
   assert.deepEqual(
     grouped.items.map(({ name, detailUrl, excerpt, locator }) => ({ name, detailUrl, excerpt, locator })),
     [

@@ -138,10 +138,10 @@ async function sessionOf(campId: string) {
   return rows;
 }
 
-/** The time claim's newest event, and the evidence it cites. */
-async function timeClaim(sessionId: string) {
+/** The session claim's newest event, and the evidence it cites. */
+async function sessionClaim(sessionId: string, attribute: 'time' | 'dates' = 'time') {
   const pool = getTestPool();
-  const claimId = `session.${sessionId}.time`;
+  const claimId = `session.${sessionId}.${attribute}`;
   const event = (await pool.query<{ status: string; method: string; actor: string; evidenceIds: string[] }>(
     `SELECT status, method, actor, "evidenceIds" FROM "SurfaceVerificationEvent" WHERE "claimId" = $1 ORDER BY "createdAt" DESC LIMIT 1`, [claimId])).rows[0];
   if (!event) return null;
@@ -169,7 +169,7 @@ describe('a crawled session time', () => {
     expect(await dataConfidence(campId)).toBe('VERIFIED');
     const [session] = await sessionOf(campId);
     expect(session).toMatchObject({ startTime: '9:00 AM', endTime: '3:30 PM' });
-    const claim = (await timeClaim(session!.id))!;
+    const claim = (await sessionClaim(session!.id))!;
     expect(claim.event.status).toBe('verified');
     // The time is attested from the text that states it, not the dates' line.
     expect(claim.evidence.map((e) => e.excerptOrSummary)).toContain(DAILY);
@@ -181,7 +181,7 @@ describe('a crawled session time', () => {
     const result = await approveAll(fullChanges(uncited), campId);
     expect(result.verification).toMatchObject({ dataConfidence: 'PLACEHOLDER', missingRequirements: [expect.objectContaining({ id: 'sessions-verified' })] });
     const [session] = await sessionOf(campId);
-    expect(await timeClaim(session!.id)).toBeNull();
+    expect(await sessionClaim(session!.id)).toBeNull();
   });
 
   it('citing text that does not state it is not attested, though the text is on the page', async () => {
@@ -190,7 +190,7 @@ describe('a crawled session time', () => {
     const result = await approveAll(fullChanges(wrong), campId);
     expect(result.verification).toMatchObject({ dataConfidence: 'PLACEHOLDER', missingRequirements: [expect.objectContaining({ id: 'sessions-verified' })] });
     const [session] = await sessionOf(campId);
-    expect(await timeClaim(session!.id)).toBeNull();
+    expect(await sessionClaim(session!.id)).toBeNull();
   });
 });
 
@@ -230,7 +230,7 @@ describe('a steward entering a missing value', () => {
     expect(await dataConfidence(campId)).toBe('VERIFIED');
     expect((await sessionOf(campId))[0]).toMatchObject({ startTime: '9:00 AM', endTime: '3:30 PM' });
 
-    const claim = (await timeClaim(session!.id))!;
+    const claim = (await sessionClaim(session!.id))!;
     expect(claim.event).toEqual({ status: 'assumed', method: 'steward-entry', actor: STEWARD, evidenceIds: [expect.any(String)] });
     expect(claim.evidence).toEqual([expect.objectContaining({
       evidenceType: 'human_attestation',
@@ -290,7 +290,7 @@ describe('a steward entering a missing value', () => {
     await expect(recordStewardEntry(campId, { kind: 'session-time', scheduleId: session!.id, startTime: '9:00 AM', endTime: '3:30 PM' }, STEWARD))
       .rejects.toThrow('fixture: cache write failed');
     expect((await sessionOf(campId))[0]).toMatchObject({ startTime: null, endTime: null });
-    expect(await timeClaim(session!.id)).toBeNull();
+    expect(await sessionClaim(session!.id)).toBeNull();
     expect(await dataConfidence(campId)).toBe('PLACEHOLDER');
   });
 
@@ -327,7 +327,7 @@ describe('a later crawl after a steward entry', () => {
     expect((different.schedules!.new as { startTime: string }[])[0]!.startTime).toBe('8:30 AM');
     // Proposed, not applied: the steward's value and its attestation stand until a reviewer decides.
     expect((await sessionOf(campId))[0]).toMatchObject({ startTime: '9:00 AM', endTime: '3:30 PM' });
-    expect((await timeClaim(session!.id))!.event.method).toBe('steward-entry');
+    expect((await sessionClaim(session!.id))!.event.method).toBe('steward-entry');
     expect(await dataConfidence(campId)).toBe('VERIFIED');
   });
 
@@ -347,7 +347,7 @@ describe('a later crawl after a steward entry', () => {
     const sessions = await sessionOf(campId);
     expect(sessions.map((s) => [s.id === session!.id, s.startTime, s.endTime])).toEqual([[true, '9:00 AM', '3:30 PM'], [false, null, null]]);
     // The approval did not change the time, so the steward's attestation still governs it.
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
   });
 });
 
@@ -360,7 +360,7 @@ describe('an approval after a steward entry', () => {
 
     await approveAll({ schedules: { ...NO_TIME, old: null } }, campId);
     expect((await sessionOf(campId))[0]).toMatchObject({ id: session!.id, startTime: '9:00 AM', endTime: '3:30 PM' });
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
     expect(await dataConfidence(campId)).toBe('VERIFIED');
   });
 
@@ -376,7 +376,7 @@ describe('an approval after a steward entry', () => {
     await recordStewardEntry(campId, { kind: 'session-time', scheduleId: session!.id, startTime: '8:00 AM', endTime: '2:00 PM' }, STEWARD);
     await approveAll({ schedules: kept }, campId);
     expect((await sessionOf(campId)).find((s) => s.id === session!.id)).toMatchObject({ startTime: '8:00 AM', endTime: '2:00 PM' });
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
   });
 });
 
@@ -392,7 +392,7 @@ describe('a cited time shown unchanged to the reviewer', () => {
     await recordStewardEntry(campId, { kind: 'session-time', scheduleId: session!.id, startTime: '8:00 AM', endTime: '2:00 PM' }, STEWARD);
     await approveAll({ schedules: proposal }, campId);
     expect((await sessionOf(campId)).find((s) => s.id === session!.id)).toMatchObject({ startTime: '8:00 AM', endTime: '2:00 PM' });
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'steward-entry' });
   });
 });
 
@@ -403,6 +403,36 @@ describe('POST /api/admin/camps/[campId]/steward-entry', () => {
       { params: Promise.resolve({ campId }) },
     );
   }
+
+  it('confirms exactly the displayed session dates without attesting time or accepting a pending change', async () => {
+    const campId = await seedCamp();
+    const { rows: [session] } = await getTestPool().query(
+      `INSERT INTO "CampSchedule" ("campId", label, "startDate", "endDate")
+        VALUES ($1, 'Week 1', '2027-06-14', '2027-06-18') RETURNING id`, [campId]);
+    const body = { kind: 'session-dates', scheduleId: session.id, label: 'Week 1',
+      startDate: '2027-06-14', endDate: '2027-06-18', reason: 'Checked the 2027 calendar at ' + URL };
+    requireAdminAccessMock.mockResolvedValue({ access: { email: STEWARD, isAdmin: false, isModerator: true, communities: ['denver'] } });
+    for (const stale of [{ reason: ' ' }, { label: 'Other' }, { startDate: '2027-06-15' }, { endDate: '2027-06-13' }]) {
+      expect((await post(campId, { ...body, ...stale })).status).toBe(400);
+    }
+    expect((await post(await seedCamp(), body)).status).toBe(404);
+    const proposal = await seedProposal(campId, { schedules: NO_TIME });
+    expect((await post(campId, body)).status).toBe(400);
+    expect(await sessionClaim(session.id, 'dates')).toBeNull();
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET status='REJECTED' WHERE id=$1`, [proposal.id]);
+    expect((await post(campId, body)).status).toBe(200);
+    expect(await sessionClaim(session.id, 'dates')).toMatchObject({
+      event: { actor: STEWARD, status: 'assumed' },
+      evidence: [{ evidenceType: 'human_attestation', metadata: { reason: body.reason, enteredValue: { label: body.label, endDate: body.endDate } } }],
+    });
+    const missing = (await loadMissingRequirements(campId))!.sessions[0]!.missing.map(item => item.attribute);
+    expect(missing).not.toContain('dates');
+    expect(missing).toContain('time');
+    expect(await sessionClaim(session.id)).toBeNull();
+    expect(await dataConfidence(campId)).not.toBe('VERIFIED');
+    await getTestPool().query(`UPDATE "CampSchedule" SET "archivedAt"=now() WHERE id=$1`, [session.id]);
+    expect((await post(campId, body)).status).toBe(404);
+  });
 
   it('records the signed-in steward\'s entry, refuses a time with no am/pm, and refuses without access', async () => {
     const campId = await seedCamp();
@@ -425,7 +455,7 @@ describe('POST /api/admin/camps/[campId]/steward-entry', () => {
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ dataConfidence: 'VERIFIED', gapRequirementIds: [] });
     expect((await sessionOf(campId))[0]).toMatchObject({ startTime: '9:00 AM', endTime: '3:30 PM' });
-    expect((await timeClaim(session!.id))!.event.actor).toBe(STEWARD);
+    expect((await sessionClaim(session!.id))!.event.actor).toBe(STEWARD);
   });
 });
 
@@ -514,7 +544,7 @@ describe('a session with no fixed daily time', () => {
     const [session] = await sessionOf(campId);
     const result = await recordStewardEntry(campId, { kind: 'session-no-fixed-time', scheduleId: session!.id, reason: 'Overnight camp: campers stay all week.' }, STEWARD);
     expect(result.dataConfidence).toBe('VERIFIED');
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'no-fixed-time' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'no-fixed-time' });
     expect((await sessionOf(campId))[0]).toMatchObject({ startTime: null, endTime: null });
     expect(() => parseEntry({ kind: 'session-no-fixed-time', scheduleId: session!.id })).toThrow('A reason is required');
     expect(() => parseEntry({ kind: 'session-time', scheduleId: session!.id, startTime: '9:00 PM', endTime: '7:00 AM' })).toThrow('no fixed daily time');
@@ -539,7 +569,7 @@ describe('a cited time that would replace a value the reviewer was not shown', (
     const sessions = await sessionOf(campId);
     expect(sessions).toHaveLength(2);
     expect(sessions.find((s) => s.id === session!.id)).toMatchObject({ startTime: '8:00 AM', endTime: '2:00 PM' });
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ method: 'steward-entry' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ method: 'steward-entry' });
   });
 
   it('F3: keeps a steward\'s time when the proposal has no old row for the session at all', async () => {
@@ -560,7 +590,7 @@ describe('a cited time that would replace a value the reviewer was not shown', (
     const result = await approveAll({ schedules: cited([weekOne(null)]) }, campId);
     expect(result.provenanceErrors).toEqual([expect.objectContaining({ step: 'sessionTimeKept', message: expect.stringContaining('no fixed daily time') })]);
     expect((await sessionOf(campId)).find((s) => s.id === session!.id)).toMatchObject({ startTime: null, endTime: null });
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'no-fixed-time' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'no-fixed-time' });
   });
 });
 
@@ -574,7 +604,7 @@ describe('the newest event decides what a session\'s time is', () => {
     const result = await approveAll({ schedules: pending }, campId);
     expect(result.provenanceErrors.map((e) => e.step)).toEqual(['sessionTimeKept']);
     expect((await sessionOf(campId))[0]).toMatchObject({ startTime: null, endTime: null });
-    expect((await timeClaim(session!.id))!.event).toMatchObject({ method: 'no-fixed-time' });
+    expect((await sessionClaim(session!.id))!.event).toMatchObject({ method: 'no-fixed-time' });
   });
 
   it('J3a: "no fixed daily time", then a steward time: a proposal that shows that time applies its cited time', async () => {
@@ -647,7 +677,7 @@ describe('a session time citation not on the stored page', () => {
     const result = await approveAll(fullChanges(offPage), campId);
     expect(result.verification?.dataConfidence).toBe('PLACEHOLDER');
     const [session] = await sessionOf(campId);
-    expect(await timeClaim(session!.id)).toBeNull();
+    expect(await sessionClaim(session!.id)).toBeNull();
   });
 });
 

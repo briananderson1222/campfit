@@ -90,7 +90,7 @@ function CoverageMeter({ coverage }: {
             : pct >= 67 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
             : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
         )}>
-          {covered.length}/{total} attested
+          {covered.length}/{total} covered
         </span>
       </div>
       <div className="w-full h-1.5 rounded-full bg-cream-200 dark:bg-bark-600 overflow-hidden">
@@ -99,7 +99,7 @@ function CoverageMeter({ coverage }: {
       {isVerified && (
         <p className="text-xs text-pine-600 dark:text-pine-400 flex items-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5" />
-          All required fields attested — auto-VERIFIED on next approval
+          All camp and session requirements are covered.
         </p>
       )}
     </div>
@@ -294,11 +294,11 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
 
   if (!editing) {
     return (
-      <div className="glass-panel p-5">
+      <div id="eligibility" className="glass-panel scroll-mt-20 p-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Age Groups</h2>
           <div className="flex items-center gap-2">
-            {onAttest && !isAttested && (
+            {onAttest && groups.length > 0 && !isAttested && (
               <button onClick={async () => { setAttestingAg(true); await onAttest(); setAttestingAg(false); }}
                 disabled={attestingAg}
                 className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded border border-pine-200 dark:border-pine-700 text-pine-600 dark:text-pine-400 hover:bg-pine-50 dark:hover:bg-pine-900/20 transition-colors disabled:opacity-50">
@@ -306,7 +306,7 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
                 Attest
               </button>
             )}
-            {onAttest && isAttested && (
+            {onAttest && groups.length > 0 && isAttested && (
               <span className="text-xs text-pine-500 dark:text-pine-400 flex items-center gap-0.5"><ShieldCheck className="w-3 h-3" /></span>
             )}
             <button onClick={startEdit}
@@ -341,34 +341,44 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
           </div>
         )}
         <p className="text-xs text-bark-200 mt-2">
-          Families filter by minimum and maximum age. The label appears on the listing.
+          Families filter by grade when listed, otherwise by age. Use the provider’s exact limits in the label.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="glass-panel p-5">
+    <div id="eligibility" className="glass-panel scroll-mt-20 p-5">
       <div className="flex items-center justify-between mb-3">
         <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Age Groups</h2>
         <p className="text-xs text-bark-300">Editing — changes replace all existing groups</p>
       </div>
 
       <div className="space-y-2 mb-3 overflow-x-auto">
-        <div className="grid min-w-[440px] grid-cols-[1fr_60px_60px_60px_60px_28px] gap-1.5 text-xs text-bark-300 font-semibold uppercase tracking-wide px-1">
+        <div className="grid min-w-[490px] grid-cols-[1fr_60px_60px_80px_80px_28px] gap-1.5 text-xs text-bark-300 font-semibold uppercase tracking-wide px-1">
           <span>Label</span><span>Min Age</span><span>Max Age</span><span>Min Gr</span><span>Max Gr</span><span />
         </div>
         {draft.map((row, i) => (
-          <div key={i} className="grid min-w-[440px] grid-cols-[1fr_60px_60px_60px_60px_28px] gap-1.5 items-center">
+          <div key={i} className="grid min-w-[490px] grid-cols-[1fr_60px_60px_80px_80px_28px] gap-1.5 items-center">
             <input disabled={saving} aria-label={`Group ${i + 1} label`} value={row.label} onChange={e => updateRow(i, 'label', e.target.value)}
               placeholder="e.g. K–2nd, Ages 6–8"
               className="text-sm border border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-2 py-1 focus:outline-none focus:border-pine-400" />
-            {(['minAge','maxAge','minGrade','maxGrade'] as const).map(f => (
-              <input disabled={saving} aria-label={`Group ${i + 1} ${f}`} key={f} type={f === 'minGrade' || f === 'maxGrade' ? 'text' : 'number'} min={0} max={99}
-                value={row[f] == null ? '' : (f === 'minGrade' || f === 'maxGrade' ? formatGradeValue(row[f]) : row[f])}
+            {(['minAge','maxAge'] as const).map(f => (
+              <input disabled={saving} aria-label={`Group ${i + 1} ${f}`} key={f} type="number" min={0} max={99}
+                value={row[f] ?? ''}
                 onChange={e => updateRow(i, f, e.target.value)}
-                placeholder={f === 'minGrade' || f === 'maxGrade' ? 'K' : undefined}
                 className="text-sm border border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200 rounded-lg px-2 py-1 focus:outline-none focus:border-pine-400 text-center" />
+            ))}
+            {(['minGrade','maxGrade'] as const).map(f => (
+              <select key={f} disabled={saving} aria-label={`Group ${i + 1} ${f === 'minGrade' ? 'minimum' : 'maximum'} grade`}
+                className="min-w-0 rounded border border-cream-300 bg-transparent px-1 py-1 text-sm dark:border-bark-500"
+                value={row[f] ?? ''} onChange={e => updateRow(i, f, e.target.value)}>
+                <option value="">—</option>
+                {Array.from({ length: 14 }, (_, n) => n - 1).map(grade => (
+                  <option key={grade} value={grade}>{formatGradeValue(grade)}</option>
+                ))}
+                {(row[f] ?? 0) > 12 && <option value={row[f]!}>{row[f]}</option>}
+              </select>
             ))}
             <button disabled={saving} aria-label={`Remove group ${i + 1}`} onClick={() => setDraft(prev => prev.filter((_, idx) => idx !== i))}
               className="p-1 text-bark-200 hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -542,6 +552,7 @@ function MarkVerifiedButton({ campId, status }: { campId: string; status: string
   const [gaps, setGaps] = useState<string[] | null>(null);
 
   async function markVerified() {
+    if (!window.confirm('Have you checked the description, type, category, registration status, city, website, age groups and prices against the provider? This records your confirmation of the saved camp details, including blank text fields. Sessions and empty lists need separate checks.')) return;
     setSaving(true);
     setError(null);
     const res = await fetch(`/api/admin/camps/${campId}`, {
@@ -556,7 +567,7 @@ function MarkVerifiedButton({ campId, status }: { campId: string; status: string
       startRefresh(() => router.refresh());
     } else {
       const body = await res?.json().catch(() => null) as { error?: string } | null | undefined;
-      setError(body?.error ?? 'Could not mark the camp verified.');
+      setError(body?.error ?? 'Could not confirm the camp details.');
     }
     setSaving(false);
   }
@@ -576,18 +587,18 @@ function MarkVerifiedButton({ campId, status }: { campId: string; status: string
             ? 'border-pine-300 bg-pine-50 dark:bg-pine-900/20 text-pine-600 dark:text-pine-300 cursor-default'
             : 'border-cream-300 dark:border-bark-500 text-bark-400 hover:border-pine-300 hover:text-pine-600 hover:bg-pine-50 dark:hover:bg-pine-900/20'
         )}
-        title={isVerified ? 'All key fields confirmed accurate' : 'Mark this record as fully verified (use when all key fields are confirmed from source)'}
+        title={isVerified ? 'All key fields confirmed accurate' : 'Confirm the saved camp details you checked against the provider'}
       >
         {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-        {isVerified ? 'Verified' : 'Mark as Verified'}
+        {isVerified ? 'Verified' : 'Confirm camp details'}
       </button>
       {error && (
         <p role="alert" data-testid="mark-verified-error" className="max-w-xs text-right text-xs text-red-600">{error}</p>
       )}
       {!isVerified && !busy && gaps !== null && (
-        <p className="text-xs text-bark-300">
-          {gapCount > 0 ? `${gapCount} gap${gapCount === 1 ? '' : 's'} remain` : 'Not yet verified'}
-        </p>
+        <a className="text-xs underline text-pine-700" href="#verification">
+          {gapCount > 0 ? `Check ${gapCount} remaining requirement${gapCount === 1 ? '' : 's'}` : 'Check verification requirements'}
+        </a>
       )}
     </div>
   );
@@ -726,9 +737,9 @@ export function CampEditor({
 
       {/* Core info */}
       <div className="glass-panel p-5">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Core Info</h2>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {camp.websiteUrl && !camp.archivedAt && !pendingProposals.length && <RecrawlButton campId={camp.id} campName={camp.name} />}
             <MarkVerifiedButton campId={camp.id} status={camp.dataConfidence} />
           </div>
@@ -819,8 +830,8 @@ export function CampEditor({
         isAttested={isAttested('ageGroups')} onAttest={attestProp('ageGroups')} />
 
       {(!camp.archivedAt || camp.schedules.length > 0) && (
-        <div className="glass-panel p-5">
-          <div className="flex items-center justify-between mb-3">
+        <div id="schedules" className="glass-panel scroll-mt-20 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">
               Schedules ({camp.schedules.length} session{camp.schedules.length !== 1 ? 's' : ''})
             </h2>
@@ -845,10 +856,10 @@ export function CampEditor({
       )}
 
       {(!camp.archivedAt || camp.pricing.length > 0) && (
-        <div className="glass-panel p-5">
+        <div id="pricing" className="glass-panel scroll-mt-20 p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Pricing</h2>
-            <AttestInlineButton isAttested={isAttested('pricing')} onAttest={attestProp('pricing')} />
+            {camp.pricing.length > 0 && <AttestInlineButton isAttested={isAttested('pricing')} onAttest={attestProp('pricing')} />}
           </div>
           <div className="space-y-1.5">
             {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing"/>}

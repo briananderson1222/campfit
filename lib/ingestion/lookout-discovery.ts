@@ -19,7 +19,7 @@ import { discoverCampsFromUrl } from "./llm-discovery";
 import { runLookoutCheck } from "./lookout-check-adapter";
 import { withExactSnapshotLookup } from "./lookout-snapshot-lookup";
 import { createCampfitObservationStore, persistSurveyInput } from "./lookout-observation-store";
-import { assignGlobalItemIndices } from "./traverse-item-grouping";
+import { assignGlobalItemIndices } from "./traverse-item-indices";
 
 export { DISCOVERY_SOURCE_PREFIX, discoverySourceId, listingToLookoutSource } from "./lookout-sources";
 import { discoverySourceId, listingToLookoutSource } from "./lookout-sources";

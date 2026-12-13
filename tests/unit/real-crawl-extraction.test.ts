@@ -3,6 +3,8 @@
  * extraction provider (tests/fixtures/real-crawl/replay.ts). Only the model
  * runtime is a stand-in.
  */
+import type { ExtractionProposal } from "@kontourai/traverse";
+import { selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
 import { describe, expect, it } from "vitest";
 import { buildRelayExtractionSchema } from "@kontourai/traverse/relay";
 import { enumFieldsLeftUnrestricted } from "@kontourai/traverse/anthropic";
@@ -16,6 +18,7 @@ import { createReplayProvider, listingHtml, loadModelOutput } from "../fixtures/
 const SOURCE_REF = "https://pineridge.example/dates-rates";
 
 interface ItemVariant {
+  required: string[];
   properties: { fieldPath: { enum: string[] }; value: Record<string, unknown> };
 }
 
@@ -36,7 +39,8 @@ describe("the extraction schema is expressible to the real Relay provider", () =
     // Traverse's own builder throws for any `object` or `array` target. This
     // is the call that failed every extraction.
     const variants = itemVariants(buildRelayExtractionSchema(CAMP_TARGET_SCHEMA));
-    // Traverse 4.1: one item variant per value type, each naming its fields.
+    // Every CampFit target belongs to a program, including scalar fields.
+    for (const variant of variants) expect(variant.required).toContain("pathIndices");
     expect(variants.flatMap((variant) => variant.properties.fieldPath.enum).sort()).toEqual(CAMP_TARGET_SCHEMA.map((field) => field.path).sort());
     expect(CAMP_TARGET_SCHEMA.filter((field) => field.type === "object" || field.type === "array")).toEqual([]);
   });
@@ -100,7 +104,7 @@ describe("the extraction schema is expressible to the real Relay provider", () =
 describe("a multi-program page whose programs arrive un-indexed", () => {
   it("does not take one program's name as the item's name, and keeps only the scalars every program agrees on", async () => {
     const { result } = await extractListing(loadModelOutput().programs);
-    // The structured-output schema only admits declared paths, so no item index arrives.
+    // Legacy answers used only declared paths and omitted pathIndices.
     expect(result.proposals.every((proposal) => proposal.pathIndices === undefined)).toBe(true);
 
     const items = assembleItems(result.proposals);
@@ -238,5 +242,37 @@ describe("a list is proposed whole or not at all", () => {
     expect(clean.droppedEntries).toEqual([
       'schedules: "**First Session:** June 6th - July 6th, 2027" was left out because it has the same values as "**First Session:** June 6 - July 6th, 2027"',
     ]);
+  });
+});
+
+describe("repeated single-program headings on long pages", () => {
+  const name = (id: string, index = 0, value = "Pine Ridge"): ExtractionProposal => ({
+    fieldPath: "items[].name", pathIndices: [index], candidateValue: value,
+    provenance: { excerpt: value, locator: "chars:0-10" }, extractor: "test",
+    producedBy: { model: "fixture", requestDigest: `sha256:${id.repeat(64)}` },
+  });
+  const city = (id: string): ExtractionProposal => ({
+    ...name(id), fieldPath: "items[].city", candidateValue: "Denver",
+    provenance: { excerpt: "Denver", locator: "chars:11-17" },
+  });
+
+  it("retains only the program with details on a unique page", () => {
+    const items = assembleItems([name("a"), name("b"), city("b")]);
+    expect(items).toHaveLength(2);
+    expect(selectTargetItem(items, "Pine Ridge Day Camps")).toEqual({ item: items[1] });
+    expect(selectTargetItem(items, "Pine Ridge", true)).toHaveProperty("reason", "ambiguous-multi-item");
+  });
+
+  it("keeps ambiguous programs apart even when their headings match", () => {
+    for (const proposals of [
+      [name("a"), city("a"), name("a", 1)],
+      [name("a"), city("a"), name("b"), city("b")],
+      [name("a"), name("b")],
+      [name("a"), city("a"), name("b", 0, "Another camp")],
+      [name("a"), city("a"), { ...name("b", 1), producedBy: undefined }],
+    ]) {
+      expect(selectTargetItem(assembleItems(proposals), "Pine Ridge Day Camps"))
+        .toHaveProperty("reason", "ambiguous-multi-item");
+    }
   });
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getAllCamps } from "@/lib/camp-repository";
+import { SUMMER_WEEKS, scheduledInWeek } from "@/lib/types";
 import { CalendarExplorer } from "@/components/calendar-explorer";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,7 @@ export default async function CommunityCalendarPage(
 ) {
   const params = await props.params;
   const camps = await getAllCamps(params.community);
-  // Calendar only shows summer camps (they have week-by-week schedules)
-  const summerCamps = camps.filter((c) => c.campType === "SUMMER_DAY");
+  const summerCamps = camps.filter(camp => SUMMER_WEEKS.some(week => scheduledInWeek(camp, week)));
 
   return <CalendarExplorer camps={summerCamps} />;
 }

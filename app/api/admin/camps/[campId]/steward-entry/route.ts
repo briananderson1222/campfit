@@ -6,6 +6,7 @@
  * in one transaction (lib/admin/steward-entry.ts).
  *
  * Body: { kind: 'session-time', scheduleId, startTime, endTime }
+ *     | { kind: 'session-dates', scheduleId, label, startDate, endDate, reason }
  *     | { kind: 'session-no-fixed-time', scheduleId, reason }
  *     | { kind: 'camp-field', field, value }
  *     | { kind: 'intentionally-empty', field: 'ageGroups' | 'pricing' | 'schedules', reason }

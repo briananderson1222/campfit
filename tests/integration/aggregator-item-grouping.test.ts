@@ -87,13 +87,25 @@ describe("groupAggregatorCandidates", () => {
     expect(groupAggregatorCandidates(proposals)).toHaveLength(0);
   });
 
-  it("keeps the last proposal when a field is proposed more than once for the same item", () => {
-    const proposals: ExtractionProposal[] = [
+  it("never combines one provider's name with another provider's website", () => {
+    const proposals = [
       proposal("items[].name", "First Pass", "First Pass", [0]),
+      proposal("items[].websiteUrl", "https://first.example", "https://first.example", [0]),
       proposal("items[].name", "Second Pass", "Second Pass", [0]),
+      proposal("items[].name", "First Pass", "First Pass", [0]),
+      proposal("items[].name", "Independent", "Independent", [1]),
     ];
     const items = groupAggregatorCandidates(proposals);
     expect(items).toHaveLength(1);
-    expect(items[0].name?.value).toBe("Second Pass");
+    expect(items[0].name?.value).toBe("Independent");
+  });
+
+  it("separates two answers that each start numbering providers at zero", () => {
+    const answer = (letter: string, name: string) => ({
+      ...proposal("items[].name", name, name, [0]),
+      producedBy: { model: "fixture", requestDigest: `sha256:${letter.repeat(64)}` },
+    });
+    const items = groupAggregatorCandidates([answer("a", "First"), answer("a", "First"), answer("b", "Second")]);
+    expect(items.map(item => item.name?.value)).toEqual(["First", "Second"]);
   });
 });

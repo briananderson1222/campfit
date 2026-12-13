@@ -24,6 +24,9 @@ export function publicAvailability(camp: Camp, today = denverDate()): Camp {
   const showOpening = opening && opening >= today && status !== 'CLOSED';
   return {
     ...camp,
+    // Old spreadsheet imports put bare flags in the family-facing notes.
+    interestingDetails: /^(?:y|n|yes|no|tbd|n\/a)?$/i.test(camp.interestingDetails?.trim() ?? '')
+      ? null : camp.interestingDetails,
     schedules,
     registrationStatus: status,
     registrationOpenDate: showOpening ? opening : null,

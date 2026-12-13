@@ -90,7 +90,7 @@ function CampFieldEntry({ campId, item }: { campId: string; item: MissingCampReq
 }
 
 /**
- * Record, with a reason, that something has no value on purpose: an empty
+ * Confirm session dates or record why a value is absent, such as an empty
  * required list ("the camp is free") or a session with no fixed daily time
  * (overnight). The reason is required and kept with the attestation.
  */
@@ -125,7 +125,7 @@ function ReasonedAttestation({ campId, body, label, prompt, testId }: {
     <form onSubmit={submit} className="mt-2 space-y-1.5" data-testid={testId}>
       <label className="block text-xs text-bark-500 dark:text-cream-300">
         {prompt}
-        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} required
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} required maxLength={500}
           className="mt-1 w-full min-w-0 rounded-lg border border-cream-300 bg-white px-2.5 py-1.5 text-sm text-bark-700 dark:border-bark-500 dark:bg-bark-800 dark:text-cream-100" />
       </label>
       <div className="flex flex-wrap gap-2">
@@ -136,6 +136,12 @@ function ReasonedAttestation({ campId, body, label, prompt, testId }: {
     </form>
   );
 }
+
+const EDITOR_LINKS: Record<string, [string, string]> = {
+  pricing: ['pricing', 'Edit fees'],
+  ageGroups: ['eligibility', 'Edit age groups'],
+  'sessions-verified': ['schedules', 'Edit sessions'],
+};
 
 const EMPTY_LABELS: Record<string, string> = {
   ageGroups: 'Record that the camp has no age limits',
@@ -186,6 +192,8 @@ function SessionTimeEntry({ campId, session }: { campId: string; session: Missin
  * "nothing missing".
  */
 export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequirementsGuidance | 'unavailable' | null }) {
+  const [search, setSearch] = useState('');
+  const [requirement, setRequirement] = useState('');
   if (guidance === 'unavailable') {
     return (
       <p role="alert" data-testid="missing-requirements-unavailable"
@@ -198,6 +206,13 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
   const website = safeExternalHref(guidance.websiteUrl);
   const phone = guidance.contactPhone ? telHref(guidance.contactPhone) : undefined;
   const count = guidance.camp.length;
+  const filterSessions = guidance.sessions.length > 5 || !!search || !!requirement;
+  const matches = new Set(guidance.sessions.filter(session => {
+    const terms = [session.label, session.startDate, session.endDate, formatDate(session.startDate), formatDate(session.endDate),
+      session.startTime, session.endTime].join(' ').toLowerCase();
+    return (!requirement || session.missing.some(item => item.attribute === requirement)) &&
+      terms.includes(search.trim().toLowerCase());
+  }).map(session => session.scheduleId));
 
   return (
     <section data-testid="missing-requirements"
@@ -238,6 +253,12 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
                 className="rounded-xl border border-amber-200 bg-white/70 p-3 text-sm dark:border-amber-800/40 dark:bg-bark-800/60">
                 <p className="font-semibold text-bark-700 dark:text-cream-100">{item.title}</p>
                 <p className="mt-0.5 text-xs text-bark-500 dark:text-cream-300">{item.detail}</p>
+                {EDITOR_LINKS[item.requirementId] && (
+                  <a href={`/admin/camps/${encodeURIComponent(guidance.campId)}#${EDITOR_LINKS[item.requirementId][0]}`}
+                    className="mr-3 mt-2 inline-block text-xs font-medium text-pine-700 underline dark:text-pine-300">
+                    {EDITOR_LINKS[item.requirementId][1]}
+                  </a>
+                )}
                 {item.entry && <CampFieldEntry campId={guidance.campId} item={item} />}
                 {item.intentionallyEmpty && (
                   <ReasonedAttestation campId={guidance.campId}
@@ -247,9 +268,28 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
                     testId={`intentionally-empty-${item.intentionallyEmpty.field}`} />
                 )}
                 {item.requirementId === 'sessions-verified' && guidance.sessions.length > 0 && (
+                  <>
+                  {filterSessions && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <input type="search" aria-label="Find a session" placeholder="Session, date or time"
+                        className="min-w-0 flex-auto rounded border border-cream-300 bg-transparent px-2 py-1.5"
+                        value={search} onChange={e => setSearch(e.target.value)} />
+                      <select value={requirement} aria-label="Session requirement"
+                        className="rounded border border-cream-300 bg-transparent px-2 py-1.5"
+                        onChange={e => setRequirement(e.target.value)}>
+                        <option value="">All checks</option>
+                        <option value="dates">Check dates</option>
+                        <option value="time">Check hours</option>
+                      </select>
+                      <span role="status">{matches.size} of {guidance.sessions.length} sessions</span>
+                      {(search || requirement) && <button type="button" onClick={() => { setSearch(''); setRequirement(''); }}
+                        className="underline">Clear filters</button>}
+                    </div>
+                  )}
+                  {/* Keep open notes and unsaved time edits while filtering. */}
                   <ul className="mt-2 space-y-2">
                     {guidance.sessions.map((session) => (
-                      <li key={session.scheduleId} data-testid={`missing-session-${session.scheduleId}`}
+                      <li key={session.scheduleId} hidden={!matches.has(session.scheduleId)} data-testid={`missing-session-${session.scheduleId}`}
                         className="rounded-lg border border-cream-300 p-2.5 dark:border-bark-500">
                         <p className="text-xs font-semibold text-bark-700 dark:text-cream-100">
                           {session.label || 'Session'}
@@ -262,6 +302,17 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
                             </li>
                           ))}
                         </ul>
+                        {session.startDate && session.endDate && session.startDate <= session.endDate &&
+                          session.missing.some(item => item.attribute === 'dates') && (
+                          <ReasonedAttestation
+                            key={JSON.stringify([session.label, session.startDate, session.endDate])}
+                            campId={guidance.campId}
+                            body={{ kind: 'session-dates', scheduleId: session.scheduleId, label: session.label,
+                              startDate: session.startDate, endDate: session.endDate }}
+                            label="Confirm these dates"
+                            prompt="Where did you check the dates and year? Include the provider link or the details of your call. This records your confirmation for this session only."
+                            testId={`session-dates-${session.scheduleId}`} />
+                        )}
                         {session.timeEntry && <SessionTimeEntry campId={guidance.campId} session={session} />}
                         {session.timeEntry && (
                           <ReasonedAttestation campId={guidance.campId}
@@ -273,6 +324,7 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
                       </li>
                     ))}
                   </ul>
+                  </>
                 )}
               </li>
             ))}

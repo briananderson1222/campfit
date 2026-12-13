@@ -3,7 +3,7 @@
 import { ShieldCheck, AlertTriangle, UserCheck, ShieldX } from "lucide-react";
 import type { Camp } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { isTrustDisplayEnabled } from "@/lib/trust";
+import { isTrustDisplayEnabled, trustStatus } from "@/lib/trust";
 import type { TrustDisplay } from "@/lib/admin/trust-display";
 
 type TrustBadgeCamp = Pick<Camp, "dataConfidence" | "lastVerifiedAt">;
@@ -35,11 +35,14 @@ export function TrustBadge({
 }) {
   if (!isTrustDisplayEnabled()) return null;
 
-  const status = display ?? {
-    evidenceState: 'unverified' as const,
-    trustOrigin: 'none' as const,
-    label: 'Unverified',
-    accessibleName: 'Unverified; no canonical evidence projection was supplied',
+  // Field receipts use their own evidence. The public camp badge uses
+  // the dated rollup of all required camp and session claims.
+  const overall = trustStatus(camp);
+  const status: TrustDisplay = display ?? {
+    evidenceState: overall.verified ? 'verified_current' : 'unverified',
+    trustOrigin: 'none',
+    label: overall.label,
+    accessibleName: overall.detail,
   };
   const verified = status.evidenceState === 'verified_current';
   const Icon = verified ? ShieldCheck : status.evidenceState === 'attested_no_source' ? UserCheck : status.evidenceState === 'stale_unresolvable' ? ShieldX : AlertTriangle;

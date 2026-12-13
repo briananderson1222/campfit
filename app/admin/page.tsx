@@ -62,12 +62,12 @@ export default async function AdminDashboard() {
           <p className="mt-4 font-display text-4xl font-extrabold tabular-nums" data-testid="coverage-pct">
             {coverage.total ? `${coverage.pct}%` : '—'}
           </p>
-          <p className="mt-1 text-sm">{coverage.verified} of {coverage.total} camps meet all camp and session requirements.</p>
+          <p className="mt-1 text-sm">{coverage.verified} of {coverage.total} public camps meet all camp and session requirements.</p>
           <div className="my-5 h-2 overflow-hidden rounded-full bg-cream-300">
             <div className="h-full bg-pine-500" style={{ width: `${coverage.pct}%` }} />
           </div>
           <div className="flex flex-wrap gap-3 text-sm">
-            <Link className="btn-secondary" href="/admin/camps">Check missing details</Link>
+            <Link className="btn-secondary" href="/admin/directory?filter=verification">Check missing details</Link>
             <Link className="btn-secondary" href="/admin/camps/new">Add camp</Link>
             <Link className="btn-secondary" href="/admin/providers/new">Add provider</Link>
           </div>

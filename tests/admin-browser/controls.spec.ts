@@ -1,3 +1,4 @@
+import { SUMMER_WEEKS } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
 import { assertTestDatabase, getTestPool, closeTestPool } from '../integration/test-db';
 
@@ -274,6 +275,15 @@ test('source decisions gate discovery, can be changed, and allow candidate onboa
   await expect(page.getByText('ToS Approved', { exact: true })).toBeVisible();
   await expect(run).toBeEnabled();
   await expect(record).toBeHidden();
+  await page.route('**/api/admin/aggregators/guide/discover', route => route.fulfill({
+    json: { discoveredPages: 2, discoveredCandidates: 1, enqueuedNew: 1, enqueuedNearDuplicate: 0,
+      skippedDuplicate: 0, skippedSelf: 0, truncated: true,
+      pageErrors: [{ kind: 'ambiguous', url: 'https://guide.example/camps', error: 'internal detail' }] },
+  }));
+  await run.click();
+  await expect(page.getByText(/provider details were mixed/)).toBeVisible();
+  await expect(page.getByText(/reached its page limit/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'guide.example/camps' })).toHaveAttribute('href', 'https://guide.example/camps');
   await page.getByLabel('Select Music Club').check();
   await button(page, 'Onboard selected (1)').click();
   await expect(page.getByRole('link', { name: /View & run first crawl/ })).toBeVisible();
@@ -426,9 +436,24 @@ test('stale reviewer reloads without overwriting another decision or its author'
 test('camp editor, attestation and record tools respect current values and confirmation', async ({
   page,
 }) => {
-  await login(page, 'admin', '/admin/camps/print');
+  await login(page, 'admin', '/admin/directory?filter=verification&q=Print');
+  const record = page.getByRole('article').filter({ has: page.locator('a[href="/admin/camps/print"]') });
+  await record.getByRole('link', { name: 'Check requirements' }).click();
+  await expect(page).toHaveURL(/camps\/print#verification$/);
   await expect(page.getByText('Retired session')).toHaveCount(0);
   await expect(page.getByText('Summer workshop', { exact: true })).toBeVisible();
+  page.once('dialog', async d => {
+    expect(d.message()).toContain('Sessions and empty lists need separate checks');
+    await d.dismiss();
+  });
+  await button(page, 'Confirm camp details').click();
+  await page.getByTestId('session-dates-week-open').click();
+  const dates = page.getByTestId('session-dates-week');
+  await dates.getByRole('textbox').fill('Checked the provider calendar for the summer workshop in 2027.');
+  await dates.getByRole('button', { name: 'Confirm these dates' }).click();
+  await expect(dates).toHaveCount(0);
+  await expect(page.getByTestId('session-dates-week-open')).toHaveCount(0);
+  await expect(page.getByTestId('session-time-entry-week')).toBeVisible();
   await button(page, 'Edit City').click();
   await button(page, 'Save City').locator('..').locator('input').fill('Lakewood');
   await button(page, 'Save City').click();
@@ -450,6 +475,45 @@ test('camp editor, attestation and record tools respect current values and confi
   await button(page, 'Send').click();
   await button(page, 'Confirm review flag').click();
   await expect(page.getByText('archive dates need review', { exact: true })).toBeVisible();
+});
+
+test('staff can enter Pre-K and kindergarten without guessing an age', async ({ page }) => {
+  await login(page, 'moderator', '/admin/camps/paint');
+  await page.getByRole('link', { name: 'Edit age groups' }).click();
+  const editor = page.locator('#eligibility');
+  await editor.getByRole('button', { name: 'Edit', exact: true }).click();
+  await button(page, 'Add row').click();
+  await page.getByLabel('Group 1 label').fill('Entering Pre-K or K');
+  await page.getByLabel('Group 1 minimum grade').selectOption({ label: 'Pre-K' });
+  await page.getByLabel('Group 1 maximum grade').selectOption({ label: 'K' });
+  await button(page, 'Save age groups').click();
+  await expect(editor.getByText('Gr Pre-K–K')).toBeVisible();
+  await page.reload();
+  await expect(editor.getByText('Gr Pre-K–K')).toBeVisible();
+  expect((await getTestPool().query(`SELECT "minGrade","maxGrade","minAge","maxAge" FROM "CampAgeGroup" WHERE "campId"='paint'`)).rows)
+    .toEqual([{ minGrade: -1, maxGrade: 0, minAge: null, maxAge: null }]);
+});
+
+test('a moderator filters a long session list without losing an unfinished source note', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
+    SELECT 'filter-' || i, 'paint', 'Studio ' || i, date '2027-07-01' + i, date '2027-07-01' + i FROM generate_series(1, 8) i`);
+  try {
+    await login(page, 'moderator', '/admin/camps/paint');
+    const input = page.getByRole('searchbox', { name: 'Find a session' });
+    await page.getByTestId('session-dates-filter-2-open').click();
+    const note = page.getByTestId('session-dates-filter-2').getByRole('textbox');
+    await note.fill('Checked the studio calendar');
+    await input.fill('Jul 5');
+    await expect(page.getByText('1 of 8 sessions')).toBeVisible();
+    await expect(note).toBeHidden();
+    await page.getByLabel('Session requirement').selectOption('dates');
+    await expect(page.getByTestId('missing-session-filter-4')).toBeVisible();
+    await button(page, 'Clear filters').click();
+    await expect(note).toHaveValue('Checked the studio calendar');
+  } finally {
+    await db.query(`DELETE FROM "CampSchedule" WHERE "campId"='paint' AND id LIKE 'filter-%'`);
+  }
 });
 
 test('Trust Ops records legacy attestation changes and confirms reactivation', async ({ page }) => {
@@ -916,6 +980,24 @@ test('empty calendars lead back to the local directory and weekly budgets compar
   await expect(page.locator('.camp-card')).toContainText('$175/week');
   await page.getByRole('button', { name: 'Any price' }).click();
   await expect(page.getByRole('heading', { name: 'Drop in' })).toBeVisible();
+
+  // The calendar uses the same eligibility rules as the directory. Include
+  // overnight sessions even when the only stated bounds are school grades.
+  const start = SUMMER_WEEKS.at(-1)!.start;
+  await getTestPool().query(`UPDATE "Camp" SET "campType"='SLEEPAWAY', "campTypes"='{SLEEPAWAY}' WHERE id='limit'`);
+  await getTestPool().query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
+    SELECT 's-' || id, id, 'Summer studio', $1::date, $1::date+6 FROM "Camp" WHERE id IN ('rates','daily','limit')`, [start]);
+  await page.goto('/c/boulder/calendar');
+  await page.getByRole('button', { name: 'K-2nd (5-8)' }).click();
+  await expect(page.getByText('Showing 1 of 3 scheduled camps')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Studio rates', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '6th-8th (11-14)' }).click();
+  await expect(page.getByText('Showing 1 of 3 scheduled camps')).toBeVisible();
+  await page.getByRole('button', { name: 'Sleepaway', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sleepaway', exact: true })).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('link', { name: /View At the limit sessions/ }).first().click();
+  await expect(page).toHaveURL(/limit#session-s-limit$/);
+  await expect(page.locator('#session-s-limit')).toContainText('Summer studio');
 });
 
 test('families can distinguish sessions on the same dates and download one choice', async ({ page }) => {
