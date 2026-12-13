@@ -18,7 +18,11 @@ function getResend(): Resend {
   return _resend;
 }
 
-const FROM = process.env.RESEND_FROM_EMAIL ?? "CampFit <notifications@campfit.app>";
+function notificationSender() {
+  const sender = process.env.RESEND_FROM_EMAIL;
+  if (!sender) throw new Error("RESEND_FROM_EMAIL is not set");
+  return sender;
+}
 
 export interface RegistrationAlert {
   idempotencyKey: string;
@@ -42,7 +46,7 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
   const campUrl = `https://camp.fit/c/${encodeURIComponent(alert.communitySlug)}/camps/${encodeURIComponent(alert.campSlug)}`;
 
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: notificationSender(),
     to: alert.to,
     subject: `🏕️ Registration opens soon: ${alert.campName}`,
     html: `
@@ -110,7 +114,7 @@ export async function sendNewCampDigest(alert: NewCampAlert) {
     .join("");
 
   await resend.emails.send({
-    from: FROM,
+    from: notificationSender(),
     to: alert.to,
     subject: `🆕 ${alert.camps.length} new camps added to CampFit`,
     html: `

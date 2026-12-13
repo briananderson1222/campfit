@@ -7,6 +7,8 @@
  * Each block is one defect a live crawl exposed. The page, the model answer and
  * the request noise come from tests/fixtures/real-crawl.
  */
+import { classifyError } from '@/lib/admin/crawl-error-kind';
+import { POST as providerRecrawl } from '@/app/api/admin/providers/[providerId]/crawl/route';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -69,6 +71,7 @@ vi.mock('@/lib/ingestion/traverse-recrawl-adapter', async (importOriginal) => {
       actual.runTraverseRecrawlForCamp({
         ...options,
         fetchOptions: {
+          ...options.fetchOptions,
           sleep: async () => {},
           egressResolver: async () => [{ address: '93.184.216.34', family: 4 }],
           egressResponseOracle: {
@@ -245,6 +248,37 @@ describe('program identity and citation checks before applying a proposal', () =
       prices: [{ amount: 7400, unit: 'PER_SESSION' }],
       sessions: [{ start: '2027-06-06', end: '2027-07-06' }, { start: '2027-07-10', end: '2027-08-09' }],
     });
+  });
+
+  it('uses the workflow renderer for a provider that requires it and fails closed without one', async () => {
+    const campId = await seedCamp();
+    const db = getTestPool();
+    await db.query(`INSERT INTO "Provider" (id, slug, name, domain, "communitySlug", "requiresRender")
+      VALUES ('pine','pine','Pine Ridge Camps','pineridge.example.test','denver',true)`);
+    await db.query(`UPDATE "Camp" SET "providerId"='pine' WHERE id=$1`, [campId]);
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].city', value: 'Denver', excerpt: 'Denver', pathIndices: [0] },
+    ];
+    requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
+    const request = () => new Request('http://localhost/', { method: 'POST', body: '{}' });
+    const manual = await recrawlRoute(request(), { params: Promise.resolve({ campId }) });
+    const provider = await providerRecrawl(request(), { params: Promise.resolve({ providerId: 'pine' }) });
+    for (const response of [manual, provider]) {
+      expect(response.status).toBe(409);
+      expect((await response.json()).error).toContain('Weekly Camp Scraper');
+    }
+    expect((await db.query('SELECT id FROM "CrawlRun"')).rows).toHaveLength(0);
+    const first = await crawl([campId]);
+    expect(first.stored.errorCount).toBe(1);
+    expect(classifyError(first.stored.errorLog[0]!.error)).toBe('BROWSER_REQUIRED');
+    expect(modelRequests()).toBe(0);
+    const renderImpl = vi.fn(async () => ({ html: `<main><h1>${CAMP_NAME}</h1><p>Denver</p></main>` }));
+    const next = await crawl([campId], { fetchOptions: { renderImpl } });
+    expect(renderImpl).toHaveBeenCalledOnce();
+    expect(next.entry(campId).fieldsChanged).toEqual(['city']);
+    const [proposal] = await proposalsFor(campId);
+    expect(proposal!.proposedChanges.city?.new).toBe('Denver');
   });
 
   it('keeps a venue name on a focused retry and still reviews real eligibility changes', async () => {

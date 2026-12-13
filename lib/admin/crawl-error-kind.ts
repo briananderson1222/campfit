@@ -39,6 +39,7 @@ export function classifyError(error: string) {
     return 'HTTP_ERROR';
   }
   if (lower.startsWith('invalid-url:')) return 'INVALID_URL';
+  if (lower.startsWith('invalid-config:') && lower.includes('renderimpl')) return 'BROWSER_REQUIRED';
   if (lower.startsWith('invalid-config:')) return 'CONFIG_ERROR';
   if (lower.startsWith('robots-denied:')) return 'ROBOTS_BLOCKED';
   if (lower.startsWith('timeout:')) return 'TIMEOUT';

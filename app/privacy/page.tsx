@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -6,8 +7,7 @@ export const metadata: Metadata = {
     "How CampFit collects, uses, and protects your information. Draft under review.",
 };
 
-const LAST_UPDATED = "DRAFT — 2026-07-03";
-const CONTACT_EMAIL = "hello@campfit.app";
+const LAST_UPDATED = "DRAFT — 2026-12-12";
 
 type Block =
   | { kind: "p"; text: string }
@@ -42,7 +42,7 @@ const processors: { name: string; href: string; role: string; receives: string }
     name: "Resend",
     href: "https://resend.com/legal/privacy-policy",
     role: "Email delivery",
-    receives: "Your email address and the camp names in each message",
+    receives: "Email addresses, camp alert details and messages you send to CampFit",
   },
   {
     name: "Vercel",
@@ -192,9 +192,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Some rights are not yet self-service. There is currently no button to delete your entire account or to download all of your data. To exercise those rights today — including access, correction, deletion, or a copy of your data — email us at " +
-          CONTACT_EMAIL +
-          " and we will handle your request manually. We honor these requests regardless of where you live and will not discriminate against you for exercising a privacy right.",
+          "Some rights are not yet self-service. There is currently no button to delete your entire account or to download all of your data. To exercise those rights today — including access, correction, deletion, or a copy of your data — use the contact form in section 10. We handle requests manually. We honor these requests regardless of where you live and will not discriminate against you for exercising a privacy right.",
       },
     ],
   },
@@ -232,9 +230,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Questions, requests, or concerns about this policy or your data: email " +
-          CONTACT_EMAIL +
-          ".",
+          "Send privacy questions and data requests directly to the site owner. We use Resend for delivery. Keep private account details out of public listing corrections.",
       },
     ],
   },
@@ -374,6 +370,7 @@ export default function PrivacyPolicyPage() {
             {section.heading}
           </h2>
           <Blocks blocks={section.blocks} />
+          {section.id === "contact" && <Link className="underline font-bold" href="/contact">Contact CampFit</Link>}
         </section>
       ))}
     </div>

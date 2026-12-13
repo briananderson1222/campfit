@@ -1,3 +1,4 @@
+import { chromium } from '@playwright/test';
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import http from "node:http";
@@ -107,6 +108,21 @@ describe("server egress URL policy threat matrix", () => {
     expect(browserEgressRouteDecision("https://safe.example/")).toBe("pin-and-evaluate");
     expect(browserEgressRouteDecision("https://93.184.216.34/")).toBe("evaluate-ip");
     expect(createCampfitRenderImpl()).toBeTypeOf("function");
+  });
+
+  it("keeps the Playwright receiver when launching a real hostname render", async () => {
+    const launch = vi.spyOn(chromium, "launch").mockImplementation(async function (this: typeof chromium) {
+      expect(this).toBe(chromium);
+      throw new Error("stop before opening a browser");
+    });
+    try {
+      await expect(renderPage("https://safe.example/camps", 100, [], {
+        resolver: async () => [{ address: "93.184.216.34" }],
+      })).rejects.toThrow("stop before opening a browser");
+      expect(launch).toHaveBeenCalledOnce();
+    } finally {
+      launch.mockRestore();
+    }
   });
 
   it("pins Chromium to the one policy-validated answer and never performs rebinding DNS", async () => {

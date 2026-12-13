@@ -1,3 +1,5 @@
+import { POST as postReport } from '@/app/api/camps/[slug]/report/route';
+import { getPendingReports } from '@/lib/admin/review-repository';
 import { beforeAll, afterAll, afterEach, expect, it, vi } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { GET as me } from '@/app/api/me/route';
@@ -115,4 +117,28 @@ it('retries across communities only when every target is assigned to the moderat
   const retry = await startCrawl(request({ campIds: ['d', 'b', 'd'] }));
   expect(await retry.json()).toEqual({ runId: 'retry' });
   expect(runCrawlPipeline).toHaveBeenCalledWith(expect.objectContaining({ campIds: ['d', 'b'] }));
+});
+
+it('accepts corrections only on visible listings and routes them to the right community', async () => {
+  const pool = getTestPool();
+  await pool.query(`
+    INSERT INTO "Camp" (id, name, slug, "communitySlug", "campType", category, "directoryStatus")
+    VALUES ('current', 'Studio', 'studio', 'denver', 'SUMMER_DAY', 'ARTS', 'PUBLISHED'),
+           ('draft', 'Draft', 'draft', 'denver', 'SUMMER_DAY', 'ARTS', 'DRAFT');
+  `);
+  const submit = (body: unknown, slug = 'current') => postReport(request(body), { params: Promise.resolve({ slug }) });
+  const valid = { type: 'MISSING_INFO', description: '   0123456789  ' };
+  for (const body of [null, { ...valid, type: 'unknown' }, { ...valid, description: ' 123456789 ' },
+    { ...valid, description: 'a'.repeat(2001) }]) {
+    expect((await submit(body)).status).toBe(400);
+  }
+  expect((await submit(valid, 'draft')).status).toBe(404);
+  expect((await submit(valid, 'missing')).status).toBe(404);
+  expect((await submit(valid)).status).toBe(200);
+  await pool.query(`UPDATE "Camp" SET "archivedAt"=now() WHERE id='current'`);
+  expect((await submit(valid)).status).toBe(404);
+  expect((await getPendingReports({ communitySlugs: ['boulder'] })).total).toBe(0);
+  expect(await getPendingReports({ communitySlugs: ['denver'] })).toMatchObject({
+    total: 1, reports: [{ userId: actor.id, description: '0123456789', type: 'MISSING_INFO', status: 'PENDING' }],
+  });
 });

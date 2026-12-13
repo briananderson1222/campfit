@@ -53,6 +53,7 @@
  * next) covers a render failure with no special-casing.
  */
 
+import { RENDER_USER_AGENT } from "./crawler-identity";
 import { chromium, errors as playwrightErrors, type Browser, type Page } from "@playwright/test";
 import type { RenderImpl, RenderResult } from "@kontourai/traverse/fetch";
 import { isIP } from "node:net";
@@ -65,9 +66,6 @@ import {
 
 /** Sane default hard timeout for a single rendered source (~30s). */
 export const DEFAULT_RENDER_TIMEOUT_MS = 30_000;
-
-const RENDER_USER_AGENT =
-  "Mozilla/5.0 (compatible; CampFitBot/1.0; +https://campfit.app/bot)";
 
 /**
  * Render telemetry for ONE `renderPage()` call — deliberately NOT named
@@ -286,8 +284,10 @@ export async function renderPage(
     ? undefined
     : await preparePinnedBrowserNavigation(url, deps.resolver);
   const ownsBrowser = pinnedNavigation?.hostResolverRule !== undefined;
+  // Playwright reads its runtime from the BrowserType receiver on launch.
+  const launch = deps.testOnlyBrowserLauncher ?? chromium.launch.bind(chromium);
   const browser = ownsBrowser
-    ? await (deps.testOnlyBrowserLauncher ?? chromium.launch)({
+    ? await launch({
         headless: true,
         args: [
           `--host-resolver-rules=${pinnedNavigation.hostResolverRule}`,

@@ -12,6 +12,7 @@ vi.mock('resend', () => ({
 beforeAll(async () => {
   await assertTestDatabase();
   vi.stubEnv('RESEND_API_KEY', 'fixture-only');
+  vi.stubEnv('RESEND_FROM_EMAIL', 'alerts@campfit.test');
   vi.stubEnv('CRON_SECRET', 'local-notify');
 });
 
@@ -46,6 +47,7 @@ it('sends once across simultaneous and daily runs, then alerts again for a moved
   expect(await (await notify()).json()).toMatchObject({ sent: 0 });
   expect(send).toHaveBeenCalledTimes(1);
   const [email, options] = send.mock.calls[0];
+  expect(email.from).toBe('alerts@campfit.test');
   expect(email.html).toContain('https://camp.fit/c/denver/camps/clay');
   expect(email.html).toContain('Pottery &amp; Art');
   const { rows } = await getTestPool().query('SELECT id,status,"sentAt" FROM "Notification"');

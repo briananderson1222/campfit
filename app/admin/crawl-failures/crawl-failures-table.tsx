@@ -33,6 +33,8 @@ function recommendation(kind: string, pending: boolean) {
       return 'Source site was slow or unresponsive. Retry later.';
     case 'INVALID_URL':
       return "Website URL isn't a valid absolute http(s) URL. Fix it below.";
+    case 'BROWSER_REQUIRED':
+      return 'This provider needs a browser. Ask an admin to run a targeted refresh in the Weekly Camp Scraper workflow after the 24-hour cooldown.';
     case 'CONFIG_ERROR':
       return 'Check the extraction provider settings before retrying.';
     case 'NO_SNAPSHOT':
@@ -168,6 +170,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
               <option value="INVALID_URL">Invalid URL</option>
               <option value="REVIEW_PRESERVED">Review preserved</option>
               <option value="EXTRACTION_FAILED">Unusable model response</option>
+              <option value="BROWSER_REQUIRED">Browser required</option>
               <option value="CONFIG_ERROR">Config error</option>
               <option value="NO_SNAPSHOT">No snapshot</option>
               <option value="NO_ITEMS">No items found</option>
@@ -192,7 +195,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
           const currentSource = changedSource && safeExternalHref(savedUrl);
           const dirty = effectiveUrl.trim() !== savedUrl;
           const busy = savingUrlFor === row.campId || savingHintFor === row.campId || retryingFor === row.campId;
-          const focused = kind === 'EXTRACTION_FAILED' && !row.pendingReview && !!savedUrl && savedUrl === row.latestUrl && !dirty;
+          const focused = !row.requiresRender && kind === 'EXTRACTION_FAILED' && !row.pendingReview && !!savedUrl && savedUrl === row.latestUrl && !dirty;
           return (
             <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -216,7 +219,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                   <Link href={`/admin/crawls?runId=${row.latestRunId}`} className="btn-secondary text-xs">View crawl log</Link>
                   {row.pendingReview && <Link className="btn-secondary text-xs" href={`/admin/review?campId=${row.campId}`}>Review pending changes</Link>}
                   {retryRuns[row.campId] && <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-secondary text-xs">Follow retry</Link>}
-                  <button disabled={busy || row.pendingReview || !!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
+                  <button disabled={row.requiresRender || busy || row.pendingReview || !!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
                     onClick={async () => {
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -257,9 +260,11 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                 {row.latestError}
               </div>
 
-              <p className="text-sm text-bark-500">{changedSource
-                ? 'The saved website differs from the failed URL. A retry will use the saved website.'
-                : recommendation(kind, row.pendingReview)}</p>
+              <p className="text-sm text-bark-500">{row.requiresRender
+                ? recommendation('BROWSER_REQUIRED', row.pendingReview)
+                : changedSource
+                  ? 'The saved website differs from the failed URL. A retry will use the saved website.'
+                  : kind === 'BROWSER_REQUIRED' ? 'The provider settings changed. Retry using the current website.' : recommendation(kind, row.pendingReview)}</p>
               {focused && <p className="text-sm text-bark-500">This retry keeps the listing name and checks ages, grades, dates, prices and registration. Any changes go to review.</p>}
               {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
 

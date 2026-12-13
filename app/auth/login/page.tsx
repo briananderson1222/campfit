@@ -193,7 +193,7 @@ function LoginForm() {
 
         <p className="text-center text-sm auth-muted mt-6">
           Don&apos;t have an account?{" "}
-          <Link href="/auth/signup" className="auth-link font-medium">
+          <Link href={`/auth/signup?next=${encodeURIComponent(next)}`} className="auth-link font-medium">
             Sign up free
           </Link>
         </p>

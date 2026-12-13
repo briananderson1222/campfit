@@ -1,13 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { authReturnPath } from "@/lib/auth-return-path";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Compass, Mail, Lock, User, CheckCircle, AlertCircle, TreePine } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function SignupPage() {
+  return <Suspense><SignupForm /></Suspense>;
+}
+
+function SignupForm() {
   const router = useRouter();
+  const next = authReturnPath(useSearchParams().get("next"));
+  const login = `/auth/login?next=${encodeURIComponent(next)}`;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,18 +29,21 @@ export default function SignupPage() {
     setError(null);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: { name },
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
 
     if (error) {
       setError(error.message);
       setLoading(false);
+    } else if (data.session) {
+      router.replace(next);
+      router.refresh();
     } else {
       setSuccess(true);
     }
@@ -47,7 +57,7 @@ export default function SignupPage() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
 
@@ -71,7 +81,7 @@ export default function SignupPage() {
             We sent a confirmation link to <strong className="auth-text">{email}</strong>.
             Click it to activate your account.
           </p>
-          <Link href="/auth/login" className="btn-secondary">
+          <Link href={login} className="btn-secondary">
             Back to Sign In
           </Link>
         </div>
@@ -203,16 +213,14 @@ export default function SignupPage() {
             </button>
 
             <p className="text-xs auth-muted text-center">
-              By signing up you agree to our{" "}
-              <span className="auth-link">Terms</span> &{" "}
-              <span className="auth-link">Privacy Policy</span>
+              By signing up you agree to our Terms &amp; <Link href="/privacy" className="auth-link">Privacy Policy</Link>.
             </p>
           </form>
         </div>
 
         <p className="text-center text-sm auth-muted mt-6">
           Already have an account?{" "}
-          <Link href="/auth/login" className="auth-link font-medium">
+          <Link href={login} className="auth-link font-medium">
             Sign in
           </Link>
         </p>

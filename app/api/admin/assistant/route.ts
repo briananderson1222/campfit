@@ -1,3 +1,4 @@
+import { BROWSER_CRAWL_MESSAGE } from '@/lib/admin/crawl-repository';
 import { after, NextResponse } from 'next/server';
 import {
   addCampAccreditation,
@@ -574,6 +575,7 @@ async function startCampCrawl(campId: string, actor: string) {
 async function startProviderCrawl(providerId: string, actor: string) {
   const { provider, campIds } = await getProviderCrawlContext(providerId);
   if (!provider) throw new Error('Provider unavailable.');
+  if (provider.requiresRender) throw new Error(BROWSER_CRAWL_MESSAGE);
   if (!campIds.length) throw new Error('Use Discover programs on the provider page to add camps first.');
   return startPipeline({ triggeredBy: actor, campIds });
 }

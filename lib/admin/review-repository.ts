@@ -1,3 +1,4 @@
+import type { ReportType } from '@/lib/camp-report';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { NO_REVIEW_WORK_SQL, UNTOUCHED_REVIEW_SQL, UPCOMING_CHANGE_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
@@ -700,7 +701,7 @@ export interface CampReport {
   communitySlug: string;
   userId: string | null;
   userEmail: string | null;
-  type: 'WRONG_INFO' | 'MISSING_INFO' | 'CAMP_CLOSED' | 'OTHER';
+  type: ReportType;
   description: string;
   status: 'PENDING' | 'REVIEWED' | 'DISMISSED';
   adminNotes: string | null;

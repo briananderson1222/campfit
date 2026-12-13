@@ -13,11 +13,18 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/c/denver');
   await expect(page.getByRole('heading').first()).toBeVisible();
 
+  await expectOkNavigation(page, '/bot');
+  await expect(page.getByRole('heading', { name: 'About CampFitBot' })).toBeVisible();
+  await expectOkNavigation(page, '/contact');
+  await expect(page.getByRole('link', { name: 'Sign in to send a message' })).toBeVisible();
+
   await expectOkNavigation(page, '/auth/forgot-password');
   await expect(page.getByRole('heading', { name: /reset your password/i })).toBeVisible();
 
   await signIn(page);
   const blockedMutations = await blockFirstPartyMutations(page);
+  await expectOkNavigation(page, '/contact');
+  await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
   await expectOkNavigation(page, adminReviewPath);
 
   await expect(page.getByRole('heading', { name: 'Survey review workbench' })).toBeVisible();

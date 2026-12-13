@@ -109,7 +109,7 @@ import type { IngestionSourceConfig } from "./sources";
  * headless-browser test package it depends on) transitively at module
  * scope, since it is reachable from every Vercel route via
  * crawl-pipeline.ts (see the file doc's shell-detection-retry section).
- * Only scripts/scrape.ts's own import graph pulls that dependency in now.
+ * Only the workflow scripts pull in the browser dependency.
  */
 const DEFAULT_RENDER_TIMEOUT_MS = 30_000;
 

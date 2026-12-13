@@ -501,7 +501,7 @@ export default async function CommunityDetailPage(
 
           {/* Report */}
           <div className="flex justify-center pt-2">
-            <ReportButton campId={camp.id} />
+            <ReportButton campId={camp.id} campName={camp.name} />
           </div>
         </div>
       </div>

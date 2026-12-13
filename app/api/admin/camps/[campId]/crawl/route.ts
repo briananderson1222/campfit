@@ -4,7 +4,7 @@ import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
-import { CrawlSchemaOutdatedError, getCampCrawlTarget } from '@/lib/admin/crawl-repository';
+import { BROWSER_CRAWL_MESSAGE, CrawlSchemaOutdatedError, getCampCrawlTarget } from '@/lib/admin/crawl-repository';
 
 export const maxDuration = 300;
 
@@ -20,6 +20,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   const camp = await getCampCrawlTarget(params.campId);
 
   if (!camp) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
+  if (camp.requiresRender) return NextResponse.json({ error: BROWSER_CRAWL_MESSAGE }, { status: 409 });
   if (!camp.websiteUrl) return NextResponse.json({ error: 'Add a valid camp website before crawling.' }, { status: 400 });
 
   // A retry from the failure queue must not supersede a proposal, even

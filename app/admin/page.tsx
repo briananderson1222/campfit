@@ -24,7 +24,7 @@ export default async function AdminDashboard() {
   ]);
 
   const queues = [
-    { name: 'Parent corrections', count: corrections.total, href: '/admin/review?tab=reports' },
+    { name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
     { name: 'Camp proposals', count: proposals, href: '/admin/review' },
     { name: 'Provider proposals', count: providers, href: '/admin/provider-review' },
     { name: 'Camps without verification or a proposal', count: unverified.total, href: '/admin/review?tab=unverified' },

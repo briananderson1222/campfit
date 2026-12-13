@@ -13,6 +13,7 @@ export interface UncrawlableCampRow {
   hasSeasonDates: boolean;
   pendingReview: boolean;
   hasWebsite: boolean;
+  requiresRender: boolean;
   communitySlug: string;
   websiteUrl: string | null;
   latestError: string;
@@ -94,6 +95,7 @@ export async function getUncrawlableCamps(opts?: {
         ${WEBSITE_SQL} AS "hasWebsite",
         c."communitySlug",
         c."websiteUrl",
+        COALESCE(provider."requiresRender", false) AS "requiresRender",
         ranked.error AS "latestError",
         ranked.url AS "latestUrl",
         ranked.run_id AS "latestRunId",
@@ -101,6 +103,7 @@ export async function getUncrawlableCamps(opts?: {
         ranked.failure_count::int AS "failureCount"
       FROM ranked
       JOIN "Camp" c ON c.id = ranked.camp_id
+      LEFT JOIN "Provider" provider ON provider.id = c."providerId"
       WHERE ranked.rn = 1
         AND ${ACTIVE_CAMP_SQL}
         AND (c."lastCrawledAt" IS NULL OR c."lastCrawledAt" < ranked."startedAt")
