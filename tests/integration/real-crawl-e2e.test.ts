@@ -710,10 +710,10 @@ describe('a run never stays RUNNING after it stopped', () => {
 });
 
 describe('a recrawl a reviewer asks for never loses the pending proposal', () => {
-  async function manualRecrawl(campId: string) {
+  async function manualRecrawl(campId: string, body: Record<string, unknown> = {}) {
     requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
     const response = await recrawlRoute(
-      new Request(`http://localhost/api/admin/camps/${campId}/crawl`, { method: 'POST', body: '{}' }),
+      new Request(`http://localhost/api/admin/camps/${campId}/crawl`, { method: 'POST', body: JSON.stringify(body) }),
       { params: Promise.resolve({ campId }) },
     );
     expect(response.status).toBe(200);
@@ -726,6 +726,38 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
     }
     throw new Error('manual recrawl did not finish');
   }
+
+  it('retries only the current failure and leaves the next full crawl eligible', async () => {
+    const campId = await seedCamp();
+    fixture.html = listingHtml();
+    const failedRunId = await seedRun();
+    const db = getTestPool();
+    await db.query(`UPDATE "Camp" SET "lastCrawlAttemptAt" = now() WHERE id = $1`, [campId]);
+    await db.query(`UPDATE "CrawlRun" SET status='FAILED', "errorLog"=$2 WHERE id=$1`,
+      [failedRunId, JSON.stringify([{ campId, url: CAMP_URL, error: 'no usable answer' }])]);
+    requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
+    async function checkConflict(runId: string, websiteUrl: string) {
+      const response = await recrawlRoute(new Request('http://localhost', {
+        method: 'POST', body: JSON.stringify({ failedRunId: runId, websiteUrl }),
+      }), { params: Promise.resolve({ campId }) });
+      expect(response.status).toBe(409);
+    }
+    await checkConflict('old-run', CAMP_URL);
+    await checkConflict(failedRunId, 'https://other.example');
+    expect(modelRequests()).toBe(0);
+    fixture.proposals = [recorded.programs[0]];
+    const run = await manualRecrawl(campId, { failedRunId, websiteUrl: CAMP_URL });
+    expect(run.processedCamps).toBe(1);
+    expect(run.errorCount).toBe(0);
+    expect(modelRequests()).toBe(1);
+    const request = JSON.stringify(fixture.runtimes.at(-1)?.requests[0]);
+    expect(request).toContain('items[].schedules[].startDate');
+    expect(request).not.toContain('items[].contactPhone');
+    await checkConflict(failedRunId, CAMP_URL);
+    fixture.proposals = recorded.programs;
+    await crawl([campId]);
+    expect(modelRequests()).toBe(2);
+  });
 
   it('extracts an unchanged page again and replaces the pending proposal only once the new one exists', async () => {
     const campId = await seedCamp();

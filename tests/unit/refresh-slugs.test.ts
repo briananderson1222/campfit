@@ -14,5 +14,7 @@ it.each([' ', ',', 'arts,', 'arts,,studio', 'arts*', 'https://example.org', 'art
 );
 
 it('never ignores a selector for another operation', () => {
-  expect(() => parseRefreshSlugs('arts', 'retry-extraction', 1)).toThrow();
+  expect(parseRefreshSlugs('arts', 'retry-extraction', 1)).toEqual(['arts']);
+  expect(() => parseRefreshSlugs('arts,', 'retry-extraction', 1)).toThrow();
+  expect(() => parseRefreshSlugs('arts', 'stale-reviews', 1)).toThrow();
 });

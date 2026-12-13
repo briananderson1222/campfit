@@ -1,3 +1,4 @@
+import { classifyError } from './crawl-error-kind';
 import { PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
@@ -42,13 +43,20 @@ const SOURCE_FAILURE_CAMP_ID_PREFIX = 'source:';
 
 export async function getUncrawlableCamps(opts?: {
   communitySlugs?: string[];
+  campSlugs?: string[];
+  campId?: string;
   limit?: number;
 }) {
+  if (opts?.communitySlugs?.length === 0) return [];
   const pool = getPool();
   const limit = opts?.limit ?? 200;
   const values: unknown[] = [];
   const communityScope = communityScopeSql(opts?.communitySlugs, `c."communitySlug"`, values.length + 1);
   if (communityScope.values.length > 0) values.push(...communityScope.values);
+
+  const filters: string[] = [];
+  if (opts?.campSlugs) filters.push(`AND c.slug = ANY($${values.push(opts.campSlugs)}::text[])`);
+  if (opts?.campId !== undefined) filters.push(`AND c.id = $${values.push(opts.campId)}`);
 
   const result = await pool.query<UncrawlableCampRow>(
     `
@@ -89,6 +97,7 @@ export async function getUncrawlableCamps(opts?: {
         AND ${ACTIVE_CAMP_SQL}
         AND (c."lastCrawledAt" IS NULL OR c."lastCrawledAt" < ranked."startedAt")
         ${communityScope.clause}
+        ${filters.join(' ')}
       ORDER BY ranked.failure_count DESC, ranked."startedAt" DESC
       LIMIT $${values.length + 1}
     `,
@@ -96,6 +105,12 @@ export async function getUncrawlableCamps(opts?: {
   );
 
   return result.rows;
+}
+
+/** Never apply the reduced field set to a replacement site or an open review. */
+export function canRetryExtraction(row: UncrawlableCampRow) {
+  return !row.pendingReview && row.hasWebsite && row.websiteUrl === row.latestUrl &&
+    classifyError(row.latestError) === 'EXTRACTION_FAILED';
 }
 
 export async function getUncrawlableCampCount(communitySlugs?: string[]) {

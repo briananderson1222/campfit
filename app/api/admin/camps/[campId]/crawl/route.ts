@@ -2,6 +2,7 @@ import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
+import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
 import { CrawlSchemaOutdatedError, getCampCrawlTarget } from '@/lib/admin/crawl-repository';
 
@@ -13,7 +14,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const model: string | undefined = typeof body.model === 'string' ? body.model : undefined;
 
   const camp = await getCampCrawlTarget(params.campId);
@@ -21,10 +22,18 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   if (!camp) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
   if (!camp.websiteUrl) return NextResponse.json({ error: 'Add a valid camp website before crawling.' }, { status: 400 });
 
-  // A reviewer asked for this recrawl: extract even if the page text is
-  // unchanged. The pending proposal is NOT skipped up front: writing the new
-  // proposal supersedes it (createProposal), and if the crawl writes nothing
-  // (no changes, an error) it must survive.
+  // A retry from the failure queue must not supersede a proposal, even
+  // when a reviewer opened it after the moderator loaded the page.
+  const retry = body.failedRunId !== undefined;
+  let retryExtraction = false;
+  if (retry) {
+    const [failure] = await getUncrawlableCamps({ campId: camp.id });
+    if (!failure || failure.latestRunId !== body.failedRunId || failure.pendingReview ||
+        failure.websiteUrl !== body.websiteUrl || camp.websiteUrl !== body.websiteUrl) {
+      return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
+    }
+    retryExtraction = canRetryExtraction(failure);
+  }
 
   let resolveRunId!: (id: string) => void;
   let rejectRunId!: (err: Error) => void;
@@ -43,7 +52,9 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     trigger: 'MANUAL',
     campIds: [params.campId],
     model,
-    forceExtract: true,
+    forceExtract: !retry,
+    retryExtraction,
+    retryUrls: retry ? new Map([[camp.id, camp.websiteUrl]]) : undefined,
     onProgress: (event) => {
       if (event.type === 'started') resolveRunId(event.runId);
     },

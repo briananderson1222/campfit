@@ -13,13 +13,13 @@ const hours = /^-\s+(Mon|Tue|Wed|Thu|Fri)\s*(\d{1,2}:\d{2}(?:\s*[ap]m)?\s*[-â€“â
  * cited in this grid, with one complete weekday list per option. Undefined
  * leaves ordinary pages alone. An empty array withholds a partial grid.
  */
-export function bookingWeek(text: string, extracted: Sessions): Sessions | undefined {
+export function bookingWeek(text: string, extracted: Sessions, singleProgram: boolean): Sessions | undefined {
   if (!extracted.length || !/^## Schedules$/m.test(text)) return undefined;
   const lines = [...text.matchAll(/[^\n]+/g)];
   const first = lines.findIndex(line => line[0] === '## Schedules');
   if (!/^### (?:Full Day|Morning|Afternoon) Camp \(/i.test(lines[first + 1]?.[0] ?? '')) return undefined;
   if (lines.filter(line => /^### /.test(line[0])).length < 2) return undefined;
-  if (lines.filter(line => line[0] === '## Schedules').length !== 1 ||
+  if (!singleProgram || lines.filter(line => line[0] === '## Schedules').length !== 1 ||
       lines.filter(line => line[0].startsWith('# ')).length !== 1) return [];
 
   const rows: Sessions = [];
@@ -29,8 +29,10 @@ export function bookingWeek(text: string, extracted: Sessions): Sessions | undef
     const line = lines[i]!;
     if (!line[0].startsWith('### ')) continue;
     const match = heading.exec(line[0]);
-    if (!match || options.has(match[2]!.toLowerCase())) return [];
-    options.add(match[2]!.toLowerCase());
+    if (!match) return [];
+    const option = match[2]!.toLowerCase();
+    if (options.has(option)) return [];
+    options.add(option);
     const startDate = `${match[5]}-${match[3]}-${match[4]}`;
     const endDate = `${match[8]}-${match[6]}-${match[7]}`;
     const date = new Date(startDate + 'T00:00:00Z');
@@ -56,6 +58,7 @@ export function bookingWeek(text: string, extracted: Sessions): Sessions | undef
     slots.add(key);
     const at = line.index! + 4;
     rows.push({
+      displayLabel: option.charAt(0).toUpperCase() + option.slice(1),
       label: match[1]!, locator: `chars:${at}-${at + match[1]!.length}`,
       startDate, endDate, startTime: slot.start, endTime: slot.end, timeCitations,
     });

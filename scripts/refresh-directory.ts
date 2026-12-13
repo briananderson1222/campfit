@@ -1,4 +1,4 @@
-import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
@@ -18,9 +18,8 @@ async function refresh() {
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retryExtraction };
   const targets = retryExtraction
-    ? (await getUncrawlableCamps({ limit: 1000 }))
-        .filter(row => !row.pendingReview && row.hasWebsite && row.websiteUrl === row.latestUrl &&
-          classifyError(row.latestError) === 'EXTRACTION_FAILED')
+    ? (await getUncrawlableCamps({ campSlugs, limit: 1000 }))
+        .filter(canRetryExtraction)
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
   const pageCache = new Map();
@@ -42,7 +41,8 @@ async function refresh() {
   for (let i = 0; i < targets.length; i += 10) {
     const ids = targets.slice(i, i + 10).map(c => c.id);
     const result = await runCrawlPipeline({
-      campIds: ids, ...scope, pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
+      campIds: ids, ...scope, retryUrls: retryExtraction ? selectedUrls : undefined,
+      pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
       discover: false, concurrency: 3,
       onProgress(event) {
         if (event.type === 'camp_error') {

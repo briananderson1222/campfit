@@ -51,6 +51,7 @@
 
 import type { ExtractionProposal } from "@kontourai/traverse";
 import type { PricingUnit } from "@/lib/types";
+import { isValidHttpUrl } from "@/lib/admin/onboarding-validation";
 import { validAgeBounds } from "@/lib/age-bounds";
 import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
@@ -125,6 +126,12 @@ function isIsoCalendarDate(value: unknown): boolean {
 function screenValue(relPath: string, value: unknown, excerpt: string): { ok: true; value: unknown } | { ok: false; why: string } {
   const field = SCHEMA_BY_REL_PATH.get(relPath);
   if (!field) return { ok: true, value };
+  // Review apply requires a complete URL. A relative link may refer to a
+  // redirected page or a different base, so leave it for staff to check.
+  if ((relPath === "applicationUrl" || relPath === "websiteUrl") &&
+      (typeof value !== "string" || !value || !isValidHttpUrl(value))) {
+    return { ok: false, why: "check the full http or https address on the provider page" };
+  }
   if (SESSION_TIME_PATHS.has(relPath)) {
     // A session time is a clock time with its half of the day, and the text
     // it cites must state that time (session-time.ts); the time-of-day
@@ -223,6 +230,8 @@ export interface AssembledItem {
      * and its `chars:` locator. The reviewer sees it beside the session.
      */
     yearCitation?: YearCitation;
+    /** Short title for an identified booking option. The full heading remains the citation. */
+    displayLabel?: string;
     label: string;
     locator: string;
     confidence?: number;
@@ -881,7 +890,7 @@ export function assembleItems(
 
     // Individual bookings can open on different dates or send families to a
     // separate host. A window for one option cannot set camp-wide alerts.
-    const scopedRegistration = byItem.size === 1 && /^Registration for this schedule starts on /im.test(options.preparedText ?? "");
+    const scopedRegistration = /^Registration for this schedule starts on /im.test(options.preparedText ?? "");
     const registrationFields = ["registrationOpenDate", "registrationCloseDate", "registrationStatus"];
     for (const scalarPath of SCALAR_SCHEMA_PATHS) {
       const matches = entries.filter((e) => e.relPath === scalarPath).map((e) => toFieldProposal(e.proposal, e.relPath));
@@ -889,6 +898,7 @@ export function assembleItems(
       refuse(scalarPath, matches.filter((fp) => fp.refused));
       const valid = matches.filter((fp) => !fp.refused);
       if (valid.length === 0) continue;
+      if ((scalarPath === "applicationUrl" || scalarPath === "websiteUrl") && valid.length !== matches.length) continue;
       if (scopedRegistration && registrationFields.includes(scalarPath)) {
         refuse(scalarPath, valid.map(fp => ({
           ...fp, refused: "registration is listed by booking option. Check the host before changing camp-wide registration",
@@ -940,7 +950,10 @@ export function assembleItems(
     );
     // Approval replaces the whole list. Never drop just the unsupported
     // bound or round a minimum stated in months to the nearest birthday.
-    const invalidAges = ageGroupRows.rows.some(row => !validAgeBounds(row)) || refusedIn(ageGroupResult.rows).length > 0;
+    const monthCutoff = /\b\d+\s+years?\s+(?:and\s+)?\d+\s+months?\b/i;
+    const invalidAges = ageGroupRows.rows.some(row => !validAgeBounds(row) || monthCutoff.test(row.label)) ||
+      refusedIn(ageGroupResult.rows).length > 0 ||
+      (ageGroupEntries.length > 0 && (byItem.size === 1 || scopedRegistration) && monthCutoff.test(options.preparedText ?? ""));
     if (invalidAges) {
       operatorWarnings.push("Age group change withheld. Check the age ranges and keep any month cutoff in the label.");
     }
@@ -1025,8 +1038,10 @@ export function assembleItems(
         ...withConfidence(rowConfidence(dated.row)),
       };
     });
-    const grid = options.preparedText && byItem.size === 1 && !collapsedPrograms && !droppedScheduleLabels.length
-      ? bookingWeek(options.preparedText, completeSchedules) : undefined;
+    // If the model split attendance options into programs, a single
+    // option cannot be offered as a replacement for the entire week.
+    const grid = options.preparedText && !droppedScheduleLabels.length
+      ? bookingWeek(options.preparedText, completeSchedules, byItem.size === 1 && !collapsedPrograms) : undefined;
     if (grid !== undefined) {
       operatorWarnings.push(grid.length
         ? "Check the three booking options against their weekday hours before applying."

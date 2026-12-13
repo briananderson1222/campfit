@@ -64,6 +64,8 @@ it('summarizes only hours and care shared by every current session', () => {
 it('keeps program labels and grades while stating each age range once', () => {
   const band = { minAge: 5, maxAge: 10, label: 'ages 5-10' };
   expect(formatAgeBand(band)).toBe('Ages 5–10');
+  expect(formatAgeBand({ ...band, label: 'Children ages 5-10' })).toBe('Ages 5–10');
+  expect(formatAgeBand({ ...band, label: 'Children ages 5-10, beginner' })).toBe('Ages 5–10, beginner');
   expect(formatAgeBand({ ...band, label: 'Ages 5 to 10 years old' })).toBe('Ages 5–10');
   expect(getAgeRangeSummary([band, { minAge: 2, maxAge: 4.5, label: '' }])).toBe('Ages 5–10, Ages 2–4.5');
   expect(formatAgeBand({ ...band, label: '5–10, entering grades K–5' })).toBe('Ages 5–10, entering grades K–5');

@@ -20,7 +20,7 @@ on:
         type: boolean
         default: true
       camp_slugs:
-        description: "Refresh only these due camps (comma-separated slugs, refresh operation only)"
+        description: "Limit refresh or retry-extraction to these camp slugs (comma-separated)"
         type: string
         required: false
       source:
@@ -43,9 +43,9 @@ jobs:
 
     steps:
       - name: Validate selection
-        if: inputs.camp_slugs != '' && inputs.operation != 'refresh'
+        if: inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'retry-extraction'
         run: |
-          echo "::error::Camp slugs require the refresh operation."
+          echo "::error::Camp slugs require refresh or retry-extraction."
           exit 1
 
       - name: Checkout

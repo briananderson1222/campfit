@@ -158,7 +158,7 @@ export function itemToProposedChanges(
     changes["schedules"] = {
       old: null,
       new: item.schedules.map((s) => ({
-        label: plainLabel(s.label),
+        label: s.displayLabel ?? plainLabel(s.label),
         startDate: s.startDate,
         endDate: s.endDate,
         startTime: s.startTime,

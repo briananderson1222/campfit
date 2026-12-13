@@ -18,7 +18,7 @@ const grid = '<h1>Larkspur Camp</h1><h2>Schedules</h2>' + options.map(([option, 
   '</ul><h2>Registration period</h2><p>Registration ends 06/17/2027</p>',
 ).join('');
 
-async function readGrid(html: string, end = '2027-06-25') {
+async function readGrid(html: string, end = '2027-06-25', minAge = 4.92) {
   const field = (path: string, value: string | number, excerpt = `Full Day Camp (${dates})`) =>
     ({ fieldPath: 'items[].' + path, value, excerpt, locator: 'items[0]', occurrenceHint: 1 });
   const { provider } = createReplayProvider([
@@ -28,7 +28,7 @@ async function readGrid(html: string, end = '2027-06-25') {
       field('registrationCloseDate', '2027-06-17', 'ends on 06/17/2027'),
     ] : []),
     ...(html.includes('4 years and 11 months') ? [
-      field('ageGroups[].minAge', 4.92, '4 years and 11 months to 12 years old'),
+      field('ageGroups[].minAge', minAge, '4 years and 11 months to 12 years old'),
       field('ageGroups[].maxAge', 12, '4 years and 11 months to 12 years old'),
     ] : []),
     field('schedules[].startDate', '2027-06-21'),
@@ -51,6 +51,8 @@ describe('one booking week with separate attendance options', () => {
       ['2027-06-21', '2027-06-25', '9:00 AM', '12:00 PM'],
       ['2027-06-21', '2027-06-25', '1:00 PM', '4:00 PM'],
     ]);
+    expect(extracted.schedules?.map(row => row.label)).toEqual(['Full day', 'Morning', 'Afternoon']);
+    expect(rowCitations.schedules?.map(row => row.excerpt)).toEqual(options.map(([name]) => `${name} Camp (${dates})`));
     expect(confidence.schedules).toBeUndefined();
     expect(rowCitations.schedules).toHaveLength(3);
     for (const row of rowCitations.schedules!) {
@@ -62,11 +64,35 @@ describe('one booking week with separate attendance options', () => {
     }
   });
 
-  it('does not round a month cutoff or replace existing groups with half a range', async () => {
-    const { extracted, item } = await readGrid(grid + '<p>4 years and 11 months to 12 years old</p>');
+  it.each([4.92, 4, 5])('withholds an age of %s when the provider has a month cutoff', async minAge => {
+    const { extracted, item } = await readGrid(grid + '<p>4 years and 11 months to 12 years old</p>', undefined, minAge);
     expect(extracted.ageGroups).toBeUndefined();
     expect(item!.operatorWarnings.join(' ')).toContain('month cutoff');
     expect(extracted.schedules).toHaveLength(3);
+  });
+
+  it('withholds partial options if the model lists the bookings as separate programs', async () => {
+    const { item, preparedText } = await readGrid(grid.replaceAll('Registration ends',
+      'Registration for this schedule starts on 12/04/2026 and ends on'));
+    const second = item!.allProposals.map(proposal => ({ ...proposal, pathIndices: [1] }));
+    const items = assembleItems([...item!.allProposals, ...second], { preparedText });
+    expect(items).toHaveLength(2);
+    for (const program of items) {
+      expect(program.schedules).toEqual([]);
+      expect(program.scalars.registrationOpenDate).toBeUndefined();
+    }
+  });
+
+  it('keeps a relative enrollment link out of review without losing the schedules', async () => {
+    const { item, preparedText } = await readGrid(grid);
+    const link = { ...item!.allProposals[0]!, fieldPath: 'items[].applicationUrl', candidateValue: '/Register' };
+    const absolute = { ...link, candidateValue: 'https://example.org/book' };
+    for (const links of [[link], [link, absolute]]) {
+      const [program] = assembleItems([...item!.allProposals, ...links], { preparedText });
+      expect(program!.scalars.applicationUrl).toBeUndefined();
+      expect(program!.refusedValues.applicationUrl).toEqual(['/Register']);
+      expect(program!.schedules).toHaveLength(3);
+    }
   });
 
   it('keeps booking-specific enrollment windows out of camp-wide alerts', async () => {
