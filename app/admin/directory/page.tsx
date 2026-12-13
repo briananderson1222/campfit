@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import Form from 'next/form';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
+import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { CAMP_TYPE_LABELS, type CampType, summerYear } from '@/lib/types';
 import { ReviewFlagActions } from '@/components/admin/review-flag-actions';
@@ -136,7 +138,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const q = String(params.q ?? '')
     .trim()
     .slice(0, 160);
-  const entity = tab === 'history' ? String(params.entity ?? '') : '';
+  const entity = tab === 'history' || tab === 'duplicates' ? String(params.entity ?? '') : '';
   const filter =
     tab === 'season' && params.filter && Object.hasOwn(filters, params.filter)
       ? (params.filter as keyof typeof filters)
@@ -161,14 +163,33 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       .sort((a, b) => a.opens!.localeCompare(b.opens!)),
   };
   const drafts = records.filter((r) => r.draft);
-  const pairs = records.flatMap((r) =>
+  const suggested = records.flatMap((r) =>
     r.matches.filter((id) => id > r.id).map((id) => [r, byId.get(r.kind + id)!]),
   );
+  // Deliberate comparison is separate from suggested duplicates. A provider
+  // often has several unrelated camps, including programs with similar names.
+  const siteKey = (r: DirectoryRecord) => {
+    const host = r.kind === 'camp' && parseDomain(r.url);
+    return host ? JSON.stringify([r.community, host]) : null;
+  };
+  const sites = new Map<string, DirectoryRecord[]>();
+  for (const row of records) {
+    const key = siteKey(row);
+    if (!key) continue;
+    const camps = sites.get(key) ?? [];
+    camps.push(row);
+    sites.set(key, camps);
+  }
+  const related = (row: DirectoryRecord) => sites.get(siteKey(row) ?? '') ?? [];
+  const anchor = tab === 'duplicates' && entity ? byId.get('camp' + entity) : undefined;
+  const pairs = tab === 'duplicates' && entity
+    ? anchor ? related(anchor).filter(other => other.id !== anchor.id).map(other => [anchor, other]) : []
+    : suggested;
   const counts: Record<string, number> = {
     drafts: drafts.length,
     providers: candidates.length,
     flags: flags.length,
-    duplicates: pairs.length,
+    duplicates: suggested.length,
   };
   const start = (page - 1) * 30;
   const items =
@@ -251,7 +272,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
               ))
           : tab === 'duplicates'
             ? pairs
-                .filter((pair) => pair.some((r) => matches(r.name, r.url, r.city, r.provider)))
+                .filter((pair) => pair.some((r) => r !== anchor && matches(r.name, r.url, r.city, r.provider)))
                 .map((pair) => (
                   <article key={pair.map((r) => r.id).join('/')} className="grid gap-4 md:grid-cols-2">
                     {pair.map((r, i) => {
@@ -259,7 +280,11 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                       return (
                         <div key={r.id} className="space-y-3">
                           <Listing row={r} year={year} />
-                          {other.visible || r.kind === 'provider' ? (
+                          {r.reviews > 0 ? (
+                            <p>Resolve pending changes before merging this record.</p>
+                          ) : r.hasCurrentSessions ? (
+                            <p>Keep this listing while it has current or upcoming sessions.</p>
+                          ) : other.visible || r.kind === 'provider' ? (
                             <DecisionForm
                               kind={r.kind}
                               id={r.id}
@@ -280,6 +305,12 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                 .map((r) => (
                   <article key={r.id} className="flex flex-wrap items-center justify-between gap-3">
                     <Listing row={r} year={year} />
+                    {related(r).length > 1 && (
+                      <Link className="btn-secondary text-xs" prefetch={false}
+                        href={href('duplicates', { entity: r.id })}>
+                        Compare camps on this site
+                      </Link>
+                    )}
                     {!r.draft && <DecisionForm id={r.id} kind="camp" version={r.version} action="hold" />}
                     <Link className="btn-secondary text-xs" href={editor('camp', r.id)}>
                       {r.draft ? 'Review draft' : 'Edit camp'}
@@ -352,17 +383,24 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         </p>
       )}
       {tab === 'duplicates' && (
-        <p>
-          Compare programs and locations before merging. The record you merge is archived. The other record
-          keeps its details.
-        </p>
+        <div className="space-y-2">
+          {entity ? (
+            <h2 className="font-semibold">
+              {anchor ? `Compare ${anchor.name} with other camps on this website` : 'Camp unavailable for comparison'}
+            </h2>
+          ) : (
+            <p>These records share a website and have matching names or provider domains. For different camp names, choose “Compare camps on this site” from Season readiness or Camp drafts.</p>
+          )}
+          <p>Check the program, location and dates. Separate programs often share a website. Merging archives one record and keeps the other record’s details.</p>
+          {entity && <Link className="underline" href={href('duplicates')}>Back to suggested duplicates</Link>}
+        </div>
       )}
       {tab === 'providers' && (
         <Link className="inline-block underline" href="/admin/aggregators">
           Manage discovery sources
         </Link>
       )}
-      <form className="flex flex-wrap items-end gap-2" action="/admin/directory">
+      <Form className="flex flex-wrap items-end gap-2" action="/admin/directory">
         <input type="hidden" name="tab" value={tab} />
         <input type="hidden" name="filter" value={filter} />
         {entity && <input type="hidden" name="entity" value={entity} />}
@@ -393,12 +431,12 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           </label>
         )}
         <button className="btn-secondary">Search</button>
-        {(q || entity) && (
-          <Link className="btn-secondary" href={href(tab)}>
+        {(q || (entity && tab === 'history')) && (
+          <Link className="btn-secondary" href={href(tab, anchor && q ? { entity } : {})}>
             Clear
           </Link>
         )}
-      </form>
+      </Form>
       <p role="status" className="text-sm">
         {total} results{pages > 1 && ' · Page ' + page + ' of ' + pages}
       </p>

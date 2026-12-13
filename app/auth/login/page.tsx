@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Compass, Mail, Lock, LogIn, AlertCircle, TreePine } from "lucide-react";
 import { authReturnPath } from "@/lib/auth-return-path";
+import { useHydrated } from "@/lib/use-hydrated";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -19,8 +20,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = authReturnPath(searchParams.get("next"));
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const ready = useHydrated();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,8 +31,11 @@ function LoginForm() {
     }
   }, [searchParams]);
 
-  const handleEmailLogin = async (e: React.FormEvent) => {
+  const handleEmailLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
     setLoading(true);
     setError(null);
 
@@ -99,7 +102,7 @@ function LoginForm() {
           {/* Google Sign In */}
           <button
             onClick={handleGoogleLogin}
-            disabled={googleLoading}
+            disabled={!ready || googleLoading || loading}
             className="auth-oauth-button"
           >
             {googleLoading ? (
@@ -122,24 +125,25 @@ function LoginForm() {
           </div>
 
           {/* Email form */}
-          <form onSubmit={handleEmailLogin} className="space-y-4">
+          <form method="post" onSubmit={handleEmailLogin} className="space-y-4">
             {error && (
-              <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">
+              <div role="alert" className="flex items-center gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 {error}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold auth-label uppercase tracking-wider mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-semibold auth-label uppercase tracking-wider mb-1.5">
                 Email
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 auth-muted" />
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  id="login-email"
+                  name="email"
+                  autoComplete="username"
                   placeholder="you@example.com"
                   required
                   className="input-field pl-10"
@@ -149,7 +153,7 @@ function LoginForm() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold auth-label uppercase tracking-wider">
+                <label htmlFor="login-password" className="block text-xs font-semibold auth-label uppercase tracking-wider">
                   Password
                 </label>
                 <Link href="/auth/forgot-password" className="text-xs auth-link">
@@ -160,8 +164,9 @@ function LoginForm() {
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 auth-muted" />
                 <input
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  id="login-password"
+                  name="password"
+                  autoComplete="current-password"
                   placeholder="••••••••"
                   required
                   className="input-field pl-10"
@@ -171,7 +176,7 @@ function LoginForm() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={!ready || googleLoading || loading}
               className="btn-primary w-full py-3 text-base disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (

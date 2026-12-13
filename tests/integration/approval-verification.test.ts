@@ -336,6 +336,16 @@ describe('approving a crawl proposal re-derives the camp from reviewed claims', 
     expect(rows.map((row) => row.claimId.split('.field.')[1])).toEqual(['categories', 'category', 'description', 'schedules']);
   });
 
+  it('refuses a previously saved fractional age without replacing the existing groups', async () => {
+    const campId = await seedCamp();
+    const proposal = await seedProposal(campId, {
+      ageGroups: listDiff([], [{ label: 'Ages 6 - 10', minAge: 4.92, maxAge: 10, minGrade: null, maxGrade: null }], ['Ages 6 - 10']),
+    }, { snapshot: true });
+    await expect(review(proposal.id, 'all')).rejects.toThrow(/whole years/);
+    const { rows } = await getTestPool().query('SELECT "minAge", "maxAge" FROM "CampAgeGroup" WHERE "campId" = $1', [campId]);
+    expect(rows).toEqual([{ minAge: 6, maxAge: 10 }]);
+  });
+
   it('refuses a single value that its own list does not hold, before writing anything', async () => {
     const campId = await seedCamp();
     const proposal = await seedProposal(campId, {

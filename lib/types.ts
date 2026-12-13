@@ -299,8 +299,7 @@ export interface CampFilters {
   category?: CampCategory;
   campType?: CampType;
   neighborhood?: string;
-  minAge?: number;
-  maxAge?: number;
+  ageGroup?: { minAge: number; maxAge: number; minGrade: number; maxGrade: number };
   week?: string;
   maxCost?: number;
   lunchIncluded?: boolean;

@@ -62,6 +62,11 @@ describe('reading the years a text states', () => {
     expect([...yearsStatedIn('2026–2027 school year')].sort()).toEqual([2026, 2027]);
     expect([...yearsStatedIn('Starts 2027-06-14')]).toEqual([2027]);
     expect([...yearsStatedIn('6/14/2027')]).toEqual([2027]);
+    expect([...yearsStatedIn('06/21/2027-06/25/2027')]).toEqual([2027]);
+    expect([...yearsStatedIn('08/02/2027 – 08/06/2027')]).toEqual([2027]);
+    expect([...yearsStatedIn('12/28/2026 to 01/03/2027')]).toEqual([2026, 2027]);
+    expect(yearsStatedIn('2027-02/31/2027')).toContain(2002);
+    expect(yearsStatedIn('2027-06/25/26')).toContain(2026);
     expect([...yearsStatedIn('Tuition $2027 per session')]).toEqual([]);
     expect([...yearsStatedIn('Week 1: June 14 - June 18')]).toEqual([]);
   });
@@ -509,6 +514,10 @@ describe('fix round 5: a multi-year date line binds each date to its own year', 
     ['June 14, 2026 - June 18, 2027', '2026-06-14', '2026-06-18', false],
     ['June 14 2026 (rescheduled from June 7 2025)', '2025-06-14', '2025-06-14', false],
     ['June 14 2026 (rescheduled from June 7 2025)', '2026-06-14', '2026-06-14', false],
+    ['Full Day Camp (06/21/2027-06/25/2027)', '2027-06-21', '2027-06-25', true],
+    ['Morning Camp (08/02/2027-08/06/2027)', '2027-08-02', '2027-08-06', true],
+    ['12/28/2026-01/03/2027', '2026-12-28', '2027-01-03', true],
+    ['12/28/2026-01/03/2027', '2027-12-28', '2027-01-03', false],
     ['6/14/2026 - 6/18/2027', '2026-06-14', '2027-06-18', true],
     ['6/14/2026 - 6/18/2027', '2027-06-14', '2027-06-18', false],
     ['Week of June 14, 2026 (Class of 3, 2027)', '2027-06-14', '2027-06-18', false],

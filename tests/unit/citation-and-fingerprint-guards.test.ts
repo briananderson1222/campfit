@@ -52,6 +52,24 @@ describe("the content fingerprint", () => {
   const request = { targetSchema: CAMP_TARGET_SCHEMA, fieldHints: CAMP_FIELD_HINTS, provider: "relay-extraction-provider:codex:gpt-6.1-sol" };
   const base = fingerprintPreparedText(preparedText, request);
 
+  it("keeps the image description and dates without fingerprinting inline image bytes", () => {
+    const page = (byte: string, day: number) =>
+      `<main><img alt="Summer camp" src="data:image/png;base64,${byte.repeat(70000)}"><p>June ${day}, 2027</p></main>`;
+    const first = prepareAndChunk(page("A", 21), "html");
+    expect(first.chunks).toHaveLength(1);
+    expect(first.fullText).toContain("Summer camp");
+    expect(first.fullText).toContain("June 21, 2027");
+    expect(first.fullText).not.toContain("data:image");
+    const artifact = createPreparedArtifact(first.fullText, { preparationMode: "markdown", sourceSnapshotRef: SNAPSHOT_REF });
+    for (const day of [21, 22]) {
+      const body = page("B", day);
+      const check = resolveCitationText({ snapshotRef: SNAPSHOT_REF, snapshot: { body, contentType: "html" }, preparedArtifact: artifact });
+      expect(check.ok).toBe(day === 21);
+      const fingerprint = fingerprintPreparedText(prepareAndChunk(body, "html").fullText, request);
+      expect(fingerprint === fingerprintPreparedText(first.fullText, request)).toBe(day === 21);
+    }
+  });
+
   it("is stable for the same text and request", () => {
     expect(fingerprintPreparedText(preparedText, { ...request, fieldHints: { ...CAMP_FIELD_HINTS } })).toBe(base);
   });

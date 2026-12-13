@@ -1,4 +1,4 @@
-import type { CampPricing, PricingUnit } from "./types";
+import type { CampAgeGroup, CampFilters, CampPricing, PricingUnit } from "./types";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -26,16 +26,45 @@ export function lowestRate(pricing: CampPricing[], unit?: PricingUnit): CampPric
   }, null);
 }
 
-export function getAgeRangeSummary(
-  ageGroups: { minAge: number | null; maxAge: number | null; label: string }[]
-): string {
+export function matchesAgeGroup(
+  group: Pick<CampAgeGroup, "minAge" | "maxAge" | "minGrade" | "maxGrade">,
+  selection: NonNullable<CampFilters["ageGroup"]>,
+): boolean {
+  if (group.minGrade != null || group.maxGrade != null) {
+    return (group.minGrade ?? -1) <= selection.maxGrade && (group.maxGrade ?? 12) >= selection.minGrade;
+  }
+  if (group.minAge == null && group.maxAge == null) return false;
+  return (group.minAge ?? 0) <= selection.maxAge && (group.maxAge ?? Infinity) >= selection.minAge;
+}
+
+type AgeBand = { minAge: number | null; maxAge: number | null; label: string };
+
+/** Keep grades and program labels alongside ages, without printing a range twice. */
+export function formatAgeBand({ label, minAge, maxAge }: AgeBand): string {
+  const name = label.trim();
+  if (minAge == null || maxAge == null) return name || "Ages not listed";
+  const range = minAge === maxAge ? `Age ${minAge}` : `Ages ${minAge}–${maxAge}`;
+  if (!name) return range;
+  const match = /^(?:ages?\s*)?(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)(?:\s+years? old)?(?=$|[\s,;()])/i.exec(name);
+  if (match && Number(match[1]) === minAge && Number(match[2]) === maxAge) {
+    return range + name.slice(match[0].length);
+  }
+  if (minAge === maxAge && name.toLowerCase() === range.toLowerCase()) return range;
+  return `${name} (${range.toLowerCase()})`;
+}
+
+export function getAgeRangeSummary(ageGroups: AgeBand[]): string {
   if (ageGroups.length === 0) return "Ages not listed";
-  if (ageGroups.length === 1) return ageGroups[0].label;
-
-  const allAges = ageGroups.flatMap((g) => [g.minAge, g.maxAge].filter(Boolean));
-  if (allAges.length === 0) return ageGroups.map((g) => g.label).join(", ");
-
-  const min = Math.min(...(allAges as number[]));
-  const max = Math.max(...(allAges as number[]));
-  return `Ages ${min}-${max}`;
+  if (ageGroups.length === 1) return formatAgeBand(ageGroups[0]);
+  // Joining unrelated bands into a single range can imply eligibility in a gap.
+  const labels = [...new Set(ageGroups.map(formatAgeBand))];
+  if (ageGroups.some(g => g.minAge == null || g.maxAge == null)) return labels.join(", ");
+  const sorted = [...ageGroups].sort((a, b) => a.minAge! - b.minAge!);
+  let max = sorted[0].maxAge!;
+  for (const band of sorted.slice(1)) {
+    const adjacent = Number.isInteger(max) && Number.isInteger(band.minAge) ? 1 : 0;
+    if (band.minAge! > max + adjacent) return labels.join(", ");
+    max = Math.max(max, band.maxAge!);
+  }
+  return formatAgeBand({ minAge: sorted[0].minAge, maxAge: max, label: "" });
 }

@@ -1,3 +1,4 @@
+import { validAgeBounds } from '@/lib/age-bounds';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
@@ -17,12 +18,9 @@ export async function PUT(req: Request, props: { params: Promise<{ campId: strin
   if (ageGroups.some(row => typeof row?.label !== 'string' || !row.label.trim())) {
     return NextResponse.json({ error: 'Give every age group a label or remove the unused row.' }, { status: 400 });
   }
-  if (ageGroups.some(row =>
-    [row.minAge, row.maxAge, row.minGrade, row.maxGrade].some(n => n != null && !Number.isInteger(n)) ||
-    (row.minAge != null && row.minAge < 0) || (row.maxAge != null && row.maxAge < 0) ||
-    (row.minAge != null && row.maxAge != null && row.minAge > row.maxAge) ||
-    (row.minGrade != null && row.maxGrade != null && row.minGrade > row.maxGrade)
-  )) return NextResponse.json({ error: 'Check the minimum and maximum age and grade for each group.' }, { status: 400 });
+  if (!ageGroups.every(validAgeBounds)) {
+    return NextResponse.json({ error: 'Check the minimum and maximum age and grade for each group. Use whole years and put any month cutoff in the label.' }, { status: 400 });
+  }
 
   try {
     const rows = await replaceAdminCampAgeGroups(params.campId, ageGroups, auth.access.email);

@@ -332,6 +332,9 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
   page,
 }) => {
   await login(page, 'parent', '/c/denver/camps/print');
+  await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
+  const directory = await (await page.request.get('/llms-full.txt')).text();
+  expect(directory).toContain('**Ages:** Ages 5–10\n');
   await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
   expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
@@ -502,6 +505,7 @@ test('families can search, compare and remove camps without crossing communities
   await page.reload();
   await button(page, 'Compare selected camps').click();
   await expect(page.getByRole('table')).toContainText('Watercolor Workshop');
+  await expect(page.getByRole('table').getByText('Ages 5–10', { exact: true })).toHaveCount(1);
   // One closed listing and one undated placeholder. Neither offers registration.
   await expect(page.getByRole('link', { name: 'Visit camp website' })).toHaveCount(2);
   await expect(page.getByRole('link', { name: 'Register', exact: true })).toHaveCount(0);
@@ -861,6 +865,10 @@ test('empty calendars lead back to the local directory and weekly budgets compar
       ('rates','rates','Studio rates','boulder','SUMMER_DAY','ARTS'),
       ('daily','daily','Drop in','boulder','SUMMER_DAY','ARTS'),
       ('limit','limit','At the limit','boulder','SUMMER_DAY','ARTS');
+    INSERT INTO "CampAgeGroup" (id,"campId",label,"minAge","maxAge") VALUES
+      ('rates-kids','rates','Ages 5-10',5,10),('daily-kids','daily','School age',null,null);
+    INSERT INTO "CampAgeGroup" (id,"campId",label,"minGrade","maxGrade") VALUES
+      ('limit-grades','limit','Grades 6–8',6,8);
     INSERT INTO "CampPricing" (id,"campId",label,amount,unit) VALUES
       ('rates-day','rates','Daily',35,'PER_DAY'),('rates-week','rates','Weekly',175,'PER_WEEK'),
       ('daily-day','daily','Daily',28,'PER_DAY'),('limit-week','limit','Weekly',200,'PER_WEEK');
@@ -873,6 +881,17 @@ test('empty calendars lead back to the local directory and weekly budgets compar
   await expect(page.locator('.camp-card').filter({ hasText: 'Studio rates' })).toContainText('$35/day');
   await page.getByTitle('Toggle filters').click();
   await expect(page.getByText('No summer dates listed yet.')).toBeVisible();
+  const ageFilter = page.getByRole('button', { name: 'K-2nd (5-8)' });
+  await ageFilter.click();
+  await expect(ageFilter).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('(1 active)')).toBeVisible();
+  await expect(page.locator('.camp-card')).toHaveCount(1);
+  await expect(page.locator('.camp-card')).toContainText('Ages 5–10');
+  const grades = page.getByRole('button', { name: '6th-8th (11-14)' });
+  await grades.click();
+  await expect(page.locator('.camp-card')).toHaveCount(1);
+  await expect(page.locator('.camp-card')).toContainText('Grades 6–8');
+  await grades.click();
   await page.getByRole('button', { name: 'Under $200' }).click();
   await expect(page.locator('.camp-card')).toHaveCount(1);
   await expect(page.locator('.camp-card')).toContainText('$175/week');
@@ -963,4 +982,36 @@ test('a moderator can add a local provider lead and find the reviewer note', asy
   await expect(page).toHaveURL(/\/admin\/providers\/[^/]+$/);
   await page.getByRole('link',{name:'Decision history'}).click();
   await expect(page.getByText('Checked the ranch website')).toBeVisible();
+});
+
+test('a moderator compares differently named camps on the same site and keeps the current listing', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,city) VALUES
+    ('old-zoo','old-zoo','Summer Safari','https://zoo.example/old','denver','SUMMER_DAY','OTHER','Denver'),
+    ('new-zoo','new-zoo','Zoo Programs','https://www.zoo.example/camps','denver','SUMMER_DAY','OTHER','Denver'),
+    ('zoo-day','zoo-day','School Day','https://zoo.example/day','denver','SUMMER_DAY','OTHER','Denver'),
+    ('zoo-far','zoo-far','Another Zoo','https://zoo.example/far','boulder','SUMMER_DAY','OTHER','Boulder');
+    INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
+      VALUES ('zoo-week','new-zoo','Summer','2099-06-15','2099-06-19')`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, 'moderator', '/admin/directory?year=2027');
+  await page.getByRole('searchbox').fill('Summer Safari');
+  await button(page, 'Search').click();
+  const card = page.getByRole('article').filter({ hasText: 'Summer Safari' });
+  await card.getByRole('link', { name: 'Compare camps on this site' }).click();
+  await expect(card).toHaveCount(2);
+  await expect(page.getByText('Another Zoo')).toHaveCount(0);
+  await page.getByRole('searchbox').fill('Zoo Programs');
+  await button(page, 'Search').click();
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Keep this listing while it has current or upcoming sessions.');
+  await card.getByRole('button', { name: 'Merge duplicate' }).click();
+  await expect(card).toContainText('Keep Zoo Programs');
+  await card.getByLabel('Decision note').fill('Same location and program in the current catalog');
+  await button(page, 'Confirm merge duplicate').click();
+  await expect(page).toHaveURL(/tab=history&entity=old-zoo/);
+  await expect(page.getByText(/Same location and program/)).toBeVisible();
+  const redirect = await page.request.get('/c/denver/camps/old-zoo', { maxRedirects: 0 });
+  expect(redirect.status()).toBe(307);
+  expect(redirect.headers().location).toContain('/c/denver/camps/new-zoo');
 });

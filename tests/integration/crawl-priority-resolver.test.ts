@@ -182,6 +182,16 @@ afterAll(async () => {
 });
 
 describe("resolveCrawlCandidates (AC1)", () => {
+  it("applies an exact selection before ranking and keeps the community and cooldown filters", async () => {
+    await seedCamps();
+    const opts = { priority: "stale" as const, limit: 1, dueOnly: true, communitySlug: "boulder" };
+    const campSlugs = ["coming-soon", "never-crawled-1", "missing-%"];
+    expect(await sluggify(await resolveCrawlCandidates({ ...opts, campSlugs }))).toEqual(["coming-soon"]);
+    expect(await resolveCrawlCandidates({ ...opts, campSlugs: [] })).toEqual([]);
+    await getTestPool().query(`UPDATE "Camp" SET "lastCrawlAttemptAt" = now() WHERE slug = 'coming-soon'`);
+    expect(await resolveCrawlCandidates({ ...opts, campSlugs })).toEqual([]);
+  });
+
   it("never_crawled: only camps no crawl has completed for, whatever their verification state, and only crawlable ones", async () => {
     await seedCamps();
 
