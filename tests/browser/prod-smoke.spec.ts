@@ -7,6 +7,12 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   const errors = collectBrowserErrors(page);
   const adminReviewPath = requiredEnv('PROD_SMOKE_ADMIN_REVIEW_PATH');
 
+  // Exercise the deployed request adapter without adding a synthetic view.
+  const activity = await page.request.post('/api/activity', {
+    headers: { Origin: appOrigin, 'X-CampFit-Action': 'home', 'Sec-GPC': '1', DNT: '1' },
+  });
+  expect(activity.status()).toBe(204);
+
   for (const name of ['insights','speed-insights']) {
     const script = await page.request.get('/_vercel/'+name+'/script.js');
     expect(script.ok()).toBe(true);

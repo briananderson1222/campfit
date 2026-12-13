@@ -14,6 +14,30 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.waitForURL('http://127.0.0.1:3198' + path);
 }
 
+test('empty browser posts count once in public activity and honor opt-outs', async ({ page }) => {
+  const db = getTestPool();
+  await db.query('TRUNCATE "PublicActivity"');
+  await page.goto('/auth/login');
+  const status = await page.evaluate(async () => {
+    const response = await fetch('/api/activity', {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+      headers: { 'X-CampFit-Action': 'provider_visit' },
+    });
+    return response.status;
+  });
+  expect(status).toBe(204);
+  const headers = { Origin: new URL(page.url()).origin, 'X-CampFit-Action': 'provider_visit' };
+  const optedOut = await page.request.post('/api/activity', { headers: { ...headers, 'Sec-GPC': '1' } });
+  expect(optedOut.status()).toBe(204);
+  const withBody = await page.request.post('/api/activity', { headers, data: 'unexpected' });
+  expect(withBody.status()).toBe(400);
+  expect((await db.query('SELECT event, total::int FROM "PublicActivity"')).rows)
+    .toEqual([{ event: 'provider_visit', total: 1 }]);
+  await login(page);
+  const traffic = page.getByRole('region', {name:'Public activity'});
+  await expect(traffic.locator('dl > div').filter({ hasText: 'Provider clicks' }).locator('dd')).toHaveText('1');
+});
+
 test('only site admins see mail setup and aggregate alert failures', async ({ page, context }) => {
   await getTestPool().query(`INSERT INTO "Notification" ("userId",type,channel,title,body,"scheduledFor",status)
     VALUES ('parent','REGISTRATION_OPENS','EMAIL','Private alert','Private message body',now() AT TIME ZONE 'UTC','FAILED')`);
