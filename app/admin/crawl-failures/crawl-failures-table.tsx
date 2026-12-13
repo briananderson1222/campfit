@@ -41,6 +41,8 @@ function recommendation(kind: string, pending: boolean) {
       return 'No page snapshot was captured for this fetch. Retry the crawl. If it fails again, check snapshot storage.';
     case 'NO_ITEMS':
       return 'Traverse found no extractable camp/program content on this page. Verify the URL points at a program page.';
+    case 'PROGRAM_MISMATCH':
+      return 'Find the summer registration page before retrying. Check the season, program and location on the booking form.';
     case 'AMBIGUOUS_MATCH':
       return "Several programs share this page. Look for a link to this camp’s dates and location before retrying.";
     case 'PARSE_FAILURE':
@@ -174,6 +176,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
               <option value="CONFIG_ERROR">Config error</option>
               <option value="NO_SNAPSHOT">No snapshot</option>
               <option value="NO_ITEMS">No items found</option>
+              <option value="PROGRAM_MISMATCH">Wrong program or season</option>
               <option value="AMBIGUOUS_MATCH">Ambiguous match</option>
               <option value="PARSE_FAILURE">Parse failure</option>
               <option value="FETCH_FAILURE">Fetch failure</option>
@@ -207,7 +210,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                     <span className="text-xs font-semibold text-bark-500">
                       {row.isPublic ? (row.hasSeasonDates ? `Has ${year} dates` : `No ${year} dates`) : 'Draft or hidden'}
                     </span>
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">{kind}</span>
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">{kind === 'PROGRAM_MISMATCH' ? 'Wrong program or season' : kind}</span>
                     <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">{row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'}</span>
                   </div>
                   <p className="mt-1 text-xs text-bark-400">

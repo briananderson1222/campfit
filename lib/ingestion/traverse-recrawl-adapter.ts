@@ -30,7 +30,7 @@
  * So this module calls the lower-level `runTraverseFetchAndAssemble`
  * (traverse-pipeline.ts) — fetch + shell-retry + per-item grouping, with NO
  * sink-routing and NO `itemToProposedChanges` diffing — then does its own
- * item SELECTION scoped to the known camp (single-item page: unambiguous;
+ * item SELECTION scoped to the known camp (check the selected program against the listing;
  * multi-item/shared-listing page: match by the known camp's own name among
  * that page's items, or fail loudly as ambiguous — never guess), and its own
  * diffing via the real `computeDiff`.
@@ -48,7 +48,7 @@
 import { describeIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import type { ExtractionCoverageEntry, ExtractionModelSource, ExtractionProvider } from "@kontourai/traverse";
 import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetch";
-import type { Camp } from "@/lib/types";
+import { primaryCampType, type Camp } from "@/lib/types";
 import type { ProposedChanges } from "@/lib/admin/types";
 import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
 import { itemDisplayName } from "./traverse-extractor";
@@ -355,7 +355,7 @@ function singleProgramWithRepeatedHeading(items: AssembledItem[]): AssembledItem
   return program;
 }
 
-type ItemSelectionFailureReason = "no-items" | "ambiguous-multi-item";
+type ItemSelectionFailureReason = "no-items" | "ambiguous-multi-item" | "program-mismatch";
 
 type ItemSelection =
   | { item: AssembledItem }
@@ -404,6 +404,32 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     reason: "ambiguous-multi-item",
     detail: `page has ${items.length} items and ${matches.length} name-matched "${campName}" — refusing to guess which one is this camp (shared listing page)`,
   };
+}
+
+// A unique URL can be a provider homepage where the only enrollment
+// announcement belongs to another program. Check the selected item's own
+// evidence before diffing, including on focused retries that skip renaming.
+function checkProgram(selection: ItemSelection, current: Camp): ItemSelection {
+  if ("reason" in selection || primaryCampType(current) !== "SUMMER_DAY") return selection;
+  const { scalars } = selection.item;
+  const evidence = [
+    scalars.name?.candidateValue, scalars.name?.excerpt, scalars.applicationUrl?.excerpt,
+    scalars.registrationStatus?.excerpt, scalars.registrationOpenDate?.excerpt, scalars.registrationCloseDate?.excerpt,
+  ];
+  const schoolProgram = /\b(?:before|after) ?school (?:programs?|care|classes?|clubs?|enrichment|camps?)\b/;
+  const breakCamp = /\b(?:winter|spring|fall|autumn|holiday) break (?:day )?camps?\b/;
+  const conflicts = evidence.some(value => {
+    if (typeof value !== "string") return false;
+    const text = normalizeItemName(value);
+    return !/\bsummer\b/.test(text) && (schoolProgram.test(text) || breakCamp.test(text));
+  });
+  if (conflicts) {
+    return {
+      reason: "program-mismatch",
+      detail: "The heading or enrollment information refers to a school program or a different break. The summer listing was left unchanged.",
+    };
+  }
+  return selection;
 }
 
 /**
@@ -537,7 +563,7 @@ export async function runTraverseRecrawlForCamp(
     };
   }
 
-  const selection = selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage);
+  const selection = checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage), opts.current);
   if ("reason" in selection) {
     const error = `traverse-recrawl:${selection.reason}: ${selection.detail}`;
     return {

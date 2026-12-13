@@ -63,7 +63,7 @@ async function refresh() {
           const kind = classifyError(event.error);
           failures[kind] = (failures[kind] ?? 0) + 1;
           if (kind === 'EXTRACTION_FAILED') failedPages.add(selectedUrls.get(event.campId) ?? event.campId);
-          if (kind === 'REVIEW_PRESERVED' || kind === 'AMBIGUOUS_MATCH') modelAnswered = true;
+          if (kind === 'REVIEW_PRESERVED' || kind === 'AMBIGUOUS_MATCH' || kind === 'PROGRAM_MISMATCH') modelAnswered = true;
         }
       },
     });

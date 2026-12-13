@@ -867,15 +867,20 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await db.query(`UPDATE "CampChangeProposal" SET status='REJECTED' WHERE id='shared-review'`);
   await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
     { campId: 'print', url: 'https://arts.example/print', error: 'no usable answer' },
+    { campId: 'clay', url: 'https://arts.example/clay', error: 'traverse-recrawl:program-mismatch: afterschool enrollment' },
   ])]);
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
+  await main.getByLabel('Failure Type').selectOption({ label: 'Wrong program or season' });
+  await expect(main.getByText(/Find the summer registration page/)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Retry camp details' })).toHaveCount(0);
   await main.getByLabel('Failure Type').selectOption('EXTRACTION_FAILED');
   await expect(main.getByText(/keeps the listing name and checks ages, grades/)).toBeVisible();
   await db.query(`UPDATE "CampChangeProposal" SET status='PENDING' WHERE id='shared-review'`);
   await main.getByRole('button', { name: 'Retry camp details' }).click();
   await expect(main.getByText(/Reload the queue before retrying/)).toBeVisible();
   await page.reload();
+  await main.getByLabel('Failure Type').selectOption('EXTRACTION_FAILED');
   await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=print');
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
 });
