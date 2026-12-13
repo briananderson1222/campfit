@@ -3,13 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSaves } from "@/lib/saves-context";
-import { formatCampDate } from "@/lib/date-format";
+import { formatRegistrationDate } from "@/lib/date-format";
 import {
   Heart, Mail,
   Trash2, ExternalLink, Crown, MapPin, Calendar, CalendarArrowDown, Loader2,
 } from "lucide-react";
 import {
-  CATEGORY_LABELS, CATEGORY_COLORS, STATUS_CONFIG, getEffectiveStatus, SavedCamp, primaryCategory,
+  CATEGORY_LABELS, CATEGORY_COLORS, STATUS_CONFIG, SavedCamp, primaryCategory,
 } from "@/lib/types";
 import { cn, priceUnit, formatCurrency, lowestRate } from "@/lib/utils";
 import { routes } from "@/lib/routes";
@@ -152,7 +152,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
         ) : (
           savedCamps.map((saved, i) => {
             const camp = saved.camp;
-            const status = STATUS_CONFIG[getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null)];
+            const status = STATUS_CONFIG[camp.registrationStatus];
             const categoryColor = CATEGORY_COLORS[primaryCategory(camp)];
             const lowestPrice = lowestRate(camp.pricing);
 
@@ -205,10 +205,8 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
                   {camp.registrationOpenDate && (
                     <span className="flex items-center gap-1.5 text-amber-500">
                       <Calendar className="w-3.5 h-3.5" />
-                      Reg. opens{" "}
-                      {formatCampDate(camp.registrationOpenDate, {
-                        month: "short", day: "numeric",
-                      })}
+                      Opens{" "}
+                      {formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}
                     </span>
                   )}
                 </div>

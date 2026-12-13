@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatRegistrationDate } from "@/lib/date-format";
 import { scheduleSummary } from "@/lib/public-availability";
 import {
   MapPin,
@@ -15,7 +16,6 @@ import {
   CATEGORY_COLORS,
   STATUS_CONFIG,
   CAMP_TYPE_LABELS,
-  getEffectiveStatus,
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
@@ -30,7 +30,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
   const { slug: communitySlug } = useCommunity();
   const lowestPrice = lowestRate(camp.pricing, weeklyOnly ? "PER_WEEK" : undefined);
   const ageRange = getAgeRangeSummary(camp.ageGroups);
-  const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
+  const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
@@ -55,9 +55,9 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
                 {CAMP_TYPE_LABELS[campTypeVal]}
               </span>
             )}
-            <span className={cn("badge badge-contrast whitespace-nowrap", status.color)}>
+            <span className={cn("badge badge-contrast max-w-full whitespace-normal", status.color)}>
               {effectiveStatus === "COMING_SOON" && camp.registrationOpenDate
-                ? `Opens ${new Date(camp.registrationOpenDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+                ? `Opens ${formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}`
                 : status.label}
             </span>
             <TrustBadge camp={camp} className="badge-contrast" />

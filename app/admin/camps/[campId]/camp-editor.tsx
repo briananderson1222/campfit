@@ -780,7 +780,7 @@ export function CampEditor({
           <EditableField campId={camp.id} field="registrationStatus" label="Registration Status" value={camp.registrationStatus} type="select"
             onAttest={attestProp('registrationStatus')} isAttested={isAttested('registrationStatus')} timeline={fieldTimeline.registrationStatus} />
           <EditableField campId={camp.id} field="registrationOpenDate" label="Registration Open Date" value={camp.registrationOpenDate} type="date" timeline={fieldTimeline.registrationOpenDate} />
-          <EditableField campId={camp.id} field="registrationOpenTime" label="Registration opening time (AM or PM)" value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
+          <EditableField campId={camp.id} field="registrationOpenTime" label="Registration opening time (Mountain time, AM or PM)" value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
           <EditableField campId={camp.id} field="registrationCloseDate" label="Registration Close Date" value={camp.registrationCloseDate} type="date" timeline={fieldTimeline.registrationCloseDate} />
           {/* dataConfidence is derived (lib/admin/verification-authority.ts is the sole computer of it) — read-only here; MarkVerifiedButton above is the only UI action that can move it. */}
           <ReadOnlyField label="Data Confidence" value={camp.dataConfidence} field="dataConfidence" timeline={fieldTimeline.dataConfidence} />

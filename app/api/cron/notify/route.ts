@@ -47,6 +47,7 @@ export async function GET(request: Request) {
           campSlug: camp.slug,
           communitySlug: camp.communitySlug,
           registrationDate: camp.registrationOpenDate,
+          registrationTime: camp.registrationOpenTime,
           websiteUrl: camp.websiteUrl ?? "",
         });
       } catch {

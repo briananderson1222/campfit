@@ -44,6 +44,7 @@ function notify() {
 }
 
 it('sends once across simultaneous and daily runs, then alerts again for a moved opening date', async () => {
+  await getTestPool().query(`UPDATE "Camp" SET "registrationOpenTime" = '6:00 AM'`);
   await Promise.all([notify(), notify()]);
   expect(await (await notify()).json()).toMatchObject({ sent: 0 });
   expect(send).toHaveBeenCalledTimes(1);
@@ -51,6 +52,7 @@ it('sends once across simultaneous and daily runs, then alerts again for a moved
   expect(email.from).toBe('alerts@campfit.test');
   expect(email.html).toContain('https://camp.fit/c/denver/camps/clay');
   expect(email.html).toContain('Pottery &amp; Art');
+  expect(email.html).toContain('at 6:00 AM MT');
   const { rows } = await getTestPool().query('SELECT id,status,"sentAt" FROM "Notification"');
   expect(rows).toEqual([{ id: options.idempotencyKey, status: 'SENT', sentAt: expect.any(Date) }]);
   await getTestPool().query('UPDATE "Camp" SET "registrationOpenDate" = CURRENT_DATE + 5');

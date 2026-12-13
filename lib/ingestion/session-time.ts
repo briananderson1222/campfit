@@ -69,20 +69,25 @@ function fromMinutes(total: number): string {
  * is not a time that says which half of the day it is in.
  */
 export function canonicalTime(value: unknown): string | null {
+  const total = clockMinutes(value);
+  return total === null ? null : fromMinutes(total);
+}
+
+/** Minutes from local midnight for a single unambiguous clock time. */
+export function clockMinutes(value: unknown): number | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
   if (!text) return null;
   const word = /^(noon|midday|midnight)$/i.exec(text);
-  if (word) return word[1]!.toLowerCase() === 'midnight' ? '12:00 AM' : '12:00 PM';
+  if (word) return word[1]!.toLowerCase() === 'midnight' ? 0 : 720;
   const match = new RegExp(`^${CLOCK}\\s*${MERIDIEM}?$`, 'i').exec(text);
   if (!match) return null;
   const [, hourText, minuteText, meridiem] = match;
   const minute = minuteText === undefined ? 0 : Number(minuteText);
   const half = halfOf(meridiem);
-  const total = half
+  return half
     ? twelveHourMinutes(Number(hourText), minute, half)
     : twentyFourHourMinutes(hourText!, minuteText);
-  return total === null ? null : fromMinutes(total);
 }
 
 /** A start and end time a text states as one range ("9am-3pm"), in the stored spelling. */

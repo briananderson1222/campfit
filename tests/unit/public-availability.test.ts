@@ -4,6 +4,7 @@ import { matchesAgeGroup, formatAgeBand, formatCurrency, lowestRate, priceUnit, 
 import { denverDate, type Camp, type CampPricing } from '@/lib/types';
 
 const today = '2026-12-12';
+const now = new Date('2026-12-12T19:00:00Z');
 const expired = { startDate: '2026-07-04', endDate: '2026-07-08' };
 const current = { startDate: '2026-12-11', endDate: today };
 const single = { startDate: today, endDate: null };
@@ -23,20 +24,20 @@ const camp = {
 it('hides standalone spreadsheet flags without altering staff notes or complete sentences', () => {
   for (const interestingDetails of ['Y', 'n', ' TBD ', 'N/A', 'Yes', 'No', '']) {
     const source = { ...camp, interestingDetails };
-    expect(publicAvailability(source, today).interestingDetails).toBeNull();
+    expect(publicAvailability(source, now).interestingDetails).toBeNull();
     expect(source.interestingDetails).toBe(interestingDetails);
   }
   const interestingDetails = 'No camp on June 18.';
-  expect(publicAvailability({ ...camp, interestingDetails }, today).interestingDetails).toBe(interestingDetails);
+  expect(publicAvailability({ ...camp, interestingDetails }, now).interestingDetails).toBe(interestingDetails);
 });
 
 it('does not recycle last season’s opening, hours or registration status', () => {
-  expect(publicAvailability(camp, today)).toMatchObject({
+  expect(publicAvailability(camp, now)).toMatchObject({
     schedules: [], registrationStatus: 'UNKNOWN', registrationOpenDate: null, registrationOpenTime: null,
   });
   expect(camp.schedules).toHaveLength(1);
   expect(camp.registrationOpenDate).toBe('2026-01-04');
-  const status = (changes: Partial<Camp>) => publicAvailability({ ...camp, ...changes }, today).registrationStatus;
+  const status = (changes: Partial<Camp>) => publicAvailability({ ...camp, ...changes }, now).registrationStatus;
   expect(status({ registrationStatus: 'OPEN', registrationOpenDate: null, schedules: [] })).toBe('UNKNOWN');
   expect(status({ registrationStatus: 'CLOSED' })).toBe('CLOSED');
   expect(status({ registrationOpenDate: '2027-02-04' })).toBe('COMING_SOON');
@@ -99,4 +100,20 @@ it('uses school grade eligibility before ages, including PreK, kindergarten and 
   expect(matchesAgeGroup({ ...unknown, minGrade: 0, maxGrade: 0 }, lower)).toBe(true);
   expect(matchesAgeGroup({ ...unknown, maxGrade: -1 }, lower)).toBe(false);
   expect(matchesAgeGroup({ ...unknown, minGrade: 4 }, lower)).toBe(false);
+});
+
+it.each([
+  ['2026-12-15', '6:00 AM', '2026-12-15T13:00:00Z'],
+  ['2027-06-01', '12:30 PM', '2027-06-01T18:30:00Z'],
+  ['2027-06-01', '12:00 AM', '2027-06-01T06:00:00Z'],
+])('opens at the provider time in Denver on %s at %s', (date, time, instant) => {
+  const source = { ...camp, registrationOpenDate: date, registrationOpenTime: time };
+  const before = new Date(Date.parse(instant) - 1);
+  const at = new Date(instant);
+  expect(publicAvailability(source, before).registrationStatus).toBe('COMING_SOON');
+  expect(publicAvailability({ ...source, registrationStatus: 'OPEN' }, before).registrationStatus).toBe('COMING_SOON');
+  expect(publicAvailability(source, at).registrationStatus).toBe('OPEN');
+  for (const status of ['FULL', 'WAITLIST', 'CLOSED'] as const) {
+    expect(publicAvailability({ ...source, registrationStatus: status }, at).registrationStatus).toBe(status);
+  }
 });

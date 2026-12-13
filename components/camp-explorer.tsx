@@ -7,7 +7,7 @@ import { CampCard } from "@/components/camp-card";
 import { SearchBar } from "@/components/search-bar";
 import { CampFiltersPanel } from "@/components/camp-filters";
 import {
-  Camp, denverDate,
+  Camp,
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CampCategory,
   CampFilters,
@@ -72,14 +72,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
     return applyDefaultRanking(matched);
   }, [camps, query, filters]);
 
-  const today = denverDate();
   const comingSoonCamps = camps
-    .filter((c) => {
-      if (c.registrationStatus !== "COMING_SOON") return false;
-      // If registration already opened (today or past), don't show in this section
-      if (c.registrationOpenDate && c.registrationOpenDate <= today) return false;
-      return true;
-    })
+    .filter(c => c.registrationStatus === "COMING_SOON")
     .sort((a, b) => {
       // Camps with a known open date first, sorted soonest first
       if (a.registrationOpenDate && b.registrationOpenDate)
@@ -185,7 +179,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
                 Registration Opening Soon
               </h2>
               <p className="text-sm text-bark-300 mt-1">
-                Set up alerts so you don&apos;t miss the window
+                Opening times are shown in Mountain time. Check the provider’s site for available spots.
               </p>
             </div>
           </div>

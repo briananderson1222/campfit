@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { getAllCamps } from "@/lib/camp-repository";
 import { CampExplorer } from "@/components/camp-explorer";
 
-export const revalidate = 3600;
+// Registration can open at any minute of the day.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(
   props: {
