@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Form from 'next/form';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
+import { pendingSessionSourceChecks, type SessionSourceCheck } from '@/lib/admin/session-source-checks';
 import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { CAMP_TYPE_LABELS, type CampType, summerYear } from '@/lib/types';
@@ -83,6 +84,25 @@ function DecisionDetails({ details }: { details: string }) {
     change
   );
 }
+function SourceChecks({ checks }: { checks: SessionSourceCheck[] }) {
+  return (
+    <details className="w-full">
+      <summary className="cursor-pointer font-semibold underline">
+        Review {checks.length} {checks.length === 1 ? 'session source' : 'session sources'}
+      </summary>
+      <ul className="mt-2 divide-y divide-cream-300">
+        {checks.map((check) => (
+          <li key={check.id} className="space-y-1 py-3">
+            <p className="font-semibold">{check.label} · {check.startDate} to {check.endDate}</p>
+            <p>{check.summary}</p>
+            <p>AI check on {check.observed} · <Source url={check.source} /></p>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
   return (
     <div className="min-w-0 space-y-1">
@@ -148,8 +168,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     .slice(0, 160);
   const entity = tab === 'history' || tab === 'duplicates' ? String(params.entity ?? '') : '';
   const filter =
-    tab === 'season' && params.filter && Object.hasOwn(filters, params.filter)
-      ? (params.filter as keyof typeof filters)
+    tab === 'season' && params.filter && (params.filter === 'sources' || Object.hasOwn(filters, params.filter))
+      ? (params.filter as keyof typeof filters | 'sources')
       : 'all';
   function href(next: string, changes: Record<string, string> = {}) {
     return '/admin/directory?' + new URLSearchParams({ tab: next, year: String(year), ...changes });
@@ -160,7 +180,11 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const matches = (...parts: (string | null)[]) => parts.join(' ').toLowerCase().includes(q.toLowerCase());
   const byId = new Map(records.map((row) => [row.kind + row.id, row]));
   const live = records.filter((r) => r.visible);
+  const sourceChecks = tab === 'season' && filter === 'sources'
+    ? await pendingSessionSourceChecks(scope, year)
+    : new Map<string, SessionSourceCheck[]>();
   const groups = {
+    sources: live.filter(r => !r.verified && sourceChecks.has(r.id)),
     all: live,
     verified: live.filter(r => r.verified),
     verification: live.filter(r => !r.verified).sort((a, b) =>
@@ -326,6 +350,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                     <Link className="btn-secondary text-xs" href={editor('camp', r.id)}>
                       {r.draft ? 'Review draft' : 'Edit camp'}
                     </Link>
+                    {sourceChecks.has(r.id) && <SourceChecks checks={sourceChecks.get(r.id)!} />}
                   </article>
                 ));
   const total = tab === 'history' ? history[0]?.total || 0 : items.length;
@@ -373,6 +398,13 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           </p>
           {filter === 'verification' && (
             <p className="text-sm">Start with camps that have {year} dates, then the most saved camps. Check each provider page and open the requirements to see which fields and sessions need review.</p>
+          )}
+          <Link className="inline-block font-semibold underline" aria-current={filter === 'sources' ? 'true' : undefined}
+            href={href(tab, { filter: 'sources', q })} prefetch={false}>
+            Review AI source checks
+          </Link>
+          {filter === 'sources' && (
+            <p className="text-sm">These AI summaries match saved {year} sessions awaiting staff verification. Availability can change. Open each source to check the program, dates and cabin, then choose Check requirements to record your decision.</p>
           )}
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
             {Object.entries(filters).map(([key, label]) => (
@@ -446,7 +478,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         )}
         <button className="btn-secondary">Search</button>
         {(q || (entity && tab === 'history')) && (
-          <Link className="btn-secondary" href={href(tab, anchor && q ? { entity } : {})}>
+          <Link className="btn-secondary" href={href(tab, tab === 'season' ? { filter } : anchor && q ? { entity } : {})}>
             Clear
           </Link>
         )}
