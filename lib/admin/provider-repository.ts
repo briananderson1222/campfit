@@ -68,7 +68,7 @@ const PROVIDER_CONFIDENCE_COLUMNS = `
 
 /** All providers with rollup stats, ordered by name. */
 export async function getProviders(
-  communitySlug: string | string[] = 'denver',
+  communitySlug: string | string[] | null = 'denver',
   archived: 'active' | 'archived' | 'all' = 'active',
 ): Promise<ProviderWithStats[]> {
   const archivedClause = archived === 'archived'
@@ -76,7 +76,7 @@ export async function getProviders(
     : archived === 'all'
       ? ''
       : `AND p."archivedAt" IS NULL`;
-  const communitySlugs = Array.isArray(communitySlug) ? communitySlug : [communitySlug];
+  const communitySlugs = communitySlug === null ? undefined : Array.isArray(communitySlug) ? communitySlug : [communitySlug];
   const communityScope = communityScopeSql(communitySlugs, `p."communitySlug"`, 1);
   const { rows } = await db().query<ProviderWithStats>(`
     SELECT

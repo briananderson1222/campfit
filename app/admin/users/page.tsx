@@ -1,3 +1,4 @@
+import { staffAreas } from '@/lib/communities';
 import { redirect } from 'next/navigation';
 import { Users } from "lucide-react";
 import { UsersTable } from "./users-table";
@@ -28,7 +29,7 @@ export default async function AdminUsersPage() {
         </div>
       </div>
 
-      <UsersTable initialUsers={users} communities={communities} />
+      <UsersTable initialUsers={users} communities={staffAreas(communities)} />
     </div>
   );
 }

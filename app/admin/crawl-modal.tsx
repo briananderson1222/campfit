@@ -1,5 +1,6 @@
 'use client';
 
+import { areaName, staffAreas } from '@/lib/communities';
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { Button, Checkbox, Dialog, Field, Input, Select } from '@kontourai/ui/react';
@@ -52,7 +53,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
     const controller = new AbortController();
     setLoading(true);
     const params = new URLSearchParams({ priority, limit: String(limit) });
-    if (communities && community && !retryIds?.length) params.set('community', community);
+    if (community && !retryIds?.length) params.set('community', community);
     if (priority === 'specific') {
       if (retryIds?.length) params.set('ids', retryIds.join(','));
       else params.set('q', query.trim());
@@ -87,7 +88,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
 
   function run() {
     if (onboarding) {
-      void start('/api/admin/crawl/onboard-url', { url: url.trim(), communitySlug: community.trim() || 'denver' });
+      void start('/api/admin/crawl/onboard-url', { url: url.trim(), communitySlug: community });
     } else {
       void start('/api/admin/crawl/start', { campIds: camps.map(c => c.id), discover, dueOnly: priority === 'ready' });
     }
@@ -108,7 +109,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
         <Dialog open onClose={close} title={retryWithCampIds?.length ? 'Retry crawl' : 'Run crawl'}
           actions={state === 'idle' ? <>
             <Button onClick={close}>Cancel</Button>
-            <Button variant="primary" disabled={onboarding ? !url.trim() : loading || !camps.length}
+            <Button variant="primary" disabled={onboarding ? !url.trim() || !community : loading || !camps.length}
               onClick={run}>
               {onboarding ? 'Discover programs' : `Crawl ${camps.length} camp${camps.length === 1 ? '' : 's'}`}
             </Button>
@@ -124,19 +125,15 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                   {Object.entries(strategies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </Select>
               </Field>
-              {communities ? (
-                <Field label="Community" htmlFor={id + '-scope'}>
+              <Field label="Community" htmlFor={id + '-scope'}>
                   <Select id={id + '-scope'} value={community} onChange={e => {
-                    setCommunity(e.target.value); setSelected([]); setRetryIds(undefined); setRetryWarning('');
+                    setCommunity(e.target.value); setResults([]); setSelected([]); setRetryIds(undefined); setRetryWarning('');
                   }}>
-                    {communities.map(slug => <option key={slug}>{slug}</option>)}
+                    {!communities && <option value="">{onboarding ? 'Choose a community' : 'All communities'}</option>}
+                    {(communities ?? staffAreas()).map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
                   </Select>
                 </Field>
-              ) : onboarding && (
-                <Field label="Community" htmlFor={id + '-community'}>
-                  <Input id={id + '-community'} value={community} placeholder="denver" onChange={e => setCommunity(e.target.value)} />
-                </Field>
-              )}
+
               {onboarding ? (
                 <Field label="Program listing URL" htmlFor={id + '-url'} hint="We’ll add new programs and crawl them for review.">
                   <Input id={id + '-url'} type="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.org/camps" />

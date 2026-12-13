@@ -125,7 +125,7 @@ export function communityScopeSql(
   columnSql: string,
   firstParamIndex = 1,
 ): { clause: string; values: unknown[] } {
-  if (!communitySlugs || communitySlugs.length === 0) return { clause: '', values: [] };
+  if (!communitySlugs) return { clause: '', values: [] };
   return {
     clause: ` AND ${columnSql} = ANY($${firstParamIndex}::text[])`,
     values: [communitySlugs],

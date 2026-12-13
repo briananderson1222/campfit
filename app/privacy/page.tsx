@@ -57,7 +57,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "CampFit (“CampFit,” “we,” “us,” or “our”) operates the website at https://camp.fit, a directory that helps parents in Denver, Colorado discover kids’ camps and save the ones they are interested in. This policy explains what personal information we collect, why we collect it, who we share it with, and the choices you have.",
+          "CampFit (“CampFit,” “we,” “us,” or “our”) operates the website at https://camp.fit, a directory that helps parents in Colorado discover kids’ camps and save the ones they are interested in. This policy explains what personal information we collect, why we collect it, who we share it with, and the choices you have.",
       },
       {
         kind: "p",
@@ -93,7 +93,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
+          "Followed searches. We store the area, the filters you choose (including age band, neighborhood, week, activity and budget) and which matches you have seen. If you start following while signed out, we temporarily keep the filters in your browser tab to restore them after sign-in for up to 15 minutes. We exclude free-text searches. Unfollow in Saved to remove a search. Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
       },
       {
         kind: "p",
@@ -103,7 +103,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Communications. We send transactional and update emails through Resend — for example a “registration opens soon” alert for a saved camp, or a digest of newly added camps. Resend receives your email address and the names of the camps involved.",
+          "Communications. We use Resend for registration alerts. Resend receives the email address and camp names needed for delivery. Following a search does not subscribe you to email.",
       },
       {
         kind: "p",
@@ -113,12 +113,12 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate page views and performance (Web Vitals); they do not use cross-site tracking cookies or build advertising profiles.",
+          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
       },
       {
         kind: "p",
         text:
-          "Information we do NOT collect today. Our database schema contains optional fields for a phone number, a child age range, and preferred neighborhoods and categories. The current product has no way to enter or save any of these, and we do not collect them today. We do not use third-party advertising cookies, product-analytics trackers (other than the cookieless Vercel Web Analytics noted above), session-replay, or error-tracking that would receive your personal information, and we do not collect your precise geolocation.",
+          "We do not ask for children’s names or birth dates to follow searches. We do not collect precise geolocation or use session replay.",
       },
     ],
   },
@@ -132,7 +132,7 @@ const sections: Section[] = [
         items: [
           "create and secure your account and keep you signed in;",
           "show and manage your saved camps and notes;",
-          "send the camp alerts and digests you have opted into;",
+          "show new matches in Saved and send registration alerts you request,",
           "process and manage your optional Premium subscription;",
           "respond to camp problem reports and support requests; and",
           "operate, maintain, secure, and improve the website.",
@@ -188,7 +188,7 @@ const sections: Section[] = [
           "view and edit your saved camps and notes from your dashboard;",
           "remove individual saved camps;",
           "manage or cancel your Premium subscription through Stripe’s billing portal; and",
-          "stop update/digest emails using the manage/unsubscribe link in those emails.",
+          "unfollow searches and turn off registration alerts in Saved.",
         ],
       },
       {
@@ -205,7 +205,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "CampFit sends transactional/account emails (related to your account and the alerts you asked for) and update emails (such as a digest of newly added camps). You can turn off alerts in your notification settings or via the manage/unsubscribe link in the emails. We honor opt-out requests promptly, and our messages identify CampFit as the sender.",
+          "You can turn off registration emails for individual camps in Saved. Account messages such as email verification are separate. New search matches appear only in Saved.",
       },
     ],
   },

@@ -1,0 +1,82 @@
+import { matchChanges } from '@kontourai/directory';
+import type { User } from '@supabase/supabase-js';
+import { getPool } from './db';
+import { upsertSaveUser } from './save-repository';
+import { getAllCamps } from './camp-repository';
+import { browseOptions, filterCamps } from './camp-search';
+import { AGE_RANGES, type Camp } from './types';
+import { areaName } from './communities';
+import { describePreferences, parsePreferences, type Preferences } from './follow-filters';
+
+type Follow = { id: string; communitySlug: string; filters: Preferences; seen: string[] };
+
+function matches(camps: Camp[], { grade, ...filters }: Preferences, seen: string[]) {
+  const ageGroup = AGE_RANGES.find(a => a.minGrade === grade);
+  const matching = filterCamps(camps, { ...filters, ageGroup });
+  return matchChanges(matching, camp => camp.id, seen);
+}
+
+export async function follow(user: User, area: string, input: unknown) {
+  const camps = await getAllCamps(area);
+  const filters = parsePreferences(input, browseOptions(camps));
+  if (!camps.length || !filters) return false;
+  const db = await getPool().connect();
+  try {
+    await db.query('BEGIN');
+    // Lock the parent row before checking the number of distinct searches.
+    await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.user_metadata?.name ?? '' }, db);
+    const { rows } = await db.query(`INSERT INTO "DirectoryFollow" ("userId","communitySlug",filters,seen)
+      SELECT $1,$2,$3::jsonb,$4::text[] WHERE (SELECT count(*) FROM "DirectoryFollow" WHERE "userId"=$1) < 20
+      ON CONFLICT DO NOTHING RETURNING id`, [user.id, area, filters, matches(camps, filters, []).ids]);
+    // Repeated clicks must not reset the baseline, even at the limit.
+    const exists = rows.length || (await db.query(`SELECT id FROM "DirectoryFollow"
+      WHERE "userId"=$1 AND "communitySlug"=$2 AND filters=$3`, [user.id, area, filters])).rowCount;
+    await db.query('COMMIT');
+    return exists ? true : 'limit';
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  } finally { db.release(); }
+}
+
+// Use the same public projection for initial page loads and acknowledgements.
+// Neither the stored filter object nor historical IDs belong in the response.
+function followSummary(row: Follow, camps: Camp[]) {
+  const { all, added } = matches(camps, row.filters, row.seen);
+  const fresh = new Set(added.map(c => c.id));
+  return {
+    id: row.id, area: row.communitySlug, name: camps[0]?.displayName || areaName(row.communitySlug),
+    label: describePreferences(row.filters), count: fresh.size,
+    items: [...added, ...all.filter(c => !fresh.has(c.id))].map(({ id, name, slug }) => ({ id, name, slug })),
+  };
+}
+
+export async function getFollows(userId: string) {
+  const { rows } = await getPool().query<Follow>(`SELECT id, "communitySlug", filters, seen FROM "DirectoryFollow"
+    WHERE "userId"=$1 ORDER BY "createdAt" DESC`, [userId]);
+  const areas = new Map<string, Promise<Camp[]>>();
+  return Promise.all(rows.map(async row => {
+    const area = row.communitySlug;
+    if (!areas.has(area)) areas.set(area, getAllCamps(area));
+    return followSummary(row, await areas.get(area)!);
+  }));
+}
+
+export async function unfollow(userId: string, id: string) {
+  return (await getPool().query('DELETE FROM "DirectoryFollow" WHERE "userId"=$1 AND id=$2', [userId, id])).rowCount;
+}
+
+export async function acknowledge(userId: string, id: string, ids: string[]) {
+  const { rows: [row] } = await getPool().query<Follow>(
+    'SELECT * FROM "DirectoryFollow" WHERE "userId"=$1 AND id=$2', [userId, id]);
+  if (!row) return null;
+  const displayed = new Set(ids);
+  const camps = await getAllCamps(row.communitySlug);
+  const { added } = matches(camps, row.filters, row.seen);
+  // Merge with concurrent acknowledgements, leaving unseen arrivals unread.
+  const { rows: [updated] } = await getPool().query<{ seen: string[] }>(`
+    UPDATE "DirectoryFollow" SET seen=ARRAY(SELECT DISTINCT unnest(seen || $3::text[]))
+    WHERE "userId"=$1 AND id=$2 RETURNING seen`,
+    [userId, id, added.filter(c => displayed.has(c.id)).map(c => c.id)]);
+  return updated ? followSummary({ ...row, seen: updated.seen }, camps) : null;
+}

@@ -31,6 +31,9 @@ importers:
       '@kontourai/datum':
         specifier: ^0.8.0
         version: 0.8.0(playwright@1.60.0)
+      '@kontourai/directory':
+        specifier: workspace:*
+        version: link:packages/directory
       '@kontourai/dispatch':
         specifier: ^0.7.0
         version: 0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.0(playwright@1.60.0))
@@ -164,6 +167,8 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@25.9.2)(jsdom@26.1.0(supports-color@7.2.0))(vite@7.3.8(@types/node@25.9.2)(jiti@2.7.0)(lightningcss@1.32.0)(tsx@4.22.4)(yaml@2.9.0))
+
+  packages/directory: {}
 
 packages:
 

@@ -1,3 +1,4 @@
+import { validSlug } from '@kontourai/directory';
 import { NextResponse } from 'next/server';
 import { getProviders, createProvider, findProviderByDomain } from '@/lib/admin/provider-repository';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -14,13 +15,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => null) ?? {};
   const communitySlug = typeof body.communitySlug === 'string' && body.communitySlug.trim()
     ? body.communitySlug.trim()
     : 'denver';
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  if (!body.name?.trim()) return NextResponse.json({ error: 'name is required' }, { status: 400 });
+  if (!validSlug(communitySlug)) return NextResponse.json({ error: 'Choose a community' }, { status: 400 });
+  if (typeof body.name !== 'string' || !body.name.trim()) return NextResponse.json({ error: 'name is required' }, { status: 400 });
 
   if (!isValidHttpUrl(body.websiteUrl)) {
     return NextResponse.json({ error: 'Website URL must be a valid http(s) URL' }, { status: 400 });

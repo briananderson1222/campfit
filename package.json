@@ -1,7 +1,7 @@
 {
   "name": "camp-fit",
   "version": "0.1.0",
-  "description": "Denver kids-camp discovery platform for parents",
+  "description": "Colorado kids-camp discovery platform for parents",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "example:directory": "tsx examples/build-workshops.tsx",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
@@ -79,6 +80,7 @@
     "report:shadow": "tsx scripts/shadow-precision-report.ts"
   },
   "dependencies": {
+    "@kontourai/directory": "workspace:*",
     "@anthropic-ai/sdk": "^0.102.0",
     "@kontourai/datum": "^0.8.0",
     "@kontourai/dispatch": "^0.7.0",

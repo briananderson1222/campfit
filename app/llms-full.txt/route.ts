@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 /**
  * GET /llms-full.txt — Complete CampFit camp data as markdown.
  * https://llmstxt.org/
@@ -23,7 +24,7 @@ import {
 } from "@/lib/types";
 import { formatAgeBand, formatCurrency, priceUnit } from "@/lib/utils";
 
-const BASE = "https://camp.fit";
+const BASE = directory.origin;
 
 function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string {
   const canonical = `${BASE}/c/${camp.communitySlug}/camps/${camp.slug}`;

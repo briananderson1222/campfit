@@ -1,3 +1,4 @@
+import { selectedScope } from '@kontourai/directory';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -8,19 +9,15 @@ export const dynamic = 'force-dynamic';
 
 export default async function NewCampPage(
   props: {
-    searchParams: Promise<{ providerId?: string }>;
+    searchParams: Promise<{ providerId?: string; community?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
 
-  // Admins see providers across every community (empty array = no scope
-  // filter, matching `communityScopeSql`'s "no filter" semantics); moderators
-  // see only their assigned communities. No hardcoded community — this must
-  // stay in sync with `app/admin/camps/page.tsx`'s own community scoping.
   const providers = await getProviders(
-    auth.access.isAdmin ? [] : auth.access.communities,
+    selectedScope(auth.access.isAdmin ? undefined : auth.access.communities, searchParams.community) ?? null,
     'active',
   );
 
@@ -33,7 +30,7 @@ export default async function NewCampPage(
 
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">New Camp</h1>
-        <p className="mt-1 text-sm text-bark-400">Create a camp linked to a provider, then crawl or edit it from the camp page.</p>
+        <p className="mt-1 text-sm text-bark-400">New camps start as private drafts in the provider’s community. Check the city, source and program before publishing.</p>
       </div>
 
       <NewCampForm

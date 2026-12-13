@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 import { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
@@ -7,6 +8,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/admin", "/dashboard", "/auth/", "/api/"],
     },
-    sitemap: "https://camp.fit/sitemap.xml",
+    sitemap: directory.canonical('/sitemap.xml'),
   };
 }

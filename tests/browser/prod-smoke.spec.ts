@@ -13,6 +13,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/c/denver');
   await expect(page.getByRole('heading').first()).toBeVisible();
 
+  await expectOkNavigation(page, '/c/boulder');
+  await expect(page.getByRole('button', { name: 'Follow Boulder' })).toBeVisible();
   await expectOkNavigation(page, '/bot');
   await expect(page.getByRole('heading', { name: 'About CampFitBot' })).toBeVisible();
   await expectOkNavigation(page, '/contact');
@@ -27,6 +29,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await signIn(page);
   const blockedMutations = await blockFirstPartyMutations(page);
+  await expect(page.getByRole('region', { name: 'Following', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
   await expectOkNavigation(page, '/contact');
   await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
@@ -38,6 +41,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
     .or(page.getByRole('article').getByRole('button', { name: 'Mark reviewed' })).first()).toBeVisible();
   await expectOkNavigation(page, '/admin/directory?filter=sources');
   await expect(page.getByText(/session dates checked by AI in the \d{4} season/)).toBeVisible();
+  await expectOkNavigation(page, '/admin/directory?community=boulder');
+  await expect(page.locator('select[name=community]')).toHaveValue('boulder');
   await expectOkNavigation(page, '/admin/crawls');
   await expect(page.getByRole('region', { name: 'Directory coverage' })).toContainText(/\d+ ready to crawl/, { timeout: 15_000 });
 

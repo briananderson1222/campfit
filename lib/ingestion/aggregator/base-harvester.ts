@@ -157,7 +157,7 @@ export abstract class BaseHarvester {
         listing.websiteUrl ?? null,
         listing.campType ?? 'SUMMER_DAY',
         listing.category ?? 'OTHER',
-        listing.city ?? 'Denver',
+        listing.city ?? '',
         listing.communitySlug ?? 'denver',
         listing.organizationName ?? null,
         listing.sourceUrl,

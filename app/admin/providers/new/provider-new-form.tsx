@@ -1,5 +1,6 @@
 'use client';
 
+import { areaName, staffAreas } from '@/lib/communities';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -97,15 +98,10 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
           />
         </Field>
         <Field label="Community">
-          {communities ? <select aria-label="Community" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+          <select aria-label="Community" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
             value={form.communitySlug} onChange={e => setForm({ ...form, communitySlug: e.target.value })}>
-            {communities.map(slug => <option key={slug}>{slug}</option>)}
-          </select> : <input aria-label="Community"
-            value={form.communitySlug}
-            onChange={(event) => setForm((current) => ({ ...current, communitySlug: event.target.value }))}
-            className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
-            placeholder="denver"
-          />}
+            {(communities ?? staffAreas()).map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
+          </select>
         </Field>
         <Field label="Website URL">
           <input

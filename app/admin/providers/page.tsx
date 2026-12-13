@@ -15,7 +15,7 @@ export default async function AdminProvidersPage(
   if ('error' in auth) return null;
   const archived = searchParams.archived === '1' ? 'archived' : 'active';
   const providers = await getProviders(
-    auth.access.isAdmin ? [] : auth.access.communities,
+    auth.access.isAdmin ? null : auth.access.communities,
     archived,
   );
 

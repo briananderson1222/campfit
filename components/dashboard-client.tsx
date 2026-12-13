@@ -18,13 +18,14 @@ import { routes } from "@/lib/routes";
 
 interface DashboardClientProps {
   initialSaves: SavedCamp[];
+  following?: React.ReactNode;
   userEmail: string;
   isPremium: boolean;
   canUpgrade: boolean;
   freeSaveLimit: number;
 }
 
-export function DashboardClient({ initialSaves, userEmail, isPremium, canUpgrade, freeSaveLimit }: DashboardClientProps) {
+export function DashboardClient({ initialSaves, following, userEmail, isPremium, canUpgrade, freeSaveLimit }: DashboardClientProps) {
   const { setSaved, isSaving } = useSaves();
   const [savedCamps, setSavedCamps] = useState<SavedCamp[]>(initialSaves);
   const [error, setError] = useState('');
@@ -146,6 +147,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium, canUpgrade
           Registration emails may not arrive. Check opening dates on each camp’s website.
         </p>
       )}
+      {following}
       <SavedWeeks saves={savedCamps} />
       {/* Saved camps list */}
       <div className="space-y-4 mb-12">

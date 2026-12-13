@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 import { InviteParents } from "@/components/invite-parents";
 import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
@@ -49,7 +50,7 @@ import { trustStatus } from "@/lib/trust";
 export const dynamic = "force-dynamic";
 
 const loadCamp = cache(getCampBySlug);
-const BASE_URL = "https://camp.fit";
+const BASE_URL = directory.origin;
 
 export async function generateMetadata(
   props: {
@@ -73,7 +74,7 @@ export async function generateMetadata(
     camp.neighborhood && `Located in ${camp.neighborhood}, ${camp.displayName}.`,
   ]);
 
-  const canonicalUrl = `${BASE_URL}/c/${params.community}/camps/${camp.slug}`;
+  const canonicalUrl = routes.campDetail(params.community, camp.slug);
 
   return publicMetadata(canonicalUrl, `${title} — ${camp.displayName} Kids Camp`,
     truncateAtWord(description || `Find program details for ${camp.name} and check the provider’s current schedule.`, 160));
@@ -189,7 +190,7 @@ export default async function CommunityDetailPage(
             </h1>
             {website && (
               <a
-                href={website}
+                data-metric="provider_visit" href={website}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-sm text-pine-500 hover:text-pine-600 mt-1 break-all"
@@ -325,7 +326,7 @@ export default async function CommunityDetailPage(
                         {latePickup && <p>Late pickup until {latePickup}</p>}
                       </div>
                       <a
-                        href={`${routes.campCalendarApi(camp.slug)}?session=${encodeURIComponent(session.id)}`}
+                        data-metric="calendar_export" href={`${routes.campCalendarApi(camp.slug)}?session=${encodeURIComponent(session.id)}`}
                         download
                         aria-label={`Add ${label}, ${dates}${hours && `, ${hours}`} to calendar`}
                         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-pine-600 bg-pine-100 dark:text-pine-200 dark:bg-pine-900"
@@ -466,7 +467,7 @@ export default async function CommunityDetailPage(
           {/* CTA */}
           {registrationLink && (
             <a
-              href={registrationLink}
+              data-metric="provider_visit" href={registrationLink}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary w-full text-base py-4"
@@ -479,7 +480,7 @@ export default async function CommunityDetailPage(
           {/* Calendar export */}
           {camp.schedules.length > 0 && (
             <a
-              href={routes.campCalendarApi(camp.slug)}
+              data-metric="calendar_export" href={routes.campCalendarApi(camp.slug)}
               download
               className="btn-secondary w-full text-sm py-3 flex items-center justify-center gap-2"
             >

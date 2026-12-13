@@ -58,6 +58,7 @@ export class ActivitiesKidsHarvester extends BaseHarvester {
   }
 
   async fetchListings(communitySlug = 'denver', limit?: number): Promise<HarvestedListing[]> {
+    if (communitySlug !== 'denver') throw new Error('This source covers Denver only.');
     const listings: HarvestedListing[] = [];
     let page = 1;
     const maxPages = limit ? Math.ceil(limit / 20) : 20; // ~20 results per page, cap at 20 pages

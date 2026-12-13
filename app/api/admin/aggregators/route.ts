@@ -1,3 +1,4 @@
+import { validSlug } from '@kontourai/directory';
 /**
  * app/api/admin/aggregators/route.ts — campfit#93 Wave 3, Task 3.2 (R1/AC1):
  * `POST` register a new `AggregatorSource`, `GET` list them scoped by
@@ -40,13 +41,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => null) ?? {};
   const communitySlug = typeof body.communitySlug === 'string' && body.communitySlug.trim()
     ? body.communitySlug.trim()
     : 'denver';
 
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!validSlug(communitySlug)) return NextResponse.json({ error: 'Choose a community' }, { status: 400 });
 
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) return NextResponse.json({ error: 'name is required' }, { status: 400 });

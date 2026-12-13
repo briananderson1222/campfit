@@ -19,7 +19,7 @@ export default async function ContactPage() {
       {showInbox && <p>You can also email <a className="underline" href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.</p>}
       {user ? <ContactForm /> : <Link href="/auth/login?next=%2Fcontact" className="btn-primary">Sign in to send a message</Link>}
       <p className="text-sm">To correct dates, fees or other public details, open the camp in the{' '}
-        <Link className="underline" href="/c/denver">directory</Link> and choose <strong>Report an issue</strong>.
+        <Link className="underline" href="/">directory</Link> and choose <strong>Report an issue</strong>.
         Those reports go to local reviewers.</p>
     </article>
   );

@@ -1,3 +1,4 @@
+import { usePathname } from 'next/navigation';
 import Link from "next/link";
 import { Compass } from "lucide-react";
 import { useCommunity } from "@/lib/community-context";
@@ -5,6 +6,7 @@ import { routes } from "@/lib/routes";
 import { InstallCampFit, type InstallOptions } from "./install-campfit";
 
 export function Footer({ install }: { install: InstallOptions }) {
+  const inArea = usePathname().startsWith('/c/');
   const { slug } = useCommunity();
   return (
     <footer className="mt-24 border-t border-cream-400/40 bg-pine-600 text-pine-100">
@@ -32,8 +34,8 @@ export function Footer({ install }: { install: InstallOptions }) {
               Explore
             </h3>
             <div className="flex flex-col gap-2.5">
-              <FooterLink href={routes.community(slug)}>Browse Camps</FooterLink>
-              <FooterLink href={routes.communityCalendar(slug)}>Weekly Calendar</FooterLink>
+              <FooterLink href={inArea ? routes.community(slug) : routes.home()}>Browse Camps</FooterLink>
+              {inArea && <FooterLink href={routes.communityCalendar(slug)}>Weekly Calendar</FooterLink>}
               <FooterLink href="/dashboard">Saved Camps</FooterLink>
             </div>
           </div>

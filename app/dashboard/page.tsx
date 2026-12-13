@@ -1,3 +1,5 @@
+import { getFollows } from '@/lib/follow-repository';
+import { FollowedSearches } from '@/components/follows';
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { checkoutPriceId } from "@/lib/stripe";
@@ -15,11 +17,12 @@ export default async function DashboardPage() {
     redirect("/auth/login");
   }
 
-  const [savedCamps, plan] = await Promise.all([getSavedCamps(user.id), savePlan(user.id)]);
+  const [savedCamps, plan, follows] = await Promise.all([getSavedCamps(user.id), savePlan(user.id), getFollows(user.id)]);
 
   return (
     <DashboardClient
       initialSaves={savedCamps}
+      following={<FollowedSearches key={user.id} follows={follows} />}
       userEmail={user.email ?? ""}
       isPremium={plan.isPremium}
       canUpgrade={Boolean(checkoutPriceId())}

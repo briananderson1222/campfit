@@ -32,6 +32,7 @@ export function Nav({ install }: { install: InstallOptions }) {
   const router = useRouter();
   const pathname = usePathname();
   const ready = useHydrated();
+  const inArea = pathname.startsWith('/c/');
   const login = ready && pathname === "/invite"
     ? "/auth/login?next=" + encodeURIComponent(pathname + window.location.search)
     : "/auth/login";
@@ -114,15 +115,17 @@ export function Nav({ install }: { install: InstallOptions }) {
 
         {/* Desktop links */}
         <div className="hidden lg:flex items-center gap-1">
-          <NavLink href={routes.community(communitySlug)} icon={<Compass className="w-4 h-4" />}>
+          <NavLink href={inArea ? routes.community(communitySlug) : routes.home()} icon={<Compass className="w-4 h-4" />}>
             {t("nav.explore")}
           </NavLink>
+          {inArea && <>
           <NavLink href={routes.communityCalendar(communitySlug)} icon={<CalendarDays className="w-4 h-4" />}>
             {t("nav.calendar")}
           </NavLink>
           <NavLink href={routes.communityCompare(communitySlug, compareList)} icon={<GitCompareArrows className="w-4 h-4" />}>
             {t("nav.compare")}
           </NavLink>
+          </>}
           <NavLink href="/dashboard" icon={<Heart className="w-4 h-4" />}>
             {t("nav.saved")}
           </NavLink>
@@ -213,12 +216,13 @@ export function Nav({ install }: { install: InstallOptions }) {
         <div id="mobile-menu" className="lg:hidden max-h-[calc(100dvh-4.5rem-var(--safe-top)-var(--safe-bottom))] overflow-y-auto overscroll-contain pb-4 border-t border-cream-400/30 dark:border-bark-600/30 mt-1 pt-3 animate-fade-in">
           <div className="flex flex-col gap-1">
             <MobileNavLink
-              href={routes.community(communitySlug)}
+              href={inArea ? routes.community(communitySlug) : routes.home()}
               icon={<Compass className="w-5 h-5" />}
               onClick={() => setMobileOpen(false)}
             >
               {t("nav.exploreCamps")}
             </MobileNavLink>
+            {inArea && <>
             <MobileNavLink
               href={routes.communityCalendar(communitySlug)}
               icon={<CalendarDays className="w-5 h-5" />}
@@ -233,6 +237,7 @@ export function Nav({ install }: { install: InstallOptions }) {
             >
               {t("nav.compareCamps")}
             </MobileNavLink>
+            </>}
             <MobileNavLink
               href="/dashboard"
               icon={<Heart className="w-5 h-5" />}

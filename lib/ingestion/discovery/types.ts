@@ -45,7 +45,7 @@ export interface DiscoverySource {
   key: string;
   /** Human-readable label — recorded on every candidate as `sourceLabel`. */
   label: string;
-  /** Metro/community this source is scoped to. Denver-only for now (hard boundary). */
+  /** Metro/community this source is scoped to. Each source has one geographic boundary. */
   communitySlug: string;
   discover(): Promise<DiscoverySourceResult>;
 }

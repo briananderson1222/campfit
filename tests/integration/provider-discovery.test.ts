@@ -326,3 +326,16 @@ describe("AC4 — provenance", () => {
     expect(new Date(candidate.retrievedAt).toISOString()).toBe(retrievedAt.toISOString());
   });
 });
+
+it('routes Boulder discoveries locally without duplicating providers in other areas', async () => {
+  await insertProvider(pool, { name: 'Denver Company', domain: 'regional.example' });
+  const source = stubSource([
+    { name: 'Studio', city: 'Longmont', websiteUrl: 'https://studio.example' },
+    { name: 'Shared site', city: 'Boulder', websiteUrl: 'https://www.regional.example' },
+    { name: 'Too far', city: 'Denver', websiteUrl: 'https://elsewhere.example' },
+  ], { communitySlug: 'boulder' });
+  const results = await runDiscovery(source, { pool });
+  expect(results).toMatchObject({ enqueuedNew: 1, skippedDuplicate: 1, excludedOutOfMetro: 1 });
+  expect(JSON.stringify(results)).not.toContain('Denver Company');
+  expect(await getPendingCandidates('boulder', pool)).toMatchObject([{ name: 'Studio', communitySlug: 'boulder' }]);
+});

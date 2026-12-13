@@ -23,7 +23,7 @@ export default function BotPage() {
       </section>
       <section>
         <h2 className="font-display text-xl font-bold mb-2">Correct a listing</h2>
-        <p>Find your camp in the <Link className="underline" href="/c/denver">Denver directory</Link> and
+        <p>Find your camp in the <Link className="underline" href="/">camp directory</Link> and
           choose <strong>Report an issue</strong>. Sign in and include the program, location, season and a
           public link showing the correction. You can also report a camp that has closed. Please leave out
           children’s names and booking details.</p>

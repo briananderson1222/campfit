@@ -1,3 +1,4 @@
+import { validSlug } from '@kontourai/directory';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { updateAdminUser } from '@/lib/admin/user-repository';
@@ -19,7 +20,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ userId:
   let communities: string[] | undefined;
   if (assignments !== undefined) {
     if (!Array.isArray(assignments) || assignments.some(a =>
-      typeof a?.communitySlug !== 'string' || !a.communitySlug.trim() ||
+      typeof a?.communitySlug !== 'string' || !validSlug(a.communitySlug.trim()) ||
       (a.role !== undefined && a.role !== 'MODERATOR')
     )) {
       return NextResponse.json({ error: 'Choose valid moderator communities.' }, { status: 400 });

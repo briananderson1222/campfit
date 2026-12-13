@@ -57,6 +57,7 @@ export function SearchBar({
         {onFilterToggle && (
           <button
             disabled={!ready}
+            data-metric={filtersOpen ? undefined : "open_filters"}
             aria-expanded={filtersOpen}
             aria-label="Toggle filters"
             onClick={onFilterToggle}

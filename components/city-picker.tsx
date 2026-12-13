@@ -3,22 +3,22 @@ import { useSearchInput } from "@/lib/use-search-input";
 import Link from "next/link";
 import { MapPin, Search, ArrowRight } from "lucide-react";
 import { type Community, SUMMER_YEAR } from "@/lib/types";
+import { areaCards } from '@kontourai/directory';
+import { directory } from "@/lib/communities";
 import { routes } from "@/lib/routes";
 
 export function CityPicker({ communities }: { communities: Community[] }) {
   const { query, setQuery, inputRef } = useSearchInput();
 
-  const filtered = communities.filter((c) =>
-    c.displayName.toLowerCase().includes(query.trim().toLowerCase())
-  );
+  const filtered = areaCards(communities, query);
 
   return (
     <div className="min-h-[80vh] flex flex-col items-center justify-center px-4 py-16">
       {/* Hero */}
       <div className="text-center mb-12 animate-fade-up">
         <h1 className="font-display text-5xl sm:text-6xl font-extrabold city-picker-title tracking-tight mb-4">
-          Find camps in<br />
-          <span className="city-picker-title-accent">your city</span>
+          Find {directory.items} in<br />
+          <span className="city-picker-title-accent">{directory.region}</span>
         </h1>
         <p className="city-picker-copy text-lg max-w-md mx-auto">
           Plan for {SUMMER_YEAR}. Compare camp dates, ages, activities and prices near you.
@@ -33,7 +33,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
             ref={inputRef}
             aria-label="Search your city"
             type="text"
-            placeholder="Search your city..."
+            placeholder="Search city or area..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="city-picker-input w-full pl-12 pr-4 py-4 text-lg"
@@ -58,7 +58,10 @@ export function CityPicker({ communities }: { communities: Community[] }) {
                 <span className="city-picker-card-title block truncate font-display font-bold text-lg transition-colors">
                   {community.displayName}
                 </span>
-                <p className="city-picker-card-meta text-sm">{community.count} {community.count === 1 ? "camp" : "camps"}</p>
+                <p className="city-picker-card-meta text-sm">{directory.countLabel(community.count)}</p>
+                {!!community.cities?.length && <p className="city-picker-card-meta text-sm">
+                  {community.visible.join(' · ')}{community.remaining ? ' and more' : ''}
+                </p>}
               </div>
             </div>
             <ArrowRight className="city-picker-card-arrow w-5 h-5 shrink-0 group-hover:translate-x-1 transition-all" />

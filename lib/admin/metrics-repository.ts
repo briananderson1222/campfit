@@ -308,3 +308,19 @@ export async function getDashboardMetrics(): Promise<{
     })),
   };
 }
+
+/** Snapshot of retained actions. Never return identities or filter values. */
+export async function getParentActivity() {
+  const { rows: [activity] } = await getPool().query<{
+    savers: number; recent: number; followers: number; follows: number; links: number; qualified: number;
+  }>(`
+    SELECT count(DISTINCT sc."userId")::int savers,
+      count(*) FILTER (WHERE sc."savedAt" >= (now() AT TIME ZONE 'UTC') - interval '30 days')::int recent,
+      (SELECT count(DISTINCT "userId")::int FROM "DirectoryFollow") followers,
+      (SELECT count(*)::int FROM "DirectoryFollow") follows,
+      (SELECT count(*)::int FROM "ParentInvite") links,
+      (SELECT count(*)::int FROM "ParentReferral" WHERE "qualifiedAt" IS NOT NULL) qualified
+    FROM "SavedCamp" sc JOIN "Camp" c ON sc."campId"=c.id WHERE ${PUBLIC_CAMP_SQL}
+  `);
+  return activity;
+}

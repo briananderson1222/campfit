@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { coverageText, reviewText, type seasonCoverage } from '@/lib/season-coverage';
 import { Mountain, ArrowRight, CalendarDays, Sun, TreePine } from "lucide-react";
 import Link from "next/link";
+import { FollowButton } from './follows';
 import { CampCard } from "@/components/camp-card";
 import { SearchBar } from "@/components/search-bar";
 import { CampFiltersPanel } from "@/components/camp-filters";
@@ -76,6 +77,7 @@ export function CampExplorer({ camps, coverage }: CampExplorerProps) {
               {coverageText(coverage)}
             </div>
 
+            <div className="mb-3"><Link href="/" className="text-sm font-semibold underline">Change area</Link></div>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-bark-700 dark:text-cream-200 tracking-tight mb-5 text-balance animate-fade-up">
               Find camps in{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-pine-500 to-pine-400">
@@ -156,6 +158,7 @@ export function CampExplorer({ camps, coverage }: CampExplorerProps) {
           onClose={() => setShowFilters(false)}
           show={showFilters}
         />
+        <FollowButton area={communitySlug} name={displayName} filters={filters} options={options} restore={setFilters} hasQuery={!!query.trim()} />
       </div>
 
       {/* Registration opening soon */}

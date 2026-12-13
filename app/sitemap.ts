@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 import type { MetadataRoute } from 'next';
 import { getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
 import { resolvePgConfig } from '@/lib/db-config';
@@ -16,5 +17,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
     for (const camp of camps) paths.push(routes.campDetail(camp.communitySlug, camp.slug));
   }
-  return paths.map(path => ({ url: 'https://camp.fit' + path }));
+  return paths.map(path => ({ url: directory.canonical(path) }));
 }
