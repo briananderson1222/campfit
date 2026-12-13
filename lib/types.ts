@@ -416,20 +416,3 @@ export function summerYear(date: Date) {
 }
 export const SUMMER_YEAR = summerYear(new Date());
 export const SUMMER_WEEKS = summerWeeks(SUMMER_YEAR);
-
-export const NEIGHBORHOODS = [
-  "Central Park",
-  "City Park",
-  "Wash Park",
-  "Highlands",
-  "Capitol Hill",
-  "Cherry Creek",
-  "Park Hill",
-  "Stapleton",
-  "Lakewood",
-  "Littleton",
-  "Arvada",
-  "Boulder",
-  "Evergreen",
-  "Estes Park",
-];

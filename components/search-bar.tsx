@@ -1,9 +1,13 @@
 "use client";
 
+import type { Ref } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SearchBarProps {
+  inputRef: Ref<HTMLInputElement>;
+  ready: boolean;
+  filtersOpen: boolean;
   value: string;
   onChange: (value: string) => void;
   onFilterToggle?: () => void;
@@ -12,10 +16,13 @@ interface SearchBarProps {
 }
 
 export function SearchBar({
+  inputRef,
+  ready,
+  filtersOpen,
   value,
   onChange,
   onFilterToggle,
-  placeholder = "Search camps by name, activity, or neighborhood...",
+  placeholder = "Search by camp, session or location",
   size = "md",
 }: SearchBarProps) {
   return (
@@ -34,6 +41,7 @@ export function SearchBar({
           )}
         />
         <input
+          ref={inputRef}
           type="text"
           aria-label="Search camps"
           value={value}
@@ -48,6 +56,9 @@ export function SearchBar({
         />
         {onFilterToggle && (
           <button
+            disabled={!ready}
+            aria-expanded={filtersOpen}
+            aria-label="Toggle filters"
             onClick={onFilterToggle}
             className={cn(
               "absolute right-3 p-2 rounded-xl hover:bg-cream-200 transition-colors",

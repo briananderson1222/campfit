@@ -11,9 +11,11 @@ import {
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CampCategory,
   CampFilters,
-  CATEGORY_LABELS,
 } from "@/lib/types";
-import { cn, lowestRate, matchesAgeGroup } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { browseOptions, filterCamps } from "@/lib/camp-search";
+import { useSearchInput } from "@/lib/use-search-input";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useCommunity } from "@/lib/community-context";
 import { applyDefaultRanking } from "@/lib/trust";
 import { routes } from "@/lib/routes";
@@ -25,52 +27,18 @@ interface CampExplorerProps {
 
 export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
   const { slug: communitySlug, displayName } = useCommunity();
-  const [query, setQuery] = useState("");
+  const ready = useHydrated();
+  const { query, setQuery, inputRef } = useSearchInput();
+  const options = useMemo(() => browseOptions(camps), [camps]);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<CampFilters>({});
 
   const weeks = useMemo(() => SUMMER_WEEKS.filter(week =>
     camps.some(camp => scheduledInWeek(camp, week))), [camps]);
-  const filteredCamps = useMemo(() => {
-    const matched = camps.filter((camp) => {
-      if (query) {
-        const q = query.toLowerCase();
-        const searchable = [
-          camp.name,
-          camp.description,
-          camp.neighborhood,
-          camp.category,
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!searchable.includes(q)) return false;
-      }
-
-      if (filters.category && !camp.categories?.includes(filters.category)) return false;
-      if (filters.campType && !camp.campTypes?.includes(filters.campType)) return false;
-      if (filters.neighborhood && camp.neighborhood !== filters.neighborhood)
-        return false;
-
-      const group = filters.ageGroup;
-      if (group && !camp.ageGroups.some(ages => matchesAgeGroup(ages, group))) return false;
-
-      if (filters.maxCost) {
-        const weekly = lowestRate(camp.pricing, "PER_WEEK");
-        if (!weekly || weekly.amount >= filters.maxCost) return false;
-      }
-
-      if (filters.week) {
-        const week = SUMMER_WEEKS.find(w => w.start === filters.week);
-        const hasWeek = week && scheduledInWeek(camp, week);
-        if (!hasWeek) return false;
-      }
-
-      return true;
-    });
-    // R2/AC2: default browse + search results rank verified camps first
-    // (flag-gated via applyDefaultRanking; stable, drops nothing).
-    return applyDefaultRanking(matched);
-  }, [camps, query, filters]);
+  const filteredCamps = useMemo(
+    () => applyDefaultRanking(filterCamps(camps, { ...filters, query })),
+    [camps, query, filters],
+  );
 
   const comingSoonCamps = camps
     .filter(c => c.registrationStatus === "COMING_SOON")
@@ -83,12 +51,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       return 0;
     });
 
-  const categories = Object.entries(CATEGORY_LABELS).filter(([key]) =>
-    camps.some((c) => c.category === key)
-  );
-
   const isFiltered =
-    !!query ||
+    !!query.trim() ||
     Object.values(filters).some((v) => v !== undefined);
 
   return (
@@ -118,12 +82,15 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
             </h1>
 
             <p className="text-lg text-bark-400 dark:text-cream-400 leading-relaxed max-w-lg mx-auto mb-8 animate-fade-up stagger-1">
-              {weeks.length ? "Filter by age, activity, neighborhood or week." :
-                `Summer ${SUMMER_YEAR} dates aren’t listed yet. Check each provider for current dates.`} Save camps to get registration alerts.
+              {weeks.length ? "Filter by age, activity, location or week." :
+                `Summer ${SUMMER_YEAR} dates aren’t listed yet. Check each provider for current dates.`} Save favorites and compare up to three camps.
             </p>
 
             <div className="max-w-xl mx-auto animate-fade-up stagger-2">
               <SearchBar
+                inputRef={inputRef}
+                filtersOpen={showFilters}
+                ready={ready}
                 value={query}
                 onChange={setQuery}
                 onFilterToggle={() => setShowFilters(!showFilters)}
@@ -134,9 +101,11 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
 
           {/* Category pills */}
           <div className="flex flex-wrap justify-center gap-2 animate-fade-up stagger-3">
-            {categories.map(([key, label]) => (
+            {options.categories.map(([key, label]) => (
               <button
                 key={key}
+                disabled={!ready}
+                aria-pressed={filters.category === key}
                 onClick={() =>
                   setFilters((f) => ({
                     ...f,
@@ -161,6 +130,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       {/* Filters panel */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <CampFiltersPanel
+          options={options}
           weeks={weeks}
           filters={filters}
           onFiltersChange={setFilters}
@@ -200,7 +170,7 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
       {/* All Camps */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 mt-16 pb-12">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="section-heading">
+          <h2 aria-live="polite" className="section-heading">
             {isFiltered
               ? `Results (${filteredCamps.length})`
               : "All Camps"}

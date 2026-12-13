@@ -12,18 +12,12 @@ import {
   AGE_RANGES,
   CampCategory,
   CampType,
-  CATEGORY_LABELS,
-  CAMP_TYPE_LABELS,
 } from "@/lib/types";
-import { cn, matchesAgeGroup } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { browseOptions, filterCamps } from "@/lib/camp-search";
+import { useHydrated } from "@/lib/use-hydrated";
 
 const AGE_FILTERS = [{ label: "All Ages", minAge: 0, maxAge: 99, minGrade: -1, maxGrade: 12 }, ...AGE_RANGES];
-function hasCategory(camp: Camp, key: string) {
-  return camp.categories?.length ? camp.categories.some(category => category === key) : camp.category === key;
-}
-function hasType(camp: Camp, key: string) {
-  return camp.campTypes?.length ? camp.campTypes.some(type => type === key) : camp.campType === key;
-}
 
 interface CalendarExplorerProps {
   camps: Camp[];
@@ -35,29 +29,15 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedAge, setSelectedAge] = useState(AGE_FILTERS[0]);
   const [selectedType, setSelectedType] = useState<CampType | "ALL">("ALL");
 
-  const filteredCamps = useMemo(() => {
-    return camps.filter((camp) => {
-      if (selectedCategory !== "ALL" && !hasCategory(camp, selectedCategory))
-        return false;
-      if (selectedType !== "ALL" && !hasType(camp, selectedType)) return false;
-      if (selectedAge !== AGE_FILTERS[0] && !camp.ageGroups.some(group => matchesAgeGroup(group, selectedAge))) return false;
-      return true;
-    });
-  }, [camps, selectedCategory, selectedAge, selectedType]);
-
-  const categories: [string, string][] = [
-    ["ALL", "All Categories"],
-    ...Object.entries(CATEGORY_LABELS).filter(([key]) =>
-      camps.some((c) => hasCategory(c, key))
-    ),
-  ];
-
-  const campTypes: [string, string][] = [
-    ["ALL", "All Types"],
-    ...Object.entries(CAMP_TYPE_LABELS).filter(([key]) =>
-      camps.some((c) => hasType(c, key))
-    ),
-  ];
+  const ready = useHydrated();
+  const filteredCamps = useMemo(() => filterCamps(camps, {
+    category: selectedCategory === "ALL" ? undefined : selectedCategory,
+    campType: selectedType === "ALL" ? undefined : selectedType,
+    ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
+  }), [camps, selectedCategory, selectedAge, selectedType]);
+  const options = useMemo(() => browseOptions(camps), [camps]);
+  const categories = [["ALL", "All Categories"], ...options.categories];
+  const campTypes = [["ALL", "All Types"], ...options.campTypes];
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-12">
@@ -100,6 +80,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
               {categories.map(([key, label]) => (
                 <button
                   key={key}
+                  disabled={!ready}
                   aria-pressed={selectedCategory === key}
                   onClick={() => setSelectedCategory(key as CampCategory | "ALL")}
                   className={cn(
@@ -122,6 +103,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
                 {campTypes.map(([key, label]) => (
                   <button
                     key={key}
+                    disabled={!ready}
                     aria-pressed={selectedType === key}
                     onClick={() => setSelectedType(key as CampType | "ALL")}
                     className={cn(
@@ -143,6 +125,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
                 {AGE_FILTERS.map((age) => (
                   <button
                     key={age.label}
+                    disabled={!ready}
                     aria-pressed={selectedAge === age}
                     onClick={() => setSelectedAge(age)}
                     className={cn(

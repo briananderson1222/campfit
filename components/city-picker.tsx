@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useSearchInput } from "@/lib/use-search-input";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useRouter } from "next/navigation";
 import { MapPin, Search, ArrowRight } from "lucide-react";
 import { Community } from "@/lib/types";
@@ -7,10 +8,11 @@ import { routes } from "@/lib/routes";
 
 export function CityPicker({ communities }: { communities: Community[] }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const { query, setQuery, inputRef } = useSearchInput();
+  const ready = useHydrated();
 
   const filtered = communities.filter((c) =>
-    c.displayName.toLowerCase().includes(query.toLowerCase())
+    c.displayName.toLowerCase().includes(query.trim().toLowerCase())
   );
 
   return (
@@ -31,6 +33,8 @@ export function CityPicker({ communities }: { communities: Community[] }) {
         <div className="relative">
           <Search className="city-picker-input-icon absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5" />
           <input
+            ref={inputRef}
+            aria-label="Search your city"
             type="text"
             placeholder="Search your city..."
             value={query}
@@ -46,6 +50,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
         {filtered.map((community) => (
           <button
             key={community.communitySlug}
+            disabled={!ready}
             onClick={() => router.push(routes.community(community.communitySlug))}
             className="city-picker-card flex items-center justify-between w-full px-6 py-5 group"
           >

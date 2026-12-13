@@ -445,6 +445,7 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
     expect(text).toContain('/c/denver/camps/print');
   }
   await page.goto('/dashboard');
+  await expect(page.getByText(/Registration emails may not arrive/)).toBeVisible();
   const email = page.getByLabel('Registration email alerts');
   const previous = await email.isChecked();
   const patched = page.waitForResponse(
@@ -625,6 +626,40 @@ test('Trust Ops records legacy attestation changes and confirms reactivation', a
   await expect(page.getByText('Invalidated from trust ops')).toHaveCount(0);
 });
 
+test('city and camp searches keep text entered before JavaScript arrives', async ({ page }) => {
+  for (const [path, label, value] of [
+    ['/', 'Search your city', ' Boul '],
+    ['/c/denver', 'Search camps', 'impossible-match'],
+  ]) {
+    let resume!: () => void;
+    const gate = new Promise<void>(resolve => { resume = resolve; });
+    const assets = '**/_next/static/**';
+    await page.route(assets, async route => {
+      if (route.request().resourceType() === 'script') await gate;
+      await route.continue();
+    });
+    const search = page.getByLabel(label, { exact: true });
+    try {
+      await page.goto(path, { waitUntil: 'commit' });
+      await search.fill(value);
+      if (path === '/') await expect(page.getByRole('button', { name: /Denver/ })).toBeDisabled();
+      else await expect(button(page, 'Toggle filters')).toBeDisabled();
+    } finally {
+      resume();
+      await page.waitForLoadState('load');
+      await page.unroute(assets);
+    }
+    if (path === '/') {
+      await expect(page.getByRole('button', { name: /Boulder/ })).toBeEnabled();
+      await expect(page.getByRole('button', { name: /Denver/ })).toHaveCount(0);
+    } else {
+      await expect(page.getByText('No camps found')).toBeVisible();
+      await expect(button(page, 'Toggle filters')).toBeEnabled();
+    }
+    await expect(search).toHaveValue(value);
+  }
+});
+
 test('families can search, compare and remove camps without crossing communities', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -645,6 +680,11 @@ test('families can search, compare and remove camps without crossing communities
   await expect(page.getByText('No camps found')).toBeVisible();
   await button(page, 'Clear all filters').click();
   await expect(search).toHaveValue('');
+  await search.fill('Summer workshop');
+  await expect(page.locator('.camp-card')).toHaveCount(1);
+  await expect(page.locator('.camp-card')).toContainText('Printmaking');
+  await search.fill('Retired session');
+  await expect(page.getByText('No camps found')).toBeVisible();
   for (const name of ['Printmaking', 'Watercolor Workshop']) {
     await search.fill(name);
     await button(page, 'Compare').click();
@@ -1035,6 +1075,7 @@ test('empty calendars lead back to the local directory and weekly budgets compar
       ('rates','rates','Studio rates','boulder','SUMMER_DAY','ARTS'),
       ('daily','daily','Drop in','boulder','SUMMER_DAY','ARTS'),
       ('limit','limit','At the limit','boulder','SUMMER_DAY','ARTS');
+    UPDATE "Camp" SET neighborhood = ' North Boulder ' WHERE id = 'rates';
     INSERT INTO "CampAgeGroup" (id,"campId",label,"minAge","maxAge") VALUES
       ('rates-kids','rates','Ages 5-10',5,10),('daily-kids','daily','School age',null,null);
     INSERT INTO "CampAgeGroup" (id,"campId",label,"minGrade","maxGrade") VALUES
@@ -1051,6 +1092,14 @@ test('empty calendars lead back to the local directory and weekly budgets compar
   await expect(page.locator('.camp-card').filter({ hasText: 'Studio rates' })).toContainText('$35/day');
   await page.getByTitle('Toggle filters').click();
   await expect(page.getByText('No summer dates listed yet.')).toBeVisible();
+  const area = page.getByLabel('City or neighborhood');
+  await expect(area).not.toContainText('Central Park');
+  await area.selectOption({ label: 'North Boulder' });
+  await button(page, 'Summer Day Camp').click();
+  await expect(page.locator('.camp-card')).toHaveCount(1);
+  await expect(page.locator('.camp-card')).toContainText('Studio rates');
+  await button(page, 'Clear all').click();
+  await expect(area).toHaveValue('');
   const ageFilter = page.getByRole('button', { name: 'K-2nd (5-8)' });
   await ageFilter.click();
   await expect(ageFilter).toHaveAttribute('aria-pressed', 'true');
@@ -1092,6 +1141,7 @@ test('families can distinguish sessions on the same dates and download one choic
   await db.query(`
     INSERT INTO "Camp" (id, slug, name, "communitySlug", "campType", category, "registrationOpenDate", "registrationOpenTime")
     VALUES ('studio','studio','Summer Studio','denver','SUMMER_DAY','ARTS','2099-01-08','9:00 AM');
+    UPDATE "Camp" SET "lunchIncluded"=true WHERE id='studio';
     INSERT INTO "CampPricing" (id,"campId",label,amount,unit) VALUES ('studio-rate','studio','Half day',100,'PER_DAY');
     INSERT INTO "CampSchedule" (id, "campId", label, "startDate", "endDate", "startTime", "endTime") VALUES
       ('am','studio','Pottery','2099-06-15','2099-06-18','9:00 AM','12:00 PM'),
@@ -1117,6 +1167,9 @@ test('families can distinguish sessions on the same dates and download one choic
   await expect(page.getByText('Old theme')).toHaveCount(0);
   const listing = await (await page.request.get('/llms-full.txt')).text();
   expect(listing).toContain('2099-01-08 at 9:00 AM MT');
+  const lunch = 'Listed as included. Confirm for your session.';
+  expect(listing).toContain('**Lunch:** ' + lunch);
+  await expect(page.getByText(lunch)).toBeVisible();
   const link = choices.getByRole('link', { name: /Add Pottery.*1:00 PM – 4:00 PM to calendar/ });
   const calendar = await page.request.get((await link.getAttribute('href'))!);
   expect(calendar.status()).toBe(200);
@@ -1138,6 +1191,9 @@ test('families can distinguish sessions on the same dates and download one choic
   await expect(card).toContainText('Opens Jan 8 at 9:00 AM MT');
   expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto('/c/denver/compare?camps=studio,print');
+  const meals = page.getByRole('row').filter({ hasText: 'Lunch' });
+  await expect(meals).toContainText(lunch);
+  await expect(meals).toContainText('Check with the camp');
   await expect(page.getByText('Opens Jan 8 at 9:00 AM MT')).toBeVisible();
 });
 

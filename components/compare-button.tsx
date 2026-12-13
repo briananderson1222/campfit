@@ -1,6 +1,7 @@
 "use client";
 
 import { GitCompareArrows } from "lucide-react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useCompare } from "@/lib/compare-context";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ interface CompareButtonProps {
 
 export function CompareButton({ slug, className }: CompareButtonProps) {
   const { isComparing, toggleCompare, compareList } = useCompare();
+  const ready = useHydrated();
   const active = isComparing(slug);
   const atMax = compareList.length >= 3 && !active;
 
@@ -21,7 +23,8 @@ export function CompareButton({ slug, className }: CompareButtonProps) {
         e.stopPropagation();
         if (!atMax) toggleCompare(slug);
       }}
-      disabled={atMax}
+      aria-pressed={active}
+      disabled={!ready || atMax}
       title={
         atMax
           ? "Max 3 camps can be compared at once"

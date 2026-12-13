@@ -91,10 +91,10 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
                 {summary.hours}
               </span>
             )}
-            {camp.lunchIncluded && (
+            {camp.lunchIncluded && camp.schedules.length > 0 && (
               <span className="flex items-center gap-1.5 text-pine-500">
                 <UtensilsCrossed className="w-3.5 h-3.5" />
-                Lunch
+                Check lunch by session
               </span>
             )}
             {summary.earlyDropOff && (

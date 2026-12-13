@@ -2,7 +2,7 @@ import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { scheduleSummary, sessionHours } from "@/lib/public-availability";
+import { lunchSummary, scheduleSummary, sessionHours } from "@/lib/public-availability";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
@@ -429,7 +429,7 @@ export default async function CommunityDetailPage(
               <DetailRow
                 icon={<UtensilsCrossed className="w-4 h-4 text-pine-400" />}
                 label="Lunch"
-                value={camp.lunchIncluded ? "Included" : "Not included"}
+                value={lunchSummary(camp)}
               />
               {summary.earlyDropOff && (
                 <DetailRow

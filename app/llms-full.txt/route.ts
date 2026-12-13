@@ -10,6 +10,7 @@
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
+import { lunchSummary } from "@/lib/public-availability";
 import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
@@ -73,8 +74,8 @@ function campToMarkdown(camp: Camp): string {
     lines.push("No current or upcoming dates listed.", "");
   }
 
-  if (camp.lunchIncluded) {
-    lines.push(`**Lunch:** Included`);
+  if (camp.lunchIncluded && camp.schedules.length) {
+    lines.push(`**Lunch:** ${lunchSummary(camp)}`);
     lines.push(``);
   }
 

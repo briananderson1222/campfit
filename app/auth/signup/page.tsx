@@ -111,7 +111,7 @@ function SignupForm() {
             Create an account
           </h1>
           <p className="auth-muted text-sm mt-1">
-            Save camps, get registration alerts
+            Save camps and track registration dates
           </p>
         </div>
 

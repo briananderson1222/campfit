@@ -2,14 +2,12 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
-import { scheduleSummary } from "@/lib/public-availability";
+import { lunchSummary, scheduleSummary } from "@/lib/public-availability";
 import { useRouter } from "next/navigation";
 import {
   X,
   Plus,
   ArrowLeft,
-  Check,
-  Minus,
   MapPin,
   Clock,
   DollarSign,
@@ -286,19 +284,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
               <CompareRow label="Lunch" icon={<span className="text-xs">🥗</span>}>
                 {camps.map((c) => (
                   <td key={c.id} className="px-3 py-3 align-top">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-sm",
-                        c.lunchIncluded ? "text-pine-600" : "text-bark-400"
-                      )}
-                    >
-                      {c.lunchIncluded ? (
-                        <Check className="w-3.5 h-3.5" />
-                      ) : (
-                        <Minus className="w-3.5 h-3.5" />
-                      )}
-                      {c.lunchIncluded ? "Included" : "Not included"}
-                    </span>
+                    <span className="text-sm text-bark-500">{lunchSummary(c)}</span>
                   </td>
                 ))}
               </CompareRow>
