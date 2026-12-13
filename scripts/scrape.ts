@@ -26,21 +26,11 @@
  * only — still calls `traverse-pipeline.ts`'s lower-level
  * `runTraversePipeline` directly, exactly as before.
  *
- * Rendered-fetch wiring (campfit#53, spa-ingestion, AC1/AC2/AC7): this
- * script and refresh-directory.ts construct the real
- * Playwright `RenderImpl` (`lib/ingestion/render-fetch.ts`'s
- * `createCampfitRenderImpl`) and pass it as `fetchOptions.renderImpl` —
- * both the dry-run path (direct `runTraversePipeline` call) and the live
- * path (`runCrawlPipeline`'s new `CrawlOptions.fetchOptions` passthrough)
- * wire it in. This matches the feasibility finding: only
- * `.github/workflows/scrape.yml`'s GitHub Actions execution context
- * provisions headless Chromium (`npx playwright install --with-deps
- * chromium`) — every Vercel-route caller of the shared pipeline
- * deliberately leaves `renderImpl` unset (see those routes' own comments),
- * so a `render: true`/`requiresRender: true` source recrawled from a
- * Vercel route fails closed with traverse's typed `invalid-config`
- * `FetchError` instead of silently launching (or failing to launch) a
- * browser in an environment that can't support one.
+ * This script uses the Playwright renderer for both source previews and live
+ * sweeps. refresh-directory.ts uses it for live directory refreshes only.
+ * The scraper workflow installs Chromium with `pnpm exec playwright install
+ * chromium`. Vercel routes leave `fetchOptions.renderImpl` unset, so sources
+ * requiring a browser return Traverse's typed `invalid-config` fetch error.
  *
  * Usage:
  *   npx tsx scripts/scrape.ts                    # Run all sources

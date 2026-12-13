@@ -1,4 +1,7 @@
 {
+  "git": {
+    "deploymentEnabled": { "ops/**": false }
+  },
   "crons": [
     {
       "path": "/api/cron/notify",

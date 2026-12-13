@@ -32,14 +32,14 @@ CampFit's crawl execution splits across two real environments:
   cannot launch headless Chromium: no browser binary, and Vercel's
   serverless bundle/cold-start budget makes `@sparticuz/chromium` a
   nontrivial, separate adoption not justified for this slice.
-- **GitHub Actions** (`.github/workflows/scrape.yml`, weekly cron +
-  `workflow_dispatch`) — already provisions
-  `npx playwright install --with-deps chromium` for exactly this reason.
+- **GitHub Actions** (`.github/workflows/scrape.yml`, weekly cron and manual runs)
+  installs Chromium with `pnpm exec playwright install chromium`. Hosted Ubuntu
+  24.04 runners supply the system libraries. Installing only the browser keeps
+  the workflow independent of unrelated apt repositories.
 
-`lib/ingestion/render-fetch.ts`'s `createCampfitRenderImpl()` (the real
-Playwright `RenderImpl`) is therefore constructed ONLY in
-`scripts/scrape.ts` — the one process this repo's GitHub Actions workflow
-runs. Every Vercel-route caller of the shared pipeline
+Both `scripts/scrape.ts` and live runs of `scripts/refresh-directory.ts` provide
+the Playwright renderer from `lib/ingestion/render-fetch.ts`. Directory dry
+runs only select camps. Every Vercel-route caller of the shared pipeline
 (`lib/ingestion/crawl-pipeline.ts`'s `runCrawlPipeline`) leaves
 `fetchOptions.renderImpl` unset, deliberately, each with an inline doc note
 at its own call site.

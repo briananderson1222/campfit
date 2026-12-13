@@ -15,7 +15,7 @@ jobs:
   smoke:
     name: Read-only production smoke
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
+    # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production-smoke
@@ -60,7 +60,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
       - name: Run production smoke
         run: npm run smoke:prod
