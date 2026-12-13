@@ -15,15 +15,15 @@ import {
 import { cn, priceUnit, formatCurrency, lowestRate } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 
-const MAX_FREE_SAVES = 5;
-
 interface DashboardClientProps {
   initialSaves: SavedCamp[];
   userEmail: string;
-  isPremium?: boolean;
+  isPremium: boolean;
+  canUpgrade: boolean;
+  freeSaveLimit: number;
 }
 
-export function DashboardClient({ initialSaves, userEmail, isPremium = false }: DashboardClientProps) {
+export function DashboardClient({ initialSaves, userEmail, isPremium, canUpgrade, freeSaveLimit }: DashboardClientProps) {
   const { setSaved, isSaving } = useSaves();
   const [savedCamps, setSavedCamps] = useState<SavedCamp[]>(initialSaves);
   const [error, setError] = useState('');
@@ -46,19 +46,20 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
     }
   }
 
-  const [upgrading, setUpgrading] = useState(false);
+  const [openingBilling, setOpeningBilling] = useState(false);
 
-  const handleUpgrade = async () => {
-    setUpgrading(true);
+  const openBilling = async () => {
+    setOpeningBilling(true);
+    setError("");
     try {
-      const res = await fetch("/api/stripe/checkout", { method: "POST" });
+      const res = await fetch(isPremium ? "/api/stripe/portal" : "/api/stripe/checkout", { method: "POST" });
       const { url, error } = await res.json();
-      if (url) window.location.href = url;
-      else setError(error || "Checkout is currently unavailable.");
+      if (res.ok && url) window.location.href = url;
+      else setError(error || "Billing is currently unavailable.");
     } catch {
-      setError("Could not start checkout. Try again.");
+      setError("Could not open billing. Try again.");
     } finally {
-      setUpgrading(false);
+      setOpeningBilling(false);
     }
   };
 
@@ -83,8 +84,8 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
           </div>
           <p className="text-bark-400 ml-[52px]">
             {isPremium
-            ? `${savedCamps.length} saves · Premium`
-            : `${savedCamps.length} of ${MAX_FREE_SAVES} saves used (Free plan)`}
+            ? `${savedCamps.length} saves · Premium · Unlimited saves`
+            : `${savedCamps.length} of ${freeSaveLimit} saves used (Free plan)`}
             <span className="block text-xs text-bark-400">{userEmail}</span>
           </p>
         </div>
@@ -101,39 +102,33 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
               Export .ics
             </a>
           )}
-          {!isPremium && (
-            <button
-              onClick={handleUpgrade}
-              disabled={upgrading}
-              className="btn-primary text-sm gap-1.5 disabled:opacity-60"
-            >
-              {upgrading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Crown className="w-4 h-4" />
-              )}
-              Upgrade
-            </button>
-          )}
+          {(isPremium || canUpgrade) && <button
+            onClick={openBilling}
+            disabled={openingBilling}
+            className={cn(isPremium ? "btn-secondary" : "btn-primary", "min-h-11 text-sm gap-1.5 disabled:opacity-60")}
+          >
+            {openingBilling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4" />}
+            {isPremium ? "Manage subscription" : "Upgrade"}
+          </button>}
         </div>
       </div>
 
       {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
       {/* Save limit bar */}
-      <div className="mb-8 animate-fade-up stagger-1">
+      {!isPremium && <div className="mb-8 animate-fade-up stagger-1">
         <div className="h-2 rounded-full bg-cream-300/60 overflow-hidden">
           <div
             className="h-full rounded-full bg-gradient-to-r from-pine-400 to-pine-500 transition-all duration-500"
-            style={{ width: `${Math.min((savedCamps.length / MAX_FREE_SAVES) * 100, 100)}%` }}
+            style={{ width: `${Math.min((savedCamps.length / freeSaveLimit) * 100, 100)}%` }}
           />
         </div>
-        {!isPremium && savedCamps.length >= MAX_FREE_SAVES - 1 && (
+        {canUpgrade && savedCamps.length >= freeSaveLimit - 1 && (
           <p className="text-xs text-amber-500 mt-2 flex items-center gap-1">
             <Crown className="w-3 h-3" />
             Upgrade to Premium for unlimited saves
           </p>
         )}
-      </div>
+      </div>}
 
       {savedCamps.length > 0 && (
         <p className="mb-4 text-sm text-bark-500 dark:text-cream-300">

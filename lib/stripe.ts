@@ -12,5 +12,8 @@ export function getStripe(): Stripe {
   return _stripe;
 }
 
-// Monthly subscription price ID — set this after creating the product in Stripe
-export const STRIPE_PRICE_ID = process.env.STRIPE_PRICE_ID ?? "";
+// Checkout needs the webhook to grant Premium after payment.
+export function checkoutPriceId() {
+  if (!process.env.STRIPE_SECRET_KEY?.trim() || !process.env.STRIPE_WEBHOOK_SECRET?.trim()) return null;
+  return process.env.STRIPE_PRICE_ID?.trim() || null;
+}
