@@ -8,7 +8,7 @@
 > [Evidence Appendix](#evidence-appendix) at the end of this document.
 
 **Effective date:** _[TO BE SET UPON PUBLICATION]_
-**Last updated:** _DRAFT — 2026-07-03_
+**Last updated:** _DRAFT — 2026-12-12 (contact process)_
 
 ---
 
@@ -133,7 +133,7 @@ only for the purposes above. Each is bound by its own privacy commitments:
 | [Supabase](https://supabase.com/privacy) | Authentication and database (our user store) | Email, name, password (managed by Supabase), your saved data |
 | [Google](https://policies.google.com/privacy) | "Sign in with Google" (optional) | Handles Google sign-in; shares your email and name with us |
 | [Stripe](https://stripe.com/privacy) | Payment processing (Premium) | Your email, CampFit account ID, and card details you enter on Stripe |
-| [Resend](https://resend.com/legal/privacy-policy) | Email delivery | Your email address and the camp names in each message |
+| [Resend](https://resend.com/legal/privacy-policy) | Email delivery | Email addresses, camp alert details and messages sent to CampFit |
 | [Vercel](https://vercel.com/legal/privacy-policy) | Website hosting and cookieless Web Analytics | Standard request data (e.g., IP, browser) and aggregate analytics |
 
 We also use AI providers (Anthropic, Google Gemini, and Z.AI) **only** to help
@@ -181,8 +181,8 @@ Today you can, on your own:
 Some rights are **not yet self-service** in the product. There is currently no
 button to delete your entire account or to download all of your data. To
 exercise those rights today — including access, correction, deletion, or a copy
-of your data — please email us at **hello@campfit.app** and we will handle your
-request manually.
+of your data — use the [private contact form](https://camp.fit/contact). We handle
+requests manually.
 
 We honor these requests regardless of where you live, and we will not
 discriminate against you for exercising any privacy right.
@@ -214,12 +214,10 @@ similar privacy rights, contact us and we will honor equivalent requests.
 
 ## 10. How to contact us
 
-Questions, requests, or concerns about this policy or your data:
-
-**Email:** hello@campfit.app
-
-_(Contact address to be confirmed by the owner before publication — see the
-appendix note about the camp.fit / campfit.app domain difference.)_
+Send questions and requests about this policy or your data through the
+[private contact form](https://camp.fit/contact). Sign in with a confirmed email
+address. Resend delivers your message and email address to the site owner.
+Keep private information out of listing corrections, which go to local reviewers.
 
 ## 11. Changes to this policy
 
@@ -254,7 +252,7 @@ repository root. "Verified" = confirmed present in the codebase as described on
 | 12 | We store Stripe customer/subscription IDs + tier only | `prisma/schema.prisma` `User.stripeCustomerId/stripeSubscriptionId/tier`; `app/api/stripe/webhook/route.ts` writes them | Yes |
 | 13 | We send Stripe the user's email + CampFit account ID | `app/api/stripe/checkout/route.ts` (`stripe.customers.create({email, metadata:{userId}})`) | Yes |
 | 14 | Emails delivered via Resend; alerts + digests | `lib/notifications/email.ts` (`new Resend(...)`, `sendRegistrationAlert`, `sendNewCampDigest`); `app/api/cron/notify/route.ts` | Yes |
-| 15 | Resend receives user email + camp names only | `lib/notifications/email.ts` (`to`, `campName` params); cron query selects `u.email` | Yes |
+| 15 | Resend processes alerts and private requests | `lib/notifications/email.ts`, `app/contact/actions.ts` and `app/api/mail/inbound/route.ts` | Yes |
 | 16 | Camp problem reports store user email + description | `prisma/schema.prisma` model `CampReport` (`userEmail`, `description`); `app/api/camps/[slug]/report/route.ts` | Yes |
 | 17 | Supabase sets secure session cookies to keep you signed in | `lib/supabase/server.ts` (cookie get/set); `proxy.ts` (`response.cookies.set`, `getUser()`) | Yes |
 | 18 | Non-tracking language cookie ("lang") | `lib/i18n/lang-context.tsx` (`COOKIE_NAME = "lang"`, SameSite=Lax) | Yes |
@@ -271,7 +269,7 @@ repository root. "Verified" = confirmed present in the codebase as described on
 | 29 | No self-serve account deletion or full data export today | No account-delete or data-export endpoint/UI anywhere in `app/`; no `/settings` route | Yes |
 | 30 | Account deletion/data requests handled manually via email | Follows from #29 (no code path); manual process | Yes (by absence) |
 | 31 | Children's data: service directed at parents/adults; no child accounts | No child-facing features; accounts are for adult users; registration is off-site on provider websites | Yes |
-| 32 | Contact email hello@campfit.app | `lib/ingestion/traverse-snapshot-store.ts:36` (only email literal in codebase; domain is campfit.app, not camp.fit) | Yes (with domain caveat) |
+| 32 | Signed-in private contact form | `app/contact/actions.ts`, `app/contact/page.tsx` | Confirm real delivery before publication |
 | 33 | Colorado focus; likely below CPA thresholds; rights honored anyway | `components/footer.tsx` ("Built in Denver, CO"); thresholds are a legal/business judgment, not code | Partial — code supports Colorado focus; threshold status is a legal determination for counsel |
 
 ### Notes and caveats for the reviewer
@@ -279,9 +277,8 @@ repository root. "Verified" = confirmed present in the codebase as described on
   policy discloses it per the owner/orchestrator's direction and because the PR
   is expected to ship, but as of 2026-07-03 PR #1 is still open. If PR #1 is not
   merged, either merge it or remove the analytics disclosure before publishing.
-- **Contact-domain mismatch:** the website is `camp.fit` but the only email
-  address in the codebase uses `campfit.app`. The owner should confirm the
-  canonical support address before publication.
+- Verify a contact option for people who cannot access their accounts. Confirm
+  inbound delivery before advertising a direct email address.
 - **`authProvider` is never populated:** the `User.authProvider` enum defaults to
   `EMAIL` and is not set even for Google sign-ups. The policy therefore does not
   claim we record your sign-in method in our database.

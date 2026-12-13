@@ -1,3 +1,4 @@
+import { REPORT_TYPES } from '@/lib/camp-report';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getPendingCount, getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
@@ -11,13 +12,6 @@ import { ShadowAutoAcceptBadge } from '@/components/admin/shadow-auto-accept-bad
 import { NewCampMarker } from './new-camp-marker';
 
 export const dynamic = 'force-dynamic';
-
-const REPORT_TYPE_LABELS: Record<string, string> = {
-  WRONG_INFO: 'Wrong info',
-  MISSING_INFO: 'Missing info',
-  CAMP_CLOSED: 'Camp closed',
-  OTHER: 'Other',
-};
 
 const REPORT_TYPE_COLORS: Record<string, string> = {
   WRONG_INFO: 'bg-red-100 text-red-600',
@@ -140,7 +134,7 @@ export default async function ReviewQueuePage(
               <span className="text-amber-600"> (showing {rankedCount} of {proposalTotal} — ranked queue is capped)</span>
             )} ·{' '}
             {unverifiedTotal} unverified camp{unverifiedTotal !== 1 ? 's' : ''} ·{' '}
-            {reportTotal} parent correction{reportTotal !== 1 ? 's' : ''}
+            {reportTotal} listing correction{reportTotal !== 1 ? 's' : ''}
           </p>
         </div>
       </div>
@@ -183,7 +177,7 @@ export default async function ReviewQueuePage(
           )}
         </TabLink>
         <TabLink href={buildReviewHref({ tab: 'reports' })} active={tab === 'reports'}>
-          Parent corrections
+          Listing corrections
           {reportTotal > 0 && (
             <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
               {reportTotal}
@@ -332,7 +326,7 @@ export default async function ReviewQueuePage(
         reports.length === 0 ? (
           <div className="glass-panel p-16 text-center">
             <Flag className="w-8 h-8 text-bark-200 mx-auto mb-3" />
-            <p className="text-bark-300 text-lg">No pending parent corrections</p>
+            <p className="text-bark-300 text-lg">No pending listing corrections</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -344,16 +338,16 @@ export default async function ReviewQueuePage(
                 )}>
                   <Flag className="w-4 h-4" />
                 </div>
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 max-w-full [overflow-wrap:anywhere]">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Link href={`/admin/camps/${report.campId}`} className="font-semibold text-bark-700 hover:text-pine-600 transition-colors">
                       {report.campName}
                     </Link>
                     <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', REPORT_TYPE_COLORS[report.type])}>
-                      {REPORT_TYPE_LABELS[report.type] ?? report.type}
+                      {REPORT_TYPES[report.type] ?? report.type}
                     </span>
                   </div>
-                  <p className="text-sm text-bark-500 mt-1.5 leading-relaxed">{report.description}</p>
+                  <p className="text-sm text-bark-500 mt-1.5 leading-relaxed whitespace-pre-wrap">{report.description}</p>
                   <p className="text-xs text-bark-300 mt-2">
                     {report.userEmail ?? 'Anonymous'} ·{' '}
                     {new Date(report.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}

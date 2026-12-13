@@ -5,9 +5,14 @@ import type { CrawlRun, CrawlCampLogEntry, CrawlStatus } from './types';
 
 export type CrawlPreviewCamp = import('./crawl-priority').CrawlCandidate;
 
-export async function getCampCrawlTarget(campId: string): Promise<{ id: string; websiteUrl: string | null } | undefined> {
-  const { rows } = await getPool().query<{ id: string; websiteUrl: string | null }>(
-    `SELECT id, CASE WHEN ${WEBSITE_SQL} THEN "websiteUrl" END AS "websiteUrl" FROM "Camp" c WHERE id = $1 AND ${ACTIVE_CAMP_SQL}`,
+export const BROWSER_CRAWL_MESSAGE = 'This provider requires a browser. Use the Weekly Camp Scraper workflow to refresh the listing.';
+
+export async function getCampCrawlTarget(campId: string) {
+  const { rows } = await getPool().query<{ id: string; websiteUrl: string | null; requiresRender: boolean }>(
+    `SELECT c.id, CASE WHEN ${WEBSITE_SQL} THEN c."websiteUrl" END AS "websiteUrl",
+            COALESCE(p."requiresRender", false) AS "requiresRender"
+     FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId"
+     WHERE c.id = $1 AND ${ACTIVE_CAMP_SQL}`,
     [campId]
   );
   return rows[0];

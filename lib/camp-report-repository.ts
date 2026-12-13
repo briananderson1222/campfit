@@ -1,23 +1,19 @@
+import type { ReportType } from '@/lib/camp-report';
 import { getPool } from '@/lib/db';
-
-export async function getCampIdForReport(campId: string): Promise<{ id: string } | null> {
-  const { rows: [camp] } = await getPool().query<{ id: string }>(
-    `SELECT id FROM "Camp" WHERE id = $1`,
-    [campId]
-  );
-  return camp ?? null;
-}
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 
 export async function createCampReport(
   campId: string,
   userId: string,
   userEmail: string | undefined,
-  type: 'WRONG_INFO' | 'MISSING_INFO' | 'CAMP_CLOSED' | 'OTHER',
+  type: ReportType,
   description: string,
-): Promise<void> {
-  await getPool().query(
+): Promise<boolean> {
+  // Check visibility at submission, even if the listing was open before a staff edit.
+  const { rowCount } = await getPool().query(
     `INSERT INTO "CampReport" ("campId", "userId", "userEmail", type, description)
-     VALUES ($1, $2, $3, $4, $5)`,
+     SELECT c.id, $2, $3, $4, $5 FROM "Camp" c WHERE c.id = $1 AND ${PUBLIC_CAMP_SQL}`,
     [campId, userId, userEmail, type, description]
   );
+  return rowCount === 1;
 }

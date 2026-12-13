@@ -1,3 +1,4 @@
+import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
 import { canRetryExtraction, extractionRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
@@ -42,6 +43,7 @@ async function refresh() {
     return;
   }
   resolveExtractionProvider();
+  const renderImpl = tryCreateCampfitRenderImpl();
   const totals = { processed: 0, errors: 0, incomplete: 0, proposals: 0 };
   const failures: Record<string, number> = {};
   const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
@@ -55,6 +57,7 @@ async function refresh() {
       campIds: ids, ...scope, retryUrls: retryExtraction ? selectedUrls : undefined,
       pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
       discover: false, concurrency: 3,
+      fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {
         if (event.type === 'camp_error') {
           const kind = classifyError(event.error);
@@ -85,7 +88,7 @@ async function refresh() {
 if (process.env.GITHUB_ACTIONS === 'true') {
   console.log = console.warn = console.error = () => {};
 }
-refresh().catch(error => {
+refresh().finally(closeRenderBrowser).catch(error => {
   log('Refresh failed', error.code ?? 'unknown');
   process.exitCode = 1;
 }).finally(() => getPool().end());

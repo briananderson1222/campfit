@@ -130,7 +130,7 @@ function RequiresRenderToggle({ providerId, initial }: { providerId: string; ini
         </button>
         {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         <p className="text-xs text-bark-200 mt-0.5">
-          The weekly sweep can load JavaScript sites in a browser. On-demand crawls cannot run for these sites.
+          Turn this on if camp details only appear after JavaScript runs. Use the Weekly Camp Scraper workflow to refresh these camps. The admin site cannot run a browser.
         </p>
       </dd>
     </div>

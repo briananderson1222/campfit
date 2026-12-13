@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { createCampReport, getCampIdForReport } from '@/lib/camp-report-repository';
-
-const VALID_TYPES = ['WRONG_INFO', 'MISSING_INFO', 'CAMP_CLOSED', 'OTHER'] as const;
-type ReportType = typeof VALID_TYPES[number];
+import { createCampReport } from '@/lib/camp-report-repository';
+import { isReportType, REPORT_MIN_LENGTH, REPORT_MAX_LENGTH } from '@/lib/camp-report';
 
 export async function POST(req: Request, props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
@@ -12,21 +10,21 @@ export async function POST(req: Request, props: { params: Promise<{ slug: string
   if (!user) return NextResponse.json({ error: 'Sign in to report an issue' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
-  const type: ReportType = VALID_TYPES.includes(body.type) ? body.type : 'OTHER';
+  if (!isReportType(body?.type)) {
+    return NextResponse.json({ error: 'Choose an issue type.' }, { status: 400 });
+  }
   const description = typeof body.description === 'string' ? body.description.trim() : '';
 
-  if (description.length < 10) {
-    return NextResponse.json({ error: 'Please describe the issue (at least 10 characters)' }, { status: 400 });
+  if (description.length < REPORT_MIN_LENGTH) {
+    return NextResponse.json({ error: `Please describe the issue in at least ${REPORT_MIN_LENGTH} characters.` }, { status: 400 });
   }
-  if (description.length > 2000) {
-    return NextResponse.json({ error: 'Description too long (max 2000 characters)' }, { status: 400 });
+  if (description.length > REPORT_MAX_LENGTH) {
+    return NextResponse.json({ error: `Use up to ${REPORT_MAX_LENGTH} characters.` }, { status: 400 });
   }
 
-  // Verify camp exists — slug param is the camp UUID (passed as campId from the UI)
-  const camp = await getCampIdForReport(params.slug);
-  if (!camp) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
-
-  await createCampReport(camp.id, user.id, user.email, type, description);
+  // The public report button sends the camp ID in the dynamic route segment.
+  const created = await createCampReport(params.slug, user.id, user.email, body.type, description);
+  if (!created) return NextResponse.json({ error: 'This listing is no longer available.' }, { status: 404 });
 
   return NextResponse.json({ ok: true });
 }

@@ -14,7 +14,7 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 | Concurrent review | Open the same proposal in two sessions. Reject stale apply, reject and autosave requests. Reload and add a second decision. Check both authors in the journal. |
 | Provider directory | Check both header actions and the table at 320 and 375 pixels. Filter by community, pending status, crawl history and domain. Follow a pending count to the matching camp queue, switch archive views and open the creation form. |
 | Provider review | Reject empty and unknown selections. Edit an address, leave city out, apply once and check the provider and change log. Reopening shows a closed proposal. |
-| Moderation | Record an internal report note. Retain a flag draft after a failed request. Resolve, reopen and dismiss a flag. Check community scope and grant and revoke a moderator assignment. |
+| Moderation | Follow the link from **About CampFitBot** to the directory. Sign in from **Report an issue** on a listing, retry after a network error, then check **Listing corrections** as a moderator. Record an internal report note. Retain a flag draft after a failed request. Resolve, reopen and dismiss a flag. Check community scope and grant and revoke a moderator assignment. |
 | Camp, provider and people | Create a provider and a camp, add a person and accreditation, cancel an archive, archive and restore, edit a biography and remove a role. Check the archived camp disappears from browse and calendar export. |
 | Record tools and trust | Edit and attest the current city. Open related camps, cancel a restore and confirm a flag. Retry a failed legacy attestation update, mark stale, recheck, invalidate and confirm reactivation. |
 | Crawl administration | Change priority, batch size and schedule status, reload, restore the toggle and open a failed run. Decline and revisit source terms, check the discovery gate, inspect partial results and onboard a candidate. |
@@ -68,9 +68,17 @@ In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch an
 | `retry-extraction` | Retry failed extractions with a smaller set of fields on unchanged URLs without pending reviews. Use a small limit and check whether it helps before repeating. |
 | `sources` | Test the curated sources or one source key. A live run can discover new listings. The Monday job runs this operation at 06:00 UTC. |
 
+When a provider needs JavaScript, the workflow can load the page in Chromium. The admin site cannot start a browser. For **Browser required**, use a targeted **refresh** after the cooldown. If the booking portal still shows no program details, check the provider directly before editing dates. A browser can load successfully and still find no schedule.
+
 The three existing-listing operations default to five camps and accept 1–300. A dry run previews selection. Clear **Dry run** to fetch pages and stage changes for review. Start small and inspect the run in CampFit. The daily schedule in the admin panel is separate from the weekly workflow.
 
 To target **refresh** or **retry-extraction**, copy the last part of each public camp URL into **camp_slugs**, separated by commas. Set **limit** at least as high as the number of unique slugs. Check the requested and selected counts in the dry run. An unknown or ineligible camp leaves its spot empty. Clear the field before choosing any other operation.
+
+## Private messages and provider corrections
+
+The [contact form](https://camp.fit/contact) sends private requests from confirmed accounts to the site owner. The [correction queue](https://camp.fit/admin/review?tab=reports) is for listing details that local staff can review. Never copy private account requests into that queue.
+
+Configure the owner address as the production-only `CAMPFIT_FORWARD_TO` setting. The form uses `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Inbound forwarding also requires receiving on the verified domain, a separate `RESEND_INBOUND_API_KEY` with read access to received messages, and the signing secret for an `email.received` webhook at `https://camp.fit/api/mail/inbound` in `RESEND_INBOUND_WEBHOOK_SECRET`. Keep keys and private addresses outside source control. Redeploy after configuration. After confirming delivery to the owner, set `CAMPFIT_PUBLIC_INBOX_VERIFIED=true` and redeploy to display the address. In Resend, review failed webhook deliveries and replay after fixing the cause. A repeated forward uses the same email ID for deduplication within Resend’s idempotency window.
 
 ## Initial production findings on December 12, 2026
 

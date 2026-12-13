@@ -24,12 +24,12 @@ function db() {
 type Queryable = Pool | PoolClient;
 
 export async function getProviderCrawlContext(providerId: string): Promise<{
-  provider: { id: string; crawlRootUrl: string | null; websiteUrl: string | null } | undefined;
+  provider: { id: string; crawlRootUrl: string | null; websiteUrl: string | null; requiresRender: boolean } | undefined;
   campIds: string[];
 }> {
   const [providerRes, campsRes] = await Promise.all([
-    db().query<{ id: string; crawlRootUrl: string | null; websiteUrl: string | null }>(
-      `SELECT id, "crawlRootUrl", "websiteUrl" FROM "Provider" WHERE id = $1 AND "archivedAt" IS NULL`,
+    db().query<{ id: string; crawlRootUrl: string | null; websiteUrl: string | null; requiresRender: boolean }>(
+      `SELECT id, "crawlRootUrl", "websiteUrl", "requiresRender" FROM "Provider" WHERE id = $1 AND "archivedAt" IS NULL`,
       [providerId]
     ),
     db().query<{ id: string }>(

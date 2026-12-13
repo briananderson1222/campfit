@@ -1,3 +1,4 @@
+import { BROWSER_CRAWL_MESSAGE } from '@/lib/admin/crawl-repository';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
@@ -14,7 +15,7 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const discover: boolean = body.discover === true;
   const model: string | undefined = typeof body.model === 'string' ? body.model : undefined;
 
@@ -22,6 +23,7 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
   const { provider, campIds } = await getProviderCrawlContext(params.providerId);
 
   if (!provider || !communitySlug) return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
+  if (provider.requiresRender) return NextResponse.json({ error: BROWSER_CRAWL_MESSAGE }, { status: 409 });
   if (campIds.length === 0 && !discover) {
     return NextResponse.json({ error: 'No crawlable camps for this provider' }, { status: 400 });
   }

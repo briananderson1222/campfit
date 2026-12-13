@@ -1,0 +1,38 @@
+'use server';
+
+import { createHash } from 'node:crypto';
+import { Resend } from 'resend';
+import { createClient } from '@/lib/supabase/server';
+import { contactDestination } from '@/lib/contact';
+
+const failed = 'We couldn’t confirm delivery. Keep a copy of your message and try again later.';
+
+export async function contactStaff(_: string, form: FormData): Promise<string> {
+  const topic = form.get('topic');
+  const message = form.get('message');
+  if (topic !== 'Privacy' && topic !== 'Provider') return 'Choose a topic.';
+  if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
+    return 'Enter a message of up to 4,000 characters.';
+  }
+  const to = contactDestination();
+  const from = process.env.RESEND_FROM_EMAIL;
+  const key = process.env.RESEND_API_KEY;
+  if (!to || !from || !key) return failed;
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email || !user.email_confirmed_at) return 'Sign in with a confirmed email address and try again.';
+    // A duplicate submit delivers once. Different messages in the same time
+    // window get an explicit retry instruction instead of a false success.
+    const bucket = Math.floor(Date.now() / 600_000);
+    const id = createHash('sha256').update(user.id).digest('hex');
+    const { data, error } = await new Resend(key).emails.send({
+      from, to, replyTo: user.email, subject: `CampFit ${topic.toLowerCase()} request`,
+      text: `From ${user.email}\n\n${message.trim()}`,
+    }, { idempotencyKey: `campfit-contact/${id}/${bucket}` });
+    if (error?.name === 'invalid_idempotent_request') return 'You sent a different message recently. Try again in 10 minutes.';
+    return data?.id ? 'sent' : failed;
+  } catch {
+    return failed;
+  }
+}

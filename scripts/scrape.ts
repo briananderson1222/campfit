@@ -27,9 +27,9 @@
  * `runTraversePipeline` directly, exactly as before.
  *
  * Rendered-fetch wiring (campfit#53, spa-ingestion, AC1/AC2/AC7): this
- * script is the ONLY place in the whole codebase that constructs the real
+ * script and refresh-directory.ts construct the real
  * Playwright `RenderImpl` (`lib/ingestion/render-fetch.ts`'s
- * `createCampfitRenderImpl`) and passes it as `fetchOptions.renderImpl` —
+ * `createCampfitRenderImpl`) and pass it as `fetchOptions.renderImpl` —
  * both the dry-run path (direct `runTraversePipeline` call) and the live
  * path (`runCrawlPipeline`'s new `CrawlOptions.fetchOptions` passthrough)
  * wire it in. This matches the feasibility finding: only

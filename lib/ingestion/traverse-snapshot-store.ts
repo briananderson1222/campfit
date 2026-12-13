@@ -23,13 +23,7 @@ import { createSupabaseSnapshotStore } from "@/lib/ingestion/supabase-snapshot-s
 export const SNAPSHOT_STORE_ROOT = process.env.CAMPFIT_SNAPSHOT_STORE_ROOT
   || path.join(process.cwd(), ".kontourai", "campfit", "snapshots");
 
-/**
- * Honest, contactable fetch identity for CampFit's traverse fetch path. Robots
- * groups are matched against this UA's leading product token. Overrides the
- * traverse default (which ships a placeholder contact) with a real one.
- */
-export const CAMPFIT_FETCH_USER_AGENT =
-  "CampFitBot/1.0 (+https://campfit.app/bot; contact: hello@campfit.app)";
+export { CAMPFIT_FETCH_USER_AGENT } from './crawler-identity';
 
 /**
  * Build CampFit's shared snapshot store. Production/service-role contexts use

@@ -339,21 +339,8 @@ export interface CrawlOptions {
    * `recordUnhandledError` call in that branch below instead).
    */
   onSourceResult?: (result: TraversePipelineSourceResult) => void | Promise<void>;
-  /**
-   * Forwarded as-is to the `sources` strategy's `TraversePipelineDeps.fetchOptions`
-   * (campfit#53 spa-ingestion, Task 2.3) — the ONLY way a caller's
-   * `FetchSourceOptions.renderImpl` (traverse 0.13.0's native rendered-fetch
-   * seam) reaches `runTraversePipelineForSource`. `scripts/scrape.ts` is the
-   * only caller that sets this today (its own `createCampfitRenderImpl()`,
-   * wired only into the GitHub Actions sweep execution context — see that
-   * script's own comment). Every Vercel-route caller of this seam
-   * deliberately leaves this unset: a `render: true` source recrawled from
-   * a route with no `renderImpl` configured fails closed with traverse's
-   * typed `invalid-config` `FetchError`, never a crash, never a silent
-   * plain fetch (AC6/AC7). Ignored by the camp strategy (which threads
-   * `Provider.requiresRender` through `TraverseRecrawlOptions` instead —
-   * see `traverse-recrawl-adapter.ts`).
-   */
+  /** Optional fetch dependencies for both strategies. The Actions scripts
+   * provide a renderer. Web routes omit it and fail closed when required. */
   fetchOptions?: FetchSourceOptions;
   /**
    * Opt-in drift gate for the `sources` strategy (campfit#134): before
@@ -707,13 +694,8 @@ async function runKnownCampStrategy(
                 provider: extractionProvider!,
                 store: snapshotStore!,
                 mode: 'live-with-capture',
-                // campfit#53 (spa-ingestion, AC6): Provider.requiresRender,
-                // joined into `camp` by the SELECT above. No `fetchOptions.renderImpl`
-                // is configured on this run (see this function's own doc / the
-                // per-route call-site notes) — a requiresRender:true camp's
-                // recrawl fails closed with traverse's typed invalid-config
-                // FetchError instead of a crash or a silent empty-shell fetch.
-                requiresRender: (camp as unknown as { requiresRender: boolean }).requiresRender,
+                fetchOptions: options.fetchOptions,
+                requiresRender: camp.requiresRender,
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls),
                 askAgain: options.forceExtract === true,
               });

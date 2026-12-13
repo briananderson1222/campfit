@@ -1,3 +1,4 @@
+import { BROWSER_CRAWL_MESSAGE, getCampCrawlTarget } from './crawl-repository';
 import { writeChangeLogs } from './changelog-repository';
 import { changeArchive } from './directory-actions';
 import { clearApprovedPageFingerprints } from './camp-repository';
@@ -84,12 +85,10 @@ export async function updateAssistantProviderFields(providerId: string, entries:
 
 export async function prepareAssistantCampCrawl(campId: string): Promise<void> {
   const pool = getPool();
-  const { rows } = await pool.query<{ id: string; websiteUrl: string | null }>(
-    `SELECT id, "websiteUrl" FROM "Camp" WHERE id = $1`,
-    [campId],
-  );
-  if (rows.length === 0) throw new Error('Camp not found');
-  if (!rows[0].websiteUrl) throw new Error('Camp has no websiteUrl to crawl');
+  const camp = await getCampCrawlTarget(campId);
+  if (!camp) throw new Error('Camp not found');
+  if (!camp.websiteUrl) throw new Error('Camp has no valid website to crawl');
+  if (camp.requiresRender) throw new Error(BROWSER_CRAWL_MESSAGE);
 
   // Let the crawl pipeline preserve existing work under the camp lock.
   // Starting a crawl must never discard a pending review on a failed fetch.

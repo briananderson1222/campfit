@@ -170,6 +170,73 @@ test('provider review applies only selected edits and logs them once', async ({ 
   await expect(page.getByText(/This proposal is closed/)).toBeVisible();
 });
 
+test('private requests keep their drafts on mail failure and stay out of listing corrections', async ({ page }) => {
+  const db = getTestPool();
+  const before = (await db.query('SELECT count(*) FROM "CampReport"')).rows;
+  await page.goto('/privacy');
+  await page.getByRole('main').getByRole('link', { name: 'Contact CampFit' }).click();
+  await expect(page.getByRole('link', { name: 'Sign in to send a message' })).toHaveAttribute('href', '/auth/login?next=%2Fcontact');
+  await login(page, 'parent', '/contact');
+  const message = page.getByRole('textbox', { name: 'Message' });
+  await message.fill('Private question for the site owner.');
+  await page.getByRole('button', { name: 'Send private message' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'confirm delivery' })).toBeVisible();
+  await expect(message).toHaveValue('Private question for the site owner.');
+  expect((await db.query('SELECT count(*) FROM "CampReport"')).rows).toEqual(before);
+});
+
+test('a provider can return after login and send a correction for staff review', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 375, height: 650 });
+  await page.goto('/bot');
+  await expect(page.getByRole('heading', { name: 'About CampFitBot' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Denver directory' })).toHaveAttribute('href', '/c/denver');
+  const listing = '/c/denver/camps/print';
+  await page.goto(listing);
+  await page.getByRole('button', { name: 'Report an issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Report an issue' });
+  await dialog.getByRole('link', { name: 'Sign in to continue' }).click();
+  await page.getByRole('link', { name: 'Sign up free' }).click();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+  await main.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(main.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await page.getByLabel('Email', { exact: true }).fill('parent@campfit.test');
+  await page.getByPlaceholder('••••••••').fill('fixture-only');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(dialog).toContainText('Printmaking');
+  await dialog.getByLabel('Issue type').selectOption('MISSING_INFO');
+  const send = dialog.getByRole('button', { name: 'Send correction' });
+  const text = dialog.getByLabel('What should change?');
+  await text.fill(' 123456789 ');
+  await expect(send).toBeDisabled();
+  const detail = 'Check extended hours for June at https://arts.example/' + 'x'.repeat(80);
+  await text.fill(detail);
+  await page.route('**/api/camps/print/report', route => route.abort(), { times: 1 });
+  await send.click();
+  await expect(dialog.getByRole('alert')).toContainText('Check your connection');
+  await expect(text).toHaveValue(detail);
+  await expect(dialog.getByLabel('Issue type')).toHaveValue('MISSING_INFO');
+  await send.click();
+  await expect(dialog.getByRole('status')).toContainText('review queue');
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL('http://127.0.0.1:3198' + listing);
+
+  const staff = await browser.newPage({ viewport: { width: 375, height: 650 } });
+  try {
+    await login(staff, 'moderator', '/admin/review?tab=reports');
+    const card = staff.getByText(detail, { exact: true }).locator('../..');
+    await expect(card).toContainText('Missing information');
+    await expect(card.getByRole('link', { name: 'Printmaking' })).toHaveAttribute('href', '/admin/camps/print');
+    expect(await staff.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+    await card.getByRole('button', { name: 'Mark reviewed' }).click();
+    await staff.getByRole('dialog').getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(card).toHaveCount(0);
+  } finally {
+    await staff.close();
+  }
+});
+
 test('moderator handles reports, retries flags, and sees only assigned communities', async ({ page }) => {
   await login(page, 'moderator', '/admin/review?tab=reports');
   await button(page, 'Mark reviewed').click();
