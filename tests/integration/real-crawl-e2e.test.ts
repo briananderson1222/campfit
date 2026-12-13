@@ -311,6 +311,43 @@ describe('program identity and citation checks before applying a proposal', () =
     expect((await crawl([secondId])).entry(secondId).fieldsChanged).toContain('name');
   });
 
+  it.each([
+    ['Afterschool Programs 2026-27', 'Afterschool Programs 2026-27 Open For Enrollment'],
+    ['Pine Ridge', 'After-school programs open for enrollment'],
+    ['Winter Break Camp', 'Registration is open'],
+    ['Spring Break Day Camps', 'Registration is open'],
+  ])('withholds a different program from summer review on a unique URL (%s)', async (heading, enrollment) => {
+    const campId = await seedCamp('summer', 'Pine Ridge');
+    await getTestPool().query(`UPDATE "Camp" SET "campType"='SUMMER_DAY', "registrationStatus"='UNKNOWN' WHERE id=$1`, [campId]);
+    fixture.html = `<main><h1>${heading}</h1><p>${enrollment}</p><p>We also offer STEAM Summer Camps.</p></main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: heading, excerpt: heading, pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'OPEN', excerpt: enrollment, pathIndices: [0] },
+    ];
+    const result = await crawl([campId]);
+    expect(classifyError(result.entry(campId).error ?? '')).toBe('PROGRAM_MISMATCH');
+    expect(classifyError('lookout-baseline:' + result.entry(campId).error)).toBe('PROGRAM_MISMATCH');
+    const retry = await crawl([campId], { retryExtraction: true, retryUrls: new Map([[campId, CAMP_URL]]) });
+    expect(classifyError(retry.entry(campId).error ?? '')).toBe('PROGRAM_MISMATCH');
+    expect(await proposalsFor(campId)).toHaveLength(0);
+    expect(await campRow(campId)).toMatchObject({ lastCrawledAt: null, registrationStatus: 'UNKNOWN' });
+  });
+
+  it.each([
+    ['SUMMER_DAY', 'Pine Ridge Summer Camp'],
+    ['WINTER_BREAK', 'Winter Break Camp'],
+  ])('checks only evidence for the selected %s program on a mixed homepage', async (type, heading) => {
+    const campId = await seedCamp('mixed', 'Pine Ridge');
+    await getTestPool().query(`UPDATE "Camp" SET "campType"=$2, "registrationStatus"='UNKNOWN' WHERE id=$1`, [campId, type]);
+    fixture.html = `<main><h1>${heading}</h1><p>${heading} registration is open</p><p>After school programs open for enrollment</p></main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: heading, excerpt: heading, pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'OPEN', excerpt: heading + ' registration is open', pathIndices: [0] },
+    ];
+    await crawl([campId]);
+    expect((await proposalsFor(campId))[0]?.proposedChanges.registrationStatus?.new).toBe('OPEN');
+  });
+
   it('retains grade-only eligibility through Survey approval without inventing ages', async () => {
     const campId = await seedCamp();
     const excerpt = 'children entering kindergarten through sixth grade';
