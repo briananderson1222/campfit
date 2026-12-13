@@ -119,6 +119,29 @@ it('retries across communities only when every target is assigned to the moderat
   expect(runCrawlPipeline).toHaveBeenCalledWith(expect.objectContaining({ campIds: ['d', 'b'] }));
 });
 
+it('deduplicates concurrent correction retries without reopening decisions or swallowing new reports', async () => {
+  const pool = getTestPool();
+  await pool.query(`INSERT INTO "Camp" (id, name, slug, "communitySlug", "campType", category)
+    VALUES ('camp', 'Camp', 'camp', 'denver', 'SUMMER_DAY', 'ARTS')`);
+  const draft = { type: 'MISSING_INFO', description: 'Add June hours', submissionId: '7d7e0a70-5790-416f-9b4b-e794e8037711' };
+  const submit = (body = draft) => postReport(request(body), { params: Promise.resolve({ slug: 'camp' }) });
+  expect((await submit({ ...draft, submissionId: 'invalid' })).status).toBe(400);
+  const responses = await Promise.all([submit(), submit(), submit()]);
+  expect(responses.map(r => r.status)).toEqual([200, 200, 200]);
+  const { total, reports } = await getPendingReports({});
+  expect(total).toBe(1);
+  await pool.query(`UPDATE "CampReport" SET status='REVIEWED', "adminNotes"='Checked' WHERE id=$1`, [reports[0].id]);
+  expect((await submit()).status).toBe(200);
+  expect((await getPendingReports({})).total).toBe(0);
+  expect((await pool.query(`SELECT status, "adminNotes" FROM "CampReport"`)).rows)
+    .toEqual([{ status: 'REVIEWED', adminNotes: 'Checked' }]);
+  expect((await submit({ ...draft, description: 'Add July hours' })).status).toBe(200);
+  expect((await submit({ ...draft, submissionId: '0c29fcff-f180-4b33-836a-48a62c10c3ea' })).status).toBe(200);
+  actor.id = 'different-reporter';
+  expect((await submit()).status).toBe(200);
+  expect((await getPendingReports({})).total).toBe(3);
+});
+
 it('accepts corrections only on visible listings and routes them to the right community', async () => {
   const pool = getTestPool();
   await pool.query(`

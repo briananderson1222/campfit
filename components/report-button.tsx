@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Flag } from 'lucide-react';
 import { Dialog, Field, Select, Textarea } from '@kontourai/ui/react';
 import { REPORT_TYPES, REPORT_MIN_LENGTH, REPORT_MAX_LENGTH } from '@/lib/camp-report';
@@ -19,6 +19,7 @@ export function ReportButton({ campId, campName }: { campId: string; campName: s
   const [type, setType] = useState('WRONG_INFO');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submissionId = useRef<string | undefined>(undefined);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const remaining = REPORT_MIN_LENGTH - description.trim().length;
@@ -39,10 +40,12 @@ export function ReportButton({ campId, campName }: { campId: string; campName: s
     setError('');
     setSubmitting(true);
     try {
+      // Keep the same identifier if the server saved the report but the response was lost.
+      submissionId.current ??= crypto.randomUUID?.();
       const res = await fetch(`/api/camps/${campId}/report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, description }),
+        body: JSON.stringify({ type, description, submissionId: submissionId.current }),
       });
       if (res.status === 401) {
         setSignedIn(false);
@@ -62,6 +65,7 @@ export function ReportButton({ campId, campName }: { campId: string; campName: s
   }
 
   function close() {
+    submissionId.current = undefined;
     setOpen(false);
     setDone(false);
     setError('');

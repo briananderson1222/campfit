@@ -226,7 +226,11 @@ test('a provider can return after login and send a correction for staff review',
   await expect(send).toBeDisabled();
   const detail = 'Check extended hours for June at https://arts.example/' + 'x'.repeat(80);
   await text.fill(detail);
-  await page.route('**/api/camps/print/report', route => route.abort(), { times: 1 });
+  // The write succeeded but its response never reached the person reporting the issue.
+  await page.route('**/api/camps/print/report', async route => {
+    expect((await route.fetch()).status()).toBe(200);
+    await route.abort();
+  }, { times: 1 });
   await send.click();
   await expect(dialog.getByRole('alert')).toContainText('Check your connection');
   await expect(text).toHaveValue(detail);
@@ -240,12 +244,21 @@ test('a provider can return after login and send a correction for staff review',
   const staff = await browser.newPage({ viewport: { width: 375, height: 650 } });
   try {
     await login(staff, 'moderator', '/admin/review?tab=reports');
-    const card = staff.getByText(detail, { exact: true }).locator('../..');
+    const card = staff.getByRole('article').filter({ hasText: detail });
+    await expect(card).toHaveCount(1);
     await expect(card).toContainText('Missing information');
     await expect(card.getByRole('link', { name: 'Printmaking' })).toHaveAttribute('href', '/admin/camps/print');
     expect(await staff.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
     await card.getByRole('button', { name: 'Mark reviewed' }).click();
-    await staff.getByRole('dialog').getByRole('button', { name: 'Mark reviewed' }).click();
+    const confirm = staff.getByRole('dialog');
+    await expect(confirm).toContainText(detail);
+    await expect(confirm).not.toContainText('Registration now closes on May 20.');
+    expect(await confirm.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await confirm.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(confirm).toBeHidden();
+    await expect(card).toHaveCount(0);
+    await staff.reload();
+    await expect(staff.getByText('Registration now closes on May 20.')).toBeVisible();
     await expect(card).toHaveCount(0);
   } finally {
     await staff.close();
@@ -254,8 +267,10 @@ test('a provider can return after login and send a correction for staff review',
 
 test('moderator handles reports, retries flags, and sees only assigned communities', async ({ page }) => {
   await login(page, 'moderator', '/admin/review?tab=reports');
-  await button(page, 'Mark reviewed').click();
+  const correction = page.getByRole('article').filter({ hasText: 'Registration now closes on May 20.' });
+  await correction.getByRole('button', { name: 'Mark reviewed' }).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Registration now closes on May 20.');
   await dialog.getByLabel(/Internal note/).fill('Checked the date.');
   await dialog.getByRole('button', { name: 'Mark reviewed' }).click();
   await expect(dialog).toBeHidden();
