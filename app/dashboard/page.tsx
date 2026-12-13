@@ -22,7 +22,7 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       initialSaves={savedCamps}
-      following={<FollowedSearches follows={follows} />}
+      following={<FollowedSearches key={user.id} follows={follows} />}
       userEmail={user.email ?? ""}
       isPremium={plan.isPremium}
       canUpgrade={Boolean(checkoutPriceId())}

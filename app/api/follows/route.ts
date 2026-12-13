@@ -19,10 +19,14 @@ async function change(request: Request) {
   } else {
     if (typeof body?.id !== 'string' || !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(body.id))
       return error(400, 'Choose a followed search.');
-    if (request.method === 'PATCH' && (!Array.isArray(body.ids) || !body.ids.every((id: unknown) => typeof id === 'string')))
-      return error(400, 'Select matches.');
-    const ok = request.method === 'DELETE' ? await unfollow(user.id, body.id) : await acknowledge(user.id, body.id, body.ids);
-    if (!ok) return error(404, 'Search unavailable.');
+    if (request.method === 'PATCH') {
+      if (!Array.isArray(body.ids) || !body.ids.every((id: unknown) => typeof id === 'string'))
+        return error(400, 'Select matches.');
+      const updated = await acknowledge(user.id, body.id, body.ids);
+      if (!updated) return error(404, 'Search unavailable.');
+      return Response.json({ success: true, follow: updated }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    if (!await unfollow(user.id, body.id)) return error(404, 'Search unavailable.');
   }
   return Response.json({ success: true });
 }

@@ -1671,19 +1671,26 @@ test('guests can share only the public camps in a comparison or cancel without c
 
 test('followed filters keep new public matches private and never reset on duplicate requests', async ({ page, browser }) => {
   const db = getTestPool();
-  await login(page, 'parent', '/c/denver');
-  await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Follow these filters' }).click();
-  const go = page.getByRole('link', { name: 'Following · View in Saved' });
-  await expect(go).toBeVisible();
-  const { rows: [row] } = await db.query(`SELECT * FROM "DirectoryFollow" WHERE "userId"='parent'`);
-  expect(row.filters).toEqual({ category: 'ARTS' });
-  await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category,"directoryStatus") VALUES
-    ('follow1','follow1','New Clay','denver','SUMMER_DAY','ARTS','PUBLISHED'),
-    ('follow2','follow2','Private Clay','denver','SUMMER_DAY','ARTS','DRAFT'),
-    ('follow3','follow3','Remote Clay','boulder','SUMMER_DAY','ARTS','PUBLISHED'),
-    ('follow4','follow4','New Music','denver','SUMMER_DAY','MUSIC','PUBLISHED')`);
+  const cleanup = async () => {
+    await db.query(`DELETE FROM "DirectoryFollow" WHERE "userId"='parent' AND "communitySlug"='denver'
+      AND filters='{"category":"ARTS"}'::jsonb`);
+    await db.query(`DELETE FROM "Camp" WHERE id IN ('follow1','follow2','follow3','follow4')`);
+  };
+  await cleanup();
   try {
+    await login(page, 'parent', '/c/denver');
+    await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Follow these filters' }).click();
+    const go = page.getByRole('link', { name: 'Following · View in Saved' });
+    await expect(go).toBeVisible();
+    const { rows: [row] } = await db.query(`SELECT * FROM "DirectoryFollow" WHERE "userId"='parent'
+      AND "communitySlug"='denver' AND filters='{"category":"ARTS"}'::jsonb`);
+    expect(row.filters).toEqual({ category: 'ARTS' });
+    await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category,"directoryStatus") VALUES
+      ('follow1','follow1','New Clay','denver','SUMMER_DAY','ARTS','PUBLISHED'),
+      ('follow2','follow2','Private Clay','denver','SUMMER_DAY','ARTS','DRAFT'),
+      ('follow3','follow3','Remote Clay','boulder','SUMMER_DAY','ARTS','PUBLISHED'),
+      ('follow4','follow4','New Music','denver','SUMMER_DAY','MUSIC','PUBLISHED')`);
     const headers = { 'sec-fetch-site': 'same-origin' };
     const data = { area: 'denver', filters: row.filters };
     expect((await page.request.post('/api/follows', { data, headers })).status()).toBe(200);
@@ -1702,16 +1709,42 @@ test('followed filters keep new public matches private and never reset on duplic
       expect((await other.request.patch('/api/follows', { headers, data: { id: row.id, ids: ['follow1'] } })).status()).toBe(404);
     } finally { await other.close(); }
     await db.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED' WHERE id='follow2'`);
-    await panel.getByText('Mark matches as seen').click();
-    await expect(panel).toContainText('Private Clay');
+    const mark = panel.getByRole('button', { name: 'Mark matches as seen' });
+    await page.route('**/api/follows', route => route.fulfill({ status: 503 }), { times: 1 });
+    await mark.click();
+    await expect(panel.getByRole('alert')).toBeVisible();
     await expect(panel).toContainText('1 new');
-    await panel.getByText('Mark matches as seen').click();
-    await expect(panel).toContainText('0 new');
-    await panel.getByText('Unfollow').click();
+    await expect(mark).toBeEnabled();
+    const write = async (method: 'PATCH' | 'DELETE') => {
+      const result = page.waitForResponse(r => r.url().endsWith('/api/follows') && r.request().method() === method);
+      await (method === 'PATCH' ? mark : panel.getByRole('button', { name: 'Unfollow' })).click();
+      const response = await result;
+      expect(response.status()).toBe(200);
+      expect(response.headers()['cache-control']).toContain('no-store');
+      return response.request().postDataJSON();
+    };
+    // A successful write must update this panel even if a subsequent
+    // dashboard render is slow. Keep the real API and database in the loop.
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/dashboard?*', async route => { await gate; await route.continue(); });
+    try {
+      expect((await write('PATCH')).ids).toEqual(['follow1']);
+      await expect(panel.getByRole('alert')).toHaveCount(0);
+      await expect(panel.getByRole('link', { name: 'Private Clay' })).toBeVisible();
+      await expect(panel).toContainText('1 new');
+      expect((await write('PATCH')).ids).toEqual(['follow2']);
+      await expect(panel).toContainText('0 new');
+      await expect(mark).toHaveCount(0);
+      await write('DELETE');
+      await expect(panel.getByText('Unfollow')).toHaveCount(0);
+    } finally { release(); }
+    await page.reload();
+    await expect(panel).toBeVisible();
     await expect(panel.getByText('Unfollow')).toHaveCount(0);
     expect((await db.query(`SELECT 1 FROM "DirectoryFollow" WHERE id=$1`, [row.id])).rowCount).toBe(0);
   } finally {
-    await db.query(`DELETE FROM "Camp" WHERE id IN ('follow1','follow2','follow3','follow4')`);
+    await cleanup();
   }
 });
 
@@ -1736,6 +1769,9 @@ test('area selection scopes directory, onboarding and crawl previews without gra
 });
 
 test('guest filters survive login privately and require confirmation', async ({ page }) => {
+  const follows = async () => (await getTestPool().query(
+    `SELECT id, filters, seen FROM "DirectoryFollow" WHERE "userId"='parent' ORDER BY id`)).rows;
+  const before = await follows();
   await page.goto('/c/denver');
   await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
   await page.getByLabel('Search camps', { exact: true }).fill('private term');
@@ -1749,5 +1785,5 @@ test('guest filters survive login privately and require confirmation', async ({ 
   await expect(page.getByRole('button', { name: 'Confirm follow' })).toBeVisible();
   await expect(page.locator('#follow')).toContainText('Arts & Crafts');
   expect(await page.evaluate(() => sessionStorage.getItem('pendingFollow'))).toBeNull();
-  expect((await getTestPool().query(`SELECT 1 FROM "DirectoryFollow" WHERE "userId"='parent'`)).rowCount).toBe(0);
+  expect(await follows()).toEqual(before);
 });

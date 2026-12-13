@@ -8,16 +8,21 @@ import type { browseOptions } from '@/lib/camp-search';
 import { AGE_RANGES, type CampFilters } from '@/lib/types';
 import { parsePreferences, describePreferences, preferences } from '@/lib/follow-filters';
 import type { getFollows } from '@/lib/follow-repository';
+import { useHydrated } from '@/lib/use-hydrated';
 
-async function change(method: string, data: unknown) {
+type Feed = Awaited<ReturnType<typeof getFollows>>;
+
+async function change(method: 'POST' | 'PATCH' | 'DELETE', data: unknown): Promise<'login' | { success: true; follow?: Feed[number] }> {
   const response = await fetch('/api/follows', {
     method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
   if (response.status === 401) return 'login';
-  if (!response.ok || !(await response.json().catch(() => null))?.success) {
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) {
     throw new Error(response.status === 409 ? 'You can follow 20 searches. Remove one in Saved first.' :
       'Could not update this search. Refresh and try again.');
   }
+  return result;
 }
 
 export function FollowButton({ area, name, filters, hasQuery, options, restore }: {
@@ -28,6 +33,7 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const hydrated = useHydrated();
   const router = useRouter();
   const [returned, setReturned] = useState(false);
   useEffect(() => {
@@ -71,7 +77,7 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
 
   return <div id="follow" className="scroll-mt-28 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm mt-5">
     {saved === key ? <Link className="btn-secondary" href="/dashboard">Following · View in Saved</Link> :
-      <button type="button" className="btn-secondary" onClick={save} disabled={pending}>
+      <button type="button" className="btn-secondary" onClick={save} disabled={!hydrated || pending}>
         {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
       </button>}
     <div>
@@ -82,10 +88,12 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
   </div>;
 }
 
-type Feed = Awaited<ReturnType<typeof getFollows>>;
-
 export function FollowedSearches({ follows }: { follows: Feed }) {
   const router = useRouter();
+  const hydrated = useHydrated();
+  // A new dashboard payload supersedes edits to the previous snapshot.
+  const [edits, setEdits] = useState<{ source: Feed; rows: Feed }>();
+  const rows = edits?.source === follows ? edits.rows : follows;
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
@@ -94,8 +102,15 @@ export function FollowedSearches({ follows }: { follows: Feed }) {
     setPending(true);
     try {
       const ids = method === 'PATCH' ? row.items.slice(0, row.count).map(c => c.id) : undefined;
-      if (await change(method, { id: row.id, ids }) === 'login') router.push('/auth/login?next=/dashboard');
-      else router.refresh();
+      const result = await change(method, { id: row.id, ids });
+      if (result === 'login') return router.push('/auth/login?next=/dashboard');
+      if (method === 'DELETE') {
+        setEdits({ source: follows, rows: rows.filter(item => item.id !== row.id) });
+      } else {
+        const updated = result.follow;
+        if (updated?.id !== row.id) throw new Error('Missing updated search');
+        setEdits({ source: follows, rows: rows.map(item => item.id === row.id ? updated : item) });
+      }
     } catch { setError('Could not update your searches. Refresh and try again.'); }
     finally { setPending(false); }
   }
@@ -104,18 +119,20 @@ export function FollowedSearches({ follows }: { follows: Feed }) {
     <h2 className="font-display text-xl font-bold">Following</h2>
     <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link> to see new matches here. Only you can see them. No emails.</p>
     {error && <p role="alert">{error}</p>}
-    {follows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
+    {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
       <div className="flex flex-wrap justify-between items-center gap-2">
         <h3><Link className="font-bold underline" href={routes.community(row.area)}>{row.name}</Link> · {row.label}</h3>
-        <button className="underline p-2" disabled={pending} onClick={() => update(row, 'DELETE')}>Unfollow</button>
+        <button className="underline p-2" disabled={!hydrated || pending} onClick={() => update(row, 'DELETE')}>Unfollow</button>
       </div>
       <details open={row.count > 0}>
-        <summary className="cursor-pointer font-semibold py-2">{row.count} new · {row.items.length} matching camps</summary>
+        <summary className="cursor-pointer font-semibold py-2" aria-live="polite">{row.count} new · {row.items.length} matching {row.items.length === 1 ? 'camp' : 'camps'}</summary>
         <ul>{row.items.map((camp, i) => <li key={camp.id} className="py-2">
           {i < row.count && <strong>New · </strong>}
           <Link prefetch={false} className="underline" href={routes.campDetail(row.area, camp.slug)}>{camp.name}</Link>
+          {i + 1 === row.count && <div className="mt-2">
+            <button disabled={!hydrated || pending} className="btn-secondary" onClick={() => update(row, 'PATCH')}>Mark matches as seen</button>
+          </div>}
         </li>)}</ul>
-        {row.count > 0 && <button disabled={pending} className="btn-secondary mt-2" onClick={() => update(row, 'PATCH')}>Mark matches as seen</button>}
       </details>
     </div>)}
   </section>;

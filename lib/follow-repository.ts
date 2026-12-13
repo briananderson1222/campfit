@@ -39,6 +39,18 @@ export async function follow(user: User, area: string, input: unknown) {
   } finally { db.release(); }
 }
 
+// Use the same public projection for initial page loads and acknowledgements.
+// Neither the stored filter object nor historical IDs belong in the response.
+function followSummary(row: Follow, camps: Camp[]) {
+  const { all, added } = matches(camps, row.filters, row.seen);
+  const fresh = new Set(added.map(c => c.id));
+  return {
+    id: row.id, area: row.communitySlug, name: camps[0]?.displayName || areaName(row.communitySlug),
+    label: describePreferences(row.filters), count: fresh.size,
+    items: [...added, ...all.filter(c => !fresh.has(c.id))].map(({ id, name, slug }) => ({ id, name, slug })),
+  };
+}
+
 export async function getFollows(userId: string) {
   const { rows } = await getPool().query<Follow>(`SELECT id, "communitySlug", filters, seen FROM "DirectoryFollow"
     WHERE "userId"=$1 ORDER BY "createdAt" DESC`, [userId]);
@@ -46,14 +58,7 @@ export async function getFollows(userId: string) {
   return Promise.all(rows.map(async row => {
     const area = row.communitySlug;
     if (!areas.has(area)) areas.set(area, getAllCamps(area));
-    const camps = await areas.get(area)!;
-    const { all, added } = matches(camps, row.filters, row.seen);
-    const fresh = new Set(added.map(c => c.id));
-    return {
-      id: row.id, area, name: camps[0]?.displayName || areaName(area),
-      label: describePreferences(row.filters), count: fresh.size,
-      items: [...added, ...all.filter(c => !fresh.has(c.id))].map(({ id, name, slug }) => ({ id, name, slug })),
-    };
+    return followSummary(row, await areas.get(area)!);
   }));
 }
 
@@ -64,11 +69,14 @@ export async function unfollow(userId: string, id: string) {
 export async function acknowledge(userId: string, id: string, ids: string[]) {
   const { rows: [row] } = await getPool().query<Follow>(
     'SELECT * FROM "DirectoryFollow" WHERE "userId"=$1 AND id=$2', [userId, id]);
-  if (!row) return false;
+  if (!row) return null;
   const displayed = new Set(ids);
-  const { added } = matches(await getAllCamps(row.communitySlug), row.filters, row.seen);
-  // Never acknowledge matches published since this tab was loaded.
-  return (await getPool().query(`UPDATE "DirectoryFollow" SET seen=ARRAY(
-    SELECT DISTINCT unnest(seen || $3::text[])) WHERE "userId"=$1 AND id=$2`,
-    [userId, id, added.filter(c => displayed.has(c.id)).map(c => c.id)])).rowCount;
+  const camps = await getAllCamps(row.communitySlug);
+  const { added } = matches(camps, row.filters, row.seen);
+  // Merge with concurrent acknowledgements, leaving unseen arrivals unread.
+  const { rows: [updated] } = await getPool().query<{ seen: string[] }>(`
+    UPDATE "DirectoryFollow" SET seen=ARRAY(SELECT DISTINCT unnest(seen || $3::text[]))
+    WHERE "userId"=$1 AND id=$2 RETURNING seen`,
+    [userId, id, added.filter(c => displayed.has(c.id)).map(c => c.id)]);
+  return updated ? followSummary({ ...row, seen: updated.seen }, camps) : null;
 }

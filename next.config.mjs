@@ -6,7 +6,7 @@ const nextConfig = {
   allowedDevOrigins: ['kontour.python-smelt.ts.net', '100.77.142.114'],
   async headers() {
     return [
-      ...['/invite', '/auth/:path*', '/dashboard', '/api/invites', '/api/saves'].map(source => ({
+      ...['/invite', '/auth/:path*', '/dashboard', '/api/invites', '/api/saves', '/api/follows'].map(source => ({
         source,
         headers: [
           { key: 'Referrer-Policy', value: 'no-referrer' },

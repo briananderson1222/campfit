@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
-import { follow, getFollows } from '@/lib/follow-repository';
+import { acknowledge, follow, getFollows, unfollow } from '@/lib/follow-repository';
 import { getParentActivity } from '@/lib/admin/metrics-repository';
 import { getProviders } from '@/lib/admin/provider-repository';
 import { getDirectory } from '@/lib/admin/directory-repository';
@@ -30,6 +30,35 @@ it('isolates area subscriptions, enforces the limit under concurrency and erases
   expect(await getFollows(user.id)).toHaveLength(20);
   await db.query('DELETE FROM "User" WHERE id=$1', [user.id]);
   expect(await getFollows(user.id)).toHaveLength(0);
+});
+
+it('returns the current public matches and keeps arrivals since the last view unread', async () => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category)
+    VALUES ('old','old','Old camp','boulder','SUMMER_DAY','NATURE')`);
+  expect(await follow(user, 'boulder', {})).toBe(true);
+  const [{ id }] = await getFollows(user.id);
+  await db.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE id='old';
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"directoryStatus") VALUES
+    ('shown','shown','A shown camp','boulder','SUMMER_DAY','NATURE','PUBLISHED'),
+    ('arrival','arrival','New arrival','boulder','SUMMER_DAY','NATURE','PUBLISHED'),
+    ('private','private','Draft camp','boulder','SUMMER_DAY','NATURE','DRAFT')`);
+  expect(await acknowledge('another-user', id, ['arrival'])).toBeNull();
+  const updated = await acknowledge(user.id, id, ['shown', 'private']);
+  expect(updated).toEqual({
+    id, area: 'boulder', name: 'Boulder', label: 'All camps', count: 1,
+    items: [
+      { id: 'arrival', slug: 'arrival', name: 'New arrival' },
+      { id: 'shown', slug: 'shown', name: 'A shown camp' },
+    ],
+  });
+  expect(await getFollows(user.id)).toEqual([updated]);
+  await db.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED' WHERE id='private'`);
+  expect((await getFollows(user.id))[0].count).toBe(2);
+  await Promise.all(['arrival', 'private'].map(camp => acknowledge(user.id, id, [camp])));
+  expect((await getFollows(user.id))[0].count).toBe(0);
+  await unfollow(user.id, id);
+  expect(await acknowledge(user.id, id, ['shown'])).toBeNull();
 });
 
 it('never widens empty moderator assignments to all providers or area records', async () => {
