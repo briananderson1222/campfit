@@ -93,6 +93,11 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
+          "Shared plans. When you invite one parent we store a one-way check of their email with an invitation code for up to seven days. If you open a link while signed out, this tab can restore it for 15 minutes during sign-in. Acceptance connects two accounts and removes the code and email check. Both parents see the selected area, availability, activities, preferred hours and any interest or attendance marks in that plan. Either parent can delete the plan for both. Plans expire after August. We do not ask for child names.",
+      },
+      {
+        kind: "p",
+        text:
           "Followed searches. We store the area, the filters you choose (including age band, neighborhood, week, activity and budget) and which matches you have seen. If you start following while signed out, we temporarily keep the filters in your browser tab to restore them after sign-in for up to 15 minutes. We exclude free-text searches. Unfollow in Saved to remove a search. Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
       },
       {
@@ -113,7 +118,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
+          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
       },
       {
         kind: "p",
@@ -232,7 +237,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Send privacy questions and data requests directly to the site owner. We use Resend for delivery. Keep private account details out of public listing corrections.",
+          "Site admins receive privacy and provider requests in a private inbox with your confirmed email address. We remove these records on resolution or during daily cleanup after 30 days. We also use Resend to forward a copy to the owner when configured. Keep private account details out of public listing corrections.",
       },
     ],
   },

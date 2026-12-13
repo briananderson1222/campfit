@@ -8,8 +8,8 @@ export function ContactForm() {
   const [message, setMessage] = useState('');
   const [topic, setTopic] = useState('Privacy');
   const control = 'block w-full mt-1 rounded-xl border border-bark-300 bg-white dark:bg-bark-800 p-3 font-normal';
-  return result === 'sent' ? (
-    <p role="status" className="font-semibold">Message sent. We’ll reply to your account email.</p>
+  return result === 'sent' || result === 'received' ? (
+    <p role="status" className="font-semibold">Your request is in the private CampFit inbox. A site admin can reply to your account email.</p>
   ) : (
     <form action={action} className="space-y-4">
       <label className="block font-semibold">Topic

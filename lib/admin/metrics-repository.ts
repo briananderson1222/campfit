@@ -312,9 +312,11 @@ export async function getDashboardMetrics(): Promise<{
 /** Snapshot of retained actions. Never return identities or filter values. */
 export async function getParentActivity() {
   const { rows: [activity] } = await getPool().query<{
-    savers: number; recent: number; followers: number; follows: number; links: number; qualified: number;
+    requests: number; plans: number; savers: number; recent: number; followers: number; follows: number; links: number; qualified: number;
   }>(`
-    SELECT count(DISTINCT sc."userId")::int savers,
+    SELECT (SELECT count(*) FROM "PrivateRequest" WHERE "createdAt" >= now() - interval '30 days')::int requests,
+      (SELECT count(*) FROM "FamilyPlan" WHERE partner IS NOT NULL)::int plans,
+      count(DISTINCT sc."userId")::int savers,
       count(*) FILTER (WHERE sc."savedAt" >= (now() AT TIME ZONE 'UTC') - interval '30 days')::int recent,
       (SELECT count(DISTINCT "userId")::int FROM "DirectoryFollow") followers,
       (SELECT count(*)::int FROM "DirectoryFollow") follows,
@@ -323,4 +325,12 @@ export async function getParentActivity() {
     FROM "SavedCamp" sc JOIN "Camp" c ON sc."campId"=c.id WHERE ${PUBLIC_CAMP_SQL}
   `);
   return activity;
+}
+
+export async function publicActivity() {
+  const { rows } = await getPool().query<{ event: string; total: number }>(`
+    SELECT event,sum(total)::int AS total FROM "PublicActivity"
+    WHERE day BETWEEN (now() AT TIME ZONE 'America/Denver')::date - 29 AND (now() AT TIME ZONE 'America/Denver')::date
+    GROUP BY event`);
+  return Object.fromEntries(rows.map(row => [row.event,row.total]));
 }

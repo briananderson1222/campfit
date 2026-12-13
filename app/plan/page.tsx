@@ -1,0 +1,132 @@
+import Link from 'next/link';
+import { Join } from './join';
+import { createClient } from '@/lib/supabase/server';
+import { boardFor, plansFor } from '@/lib/family-plans';
+import { getDistinctCommunities } from '@/lib/camp-repository';
+import { areaName } from '@/lib/communities';
+import { CATEGORY_LABELS, SUMMER_WEEKS, SUMMER_YEAR } from '@/lib/types';
+import { routes } from '@/lib/routes';
+import { SharePlan } from './share';
+import { editPlan } from './actions';
+
+export const metadata = { title: 'Plan together', robots: { index: false, follow: false } };
+const panel = 'glass-panel p-5 space-y-4';
+const heading = 'font-display font-bold text-xl';
+const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const messages = {
+  invite: 'Use a different parent’s email and a listed area. You can host up to 10 active plans.',
+  join: 'This link expired, was used or was meant for another email. Check your account and ask for a new link.',
+  update: 'Could not save. Check that pickup is after drop-off, then reload the plan and try again.',
+};
+
+type Params = { id?: string; error?: string; page?: string; saved?: string };
+export default async function PlanPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const q = await searchParams;
+  const { data: { user } } = await (await createClient()).auth.getUser();
+  if (!user) return <div className="mx-auto max-w-lg p-6"><Join /></div>;
+  if (!user.email_confirmed_at) return <p className="p-8">Confirm your account email to plan together.</p>;
+  const board = typeof q.id === 'string' && uuid.test(q.id) ? await boardFor(user.id,q.id) : null;
+  return <div className="mx-auto max-w-4xl px-4 py-8 space-y-5 text-bark-700 dark:text-cream-100">
+    <Link href={board ? '/plan' : '/dashboard'} className="underline">← {board ? 'All plans' : 'Saved'}</Link>
+    <h1 className="font-display font-bold text-3xl">{board ? areaName(board.plan.area) : 'Plan together'} · {SUMMER_YEAR}</h1>
+    {typeof q.error === 'string' && Object.hasOwn(messages,q.error) && <p role="alert">{messages[q.error as keyof typeof messages]}</p>}
+    {q.id && !board && <p role="alert">This plan has ended or is unavailable to this account.</p>}
+    {!board && <Join email={user.email} />}
+    {board ? <Board key={board.plan.id} board={board} page={Number(q.page)} saved={q.saved === '1'} /> : <Plans userId={user.id} />}
+  </div>;
+}
+
+async function Plans({ userId }: { userId: string }) {
+  const [plans,areas] = await Promise.all([plansFor(userId),getDistinctCommunities()]);
+  return <>
+    {plans.length > 0 && <section className={panel}><h2 className={heading}>Your plans</h2>
+      {plans.map(p => <Link key={p.id} className="flex flex-wrap justify-between gap-2 underline" href={'/plan?id='+p.id}>
+        <span>{areaName(p.area)} · {p.id.slice(0,6)}</span><span>{p.joined ? 'Compare weeks' : 'Waiting for your friend'} →</span>
+      </Link>)}</section>}
+    <form action={editPlan} className={panel}>
+      <h2 className={heading}>Find a week with a friend</h2>
+      <p>Choose an area, then share a private link yourself. Only the confirmed email you enter can join.
+        We don’t send an email. No child names or details are needed.</p>
+      <label className="block">Camp area<select name="area" className="input-field block w-full mt-1" required>
+        {areas.map(a => <option key={a.communitySlug} value={a.communitySlug}>{a.displayName}</option>)}
+      </select></label>
+      <label className="block">Friend’s account email<input className="input-field block w-full mt-1" type="email" name="email" required autoComplete="off" maxLength={254} /></label>
+      <button name="action" value="invite" className="btn-primary">Create private plan</button>
+    </form>
+  </>;
+}
+
+function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<typeof boardFor>>>; page: number; saved: boolean }) {
+  const { plan, mine, other, sessions, shared } = board;
+  const pages = Math.ceil(sessions.length / 12);
+  const current = Number.isInteger(page) && page > 0 && page <= pages ? page : 1;
+  const shortlist = sessions.slice(12*(current-1),12*current);
+  const base = '/plan?id='+plan.id;
+  return <>
+    {plan.invitation && <section className={panel}>
+      <h2 className={heading}>Invite your friend</h2>
+      <p>Send the link to the parent you chose. It expires seven days after creation. Only their confirmed account can accept it.</p>
+      <SharePlan code={plan.invitation}/>
+    </section>}
+    <p className="text-sm">Only the two families in this plan can see these weeks, preferences and session marks.
+      Your saved list stays private. <a className="underline" href={base}>Refresh your friend’s choices</a></p>
+    <form className={panel} action={editPlan}>
+      <input type="hidden" name="id" value={plan.id}/>
+      <fieldset>
+        <legend className={heading}>Which weeks work for you?</legend>
+        <p className="text-sm my-2">{shared.length} weeks in common · Select any weeks you could attend.</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+          {SUMMER_WEEKS.map(w => <label key={w.start} className={'rounded-xl border p-3 text-sm cursor-pointer '+(shared.includes(w.start) ? 'bg-pine-600 text-white' : 'border-cream-300')}>
+            <input type="checkbox" name="week" value={w.start} defaultChecked={mine?.weeks.includes(w.start)} /> {w.label}
+            <span className="block mt-1 text-xs">{shared.includes(w.start) ? 'Both families' : other?.weeks.includes(w.start) ? 'Friend available' : '—'}</span>
+          </label>)}
+        </div>
+      </fieldset>
+      <fieldset><legend className="font-bold">Activities · leave blank for any</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2 text-sm">
+          {Object.entries(CATEGORY_LABELS).map(([k,v]) => <label className="py-1" key={k}>
+            <input name="activity" type="checkbox" value={k} defaultChecked={mine?.activities.includes(k)} /> {v}</label>)}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap gap-4">
+        <label>Camp starts by<input className="block input-field" type="time" name="dropOff" defaultValue={mine?.dropOff || ''}/></label>
+        <label>Camp ends after or at<input className="block input-field" type="time" name="pickUp" defaultValue={mine?.pickUp || ''}/></label>
+      </div>
+      {other && <p className="text-sm">Friend’s preferences · {other.activities.map(a => CATEGORY_LABELS[a as keyof typeof CATEGORY_LABELS]).join(', ') || 'Any activity'}
+        {other.dropOff && ' · Start by '+other.dropOff}{other.pickUp && ' · End at or after '+other.pickUp}</p>}
+      <button name="action" value="preferences" className="btn-primary">Share my choices</button>
+      {saved && <p role="status">Plan updated.</p>}
+    </form>
+    <section id="choices" className={panel+' scroll-mt-24'}>
+      <h2 className={heading}>Session ideas · {sessions.filter(s => s.fits).length} matching both</h2>
+      <p className="text-sm">Marked sessions come first, then camps covering your shared weeks, activities and hours.
+        Check age limits, exact dates and availability with the provider. Marking attendance does not make a booking.</p>
+      {!sessions.length && <p>Try another week or <Link className="underline" href={routes.community(plan.area)}>browse all area camps</Link>. Only published summer dates appear here.</p>}
+      {shortlist.map(({s,name,slug,age,mine,other,fits,common,status}) => <article className="border-t pt-4 space-y-2" key={s.id}>
+        <p className="font-semibold text-sm">{fits ? 'Matches both families' : common ? 'Shared week · check details' : 'Other option'} · {status.replaceAll('_',' ').toLowerCase()}</p>
+        <Link className="underline font-bold" prefetch={false} href={routes.campDetail(plan.area,slug)+'#session-'+s.id}>{name}</Link>
+        <p>{s.label} · {s.startDate}{s.endDate && s.startDate !== s.endDate && ' – '+s.endDate}{s.startTime && s.endTime && ' · '+s.startTime+' – '+s.endTime}</p>
+        {age && <p className="text-sm">{age}</p>}
+        <p>You · {mine || 'No mark'} &nbsp; Friend · {other || 'No mark'}</p>
+        <form className="flex flex-wrap gap-2" action={editPlan}>
+          <input type="hidden" name="id" value={plan.id}/><input type="hidden" name="session" value={s.id}/>
+          <button className="btn-secondary" name="action" value="interested" aria-pressed={mine==='interested'}>Interested</button>
+          <button className="btn-secondary" name="action" value="attending" aria-pressed={mine==='attending'}>Attending</button>
+          {mine && <button className="underline px-2" name="action" value="clear">Clear mark</button>}
+        </form>
+      </article>)}
+      {pages > 1 && <nav className="flex justify-between items-center">
+        {current > 1 && <Link className="underline" href={base+'&page='+(current-1)+'#choices'}>Previous</Link>}
+        <span>Page {current} of {pages}</span>
+        {current < pages && <Link className="underline" href={base+'&page='+(current+1)+'#choices'}>Next</Link>}
+      </nav>}
+    </section>
+    <details className={panel}><summary className="cursor-pointer font-semibold">End this plan</summary>
+      <form action={editPlan} className="space-y-3">
+        <input type="hidden" name="id" value={plan.id}/>
+        <label className="block"><input name="confirm" type="checkbox" required /> Delete both families’ choices and cancel the link permanently</label>
+        <button name="action" value="end" className="btn-secondary">Delete shared plan</button>
+      </form>
+    </details>
+  </>;
+}

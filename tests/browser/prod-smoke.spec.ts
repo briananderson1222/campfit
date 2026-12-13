@@ -7,6 +7,11 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   const errors = collectBrowserErrors(page);
   const adminReviewPath = requiredEnv('PROD_SMOKE_ADMIN_REVIEW_PATH');
 
+  for (const name of ['insights','speed-insights']) {
+    const script = await page.request.get('/_vercel/'+name+'/script.js');
+    expect(script.ok()).toBe(true);
+    expect(script.headers()['content-type']).toContain('javascript');
+  }
   await expectOkNavigation(page, '/');
   await expect(page.getByRole('heading', { name: /find camps in/i })).toBeVisible();
 
@@ -31,6 +36,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   const blockedMutations = await blockFirstPartyMutations(page);
   await expect(page.getByRole('region', { name: 'Following', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
+  await expectOkNavigation(page, '/plan');
+  await expect(page.getByRole('button', { name: 'Create private plan' })).toBeVisible();
   await expectOkNavigation(page, '/contact');
   await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
 
@@ -123,6 +130,10 @@ function isIgnorableRequestFailure(request: Request) {
   const url = request.url();
   if (!isFirstPartyRequest(request)) return true;
   if (failure.includes('ERR_ABORTED') && url.includes('/_next/static/')) return true;
+  // A fast cross-page navigation can cancel a deferred analytics download.
+  // The exact script endpoints are checked independently before navigation.
+  if (failure.includes('ERR_ABORTED') && request.resourceType() === 'script' &&
+    /^\/_vercel\/(speed-)?insights\/script\.js$/.test(new URL(url).pathname)) return true;
   return failure.includes('ERR_ABORTED') && (url.includes('_rsc=') || request.resourceType() === 'fetch');
 }
 

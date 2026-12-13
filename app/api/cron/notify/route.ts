@@ -6,6 +6,7 @@
  * and sends email alerts to users who have saved them.
  */
 
+import { prunePrivateData } from "@/lib/private-requests";
 import { NextResponse } from "next/server";
 import { sendRegistrationAlert } from "@/lib/notifications/email";
 import {
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  await prunePrivateData().catch(() => console.error("Private record cleanup failed"));
 
   // Find camps with registration opening in the next 7 days
   const camps = await getUpcomingRegistrationCamps();

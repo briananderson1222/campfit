@@ -5,3 +5,18 @@ export function publicEvent<T extends { url: string }>(event: T, origin: string)
     return null;
   return { ...event, url: url.origin + url.pathname };
 }
+
+export const activityLabels = {
+  home: 'Home views', directory: 'Area views', detail: 'Camp views',
+  calendar: 'Calendar views', compare: 'Comparison views', open_filters: 'Filter opens',
+  provider_visit: 'Provider clicks', calendar_export: 'Calendar download clicks',
+};
+export type Activity = keyof typeof activityLabels;
+
+export function pageActivity(path: string): Activity | null {
+  if (path === '/') return 'home';
+  const match = /^\/c\/[a-z0-9-]+(?:\/(calendar|compare|camps\/[a-z0-9-]+))?\/?$/.exec(path);
+  if (!match) return null;
+  if (!match[1]) return 'directory';
+  return match[1] === 'calendar' || match[1] === 'compare' ? match[1] : 'detail';
+}

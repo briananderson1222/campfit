@@ -5,19 +5,25 @@ import { createClient } from "@/lib/supabase/client";
 
 export function AdsenseLoader() {
   useEffect(() => {
+    let active = true;
+    // A slow account lookup can finish after navigation to a private page.
+    const loadIfPublic = () => {
+      if (active && (location.pathname === "/" || location.pathname.startsWith("/c/"))) inject();
+    };
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) {
-        inject();
+        loadIfPublic();
         return;
       }
       fetch("/api/me")
         .then((r) => r.json())
         .then((d) => {
-          if (!d.isPremium) inject();
+          if (!d.isPremium) loadIfPublic();
         })
-        .catch(() => inject()); // on error, default to showing ads
-    });
+        .catch(() => {});
+    }).catch(() => {});
+    return () => { active = false; };
   }, []);
 
   return null;
