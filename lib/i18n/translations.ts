@@ -16,6 +16,8 @@ export type TranslationKey =
   | "nav.savedCamps"
   | "nav.signedInAs"
   | "nav.theme"
+  | "nav.openMenu"
+  | "nav.closeMenu"
   // Filters
   | "filters.allAges"
   | "filters.categories"
@@ -105,6 +107,8 @@ const en: Record<TranslationKey, string> = {
   "nav.savedCamps": "Saved Camps",
   "nav.signedInAs": "Signed in as",
   "nav.theme": "Theme",
+  "nav.openMenu": "Open menu",
+  "nav.closeMenu": "Close menu",
   // Filters
   "filters.allAges": "All Ages",
   "filters.categories": "Categories",
@@ -195,6 +199,8 @@ const es: Record<TranslationKey, string> = {
   "nav.savedCamps": "Campamentos guardados",
   "nav.signedInAs": "Sesión iniciada como",
   "nav.theme": "Tema",
+  "nav.openMenu": "Abrir menú",
+  "nav.closeMenu": "Cerrar menú",
   // Filters
   "filters.allAges": "Todas las edades",
   "filters.categories": "Categorías",

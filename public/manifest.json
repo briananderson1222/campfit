@@ -1,4 +1,6 @@
 {
+  "id": "/",
+  "scope": "/",
   "name": "CampFit — Kids Camps",
   "short_name": "CampFit",
   "description": "Find local camps and compare schedules",
@@ -6,20 +8,38 @@
   "display": "standalone",
   "background_color": "#FEFCF3",
   "theme_color": "#1B4332",
-  "orientation": "portrait-primary",
-  "categories": ["education", "lifestyle"],
+  "categories": [
+    "education",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Summer calendar",
+      "url": "/c/denver/calendar"
+    },
+    {
+      "name": "Saved camps",
+      "url": "/dashboard"
     }
   ]
 }

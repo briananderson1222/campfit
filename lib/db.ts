@@ -20,7 +20,7 @@ function createPool(): Pool {
     throw new Error("Missing database env vars: set PGHOST/PGUSER/PGPASSWORD or DATABASE_URL");
   }
 
-  return new Pool({
+  const pool = new Pool({
     host: config.host,
     port: config.port,
     database: config.database,
@@ -34,9 +34,15 @@ function createPool(): Pool {
     // Keep small — Supabase free tier has a 60-connection limit.
     // A singleton is used globally so this is the max for the whole process.
     max: 3,
-    idleTimeoutMillis: 30000,
+    idleTimeoutMillis: process.env.VERCEL ? 5000 : 30000,
     connectionTimeoutMillis: 10000,
   });
+  // pg removes idle connections when the upstream pooler closes them.
+  // An unhandled error event would also terminate unrelated in-flight requests.
+  pool.on("error", (error: Error & { code?: string }) => {
+    console.warn("[db] Idle connection dropped", error.code ?? error.name);
+  });
+  return pool;
 }
 
 export function getPool(): Pool {

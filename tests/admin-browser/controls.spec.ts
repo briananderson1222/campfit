@@ -71,7 +71,7 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
         .catch(() => {});
       await expect.soft(page.locator('main h1').first(), path).toBeVisible({ timeout: 1200 });
       await expect.soft(page.getByText('Could not load this page'), path).toHaveCount(0);
-      for (const width of [1280, 375]) {
+      for (const width of [1280, 1024, 768, 640, 375, 320]) {
         await page.setViewportSize({ width, height: 800 });
         const overflow = await page
           .locator('main')
@@ -791,9 +791,11 @@ test('public and account routes load on mobile with working metadata and assets'
     await test.step(path, async () => {
       expect((await page.goto(path))?.status()).toBe(200);
       await expect(page.getByText('Could not load this page')).toHaveCount(0);
-      expect
-        .soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path)
-        .toBeLessThanOrEqual(1);
+      for (const width of [320, 640, 768, 1024, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          path + ' at ' + width).toBeLessThanOrEqual(1);
+      }
       expect.soft(await page.title()).not.toContain('CampFit | CampFit');
       if (path.startsWith('/auth/') || path.endsWith('/compare')) {
         await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
@@ -981,13 +983,19 @@ test('a moderator follows a run to the correct changes and keeps the review filt
 });
 
 test('a moderator can locate an unnamed listing hidden from the directory', async ({ page }) => {
-  await getTestPool().query(`UPDATE "Camp" SET name = 'Untitled item 12' WHERE id = 'paint'`);
-  await login(page, 'moderator', '/admin/crawls');
-  const main = page.locator('main').last();
-  await main.getByRole('link', { name: '1 hidden until named' }).click();
-  await expect(main.getByText(/Showing 1 of/)).toBeVisible();
-  await main.getByRole('link', { name: 'Untitled item 12 · Hidden until named', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/camps\/paint$/);
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category)
+    VALUES ('unnamed','unnamed','Untitled item 12','denver','SUMMER_DAY','ARTS')`);
+  try {
+    await login(page, 'moderator', '/admin/crawls');
+    const main = page.locator('main').last();
+    await main.getByRole('link', { name: '1 hidden until named' }).click();
+    await expect(main.getByText(/Showing 1 of/)).toBeVisible();
+    await main.getByRole('link', { name: 'Untitled item 12 · Hidden until named', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/camps\/unnamed$/);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='unnamed'`);
+  }
 });
 
 test('a large review queue pages through one run and keeps its filter on return', async ({ page }) => {
@@ -1528,4 +1536,124 @@ test('a moderator confirms an overnight exception separately from the provider s
   await form.getByLabel(/Why don’t daily hours apply/).fill('Campers stay on the trail until Friday.');
   await submit.click();
   await expect(page.getByTestId('mark-verified')).toHaveText('Verified');
+});
+
+test('landscape navigation, installation and weekly links work on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 320 });
+  await page.goto('/c/denver/calendar');
+  await expect(page.getByLabel('Summer week')).toBeEnabled();
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
+  await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute('content', /maximum-scale|user-scalable/);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('sizes', '180x180');
+  const response = await page.request.get('/manifest.json');
+  expect(response.headers()['content-type']).toContain('application/manifest+json');
+  const manifest = await response.json();
+  expect(manifest).toMatchObject({ id: '/', scope: '/', start_url: '/', display: 'standalone' });
+  expect(manifest.orientation).toBeUndefined();
+  const icon = manifest.icons.find((item: { purpose: string }) => item.purpose === 'maskable');
+  expect((await page.request.get(icon.src)).ok()).toBe(true);
+  const nav = page.getByRole('navigation').first();
+  const toggle = nav.getByRole('button', { name: 'Open menu' });
+  await toggle.click();
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => { document.title = 'Prompt shown'; },
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    window.dispatchEvent(event);
+  });
+  await nav.getByRole('button', { name: 'Install CampFit' }).click();
+  await expect(page).toHaveTitle('Prompt shown');
+  await expect(page.getByText('Install CampFit')).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Sign In' }).focus();
+  await expect(nav.getByRole('link', { name: 'Sign In' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByLabel('Summer week').selectOption('2027-06-07');
+  const week = page.getByRole('link', { name: /View Printmaking sessions/ });
+  await expect(week).toHaveCount(1);
+  await expect(week).toHaveText('Jun 7-11');
+  await week.click();
+  await expect(page).toHaveURL(/print#session-week$/);
+});
+
+test('offline fallback retries only document loads without caching private data', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  // clients.claim() can set the controller while activation is still in progress.
+  // Prove a real navigation has passed through the worker before cutting the network.
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+  const online = await page.goto('/privacy');
+  expect(online?.status()).toBe(200);
+  expect(online?.fromServiceWorker()).toBe(true);
+  await context.setOffline(true);
+  try {
+    const offline = await page.goto('/dashboard');
+    expect(offline?.fromServiceWorker()).toBe(true);
+    expect(offline?.status()).toBe(503);
+    await expect(page.getByRole('heading')).toHaveText('We couldn’t connect');
+    expect(await page.evaluate(() => caches.keys())).toEqual([]);
+    for (const method of ['GET', 'POST']) {
+      expect(await page.evaluate(async method => {
+        try { await fetch('/api/saves', { method }); return true; } catch { return false; }
+      }, method)).toBe(false);
+    }
+  } finally {
+    await context.setOffline(false);
+  }
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL(/auth\/login/);
+});
+
+test('members see the right billing action and can retry a failed portal request', async ({ page }) => {
+  const db = getTestPool();
+  await page.setViewportSize({ width: 320, height: 680 });
+  await login(page, 'parent', '/dashboard');
+  await expect(page.getByText(/of 5 saves used/)).toBeVisible();
+  await expect(button(page, 'Upgrade')).toHaveCount(0);
+  expect((await page.request.post('/api/stripe/checkout')).status()).toBe(503);
+  await db.query(`UPDATE "User" SET tier='PREMIUM' WHERE id='parent'`);
+  try {
+    await page.reload();
+    await expect(page.getByText(/Unlimited saves/)).toBeVisible();
+    await expect(button(page, 'Upgrade')).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+    const manage = button(page, 'Manage subscription');
+    await manage.click();
+    await expect(page.locator('main').getByRole('alert')).toContainText('No subscription found');
+    await page.route('**/api/stripe/portal', route => route.fulfill({ json: { url: '/dashboard?portal=test' } }));
+    await manage.click();
+    await expect(page).toHaveURL(/dashboard\?portal=test/);
+  } finally {
+    await db.query(`UPDATE "User" SET tier='FREE' WHERE id='parent'`);
+  }
+});
+
+test('guests can share only the public camps in a comparison or cancel without copying', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      value: async ({ url }: ShareData) => {
+        document.body.dataset.shared = url;
+        throw new DOMException('Cancelled', 'AbortError');
+      },
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => { document.body.dataset.copied = 'yes'; } },
+    });
+  });
+  await page.goto('/c/denver/compare?camps=print,trees,paint&extra=omit#omit');
+  const comparison = page.getByRole('table');
+  await expect(comparison).toContainText('Printmaking');
+  await expect(comparison).toContainText('Watercolor Workshop');
+  await expect(comparison).not.toContainText('Forest School');
+  await button(page, 'Share').click();
+  await expect(page.locator('body')).toHaveAttribute('data-shared', 'http://127.0.0.1:3198/c/denver/compare?camps=print,paint');
+  await expect(page.locator('body')).not.toHaveAttribute('data-copied');
+  await expect(page.getByText('Copy this comparison link')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

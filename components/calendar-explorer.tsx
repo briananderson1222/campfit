@@ -8,7 +8,7 @@ import { CalendarDays, Filter } from "lucide-react";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
   Camp,
-  SUMMER_YEAR,
+  SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek,
   AGE_RANGES,
   CampCategory,
   CampType,
@@ -29,12 +29,14 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedAge, setSelectedAge] = useState(AGE_FILTERS[0]);
   const [selectedType, setSelectedType] = useState<CampType | "ALL">("ALL");
 
+  const [selectedWeek, setSelectedWeek] = useState("");
+  const week = SUMMER_WEEKS.find(item => item.start === selectedWeek);
   const ready = useHydrated();
   const filteredCamps = useMemo(() => filterCamps(camps, {
     category: selectedCategory === "ALL" ? undefined : selectedCategory,
     campType: selectedType === "ALL" ? undefined : selectedType,
     ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
-  }), [camps, selectedCategory, selectedAge, selectedType]);
+  }).filter(camp => !week || scheduledInWeek(camp, week)), [camps, selectedCategory, selectedAge, selectedType, week]);
   const options = useMemo(() => browseOptions(camps), [camps]);
   const categories = [["ALL", "All Categories"], ...options.categories];
   const campTypes = [["ALL", "All Types"], ...options.campTypes];
@@ -52,7 +54,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
           </h1>
         </div>
         <p className="text-bark-400 ml-[52px]">
-          {camps.length ? "Choose a colored week to see session dates. Check with the provider for open spots." :
+          {camps.length ? "Choose a week to see camps that meet during it. Check exact dates and open spots with the provider." :
             `No summer dates are listed for ${displayName} yet.`}
         </p>
       </div>
@@ -72,6 +74,14 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         </div>
 
         <div className="space-y-4">
+          <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+            Summer week
+            <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
+              className="min-h-11 max-w-full rounded-xl border border-pine-300 bg-cream-50 px-3 dark:bg-bark-700">
+              <option value="">All weeks</option>
+              {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
+            </select>
+          </label>
           <div>
             <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
               Category
@@ -143,7 +153,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 mb-4 text-xs text-bark-300 animate-fade-up stagger-2">
+      <div className="hidden lg:flex flex-wrap items-center gap-4 mb-4 text-xs text-bark-300 animate-fade-up stagger-2">
         <span className="font-semibold uppercase tracking-wider">Legend:</span>
         {[
           ["Sports", "bg-terracotta-400/70"],
@@ -172,7 +182,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             <p className="text-sm mt-1">Try broadening your search</p>
           </div>
         ) : (
-          <WeekCalendar camps={filteredCamps} />
+          <WeekCalendar camps={filteredCamps} selectedWeek={week?.start} />
         )}
       </div>
 

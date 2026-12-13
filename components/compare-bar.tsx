@@ -21,8 +21,8 @@ export function CompareBar() {
   return (
     <div
       className={cn(
-        "fixed w-max max-w-[calc(100%-1rem)] bottom-4 left-1/2 -translate-x-1/2 z-50",
-        "flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl",
+        "fixed w-max max-w-[calc(100%-1rem-var(--safe-left)-var(--safe-right))] bottom-[calc(1rem+var(--safe-bottom))] left-[var(--safe-left)] right-[var(--safe-right)] mx-auto z-40",
+        "flex items-center gap-1 sm:gap-3 pl-3 pr-1 py-1.5 rounded-2xl shadow-2xl",
         "bg-bark-700 text-white border border-bark-600/50 backdrop-blur-sm",
         "animate-fade-up"
       )}
@@ -48,13 +48,14 @@ export function CompareBar() {
       <button
         aria-label="Compare selected camps"
         onClick={handleCompare}
-        className="ml-1 px-3 py-1.5 rounded-xl bg-pine-500 hover:bg-pine-400 text-white text-sm font-semibold transition-colors"
+        className="ml-1 min-h-11 px-3 py-1.5 rounded-xl bg-pine-500 hover:bg-pine-400 text-white text-sm font-semibold transition-colors"
       >
         Compare
       </button>
       <button
         onClick={clearCompare}
-        className="p-1 rounded-lg hover:bg-bark-600 text-bark-400 hover:text-white transition-colors"
+        aria-label="Clear selection"
+        className="p-3.5 rounded-lg hover:bg-bark-600 text-bark-400 hover:text-white transition-colors"
         title="Clear selection"
       >
         <X className="w-4 h-4" />

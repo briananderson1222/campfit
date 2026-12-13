@@ -47,6 +47,7 @@ export const viewport: Viewport = {
   themeColor: "#1B4332",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   // No maximumScale: pinch-zoom must stay enabled (WCAG 1.4.4).
 };
 
@@ -57,7 +58,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body className="min-h-screen flex flex-col">
+      <body className="min-h-dvh flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <SavesProvider>
             <SiteShell>{children}</SiteShell>

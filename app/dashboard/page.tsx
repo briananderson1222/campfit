@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getUserTier } from "@/lib/tier";
+import { checkoutPriceId } from "@/lib/stripe";
+import { getUserTier, FREE_SAVE_LIMIT } from "@/lib/tier";
 import { DashboardClient } from "@/components/dashboard-client";
 import { getSavedCamps } from "@/lib/save-repository";
 
@@ -23,6 +24,8 @@ export default async function DashboardPage() {
       initialSaves={savedCamps}
       userEmail={user.email ?? ""}
       isPremium={tier === "PREMIUM"}
+      canUpgrade={Boolean(checkoutPriceId())}
+      freeSaveLimit={FREE_SAVE_LIMIT}
     />
   );
 }

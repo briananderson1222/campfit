@@ -2,7 +2,8 @@ import { getAllCamps } from '@/lib/camp-repository';
 import { publicDateChecks } from '@/lib/session-date-checks';
 import { denverDate } from '@/lib/types';
 import { seedSessionSource } from './session-source-fixture';
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { getPool } from '@/lib/db';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { pendingSessionSourceChecks } from '@/lib/admin/session-source-checks';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 
@@ -38,4 +39,20 @@ it.each([
   await getTestPool().query(sql);
   expect((await publicDateChecks(await getAllCamps('denver'))).size).toBe(0);
   expect((await pendingSessionSourceChecks(undefined, 2098)).size).toBe(0);
+});
+
+it('omits optional date labels when the evidence query times out', async () => {
+  await seedSessionSource();
+  const camps = await getAllCamps('denver');
+  const query = vi.spyOn(getPool(), 'query').mockRejectedValueOnce(new Error('Query read timeout'));
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    expect((await publicDateChecks(camps)).size).toBe(0);
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({ query_timeout: 2000 }));
+    expect(warning).toHaveBeenCalledWith('Public session date checks unavailable');
+  } finally {
+    query.mockRestore();
+    warning.mockRestore();
+  }
+  expect((await publicDateChecks(camps)).size).toBe(1);
 });
