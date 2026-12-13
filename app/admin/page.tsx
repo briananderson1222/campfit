@@ -5,6 +5,8 @@ import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { getPendingCount, getPendingReports, getUnverifiedCamps } from '@/lib/admin/review-repository';
 import { getPendingProviderProposalCount } from '@/lib/admin/provider-repository';
 import { getDashboardMetrics, getVerifiedCoverageMetric } from '@/lib/admin/metrics-repository';
+import { mailSetup } from '@/lib/contact';
+import { registrationAlertSummary } from '@/lib/notification-repository';
 import { CrawlModal } from './crawl-modal';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +15,7 @@ export default async function AdminDashboard() {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [proposals, providers, corrections, unverified, runs, coverage, metrics] = await Promise.all([
+  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts] = await Promise.all([
     getPendingCount(scope),
     getPendingProviderProposalCount(scope),
     getPendingReports({ communitySlugs: scope, limit: 0 }),
@@ -21,6 +23,7 @@ export default async function AdminDashboard() {
     getRecentCrawlRuns(5, scope),
     getVerifiedCoverageMetric(scope),
     auth.access.isAdmin ? getDashboardMetrics() : null,
+    auth.access.isAdmin ? registrationAlertSummary() : null,
   ]);
 
   const queues = [
@@ -95,6 +98,7 @@ export default async function AdminDashboard() {
           ))}
         </div>
       </section>
+      {alerts && <MailStatus alerts={alerts} />}
       {metrics && (
         <details className="glass-panel p-5 text-sm">
           <summary className="cursor-pointer font-semibold">Review and extraction quality · Last 30 days</summary>
@@ -115,5 +119,32 @@ export default async function AdminDashboard() {
         </details>
       )}
     </div>
+  );
+}
+
+function MailStatus({ alerts }: { alerts: Awaited<ReturnType<typeof registrationAlertSummary>> }) {
+  const { sending, destination, forwarding, showInbox } = mailSetup();
+  return (
+    <section className="glass-panel p-5 text-sm space-y-3" aria-labelledby="mail-heading">
+      <h2 id="mail-heading" className="font-display text-lg font-bold text-bark-700">Email delivery</h2>
+      <p>Registration alerts in the past 7 days · {alerts.accepted} accepted by Resend ·{' '}
+        <strong>{alerts.failed} failed</strong> · {alerts.pending} pending</p>
+      {alerts.failed > 0 && <p>Check the sender domain and API key. The daily job retries failed alerts while the opening date is still eligible.</p>}
+      <ul className="list-disc pl-5 space-y-1">
+        <li>{sending ? 'Sender settings are present. Verify the domain in the Resend team that issued the key.'
+          : 'Set the sender address and sending key for alerts and private messages.'}</li>
+        {!destination && <li>Set the private destination for the contact form and forwarded email.</li>}
+        <li>{!forwarding ? 'Public inbox hidden. Complete the forwarding settings and signed webhook.'
+          : showInbox ? 'The contact page displays the public inbox.'
+            : 'Public inbox hidden. Confirm a forwarded message reaches the owner before publishing.'}</li>
+      </ul>
+      <p>Acceptance does not confirm inbox delivery. Check the message in{' '}
+        <a className="underline" href="https://resend.com/emails" rel="noreferrer" target="_blank">Resend emails</a>.</p>
+      <div className="flex flex-wrap gap-4 font-semibold text-pine-600">
+        <a href="https://resend.com/domains" rel="noreferrer" target="_blank">Sender domains</a>
+        <a href="https://resend.com/webhooks" rel="noreferrer" target="_blank">Receiving webhooks</a>
+        <Link href="/contact">Contact page</Link>
+      </div>
+    </section>
   );
 }

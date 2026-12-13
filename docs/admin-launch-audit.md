@@ -80,6 +80,10 @@ To target **refresh** or **retry-extraction**, copy the last part of each public
 
 ## Private messages and provider corrections
 
+Site admins can check **Email delivery** on the dashboard. The seven-day totals show the latest outcome for each registration alert by its last scheduled attempt. A retry replaces the previous outcome. Resend must return a message ID before CampFit counts an alert as accepted. Check the delivery event in Resend separately. The totals exclude contact requests and forwarded mail.
+
+If Resend reports an unverified domain, confirm that the sending key belongs to the team showing the verified domain. An MX record alone cannot confirm forwarding. Check the receiving webhook and confirm delivery to the owner before advertising the address.
+
 The [contact form](https://camp.fit/contact) sends private requests from confirmed accounts to the site owner. The [correction queue](https://camp.fit/admin/review?tab=reports) is for listing details that local staff can review. Never copy private account requests into that queue.
 
 Configure the owner address as the production-only `CAMPFIT_FORWARD_TO` setting. The form uses `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Inbound forwarding also requires receiving on the verified domain, a separate `RESEND_INBOUND_API_KEY` with read access to received messages, and the signing secret for an `email.received` webhook at `https://camp.fit/api/mail/inbound` in `RESEND_INBOUND_WEBHOOK_SECRET`. Keep keys and private addresses outside source control. Redeploy after configuration. After confirming delivery to the owner, set `CAMPFIT_PUBLIC_INBOX_VERIFIED=true` and redeploy to display the address. In Resend, review failed webhook deliveries and replay after fixing the cause. A repeated forward uses the same email ID for deduplication within Resend’s idempotency window.

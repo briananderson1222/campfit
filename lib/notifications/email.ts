@@ -45,7 +45,7 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
     .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   const campUrl = `https://camp.fit/c/${encodeURIComponent(alert.communitySlug)}/camps/${encodeURIComponent(alert.campSlug)}`;
 
-  const { error } = await resend.emails.send({
+  const { data, error } = await resend.emails.send({
     from: notificationSender(),
     to: alert.to,
     subject: `🏕️ Registration opens soon: ${alert.campName}`,
@@ -93,7 +93,7 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
     `.trim(),
   }, { idempotencyKey: alert.idempotencyKey });
 
-  if (error) throw new Error(`Resend error: ${error.message}`);
+  if (error || !data?.id) throw new Error("Resend did not confirm acceptance of the registration alert.");
 }
 
 export interface NewCampAlert {
