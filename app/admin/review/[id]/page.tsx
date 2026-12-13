@@ -22,8 +22,9 @@ import { MissingRequirementsPanel } from '@/components/admin/missing-requirement
 
 export const dynamic = 'force-dynamic';
 
-function buildQueueHref(searchParams: { campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
+function buildQueueHref(searchParams: { community?: string; campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
+  if (searchParams.community) qs.set('community', searchParams.community);
   if (searchParams.campId) qs.set('campId', searchParams.campId);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
   if (searchParams.focus) qs.set('focus', searchParams.focus);
@@ -32,8 +33,9 @@ function buildQueueHref(searchParams: { campId?: string; providerId?: string; pa
   return `/admin/review${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
 
-function buildDetailHref(id: string, searchParams: { campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
+function buildDetailHref(id: string, searchParams: { community?: string; campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
+  if (searchParams.community) qs.set('community', searchParams.community);
   if (searchParams.campId) qs.set('campId', searchParams.campId);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
   if (searchParams.focus) qs.set('focus', searchParams.focus);
@@ -45,13 +47,13 @@ function buildDetailHref(id: string, searchParams: { campId?: string; providerId
 export default async function ReviewDetailPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }>;
+    searchParams: Promise<{ community?: string; campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
   const proposal = await getProposal(params.id);
-  if (!proposal) notFound();
+  if (!proposal || (searchParams.community && searchParams.community !== proposal.communitySlug)) notFound();
   const auth = await requireAdminAccess({ communitySlug: proposal.communitySlug, allowModerator: true });
   if ('error' in auth) notFound();
 
@@ -61,7 +63,7 @@ export default async function ReviewDetailPage(
     providerId: searchParams.providerId,
     runId: searchParams.runId,
     focus: searchParams.focus,
-    communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
+    communitySlugs: searchParams.community ? [searchParams.community] : auth.access.isAdmin ? undefined : auth.access.communities,
   });
   const backHref = buildQueueHref(searchParams);
   const campHref = `/admin/camps/${proposal.campId}`;

@@ -1,8 +1,8 @@
 /**
  * lib/ingestion/discovery/denver-metro.ts — the Denver-metro boundary (R1/AC1).
  *
- * "Denver metro only" is a hard scope boundary for I22 (#52); new metros are an
- * explicit owner non-goal. Membership here is a curated allowlist of the
+ * This boundary applies only to Denver discovery. Other Colorado sources
+ * use their own areas. Membership here is a curated allowlist of the
  * municipalities in the Denver-Aurora-Lakewood MSA (Adams, Arapahoe, Broomfield,
  * Clear Creek, Denver, Douglas, Elbert, Gilpin, Jefferson, Park counties).
  * Boulder County (Boulder/Louisville/Lafayette/Erie/Superior) is a separate MSA
@@ -14,8 +14,7 @@
  * with lat/long can add a geometric check behind the same isDenverMetro() gate.
  */
 
-const DENVER_METRO_CITIES = new Set(
-  [
+export const denverCities = [
     // Denver County
     "denver",
     // Arapahoe County
@@ -35,8 +34,8 @@ const DENVER_METRO_CITIES = new Set(
     "roxborough park", "the pinery",
     // Clear Creek / Gilpin / Park (mountain fringe of the MSA)
     "idaho springs", "georgetown", "black hawk", "central city",
-  ].map((c) => c.trim()),
-);
+  ];
+const DENVER_METRO_CITIES = new Set(denverCities);
 
 /** Normalize a city string for allowlist comparison. */
 export function normalizeCity(city: string | null | undefined): string {

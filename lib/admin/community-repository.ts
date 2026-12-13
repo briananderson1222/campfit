@@ -1,3 +1,4 @@
+import { COMMUNITY_LABEL_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 
 export async function getNeighborhoodNames(communitySlug: string): Promise<string[]> {
@@ -25,7 +26,7 @@ export async function getCommunitySummaries(scope: { isAdmin: boolean; communiti
   const { rows } = await getPool().query(
     `SELECT "communitySlug", COALESCE(MAX("displayName"), "communitySlug") AS "displayName", COUNT(camp)::int AS count
      FROM (
-       SELECT "communitySlug", "displayName", 1 AS camp FROM "Camp"
+       SELECT "communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName", 1 AS camp FROM "Camp" c
        UNION ALL
        SELECT DISTINCT "communitySlug", NULL::text, NULL::int FROM "Provider"
      ) communities

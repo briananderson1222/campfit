@@ -1,0 +1,122 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { routes } from '@/lib/routes';
+import type { browseOptions } from '@/lib/camp-search';
+import { AGE_RANGES, type CampFilters } from '@/lib/types';
+import { parsePreferences, describePreferences, preferences } from '@/lib/follow-filters';
+import type { getFollows } from '@/lib/follow-repository';
+
+async function change(method: string, data: unknown) {
+  const response = await fetch('/api/follows', {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  });
+  if (response.status === 401) return 'login';
+  if (!response.ok || !(await response.json().catch(() => null))?.success) {
+    throw new Error(response.status === 409 ? 'You can follow 20 searches. Remove one in Saved first.' :
+      'Could not update this search. Refresh and try again.');
+  }
+}
+
+export function FollowButton({ area, name, filters, hasQuery, options, restore }: {
+  area: string; name: string; filters: CampFilters; hasQuery: boolean;
+  options: ReturnType<typeof browseOptions>;
+  restore: (filters: CampFilters) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
+  const router = useRouter();
+  const [returned, setReturned] = useState(false);
+  useEffect(() => {
+    if (location.hash !== '#follow') return;
+    try {
+      const pending = sessionStorage.getItem('pendingFollow');
+      if (!pending) return;
+      sessionStorage.removeItem('pendingFollow');
+      const { data, expires } = JSON.parse(pending);
+      if (data.area !== area || expires < Date.now()) return;
+      const parsed = parsePreferences(data.filters, options);
+      if (!parsed) return;
+      const { grade, ...rest } = parsed;
+      restore({ ...rest, ageGroup: AGE_RANGES.find(a => a.minGrade === grade) });
+      setReturned(true);
+    } catch { /* Storage is optional. Let the parent select filters manually. */ }
+  }, [area, options, restore]);
+  const selection = preferences(filters);
+  const label = describePreferences(selection);
+  const key = JSON.stringify({ area, filters: selection });
+  async function save() {
+    setPending(true);
+    setError('');
+    try {
+      if (await change('POST', { area, filters: selection }) === 'login') {
+        // Keep the choice in this tab for up to 15 minutes. Require an
+        // explicit confirmation after sign-in, including on shared devices.
+        try {
+          sessionStorage.setItem('pendingFollow', JSON.stringify({ data: JSON.parse(key), expires: Date.now() + 900000 }));
+        } catch { /* The login link still returns to this area. */ }
+        router.push('/auth/login?next=' + encodeURIComponent(routes.community(area) + '#follow'));
+        return;
+      }
+      setReturned(false);
+      setSaved(key);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error && e.message.startsWith('You can follow') ? e.message : 'Could not follow this search. Refresh and try again.');
+    } finally { setPending(false); }
+  }
+
+  return <div id="follow" className="scroll-mt-28 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm mt-5">
+    {saved === key ? <Link className="btn-secondary" href="/dashboard">Following · View in Saved</Link> :
+      <button type="button" className="btn-secondary" onClick={save} disabled={pending}>
+        {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
+      </button>}
+    <div>
+      <p>{label} · New matches appear privately in <Link className="underline" href="/dashboard">Saved</Link>.</p>
+      {hasQuery && <p>Search text is excluded.</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  </div>;
+}
+
+type Feed = Awaited<ReturnType<typeof getFollows>>;
+
+export function FollowedSearches({ follows }: { follows: Feed }) {
+  const router = useRouter();
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function update(row: Feed[number], method: 'DELETE' | 'PATCH') {
+    setError('');
+    setPending(true);
+    try {
+      const ids = method === 'PATCH' ? row.items.slice(0, row.count).map(c => c.id) : undefined;
+      if (await change(method, { id: row.id, ids }) === 'login') router.push('/auth/login?next=/dashboard');
+      else router.refresh();
+    } catch { setError('Could not update your searches. Refresh and try again.'); }
+    finally { setPending(false); }
+  }
+
+  return <section aria-label="Following" className="glass-panel mb-6 p-5 text-sm">
+    <h2 className="font-display text-xl font-bold">Following</h2>
+    <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link> to see new matches here. Only you can see them. No emails.</p>
+    {error && <p role="alert">{error}</p>}
+    {follows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <h3><Link className="font-bold underline" href={routes.community(row.area)}>{row.name}</Link> · {row.label}</h3>
+        <button className="underline p-2" disabled={pending} onClick={() => update(row, 'DELETE')}>Unfollow</button>
+      </div>
+      <details open={row.count > 0}>
+        <summary className="cursor-pointer font-semibold py-2">{row.count} new · {row.items.length} matching camps</summary>
+        <ul>{row.items.map((camp, i) => <li key={camp.id} className="py-2">
+          {i < row.count && <strong>New · </strong>}
+          <Link prefetch={false} className="underline" href={routes.campDetail(row.area, camp.slug)}>{camp.name}</Link>
+        </li>)}</ul>
+        {row.count > 0 && <button disabled={pending} className="btn-secondary mt-2" onClick={() => update(row, 'PATCH')}>Mark matches as seen</button>}
+      </details>
+    </div>)}
+  </section>;
+}

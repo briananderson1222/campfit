@@ -1,3 +1,4 @@
+import { areaName } from '@/lib/communities';
 import { REPORT_TYPES } from '@/lib/camp-report';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -44,6 +45,7 @@ function prioritizedFields(fields: string[]) {
 
 function buildReviewHref(params: {
   tab?: string;
+  community?: string;
   page?: number | string;
   campId?: string;
   providerId?: string;
@@ -51,6 +53,7 @@ function buildReviewHref(params: {
   focus?: string;
 }) {
   const qs = new URLSearchParams();
+  if (params.community) qs.set('community', params.community);
   if (params.tab) qs.set('tab', params.tab);
   if (params.page) qs.set('page', String(params.page));
   if (params.campId) qs.set('campId', params.campId);
@@ -61,6 +64,7 @@ function buildReviewHref(params: {
 }
 
 function buildDetailHref(proposalId: string, params: {
+  community?: string;
   page?: number | string;
   campId?: string;
   providerId?: string;
@@ -68,6 +72,7 @@ function buildDetailHref(proposalId: string, params: {
   focus?: string;
 }) {
   const qs = new URLSearchParams();
+  if (params.community) qs.set('community', params.community);
   if (params.page) qs.set('page', String(params.page));
   if (params.campId) qs.set('campId', params.campId);
   if (params.runId) qs.set('runId', params.runId);
@@ -78,11 +83,12 @@ function buildDetailHref(proposalId: string, params: {
 
 export default async function ReviewQueuePage(
   props: {
-    searchParams: Promise<{ page?: string; tab?: string; campId?: string; providerId?: string; runId?: string; focus?: string }>;
+    searchParams: Promise<{ community?: string; page?: string; tab?: string; campId?: string; providerId?: string; runId?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
-  const auth = await requireAdminAccess({ allowModerator: true });
+  const community = typeof searchParams.community === 'string' ? searchParams.community : undefined;
+  const auth = await requireAdminAccess({ allowModerator: true, communitySlug: community });
   if ('error' in auth) return null;
   const tab = searchParams.tab === 'unverified' ? 'unverified'
     : searchParams.tab === 'reports' ? 'reports'
@@ -92,7 +98,8 @@ export default async function ReviewQueuePage(
   const providerId = tab === 'proposals' ? searchParams.providerId : undefined;
   const runId = tab === 'proposals' ? searchParams.runId : undefined;
   const focus = tab === 'proposals' ? searchParams.focus : undefined;
-  const filters = { campId, providerId, runId, focus };
+  const scope = community ? [community] : auth.access.isAdmin ? undefined : auth.access.communities;
+  const filters = { campId, providerId, runId, focus, community };
   const limit = 25;
   const offset = (page - 1) * limit;
 
@@ -100,19 +107,19 @@ export default async function ReviewQueuePage(
     await Promise.all([
       tab === 'proposals' ? getRankedReviewQueue({
         ...filters, limit, offset,
-        communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
-      }) : getPendingCount(auth.access.isAdmin ? undefined : auth.access.communities).then(total => ({
+        communitySlugs: scope,
+      }) : getPendingCount(scope).then(total => ({
         total, rankedCount: total, batchReady: [], needsReview: [], batchTotal: 0, individualTotal: 0,
       })),
       getUnverifiedCamps({
         limit,
         offset,
-        communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
+        communitySlugs: scope,
       }),
       getPendingReports({
         limit,
         offset,
-        communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
+        communitySlugs: scope,
       }),
     ]);
 
@@ -127,7 +134,7 @@ export default async function ReviewQueuePage(
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display text-3xl font-extrabold text-bark-700">Review Queue</h1>
-          <Link href="/admin/directory?tab=history" className="text-sm font-semibold underline">Decision history</Link>
+          <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="text-sm font-semibold underline">Decision history</Link>
           <p className="text-bark-400 text-sm mt-1">
             {proposalTotal} pending proposal{proposalTotal !== 1 ? 's' : ''}
             {rankedCount < proposalTotal && (
@@ -139,6 +146,7 @@ export default async function ReviewQueuePage(
         </div>
       </div>
 
+      {community && <p className="mb-3">{areaName(community)} · <Link className="underline" href={buildReviewHref({tab})}>Clear community</Link></p>}
       {(campId || providerId || runId || focus) && (
         <div className="mb-4 flex items-center gap-2 flex-wrap">
           <span className="text-xs text-bark-300 uppercase tracking-wide">Active filters</span>
@@ -168,7 +176,7 @@ export default async function ReviewQueuePage(
             </span>
           )}
         </TabLink>
-        <TabLink href={buildReviewHref({ tab: 'unverified' })} active={tab === 'unverified'}>
+        <TabLink href={buildReviewHref({ tab: 'unverified', community })} active={tab === 'unverified'}>
           Unverified Camps
           {unverifiedTotal > 0 && (
             <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-red-400 text-white text-[10px] font-bold leading-none">
@@ -176,7 +184,7 @@ export default async function ReviewQueuePage(
             </span>
           )}
         </TabLink>
-        <TabLink href={buildReviewHref({ tab: 'reports' })} active={tab === 'reports'}>
+        <TabLink href={buildReviewHref({ tab: 'reports', community })} active={tab === 'reports'}>
           Listing corrections
           {reportTotal > 0 && (
             <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
@@ -203,7 +211,8 @@ export default async function ReviewQueuePage(
         batchReady.length === 0 && needsReview.length === 0 ? (
           <div className="glass-panel p-16 text-center">
             <p className="text-bark-300 text-lg">No pending proposals</p>
-            <p className="text-bark-200 text-sm mt-2">{(campId || providerId || runId || focus) ? 'No pending changes match these filters.' : 'Run a crawl to generate proposals for review.'}</p>
+            <p className="text-bark-200 text-sm mt-2">{community && <p className="mb-3">{areaName(community)} · <Link className="underline" href={buildReviewHref({tab})}>Clear community</Link></p>}
+      {(campId || providerId || runId || focus) ? 'No pending changes match these filters.' : 'Run a crawl to generate proposals for review.'}</p>
           </div>
         ) : (
           <div className="space-y-8">

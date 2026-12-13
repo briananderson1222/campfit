@@ -278,6 +278,7 @@ export interface ProviderWithStats extends Provider {
 }
 
 export interface Community {
+  cities?: string[];
   communitySlug: string;
   displayName: string;
   count: number;

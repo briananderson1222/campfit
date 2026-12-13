@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { selectedScope } from '@kontourai/directory';
+import { getCommunitySummaries } from '@/lib/admin/community-repository';
+import { areaName, staffAreas } from '@/lib/communities';
 import Form from 'next/form';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
@@ -155,12 +158,17 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
     </div>
   );
 }
-type Params = { tab?: string; q?: string; filter?: string; page?: string; year?: string; entity?: string };
+type Params = { community?: string; tab?: string; q?: string; filter?: string; page?: string; year?: string; entity?: string };
 export default async function DirectoryPage({ searchParams }: { searchParams: Promise<Params> }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
-  const scope = auth.access.isAdmin ? undefined : auth.access.communities;
   const params = await searchParams;
+  const options = auth.access.isAdmin
+    ? staffAreas((await getCommunitySummaries(auth.access)).map(row => row.communitySlug))
+    : auth.access.communities;
+  const community = typeof params.community === 'string' ? params.community : '';
+  if (community && !options.includes(community)) return <Link href="/admin/directory">Choose an assigned community</Link>;
+  const scope = selectedScope(auth.access.isAdmin ? undefined : auth.access.communities, community);
   const tab = params.tab && Object.hasOwn(tabs, params.tab) ? (params.tab as keyof typeof tabs) : 'season';
   const year = /^20\d\d$/.test(params.year ?? '') ? Number(params.year) : summerYear(new Date());
   const page = Math.min(100000, Math.max(1, parseInt(params.page || '1') || 1));
@@ -173,7 +181,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       ? (params.filter as keyof typeof filters | 'sources')
       : 'all';
   function href(next: string, changes: Record<string, string> = {}) {
-    return '/admin/directory?' + new URLSearchParams({ tab: next, year: String(year), ...changes });
+    return '/admin/directory?' + new URLSearchParams({ tab: next, year: String(year), ...(community ? { community } : {}), ...changes });
   }
   const { records, flags, candidates } =
     tab === 'history' ? { records: [], flags: [], candidates: [] } : await getDirectory(scope, year);
@@ -364,17 +372,30 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold">Directory review</h1>
         <div className="flex flex-wrap gap-3 text-sm font-semibold">
-          <Link className="underline" href="/admin/camps/new">
+          <Link className="underline" href={community ? "/admin/camps/new?community=" + encodeURIComponent(community) : "/admin/camps/new"}>
             Add camp
           </Link>
-          <Link className="underline" href="/admin/providers/new">
+          <Link className="underline" href={community ? "/admin/providers/new?community=" + encodeURIComponent(community) : "/admin/providers/new"}>
             Add provider
           </Link>
-          <Link className="underline" href="/admin/review?tab=reports">
+          <Link className="underline" href={community ? "/admin/review?tab=reports&community=" + encodeURIComponent(community) : "/admin/review?tab=reports"}>
             Parent reports
           </Link>
         </div>
       </header>
+      <Form action="/admin/directory" className="flex flex-wrap items-end gap-2">
+        {q && <input type="hidden" name="q" value={q} />}
+        <input type="hidden" name="tab" value={tab} />
+        <input type="hidden" name="year" value={year} />
+        <input type="hidden" name="filter" value={filter} />
+        <label className="text-sm font-semibold">Community
+          <select className="input-field mt-1" key={community} name="community" defaultValue={community}>
+            <option value="">{auth.access.isAdmin ? 'All communities' : 'All assigned communities'}</option>
+            {options.map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
+          </select>
+        </label>
+        <button className="btn-secondary">View community</button>
+      </Form>
       <nav aria-label="Directory sections" className="flex flex-wrap gap-2">
         {Object.entries(tabs).map(([key, label]) => (
           <Link
@@ -456,6 +477,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       <Form className="flex flex-wrap items-end gap-2" action="/admin/directory">
         <input type="hidden" name="tab" value={tab} />
         <input type="hidden" name="filter" value={filter} />
+        {community && <input type="hidden" name="community" value={community} />}
         {entity && <input type="hidden" name="entity" value={entity} />}
         <label className="min-w-0 flex-1 text-sm font-semibold">
           {tab === 'history'

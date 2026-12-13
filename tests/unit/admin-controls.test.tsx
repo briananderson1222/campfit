@@ -136,8 +136,8 @@ it('saves moderator assignments independently of global admin access', async () 
   expect(screen.queryByText('Revoke admin')).toBeNull();
   fireEvent.click(button('Edit communities'));
   const dialog = within(screen.getByRole('dialog'));
-  fireEvent.click(dialog.getByLabelText('denver'));
-  fireEvent.click(dialog.getByLabelText('boulder'));
+  fireEvent.click(dialog.getByLabelText('Denver'));
+  fireEvent.click(dialog.getByLabelText('Boulder'));
   fireEvent.click(button('Save communities'));
   await screen.findByText(/Saved changes for/);
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({

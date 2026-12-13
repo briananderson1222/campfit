@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 import type { Metadata, Viewport } from "next";
 import { SiteMetrics } from "@/components/site-metrics";
 import { ThemeProvider } from "next-themes";
@@ -5,36 +6,37 @@ import { SavesProvider } from "@/lib/saves-context";
 import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
 
-const BASE_URL = "https://camp.fit";
+const BASE_URL = directory.origin;
+const siteTitle = `${directory.brand} — Find Kids Camps in ${directory.region}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: "CampFit — Find Kids Camps in Your City",
-    template: "%s | CampFit",
+    default: siteTitle,
+    template: `%s | ${directory.brand}`,
   },
   description:
-    "Find the best kids' camps in your city. Browse by age, activity, neighborhood, and availability.",
+    "Compare Colorado camps by age, activity, schedule and price. Check registration dates and save your picks.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "CampFit",
+    title: directory.brand,
   },
   openGraph: {
-    siteName: "CampFit",
+    siteName: directory.brand,
     type: "website",
     locale: "en_US",
     url: BASE_URL,
-    title: "CampFit — Find Kids Camps in Your City",
+    title: siteTitle,
     description:
-      "Find the best kids' camps in your city. Browse by age, activity, neighborhood, and availability.",
+      "Compare Colorado camps by age, activity, schedule and price. Check registration dates and save your picks.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "CampFit — Find Kids Camps in Your City",
+    title: siteTitle,
     description:
-      "Find the best kids' camps in your city. Browse by age, activity, neighborhood, and availability.",
+      "Compare Colorado camps by age, activity, schedule and price. Check registration dates and save your picks.",
   },
   other: {
     // llms.txt standard — https://llmstxt.org/

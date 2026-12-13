@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/calendar/export — Export all saved camps as a single .ics calendar.
@@ -28,7 +29,7 @@ export async function GET() {
   // Get all saved camps with schedules for this user
   const rows = await getSavedCampCalendarRows(user.id);
 
-  const baseUrl = "https://camp.fit";
+  const baseUrl = directory.origin;
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",

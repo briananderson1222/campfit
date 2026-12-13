@@ -4,7 +4,7 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { getPendingCount, getPendingReports, getUnverifiedCamps } from '@/lib/admin/review-repository';
 import { getPendingProviderProposalCount } from '@/lib/admin/provider-repository';
-import { getDashboardMetrics, getVerifiedCoverageMetric } from '@/lib/admin/metrics-repository';
+import { getParentActivity, getDashboardMetrics, getVerifiedCoverageMetric } from '@/lib/admin/metrics-repository';
 import { mailSetup } from '@/lib/contact';
 import { registrationAlertSummary } from '@/lib/notification-repository';
 import { CrawlModal } from './crawl-modal';
@@ -15,7 +15,7 @@ export default async function AdminDashboard() {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts] = await Promise.all([
+  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity] = await Promise.all([
     getPendingCount(scope),
     getPendingProviderProposalCount(scope),
     getPendingReports({ communitySlugs: scope, limit: 0 }),
@@ -24,6 +24,7 @@ export default async function AdminDashboard() {
     getVerifiedCoverageMetric(scope),
     auth.access.isAdmin ? getDashboardMetrics() : null,
     auth.access.isAdmin ? registrationAlertSummary() : null,
+    auth.access.isAdmin ? getParentActivity() : null,
   ]);
 
   const queues = [
@@ -98,6 +99,20 @@ export default async function AdminDashboard() {
           ))}
         </div>
       </section>
+      {activity && <section className="glass-panel p-5 text-sm" aria-label="Parent activity">
+        <h2 className="font-display text-lg font-bold">Parent activity</h2>
+        <dl className="my-4 grid gap-4 sm:grid-cols-3">
+          {[
+            ['Accounts with saved camps', activity.savers], ['Saves in the last 30 days', activity.recent],
+            ['Accounts following searches', activity.followers], ['Followed searches', activity.follows],
+            ['Accounts with invite links', activity.links], ['Qualified referrals', activity.qualified],
+          ].map(([label, value]) => <div key={label}>
+            <dt>{label}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd>
+          </div>)}
+        </dl>
+        <p>These counts reflect current records. Saves include only public camps still on a list. An invite link can be created without being sent.</p>
+        <p>Use Vercel Web Analytics for public page views and visits. These counts include signed-in accounts only.</p>
+      </section>}
       {alerts && <MailStatus alerts={alerts} />}
       {metrics && (
         <details className="glass-panel p-5 text-sm">

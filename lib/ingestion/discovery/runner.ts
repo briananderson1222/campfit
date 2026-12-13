@@ -3,7 +3,7 @@
  *
  * runDiscovery ties the pieces together for one source run:
  *   1. source.discover()              — raw candidates + provenance
- *   2. Denver-metro boundary filter   — out-of-metro candidates excluded (R1/AC1)
+ *   2. Community boundary filter   — out-of-metro candidates excluded (R1/AC1)
  *   3. dedupe classification          — against onboarded providers AND already-
  *                                       queued candidates (R2/AC2)
  *   4. enqueueCandidate               — new + near-duplicate candidates land in
@@ -17,7 +17,7 @@ import type { Pool } from "pg";
 
 import { getPool } from "@/lib/db";
 import { classifyCandidate, normalizeDomain } from "./dedupe";
-import { isDenverMetro } from "./denver-metro";
+import { directory } from "../../communities";
 import {
   enqueueCandidate,
   ensureProviderCandidateSchema,
@@ -78,6 +78,15 @@ export async function runDiscovery(
   const providers = await listProviderDedupeTargets(source.communitySlug, pool);
   const queued = await listPendingCandidateDedupeTargets(source.communitySlug, pool);
 
+  // Provider domains are unique across areas. Never attach names or IDs
+  // from another moderator's territory to a local suggestion.
+  const domains = result.candidates.map(c => normalizeDomain(c.websiteUrl)).filter(Boolean);
+  const elsewhere = new Set((await pool.query<{ domain: string }>(
+    `SELECT domain FROM "Provider" WHERE "communitySlug" <> $1 AND domain = ANY($2::text[])
+     UNION SELECT domain FROM "ProviderCandidate" WHERE "communitySlug" <> $1
+       AND domain = ANY($2::text[]) AND status = 'PENDING'`, [source.communitySlug, domains],
+  )).rows.map(row => row.domain));
+
   const summary: DiscoverySummary = {
     sourceKey: source.key,
     sourceLabel: source.label,
@@ -94,18 +103,28 @@ export async function runDiscovery(
 
   for (const raw of result.candidates) {
     // (1) Metro boundary — hard scope. Out-of-metro is excluded, not queued.
-    if (!isDenverMetro(raw.city)) {
+    const local = directory.includes(source.communitySlug, raw.city ?? "");
+    if (!local) {
       summary.excludedOutOfMetro++;
       summary.outcomes.push({
         candidate: raw,
         disposition: "excluded-out-of-metro",
-        detail: `city "${raw.city ?? "(unknown)"}" is outside the Denver metro`,
+        detail: `city "${raw.city ?? "(unknown)"}" is outside the ${source.communitySlug} area`,
       });
       continue;
     }
 
     // (2) Dedupe classification.
     const domain = normalizeDomain(raw.websiteUrl);
+    if (domain && elsewhere.has(domain)) {
+      summary.skippedDuplicate++;
+      summary.outcomes.push({
+        candidate: raw,
+        disposition: "skipped-duplicate",
+        detail: "Website already in the directory or review queue. Ask an administrator to check coverage.",
+      });
+      continue;
+    }
     const verdict = classifyCandidate({ name: raw.name, domain }, providers, queued);
 
     if (verdict.kind === "exact-duplicate") {

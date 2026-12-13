@@ -1,3 +1,4 @@
+import { validSlug } from '@kontourai/directory';
 import { after, NextResponse } from 'next/server';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -6,13 +7,14 @@ import { discoverPrograms } from '@/lib/admin/discover-programs';
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => null) ?? {};
   const url: string = typeof body.url === 'string' ? body.url.trim() : '';
   const communitySlug = typeof body.communitySlug === 'string' && body.communitySlug.trim()
     ? body.communitySlug.trim()
     : 'denver';
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (!validSlug(communitySlug)) return NextResponse.json({ error: 'Choose a community' }, { status: 400 });
   if (!url) return NextResponse.json({ error: 'URL required' }, { status: 400 });
 
   const discovery = await discoverPrograms(url, communitySlug);

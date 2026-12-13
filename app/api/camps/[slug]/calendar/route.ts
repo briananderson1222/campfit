@@ -1,3 +1,4 @@
+import { directory } from '@/lib/communities';
 import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/camps/[slug]/calendar — Download .ics file for a camp.
@@ -56,7 +57,7 @@ export async function GET(request: Request, props: { params: Promise<{ slug: str
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const baseUrl = "https://camp.fit";
+  const baseUrl = directory.origin;
   const campUrl = `${baseUrl}/c/${camp.communitySlug}/camps/${camp.slug}`;
   const description = [
     camp.description?.slice(0, 200),

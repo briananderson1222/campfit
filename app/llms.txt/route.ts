@@ -1,8 +1,9 @@
+import { directory } from '@/lib/communities';
 import { getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
 import { denverDate, summerYear } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-const BASE = 'https://camp.fit';
+const BASE = directory.origin;
 
 export async function GET() {
   const [camps, communities] = await Promise.all([getCampSlugs(), getDistinctCommunities()]);

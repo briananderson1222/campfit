@@ -362,14 +362,14 @@ async function insertCampWithUniqueSlug(
       INSERT INTO "Camp"
         (name, slug, "websiteUrl", "communitySlug", "providerId",
          "campType", category, "campTypes", "categories",
-         city, neighborhood, address, "dataConfidence")
-      VALUES ($1,$2,$3,$4,$5,$6,$7,ARRAY[$6]::"CampType"[],ARRAY[$7]::"CampCategory"[],$8,$9,$10,'PLACEHOLDER')
+         city, neighborhood, address, "dataConfidence", "directoryStatus")
+      VALUES ($1,$2,$3,$4,$5,$6,$7,ARRAY[$6]::"CampType"[],ARRAY[$7]::"CampCategory"[],$8,$9,$10,'PLACEHOLDER','DRAFT')
       ON CONFLICT (slug) DO NOTHING
       RETURNING *
     `, [
       input.name.trim(), slug, input.websiteUrl?.trim() ?? '', provider.communitySlug, provider.id,
       input.campType, input.category,
-      input.city ?? 'Denver', input.neighborhood ?? '', input.address ?? '',
+      input.city?.trim() ?? '', input.neighborhood ?? '', input.address ?? '',
     ]);
     if (rows[0]) return rows[0];
     slug = `${base}-${attempt++}`;

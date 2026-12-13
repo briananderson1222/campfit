@@ -20,6 +20,7 @@ test('only site admins see mail setup and aggregate alert failures', async ({ pa
   await login(page);
   const panel = page.getByRole('region', { name: 'Email delivery' });
   await expect(panel).toContainText('1 failed');
+  await expect(page.getByRole('region', { name: 'Parent activity' })).toContainText('Qualified referrals');
   await expect(panel).toContainText('Public inbox hidden');
   await expect(panel).not.toContainText('Private message body');
   await expect(panel.getByRole('link', { name: 'Sender domains' })).toHaveAttribute('href', 'https://resend.com/domains');
@@ -204,7 +205,7 @@ test('a provider can return after login and send a correction for staff review',
   await page.setViewportSize({ width: 375, height: 650 });
   await page.goto('/bot');
   await expect(page.getByRole('heading', { name: 'About CampFitBot' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Denver directory' })).toHaveAttribute('href', '/c/denver');
+  await expect(page.getByRole('link', { name: 'camp directory', exact: true })).toHaveAttribute('href', '/');
   const listing = '/c/denver/camps/print';
   await page.goto(listing);
   await page.getByRole('button', { name: 'Report an issue' }).click();
@@ -313,7 +314,7 @@ test('administrator can grant and revoke community moderation', async ({ page })
   for (const grant of [true, false]) {
     await button(page, 'Edit communities').click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('denver', { exact: true }).setChecked(grant);
+    await dialog.getByLabel('Denver', { exact: true }).setChecked(grant);
     await button(page, 'Save communities').click();
     await expect(dialog).toBeHidden();
     expect(
@@ -413,7 +414,7 @@ test('source decisions gate discovery, can be changed, and allow candidate onboa
 test('create provider and camp, link staff and accreditation, archive and restore', async ({ page }) => {
   await login(page, 'admin', '/admin/providers/new');
   await page.getByPlaceholder('Provider name').fill('Bluebird School');
-  await page.getByLabel('Community', { exact: true }).fill('denver');
+  await page.getByLabel('Community', { exact: true }).selectOption('denver');
   await page.getByPlaceholder('https://...', { exact: true }).fill('invalid');
   await expect(button(page, 'Create provider')).toBeDisabled();
   await page.getByPlaceholder('https://...', { exact: true }).fill('https://bluebird.example');
@@ -425,6 +426,8 @@ test('create provider and camp, link staff and accreditation, archive and restor
   await page.getByLabel(/Category/).selectOption('ARTS');
   await button(page, 'Create camp').click();
   await expect(page.getByRole('heading', { name: 'Bluebird Choir' })).toBeVisible();
+  expect((await getTestPool().query(`SELECT city, "directoryStatus" FROM "Camp" WHERE name='Bluebird Choir'`)).rows)
+    .toEqual([{ city: '', directoryStatus: 'DRAFT' }]);
   await page.getByPlaceholder('Full name', { exact: true }).fill('Robin Smith');
   await page.getByPlaceholder('Title', { exact: true }).fill('Director');
   await button(page, 'Add person').click();
@@ -1664,4 +1667,87 @@ test('guests can share only the public camps in a comparison or cancel without c
   await expect(page.locator('body')).not.toHaveAttribute('data-copied');
   await expect(page.getByText('Copy this comparison link')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('followed filters keep new public matches private and never reset on duplicate requests', async ({ page, browser }) => {
+  const db = getTestPool();
+  await login(page, 'parent', '/c/denver');
+  await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Follow these filters' }).click();
+  const go = page.getByRole('link', { name: 'Following · View in Saved' });
+  await expect(go).toBeVisible();
+  const { rows: [row] } = await db.query(`SELECT * FROM "DirectoryFollow" WHERE "userId"='parent'`);
+  expect(row.filters).toEqual({ category: 'ARTS' });
+  await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category,"directoryStatus") VALUES
+    ('follow1','follow1','New Clay','denver','SUMMER_DAY','ARTS','PUBLISHED'),
+    ('follow2','follow2','Private Clay','denver','SUMMER_DAY','ARTS','DRAFT'),
+    ('follow3','follow3','Remote Clay','boulder','SUMMER_DAY','ARTS','PUBLISHED'),
+    ('follow4','follow4','New Music','denver','SUMMER_DAY','MUSIC','PUBLISHED')`);
+  try {
+    const headers = { 'sec-fetch-site': 'same-origin' };
+    const data = { area: 'denver', filters: row.filters };
+    expect((await page.request.post('/api/follows', { data, headers })).status()).toBe(200);
+    expect((await page.request.post('/api/follows', { data, headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
+    expect((await page.request.post('/api/follows', { data: { ...data, filters: { query: 'secret' } }, headers })).status()).toBe(400);
+    await go.click();
+    const panel = page.getByRole('region', { name: 'Following', exact: true });
+    await expect(panel).toContainText('1 new');
+    await expect(panel).toContainText('New Clay');
+    await expect(panel).not.toContainText(/Private Clay|Remote Clay|New Music/);
+    const other = await browser.newPage();
+    try {
+      await login(other, 'moderator', '/dashboard');
+      await expect(other.getByRole('region', { name: 'Following' })).not.toContainText('New Clay');
+      expect((await other.request.delete('/api/follows', { headers, data: { id: row.id } })).status()).toBe(404);
+      expect((await other.request.patch('/api/follows', { headers, data: { id: row.id, ids: ['follow1'] } })).status()).toBe(404);
+    } finally { await other.close(); }
+    await db.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED' WHERE id='follow2'`);
+    await panel.getByText('Mark matches as seen').click();
+    await expect(panel).toContainText('Private Clay');
+    await expect(panel).toContainText('1 new');
+    await panel.getByText('Mark matches as seen').click();
+    await expect(panel).toContainText('0 new');
+    await panel.getByText('Unfollow').click();
+    await expect(panel.getByText('Unfollow')).toHaveCount(0);
+    expect((await db.query(`SELECT 1 FROM "DirectoryFollow" WHERE id=$1`, [row.id])).rowCount).toBe(0);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id IN ('follow1','follow2','follow3','follow4')`);
+  }
+});
+
+test('area selection scopes directory, onboarding and crawl previews without granting access', async ({ page, context }) => {
+  await login(page, 'admin', '/admin/directory');
+  await page.locator('select[name=community]').selectOption('boulder');
+  await page.getByRole('button', { name: 'View community' }).click();
+  await expect(page).toHaveURL(/community=boulder/);
+  await expect(page.locator('main').last()).toContainText('Forest School');
+  await expect(page.locator('main').last()).not.toContainText('Printmaking');
+  await page.getByRole('link', { name: 'Add provider', exact: true }).first().click();
+  await expect(page.getByLabel('Community', { exact: true })).toHaveValue('boulder');
+  const url = '/api/admin/crawl/preview?community=boulder&ids=trees,print';
+  expect((await (await page.request.get(url)).json()).camps.map((c: {id: string}) => c.id)).toEqual(['trees']);
+  await context.clearCookies();
+  await login(page, 'moderator');
+  await expect(page.getByRole('region', { name: 'Parent activity' })).toHaveCount(0);
+  expect((await page.request.get(url)).status()).toBe(403);
+  await page.goto('/admin/directory?community=boulder');
+  await expect(page.getByText('Choose an assigned community')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Forest School');
+});
+
+test('guest filters survive login privately and require confirmation', async ({ page }) => {
+  await page.goto('/c/denver');
+  await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
+  await page.getByLabel('Search camps', { exact: true }).fill('private term');
+  await page.getByRole('button', { name: 'Follow these filters' }).click();
+  await expect(page).toHaveURL(/\/auth\/login/);
+  expect(page.url()).not.toMatch(/ARTS|private/);
+  expect(await page.evaluate(() => sessionStorage.getItem('pendingFollow'))).not.toContain('private term');
+  await page.getByPlaceholder('you@example.com').fill('parent@campfit.test');
+  await page.getByPlaceholder('••••••••').fill('fixture-only');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Confirm follow' })).toBeVisible();
+  await expect(page.locator('#follow')).toContainText('Arts & Crafts');
+  expect(await page.evaluate(() => sessionStorage.getItem('pendingFollow'))).toBeNull();
+  expect((await getTestPool().query(`SELECT 1 FROM "DirectoryFollow" WHERE "userId"='parent'`)).rowCount).toBe(0);
 });

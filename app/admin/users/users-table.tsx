@@ -1,5 +1,6 @@
 "use client";
 
+import { areaName } from '@/lib/communities';
 import { useState } from "react";
 import { Shield, ShieldOff, Crown, User as UserIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -281,14 +282,15 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
           {confirm.action === 'save_moderators' && (
             <fieldset disabled={!!loading} className="mt-4 grid gap-2">
               <legend className="sr-only">Moderator communities</legend>
+              <p>Moderators can review, publish and crawl listings in the selected areas. Only global admins manage accounts, permissions and site-wide settings.</p>
               {communities.filter(slug => !users.find(u => u.id === confirm.userId)?.assignments.some(
                 a => a.role !== 'MODERATOR' && a.communitySlug === slug
               )).map(slug => (
-                <Checkbox key={slug} label={slug} checked={selected.includes(slug)}
+                <Checkbox key={slug} label={areaName(slug)} checked={selected.includes(slug)}
                   onChange={() => setSelected(prev => prev.includes(slug) ? prev.filter(s => s !== slug) : [...prev, slug])} />
               ))}
               {!communities.length && <p>No communities available yet.</p>}
-              <p className="text-sm font-medium">{selected.length ? `Selected communities · ${selected.join(', ')}` : 'No moderator access'}</p>
+              <p className="text-sm font-medium">{selected.length ? `Selected communities · ${selected.map(areaName).join(', ')}` : 'No moderator access'}</p>
             </fieldset>
           )}
           {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
