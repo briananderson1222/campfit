@@ -145,9 +145,9 @@ export function AdminCopilot({
 
   return (
     <>
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+      <div className="fixed bottom-[calc(1.25rem+var(--safe-bottom))] right-[calc(1.25rem+var(--safe-right))] z-50 flex flex-col items-end gap-3">
         {open && (
-          <div className={cn('w-[min(92vw,420px)] max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl shadow-2xl backdrop-blur', adminTheme.panel)}>
+          <div className={cn('w-[min(calc(100vw-2.5rem-var(--safe-left)-var(--safe-right)),420px)] max-h-[calc(100dvh-7rem-var(--safe-top)-var(--safe-bottom))] overflow-y-auto rounded-2xl shadow-2xl backdrop-blur', adminTheme.panel)}>
             <div className="flex items-center justify-between border-b border-cream-300/70 px-4 py-3">
               <h2 className={cn('text-sm font-semibold', adminTheme.textStrong)}>Record tools</h2>
               <div>

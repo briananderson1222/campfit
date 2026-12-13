@@ -67,7 +67,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
         </div>
 
         {/* Name — full-width link */}
-        <Link href={routes.campDetail(communitySlug, camp.slug)} className="block">
+        <Link prefetch={false} href={routes.campDetail(communitySlug, camp.slug)} className="block">
           <h3 className="font-display font-bold text-lg text-bark-700 dark:text-cream-200 leading-snug mb-2 group-hover:text-pine-600 transition-colors">
             {camp.name}
           </h3>

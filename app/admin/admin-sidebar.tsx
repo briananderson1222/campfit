@@ -65,7 +65,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
         </div>
         <button
           aria-label="Close admin menu"
-          className="sm:hidden p-1.5 rounded-lg hover:bg-pine-600 text-pine-300"
+          className="lg:hidden p-3 rounded-lg hover:bg-pine-600 text-pine-300"
           onClick={() => setOpen(false)}
         >
           <X className="w-4 h-4" />
@@ -123,7 +123,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
   return (
     <>
       {/* Mobile top bar */}
-      <div className="sm:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4 h-14 bg-pine-700 border-b border-pine-600">
+      <div className="lg:hidden fixed top-[var(--safe-top)] left-[var(--safe-left)] right-[var(--safe-right)] z-40 flex items-center justify-between px-4 h-14 bg-pine-700 border-b border-pine-600">
         <Link href="/admin" className="font-display font-bold text-cream-100">
           Camp<span className="text-terracotta-400">Fit</span>{" "}
           <span className="text-pine-300 font-normal text-sm">Admin</span>
@@ -132,7 +132,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
           aria-expanded={open}
           aria-label="Open admin menu"
           onClick={() => setOpen(true)}
-          className="p-2 rounded-lg hover:bg-pine-600 text-pine-200"
+          className="p-3 rounded-lg hover:bg-pine-600 text-pine-200"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -141,7 +141,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
       {/* Mobile overlay */}
       {open && (
         <div
-          className="sm:hidden fixed inset-0 z-40 bg-black/50"
+          className="lg:hidden fixed inset-0 z-40 bg-black/50"
           onClick={() => setOpen(false)}
         />
       )}
@@ -151,7 +151,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
         inert={!open}
         onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
         className={cn(
-          "sm:hidden fixed top-0 left-0 z-50 h-full overflow-y-auto w-64 bg-pine-700 text-pine-100 flex flex-col transition-transform duration-200",
+          "lg:hidden fixed inset-y-0 left-0 z-50 pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] overflow-y-auto w-[calc(16rem+var(--safe-left))] bg-pine-700 text-pine-100 flex flex-col transition-transform duration-200",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -159,7 +159,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
       </aside>
 
       {/* Desktop sidebar */}
-      <aside className="hidden sm:flex w-56 shrink-0 bg-pine-700 text-pine-100 flex-col">
+      <aside className="hidden lg:flex w-56 shrink-0 bg-pine-700 text-pine-100 flex-col">
         <SidebarContent />
       </aside>
     </>

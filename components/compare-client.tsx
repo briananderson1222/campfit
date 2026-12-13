@@ -66,7 +66,18 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
   );
 
   const handleShare = async () => {
-    const url = window.location.href;
+    const path = routes.communityCompare(communitySlug, camps.map(camp => camp.slug));
+    const url = new URL(path, window.location.origin).href;
+    setShareLink("");
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Compare camps on CampFit", url });
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+        // Fall back when a browser exposes sharing but cannot launch the sheet.
+      }
+    }
     try {
       await navigator.clipboard.writeText(url);
       setShareToast(true);
@@ -79,7 +90,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12">
       {/* Header */}
-      <div className="flex items-start justify-between mb-8 animate-fade-up">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-8 animate-fade-up">
         <div>
           <Link
             href={routes.community(communitySlug)}
@@ -99,12 +110,12 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
           <button
             onClick={handleShare}
             className="btn-secondary text-sm gap-1.5 shrink-0 relative"
-            title="Copy comparison link"
+            title="Share comparison"
           >
             <Share2 className="w-4 h-4" />
             Share
             {shareToast && (
-              <span className="absolute -top-8 left-1/2 -translate-x-1/2 bg-bark-700 text-white text-xs rounded-lg px-3 py-1.5 whitespace-nowrap shadow-lg">
+              <span role="status" className="absolute -top-8 right-0 bg-bark-700 text-white text-xs rounded-lg px-3 py-1.5 whitespace-nowrap shadow-lg">
                 Link copied!
               </span>
             )}
@@ -141,7 +152,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
           </Link>
         </div>
       ) : (
-        <div className="overflow-x-auto -mx-4 sm:-mx-6 px-4 sm:px-6">
+        <div role="region" aria-label="Camp comparison" tabIndex={0} className="overflow-x-auto -mx-4 sm:-mx-6 px-4 sm:px-6">
           <table className="w-full min-w-[600px] border-separate border-spacing-0">
             {/* Camp name headers */}
             <thead>
@@ -156,11 +167,11 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                     <div className="glass-panel p-4 text-left relative group">
                       <button
                         onClick={() => removeCamp(camp.slug)}
-                        className="absolute top-3 right-3 p-1 rounded-lg sm:opacity-0 focus:opacity-100 group-hover:opacity-100 hover:bg-red-50 text-bark-300 hover:text-red-400 transition-all"
+                        className="absolute top-0 right-0 p-3.5 rounded-lg hover:bg-red-50 text-bark-500 dark:text-cream-200 hover:text-red-400 transition-all"
                         aria-label={`Remove ${camp.name} from comparison`}
                         title="Remove from comparison"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4" />
                       </button>
                       <div className="flex flex-wrap gap-1.5 mb-2 pr-6">
                         <span

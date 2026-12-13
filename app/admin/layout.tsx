@@ -19,7 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ]);
 
   return (
-    <div className="min-h-screen flex bg-cream-100 dark:bg-[#0f1a14] dark:text-cream-200">
+    <div className="min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] flex bg-cream-100 dark:bg-[#0f1a14] dark:text-cream-200">
       <AdminSidebar
         userEmail={auth.access.email}
         pendingCount={pendingCount}
@@ -29,7 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       />
 
       {/* Main — offset for mobile top bar */}
-      <main className="flex-1 overflow-auto pt-14 sm:pt-0 text-bark-700 dark:text-cream-200">
+      <main className="flex-1 overflow-auto pt-14 lg:pt-0 text-bark-700 dark:text-cream-200">
         <div className="admin-workspace max-w-7xl mx-auto px-4 sm:px-6 py-8">
           {children}
         </div>

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Compass } from "lucide-react";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
+import { InstallCampFit, type InstallOptions } from "./install-campfit";
 
-export function Footer() {
+export function Footer({ install }: { install: InstallOptions }) {
   const { slug } = useCommunity();
   return (
     <footer className="mt-24 border-t border-cream-400/40 bg-pine-600 text-pine-100">
@@ -22,6 +23,7 @@ export function Footer() {
             <p className="text-sm text-pine-200/70 leading-relaxed max-w-xs">
               Find local camps, compare schedules and save your picks.
             </p>
+            <InstallCampFit options={install} />
           </div>
 
           {/* Links */}
@@ -65,6 +67,7 @@ function FooterLink({
 }) {
   return (
     <Link
+      prefetch={false}
       href={href}
       className="text-sm text-pine-200/70 hover:text-cream-100 transition-colors duration-200"
     >

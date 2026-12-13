@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { InstallCampFit, type InstallOptions } from "./install-campfit";
+import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Compass,
@@ -25,7 +26,8 @@ import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLang } from "@/lib/i18n/lang-context";
 
-export function Nav() {
+export function Nav({ install }: { install: InstallOptions }) {
+  const toggle = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const { slug: communitySlug } = useCommunity();
   const { compareList } = useCompare();
@@ -63,7 +65,18 @@ export function Nav() {
     return () => controller.abort();
   }, [userId]);
 
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    function reset() {
+      setMobileOpen(false);
+      setUserMenuOpen(false);
+    }
+    desktop.addEventListener("change", reset);
+    return () => desktop.removeEventListener("change", reset);
+  }, []);
+
   const handleSignOut = async () => {
+    setMobileOpen(false);
     const supabase = createClient();
     await supabase.auth.signOut();
     setUserMenuOpen(false);
@@ -76,7 +89,12 @@ export function Nav() {
     ?? "U";
 
   return (
-    <nav className="sticky top-0 z-50 glass-panel border-b border-cream-400/30 dark:border-bark-600/30 px-4 sm:px-6">
+    <nav onKeyDown={event => {
+      if (event.key === "Escape" && mobileOpen) {
+        setMobileOpen(false);
+        toggle.current?.focus();
+      }
+    }} className="sticky top-[var(--safe-top)] z-50 glass-panel border-b border-cream-400/30 dark:border-bark-600/30 px-4 sm:px-6">
       <div className="mx-auto max-w-7xl flex items-center justify-between h-16">
         {/* Logo */}
         <Link href={routes.home()} className="flex items-center gap-2.5 group">
@@ -89,7 +107,7 @@ export function Nav() {
         </Link>
 
         {/* Desktop links */}
-        <div className="hidden sm:flex items-center gap-1">
+        <div className="hidden lg:flex items-center gap-1">
           <NavLink href={routes.community(communitySlug)} icon={<Compass className="w-4 h-4" />}>
             {t("nav.explore")}
           </NavLink>
@@ -169,7 +187,11 @@ export function Nav() {
 
         {/* Mobile toggle */}
         <button
-          className="sm:hidden p-2 rounded-xl hover:bg-cream-200 dark:hover:bg-bark-600/60 transition-colors"
+          ref={toggle}
+          aria-label={mobileOpen ? t("nav.closeMenu") : t("nav.openMenu")}
+          aria-expanded={mobileOpen}
+          aria-controls={mobileOpen ? "mobile-menu" : undefined}
+          className="lg:hidden p-3 rounded-xl hover:bg-cream-200 dark:hover:bg-bark-600/60 transition-colors"
           onClick={() => setMobileOpen(!mobileOpen)}
         >
           {mobileOpen ? (
@@ -182,7 +204,7 @@ export function Nav() {
 
       {/* Mobile menu */}
       {mobileOpen && (
-        <div className="sm:hidden pb-4 border-t border-cream-400/30 dark:border-bark-600/30 mt-1 pt-3 animate-fade-in">
+        <div id="mobile-menu" className="lg:hidden max-h-[calc(100dvh-4.5rem-var(--safe-top)-var(--safe-bottom))] overflow-y-auto overscroll-contain pb-4 border-t border-cream-400/30 dark:border-bark-600/30 mt-1 pt-3 animate-fade-in">
           <div className="flex flex-col gap-1">
             <MobileNavLink
               href={routes.community(communitySlug)}
@@ -214,12 +236,13 @@ export function Nav() {
             </MobileNavLink>
             <div className="mt-2 px-2 space-y-2">
               <div className="flex items-center justify-between px-1 py-1">
-                <span className="text-sm text-bark-400 dark:text-cream-400 font-medium">Theme</span>
+                <span className="text-sm text-bark-400 dark:text-cream-400 font-medium">{t("nav.theme")}</span>
                 <div className="flex items-center gap-2">
-                  <LangToggle />
-                  <ThemeToggle />
+                  <LangToggle className="[&_button]:min-h-11 [&_button]:min-w-11" />
+                  <ThemeToggle className="p-3.5" />
                 </div>
               </div>
+              <InstallCampFit options={install} />
               {canManageSite && (
                 <Link
                   href="/admin"
@@ -232,11 +255,8 @@ export function Nav() {
               )}
               {user ? (
                 <button
-                  onClick={() => {
-                    setMobileOpen(false);
-                    handleSignOut();
-                  }}
-                  className="btn-secondary w-full text-sm"
+                  onClick={handleSignOut}
+                  className="btn-secondary w-full text-sm [overflow-wrap:anywhere]"
                 >
                   <LogOut className="w-4 h-4" />
                   {t("nav.signOut")} ({user.email})
@@ -270,6 +290,7 @@ function NavLink({
 }) {
   return (
     <Link
+      prefetch={false}
       href={href}
       className={cn(
         "flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium font-body",
@@ -297,6 +318,7 @@ function MobileNavLink({
 }) {
   return (
     <Link
+      prefetch={false}
       href={href}
       onClick={onClick}
       className="flex items-center gap-3 px-3 py-3 rounded-xl text-bark-500 dark:text-cream-300 hover:bg-cream-200/60 dark:hover:bg-bark-600/60 font-medium transition-colors"

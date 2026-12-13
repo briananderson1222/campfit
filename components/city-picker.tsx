@@ -37,7 +37,6 @@ export function CityPicker({ communities }: { communities: Community[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="city-picker-input w-full pl-12 pr-4 py-4 text-lg"
-            autoFocus
           />
         </div>
       </div>
@@ -46,6 +45,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
       <div className="w-full max-w-2xl grid gap-3 animate-fade-up stagger-2">
         {filtered.map((community) => (
           <Link
+            prefetch={false}
             key={community.communitySlug}
             href={routes.community(community.communitySlug)}
             className="city-picker-card flex items-center justify-between w-full px-6 py-5 group"

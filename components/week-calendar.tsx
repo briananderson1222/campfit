@@ -9,7 +9,7 @@ import { routes } from "@/lib/routes";
 
 interface WeekCalendarProps {
   camps: Camp[];
-  compact?: boolean;
+  selectedWeek?: string;
 }
 
 const CATEGORY_BAR_COLORS: Record<CampCategory, string> = {
@@ -25,19 +25,19 @@ const CATEGORY_BAR_COLORS: Record<CampCategory, string> = {
   OTHER: "bg-clay-300",
 };
 
-export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
+export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
   const { slug: communitySlug } = useCommunity();
 
   return (
-    <div className="overflow-x-auto -mx-4 sm:mx-0">
-      <div className="min-w-[720px] px-4 sm:px-0">
+    <div className="lg:overflow-x-auto">
+      <div className="lg:min-w-[880px]">
         {/* Header row */}
-        <div className="flex items-end gap-0 mb-2">
-          <div className={cn("shrink-0", compact ? "w-40" : "w-52")} />
+        <div className="hidden lg:flex items-end gap-0 mb-2">
+          <div className="w-52 shrink-0" />
           {SUMMER_WEEKS.map((week) => (
             <div
               key={week.start}
-              className="flex-1 text-center px-0.5"
+              className={cn("flex-1 text-center px-0.5", week.start === selectedWeek && "bg-pine-200 rounded-t-lg")}
             >
               <span className="text-[10px] sm:text-xs font-semibold text-bark-300 uppercase tracking-wide leading-none">
                 {week.label.split("-")[0].trim()}
@@ -47,28 +47,27 @@ export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
         </div>
 
         {/* Camp rows */}
-        <div className="space-y-1">
+        <div className="divide-y divide-pine-200/50 lg:divide-none lg:space-y-1">
           {camps.map((camp) => {
             const barColor = CATEGORY_BAR_COLORS[primaryCategory(camp)];
 
             return (
-              <div key={camp.id} className="flex items-center gap-0 group">
+              <div key={camp.id} className="flex flex-wrap items-center gap-2 py-4 lg:flex-nowrap lg:gap-0 lg:py-0">
                 {/* Camp name */}
-                <div className={cn("shrink-0 pr-3", compact ? "w-40" : "w-52")}>
+                <div className="w-full shrink-0 lg:w-52 lg:pr-3">
                   <div className="flex items-center gap-1">
                     <Link
+                      prefetch={false}
                       href={routes.campDetail(communitySlug, camp.slug)}
-                      className="text-sm font-medium text-bark-500 hover:text-pine-600 truncate transition-colors"
+                      className="text-base lg:text-sm font-semibold text-bark-500 dark:text-cream-100 hover:text-pine-600 [overflow-wrap:anywhere] lg:truncate transition-colors"
                     >
                       {camp.name}
                     </Link>
                     <TrustBadge camp={camp} variant="dot" className="shrink-0" />
                   </div>
-                  {!compact && (
-                    <span className="text-xs text-bark-300">
-                      {CATEGORY_LABELS[primaryCategory(camp)]}
-                    </span>
-                  )}
+                  <span className="text-xs text-bark-400 dark:text-cream-300">
+                    {CATEGORY_LABELS[primaryCategory(camp)]}
+                  </span>
                 </div>
 
                 {/* Week cells */}
@@ -78,7 +77,9 @@ export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
                   return (
                     <div
                       key={week.start}
-                      className="flex-1 px-0.5"
+                      className={cn("lg:block lg:flex-1 lg:px-0.5",
+                        (!first || (selectedWeek && selectedWeek !== week.start)) && "hidden",
+                        selectedWeek && selectedWeek !== week.start && "lg:opacity-40")}
                     >
                       {first ? (
                         <Link
@@ -86,8 +87,11 @@ export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
                           prefetch={false}
                           aria-label={`View ${camp.name} sessions for ${week.label}`}
                           title={`${camp.name} — ${week.label}`}
-                          className={cn("block h-8 sm:h-10 rounded-lg opacity-70 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-pine-700", barColor)}
-                        />
+                          className="flex min-h-11 items-center gap-2 rounded-lg border border-pine-200 px-2 text-sm font-semibold hover:ring-2 focus-visible:ring-2 focus-visible:ring-pine-700 lg:border-0 lg:px-0"
+                        >
+                          <span aria-hidden="true" className={cn("h-2 w-2 rounded-full lg:h-11 lg:w-full lg:rounded-lg lg:opacity-80", barColor)} />
+                          <span className="lg:hidden">{week.label}</span>
+                        </Link>
                       ) : <div className="h-8 sm:h-10 rounded-lg bg-cream-200/30" />}
                     </div>
                   );

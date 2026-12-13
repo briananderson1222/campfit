@@ -4,6 +4,21 @@ const nextConfig = {
   // Dev-only: allow serving the dev app across the owner's tailnet
   // (Next.js blocks cross-origin dev-resource requests by default).
   allowedDevOrigins: ['kontour.python-smelt.ts.net', '100.77.142.114'],
+  async headers() {
+    return [
+      {
+        source: '/manifest.json',
+        headers: [{ key: 'Content-Type', value: 'application/manifest+json' }],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: '/camps/:slug', destination: '/c/denver/camps/:slug', permanent: true },
