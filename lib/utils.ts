@@ -50,6 +50,9 @@ export function formatAgeBand({ label, minAge, maxAge }: AgeBand): string {
     return range + name.slice(match[0].length);
   }
   if (minAge === maxAge && name.toLowerCase() === range.toLowerCase()) return range;
+  // Named programs can already include their age band after the title.
+  const suffix = /\bages?\s+(\d+(?:\.\d+)?)(?:\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?))?\s*\)?$/i.exec(name);
+  if (suffix && Number(suffix[1]) === minAge && Number(suffix[2] ?? suffix[1]) === maxAge) return name;
   return `${name} (${range.toLowerCase()})`;
 }
 
