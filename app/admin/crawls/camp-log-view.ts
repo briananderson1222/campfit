@@ -36,7 +36,7 @@ export function campLogOutcomeNote(entry: Pick<CrawlCampLogEntry, 'status' | 'in
   if (outcome === 'unchanged' && entry.skipped === 'not_modified') {
     return 'Page not modified since the last fetch (HTTP 304) — not re-read by the model';
   }
-  if (outcome === 'unchanged') return 'No changes detected — data looks current';
+  if (outcome === 'unchanged') return 'No changes proposed from this page.';
   if (outcome !== 'incomplete' || !entry.incomplete) return null;
   const ranges = entry.incomplete.unreadRanges > 0
     ? `${entry.incomplete.unreadRanges} text range(s) were not fully read`

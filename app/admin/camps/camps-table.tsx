@@ -9,6 +9,11 @@ import { UrlEditor } from './url-editor';
 import { STATUS_CONFIG, type RegistrationStatus } from '@/lib/types';
 import type { AdminCampRow as CampRow } from '@/lib/admin/camp-repository';
 
+// Match the document identity used by SHARED_PAGE_SQL in the crawler.
+function pageKey(camp: CampRow) {
+  return (camp.websiteUrl ?? '').split('#', 1)[0];
+}
+
 function CampAction({ camp }: { camp: CampRow }) {
   if (!camp.hasWebsite) return <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />;
   if (camp.pendingProposals) return (
@@ -43,7 +48,8 @@ export function CampsTable({
   const pageCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const camp of camps) {
-      if (camp.hasWebsite && camp.websiteUrl) counts.set(camp.websiteUrl, (counts.get(camp.websiteUrl) ?? 0) + 1);
+      const key = pageKey(camp);
+      if (camp.hasWebsite && key) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return counts;
   }, [camps]);
@@ -59,7 +65,7 @@ export function CampsTable({
       const matchesCommunity = communityFilter === 'ALL' || camp.communitySlug === communityFilter;
       const matchesStatus = statusFilter === 'ALL' || camp.registrationStatus === statusFilter;
       const matchesQuality = qualityFilter === 'ALL'
-        || (qualityFilter === 'SHARED' && (pageCounts.get(camp.websiteUrl ?? '') ?? 0) > 1)
+        || (qualityFilter === 'SHARED' && (pageCounts.get(pageKey(camp)) ?? 0) > 1)
         || (qualityFilter === 'DATES' && !camp.upcomingCount)
         || (qualityFilter === 'NAME' && !camp.hasName)
         || (qualityFilter === 'WEBSITE' && !camp.hasWebsite)
@@ -70,8 +76,8 @@ export function CampsTable({
     });
     if (qualityFilter === 'SHARED') {
       result.sort((a, b) => {
-        const left = a.websiteUrl ?? '';
-        const right = b.websiteUrl ?? '';
+        const left = pageKey(a);
+        const right = pageKey(b);
         return (pageCounts.get(right) ?? 0) - (pageCounts.get(left) ?? 0) ||
           left.localeCompare(right) || a.name.localeCompare(b.name);
       });
@@ -160,7 +166,7 @@ export function CampsTable({
                 </Link>
                 <p className="mt-0.5 text-xs text-bark-400">{camp.communitySlug}</p>
                 {qualityFilter === 'SHARED' && <p className="break-all text-xs text-bark-500">
-                  {pageCounts.get(camp.websiteUrl ?? '')} camps · {camp.websiteUrl}
+                  {pageCounts.get(pageKey(camp))} camps · {camp.websiteUrl}
                 </p>}
               </div>
               {camp.hasWebsite && camp.websiteUrl && (
@@ -242,7 +248,7 @@ export function CampsTable({
                     </Link>
                     <p className="mt-0.5 text-xs text-bark-400">{camp.communitySlug}</p>
                     {qualityFilter === 'SHARED' && <p className="break-all text-xs text-bark-500">
-                      {pageCounts.get(camp.websiteUrl ?? '')} camps · {camp.websiteUrl}
+                      {pageCounts.get(pageKey(camp))} camps · {camp.websiteUrl}
                     </p>}
                   </td>
                   <td className="px-4 py-3"><StatusBadge value={camp.registrationStatus} /></td>

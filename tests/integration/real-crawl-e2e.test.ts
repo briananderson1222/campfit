@@ -348,6 +348,55 @@ describe('program identity and citation checks before applying a proposal', () =
     expect((await proposalsFor(campId))[0]?.proposedChanges.registrationStatus?.new).toBe('OPEN');
   });
 
+  it.each([
+    ['SCHOOL_BREAK', 'Summer camp registration opens January 12'],
+    ['WINTER_BREAK', 'Spring break registration is open'],
+    ['SUMMER_DAY', 'Winter break enrollment is open. Summer dates to follow.'],
+  ])('does not apply another season’s enrollment to %s', async (type, announcement) => {
+    const id = await seedCamp();
+    await getTestPool().query(`UPDATE "Camp" SET "campType"=$2,"registrationStatus"='UNKNOWN' WHERE id=$1`, [id, type]);
+    fixture.html = `<main><h1>${CAMP_NAME}</h1><p>${announcement}</p></main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'OPEN', excerpt: announcement, pathIndices: [0] },
+    ];
+    const result = await crawl([id]);
+    expect(classifyError(result.entry(id).error ?? '')).toBe('PROGRAM_MISMATCH');
+    expect(await proposalsFor(id)).toHaveLength(0);
+  });
+
+  it('requires a positive match for a shared document even when links point to different sections', async () => {
+    const target = await seedCamp('summer', 'Pine Ridge Summer');
+    const other = await seedCamp('winter', 'Pine Ridge Winter');
+    const db = getTestPool();
+    await db.query(`UPDATE "Camp" SET "websiteUrl"="websiteUrl" || '#' || slug`);
+    fixture.html = '<main><h1>Pine Ridge Winter</h1><p>Denver</p></main>';
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: 'Pine Ridge Winter', excerpt: 'Pine Ridge Winter', pathIndices: [0] },
+      { fieldPath: 'items[].city', value: 'Denver', excerpt: 'Denver', pathIndices: [0] },
+    ];
+    const result = await crawl([target, other]);
+    expect(classifyError(result.entry(target).error ?? '')).toBe('AMBIGUOUS_MATCH');
+    expect(await proposalsFor(target)).toHaveLength(0);
+    expect(result.entry(other).fieldsChanged).toContain('city');
+  });
+
+  it('records linked schedule PDFs even when the page yields no programs', async () => {
+    const id = await seedCamp();
+    fixture.html = `<main><h1>Registration opens in January</h1>
+      <a href="/calendar.PDF#page=2">Planning calendar</a>
+      <a href="/calendar.PDF">Calendar</a>
+      <a href="https://files.example/camps.pdf">Summer at a glance</a>
+      <a href="/policies.pdf">Policies</a>
+      <a href="/dates.pdf?private=1">Dates</a></main>`;
+    fixture.proposals = [];
+    const result = await crawl([id]);
+    expect(result.entry(id).scheduleDocuments).toEqual([
+      'https://pineridge.example.test/calendar.PDF', 'https://files.example/camps.pdf',
+    ]);
+    expect(await proposalsFor(id)).toHaveLength(0);
+  });
+
   it('retains grade-only eligibility through Survey approval without inventing ages', async () => {
     const campId = await seedCamp();
     const excerpt = 'children entering kindergarten through sixth grade';

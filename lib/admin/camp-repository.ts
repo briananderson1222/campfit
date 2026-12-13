@@ -6,7 +6,7 @@
  * through node-pg-migrate (see `scripts/test-db-reset.ts`'s header comment).
  */
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
-import { WEBSITE_SQL } from './crawl-queue';
+import { MISSING_FIELDS_SQL, WEBSITE_SQL } from './crawl-queue';
 import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import type { Camp, CampType, CampCategory, CampAgeGroup, CampSchedule, CampPricing } from '@/lib/types';
@@ -267,10 +267,7 @@ export async function getAdminCampsWithQuality(
       c."communitySlug", c."registrationStatus",
       (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
         AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE) AS "upcomingCount",
-      (CASE WHEN c.description = '' OR c.description IS NULL THEN 1 ELSE 0 END +
-       CASE WHEN NOT ${WEBSITE_SQL} THEN 1 ELSE 0 END +
-       CASE WHEN c.neighborhood = '' OR c.neighborhood IS NULL THEN 1 ELSE 0 END +
-       CASE WHEN c."registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
+      cardinality(${MISSING_FIELDS_SQL}) + CASE WHEN ${WEBSITE_SQL} THEN 0 ELSE 1 END AS "missingFieldCount",
       (SELECT COUNT(*)::int FROM "CampChangeProposal"
        WHERE "campId" = c.id AND status = 'PENDING') AS "pendingProposals"
     FROM "Camp" c

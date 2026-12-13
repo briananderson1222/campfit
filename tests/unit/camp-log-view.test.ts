@@ -15,7 +15,7 @@ describe('crawl camp-log outcome', () => {
     expect(note).toContain('Extraction incomplete (provider-failure)');
     expect(note).toContain('not a confirmation that the page is unchanged');
     expect(note).not.toContain('data looks current');
-    expect(campLogOutcomeNote({ status: 'no_changes', fieldsChanged: [] })).toBe('No changes detected — data looks current');
+    expect(campLogOutcomeNote({ status: 'no_changes', fieldsChanged: [] })).toBe('No changes proposed from this page.');
   });
 
   it('counts incomplete entries on their own', () => {

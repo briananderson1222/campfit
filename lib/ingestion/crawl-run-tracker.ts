@@ -60,7 +60,7 @@ export interface StartRunOptions {
  * explicit outcome branches (`result.ok` true/false) `crawl-pipeline.ts`'s
  * per-camp loop previously inlined directly.
  */
-export type ItemOutcome =
+export type ItemOutcome = { scheduleDocuments?: string[] } & (
   | {
       status: 'ok' | 'no_changes';
       campId: string;
@@ -94,7 +94,7 @@ export type ItemOutcome =
       model: string;
       durationMs: number;
       error: string;
-    };
+    });
 
 export interface CrawlRunTracker {
   /** The `CrawlRun` row as created at `startRun` time (id/startedAt/etc. — status/counters are stale after the run starts; use `finish()`'s return value for the final state). */
@@ -180,6 +180,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         appendCrawlError(run.id, { campId: outcome.campId, error: outcome.error, url: outcome.url })
       );
       const entry: CrawlCampLogEntry = {
+        ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: 'error', model: outcome.model,
         proposals: 0, fieldsChanged: [], error: outcome.error,
@@ -191,6 +192,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
       newProposals += outcome.newProposalsDelta;
       const changesFound = outcome.fieldsChanged.length;
       const entry: CrawlCampLogEntry = {
+        ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: outcome.status, model: outcome.model,
         proposals: outcome.status === 'ok' ? 1 : 0,

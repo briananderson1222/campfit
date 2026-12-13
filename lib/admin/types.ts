@@ -4,6 +4,7 @@ export type ProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
 export type ChangeType = 'UPDATE' | 'NEW_CAMP' | 'FIELD_POPULATED';
 
 export interface CrawlCampLogEntry {
+  scheduleDocuments?: string[];
   campId: string;
   campName: string;
   url: string;

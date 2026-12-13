@@ -411,8 +411,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
-               EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
-                  AND other."websiteUrl" = c."websiteUrl") AS "sharedPage",
+               ${SHARED_PAGE_SQL} AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -446,8 +445,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
-               EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
-                  AND other."websiteUrl" = c."websiteUrl") AS "sharedPage",
+               ${SHARED_PAGE_SQL} AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -509,6 +507,12 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     throw err;
   }
 }
+
+// URL fragments are never sent to the server. A section link on a shared
+// schedule still needs a positive program match. Keep location query parameters.
+const SHARED_PAGE_SQL = `EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id
+  AND other."archivedAt" IS NULL
+  AND split_part(other."websiteUrl", '#', 1) = split_part(c."websiteUrl", '#', 1))`;
 
 type KnownCampRow = Camp & { sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
 
@@ -717,6 +721,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: 'error',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              scheduleDocuments: result.scheduleDocuments,
               model: displayModel, durationMs, error,
             });
 
@@ -745,6 +750,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: 'no_changes',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              scheduleDocuments: result.scheduleDocuments,
               model: displayModel,
               fieldsChanged: [],
               durationMs,
@@ -794,6 +800,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: changesFound > 0 ? 'ok' : 'no_changes',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              scheduleDocuments: result.scheduleDocuments,
               model: displayModel,
               fieldsChanged: Object.keys(proposedChanges),
               durationMs,

@@ -159,7 +159,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                     </Select>
                   </Field>
                 )}
-                {priority === 'ready' && <p>Oldest attempts first. Skips camps checked in the last 24 hours and camps awaiting review.</p>}
+                {priority === 'ready' && <p>Registration openings from yesterday through the next two days come first, then the oldest checks. Skips unnamed camps, pending reviews and recent attempts unless the website changed.</p>}
                 {camps.some(c => c.pendingReview) && <p className="text-amber-800" role="status">New proposals can replace pending changes. Saved decisions and partial approvals are protected. <Link className="underline" href="/admin/review">Review them first</Link></p>}
                 <div className="flex justify-between">
                   <strong>{specific ? 'Search results' : 'Camps to check'}</strong>
@@ -169,8 +169,10 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                 {loading ? <p role="status">Loading camps…</p> : results.length ? (
                   <ul className="max-h-56 overflow-y-auto divide-y divide-cream-300">
                     {results.map(camp => <li key={camp.id} className="py-2">
+                      {camp.openingSoon && <p className="font-semibold">Registration date · {camp.openingSoon}</p>}
                       {specific ? <Checkbox checked={selected.some(c => c.id === camp.id)} onChange={() => toggle(camp)}
                         label={`${camp.name} · ${camp.communitySlug}`} /> : <>{camp.name} · {camp.communitySlug}</>}
+                      {!!camp.missingFields?.length && <p className="text-sm">Missing {camp.missingFields.join(', ')}</p>}
                       <p className="mt-0.5 break-words text-xs text-bark-500">
                         {camp.websiteUrl?.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}
                         {' · '}{camp.lastCrawledAt ? 'Crawled ' + new Date(camp.lastCrawledAt).toLocaleDateString() : 'No completed crawl'}

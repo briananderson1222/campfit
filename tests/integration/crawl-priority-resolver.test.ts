@@ -218,13 +218,45 @@ describe("resolveCrawlCandidates (AC1)", () => {
     expect(slugs).toEqual(["coming-soon"]);
   });
 
-  it("missing: only camps with a blank description/neighborhood or UNKNOWN status", async () => {
+  it("finds missing prices and future dates in both staff views, including expired and archived dates", async () => {
+    const { getAdminCampsWithQuality } = await import('@/lib/admin/camp-repository');
     await seedCamps();
-    const rows = await resolveCrawlCandidates({ priority: "missing", limit: 10 });
-    const slugs = await sluggify(rows);
-    // never-crawled-1 (UNKNOWN + null fields) and missing-fields (blank
-    // fields + UNKNOWN) both qualify; no-website is excluded (no URL).
-    expect(slugs.sort()).toEqual(["never-crawled-1", "missing-fields"].sort());
+    const db = getTestPool();
+    await db.query(`
+      INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate","archivedAt")
+      SELECT id,'Ended',CURRENT_DATE - 5,CURRENT_DATE - 1,NULL FROM "Camp" WHERE slug='very-stale';
+      INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate","archivedAt")
+      SELECT id,'Archived',CURRENT_DATE + 1,CURRENT_DATE + 2,now() FROM "Camp" WHERE slug='very-stale';
+      INSERT INTO "CampPricing" ("campId",label,amount,unit)
+      SELECT id,'Free',0,'PER_WEEK' FROM "Camp" WHERE slug='very-stale';
+    `);
+    const missing = () => resolveCrawlCandidates({ priority: "missing", limit: 20 });
+    const rows = await missing();
+    expect(rows.find(c => c.name === 'very-stale')?.missingFields).toEqual(['upcoming dates']);
+    expect(rows.find(c => c.name === 'never-crawled-1')?.missingFieldCount).toBe(5);
+    expect(rows.some(c => c.name === 'no-website')).toBe(false);
+    expect((await getAdminCampsWithQuality('active', ['denver'])).find(c => c.slug === 'very-stale')?.missingFieldCount).toBe(1);
+    await db.query(`UPDATE "CampSchedule" SET "archivedAt"=NULL WHERE label='Archived'`);
+    expect((await missing()).some(c => c.name === 'very-stale')).toBe(false);
+  });
+
+  it("puts imminent openings first, while keeping the cooldown and manual access to hidden names", async () => {
+    await seedCamps();
+    const db = getTestPool();
+    await db.query(`
+      UPDATE "Camp" SET "registrationOpenDate"=(now() AT TIME ZONE 'America/Denver')::date + 1,
+        "directoryStatus"='PUBLISHED' WHERE slug='coming-soon';
+      UPDATE "Camp" SET name='Untitled item 3' WHERE slug='never-crawled-1';
+    `);
+    const due = () => resolveCrawlCandidates({ priority: 'stale', limit: 20, dueOnly: true });
+    const rows = await due();
+    expect(rows[0].name).toBe('coming-soon');
+    expect(rows[0].openingSoon).toBeTruthy();
+    expect(rows.some(c => c.name === 'Untitled item 3')).toBe(false);
+    expect((await resolveCrawlCandidates({ priority: 'all', limit: 20 })).some(c => c.name === 'Untitled item 3')).toBe(true);
+    expect((await getQueueSummary()).ready).toBe(rows.length);
+    await db.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=now() WHERE slug='coming-soon'`);
+    expect((await due()).some(c => c.name === 'coming-soon')).toBe(false);
   });
 
   it("stale: ordered by priorityScore DESC, then longest since a crawl attempt first, and limit applied", async () => {

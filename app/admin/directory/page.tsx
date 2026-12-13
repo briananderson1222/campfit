@@ -184,7 +184,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     ? await pendingSessionSourceChecks(scope, year)
     : new Map<string, SessionSourceCheck[]>();
   const groups = {
-    sources: live.filter(r => !r.verified && sourceChecks.has(r.id)),
+    sources: live.filter(r => !r.verified && sourceChecks.has(r.id)).sort((a, b) =>
+      Number(!!a.reviews) - Number(!!b.reviews) || b.count - a.count || a.name.localeCompare(b.name)),
     all: live,
     verified: live.filter(r => r.verified),
     verification: live.filter(r => !r.verified).sort((a, b) =>
@@ -404,7 +405,12 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             Review AI source checks
           </Link>
           {filter === 'sources' && (
-            <p className="text-sm">These AI summaries match saved {year} sessions awaiting staff verification. Availability can change. Open each source to check the program, dates and cabin, then choose Check requirements to record your decision.</p>
+            <div className="space-y-1 text-sm">
+              <p className="font-semibold">
+                {groups.sources.length} listings · {groups.sources.reduce((count, r) => count + sourceChecks.get(r.id)!.length, 0)} session dates checked by AI in the {year} season
+              </p>
+              <p>These checks cover saved sessions. Review pending changes separately. Check the program, dates, hours and availability with the provider, then choose Check requirements to record your decision.</p>
+            </div>
           )}
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
             {Object.entries(filters).map(([key, label]) => (

@@ -1,5 +1,5 @@
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
-import { CRAWLABLE_SQL, PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
+import { CRAWLABLE_SQL, MISSING_FIELDS_SQL, PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
 import { getPool } from '@/lib/db';
 import type { CrawlRun, CrawlCampLogEntry, CrawlStatus } from './types';
 
@@ -73,9 +73,7 @@ export async function getCrawlPreviewCampsByIds(
       SELECT
         id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
         "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt", ${PENDING_SQL} AS "pendingReview",
-        (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
-         CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
-         CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
+        ${MISSING_FIELDS_SQL} AS "missingFields", cardinality(${MISSING_FIELDS_SQL}) AS "missingFieldCount",
         0 AS "priorityScore"
       FROM "Camp" c
       WHERE id = ANY($1) AND ${CRAWLABLE_SQL}${communityFilter}
@@ -92,9 +90,7 @@ export async function getCrawlPreviewCampById(
       SELECT
         id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
         "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt", ${PENDING_SQL} AS "pendingReview",
-        (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
-         CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
-         CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
+        ${MISSING_FIELDS_SQL} AS "missingFields", cardinality(${MISSING_FIELDS_SQL}) AS "missingFieldCount",
         0 AS "priorityScore"
       FROM "Camp" c
       WHERE id = $1 AND ${CRAWLABLE_SQL}
@@ -113,9 +109,7 @@ export async function searchCrawlPreviewCamps(
       SELECT
         id, name, "communitySlug", "websiteUrl", "dataConfidence", "registrationStatus",
         "lastVerifiedAt", "lastCrawledAt", "lastCrawlAttemptAt", ${PENDING_SQL} AS "pendingReview",
-        (CASE WHEN description = '' OR description IS NULL THEN 1 ELSE 0 END +
-         CASE WHEN neighborhood = '' OR neighborhood IS NULL THEN 1 ELSE 0 END +
-         CASE WHEN "registrationStatus" = 'UNKNOWN' THEN 1 ELSE 0 END) AS "missingFieldCount",
+        ${MISSING_FIELDS_SQL} AS "missingFields", cardinality(${MISSING_FIELDS_SQL}) AS "missingFieldCount",
         0 AS "priorityScore"
       FROM "Camp" c
       WHERE ${CRAWLABLE_SQL}

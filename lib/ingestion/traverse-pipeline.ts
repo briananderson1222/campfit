@@ -97,6 +97,7 @@ import {
   type TraverseItemProposalRecord,
 } from "./traverse-extractor";
 import { hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
+import { scheduleDocuments } from "./schedule-documents";
 import { assembleItems, multiProgramWarning, type AssembledItem } from "./traverse-item-grouping";
 import { CAMPFIT_FETCH_USER_AGENT } from "./traverse-snapshot-store";
 import type { IngestionSourceConfig } from "./sources";
@@ -1121,6 +1122,7 @@ export async function runTraversePipelineForSource(
  * `extractionError`).
  */
 export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
+  scheduleDocuments?: string[];
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
 }
@@ -1143,10 +1145,12 @@ export async function runTraverseFetchAndAssemble(
   deps: TraversePipelineDeps
 ): Promise<TraverseCampFetchResult> {
   const { far, core } = await runCoreFetchAndExtract(src, deps);
-  if (!far.extraction) {
-    return { ...core, items: [] };
-  }
-  return { ...core, items: assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) }) };
+  const page = far.fetch?.snapshot;
+  const documents = page ? scheduleDocuments(page.body, page.url) : [];
+  const items = far.extraction
+    ? assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) })
+    : [];
+  return { ...core, items, ...(documents.length ? { scheduleDocuments: documents } : {}) };
 }
 
 /**
