@@ -293,7 +293,7 @@ async function sluggify(rows: { id: string }[]): Promise<string[]> {
 
 import { getQueueSummary } from '@/lib/admin/crawl-queue';
 import { getCrawlPreviewCampsByIds, searchCrawlPreviewCamps } from '@/lib/admin/crawl-repository';
-import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { retryTargets } from '@/app/admin/crawls/camp-log-view';
 
 it('rotates due work, scopes counts, and leaves open reviews available only for deliberate retries', async () => {
@@ -317,6 +317,29 @@ it('rotates due work, scopes counts, and leaves open reviews available only for 
   expect(pending.pendingReview).toBe(true);
   expect(await getCrawlPreviewCampsByIds([pending.id], ['boulder'])).toEqual([]);
   expect(await searchCrawlPreviewCamps('very-stale', 1, null)).toEqual([]);
+});
+
+it('limits failed extraction retries before ranking and rejects stale websites and pending reviews', async () => {
+  await seedCamps();
+  const db = getTestPool();
+  const { rows } = await db.query(`SELECT id, slug, "websiteUrl" FROM "Camp" WHERE slug LIKE 'never-crawled-%' ORDER BY slug`);
+  const failures = rows.map(c => ({ campId: c.id, url: c.websiteUrl, error: 'no usable answer' }));
+  const { rows: [run] } = await db.query(`INSERT INTO "CrawlRun" (status,"errorLog") VALUES ('FAILED',$1) RETURNING id`,
+    [JSON.stringify([...failures, failures[1]])]);
+  try {
+    const opts = { communitySlugs: ['denver'], campSlugs: [rows[0].slug], limit: 1 };
+    const [failure] = await getUncrawlableCamps(opts);
+    expect(failure.campId).toBe(rows[0].id);
+    expect(canRetryExtraction(failure)).toBe(true);
+    expect(await getUncrawlableCamps({ ...opts, campSlugs: [] })).toEqual([]);
+    expect(await getUncrawlableCamps({ ...opts, communitySlugs: [] })).toEqual([]);
+    expect(await getUncrawlableCamps({ ...opts, campId: rows[1].id })).toEqual([]);
+    expect(canRetryExtraction({ ...failure, latestError: 'network: failed' })).toBe(false);
+    expect(canRetryExtraction({ ...failure, pendingReview: true })).toBe(false);
+    expect(canRetryExtraction({ ...failure, websiteUrl: 'https://other.example' })).toBe(false);
+  } finally {
+    await db.query(`DELETE FROM "CrawlRun" WHERE id = $1`, [run.id]);
+  }
 });
 
 it('clears resolved failures and excludes archived providers across queue surfaces', async () => {

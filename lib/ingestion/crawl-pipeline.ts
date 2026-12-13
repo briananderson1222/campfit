@@ -284,6 +284,8 @@ export interface CrawlOptions {
   campIds?: string[];
   dueOnly?: boolean;
   staleReviewsOnly?: boolean;
+  /** Limit retries to the saved URLs shown in the failure queue, with no open reviews. */
+  retryUrls?: ReadonlyMap<string, string>;
   retryExtraction?: boolean;
   pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
@@ -433,7 +435,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
          WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}
-           ${options.retryExtraction ? ` AND NOT ${PENDING_SQL} AND c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity')` : ''}
+           ${options.retryUrls || options.retryExtraction ? ` AND NOT ${PENDING_SQL}` : ''}
+           ${options.retryExtraction ? ` AND c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity')` : ''}
            ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
@@ -493,7 +496,9 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     neighborhoods.set(communitySlug, names);
   }
 
-  const camps = campsResult.rows;
+  const camps = options.retryUrls
+    ? campsResult.rows.filter(camp => options.retryUrls!.get(camp.id) === camp.websiteUrl)
+    : campsResult.rows;
 
   // Create + track the crawl run record through the shared tracker (campfit#85
   // Wave 2 extraction — see crawl-run-tracker.ts's file doc for the seam this
@@ -709,7 +714,7 @@ async function runKnownCampStrategy(
                 // recrawl fails closed with traverse's typed invalid-config
                 // FetchError instead of a crash or a silent empty-shell fetch.
                 requiresRender: (camp as unknown as { requiresRender: boolean }).requiresRender,
-                priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true),
+                priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls),
                 askAgain: options.forceExtract === true,
               });
           const durationMs = Date.now() - startMs;
@@ -777,7 +782,7 @@ async function runKnownCampStrategy(
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,
-                refreshGuard: options.staleReviewsOnly ? 'stale' : (options.dueOnly || options.retryExtraction) ? 'empty' : 'manual',
+                refreshGuard: options.staleReviewsOnly ? 'stale' : (options.dueOnly || options.retryUrls || options.retryExtraction) ? 'empty' : 'manual',
                 sourceUrl: camp.websiteUrl,
                 rawExtraction: result.rawExtraction,
                 proposedChanges,

@@ -45,7 +45,7 @@ export function formatAgeBand({ label, minAge, maxAge }: AgeBand): string {
   if (minAge == null || maxAge == null) return name || "Ages not listed";
   const range = minAge === maxAge ? `Age ${minAge}` : `Ages ${minAge}–${maxAge}`;
   if (!name) return range;
-  const match = /^(?:ages?\s*)?(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)(?:\s+years? old)?(?=$|[\s,;()])/i.exec(name);
+  const match = /^(?:(?:children\s+)?ages?\s*)?(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)(?:\s+years? old)?(?=$|[\s,;()])/i.exec(name);
   if (match && Number(match[1]) === minAge && Number(match[2]) === maxAge) {
     return range + name.slice(match[0].length);
   }

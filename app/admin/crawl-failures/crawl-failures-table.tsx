@@ -25,7 +25,7 @@ function recommendation(kind: string) {
     case 'REVIEW_PRESERVED':
       return 'The pending proposal has been kept. Review it before requesting another crawl.';
     case 'EXTRACTION_FAILED':
-      return 'No usable model response. Check the crawl log and retry with a narrower program page.';
+      return 'The model could not read the listing. Check that the link goes directly to this program.';
     case 'MISSING_PAGE':
       return 'Likely stale record. Archive or replace the URL.';
     case 'BLOCKED':
@@ -170,6 +170,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
           const domain = domainOf(effectiveUrl);
           const savedUrl = savedUrls[row.campId] ?? row.websiteUrl ?? '';
           const dirty = effectiveUrl.trim() !== savedUrl;
+          const focused = kind === 'EXTRACTION_FAILED' && !row.pendingReview && !!savedUrl && savedUrl === row.latestUrl && !dirty;
           return (
             <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -195,7 +196,10 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
                       try {
-                        const res = await fetch(`/api/admin/camps/${row.campId}/crawl`, { method: 'POST' });
+                        const res = await fetch(`/api/admin/camps/${row.campId}/crawl`, {
+                          method: 'POST', headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ failedRunId: row.latestRunId, websiteUrl: savedUrl }),
+                        });
                         const body = await res.json().catch(() => ({}));
                         if (!res.ok || !body.runId) throw new Error(body.error ?? 'Failed to retry crawl');
                         setRetryRuns(prev => ({ ...prev, [row.campId]: body.runId }));
@@ -209,7 +213,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
                     className="btn-secondary text-xs"
                   >
                     {retryingFor === row.campId ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 inline h-3 w-3" />}
-                    Retry
+                    {focused ? 'Retry camp details' : 'Retry'}
                   </button>
                   {source && (
                     <a href={source} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
@@ -224,6 +228,7 @@ export function CrawlFailuresTable({ rows, canManageHints }: { rows: Row[]; canM
               </div>
 
               <p className="text-sm text-bark-500">{recommendation(kind)}</p>
+              {focused && <p className="text-sm text-bark-500">This retry checks the program name, ages, dates, prices and registration. Any changes go to review.</p>}
               {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
 
               <div className="grid gap-3 lg:grid-cols-2">
