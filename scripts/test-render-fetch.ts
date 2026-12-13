@@ -33,11 +33,8 @@
  *     instance. Mirrors the existing dead-source isolation contract in
  *     scripts/test-traverse-replay.ts's `testPipelineFailureIsolation`.
  *
- * Requires Playwright's Chromium browser to be installed locally
- * (`npx playwright install chromium`) — already provisioned for this repo's
- * browser test suite (see .github/workflows/ci.yml's `npx playwright
- * install --with-deps chromium` step) and installed by the
- * `render_fetch_proof` CI job added alongside this test.
+ * Run `pnpm exec playwright install chromium` before this test. The hosted
+ * Ubuntu 24.04 runner already includes the required system libraries.
  */
 
 import assert from "node:assert/strict";

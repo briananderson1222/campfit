@@ -58,7 +58,7 @@ jobs:
 
   render_fetch_proof:
     name: Render-fetch proof (Playwright headless fetch, #41)
-    # Playwright 1.60 lacks Chromium dependencies for Ubuntu 26.04.
+    # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: validate
@@ -81,7 +81,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
       - name: Render-fetch proof (local fixture server, no network/DB)
         run: npm run test:render-fetch
@@ -111,7 +111,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
       - name: Shell-detection auto-retry proof (local fixture server, no network/DB)
         run: npm run test:shell-detect-retry
@@ -259,7 +259,7 @@ jobs:
           } > .env.local
 
       - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
       - name: Verify Survey browser integration
         run: npm run verify:survey-browser
@@ -320,7 +320,7 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/campfit_audit_test?sslmode=disable
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE campfit_audit_test'
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install chromium
           npm run test:admin-browser
 
   review_apply_unit_tests:

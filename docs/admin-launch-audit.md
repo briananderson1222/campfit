@@ -61,6 +61,10 @@ When a camp appears twice under different names, open **Compare camps on this si
 
 ### Operator checks
 
+Reserve the `ops/` branch prefix for one-off data checks and maintenance jobs.
+Vercel skips automatic deployments for those branches to conserve the daily quota.
+Use a regular feature branch for changes that need a web preview.
+
 In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch and leave **Dry run** enabled first. Read the operation summary in the job log. The workflow defaults to a read-only report.
 
 | Operation | Purpose |
