@@ -70,6 +70,19 @@ describe('computeDiff review gating', () => {
     expect(noConfidence.campTypes).not.toHaveProperty('confidence');
   });
 
+  it('ignores only equivalent plain age labels and keeps qualifiers and conflicting values', () => {
+    const ages = { label: 'Ages 6–12', minAge: 6, maxAge: 12, minGrade: null, maxGrade: null };
+    const current = camp({ ageGroups: [{ ...ages, id: 'age' }] });
+    const diff = (label: string, extra = {}) =>
+      computeDiff(current, { ageGroups: [{ ...ages, label, ...extra }] }, {}).ageGroups;
+    for (const label of ['Ages: 6-12', 'AGES 6 — 12', 'Ages 6 to 12']) expect(diff(label)).toBeUndefined();
+    for (const label of ['Grades 6–12', 'Ages 6–12 by June', 'North · ages 6–12', 'Ages 6–10', 'Ages 6–12 months']) {
+      expect(diff(label)?.new).toEqual([{ ...ages, label }]);
+    }
+    expect(diff('Ages 6–12', { minAge: 7 })).toBeDefined();
+    expect(diff('Ages 6–12', { minGrade: 1 })).toBeDefined();
+  });
+
   it('computeOverallConfidence averages only reported confidences', () => {
     expect(computeOverallConfidence({
       a: { old: null, new: 'x', confidence: 0.9 },

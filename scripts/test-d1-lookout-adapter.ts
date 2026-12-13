@@ -1,11 +1,8 @@
 /**
  * D1 Lookout adapter contract.
  *
- * Wave 1 deliberately leaves the final source guard RED: the behavioral and
- * mutation characterizations run first against the D0 implementation, then
- * the guard requires the Wave 2/3 adapter cutover and legacy-kernel deletion.
- * This script uses synthetic fixtures only and never reads the private replay
- * sample.
+ * Exercise the installed, pinned Lookout adapter against synthetic fixtures
+ * and check that comparison stays behind the adapter.
  */
 
 import assert from "node:assert/strict";
@@ -217,12 +214,13 @@ function characterizeLookoutSeam(): void {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as {
     dependencies?: Record<string, string>;
   };
-  assert.equal(manifest.dependencies?.["@kontourai/lookout"], "0.8.1", "manifest must exact-pin Lookout");
+  const pinned = manifest.dependencies?.["@kontourai/lookout"];
+  assert.match(pinned ?? "", /^\d+\.\d+\.\d+$/, "manifest must exact-pin Lookout");
   // Read the version off the copy that is actually on disk rather than off a
   // lockfile entry. pnpm's isolated layout gives no stable node_modules path to
   // read, and the installed package.json is the stronger claim anyway: it is
   // what `import "@kontourai/lookout"` above resolves to.
-  assert.equal(installedVersion("@kontourai/lookout"), "0.8.1", "installed Lookout must resolve to 0.8.1");
+  assert.equal(installedVersion("@kontourai/lookout"), pinned, "installed Lookout must match the manifest pin");
 
   assert.equal(compareValue(" Denver ", "denver", normalizeScalar).changed, false);
   assert.equal(compareValue({ b: 2, a: 1 }, { a: 1, b: 2 }).changed, false);

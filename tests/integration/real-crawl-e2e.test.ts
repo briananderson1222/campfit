@@ -247,6 +247,36 @@ describe('program identity and citation checks before applying a proposal', () =
     });
   });
 
+  it('keeps a venue name on a focused retry and still reviews real eligibility changes', async () => {
+    const campId = await seedCamp('north', 'Pine Ridge North • School Break');
+    const db = getTestPool();
+    await db.query(`INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge") VALUES ($1,'Ages 6–12',6,12)`, [campId]);
+    const retry = async (min: number) => {
+      await db.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=now() WHERE id=$1`, [campId]);
+      const excerpt = 'Ages: ' + min + '-12';
+      const name = 'School Break Camps';
+      fixture.html = `<main><h1>${name}</h1><p>${excerpt}</p></main>`;
+      fixture.proposals = [
+        { fieldPath: 'items[].name', value: name, excerpt: name, pathIndices: [0] },
+        { fieldPath: 'items[].ageGroups[].minAge', value: min, excerpt, pathIndices: [0, 0] },
+        { fieldPath: 'items[].ageGroups[].maxAge', value: 12, excerpt, pathIndices: [0, 0] },
+      ];
+      const { entry } = await crawl([campId], { retryExtraction: true, retryUrls: new Map([[campId, CAMP_URL]]) });
+      return entry(campId);
+    };
+    const unchanged = await retry(6);
+    expect(unchanged.status).toBe('no_changes');
+    expect(unchanged.warnings).toContainEqual(expect.stringContaining('kept the listing name'));
+    expect(await proposalsFor(campId)).toHaveLength(0);
+    expect((await retry(7)).fieldsChanged).toEqual(['ageGroups']);
+    const [proposal] = await proposalsFor(campId);
+    expect(proposal!.proposedChanges.ageGroups?.rowCitations?.[0]?.excerpt).toBe('Ages: 7-12');
+    expect((await campRow(campId)).name).toBe('Pine Ridge North • School Break');
+    const secondId = await seedCamp('south', 'Pine Ridge South');
+    await db.query(`UPDATE "Camp" SET "websiteUrl"=$1 WHERE id=$2`, ['https://pineridge.example.test/north', campId]);
+    expect((await crawl([secondId])).entry(secondId).fieldsChanged).toContain('name');
+  });
+
   it('retains grade-only eligibility through Survey approval without inventing ages', async () => {
     const campId = await seedCamp();
     const excerpt = 'children entering kindergarten through sixth grade';

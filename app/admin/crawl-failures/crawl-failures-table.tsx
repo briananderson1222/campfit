@@ -260,7 +260,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
               <p className="text-sm text-bark-500">{changedSource
                 ? 'The saved website differs from the failed URL. A retry will use the saved website.'
                 : recommendation(kind, row.pendingReview)}</p>
-              {focused && <p className="text-sm text-bark-500">This retry checks the program name, ages, dates, prices and registration. Any changes go to review.</p>}
+              {focused && <p className="text-sm text-bark-500">This retry keeps the listing name and checks ages, grades, dates, prices and registration. Any changes go to review.</p>}
               {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
 
               <div className="grid gap-3 lg:grid-cols-2">
