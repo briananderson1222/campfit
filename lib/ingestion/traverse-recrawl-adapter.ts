@@ -229,6 +229,7 @@ export interface TraverseRecrawlResult {
   rawExtraction: Record<string, unknown>;
   /** The matched item's operator-facing notes (AssembledItem.operatorWarnings); the crawl pipeline copies them into the run's camp log. */
   operatorWarnings?: string[];
+  scheduleDocuments?: string[];
   /**
    * Present when the extraction did not read all of the page's text (see
    * `TraversePipelineSourceResult.incomplete`). List changes that could
@@ -397,7 +398,7 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     const candidate = it.scalars.name?.candidateValue;
     return !!targetNorm && typeof candidate === "string" && normalizeItemName(candidate) === targetNorm;
   });
-  if (matches.length === 1) {
+  if (matches.length === 1 && !matches[0].multiProgram) {
     return { item: matches[0] };
   }
   return {
@@ -410,7 +411,9 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
 // announcement belongs to another program. Check the selected item's own
 // evidence before diffing, including on focused retries that skip renaming.
 function checkProgram(selection: ItemSelection, current: Camp): ItemSelection {
-  if ("reason" in selection || primaryCampType(current) !== "SUMMER_DAY") return selection;
+  if ("reason" in selection) return selection;
+  const type = primaryCampType(current);
+  if (type !== "SUMMER_DAY" && type !== "WINTER_BREAK" && type !== "SCHOOL_BREAK") return selection;
   const { scalars } = selection.item;
   const evidence = [
     scalars.name?.candidateValue, scalars.name?.excerpt, scalars.applicationUrl?.excerpt,
@@ -421,12 +424,19 @@ function checkProgram(selection: ItemSelection, current: Camp): ItemSelection {
   const conflicts = evidence.some(value => {
     if (typeof value !== "string") return false;
     const text = normalizeItemName(value);
-    return !/\bsummer\b/.test(text) && (schoolProgram.test(text) || breakCamp.test(text));
+    const summer = /\bsummer (?:\d{4} )?(?:(?:day |sports |science )?camps?|programs?|registration|enrollment)\b/.test(text);
+    if (type === "SUMMER_DAY") {
+      return schoolProgram.test(text) || breakCamp.test(text) ||
+        /\b(?:school s out|school break|winter break|spring break) (?:camps?|registration|enrollment)\b/.test(text);
+    }
+    // A school-break listing can span several breaks. Winter-only camps cannot.
+    return summer || (type === "WINTER_BREAK" &&
+      /\b(?:spring|fall|autumn) break (?:camps?|registration|enrollment)\b/.test(text));
   });
   if (conflicts) {
     return {
       reason: "program-mismatch",
-      detail: "The heading or enrollment information refers to a school program or a different break. The summer listing was left unchanged.",
+      detail: "The heading or enrollment information refers to a different program or season. Check the program link before retrying.",
     };
   }
   return selection;
@@ -504,6 +514,7 @@ export async function runTraverseRecrawlForCamp(
   const coverage = summarizeCoverage(fetchResult.coverage);
   const shared = {
     model: fetchResult.model ? `traverse:${fetchResult.model}` : "traverse:unknown",
+    ...(fetchResult.scheduleDocuments ? { scheduleDocuments: fetchResult.scheduleDocuments } : {}),
     snapshot: { ref: fetchResult.snapshotRef, bodyHash: fetchResult.snapshotBodyHash },
     tokensUsed: cached ? null : fetchResult.tokensUsed,
     providerCalls: cached ? 0 : fetchResult.providerCalls,

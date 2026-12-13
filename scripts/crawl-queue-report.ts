@@ -55,8 +55,8 @@ async function report() {
     for (const [kind, hashes] of groups) console.log('Queue issue', kind, hashes.length, hashes.join(','));
     const { rows: [sources] } = await client.query(`
       WITH sites AS (
-        SELECT c."websiteUrl", count(*) AS n, count(*) FILTER (WHERE ${PENDING_SQL}) AS previews
-        FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL} AND ${WEBSITE_SQL} GROUP BY c."websiteUrl"
+        SELECT count(*) AS n, count(*) FILTER (WHERE ${PENDING_SQL}) AS previews
+        FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL} AND ${WEBSITE_SQL} GROUP BY split_part(c."websiteUrl", '#', 1)
       )
       SELECT count(*) AS sites, count(*) FILTER (WHERE n > 1) AS shared,
         sum(n) FILTER (WHERE n > 1) AS listings_on_shared_pages,

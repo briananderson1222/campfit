@@ -64,7 +64,7 @@ describe('a crawl that held something back does not read as plain "no changes"',
       'No new proposal — 2 field(s) were read differently but not proposed again, because a reviewer approved them from this same page text: campTypes, city. Recrawl from the review page to ask again.',
     );
     expect(campLogHeldBackLabel({})).toBeNull();
-    expect(campLogOutcomeNote({ status: 'no_changes', fieldsChanged: [] })).toBe('No changes detected — data looks current');
+    expect(campLogOutcomeNote({ status: 'no_changes', fieldsChanged: [] })).toBe('No changes proposed from this page.');
   });
 });
 

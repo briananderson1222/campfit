@@ -311,6 +311,27 @@ test('administrator can grant and revoke community moderation', async ({ page })
   }
 });
 
+test('staff can see crawl gaps and inspect a linked schedule without treating it as checked', async ({ page }) => {
+  const db = getTestPool();
+  const schedule = 'https://arts.example/calendar.pdf';
+  await db.query(`INSERT INTO "CrawlRun" (id,"campIds",status,"totalCamps","processedCamps","completedAt","campLog")
+      VALUES ('document',ARRAY['clay'],'COMPLETED',1,1,now(),$1)`, [JSON.stringify([{
+    campId: 'clay', campName: 'Clay Explorers', url: 'https://arts.example/clay', status: 'no_changes',
+    model: 'fixture', proposals: 0, durationMs: 110, fieldsChanged: [], processedAt: new Date().toISOString(),
+    scheduleDocuments: [schedule],
+  }])]);
+  await login(page, 'admin', '/admin/crawls?runId=document');
+  const run = page.locator('#document');
+  await run.getByRole('button', { name: /Check PDF/ }).click();
+  await expect(run.getByRole('link', { name: schedule })).toHaveAttribute('href', schedule);
+  await expect(run).toContainText('This crawl only checked the web page');
+  await page.getByRole('button', { name: 'Run crawl', exact: true }).click();
+  const preview = page.getByRole('dialog');
+  await preview.getByLabel('What should we check?').selectOption('missing');
+  await expect(preview).toContainText(/Missing [^·]*upcoming dates/);
+  await preview.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('scheduled crawl settings persist and the run log opens', async ({ page }) => {
   await login(page, 'admin', '/admin/crawls');
   const priority = page.getByRole('combobox', { name: 'Priority' });
@@ -927,7 +948,7 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
   await main.getByLabel('Failure Type').selectOption({ label: 'Wrong program or season' });
-  await expect(main.getByText(/Find the summer registration page/)).toBeVisible();
+  await expect(main.getByText(/Find the registration page for this program/)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Retry camp details' })).toHaveCount(0);
   await main.getByLabel('Failure Type').selectOption('EXTRACTION_FAILED');
   await expect(main.getByText(/keeps the listing name and checks ages, grades/)).toBeVisible();
@@ -981,7 +1002,7 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await db.query(`
     INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"registrationStatus") VALUES
       ('prints','prints','Print Studio','https://arts.example/summer','denver','SUMMER_DAY','ARTS','FULL'),
-      ('water','water','Watercolor Studio','https://arts.example/summer','denver','SUMMER_DAY','ARTS','WAITLIST'),
+      ('water','water','Watercolor Studio','https://arts.example/summer#watercolor','denver','SUMMER_DAY','ARTS','WAITLIST'),
       ('other','other','Boulder Studio','https://arts.example/summer','boulder','SUMMER_DAY','ARTS','OPEN'),
       ('kiln','kiln','Kiln Studio','','denver','SUMMER_DAY','ARTS','OPEN');
     INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")

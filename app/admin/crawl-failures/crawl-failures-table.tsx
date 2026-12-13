@@ -42,7 +42,7 @@ function recommendation(kind: string, pending: boolean) {
     case 'NO_ITEMS':
       return 'Traverse found no extractable camp/program content on this page. Verify the URL points at a program page.';
     case 'PROGRAM_MISMATCH':
-      return 'Find the summer registration page before retrying. Check the season, program and location on the booking form.';
+      return 'Find the registration page for this program before retrying. Check the season, program and location on the booking form.';
     case 'AMBIGUOUS_MATCH':
       return "Several programs share this page. Look for a link to this camp’s dates and location before retrying.";
     case 'PARSE_FAILURE':

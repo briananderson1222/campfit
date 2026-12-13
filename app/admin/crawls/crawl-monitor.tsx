@@ -7,6 +7,7 @@ import {
   ChevronDown, ChevronUp, CheckCircle, XCircle, Minus, AlertTriangle,
   ExternalLink, RefreshCw, Loader2, Clock,
 } from 'lucide-react';
+import { safeExternalHref } from '@/lib/admin/safe-url';
 import { cn } from '@/lib/utils';
 import { CrawlModal } from '@/app/admin/crawl-modal';
 import { SchedulePanel } from './schedule-panel';
@@ -46,6 +47,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
   const outcome = campLogOutcome(entry);
   const note = campLogOutcomeNote(entry);
   const heldBack = campLogHeldBackLabel(entry);
+  const documents = (entry.scheduleDocuments ?? []).map(safeExternalHref).filter((url): url is string => !!url);
 
   return (
     <div className={cn(
@@ -68,6 +70,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
         <span className="flex-1 font-medium text-bark-600 truncate">{entry.campName}</span>
         <span className="text-xs text-bark-300 shrink-0">{Math.round(entry.durationMs / 1000)}s</span>
 
+        {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">Check PDF</span>}
         {outcome === 'incomplete' && (
           <span className="text-xs px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded-md font-semibold shrink-0">
             Incomplete
@@ -104,6 +107,16 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
           </a>
           <p className="text-xs text-bark-300">{campLogModelLine(entry)}</p>
 
+          {documents.length > 0 && (
+            <div className="space-y-1 text-sm">
+              <p>The provider linked these PDFs. This crawl only checked the web page.</p>
+              {documents.map(url => (
+                <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block break-all text-pine-700 underline">
+                  {url}
+                </a>
+              ))}
+            </div>
+          )}
           {entry.warnings && entry.warnings.length > 0 && (
             <ul className="text-xs text-amber-800 space-y-0.5 list-disc pl-4">
               {entry.warnings.map((warning, i) => <li key={i}>{warning}</li>)}

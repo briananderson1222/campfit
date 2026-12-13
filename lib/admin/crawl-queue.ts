@@ -17,10 +17,22 @@ export const UNTOUCHED_REVIEW_SQL = `${NO_REVIEW_WORK_SQL}
 export const STALE_REVIEW_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND ${UNTOUCHED_REVIEW_SQL})
   AND COALESCE(c."lastCrawlAttemptAt", '-infinity') < now() - interval '24 hours'`;
-export const DUE_SQL = `(COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
+export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
   OR EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
     AND fix."fieldName" = 'websiteUrl' AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt")))
   AND NOT ${PENDING_SQL}`;
+
+// The same gaps drive staff counts, manual previews and scheduled ranking.
+// A free camp has a price row. Archived or finished dates cannot be booked.
+export const MISSING_FIELDS_SQL = `array_remove(ARRAY[
+  CASE WHEN NULLIF(trim(c.description), '') IS NULL THEN 'description' END,
+  CASE WHEN NULLIF(trim(c.neighborhood), '') IS NULL THEN 'neighborhood' END,
+  CASE WHEN c."registrationStatus" = 'UNKNOWN' THEN 'registration' END,
+  CASE WHEN NOT EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id
+    AND s."archivedAt" IS NULL AND COALESCE(s."endDate",s."startDate") >= CURRENT_DATE) THEN 'upcoming dates' END,
+  CASE WHEN NOT EXISTS (SELECT 1 FROM "CampPricing" price WHERE price."campId" = c.id)
+    THEN 'price' END
+], NULL)`;
 
 // All three consumers use the same outstanding schedule test with proposal alias p.
 export const UPCOMING_CHANGE_SQL = `NOT 'schedules' = ANY(COALESCE(p."appliedFields", '{}'))
