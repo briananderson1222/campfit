@@ -65,8 +65,8 @@ async function seedCamps(): Promise<void> {
   const pool = getTestPool();
   for (const s of SEEDS) {
     await pool.query(
-      `INSERT INTO "Camp" (id, slug, name, "campType", category, "communitySlug", "dataConfidence")
-       VALUES ($1, $2, $3, 'SUMMER_DAY', 'SPORTS', $4, $5)`,
+      `INSERT INTO "Camp" (id, slug, name, "campType", category, "communitySlug", "dataConfidence", "lastVerifiedAt")
+       VALUES ($1, $2, $3, 'SUMMER_DAY', 'SPORTS', $4, $5, now())`,
       [randomUUID(), s.slug, s.slug, s.community, s.dataConfidence],
     );
   }
@@ -104,6 +104,17 @@ describe("getVerifiedCoverageMetric (AC3)", () => {
     expect(metric.total).toBe(oracle.total);
     expect(metric.verified).toBe(oracle.verified);
     expect(metric.pct).toBe(60);
+  });
+
+  it("excludes drafts, hidden and archived camps and requires a date for a positive badge", async () => {
+    await seedCamps();
+    await getTestPool().query(`
+      UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE slug='denver-full-1';
+      UPDATE "Camp" SET "archivedAt"=now() WHERE slug='denver-partial';
+      UPDATE "Camp" SET name='Untitled item 3' WHERE slug='denver-none';
+      UPDATE "Camp" SET "lastVerifiedAt"=NULL WHERE slug='denver-full-2';
+    `);
+    expect(await getVerifiedCoverageMetric()).toEqual({ total: 2, verified: 1, pct: 50 });
   });
 
   it("scopes to a moderator's communities", async () => {

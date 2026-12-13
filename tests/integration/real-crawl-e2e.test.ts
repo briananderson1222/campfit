@@ -217,6 +217,68 @@ afterEach(async () => {
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
 
 describe('program identity and citation checks before applying a proposal', () => {
+  it('applies only the requested program from a strict answer with shared dates and prices', async () => {
+    // Convert the old fixture's known row labels to the new tool format.
+    // A live locator is always a citation and is never used to pick a camp.
+    fixture.proposals = recorded.programs.map(p => {
+      const { locator, ...fields } = p as { locator: string };
+      const pathIndices = Array.from(locator.matchAll(/\[(\d+)\]/g), match => Number(match[1]));
+      return { ...fields, locator: null, pathIndices };
+    });
+    fixture.html = listingHtml();
+    const junior = await seedCamp('junior', 'Pine Ridge Junior Camp');
+    const ranch = await seedCamp('ranch', 'Big Creek Ranch for Boys');
+    const { entry } = await crawl([junior, ranch]);
+    for (const id of [junior, ranch]) {
+      expect(entry(id).status).toBe('ok');
+      const [proposal] = await proposalsFor(id);
+      expect(proposal!.rawExtraction.itemCount).toBe(3);
+      expect((await approveAll(proposal!)).provenanceErrors).toEqual([]);
+    }
+    expect(await listRows(junior)).toEqual({
+      ages: [{ minAge: 8, maxAge: 10 }],
+      prices: [{ amount: 3850, unit: 'PER_SESSION' }],
+      sessions: [{ start: '2027-06-06', end: '2027-06-20' }, { start: '2027-06-22', end: '2027-07-06' }],
+    });
+    expect(await listRows(ranch)).toEqual({
+      ages: [{ minAge: 9, maxAge: 17 }],
+      prices: [{ amount: 7400, unit: 'PER_SESSION' }],
+      sessions: [{ start: '2027-06-06', end: '2027-07-06' }, { start: '2027-07-10', end: '2027-08-09' }],
+    });
+  });
+
+  it('retains grade-only eligibility through Survey approval without inventing ages', async () => {
+    const campId = await seedCamp();
+    const excerpt = 'children entering kindergarten through sixth grade';
+    fixture.html = `<main><h1>${CAMP_NAME}</h1><p>Summer camp for ${excerpt}.</p></main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].ageGroups[].minGrade', value: 0, excerpt, pathIndices: [0, 0] },
+      { fieldPath: 'items[].ageGroups[].maxGrade', value: 6, excerpt, pathIndices: [0, 0] },
+    ];
+    const { entry } = await crawl([campId]);
+    expect(entry(campId).status).toBe('ok');
+    const [proposal] = await proposalsFor(campId);
+    expect((await approveAll(proposal!)).provenanceErrors).toEqual([]);
+    const result = await getTestPool().query(
+      `SELECT "minGrade","maxGrade","minAge","maxAge" FROM "CampAgeGroup" WHERE "campId"=$1`, [campId]);
+    expect(result.rows).toEqual([{ minGrade: 0, maxGrade: 6, minAge: null, maxAge: null }]);
+  });
+
+  it('refuses unassigned rows mixed into a numbered response', async () => {
+    const campId = await seedCamp('junior', 'Pine Ridge Junior Camp');
+    fixture.html = listingHtml();
+    fixture.proposals = recorded.programs.map(p => {
+      const field = p as { locator: string, fieldPath: string };
+      return field.fieldPath === 'items[].name'
+        ? { ...field, fieldPath: field.locator + '.name' }
+        : field;
+    });
+    const { entry } = await crawl([campId]);
+    expect(entry(campId).error).toContain('ambiguous-multi-item');
+    expect(await proposalsFor(campId)).toHaveLength(0);
+  });
+
   it('keeps an existing review when the model collapses several programs on a unique URL', async () => {
     const campId = await seedCamp('junior', 'Pine Ridge Junior Camp');
     fixture.html = listingHtml();

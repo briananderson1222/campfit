@@ -424,3 +424,17 @@ describe("M fix — skipped-self structural backstop", () => {
     expect(queued).toHaveLength(1);
   });
 });
+
+it("reports mixed provider assignments and keeps distinct pages reviewable", async () => {
+  const id = await registerApprovedAggregator();
+  const specs = buildStubSpecs().map(spec => ({
+    ...spec, fieldPath: spec.fieldPath.replace("items[2]", "items[1]"),
+  }));
+  const summary = await runAggregatorDiscovery(id, { performedBy: REVIEWER },
+    { ...buildDeps([]), provider: createStubProvider(specs) }, pool);
+  expect(summary.enqueuedNew).toBe(4);
+  expect(summary.pageErrors).toEqual([expect.objectContaining({ url: PAGE_A_URL, kind: "ambiguous" })]);
+  const rows = await pool.query('SELECT name FROM "ProviderCandidate"');
+  expect(rows.rows).toHaveLength(4);
+  expect(rows.rows.map(row => row.name)).not.toContain("Foothills Adventure Club");
+});

@@ -2,10 +2,10 @@
  * lib/trust.ts — single source of truth for the public verified/unverified
  * trust distinction (I21, issue #48).
  *
- * The public trust signal is `Camp.dataConfidence === 'VERIFIED'`. The admin
- * approve path sets that enum only when `isFullyVerified()` holds over every
- * `REQUIRED_FOR_VERIFIED` field (lib/admin/verification.ts). The read path
- * here never re-derives coverage — it trusts the persisted enum, so the badge
+ * Public verification requires a dated VERIFIED record. The admin
+ * approve path sets that enum only when the verification authority derives a verified
+ * rollup over camp fields and sessions. The read path
+ * here never re-derives coverage — it trusts the persisted rollup, so the badge
  * (TrustBadge), the default ranking (rankByTrust), and the admin coverage
  * metric (getVerifiedCoverageMetric) all agree on one definition of "verified".
  *
@@ -32,8 +32,8 @@ export function isVerifiedRankingEnabled(): boolean {
 }
 
 /** True only for camps whose data has been fully attested (dataConfidence VERIFIED). */
-export function isCampVerified(camp: Pick<Camp, 'dataConfidence'>): boolean {
-  return camp.dataConfidence === 'VERIFIED';
+export function isCampVerified(camp: Pick<Camp, 'dataConfidence' | 'lastVerifiedAt'>): boolean {
+  return camp.dataConfidence === 'VERIFIED' && !!camp.lastVerifiedAt && Number.isFinite(Date.parse(camp.lastVerifiedAt));
 }
 
 export interface TrustStatus {
@@ -53,19 +53,14 @@ export interface TrustStatus {
 export function trustStatus(
   camp: Pick<Camp, 'dataConfidence' | 'lastVerifiedAt'>,
 ): TrustStatus {
-  if (isCampVerified(camp)) {
-    const since = camp.lastVerifiedAt
-      ? new Date(camp.lastVerifiedAt).toLocaleDateString('en-US', {
-          month: 'short',
-          year: 'numeric',
-        })
-      : null;
+  if (isCampVerified(camp) && camp.lastVerifiedAt) {
+    const since = new Date(camp.lastVerifiedAt).toLocaleDateString('en-US', {
+      timeZone: 'UTC', month: 'short', year: 'numeric',
+    });
     return {
       verified: true,
-      label: since ? `Verified ${since}` : 'Verified',
-      detail: since
-        ? `CampFit confirmed every required detail (${since}).`
-        : 'CampFit confirmed every required detail.',
+      label: `Verified ${since}`,
+      detail: `Camp and session requirements were verified in ${since}. Confirm availability with the provider.`,
     };
   }
   return {
@@ -82,7 +77,7 @@ export function trustStatus(
  * otherwise reshuffling — and, critically, NEVER drops unverified camps, so a
  * near-0%-coverage catalog is reordered, not emptied.
  */
-export function rankByTrust<T extends Pick<Camp, 'dataConfidence'>>(camps: T[]): T[] {
+export function rankByTrust<T extends Pick<Camp, 'dataConfidence' | 'lastVerifiedAt'>>(camps: T[]): T[] {
   return camps
     .map((camp, index) => ({ camp, index }))
     .sort((a, b) => {
@@ -95,7 +90,7 @@ export function rankByTrust<T extends Pick<Camp, 'dataConfidence'>>(camps: T[]):
 }
 
 /** `rankByTrust` gated by the ranking flag; identity (unchanged order) when off. */
-export function applyDefaultRanking<T extends Pick<Camp, 'dataConfidence'>>(
+export function applyDefaultRanking<T extends Pick<Camp, 'dataConfidence' | 'lastVerifiedAt'>>(
   camps: T[],
 ): T[] {
   return isVerifiedRankingEnabled() ? rankByTrust(camps) : camps;

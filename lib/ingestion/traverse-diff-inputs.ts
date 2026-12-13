@@ -73,7 +73,7 @@ export function assembledItemToDiffInputs(item: AssembledItem): {
     if (fp.excerpt && fp.locator) locators[path] = fp.locator;
   }
   if (item.ageGroups.length > 0) {
-    extracted.ageGroups = item.ageGroups.map((v) => ({ label: plainLabel(v.label), minAge: v.minAge, maxAge: v.maxAge, minGrade: null, maxGrade: null }));
+    extracted.ageGroups = item.ageGroups.map((v) => ({ label: plainLabel(v.label), minAge: v.minAge, maxAge: v.maxAge, minGrade: v.minGrade ?? null, maxGrade: v.maxGrade ?? null }));
     setConfidence(confidence, "ageGroups", meanReportedConfidence(item.ageGroups.map((v) => v.confidence)));
     rowCitations.ageGroups = item.ageGroups.map((v) => rowCitation(v.label, v.locator));
     if (item.ageGroups[0]?.label) excerpts.ageGroups = item.ageGroups[0].label;

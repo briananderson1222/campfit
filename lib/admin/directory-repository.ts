@@ -17,6 +17,7 @@ export interface DirectoryRecord {
   visible: boolean;
   version: string;
   count: number;
+  verified: boolean;
   upcoming: number;
   hasCurrentSessions: boolean;
   prices: number;
@@ -58,6 +59,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       SELECT c.id, 'camp' kind, c.name, c."communitySlug" community, c."websiteUrl" url,
         c.city, c.address, p.name provider, c."campType"::text type,
         c."directoryStatus" = 'DRAFT' draft, (c."directoryStatus" = 'PUBLISHED' AND ${NAMED_CAMP_SQL}) visible,
+        (c."dataConfidence"='VERIFIED' AND c."lastVerifiedAt" IS NOT NULL) verified,
         c.xmin::text version, c."registrationOpenDate"::text opens, c."registrationStatus"::text registration,
         (SELECT count(*)::int FROM "SavedCamp" WHERE "campId" = c.id) count,
         (SELECT count(*)::int FROM "CampSchedule" WHERE "campId" = c.id AND "archivedAt" IS NULL
@@ -70,7 +72,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       WHERE ${ACTIVE_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug" = ANY($1))
       UNION ALL
       SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, p.address, '', '',
-        false, false, p.xmin::text, null, null,
+        false, false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
         0, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
       FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))

@@ -537,12 +537,14 @@ function ageGradeSuffix(row: ArrayRow) {
 export function parseGradeInput(value: string): number | null {
   const normalized = value.trim().toUpperCase();
   if (!normalized) return null;
+  if (/^PRE[- ]?K$/.test(normalized)) return -1;
   if (normalized === 'K') return 0;
   const parsed = Number(normalized);
   return Number.isNaN(parsed) ? null : parsed;
 }
 
 export function formatGradeValue(value: unknown): string {
+  if (Number(value) === -1) return 'Pre-K';
   return Number(value) === 0 ? 'K' : String(value);
 }
 

@@ -20,6 +20,16 @@ const camp = {
   registrationOpenDate: '2026-01-04', registrationOpenTime: '9:00 AM',
 } as Camp;
 
+it('hides standalone spreadsheet flags without altering staff notes or complete sentences', () => {
+  for (const interestingDetails of ['Y', 'n', ' TBD ', 'N/A', 'Yes', 'No', '']) {
+    const source = { ...camp, interestingDetails };
+    expect(publicAvailability(source, today).interestingDetails).toBeNull();
+    expect(source.interestingDetails).toBe(interestingDetails);
+  }
+  const interestingDetails = 'No camp on June 18.';
+  expect(publicAvailability({ ...camp, interestingDetails }, today).interestingDetails).toBe(interestingDetails);
+});
+
 it('does not recycle last season’s opening, hours or registration status', () => {
   expect(publicAvailability(camp, today)).toMatchObject({
     schedules: [], registrationStatus: 'UNKNOWN', registrationOpenDate: null, registrationOpenTime: null,
@@ -70,6 +80,9 @@ it('keeps program labels and grades while stating each age range once', () => {
   expect(getAgeRangeSummary([band, { minAge: 2, maxAge: 4.5, label: '' }])).toBe('Ages 5–10, Ages 2–4.5');
   expect(formatAgeBand({ ...band, label: '5–10, entering grades K–5' })).toBe('Ages 5–10, entering grades K–5');
   expect(formatAgeBand({ ...band, label: 'Grades 5–10' })).toBe('Grades 5–10 (ages 5–10)');
+  expect(formatAgeBand({ ...band, label: 'Farm · ages 5–10' })).toBe('Farm · ages 5–10');
+  expect(formatAgeBand({ ...band, label: 'Morning (ages 5 to 10)' })).toBe('Morning (ages 5 to 10)');
+  expect(formatAgeBand({ ...band, label: 'Farm · ages 5–9' })).toBe('Farm · ages 5–9 (ages 5–10)');
   expect(getAgeRangeSummary([{ ...band, label: 'Morning' }])).toBe('Morning (ages 5–10)');
   expect(getAgeRangeSummary([band, { minAge: 12, maxAge: 14, label: '' }])).toBe('Ages 5–10, Ages 12–14');
   expect(getAgeRangeSummary([band, { minAge: 0, maxAge: 4, label: '' }])).toBe('Ages 0–10');

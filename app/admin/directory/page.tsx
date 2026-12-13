@@ -20,6 +20,8 @@ const tabs = {
 };
 const filters = {
   all: 'Public camps',
+  verification: 'Needs verification',
+  verified: 'Verified',
   dates: 'Missing dates',
   prices: 'Missing prices',
   status: 'Unknown registration',
@@ -99,6 +101,7 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
               row.upcoming
                 ? row.upcoming + (row.upcoming === 1 ? ' session in ' : ' sessions in ') + year
                 : 'No dates in ' + year,
+              row.verified ? 'Verified' : 'Needs verification',
               row.prices ? '' : 'No price',
               row.registration?.toLowerCase().replace('_', ' '),
               row.opens ? 'Opens ' + row.opens : '',
@@ -110,6 +113,11 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
       </p>
       <div className="flex flex-wrap gap-3">
         <Source url={row.url} />
+        {row.kind === 'camp' && !row.verified && (
+          <Link className="underline" prefetch={false} href={editor('camp', row.id) + '#verification'}>
+            Check requirements
+          </Link>
+        )}
         {row.reviews > 0 && (
           <Link
             className="underline"
@@ -154,6 +162,9 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const live = records.filter((r) => r.visible);
   const groups = {
     all: live,
+    verified: live.filter(r => r.verified),
+    verification: live.filter(r => !r.verified).sort((a, b) =>
+      Number(!!b.upcoming) - Number(!!a.upcoming) || b.count - a.count || a.name.localeCompare(b.name)),
     dates: live.filter((r) => !r.upcoming),
     prices: live.filter((r) => !r.prices),
     status: live.filter((r) => r.registration === 'UNKNOWN'),
@@ -360,7 +371,10 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             Dates count sessions overlapping the calendar year. Prices and registration reflect the current
             listing and may need a season check.
           </p>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+          {filter === 'verification' && (
+            <p className="text-sm">Start with camps that have {year} dates, then the most saved camps. Check each provider page and open the requirements to see which fields and sessions need review.</p>
+          )}
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
             {Object.entries(filters).map(([key, label]) => (
               <Link
                 key={key}

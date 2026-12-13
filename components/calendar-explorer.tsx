@@ -8,47 +8,39 @@ import { CalendarDays, Filter } from "lucide-react";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
   Camp,
-  SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek,
+  SUMMER_YEAR,
+  AGE_RANGES,
   CampCategory,
   CampType,
   CATEGORY_LABELS,
   CAMP_TYPE_LABELS,
 } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, matchesAgeGroup } from "@/lib/utils";
 
-const AGE_FILTERS = [
-  { label: "All Ages", min: 0, max: 99 },
-  { label: "PreK-K (3-6)", min: 3, max: 6 },
-  { label: "Elem (6-11)", min: 6, max: 11 },
-  { label: "Middle (11-14)", min: 11, max: 14 },
-  { label: "Teen (14-18)", min: 14, max: 18 },
-];
+const AGE_FILTERS = [{ label: "All Ages", minAge: 0, maxAge: 99, minGrade: -1, maxGrade: 12 }, ...AGE_RANGES];
+function hasCategory(camp: Camp, key: string) {
+  return camp.categories?.length ? camp.categories.some(category => category === key) : camp.category === key;
+}
+function hasType(camp: Camp, key: string) {
+  return camp.campTypes?.length ? camp.campTypes.some(type => type === key) : camp.campType === key;
+}
 
 interface CalendarExplorerProps {
   camps: Camp[];
 }
 
-export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
+export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const { slug, displayName } = useCommunity();
-  const camps = useMemo(() => listings.filter(camp =>
-    SUMMER_WEEKS.some(week => scheduledInWeek(camp, week))), [listings]);
   const [selectedCategory, setSelectedCategory] = useState<CampCategory | "ALL">("ALL");
   const [selectedAge, setSelectedAge] = useState(AGE_FILTERS[0]);
   const [selectedType, setSelectedType] = useState<CampType | "ALL">("ALL");
 
   const filteredCamps = useMemo(() => {
     return camps.filter((camp) => {
-      if (selectedCategory !== "ALL" && camp.category !== selectedCategory)
+      if (selectedCategory !== "ALL" && !hasCategory(camp, selectedCategory))
         return false;
-      if (selectedType !== "ALL" && camp.campType !== selectedType) return false;
-      if (selectedAge.min > 0 || selectedAge.max < 99) {
-        const hasOverlap = camp.ageGroups.some((ag) => {
-          const campMin = ag.minAge ?? 0;
-          const campMax = ag.maxAge ?? 99;
-          return campMin <= selectedAge.max && campMax >= selectedAge.min;
-        });
-        if (!hasOverlap) return false;
-      }
+      if (selectedType !== "ALL" && !hasType(camp, selectedType)) return false;
+      if (selectedAge !== AGE_FILTERS[0] && !camp.ageGroups.some(group => matchesAgeGroup(group, selectedAge))) return false;
       return true;
     });
   }, [camps, selectedCategory, selectedAge, selectedType]);
@@ -56,14 +48,14 @@ export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
   const categories: [string, string][] = [
     ["ALL", "All Categories"],
     ...Object.entries(CATEGORY_LABELS).filter(([key]) =>
-      camps.some((c) => c.category === key)
+      camps.some((c) => hasCategory(c, key))
     ),
   ];
 
   const campTypes: [string, string][] = [
     ["ALL", "All Types"],
     ...Object.entries(CAMP_TYPE_LABELS).filter(([key]) =>
-      camps.some((c) => c.campType === key)
+      camps.some((c) => hasType(c, key))
     ),
   ];
 
@@ -80,7 +72,7 @@ export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
           </h1>
         </div>
         <p className="text-bark-400 ml-[52px]">
-          {camps.length ? "Weeks show scheduled dates. Check with the provider for open spots." :
+          {camps.length ? "Choose a colored week to see session dates. Check with the provider for open spots." :
             `No summer dates are listed for ${displayName} yet.`}
         </p>
       </div>
@@ -108,6 +100,7 @@ export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
               {categories.map(([key, label]) => (
                 <button
                   key={key}
+                  aria-pressed={selectedCategory === key}
                   onClick={() => setSelectedCategory(key as CampCategory | "ALL")}
                   className={cn(
                     "filter-chip text-xs",
@@ -129,6 +122,7 @@ export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
                 {campTypes.map(([key, label]) => (
                   <button
                     key={key}
+                    aria-pressed={selectedType === key}
                     onClick={() => setSelectedType(key as CampType | "ALL")}
                     className={cn(
                       "filter-chip text-xs",
@@ -149,6 +143,7 @@ export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
                 {AGE_FILTERS.map((age) => (
                   <button
                     key={age.label}
+                    aria-pressed={selectedAge === age}
                     onClick={() => setSelectedAge(age)}
                     className={cn(
                       "filter-chip text-xs",
@@ -198,7 +193,7 @@ export function CalendarExplorer({ camps: listings }: CalendarExplorerProps) {
         )}
       </div>
 
-      <p className="text-center text-xs text-bark-300 mt-6">
+      <p role="status" className="text-center text-xs text-bark-400 mt-6">
         Showing {filteredCamps.length} of {camps.length} scheduled camps
       </p>
       </>

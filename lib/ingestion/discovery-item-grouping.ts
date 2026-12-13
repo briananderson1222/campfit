@@ -1,7 +1,7 @@
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import { DISCOVERY_ITEMS_PREFIX } from "./discovery-schema";
-import { assignGlobalItemIndices } from "./traverse-item-grouping";
+import { assignGlobalItemIndices, hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 
 export interface GroupedDiscoveryItem {
   name: string;
@@ -49,6 +49,7 @@ export function groupDiscoveryItems(
     if (!proposal.fieldPath.startsWith(DISCOVERY_ITEMS_PREFIX)) return false;
     return FIELDS.has(proposal.fieldPath.slice(DISCOVERY_ITEMS_PREFIX.length) as Field);
   });
+  if (hasMixedItemIndices(filtered)) return { items: [], warnings: [MIXED_ITEM_MESSAGE] };
   const { items: indexedProposals, chunkBoundaryIndices } = assignGlobalItemIndices(filtered);
   const groups = new Map<number, ExtractionProposal[]>();
   for (const { globalIndex, proposal } of indexedProposals) {
@@ -65,7 +66,14 @@ export function groupDiscoveryItems(
     }
     const names = group.filter(p => p.fieldPath === "items[].name");
     if (new Set(names.map(p => p.candidateValue)).size <= 1) {
-      records.push({ index, fields: Object.fromEntries(group.map(p => [p.fieldPath.slice(DISCOVERY_ITEMS_PREFIX.length), p])) });
+      const fields: Partial<Record<Field, ExtractionProposal>> = {};
+      for (const field of FIELDS) {
+        const values = group.filter(p => p.fieldPath === DISCOVERY_ITEMS_PREFIX + field);
+        if (new Set(values.map(p => p.candidateValue)).size > 1) {
+          warnings.push(`items[${index}].${field} dropped: conflicting values for one program`);
+        } else if (values.length) fields[field] = values[0];
+      }
+      records.push({ index, fields });
       continue;
     }
     // A provider can echo items[].name literally for every program. In that

@@ -200,3 +200,25 @@ it('shows both values before batch approval and keeps the selection on a failed 
   await screen.findByText('city: Applied.');
   expect(refresh).toHaveBeenCalledOnce();
 });
+
+it('shows the affected pages and next steps after an incomplete discovery without exposing raw errors', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({ pageErrors: [] }))
+    .mockResolvedValueOnce(Response.json({ discoveredCandidates: 3, discoveredPages: 2, enqueuedNew: 1,
+      enqueuedNearDuplicate: 1, skippedDuplicate: 0, skippedSelf: 1, truncated: true,
+      pageErrors: [{ kind: 'ambiguous', url: 'https://source.example/camps', error: 'raw provider text' },
+        { kind: 'fetch', url: 'javascript:invalid', error: 'private diagnostic' }] }))
+    .mockResolvedValueOnce(Response.json([])));
+  render(<AggregatorDiscovery aggregatorId="a" tosApproved />);
+  await screen.findByText(/No pending candidates/);
+  fireEvent.click(button('Run discovery'));
+  await screen.findByText(/Could not confirm discovery/);
+  fireEvent.click(button('Run discovery'));
+  await screen.findByText(/Pages to check \(2\)/);
+  screen.getByText(/reached its page limit/);
+  screen.getByText(/provider details were mixed/);
+  screen.getByText(/This page did not load/);
+  screen.getByText(/Excluded 1 listing for the directory itself/);
+  expect(screen.getByRole('link', { name: 'source.example/camps' }).getAttribute('href')).toBe('https://source.example/camps');
+  expect(document.body.textContent).not.toMatch(/private diagnostic|raw provider text|javascript:/);
+});

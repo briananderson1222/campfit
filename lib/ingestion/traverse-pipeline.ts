@@ -96,6 +96,7 @@ import {
   itemDisplayName,
   type TraverseItemProposalRecord,
 } from "./traverse-extractor";
+import { hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { assembleItems, multiProgramWarning, type AssembledItem } from "./traverse-item-grouping";
 import { CAMPFIT_FETCH_USER_AGENT } from "./traverse-snapshot-store";
 import type { IngestionSourceConfig } from "./sources";
@@ -806,7 +807,9 @@ async function runCoreFetchAndExtract(
     return { far, core };
   }
 
-  core.extractionError = far.extraction.error ?? null;
+  core.extractionError = far.extraction.error ?? (hasMixedItemIndices(far.extraction.proposals)
+    ? `traverse-recrawl:ambiguous-multi-item: ${MIXED_ITEM_MESSAGE}`
+    : null);
   core.warnings.push(...(far.extraction.warnings ?? []));
   const incomplete = extractionIncompleteness(far.extraction);
   if (incomplete) {
@@ -971,9 +974,9 @@ async function runTraverseCrawlPipelineForSource(
     if (!result.model && extraction.raw?.model) result.model = extraction.raw.model;
     result.warnings.push(...(extraction.warnings ?? []).map((w) => `[crawl ${page.url}] ${w}`));
 
-    if (extraction.error) {
+    if (extraction.error || hasMixedItemIndices(extraction.proposals)) {
       extractionErrors++;
-      result.warnings.push(`[crawl ${page.url}] extraction ${extraction.error}`);
+      result.warnings.push(`[crawl ${page.url}] extraction ${extraction.error ?? MIXED_ITEM_MESSAGE}`);
       continue;
     }
     const pageIncomplete = extractionIncompleteness(extraction);

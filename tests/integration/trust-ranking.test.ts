@@ -18,10 +18,10 @@ import {
 } from "@/lib/trust";
 import type { Camp } from "@/lib/types";
 
-type RankCamp = Pick<Camp, "id" | "name" | "dataConfidence">;
+type RankCamp = Pick<Camp, "id" | "name" | "dataConfidence" | "lastVerifiedAt">;
 
 function camp(id: string, dataConfidence: Camp["dataConfidence"]): RankCamp {
-  return { id, name: id, dataConfidence };
+  return { id, name: id, dataConfidence, lastVerifiedAt: dataConfidence === "VERIFIED" ? "2026-07-01" : null };
 }
 
 const ORIGINAL_DISPLAY = process.env.NEXT_PUBLIC_TRUST_DISPLAY;
@@ -63,6 +63,12 @@ describe("rankByTrust (AC2)", () => {
     // First two are the verified ones, remaining are unverified.
     expect(ranked.slice(0, 2).sort()).toEqual(["b", "d"]);
     expect(ranked.slice(2).sort()).toEqual(["a", "c"]);
+  });
+
+  it("does not promote an undated or invalid verification", () => {
+    const input = [camp("a", "STALE"), { ...camp("b", "VERIFIED"), lastVerifiedAt: null },
+      { ...camp("c", "VERIFIED"), lastVerifiedAt: "invalid" }, camp("d", "VERIFIED")];
+    expect(rankByTrust(input).map(c => c.id)).toEqual(["d", "a", "b", "c"]);
   });
 
   it("is stable — preserves input order within each trust group", () => {
@@ -135,6 +141,7 @@ describe("trustStatus (R1 honesty)", () => {
 
   it("never claims a date it does not have", () => {
     const s = trustStatus({ dataConfidence: "VERIFIED", lastVerifiedAt: null });
-    expect(s.label).toBe("Verified");
+    expect(s.label).toBe("Unverified");
+    expect(trustStatus({ dataConfidence: "VERIFIED", lastVerifiedAt: "invalid" }).verified).toBe(false);
   });
 });

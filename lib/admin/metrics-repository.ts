@@ -1,10 +1,11 @@
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import { campfitVocabulary } from '@/lib/trust-vocabulary';
 import { communityScopeSql } from './community-access';
 import type { FieldDiff, LLMExtractionResult, ProposedChanges } from './types';
 
 export interface VerifiedCoverageMetric {
-  /** Total camps in scope. */
+  /** Total public camps in scope. */
   total: number;
   /** Camps whose `dataConfidence` is `VERIFIED`. */
   verified: number;
@@ -57,9 +58,9 @@ export async function getVerifiedCoverageMetric(
   const { rows } = await pool.query<{ total: number; verified: number }>(
     `SELECT
        COUNT(*)::int AS total,
-       COUNT(*) FILTER (WHERE c."dataConfidence" = 'VERIFIED')::int AS verified
+       COUNT(*) FILTER (WHERE c."dataConfidence" = 'VERIFIED' AND c."lastVerifiedAt" IS NOT NULL)::int AS verified
      FROM "Camp" c
-     WHERE 1=1${scope.clause}`,
+     WHERE ${PUBLIC_CAMP_SQL}${scope.clause}`,
     scope.values as unknown[],
   );
 

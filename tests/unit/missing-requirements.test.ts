@@ -95,6 +95,7 @@ describe('the missing-requirements guidance', () => {
     expect(guidance.camp.map((item) => item.intentionallyEmpty?.field)).toEqual(['ageGroups', 'pricing', 'schedules']);
     for (const item of guidance.camp) expect(item.detail).not.toMatch(/Mark Verified/);
     const html = renderToStaticMarkup(createElement(MissingRequirementsPanel, { guidance }));
+    for (const section of ['pricing', 'eligibility', 'schedules']) expect(html).toContain('/admin/camps/c#' + section);
     expect(html).toContain('data-testid="intentionally-empty-pricing-open"');
   });
 

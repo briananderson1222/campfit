@@ -126,9 +126,7 @@ function shortValue(field: string, value: unknown): string {
 function campDetail(requirementId: string, status: string, value: unknown): string {
   const stale = status === 'stale';
   if (requirementId === 'pricing' && isEmpty(value)) {
-    // The camp editor has no price editor. Mark Verified does not attest an
-    // empty list, so it is not offered here.
-    return 'No prices listed. Find them on the camp\'s website or call; prices come in through a crawl a reviewer approves. If the camp really charges nothing, record that here with how you know.';
+    return 'Check the provider’s rates and add a fee or review a proposed price. Only record a free program if the provider explicitly says it is free.';
   }
   if (LIST_FIELDS.has(requirementId)) {
     if (isEmpty(value)) return 'None listed. Find them on the camp\'s website or call, then add them in the camp editor. If the camp really has none, record that here with how you know.';
@@ -155,7 +153,11 @@ function sessionDetail(attribute: string, session: SessionForGuidance, campMissi
       ? `${session.startTime}–${session.endTime} has not been checked against the source. Check it, then enter it here.`
       : 'The crawled page does not state when this session starts and ends. Check the website or call, then enter it here, or record that it has no fixed daily time (an overnight or residential session).';
   }
-  if (attribute === 'dates') return 'The dates have not been checked against the source. Approve the session list in review.';
+  if (attribute === 'dates') {
+    return session.startDate && session.endDate && session.startDate <= session.endDate
+      ? 'Check the program, location and year on the provider calendar. Resolve any pending schedule changes first.'
+      : 'Dates are missing or out of order. Review a corrected schedule before confirming.';
+  }
   const from = INHERITED_FROM[attribute];
   if (from) {
     const title = CAMP_REQUIREMENT_TITLES[from] ?? from;
@@ -209,7 +211,7 @@ export function describeMissingRequirements(input: {
         return {
           requirementId: requirement.id,
           title,
-          detail: 'No sessions listed. Find them on the camp\'s website or call; sessions come in through a crawl a reviewer approves. If the camp really runs no sessions, record that here with how you know.',
+          detail: 'Check the provider’s calendar and add a session or review proposed dates. An unpublished schedule does not mean the camp runs no sessions.',
           intentionallyEmpty: { field: 'schedules' },
         } satisfies MissingCampRequirement;
       }

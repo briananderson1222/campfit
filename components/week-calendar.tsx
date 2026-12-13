@@ -73,26 +73,22 @@ export function WeekCalendar({ camps, compact = false }: WeekCalendarProps) {
 
                 {/* Week cells */}
                 {SUMMER_WEEKS.map((week) => {
-                  const available = scheduledInWeek(camp, week);
+                  const first = camp.schedules.find(session => scheduledInWeek({ schedules: [session] }, week));
 
                   return (
                     <div
                       key={week.start}
                       className="flex-1 px-0.5"
                     >
-                      <div
-                        className={cn(
-                          "h-8 sm:h-10 rounded-lg transition-all duration-200",
-                          available
-                            ? cn(barColor, "opacity-70 group-hover:opacity-100")
-                            : "bg-cream-200/30"
-                        )}
-                        title={
-                          available
-                            ? `${camp.name} — ${week.label}`
-                            : undefined
-                        }
-                      />
+                      {first ? (
+                        <Link
+                          href={routes.campDetail(communitySlug, camp.slug) + "#session-" + encodeURIComponent(first.id)}
+                          prefetch={false}
+                          aria-label={`View ${camp.name} sessions for ${week.label}`}
+                          title={`${camp.name} — ${week.label}`}
+                          className={cn("block h-8 sm:h-10 rounded-lg opacity-70 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-pine-700", barColor)}
+                        />
+                      ) : <div className="h-8 sm:h-10 rounded-lg bg-cream-200/30" />}
                     </div>
                   );
                 })}

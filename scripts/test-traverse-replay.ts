@@ -367,7 +367,7 @@ async function testPositionalPairingFallback() {
   assert.equal(result.error, undefined);
   assert.equal(result.proposals.length, specs.length);
   assert.ok(
-    result.proposals.filter((p) => p.fieldPath === "ageGroups[].minAge" || p.fieldPath === "ageGroups[].maxAge")
+    result.proposals.filter((p) => p.fieldPath.startsWith("items[].ageGroups[]."))
       .every((p) => (p.pathIndices?.length ?? 0) <= 1),
     "un-indexed nested proposals must carry at most the outer item index"
   );
@@ -385,6 +385,8 @@ async function testPositionalPairingFallback() {
   );
 
   console.log("✓ positional-pairing fallback: un-indexed age bands within one item still pair correctly, with a recorded warning");
+  const partial = result.proposals.map((p, i) => i === 1 ? { ...p, pathIndices: [0, 0] } : p);
+  assert.deepEqual(assembleItems(partial), [], "partially numbered age groups cannot be paired by position");
 }
 
 // ─── 3. Provenance + warnings (single-item page, no indices needed) ──────

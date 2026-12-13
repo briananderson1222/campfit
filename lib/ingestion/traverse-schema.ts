@@ -195,12 +195,22 @@ export const CAMP_TARGET_SCHEMA: TargetFieldSchema[] = [
   {
     path: "items[].ageGroups[].minAge",
     type: "number",
-    description: "One age band's minimum age (in years) for THIS camp. A camp with multiple age bands (e.g. separate camps for 5-6 and 7-9) gets multiple ageGroups[] entries — do not compose a single min..max spanning unrelated bands.",
+    description: "Explicit minimum age in years. Never infer an age from school grades. A camp with multiple age bands (e.g. separate camps for 5-6 and 7-9) gets multiple ageGroups[] entries — do not compose a single min..max spanning unrelated bands.",
   },
   {
     path: "items[].ageGroups[].maxAge",
     type: "number",
     description: "The SAME age band's maximum age as the paired ageGroups[].minAge at this index — from the same excerpt (e.g. the same \"Ages 7-9\" phrase), never a different band's number.",
+  },
+  {
+    path: "items[].ageGroups[].minGrade",
+    type: "number",
+    description: "Lowest school grade explicitly stated for this program. Pre-K is -1, kindergarten is 0, grades 1–12 are 1–12. Never convert ages to grades.",
+  },
+  {
+    path: "items[].ageGroups[].maxGrade",
+    type: "number",
+    description: "Highest school grade in the same range. Cite the same complete range as minGrade. For a single grade, use the same value for both.",
   },
   {
     path: "items[].pricing[].amount",
@@ -241,9 +251,10 @@ export const CAMP_FIELD_HINTS: Record<string, string> = {
   "items[].schedules[].startTime": "Quote the one text that states this session's start and end time together, with its am/pm (e.g. 'Camp runs 9am-3pm'); cite that same text for startTime and endTime. When the page states one daily time for every session, give it on each session, citing that same text. Early drop-off and late pickup are not the session's start or end. A time the page does not state is left unset.",
   "items[].schedules[].endTime": "Pair it with the SAME session's startTime, from the text that states it. Leave unset if the page does not state an end time.",
   "items[].ageGroups[].minAge": "Ground each age band in its own excerpt (e.g. 'Ages 7-9') — do not pair a minAge from one excerpt with a maxAge from a different age band's excerpt.",
+  "items[].ageGroups[].minGrade": "Use both grade fields for a school grade range, including written grades such as kindergarten through sixth grade. Quote only that range with its grade wording. Leave age fields empty unless ages in years are separately stated.",
   "items[].pricing[].amount": "Omit deposits and installment payments. Report the numeric dollar amount only, without the '$' sign or any unit suffix (the unit goes in pricing[].unit).",
   "items[].pricing[].unit": "Pair each unit with the SAME price entry's amount, from the same excerpt (e.g. '$450 per session' -> PER_SESSION). Do not assume PER_WEEK.",
-  "items[].name": "Give each program its own item index. Separate summer, winter and school breaks, and separate counselor training from camper sessions. Keep dates and fees with their program. Use the same item index for every field of that program.",
+  "items[].name": "Keep fieldPath as declared. Use pathIndices [program] for the name and [program, row] for each session, age group or fee, counting from zero. Separate summer, winter and school breaks, and separate counselor training from camper sessions. Keep dates and fees with their program. Use the same item index for every field of that program.",
   "items[].state": "Must be a 2-letter US state abbreviation only (e.g. 'CO'), not a full state name.",
   "items[].zip": "Must be a 5-digit US zip code only.",
   "items[].registrationOpenDate": "Only set if an explicit open/start date for registration is stated — do not infer from the camp's own session dates.",

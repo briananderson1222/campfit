@@ -40,7 +40,7 @@ import { AdminCampBar } from "@/components/admin-camp-bar";
 import { routes } from "@/lib/routes";
 import { resolvePgConfig } from "@/lib/db-config";
 import { truncateAtWord, joinMetaDescription } from "@/lib/seo/meta-description";
-import { loadCampTrustDisplays } from "@/lib/admin/trust-display-read";
+import { trustStatus } from "@/lib/trust";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +105,7 @@ export default async function CommunityDetailPage(
 
   if (!camp || camp.communitySlug !== params.community) notFound();
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
-  const trustDisplay = await loadCampTrustDisplays(camp.id);
+  const trust = trustStatus(camp);
 
   const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
   const status = STATUS_CONFIG[effectiveStatus];
@@ -201,7 +201,7 @@ export default async function CommunityDetailPage(
             {CAMP_TYPE_LABELS[campTypeVal]}
           </span>
           <span className={cn("badge", status.color)}>{status.label}</span>
-          <TrustBadge camp={camp} display={trustDisplay.camp} />
+          <TrustBadge camp={camp} />
         </div>
 
         <div className="flex items-start justify-between gap-4">
@@ -328,7 +328,7 @@ export default async function CommunityDetailPage(
                   const hours = sessionHours(session);
                   const label = session.label.trim() || camp.name;
                   return (
-                    <li key={session.id} className="py-3 flex items-center justify-between gap-3">
+                    <li key={session.id} id={`session-${session.id}`} className="scroll-mt-24 target:bg-pine-100 dark:target:bg-pine-900 py-3 flex items-center justify-between gap-3">
                       <div className="min-w-0 break-words text-sm">
                         <p className="font-semibold text-bark-700 dark:text-cream-100">{label}</p>
                         <p className="text-bark-500 dark:text-cream-300">{dates}{hours && ` · ${hours}`}</p>
@@ -469,7 +469,7 @@ export default async function CommunityDetailPage(
               <DetailRow
                 icon={<ShieldCheck className="w-4 h-4 text-pine-400" />}
                 label="Data Status"
-                value={trustDisplay.camp.label}
+                value={trust.label}
               />
             </div>
           </section>

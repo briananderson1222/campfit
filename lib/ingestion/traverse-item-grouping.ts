@@ -52,7 +52,10 @@
 import type { ExtractionProposal } from "@kontourai/traverse";
 import type { PricingUnit } from "@/lib/types";
 import { isValidHttpUrl } from "@/lib/admin/onboarding-validation";
+import { citesGrades, gradeEvidenceMatches } from "./grade-evidence";
 import { validAgeBounds } from "@/lib/age-bounds";
+import { assignGlobalItemIndices, hasMixedItemIndices } from "./traverse-item-indices";
+export { assignGlobalItemIndices } from "./traverse-item-indices";
 import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
 import { hasImpossibleSessionDay, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
@@ -68,7 +71,7 @@ import {
 
 /** One nested array field family this module reconstructs full rows for. */
 const NESTED_ARRAY_FIELDS: Record<string, string[]> = {
-  "ageGroups[]": ["minAge", "maxAge"],
+  "ageGroups[]": ["minAge", "maxAge", "minGrade", "maxGrade"],
   "schedules[]": ["startDate", "endDate", "startTime", "endTime"],
   "pricing[]": ["amount", "unit"],
   "socialLinks[]": ["platform", "url"],
@@ -209,7 +212,7 @@ export interface AssembledItem {
   /** bare scalar field -> its single proposal (e.g. "name", "city"). */
   scalars: Partial<Record<ItemFieldPath, FieldProposal>>;
   /** each entry is one age band, fully reconstructed from its own excerpt(s). `locator` is where `label` sits in the prepared text. */
-  ageGroups: { minAge: number | null; maxAge: number | null; label: string; locator: string; confidence?: number }[];
+  ageGroups: { minAge: number | null; maxAge: number | null; minGrade?: number | null; maxGrade?: number | null; label: string; locator: string; confidence?: number }[];
   /**
    * each entry is one session, fully reconstructed from its own excerpt(s).
    * `label`/`locator` cite its dates. `startTime`/`endTime` are set only when
@@ -311,81 +314,6 @@ interface RelativeProposal {
   /** pathIndices[1] when present — the nested row (or enum-array slot) this belongs to. */
   subIndex?: number;
   proposal: ExtractionProposal;
-}
-
-const LOCATOR_START_RE = /^chars:(\d+)-\d+$/;
-
-/** Parse the verified `"chars:<start>-<end>"` locator's start offset, or null if unparseable. */
-function locatorStart(locator: string): number | null {
-  const m = LOCATOR_START_RE.exec(locator);
-  return m ? Number(m[1]) : null;
-}
-
-/**
- * Rebase each `items[]`-prefixed proposal's raw `pathIndices[0]` into a
- * document-global item index. Proposals are walked in their given order
- * (callers must pass `result.proposals` as-is — traverse preserves
- * chunk-then-emission order through collection/dedup).
- *
- * Different Traverse request digests always start a new group. A digest
- * identifies request content, so identical input can have the same digest.
- * For legacy proposals without a digest, use the following fallback.
- *
- * A DECREASE in the raw index alone is not a safe chunk-boundary signal on
- * its own: a provider is allowed to emit a schema-declared array's proposals
- * out of item order WITHIN one chunk (traverse's own grouping contract is
- * index-based, not emission-order-based — see the module header), which
- * looks identical to a chunk restart if only the index is watched. The
- * verified `provenance.locator` (a real offset into the shared, monotonic
- * `fullText` — see traverse's extract.js) disambiguates the two cases:
- *  - Revisiting an EARLIER item within the same chunk moves the index AND
- *    the locator backward together (both refer to earlier document
- *    content) — NOT a chunk boundary.
- *  - A genuine chunk restart moves the index backward while the locator
- *    keeps moving FORWARD (chunk 2's card content is later in `fullText`
- *    than chunk 1's, even though its own item numbering restarts at 0) —
- *    THIS is rebased.
- * A proposal whose locator cannot be parsed (should not happen post
- * normalization) is treated as "did not move the document position",
- * i.e. never itself triggers a rebase.
- *
- * Returns each proposal paired with its rebased global index, plus
- * `chunkBoundaryIndices` — the first rebased index at each inferred
- * boundary without request attribution — so callers
- * can attach a visible warning instead of rebasing silently.
- */
-export function assignGlobalItemIndices(proposals: ExtractionProposal[]): {
-  items: { globalIndex: number; proposal: ExtractionProposal }[];
-  chunkBoundaryIndices: Set<number>;
-} {
-  let base = 0;
-  let previousRequest: string | undefined;
-  let runningMaxIndex = -1;
-  let maxLocatorStart = -1;
-  const items: { globalIndex: number; proposal: ExtractionProposal }[] = [];
-  const chunkBoundaryIndices = new Set<number>();
-  for (const p of proposals) {
-    if (!p.fieldPath.startsWith(ITEMS_ARRAY_PREFIX)) continue; // schema-shape guard
-    const localIndex = p.pathIndices?.[0] ?? 0;
-    const thisLocatorStart = locatorStart(p.provenance.locator) ?? -1;
-
-    const indexWentBack = localIndex < runningMaxIndex;
-    const documentWentBack = thisLocatorStart < maxLocatorStart;
-    const request = p.producedBy?.requestDigest;
-    const attributed = request && previousRequest;
-    const heuristicBoundary = !attributed && indexWentBack && !documentWentBack;
-    if ((attributed && request !== previousRequest) || heuristicBoundary) {
-      base += runningMaxIndex + 1;
-      runningMaxIndex = -1;
-      maxLocatorStart = -1;
-      if (heuristicBoundary) chunkBoundaryIndices.add(base + localIndex);
-    }
-    previousRequest = request;
-    runningMaxIndex = Math.max(runningMaxIndex, localIndex);
-    maxLocatorStart = Math.max(maxLocatorStart, thisLocatorStart);
-    items.push({ globalIndex: base + localIndex, proposal: p });
-  }
-  return { items, chunkBoundaryIndices };
 }
 
 /** Group a full extraction's proposals by their (chunk-rebased) source item. */
@@ -856,6 +784,7 @@ export function assembleItems(
     preparedText?: string;
   } = {},
 ): AssembledItem[] {
+  if (hasMixedItemIndices(proposals)) return [];
   const { groups: byItem, chunkBoundaryIndices } = groupByItemIndex(proposals);
   const items: AssembledItem[] = [];
 
@@ -949,26 +878,40 @@ export function assembleItems(
     // A provider may report the same band, session or tier more than once
     // (a repeated card, or the same text read by two overlapping chunks).
     // Approving a list writes one row per entry, so repeats are dropped here.
+    // Check before deduplication. Dropping one questionable band would
+    // replace the entire eligibility list with a partial answer on approval.
+    const ambiguousGrades = ageGroupResult.rows.some(row => {
+      const min = acceptedValue<number>(row.get("minGrade"));
+      const max = acceptedValue<number>(row.get("maxGrade"));
+      if (min === null && max === null) return [...row.values()].some(field => citesGrades(field.excerpt));
+      return row.has("minAge") || row.has("maxAge") ||
+        [...row.values()].some(field => field.excerpt !== rowExcerpt(row)) ||
+        !gradeEvidenceMatches(rowExcerpt(row), min, max);
+    });
     const ageGroupRows = dedupeRows(
       ageGroupResult.rows
         .map((row) => ({
           minAge: acceptedValue<number>(row.get("minAge")),
           maxAge: acceptedValue<number>(row.get("maxAge")),
+          minGrade: acceptedValue<number>(row.get("minGrade")),
+          maxGrade: acceptedValue<number>(row.get("maxGrade")),
           label: rowExcerpt(row),
           locator: rowLocator(row),
           ...withConfidence(rowConfidence(row)),
         }))
-        .filter((row) => row.minAge !== null || row.maxAge !== null),
-      (row) => JSON.stringify([row.minAge, row.maxAge]),
+        .filter((row) => row.minAge !== null || row.maxAge !== null || row.minGrade !== null || row.maxGrade !== null),
+      (row) => JSON.stringify([row.minAge, row.maxAge, row.minGrade, row.maxGrade]),
     );
     // Approval replaces the whole list. Never drop just the unsupported
     // bound or round a minimum stated in months to the nearest birthday.
     const monthCutoff = /\b\d+\s+years?\s+(?:and\s+)?\d+\s+months?\b/i;
-    const invalidAges = ageGroupRows.rows.some(row => !validAgeBounds(row) || monthCutoff.test(row.label)) ||
+    const invalidAges = ambiguousGrades || ageGroupRows.rows.some(row => !validAgeBounds(row) || monthCutoff.test(row.label)) ||
       refusedIn(ageGroupResult.rows).length > 0 ||
       (ageGroupEntries.length > 0 && (byItem.size === 1 || scopedRegistration) && monthCutoff.test(options.preparedText ?? ""));
     if (invalidAges) {
-      operatorWarnings.push("Age group change withheld. Check the age ranges and keep any month cutoff in the label.");
+      operatorWarnings.push(ambiguousGrades
+        ? "Eligibility change withheld. Check each grade range separately from ages in years."
+        : "Age group change withheld. Check the age ranges and keep any month cutoff in the label.");
     }
     const ageGroups = invalidAges ? [] : ageGroupRows.rows;
 
