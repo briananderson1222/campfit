@@ -59,6 +59,23 @@ On an approved directory source, choose **Run discovery**. Open **Pages to check
 
 When a camp appears twice under different names, open **Compare camps on this site** on a public listing or draft. Find the other program by name or address. Check location, provider, age group and dates before choosing **Merge duplicate** on the record to archive. The confirmation names the record that will remain. Decision history opens after the merge.
 
+### Spreadsheet imports
+
+By default `npm run seed` reads the six 2026 CSV files in the data directory.
+Use `npm run seed -- --year=2027` for exports named `Denver Camps 2027.xlsx.csv`,
+`Denver Camps 2027.winter.xlsx.csv`, and the corresponding `break`, `sleepaway`,
+`family` and `virtual` files. The command writes to the configured database.
+It stages new listings in **Directory review → Drafts**. A matching slug leaves the
+existing record and its sessions intact. Check each reported match for a different
+program, venue or season, including winter and summer programs with the same name.
+All imported drafts are unverified. Check the provider page before publishing.
+
+When evaluating another workbook, pass its year to the CSV adapter. Exporting to
+CSV loses color coding for historical values. Confirm each price, date and venue
+independently. An opening date needs its own year because registration may start
+the year before camp. Check member and general registration separately. A blank
+time can mean that two source cells disagree. Leave it unset until confirmed.
+
 ### Operator checks
 
 Reserve the `ops/` branch prefix for one-off data checks and maintenance jobs.

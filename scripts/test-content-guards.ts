@@ -45,7 +45,7 @@ function testLooksLikeArtifactName() {
 function testAdapterRejectsArtifactName() {
   const adapter = new CsvIngestionAdapter(
     [{ Name: CARESPLIT_NAME, Link: "https://example.test" }],
-    "summer"
+    "summer", 2026
   );
   assert.throws(
     () => adapter.normalize({ Name: CARESPLIT_NAME, Link: "https://example.test" }),
@@ -57,7 +57,7 @@ function testAdapterRejectsArtifactName() {
 function testAdapterStripsVerifyAgeLabel() {
   const adapter = new CsvIngestionAdapter(
     [{ Name: "Dream Big", "Ages/Grades": VERIFY_LABEL, Link: "https://example.test" }],
-    "summer"
+    "summer", 2026
   );
   const camp = adapter.normalize({
     Name: "Dream Big",

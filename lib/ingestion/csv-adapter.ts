@@ -1,14 +1,15 @@
 /**
  * CSV Ingestion Adapter — parses Denver Camps CSV files into normalized CampInput records.
  *
- * Handles four CSV file types with different column structures:
+ * The Denver export uses different columns for each type of camp.
  * - Main (summer day camps) — 40+ columns with week availability
- * - Sleepaway — simpler structure, different pricing patterns
+ * - Sleepaway and family camps — named sessions and pricing
  * - Winter break — holiday-specific date columns
  * - School break — single-day off columns
+ * - Virtual — program details only
  */
 
-import { CampType, DataConfidence, SUMMER_WEEKS } from "@/lib/types";
+import { CampType, summerWeeks } from "@/lib/types";
 import { CampInput, DataIngestionAdapter, IngestionResult, SourceType } from "./adapter";
 import { parsePricing } from "./price-parser";
 import { parseAgeGroups, parseColumnAgeMarker } from "./age-parser";
@@ -37,7 +38,8 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
 
   constructor(
     private rows: Record<string, string>[],
-    private fileType: CsvFileType
+    private fileType: CsvFileType,
+    private seasonYear: number,
   ) {}
 
   async fetch(): Promise<Record<string, string>[]> {
@@ -49,7 +51,7 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
     if (!name) return null;
 
     // Skip header/instruction rows
-    if (name.toLowerCase().includes("2026 notes") || name.toLowerCase().includes("updater")) {
+    if (/^20\d\d notes/i.test(name) || name.toLowerCase().includes("updater")) {
       return null;
     }
 
@@ -125,14 +127,14 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
       "registration date",
     ]) || "";
     const { date: registrationOpenDate, time: registrationOpenTime } =
-      parseRegistrationDate(rawRegDate);
+      parseRegistrationDate(rawRegDate, findColumn(row, ["Registration Time"]));
 
     // ── Schedule ──
     const schedules = this.parseSchedules(row, hours, earlyDropOff, latePickup);
 
     // ── Other fields ──
     const rawLunch = findColumn(row, ["Lunch", "lunch"]) || "";
-    const lunchIncluded = /yes|included|provided/i.test(rawLunch);
+    const lunchIncluded = /^(?:y|yes|(?:lunch )?(?:included|provided))$/i.test(rawLunch.trim());
 
     const websiteUrl = findColumn(row, ["Link", "link"]) || "";
     const notes = findColumn(row, ["Notes", "notes"]) || null;
@@ -140,17 +142,6 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
       "Interesting Camp Sessions",
       "interesting camp sessions",
     ]) || null;
-
-    // ── Data confidence ──
-    const rawConfidence = findColumn(row, [
-      "2025 Info Released Yet?",
-      "2024 Info Released Yet?",
-      "2025/2026 Info Released Yet?",
-    ]) || "";
-    const dataConfidence: DataConfidence =
-      rawConfidence.toLowerCase() === "y" || rawConfidence.toLowerCase() === "yes"
-        ? "VERIFIED"
-        : "PLACEHOLDER";
 
     // ── Slug ──
     const slug = slugify(name);
@@ -179,7 +170,7 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
       registrationStatus,
       sourceType: "CSV",
       sourceUrl: null,
-      dataConfidence,
+      dataConfidence: "PLACEHOLDER",
       ageGroups,
       schedules,
       pricing,
@@ -260,28 +251,36 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
     latePickup: string | null
   ): CampInput["schedules"] {
     if (this.fileType === "summer") {
-      // Use week columns
-      const weekColumnNames = SUMMER_WEEKS.map((w) => {
-        // Find matching column name in the row
-        const keys = Object.keys(row);
-        const match = keys.find((k) => k.includes(w.label) || k.includes(w.label.replace("-", "–")));
-        return match || w.label;
-      });
-      return parseWeekColumns(row, weekColumnNames, hours, earlyDropOff, latePickup);
+      const weeks = summerWeeks(this.seasonYear);
+      const keys = Object.keys(row);
+      const weekColumnNames = weeks.map(week =>
+        keys.find(key => key.trim().replace(/\b(June|July|August)\b/g, m => m.slice(0, 3)).replace("–", "-")
+          .replace(/\s*\(Holiday Week\)$/i, "") === week.label) ?? week.label);
+      return parseWeekColumns(row, weekColumnNames, hours, earlyDropOff, latePickup, weeks);
     }
 
     if (this.fileType === "sleepaway" || this.fileType === "family") {
       const rawWeeks = findColumn(row, ["Weeks Run", "weeks run"]) || "";
-      return parseWeeksRunField(rawWeeks, hours);
+      return parseWeeksRunField(rawWeeks, hours, this.seasonYear);
     }
 
+    // The new winter sheet also has a stale January date. Only accept the
+    // two week headings that match its December 2026 calendar.
+    if (this.seasonYear === 2027 && this.fileType === "winter") {
+      return this.parseDateColumns(row, hours, earlyDropOff, latePickup, [
+        { col: "Dec 21-25 (Holiday Week)", start: "2026-12-21", end: "2026-12-25" },
+        { col: "Dec 28-Jan 1 (Holiday Week)", start: "2026-12-28", end: "2027-01-01" },
+      ]);
+    }
+    // These fixed break columns belong only to the original 2025–26 sheet.
+    if (this.seasonYear !== 2026) return [];
     if (this.fileType === "winter") {
       return this.parseDateColumns(row, hours, earlyDropOff, latePickup, [
-        { col: "Dec 22-26 (Holiday Week)", start: "2026-12-22", end: "2026-12-26" },
-        { col: "Dec 29-Jan 2 (Holiday Week)", start: "2026-12-29", end: "2027-01-02" },
-        { col: "Dec 30-31", start: "2026-12-30", end: "2026-12-31" },
-        { col: "Jan 2-3", start: "2027-01-02", end: "2027-01-03" },
-        { col: "Jan 5-7", start: "2027-01-05", end: "2027-01-07" },
+        { col: "Dec 22-26 (Holiday Week)", start: "2025-12-22", end: "2025-12-26" },
+        { col: "Dec 29-Jan 2 (Holiday Week)", start: "2025-12-29", end: "2026-01-02" },
+        { col: "Dec 30-31", start: "2025-12-30", end: "2025-12-31" },
+        { col: "Jan 2-3", start: "2026-01-02", end: "2026-01-03" },
+        { col: "Jan 5-7", start: "2026-01-05", end: "2026-01-07" },
       ]);
     }
 
@@ -307,8 +306,8 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
     const schedules: CampInput["schedules"] = [];
 
     for (const dc of dateColumns) {
-      const value = findColumn(row, [dc.col])?.trim().toLowerCase() || "";
-      if (value && value !== "n" && value !== "no" && value !== "") {
+      const value = row[dc.col]?.trim().toLowerCase() || "";
+      if (/^(y|yes|x)$/.test(value)) {
         schedules.push({
           label: dc.col,
           startDate: dc.start,

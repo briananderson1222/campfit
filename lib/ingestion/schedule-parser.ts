@@ -2,14 +2,14 @@
  * Schedule parser for Denver Camps CSV data.
  *
  * Handles:
- *   - Week columns (Y/N/X/blank/text) → individual CampSchedule records
+ *   - Week columns (Y/N/X/blank) → individual CampSchedule records
  *   - Hours field: "9am to 3pm", "9am-12pm Half Day / 12pm-3pm Half Day"
  *   - Early drop off: "Y", "N", "8:15 AM", "Y - 7:30 - 8:30am"
  *   - Late pickup: "Y", "N", "5:00 PM", "Y 5:00 PM"
- *   - Sleepaway "Weeks Run" field: "June 10-July 6, July 8-August 3"
+ *   - Named session ranges with an explicit year in the "Weeks Run" field
  */
 
-import { SUMMER_WEEKS } from "@/lib/types";
+import type { summerWeeks } from "@/lib/types";
 
 export interface ParsedSchedule {
   label: string;
@@ -29,14 +29,15 @@ export interface ParsedHours {
 /**
  * Parse the week availability columns from the main CSV.
  * Each column header is like "June 1-5", "June 8-12", etc.
- * Values: "Y", "X" = available; "N", blank = unavailable; text = thematic name (also available)
+ * Values: "Y", "X" = available; "N", blank = unavailable; free text needs review
  */
 export function parseWeekColumns(
   row: Record<string, string>,
   weekColumnNames: string[],
   hours: ParsedHours,
   earlyDropOff: string | null,
-  latePickup: string | null
+  latePickup: string | null,
+  weeks: ReturnType<typeof summerWeeks>,
 ): ParsedSchedule[] {
   const schedules: ParsedSchedule[] = [];
 
@@ -44,13 +45,8 @@ export function parseWeekColumns(
     const colName = weekColumnNames[i];
     const value = (row[colName] || "").trim().toLowerCase();
 
-    // Skip if unavailable
-    if (!value || value === "n" || value === "no" || value === "no camp") {
-      continue;
-    }
-
-    // Available if Y, X, or any other non-empty text (could be theme name)
-    const week = SUMMER_WEEKS[i];
+    if (!/^(y|yes|x)$/.test(value)) continue;
+    const week = weeks[i];
     if (!week) continue;
 
     schedules.push({
@@ -149,11 +145,6 @@ export function parseEarlyDropOff(raw: string): string | null {
     return normalizeTime(timeMatch[1]);
   }
 
-  // "Y" without a time — assume 8:00 AM (standard early drop-off)
-  if (lower === "y" || lower === "yes" || lower.startsWith("y ") || lower.startsWith("y-")) {
-    return "8:00 AM";
-  }
-
   return null;
 }
 
@@ -177,76 +168,27 @@ export function parseLatePickup(raw: string): string | null {
     return normalizeTime(timeMatch[1]);
   }
 
-  // "Y" without a time — assume 5:00 PM
-  if (lower === "y" || lower === "yes" || lower.startsWith("y ") || lower.startsWith("y-")) {
-    return "5:00 PM";
-  }
-
   return null;
 }
 
-/**
- * Parse the "Weeks Run" field from sleepaway/family CSVs.
- * Handles: "June 10-July 6, July 8-August 3", "6/1-8/1, one week and two week options"
- */
+/** A "Weeks Run" range often covers the entire season. Only use individual
+ * dated sessions that explicitly identify the season and a program or session. */
 export function parseWeeksRunField(
   raw: string,
-  hours: ParsedHours
+  hours: ParsedHours,
+  seasonYear: number,
 ): ParsedSchedule[] {
-  if (!raw || !raw.trim()) return [];
-
   const schedules: ParsedSchedule[] = [];
-  const cleaned = raw.trim();
-
-  // Try to extract date ranges
-  const dateRangePattern =
-    /(?:(\w+)\s+(\d{1,2}))\s*(?:to|-|–)\s*(?:(\w+)\s+)?(\d{1,2})(?:\s*,\s*(\d{4}))?/gi;
-
-  let match;
-  let idx = 0;
-  while ((match = dateRangePattern.exec(cleaned)) !== null) {
-    const startMonth = match[1];
-    const startDay = match[2];
-    const endMonth = match[3] || startMonth;
-    const endDay = match[4];
-    const year = match[5] || "2026";
-
-    const startDate = monthDayToISO(startMonth, startDay, year);
-    const endDate = monthDayToISO(endMonth, endDay, year);
-
-    if (startDate && endDate) {
-      idx++;
-      schedules.push({
-        label: idx === 1 ? "Session 1" : `Session ${idx}`,
-        startDate,
-        endDate,
-        startTime: hours.startTime,
-        endTime: hours.endTime,
-        earlyDropOff: null,
-        latePickup: null,
-      });
-    }
+  for (const line of raw.split(/\r?\n/)) {
+    const match = /^\s*[•*-]?\s*([^:]+):\s*([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|-|–)\s*(?:([a-z]+)\s+)?(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?:\s+\([^()]*\))?\s*$/i.exec(line);
+    if (!match) continue;
+    const [, label, month, day, endMonth, lastDay, year] = match;
+    if (!/\b(?:camp|session)\b/i.test(label)) continue;
+    const startDate = monthDayToISO(month, day, year);
+    const endDate = monthDayToISO(endMonth || month, lastDay, year);
+    if (!startDate || !endDate || !validRange(startDate, endDate, seasonYear)) continue;
+    schedules.push({ label: label.trim(), startDate, endDate, ...hours, earlyDropOff: null, latePickup: null });
   }
-
-  // Also try slash date format: "6/1-8/1"
-  if (schedules.length === 0) {
-    const slashPattern = /(\d{1,2})\/(\d{1,2})\s*-\s*(\d{1,2})\/(\d{1,2})/g;
-    while ((match = slashPattern.exec(cleaned)) !== null) {
-      const startDate = `2026-${match[1].padStart(2, "0")}-${match[2].padStart(2, "0")}`;
-      const endDate = `2026-${match[3].padStart(2, "0")}-${match[4].padStart(2, "0")}`;
-      idx++;
-      schedules.push({
-        label: `Session ${idx}`,
-        startDate,
-        endDate,
-        startTime: hours.startTime,
-        endTime: hours.endTime,
-        earlyDropOff: null,
-        latePickup: null,
-      });
-    }
-  }
-
   return schedules;
 }
 
@@ -305,4 +247,11 @@ function monthDayToISO(month: string, day: string, year: string): string | null 
   const m = MONTHS[month.toLowerCase()];
   if (!m) return null;
   return `${year}-${m}-${day.padStart(2, "0")}`;
+}
+
+function validRange(start: string, end: string, year: number) {
+  return start <= end && [start, end].every(value => {
+    const date = new Date(value);
+    return date.getUTCFullYear() === year && date.toISOString().slice(0, 10) === value;
+  });
 }
