@@ -4,6 +4,7 @@ import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
 import { safeExternalHref } from '@/lib/admin/safe-url';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useMemo, useState } from 'react';
 import { ExternalLink, Loader2, RefreshCw, Save, Lightbulb } from 'lucide-react';
 
@@ -59,6 +60,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
   canManageHints: boolean;
   year: number;
 }) {
+  const ready = useHydrated();
   const [listing, setListing] = useState('ALL');
   const [review, setReview] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -111,7 +113,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
 
   return (
     <div className="space-y-4">
-      <div className="glass-panel p-4 space-y-3">
+      <fieldset disabled={!ready} aria-label="Filter crawl failures" className="glass-panel min-w-0 p-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <div className="min-w-0">
             <label htmlFor="failure-listing" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Listing</label>
@@ -185,7 +187,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
           </div>
         </div>
         <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {rows.length} unresolved failures</p>
-      </div>
+      </fieldset>
 
       <div className="space-y-3">
         {filtered.slice(0, visible).map((row) => {
@@ -197,7 +199,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
           const changedSource = !!savedUrl && !!row.latestUrl && savedUrl !== row.latestUrl;
           const currentSource = changedSource && safeExternalHref(savedUrl);
           const dirty = effectiveUrl.trim() !== savedUrl;
-          const busy = savingUrlFor === row.campId || savingHintFor === row.campId || retryingFor === row.campId;
+          const busy = !ready || savingUrlFor === row.campId || savingHintFor === row.campId || retryingFor === row.campId;
           const focused = !row.requiresRender && kind === 'EXTRACTION_FAILED' && !row.pendingReview && !!savedUrl && savedUrl === row.latestUrl && !dirty;
           return (
             <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
@@ -366,7 +368,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
           );
         })}
 
-        {visible < filtered.length && <button className="btn-secondary" onClick={() => setVisible(n => n + 20)}>
+        {visible < filtered.length && <button disabled={!ready} className="btn-secondary" onClick={() => setVisible(n => n + 20)}>
           Show {Math.min(20, filtered.length - visible)} more
         </button>}
         {filtered.length === 0 && (

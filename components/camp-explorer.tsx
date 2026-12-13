@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Mountain, ArrowRight, Sparkles, Sun, TreePine } from "lucide-react";
+import { coverageText, reviewText, type seasonCoverage } from '@/lib/season-coverage';
+import { Mountain, ArrowRight, CalendarDays, Sun, TreePine } from "lucide-react";
 import Link from "next/link";
 import { CampCard } from "@/components/camp-card";
 import { SearchBar } from "@/components/search-bar";
 import { CampFiltersPanel } from "@/components/camp-filters";
 import {
   Camp,
-  SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
+  SUMMER_WEEKS, scheduledInWeek,
   CampCategory,
   CampFilters,
 } from "@/lib/types";
@@ -22,12 +23,13 @@ import { routes } from "@/lib/routes";
 
 interface CampExplorerProps {
   camps: Camp[];
-  totalCount: number;
+  coverage: ReturnType<typeof seasonCoverage>;
 }
 
-export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
+export function CampExplorer({ camps, coverage }: CampExplorerProps) {
   const { slug: communitySlug, displayName } = useCommunity();
   const ready = useHydrated();
+  const reviews = reviewText(coverage);
   const { query, setQuery, inputRef } = useSearchInput();
   const options = useMemo(() => browseOptions(camps), [camps]);
   const [showFilters, setShowFilters] = useState(false);
@@ -70,8 +72,8 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 pt-16 sm:pt-24 pb-12 sm:pb-16">
           <div className="max-w-2xl mx-auto text-center mb-10">
             <div className="public-count-chip inline-flex items-center gap-2 px-4 py-1.5 text-sm font-medium mb-6 animate-fade-in">
-              <Sparkles className="w-4 h-4" />
-              {totalCount} {totalCount === 1 ? "camp" : "camps"}
+              <CalendarDays aria-hidden className="w-4 h-4 shrink-0" />
+              {coverageText(coverage)}
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-bark-700 dark:text-cream-200 tracking-tight mb-5 text-balance animate-fade-up">
@@ -82,9 +84,16 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
             </h1>
 
             <p className="text-lg text-bark-400 dark:text-cream-400 leading-relaxed max-w-lg mx-auto mb-8 animate-fade-up stagger-1">
-              {weeks.length ? "Filter by age, activity, location or week." :
-                `Summer ${SUMMER_YEAR} dates aren’t listed yet. Check each provider for current dates.`} Save favorites and compare up to three camps.
+              {coverage.listings ? <>Compare {camps.length} {camps.length === 1 ? 'camp' : 'camps'} by age, activity or price.{' '}
+                {weeks.length > 0 && <Link href={routes.communityCalendar(communitySlug)} className="underline underline-offset-4">See summer weeks</Link>}</> :
+                "Browse by age, activity or price. Check with providers for upcoming dates."}
             </p>
+
+            {reviews && (
+              <p className="mx-auto max-w-lg -mt-4 mb-6 text-sm leading-relaxed text-bark-500 dark:text-cream-300">
+                {reviews}{' '}<Link className="underline underline-offset-2" href="/bot#date-checks">How we check dates</Link>
+              </p>
+            )}
 
             <div className="max-w-xl mx-auto animate-fade-up stagger-2">
               <SearchBar
@@ -101,6 +110,16 @@ export function CampExplorer({ camps, totalCount }: CampExplorerProps) {
 
           {/* Category pills */}
           <div className="flex flex-wrap justify-center gap-2 animate-fade-up stagger-3">
+            {coverage.listings > 0 && coverage.listings < camps.length && (
+              <button
+                disabled={!ready}
+                aria-pressed={filters.sessionYear === coverage.year}
+                onClick={() => setFilters(f => ({ ...f, sessionYear: f.sessionYear ? undefined : coverage.year }))}
+                className={cn("filter-chip", filters.sessionYear ? "filter-chip-active" : "filter-chip-inactive")}
+              >
+                Has {coverage.year} dates
+              </button>
+            )}
             {options.categories.map(([key, label]) => (
               <button
                 key={key}

@@ -37,9 +37,6 @@ export const metadata: Metadata = {
     description:
       "Find the best kids' camps in your city. Browse by age, activity, neighborhood, and availability.",
   },
-  alternates: {
-    canonical: BASE_URL,
-  },
   other: {
     // llms.txt standard — https://llmstxt.org/
     "llms-txt": `${BASE_URL}/llms.txt`,

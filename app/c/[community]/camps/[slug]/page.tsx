@@ -1,6 +1,10 @@
 import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
+import { cache } from "react";
+import { publicMetadata } from "@/lib/seo/public-metadata";
+import { publicDateChecks } from "@/lib/session-date-checks";
+import { seasonSessions } from "@/lib/season-coverage";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary, sessionHours } from "@/lib/public-availability";
 import { notFound, redirect } from "next/navigation";
@@ -43,6 +47,7 @@ import { trustStatus } from "@/lib/trust";
 
 export const dynamic = "force-dynamic";
 
+const loadCamp = cache(getCampBySlug);
 const BASE_URL = "https://camp.fit";
 
 export async function generateMetadata(
@@ -51,13 +56,16 @@ export async function generateMetadata(
   }
 ): Promise<Metadata> {
   const params = await props.params;
-  const camp = await getCampBySlug(params.slug);
+  const camp = await loadCamp(params.slug);
   if (!camp || camp.communitySlug !== params.community) return {};
 
   const minPrice = lowestRate(camp.pricing);
   const ageRange = camp.ageGroups.length ? getAgeRangeSummary(camp.ageGroups) : null;
 
+  const count = seasonSessions(camp).length;
+  const title = count && !camp.name.includes(String(SUMMER_YEAR)) ? `${camp.name} ${SUMMER_YEAR}` : camp.name;
   const description = joinMetaDescription([
+    count > 0 && `${count} ${count === 1 ? "session" : "sessions"} in ${SUMMER_YEAR}.`,
     camp.description ? truncateAtWord(camp.description, 120) : null,
     ageRange && `${ageRange}.`,
     minPrice && `Starting at ${formatCurrency(minPrice.amount)}${priceUnit[minPrice.unit]}.`,
@@ -66,25 +74,8 @@ export async function generateMetadata(
 
   const canonicalUrl = `${BASE_URL}/c/${params.community}/camps/${camp.slug}`;
 
-  return {
-    title: `${camp.name} — ${camp.displayName} Kids Camp`,
-    description,
-    openGraph: {
-      title: `${camp.name} | CampFit`,
-      description,
-      url: canonicalUrl,
-      siteName: "CampFit",
-      type: "website",
-    },
-    twitter: {
-      card: "summary",
-      title: `${camp.name} | CampFit`,
-      description,
-    },
-    alternates: {
-      canonical: canonicalUrl,
-    },
-  };
+  return publicMetadata(canonicalUrl, `${title} — ${camp.displayName} Kids Camp`,
+    truncateAtWord(description || `Find program details for ${camp.name} and check the provider’s current schedule.`, 160));
 }
 
 export async function generateStaticParams() {
@@ -100,11 +91,12 @@ export default async function CommunityDetailPage(
   }
 ) {
   const params = await props.params;
-  const camp = await getCampBySlug(params.slug);
+  const camp = await loadCamp(params.slug);
 
   if (!camp || camp.communitySlug !== params.community) notFound();
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const trust = trustStatus(camp);
+  const checks = await publicDateChecks([camp]);
 
   const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
@@ -304,13 +296,16 @@ export default async function CommunityDetailPage(
               <h2 id="session-heading" className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
                 Session dates
               </h2>
-              <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">Check with the provider for available spots in each session.</p>
+              <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
+                {trust.verified ? trust.detail : "Check with the provider for available spots in each session."}
+              </p>
               <ul className="divide-y divide-pine-200/50 dark:divide-pine-700/50">
                 {camp.schedules.map((session) => {
                   const { startDate, endDate, earlyDropOff, latePickup } = session;
                   const dates = endDate && endDate !== startDate
                     ? `${formatCampDate(startDate, { month: "short", day: "numeric", ...(startDate.slice(0, 4) !== endDate.slice(0, 4) && { year: "numeric" }) })} – ${formatCampDate(endDate)}`
                     : formatCampDate(startDate);
+                  const observed = checks.get(session.id);
                   const hours = sessionHours(session);
                   const label = session.label.trim() || camp.name;
                   return (
@@ -318,6 +313,12 @@ export default async function CommunityDetailPage(
                       <div className="min-w-0 break-words text-sm">
                         <p className="font-semibold text-bark-700 dark:text-cream-100">{label}</p>
                         <p className="text-bark-500 dark:text-cream-300">{dates}{hours && ` · ${hours}`}</p>
+                        {observed && (
+                          <p className="mt-1 text-xs text-bark-500 dark:text-cream-300">
+                            AI checked dates on <time dateTime={observed}>{formatCampDate(observed)}</time>
+                            {' · '}<Link href="/bot#date-checks" className="underline">What this covers</Link>
+                          </p>
+                        )}
                         {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
                         {latePickup && <p>Late pickup until {latePickup}</p>}
                       </div>

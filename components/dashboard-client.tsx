@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { SavedWeeks } from "./saved-weeks";
 import { useSaves } from "@/lib/saves-context";
 import { formatRegistrationDate } from "@/lib/date-format";
 import {
@@ -70,7 +71,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
   return (
     <div className="mx-auto max-w-3xl px-4 sm:px-6 py-8 sm:py-12">
       {/* Header */}
-      <div className="flex items-start justify-between mb-8 animate-fade-up">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8 animate-fade-up [overflow-wrap:anywhere]">
         <div>
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-2xl bg-terracotta-400 flex items-center justify-center">
@@ -84,11 +85,11 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
             {isPremium
             ? `${savedCamps.length} saves · Premium`
             : `${savedCamps.length} of ${MAX_FREE_SAVES} saves used (Free plan)`}
-            <span className="text-xs text-bark-300 ml-2">· {userEmail}</span>
+            <span className="block text-xs text-bark-400">{userEmail}</span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {savedCamps.some(({ camp }) => camp.schedules.length > 0) && (
             <a
               href="/api/calendar/export"
@@ -139,6 +140,7 @@ export function DashboardClient({ initialSaves, userEmail, isPremium = false }: 
           Registration emails may not arrive. Check opening dates on each camp’s website.
         </p>
       )}
+      <SavedWeeks saves={savedCamps} />
       {/* Saved camps list */}
       <div className="space-y-4 mb-12">
         {savedCamps.length === 0 ? (

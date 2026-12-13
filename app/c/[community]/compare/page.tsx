@@ -15,6 +15,8 @@ export async function generateMetadata(
     params.community.charAt(0).toUpperCase() + params.community.slice(1);
 
   return {
+    robots: { index: false },
+    openGraph: { title: `Compare camps in ${displayName}`, url: `/c/${params.community}/compare` },
     alternates: { canonical: `/c/${params.community}/compare` },
     title: `Compare Camps — ${displayName}`,
     description: `Compare up to 3 ${displayName} kids camps side by side — pricing, schedules, age groups, and more.`,

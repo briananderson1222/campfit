@@ -43,3 +43,12 @@ it('requires a matching session name and selected week to refer to the same date
   expect(filterCamps([camp], { query, week: second.start })).toEqual([camp]);
   expect(filterCamps([camp], { query, week: 'unknown' })).toEqual([]);
 });
+
+it('matches the selected year against the session that supplied the search result', () => {
+  const sessionYear = Number(first.start.slice(0, 4));
+  const mixed = { ...camp, schedules: [...camp.schedules,
+    { ...hours, id: 'winter', label: 'Snow day', startDate: '2099-01-01', endDate: '2099-01-01' }] };
+  expect(filterCamps([mixed], { sessionYear, query: 'snow day' })).toEqual([]);
+  expect(filterCamps([mixed], { sessionYear: 2099, query: 'snow day' })).toEqual([mixed]);
+  expect(filterCamps([camp], { sessionYear: 2099 })).toEqual([]);
+});

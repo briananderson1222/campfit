@@ -1,12 +1,8 @@
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/seo/public-metadata';
 import Link from 'next/link';
-import { BOT_INFO_URL } from '@/lib/ingestion/crawler-identity';
 
-export const metadata: Metadata = {
-  title: 'CampFitBot and listing corrections',
-  description: 'How CampFit checks public camp schedules and how providers can report changes or control crawling.',
-  alternates: { canonical: BOT_INFO_URL },
-};
+export const metadata = publicMetadata('/bot', 'CampFitBot and listing corrections',
+  'How CampFit checks public camp schedules and how providers can report changes or control crawling.');
 
 export default function BotPage() {
   return (
@@ -17,6 +13,14 @@ export default function BotPage() {
           to compare details like dates, ages and tuition. Staff can check proposed changes against a saved
           copy of the source. A visit from CampFitBot doesn’t confirm that a session has space.</p>
       </header>
+      <section id="date-checks" className="scroll-mt-20">
+        <h2 className="font-display text-xl font-bold mb-2">How to read a date check</h2>
+        <p>A verified badge means staff confirmed the required listing and session details.
+          An AI date check means software matched that session’s dates to a provider source on the day shown.
+          The check disappears if the saved session changes or a reviewer disputes it.</p>
+        <p className="mt-3">Registration can open before every session is available. Check the provider’s
+          latest schedule, eligibility, price and available spots before you book.</p>
+      </section>
       <section>
         <h2 className="font-display text-xl font-bold mb-2">Correct a listing</h2>
         <p>Find your camp in the <Link className="underline" href="/c/denver">Denver directory</Link> and

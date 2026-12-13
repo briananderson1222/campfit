@@ -295,6 +295,7 @@ export interface SavedCamp {
 }
 
 export interface CampFilters {
+  sessionYear?: number;
   query?: string;
   category?: CampCategory;
   campType?: CampType;

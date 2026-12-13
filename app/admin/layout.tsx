@@ -7,6 +7,8 @@ import './admin-dark.css';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { redirect } from 'next/navigation';
 
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) redirect(auth.status === 403 ? '/dashboard' : '/auth/login');
