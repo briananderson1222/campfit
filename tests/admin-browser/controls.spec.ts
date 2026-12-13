@@ -14,6 +14,21 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.waitForURL('http://127.0.0.1:3198' + path);
 }
 
+test('only site admins see mail setup and aggregate alert failures', async ({ page, context }) => {
+  await getTestPool().query(`INSERT INTO "Notification" ("userId",type,channel,title,body,"scheduledFor",status)
+    VALUES ('parent','REGISTRATION_OPENS','EMAIL','Private alert','Private message body',now() AT TIME ZONE 'UTC','FAILED')`);
+  await login(page);
+  const panel = page.getByRole('region', { name: 'Email delivery' });
+  await expect(panel).toContainText('1 failed');
+  await expect(panel).toContainText('Public inbox hidden');
+  await expect(panel).not.toContainText('Private message body');
+  await expect(panel.getByRole('link', { name: 'Sender domains' })).toHaveAttribute('href', 'https://resend.com/domains');
+  await context.clearCookies();
+  await login(page, 'moderator');
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});
+
 test('admin screens load at desktop and phone widths', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];

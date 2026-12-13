@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { GET } from '@/app/api/cron/notify/route';
+import { registrationAlertSummary } from '@/lib/notification-repository';
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock('resend', () => ({
@@ -17,7 +18,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  send.mockReset().mockResolvedValue({ error: null });
+  send.mockReset().mockResolvedValue({ data: { id: 'accepted' }, error: null });
   await getTestPool().query(`
     TRUNCATE "Camp", "Provider", "User" CASCADE;
     INSERT INTO "User" (id, email, name) VALUES ('parent','parent@campfit.test','Parent');
@@ -62,12 +63,24 @@ it('retries a failed email and recovers abandoned work with the same delivery ke
   const first = await notify();
   expect(first.status).toBe(502);
   expect(await first.json()).toEqual({ sent: 0, failed: 1, camps: 1 });
+  expect(await registrationAlertSummary()).toEqual({ accepted: 0, failed: 1, pending: 0 });
   expect(await (await notify()).json()).toMatchObject({ sent: 1 });
   expect(send.mock.calls[1][1]).toEqual(send.mock.calls[0][1]);
+  expect(await registrationAlertSummary()).toEqual({ accepted: 1, failed: 0, pending: 0 });
   await getTestPool().query(`UPDATE "Notification" SET status = 'PENDING', "sentAt" = NULL,
     "scheduledFor" = "scheduledFor" - INTERVAL '1 hour'`);
   expect(await (await notify()).json()).toMatchObject({ sent: 1 });
   expect(send.mock.calls[2][1]).toEqual(send.mock.calls[0][1]);
+  await getTestPool().query(`UPDATE "Notification" SET "scheduledFor" = "scheduledFor" - INTERVAL '8 days'`);
+  expect(await registrationAlertSummary()).toEqual({ accepted: 0, failed: 0, pending: 0 });
+});
+
+it('keeps an alert retryable when acceptance has no message ID', async () => {
+  send.mockResolvedValueOnce({ data: {}, error: null });
+  expect((await notify()).status).toBe(502);
+  expect(await registrationAlertSummary()).toEqual({ accepted: 0, failed: 1, pending: 0 });
+  expect(await (await notify()).json()).toMatchObject({ sent: 1 });
+  expect(send.mock.calls[1][1]).toEqual(send.mock.calls[0][1]);
 });
 
 it('honors both email preferences and excludes archived providers and camps', async () => {

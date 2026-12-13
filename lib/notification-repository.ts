@@ -78,3 +78,15 @@ export async function finishRegistrationAlert(claim: RegistrationClaim, status: 
     [claim.id, claim.scheduledFor, status],
   );
 }
+
+/** Current outcome of each registration alert, counted once even after retries. */
+export async function registrationAlertSummary() {
+  const { rows } = await getPool().query<{ accepted: number; failed: number; pending: number }>(`
+    SELECT count(*) FILTER (WHERE status = 'SENT')::int AS accepted,
+           count(*) FILTER (WHERE status = 'FAILED')::int AS failed,
+           count(*) FILTER (WHERE status = 'PENDING')::int AS pending
+      FROM "Notification"
+     WHERE type = 'REGISTRATION_OPENS' AND channel = 'EMAIL'
+       AND "scheduledFor" BETWEEN (now() AT TIME ZONE 'UTC') - interval '7 days' AND (now() AT TIME ZONE 'UTC')`);
+  return rows[0]!;
+}

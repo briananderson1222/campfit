@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { mailSetup } from '@/lib/contact';
 import { contactStaff } from '@/app/contact/actions';
 
 const getUser = vi.hoisted(() => vi.fn());
@@ -57,4 +58,17 @@ it('rejects invalid messages and does not claim delivery when sending fails', as
   expect(await contactStaff('', form)).toContain('10 minutes');
   network.mockRejectedValueOnce(new Error('private detail'));
   expect(await contactStaff('', form)).toContain('couldn’t confirm');
+});
+
+it('keeps the public address hidden until forwarding and explicit confirmation are present', () => {
+  vi.stubEnv('RESEND_INBOUND_API_KEY', 'incoming');
+  vi.stubEnv('RESEND_INBOUND_WEBHOOK_SECRET', 'signature');
+  vi.stubEnv('CAMPFIT_PUBLIC_INBOX_VERIFIED', 'false');
+  expect(mailSetup()).toEqual({ sending: true, destination: true, forwarding: true, showInbox: false });
+  vi.stubEnv('CAMPFIT_PUBLIC_INBOX_VERIFIED', 'true');
+  expect(mailSetup().showInbox).toBe(true);
+  vi.stubEnv('RESEND_INBOUND_WEBHOOK_SECRET', ' ');
+  expect(mailSetup().showInbox).toBe(false);
+  vi.stubEnv('CAMPFIT_FORWARD_TO', 'hello@camp.fit');
+  expect(mailSetup().destination).toBe(false);
 });
