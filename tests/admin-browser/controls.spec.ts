@@ -1033,3 +1033,48 @@ test('a moderator compares differently named camps on the same site and keeps th
   expect(redirect.status()).toBe(307);
   expect(redirect.headers().location).toContain('/c/denver/camps/new-zoo');
 });
+
+test('moderators can isolate public camps missing season dates and see when an earlier review closed', async ({ page }) => {
+  const db = getTestPool();
+  const { summerYear } = await import('../../lib/types');
+  const year = summerYear(new Date());
+  await db.query(`
+    INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"directoryStatus") VALUES
+      ('open-art','open-art','Art Club','https://new.example/art','denver','SUMMER_DAY','ARTS','PUBLISHED'),
+      ('dated-art','dated-art','Art Studio','https://arts.example/dated','denver','SUMMER_DAY','ARTS','PUBLISHED'),
+      ('draft-art','draft-art','Art Draft','https://arts.example/draft','denver','SUMMER_DAY','ARTS','DRAFT'),
+      ('away-art','away-art','Art Abroad','https://arts.example/away','boulder','SUMMER_DAY','ARTS','PUBLISHED');
+    INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","archivedAt") VALUES
+      ('overlap','dated-art','Holiday','${year-1}-12-30','${year}-01-03',null),
+      ('retired','open-art','Retired','${year}-06-12','${year}-06-15',now()),
+      ('expired','open-art','Previous','${year-1}-06-12','${year-1}-06-15',null);
+    INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
+      VALUES ('dated-art','https://arts.example/dated','{}',0.8);
+  `);
+  await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
+    { campId: 'open-art', url: 'https://new.example/art', error: 'review-preserved: pending changes' },
+    { campId: 'dated-art', url: 'https://old.example/dated', error: 'http-error: HTTP 404' },
+    { campId: 'draft-art', url: 'https://arts.example/draft', error: 'no usable answer' },
+    { campId: 'away-art', url: 'https://arts.example/away', error: 'no usable answer' },
+  ])]);
+  await login(page, 'moderator', '/admin/crawl-failures');
+  await page.setViewportSize({ width: 375, height: 800 });
+  const main = page.locator('main').last();
+  await expect(main.getByText('Showing 3 of 3 matching camps · 3 unresolved failures')).toBeVisible();
+  await main.getByLabel('Listing', { exact: true }).selectOption('MISSING');
+  await expect(main.getByText('Art Club', { exact: true })).toBeVisible();
+  await expect(main.getByText(/The earlier review is closed/)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+  await main.getByLabel('Review status').selectOption('PENDING');
+  await expect(main.getByText(/No uncrawlable camps match/)).toBeVisible();
+  await main.getByLabel('Listing', { exact: true }).selectOption('PUBLIC');
+  await main.getByLabel('Search', { exact: true }).fill('old.example');
+  await expect(main.getByRole('link', { name: 'Failed URL' })).toHaveAttribute('href', 'https://old.example/dated');
+  await expect(main.getByRole('link', { name: 'Saved website' })).toHaveAttribute('href', 'https://arts.example/dated');
+  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
+  await main.getByLabel('Search', { exact: true }).clear();
+  await main.getByLabel('Review status').selectOption('CLEAR');
+  await main.getByLabel('Listing', { exact: true }).selectOption('HIDDEN');
+  await expect(main.getByText('Art Draft', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
