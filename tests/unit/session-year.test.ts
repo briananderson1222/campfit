@@ -669,3 +669,18 @@ describe('fix round 6: broad reading coverage', () => {
     });
   }
 });
+
+describe('provider date errors', () => {
+  it.each(['March 27-April 31, 2027', 'April 27–31, 2027', 'February 29, 2027'])('refuses a silently repaired range from %s', async (excerpt) => {
+    const { item } = await extract([excerpt], session('2027-03-27', '2027-04-30', excerpt));
+    expect(item.schedules).toEqual([]);
+    expect(item.operatorWarnings.join(' ')).toContain('impossible date');
+  });
+
+  it('keeps a real leap day and a valid range spanning two months', async () => {
+    for (const [line, first, last] of [['February 29, 2028', '2028-02-29', '2028-02-29'], ['April 30–May 2, 2027', '2027-04-30', '2027-05-02']] as const) {
+      const { item } = await extract([line], session(first, last, line));
+      expect(item.schedules).toHaveLength(1);
+    }
+  });
+});

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { createPreparedArtifact, prepareAndChunk } from "@kontourai/traverse";
 
 import { resolveCitationText } from "@/lib/admin/citation-text";
-import { fingerprintPreparedText } from "@/lib/ingestion/content-fingerprint";
+import { fingerprintPreparedText, fingerprintSnapshotContent } from "@/lib/ingestion/content-fingerprint";
 import { CAMP_FIELD_HINTS, CAMP_TARGET_SCHEMA } from "@/lib/ingestion/traverse-schema";
 import { listingHtml } from "../fixtures/real-crawl/replay";
 
@@ -51,6 +51,27 @@ describe("the text citations are checked against", () => {
 describe("the content fingerprint", () => {
   const request = { targetSchema: CAMP_TARGET_SCHEMA, fieldHints: CAMP_FIELD_HINTS, provider: "relay-extraction-provider:codex:gpt-6.1-sol" };
   const base = fingerprintPreparedText(preparedText, request);
+
+  it("detects a schedule change in a body module and refuses citations from the older dates", () => {
+    const page = (day: number, revision: number) => {
+      const options = JSON.stringify({ content: `<p>Workshop starts <strong>June ${day}, 2027</strong></p>`, revision });
+      return `<html><body><div id="vue-website-component-42" data-component-type="content_module"
+        data-column-id="body" data-options='${options}'></div></body></html>`;
+    };
+    const initial = page(7, 1);
+    const prepared = prepareAndChunk(initial, "html").fullText;
+    expect(prepared).toContain("Workshop starts **June 7, 2027**");
+    const artifact = createPreparedArtifact(prepared, { preparationMode: "markdown", sourceSnapshotRef: SNAPSHOT_REF });
+    const check = (body: string) => resolveCitationText({
+      snapshotRef: SNAPSHOT_REF, snapshot: { body, contentType: "html" }, preparedArtifact: artifact,
+    });
+    const fingerprint = (body: string) => fingerprintSnapshotContent(body, "html", request);
+    expect(fingerprint(initial)).toBe(fingerprintPreparedText(prepared, request));
+    expect(fingerprint(page(7, 2))).toBe(fingerprint(initial));
+    expect(check(page(7, 2))).toMatchObject({ ok: true, text: prepared });
+    expect(fingerprint(page(8, 2))).not.toBe(fingerprint(initial));
+    expect(check(page(8, 2))).toMatchObject({ ok: false, reason: "digest-mismatch" });
+  });
 
   it("keeps the image description and dates without fingerprinting inline image bytes", () => {
     const page = (byte: string, day: number) =>

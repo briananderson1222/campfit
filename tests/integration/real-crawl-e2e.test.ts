@@ -109,7 +109,7 @@ import { loadClaimBundle } from '@/lib/admin/claim-store';
 import { resolveCitationText } from '@/lib/admin/citation-text';
 import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
 import { resolveProposalSnapshot } from '@/lib/admin/shadow-auto-accept-read';
-import { storedMultiProgram, storedRefusedValues } from '@/lib/admin/proposal-extraction-status';
+import { storedRefusedValues } from '@/lib/admin/proposal-extraction-status';
 import { campLogHeldBackLabel, campLogModelLine, campLogOutcomeNote } from '@/app/admin/crawls/camp-log-view';
 import { campfitVocabulary } from '@/lib/trust-vocabulary';
 import type { CampChangeProposal } from '@/lib/admin/types';
@@ -121,6 +121,10 @@ const REVIEWER = 'reviewer@campfit.test';
 const CAMP_NAME = 'Pine Ridge Camps';
 const CAMP_URL = 'https://pineridge.example.test/dates-rates';
 const recorded = loadModelOutput();
+// The legacy recording contains three names without row membership. Keep
+// that answer intact for the ambiguity test. Exercise the review lifecycle
+// separately with just the page-level fields and no proposed program names.
+const listingFields = recorded.programs.filter(p => (p as { fieldPath: string }).fieldPath !== 'items[].name');
 
 async function seedCamp(slug = 'pine-ridge-camps', name = CAMP_NAME): Promise<string> {
   const camp = await getTestPool().query<{ id: string }>(
@@ -212,10 +216,27 @@ afterEach(async () => {
 });
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
 
-describe('a crawl of a multi-program listing page produces a reviewable, applicable proposal', () => {
-  it('extracts through the real provider, withholds the rename, and applies list fields with exact citations', async () => {
-    const campId = await seedCamp();
+describe('program identity and citation checks before applying a proposal', () => {
+  it('keeps an existing review when the model collapses several programs on a unique URL', async () => {
+    const campId = await seedCamp('junior', 'Pine Ridge Junior Camp');
+    fixture.html = listingHtml();
+    fixture.proposals = recorded.programs.filter(p => (p as { locator: string }).locator.startsWith('items[0]'));
+    await crawl([campId]);
+    const [pending] = await proposalsFor(campId);
+    expect(pending!.status).toBe('PENDING');
+
     fixture.proposals = recorded.programs;
+    const retry = await crawl([campId], { forceExtract: true });
+    expect(retry.entry(campId).error).toContain('ambiguous-multi-item');
+    expect(retry.entry(campId).error).toContain('3 programs');
+    const after = await proposalsFor(campId);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: pending!.id, status: 'PENDING', proposedChanges: pending!.proposedChanges });
+  });
+
+  it('applies page-level lists with exact citations and leaves the name alone', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
 
     const { run, entry } = await crawl([campId]);
@@ -229,17 +250,11 @@ describe('a crawl of a multi-program listing page produces a reviewable, applica
     const [proposal] = await proposalsFor(campId);
     expect(Object.keys(proposal!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing', 'schedules']);
 
-    // Three programs, un-indexed: no one program's name becomes the camp's.
     expect(proposal!.proposedChanges.name).toBeUndefined();
     // What assembly left out reaches the stored proposal, for the review page.
     expect(proposal!.rawExtraction.droppedEntries).toEqual([
       'schedules: "**First Session:** June 6th - July 6th, 2027" was left out because it has the same values as "**First Session:** June 6 - July 6th, 2027"',
     ]);
-    expect(storedMultiProgram(proposal!.rawExtraction)).toEqual({
-      names: ['Pine Ridge Junior Camp', 'High Meadow Ranch for Girls', 'Big Creek Ranch for Boys'],
-      withheldFields: ['name'],
-    });
-    expect(entry(campId).warnings?.some((w) => w.startsWith('page lists 3 programs'))).toBe(true);
     expect(proposal!.rawExtraction.modelSource).toBe('configured');
     expect(proposal!.rawExtraction.coverage).toEqual({ ranges: 1, complete: 1, unread: 0, outputTruncated: 0 });
 
@@ -291,7 +306,7 @@ describe('a crawl of a multi-program listing page produces a reviewable, applica
 
   it('refuses an excerpt that is not an exact citation, as a 422 naming the field, and applies nothing', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [created] = await proposalsFor(campId);
@@ -331,7 +346,7 @@ describe('a crawl of a multi-program listing page produces a reviewable, applica
 const LATIN1_CTA = 'Réservez dès maintenant!';
 function latin1Fixture() {
   const html = listingHtml().replaceAll('Enroll Today!', LATIN1_CTA);
-  const proposals = JSON.parse(JSON.stringify(recorded.programs).replaceAll('Enroll Today!', LATIN1_CTA)) as unknown[];
+  const proposals = JSON.parse(JSON.stringify(listingFields).replaceAll('Enroll Today!', LATIN1_CTA)) as unknown[];
   // Every character is in latin1, so each byte is its code point.
   const bytes = [...html].map((ch) => {
     const code = ch.codePointAt(0)!;
@@ -415,7 +430,7 @@ describe('a page served in a charset other than UTF-8 (Traverse 5 hashes respons
 describe('values outside a field\'s schema are flagged, never proposed, never reported as applied', () => {
   it('drops out-of-set enums and year-less dates from the proposal and names them for the reviewer', async () => {
     const campId = await seedCamp();
-    fixture.proposals = [...recorded.programs, ...recorded.invalidValues];
+    fixture.proposals = [...listingFields, ...recorded.invalidValues];
     fixture.html = listingHtml();
 
     const { entry } = await crawl([campId]);
@@ -533,7 +548,7 @@ describe('a crawl advances the crawl clock, not the verification clock', () => {
     const waiting = await seedCamp('pine-ridge-waiting', 'Pine Ridge Waiting');
     // This test exercises rotation for two distinct provider pages.
     await getTestPool().query(`UPDATE "Camp" SET "websiteUrl" = 'https://waiting.example.test/camps' WHERE id = $1`, [waiting]);
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
 
     expect((await resolveCrawlCandidates({ priority: 'never_crawled', limit: 10 })).map((c) => c.id).sort()).toEqual([crawled, waiting].sort());
@@ -563,7 +578,7 @@ describe('a crawl advances the crawl clock, not the verification clock', () => {
   it('a failed crawl records the attempt only, so a failing camp rotates behind an untried one', async () => {
     const failing = await seedCamp();
     const untried = await seedCamp('pine-ridge-untried', 'Pine Ridge Untried');
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     fixture.providerFails = true;
 
@@ -582,7 +597,7 @@ describe('a crawl advances the crawl clock, not the verification clock', () => {
 describe('an unchanged page is not re-read by the model', () => {
   it('skips extraction when only per-request noise differs, and re-extracts when the content changes', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml({ request: '1790821483', cfEmail: '6201030f1222060f0c114c0d1005' });
 
     const first = await crawl([campId]);
@@ -614,7 +629,7 @@ describe('an unchanged page is not re-read by the model', () => {
 
   it('extracts a page whose earlier crawl captured it but never finished extracting, even on a 304', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     // Served only if a request matches neither rule below, i.e. if a re-crawl
     // failed to send the validator. It has no programs, so that would fail.
     fixture.html = '<html><body><main><h1>Not the listing</h1></main></body></html>';
@@ -660,7 +675,7 @@ describe('explicit crawl targets', () => {
 describe('a run never stays RUNNING after it stopped', () => {
   it('ends FAILED when the run itself throws', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
 
     const thrown = await runCrawlPipeline({
@@ -694,7 +709,7 @@ describe('a run never stays RUNNING after it stopped', () => {
     );
 
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
 
@@ -754,14 +769,14 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
     expect(request).toContain('items[].schedules[].startDate');
     expect(request).not.toContain('items[].contactPhone');
     await checkConflict(failedRunId, CAMP_URL);
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     await crawl([campId]);
     expect(modelRequests()).toBe(2);
   });
 
   it('extracts an unchanged page again and replaces the pending proposal only once the new one exists', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [pending] = await proposalsFor(campId);
@@ -778,7 +793,7 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
 
   it('leaves the pending proposal pending when the recrawl writes nothing', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [pending] = await proposalsFor(campId);
@@ -792,7 +807,7 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
 
   it('keeps the pending proposal when the replacement cannot be written', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [pending] = await proposalsFor(campId);
@@ -808,7 +823,7 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
 
   it('leaves exactly one pending proposal when two recrawls finish together', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
 
@@ -850,7 +865,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
 
   it('withholds a different reading of the same page text, says so, and proposes everything once the page changes', async () => {
     const campId = await seedCamp();
-    fixture.proposals = [...recorded.programs, ...campTypes];
+    fixture.proposals = [...listingFields, ...campTypes];
     fixture.html = listingHtml();
     await crawl([campId]);
     const [first] = await proposalsFor(campId);
@@ -861,7 +876,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
 
     // The approval changed the camp, so the page is read once more. The
     // second answer also leaves one camp type out, as a real model did.
-    fixture.proposals = [...reworded(recorded.programs), campTypes[0]];
+    fixture.proposals = [...reworded(listingFields), campTypes[0]];
     const after = await crawl([campId]);
     expect(modelRequests()).toBe(2);
     expect(after.entry(campId).status).toBe('no_changes');
@@ -901,7 +916,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
     // The page changes (a price). Nothing is withheld any more: every field
     // the model now reads differently is proposed, the reworded ones included.
     fixture.html = listingHtml().replace('$3,850', '$3,950');
-    fixture.proposals = ([...reworded(recorded.programs), ...campTypes] as Answer[]).map((proposal) => ({
+    fixture.proposals = ([...reworded(listingFields), ...campTypes] as Answer[]).map((proposal) => ({
       ...proposal,
       value: proposal.value === 3850 ? 3950 : proposal.value,
       excerpt: proposal.excerpt.replace('$3,850', '$3,950'),
@@ -918,7 +933,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
   it('proposes a changed price on a changed page even when its row cites text that does not hold the price', async () => {
     const campId = await seedCamp();
     // The junior tier is cited by its header, which states no amount.
-    const headerCited = (amount: number) => (recorded.programs as Answer[]).map((proposal) =>
+    const headerCited = (amount: number) => (listingFields as Answer[]).map((proposal) =>
       proposal.fieldPath.startsWith('items[].pricing[].') && proposal.excerpt.startsWith('15 Day Sessions')
         ? { ...proposal, excerpt: '15 Day Sessions', value: proposal.value === 3850 ? amount : proposal.value }
         : proposal);
@@ -941,7 +956,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
   it('never treats a list approved from an incomplete read as the page\'s list', async () => {
     const campId = await seedCamp();
     // The part of the page that was read held only the first program.
-    fixture.proposals = (recorded.programs as (Answer & { locator: string })[]).filter((proposal) => proposal.locator.startsWith('items[0]'));
+    fixture.proposals = (listingFields as (Answer & { locator: string })[]).filter((proposal) => proposal.locator.startsWith('items[0]'));
     fixture.html = listingHtml();
     process.env.TRAVERSE_CHUNK_SIZE = '1000';
     fixture.failAfterFirstCall = true;
@@ -958,7 +973,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
     // The same page, read in full: what the partial read missed is proposed.
     fixture.failAfterFirstCall = false;
     delete process.env.TRAVERSE_CHUNK_SIZE;
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     const full = await crawl([campId]);
     expect(full.entry(campId).incomplete).toBeUndefined();
     expect(full.entry(campId).status).toBe('ok');
@@ -971,7 +986,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
 
   it('returns the re-derived verification from the approve route', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [proposal] = await proposalsFor(campId);
@@ -1023,7 +1038,7 @@ describe('crawl timestamps come from the database clock', () => {
   it('records an unchanged page\'s freshness on the database clock, whatever the application clock says', async () => {
     const pool = getTestPool();
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
 
@@ -1050,7 +1065,7 @@ describe('crawl timestamps come from the database clock', () => {
 describe('the unchanged-page skip only applies to a settled result', () => {
   it('retries a crawl whose proposal could not be written', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     const pool = getTestPool();
     await pool.query(`CREATE OR REPLACE FUNCTION block_proposal_insert() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'fixture: proposal insert blocked'; END $$ LANGUAGE plpgsql`);
@@ -1075,7 +1090,7 @@ describe('the unchanged-page skip only applies to a settled result', () => {
 
   it('does not record an incomplete read as the text that was extracted', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     process.env.TRAVERSE_CHUNK_SIZE = '1000';
     fixture.failAfterFirstCall = true;
@@ -1101,7 +1116,7 @@ describe('the unchanged-page skip only applies to a settled result', () => {
   it.each([0, -25, 25, -5000, 5000])('proposes again after a rejection, and once more after the camp data changes (app clock %i ms off the database)', async (skewMs) => {
     if (skewMs !== 0) vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: Date.now() + skewMs });
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [first] = await proposalsFor(campId);
@@ -1135,7 +1150,7 @@ describe('the unchanged-page skip only applies to a settled result', () => {
 
 describe('batch accept runs the same checks as a single approve', () => {
   async function twoCorroboratingProposals(campId: string) {
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     await crawl([campId], { forceExtract: true });
@@ -1238,7 +1253,7 @@ describe('what the skip is keyed on', () => {
 
   it('keeps skipping a camp with a pending proposal after its data changes (a partial approval)', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     const [pending] = await proposalsFor(campId);
@@ -1255,7 +1270,7 @@ describe('what the skip is keyed on', () => {
 
   it('reads an unchanged page again when the model changes', async () => {
     const campId = await seedCamp();
-    fixture.proposals = recorded.programs;
+    fixture.proposals = listingFields;
     fixture.html = listingHtml();
     await crawl([campId]);
     await crawl([campId]);

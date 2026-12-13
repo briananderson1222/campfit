@@ -9,7 +9,8 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:3198' + path);
+  // The first authenticated request compiles the requested route in the dev server.
+  await page.waitForURL('http://127.0.0.1:3198' + path);
 }
 
 test('admin screens load at desktop and phone widths', async ({ page }) => {
@@ -1032,4 +1033,86 @@ test('a moderator compares differently named camps on the same site and keeps th
   const redirect = await page.request.get('/c/denver/camps/old-zoo', { maxRedirects: 0 });
   expect(redirect.status()).toBe(307);
   expect(redirect.headers().location).toContain('/c/denver/camps/new-zoo');
+});
+
+test('moderators can isolate public camps missing season dates and see when an earlier review closed', async ({ page }) => {
+  const db = getTestPool();
+  const { summerYear } = await import('../../lib/types');
+  const year = summerYear(new Date());
+  await db.query(`
+    INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"directoryStatus") VALUES
+      ('open-art','open-art','Art Club','https://new.example/art','denver','SUMMER_DAY','ARTS','PUBLISHED'),
+      ('dated-art','dated-art','Art Studio','https://arts.example/dated','denver','SUMMER_DAY','ARTS','PUBLISHED'),
+      ('draft-art','draft-art','Art Draft','https://arts.example/draft','denver','SUMMER_DAY','ARTS','DRAFT'),
+      ('away-art','away-art','Art Abroad','https://arts.example/away','boulder','SUMMER_DAY','ARTS','PUBLISHED');
+    INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate","archivedAt") VALUES
+      ('dated-art','Holiday','${year-1}-12-30','${year}-01-03',null),
+      ('open-art','Retired','${year}-06-12','${year}-06-15',now()),
+      ('open-art','Previous','${year-1}-06-12','${year-1}-06-15',null);
+    INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
+      VALUES ('dated-art','https://arts.example/dated','{}',0.8);
+  `);
+  await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
+    { campId: 'open-art', url: 'https://new.example/art', error: 'review-preserved: pending changes' },
+    { campId: 'dated-art', url: 'https://old.example/dated', error: 'http-error: HTTP 404' },
+    { campId: 'draft-art', url: 'https://arts.example/draft', error: 'no usable answer' },
+    { campId: 'away-art', url: 'https://arts.example/away', error: 'no usable answer' },
+  ])]);
+  await login(page, 'moderator', '/admin/crawl-failures');
+  await page.setViewportSize({ width: 375, height: 800 });
+  const main = page.locator('main').last();
+  await expect(main.getByText('Showing 3 of 3 matching camps · 3 unresolved failures')).toBeVisible();
+  await main.getByLabel('Listing', { exact: true }).selectOption('MISSING');
+  await expect(main.getByText('Art Club', { exact: true })).toBeVisible();
+  await expect(main.getByText(/The earlier review is closed/)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+  await main.getByLabel('Review status').selectOption('PENDING');
+  await expect(main.getByText(/No uncrawlable camps match/)).toBeVisible();
+  await main.getByLabel('Listing', { exact: true }).selectOption('PUBLIC');
+  await main.getByLabel('Search', { exact: true }).fill('old.example');
+  await expect(main.getByRole('link', { name: 'Failed URL' })).toHaveAttribute('href', 'https://old.example/dated');
+  await expect(main.getByRole('link', { name: 'Saved website' })).toHaveAttribute('href', 'https://arts.example/dated');
+  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
+  await main.getByLabel('Search', { exact: true }).clear();
+  await main.getByLabel('Review status').selectOption('CLEAR');
+  await main.getByLabel('Listing', { exact: true }).selectOption('HIDDEN');
+  await expect(main.getByText('Art Draft', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('an admin can attach a crawl hint only to the saved website and recover from a lost session', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category)
+      VALUES ('hint-camp','hint-camp','Camp Lab','https://old.example/lab','denver','SUMMER_DAY','ARTS');
+    UPDATE "CrawlRun" SET "errorLog" = '[{"campId":"hint-camp","url":"https://old.example/lab","error":"http-error: HTTP 404"}]'
+      WHERE id = 'failed';
+  `);
+  await login(page, 'admin', '/admin/crawl-failures');
+  const main = page.locator('main').last();
+  const hint = main.getByLabel('Add crawl hint');
+  const saveHint = main.getByRole('button', { name: 'Save crawl hint' });
+  const saveUrl = main.getByRole('button', { name: 'Save website URL' });
+  await hint.fill('Use the old calendar');
+  await main.getByLabel('Fix website URL').fill('https://www.new.example/lab');
+  await expect(hint).toBeDisabled();
+  await expect(saveHint).toBeDisabled();
+  await page.route('**/api/admin/camps/hint-camp', route => route.fulfill({ body: 'Sign in' }), { times: 1 });
+  await saveUrl.click();
+  await expect(main.getByText(/Could not confirm the website change/)).toBeVisible();
+  await expect(hint).toBeDisabled();
+  await expect(hint).toHaveValue('Use the old calendar');
+  await saveUrl.click();
+  await expect(main.getByText('Applies to every camp on new.example.')).toBeVisible();
+  await expect(hint).toHaveValue('');
+  await hint.fill('Check the registration calendar');
+  await page.route('**/api/admin/site-hints', route => route.fulfill({ body: 'Sign in' }), { times: 1 });
+  await saveHint.click();
+  await expect(main.getByText(/Could not confirm the hint/)).toBeVisible();
+  await expect(hint).toHaveValue('Check the registration calendar');
+  await saveHint.click();
+  await expect(main.getByText('Saved crawl hint for new.example')).toBeVisible();
+  await expect(hint).toHaveValue('');
+  expect((await db.query(`SELECT domain, hint FROM "CrawlSiteHint" WHERE "sourceId"='hint-camp'`)).rows)
+    .toEqual([{ domain: 'new.example', hint: 'Check the registration calendar' }]);
 });

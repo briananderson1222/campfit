@@ -40,6 +40,7 @@ const PAGE = [
   'Dates for 2026 and 2027 are below.',
   'Winter week: December 28, 2026 - January 3, 2027',
   WEEK_SIX,
+  'March 27-April 31, 2027',
   'Founded in 2009.',
   'Summer 2027 Session 1',
   'June 14 - 18',
@@ -160,6 +161,14 @@ describe('a session whose year comes from another excerpt', () => {
     const campId = await seedCamp();
     await approveAll(schedules({ excerpt: WEEK_ONE }), campId);
     expect(await datesClaim(campId)).toBe('verified');
+  });
+
+  it('does not attest a silently corrected day from an older proposal', async () => {
+    const campId = await seedCamp();
+    const excerpt = 'March 27-April 31, 2027';
+    const row = { ...ROW, startDate: '2027-03-27', endDate: '2027-04-30' };
+    await approveAll({ schedules: { old: [], new: [row], confidence: 0.9, excerpt, sourceUrl: URL, mode: 'add_items', rowCitations: [{ excerpt }] } }, campId);
+    expect(await datesClaimOf(campId)).not.toBe('verified');
   });
 
   it('fix round 5: a multi-year line with no year citation binds each date to its own year at apply', async () => {

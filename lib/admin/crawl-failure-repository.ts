@@ -1,6 +1,7 @@
 import { classifyError } from './crawl-error-kind';
 import { PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
-import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
+import { summerYear } from '@/lib/types';
+import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import { communityScopeSql } from './community-access';
 
@@ -8,6 +9,8 @@ export interface UncrawlableCampRow {
   campId: string;
   campName: string;
   campSlug: string;
+  isPublic: boolean;
+  hasSeasonDates: boolean;
   pendingReview: boolean;
   hasWebsite: boolean;
   communitySlug: string;
@@ -45,6 +48,7 @@ export async function getUncrawlableCamps(opts?: {
   communitySlugs?: string[];
   campSlugs?: string[];
   campId?: string;
+  year?: number;
   limit?: number;
 }) {
   if (opts?.communitySlugs?.length === 0) return [];
@@ -58,6 +62,7 @@ export async function getUncrawlableCamps(opts?: {
   if (opts?.campSlugs) filters.push(`AND c.slug = ANY($${values.push(opts.campSlugs)}::text[])`);
   if (opts?.campId !== undefined) filters.push(`AND c.id = $${values.push(opts.campId)}`);
 
+  const year = values.push(opts?.year ?? summerYear(new Date()));
   const result = await pool.query<UncrawlableCampRow>(
     `
       WITH recent_errors AS (
@@ -82,6 +87,9 @@ export async function getUncrawlableCamps(opts?: {
         c.id AS "campId",
         c.name AS "campName",
         c.slug AS "campSlug",
+        (c."directoryStatus" = 'PUBLISHED' AND ${NAMED_CAMP_SQL}) AS "isPublic",
+        EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+          AND s."endDate" >= make_date($${year},1,1) AND s."startDate" < make_date($${year}+1,1,1)) AS "hasSeasonDates",
         ${PENDING_SQL} AS "pendingReview",
         ${WEBSITE_SQL} AS "hasWebsite",
         c."communitySlug",
