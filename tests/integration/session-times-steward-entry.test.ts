@@ -592,6 +592,22 @@ describe('a cited time that would replace a value the reviewer was not shown', (
     expect((await sessionOf(campId)).find((s) => s.id === session!.id)).toMatchObject({ startTime: null, endTime: null });
     expect((await sessionClaim(session!.id))!.event).toMatchObject({ status: 'assumed', method: 'no-fixed-time' });
   });
+
+  it('keeps an owner-confirmed overnight exception recorded on the current event’s evidence', async () => {
+    const campId = await seedCamp();
+    await approveAll(fullChanges(NO_TIME), campId);
+    const [session] = await sessionOf(campId);
+    await recordStewardEntry(campId, { kind: 'session-no-fixed-time', scheduleId: session!.id, reason: 'Overnight camp.' }, STEWARD);
+    // A packet records its exception in the linked human evidence, with a general attestation event.
+    await getTestPool().query(`
+      INSERT INTO "SurfaceVerificationEvent" ("claimId", status, type, actor, method, "evidenceIds", "createdAt")
+      SELECT "claimId", 'verified', 'verification', actor, 'attestation', "evidenceIds", "createdAt" + interval '1 millisecond'
+      FROM "SurfaceVerificationEvent" WHERE "claimId"=$1 AND method='no-fixed-time'
+    `, ['session.' + session!.id + '.time']);
+    const result = await approveAll({ schedules: cited([weekOne(null)]) }, campId);
+    expect(result.provenanceErrors).toEqual([expect.objectContaining({ step: 'sessionTimeKept', message: expect.stringContaining('no fixed daily time') })]);
+    expect((await sessionOf(campId)).find(s => s.id === session!.id)).toMatchObject({ startTime: null, endTime: null });
+  });
 });
 
 describe('the newest event decides what a session\'s time is', () => {

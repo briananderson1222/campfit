@@ -152,6 +152,28 @@ export async function getDirectoryHistory(
         p."reviewedBy",p."reviewerNotes",coalesce(p."reviewedAt",p."createdAt"),p.id,p."sourceUrl"
       FROM "ProviderChangeProposal" p JOIN "Provider" v ON v.id=p."providerId" WHERE p.status <> 'PENDING'
       UNION ALL
+      -- Every complete review includes one website claim. Use it as the
+      -- receipt so a camp with many sessions still has one history row.
+      SELECT 'camp', c."communitySlug", c.id, c.name, e.id,
+        CASE WHEN e.method='provider-review' THEN 'Staff confirmed' ELSE 'Owner confirmed' END,
+        e.actor, e.notes, e."createdAt", null, coalesce(src."sourceRef", decision."sourceRef")
+      FROM "SurfaceVerificationEvent" e
+      JOIN "SurfaceClaimDefinition" d ON d.id=e."claimId" AND d."fieldOrBehavior"='websiteUrl'
+      JOIN "Camp" c ON c.id=d."subjectId" AND d.id='camp.' || c.id || '.field.websiteUrl'
+      JOIN "SurfaceEvidence" decision ON decision.id=ANY(e."evidenceIds") AND decision."claimId"=d.id
+        AND decision."collectedBy"=e.actor AND decision."evidenceType"='human_attestation'
+        AND decision.method='attestation'
+      LEFT JOIN "SurfaceEvidence" src ON src.id=decision.metadata->>'sourceEvidenceId'
+        AND src.id=ANY(e."evidenceIds") AND src."claimId"=d.id AND src."evidenceType"='crawl_observation'
+        AND src.metadata->>'reviewKind'='ai-source-review'
+        AND src.metadata->>'valueSha256'=decision.metadata->>'valueSha256'
+      WHERE e.type='verification' AND (
+        (e.method='provider-review' AND e.status='assumed' AND decision.metadata->>'reviewKind'='provider-review')
+        OR (e.method='attestation' AND e.status='verified' AND src.id IS NOT NULL
+          AND decision.metadata->>'reviewKind'='owner-confirmation'
+          AND decision.metadata->>'packetSha256' ~ '^[a-f0-9]{64}$'
+          AND decision."integrityRef"='sha256:' || (decision.metadata->>'packetSha256')))
+      UNION ALL
       SELECT 'camp', c."communitySlug", c.id, c.name, l.id, l."fieldName", l."changedBy",
         json_build_object('before',l."oldValue",'after',l."newValue")::text, l."changedAt", l."proposalId", null
       FROM "CampChangeLog" l JOIN "Camp" c ON c.id=l."campId"

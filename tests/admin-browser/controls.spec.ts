@@ -1360,3 +1360,61 @@ test('an admin can attach a crawl hint only to the saved website and recover fro
   expect((await db.query(`SELECT domain, hint FROM "CrawlSiteHint" WHERE "sourceId"='hint-camp'`)).rows)
     .toEqual([{ domain: 'new.example', hint: 'Check the registration calendar' }]);
 });
+
+test('a moderator can check saved camp details and session times together and detect a stale review', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Camp" (id, name, slug, "communitySlug", "websiteUrl", "campType", category, description, city, "registrationStatus")
+    VALUES ('together', 'Watercolors', 'together', 'denver', 'https://example.test/camp', 'SUMMER_DAY', 'ARTS', 'Paint outdoors', 'Denver', 'OPEN');
+    INSERT INTO "CampAgeGroup" ("campId", label) VALUES ('together','Grades K-3');
+    INSERT INTO "CampPricing" ("campId", label, amount, unit) VALUES ('together','Week',200,'PER_WEEK');
+    INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate","startTime","endTime")
+    VALUES ('together','In the park',current_date+10,current_date+14,'9:00 AM','4:00 PM')
+  `);
+  await login(page, 'moderator', '/admin/camps/together');
+  const open = page.getByText('Review camp and 1 session together', { exact: true });
+  const submit = page.getByRole('button', { name: 'Confirm camp and sessions' });
+  async function review(rate: number) {
+    await open.click();
+    const form = page.locator('details').filter({ has: submit });
+    await expect(form).toContainText('Week · $' + rate);
+    await expect(form).toContainText('9:00 AM–4:00 PM');
+    await expect(form.getByRole('link', { name: 'provider website' })).toHaveAttribute('href', 'https://example.test/camp');
+    await form.getByRole('textbox').fill('Checked the current park program brochure');
+    await form.getByRole('checkbox').check();
+  }
+  await review(200);
+  await db.query(`UPDATE "CampPricing" SET amount=225 WHERE "campId"='together'`);
+  await submit.click();
+  await expect(page.getByText(/Reload and check the latest details/)).toBeVisible();
+  await page.reload();
+  await review(225);
+  await submit.click();
+  await expect(open).toHaveCount(0);
+  await expect(page.getByTestId('mark-verified')).toHaveText('Verified');
+  await page.goto('/c/denver/camps/together');
+  await expect(page.locator('[data-trust=verified]').first()).toBeVisible();
+});
+
+test('a moderator confirms an overnight exception separately from the provider source', async ({ page }) => {
+  await getTestPool().query(`
+    INSERT INTO "Camp" (id, name, slug, "communitySlug", "websiteUrl", "campType", category, description, city, "registrationStatus")
+    VALUES ('overnight', 'Ridge', 'ridge', 'denver', 'https://example.test/camp', 'SLEEPAWAY', 'NATURE', 'Camp in the woods', 'Denver', 'OPEN');
+    INSERT INTO "CampAgeGroup" ("campId", label) VALUES ('overnight','Grades 6-8');
+    INSERT INTO "CampPricing" ("campId", label, amount, unit) VALUES ('overnight','Week',800,'PER_WEEK');
+    INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate")
+    VALUES ('overnight','Trail week',current_date+10,current_date+14)
+  `);
+  await login(page, 'moderator', '/admin/camps/overnight');
+  await page.getByText('Review camp and 1 session together', { exact: true }).click();
+  const submit = page.getByRole('button', { name: 'Confirm camp and sessions' });
+  const form = page.locator('details').filter({ has: submit });
+  await form.getByLabel(/Where did you confirm/).fill('Provider enrollment page');
+  await form.getByLabel(/I checked these/).check();
+  await submit.click();
+  await expect(form.getByLabel(/I confirmed that none/)).toBeFocused();
+  await form.getByLabel(/I confirmed that none/).check();
+  await form.getByLabel(/Why don’t daily hours apply/).fill('Campers stay on the trail until Friday.');
+  await submit.click();
+  await expect(page.getByTestId('mark-verified')).toHaveText('Verified');
+});

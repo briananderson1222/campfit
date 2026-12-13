@@ -82,6 +82,8 @@ const ALLOWED_CALLER_FILES = new Set([
   'lib/admin/review-apply.ts',
   'lib/admin/entity-admin-repository.ts',
   'lib/admin/bulk-attestation.ts',
+  // Explicit staff confirmation of a versioned camp and its complete session list.
+  'lib/admin/provider-review.ts',
   // Re-derives the cache inside a manual edit's transaction (human-initiated).
   'lib/admin/camp-repository.ts',
   // A manual session or price edit can invalidate existing evidence. Refresh only.
@@ -215,6 +217,7 @@ describe('recordEvidence/refreshCampVerificationCache caller-set tripwire (R4/AC
   it.each([
     ['lib/admin/entity-admin-repository.ts', ['updateAssistantEntityFields', 'recordCampAttestationEvidence']],
     ['lib/admin/bulk-attestation.ts', ['bulkAttestCamp']],
+    ['lib/admin/provider-review.ts', ['confirmProviderReview']],
     ['lib/admin/camp-repository.ts', ['updateAdminCampFields', 'replaceAdminCampAgeGroups']],
     ['lib/admin/verification-authority.ts', ['refreshCampVerificationCache']],
     ['lib/admin/steward-entry.ts', ['recordStewardEntry']],

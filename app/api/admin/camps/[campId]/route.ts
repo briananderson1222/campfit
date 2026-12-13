@@ -1,3 +1,4 @@
+import { confirmProviderReview } from '@/lib/admin/provider-review';
 import { canonicalTime } from '@/lib/ingestion/session-time';
 import { NextResponse } from 'next/server';
 import { CAMP_TYPE_LABELS, CATEGORY_LABELS } from '@/lib/types';
@@ -78,7 +79,22 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { action } = await req.json().catch(() => ({})) as { action?: string };
+  const body = await req.json().catch(() => null);
+  const action = body?.action;
+  if (action === 'confirm_provider_review') {
+    const overnight = body.overnightReason !== undefined || body.overnightConfirmed !== undefined;
+    if (overnight && (body.overnightConfirmed !== true || typeof body.overnightReason !== 'string' ||
+        !body.overnightReason.trim() || body.overnightReason.length > 500)) {
+      return NextResponse.json({ error: 'Confirm the overnight exception and enter a reason.' }, { status: 400 });
+    }
+    if (!communitySlug || body.confirmed !== true || typeof body.version !== 'string' ||
+        typeof body.note !== 'string' || !body.note.trim() || body.note.length > 1000) {
+      return NextResponse.json({ error: 'Check all saved values and provide a source note.' }, { status: 400 });
+    }
+    const verified = await confirmProviderReview(params.campId, communitySlug, auth.access.email, body.version, body.note, body.overnightReason);
+    return verified ? NextResponse.json({ verified }) :
+      NextResponse.json({ error: 'Reload and review the current listing.' }, { status: 409 });
+  }
   if (action !== 'mark_verified') return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 
   const result = await bulkAttestCamp(params.campId, auth.access.email);
