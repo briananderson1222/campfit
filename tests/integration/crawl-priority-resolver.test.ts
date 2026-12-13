@@ -293,7 +293,7 @@ async function sluggify(rows: { id: string }[]): Promise<string[]> {
 
 import { getQueueSummary } from '@/lib/admin/crawl-queue';
 import { getCrawlPreviewCampsByIds, searchCrawlPreviewCamps } from '@/lib/admin/crawl-repository';
-import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { canRetryExtraction, extractionRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { retryTargets } from '@/app/admin/crawls/camp-log-view';
 
 it('rotates due work, scopes counts, and leaves open reviews available only for deliberate retries', async () => {
@@ -331,6 +331,11 @@ it('limits failed extraction retries before ranking and rejects stale websites a
     const [failure] = await getUncrawlableCamps(opts);
     expect(failure.campId).toBe(rows[0].id);
     expect(canRetryExtraction(failure)).toBe(true);
+    expect(extractionRetryBlocker(failure)).toBeNull();
+    expect(extractionRetryBlocker({ ...failure, latestError: 'network: failed' })).toBe('otherFailure');
+    expect(extractionRetryBlocker({ ...failure, websiteUrl: null })).toBe('missingWebsite');
+    expect(extractionRetryBlocker({ ...failure, pendingReview: true })).toBe('pendingReview');
+    expect(extractionRetryBlocker({ ...failure, websiteUrl: 'https://other.example' })).toBe('changedWebsite');
     expect(await getUncrawlableCamps({ ...opts, campSlugs: [] })).toEqual([]);
     expect(await getUncrawlableCamps({ ...opts, communitySlugs: [] })).toEqual([]);
     expect(await getUncrawlableCamps({ ...opts, campId: rows[1].id })).toEqual([]);

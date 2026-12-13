@@ -133,6 +133,13 @@ export function ageGroupDomainIdentity(value: unknown): DomainIdentityResult {
       return domainFailure("ageGroups", field, `${field} must be finite when present`);
     }
   }
+  // A bare range can be spelled differently in the editor and the citation.
+  // Only compare equal when both numbers agree. Retain any additional wording
+  // (program, cutoff, units) and keep the original row for review and apply.
+  const range = /^ages?\s*:?\s*(\d+)\s*(?:[-–—]|to)\s*(\d+)$/i.exec(projection.label.trim());
+  if (range && Number(range[1]) === projection.minAge && Number(range[2]) === projection.maxAge) {
+    projection.label = `Ages ${projection.minAge}–${projection.maxAge}`;
+  }
   return encodeDomain("ageGroups", projection);
 }
 

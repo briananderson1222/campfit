@@ -116,9 +116,16 @@ export async function getUncrawlableCamps(opts?: {
 }
 
 /** Never apply the reduced field set to a replacement site or an open review. */
+export function extractionRetryBlocker(row: UncrawlableCampRow) {
+  if (row.pendingReview) return 'pendingReview';
+  if (!row.hasWebsite || !row.websiteUrl) return 'missingWebsite';
+  if (row.websiteUrl !== row.latestUrl) return 'changedWebsite';
+  if (classifyError(row.latestError) !== 'EXTRACTION_FAILED') return 'otherFailure';
+  return null;
+}
+
 export function canRetryExtraction(row: UncrawlableCampRow) {
-  return !row.pendingReview && row.hasWebsite && row.websiteUrl === row.latestUrl &&
-    classifyError(row.latestError) === 'EXTRACTION_FAILED';
+  return extractionRetryBlocker(row) === null;
 }
 
 export async function getUncrawlableCampCount(communitySlugs?: string[]) {

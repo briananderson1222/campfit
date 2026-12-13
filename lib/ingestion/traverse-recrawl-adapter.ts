@@ -560,6 +560,15 @@ export async function runTraverseRecrawlForCamp(
 
   const item = selection.item;
   const { extracted, confidence, excerpts, locators, rowCitations } = assembledItemToDiffInputs(item);
+  // A focused retry uses the page heading for item selection. Generic
+  // headings often omit the venue. Flag differences in the crawl log and
+  // leave any rename to a full crawl or the editor.
+  let keptName = false;
+  if (opts.catalog && opts.current.name?.trim()) {
+    const heading = typeof extracted.name === "string" ? extracted.name.trim() : "";
+    keptName = !!heading && opts.current.name.trim().toLowerCase() !== heading.toLowerCase();
+    delete extracted.name;
+  }
   const withheld = withholdListChangesFromIncompleteRun(
     computeDiff(
       opts.current,
@@ -583,6 +592,7 @@ export async function runTraverseRecrawlForCamp(
     : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint);
   const proposedChanges = decided.changes;
   const operatorWarnings = [
+    ...(keptName ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),
     ...withheld.warnings,
     ...decided.warnings,

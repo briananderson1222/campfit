@@ -42,6 +42,11 @@ jobs:
       - name: TypeScript compile check
         run: pnpm exec tsc --noEmit
 
+      - name: Check stored and extracted values against the pinned Lookout adapter
+        run: |
+          npm run test:d0-identity-hydration
+          npm run test:d1-lookout-adapter
+
       - name: Traverse replay proof (schema-directed extraction pilot)
         run: npm run test:traverse-replay
 

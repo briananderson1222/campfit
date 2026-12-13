@@ -1,4 +1,4 @@
-import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { canRetryExtraction, extractionRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
@@ -17,8 +17,19 @@ async function refresh() {
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retryExtraction };
-  const targets = retryExtraction
-    ? (await getUncrawlableCamps({ campSlugs, limit: 1000 }))
+  const failuresToCheck = retryExtraction ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
+  if (failuresToCheck && campSlugs) {
+    const bySlug = new Map(failuresToCheck.map(row => [row.campSlug, row]));
+    const skipped: Record<string, number> = {};
+    for (const slug of campSlugs) {
+      const row = bySlug.get(slug);
+      const reason = row ? extractionRetryBlocker(row) : 'noUnresolvedFailureIn45Days';
+      if (reason) skipped[reason] = (skipped[reason] ?? 0) + 1;
+    }
+    log('Skipped retry targets', JSON.stringify(skipped));
+  }
+  const targets = failuresToCheck
+    ? failuresToCheck
         .filter(canRetryExtraction)
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });

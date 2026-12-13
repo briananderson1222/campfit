@@ -804,7 +804,7 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
   await main.getByLabel('Failure Type').selectOption('EXTRACTION_FAILED');
-  await expect(main.getByText(/Any changes go to review/)).toBeVisible();
+  await expect(main.getByText(/keeps the listing name and checks ages, grades/)).toBeVisible();
   await db.query(`UPDATE "CampChangeProposal" SET status='PENDING' WHERE id='shared-review'`);
   await main.getByRole('button', { name: 'Retry camp details' }).click();
   await expect(main.getByText(/Reload the queue before retrying/)).toBeVisible();
