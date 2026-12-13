@@ -983,13 +983,19 @@ test('a moderator follows a run to the correct changes and keeps the review filt
 });
 
 test('a moderator can locate an unnamed listing hidden from the directory', async ({ page }) => {
-  await getTestPool().query(`UPDATE "Camp" SET name = 'Untitled item 12' WHERE id = 'paint'`);
-  await login(page, 'moderator', '/admin/crawls');
-  const main = page.locator('main').last();
-  await main.getByRole('link', { name: '1 hidden until named' }).click();
-  await expect(main.getByText(/Showing 1 of/)).toBeVisible();
-  await main.getByRole('link', { name: 'Untitled item 12 · Hidden until named', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/camps\/paint$/);
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category)
+    VALUES ('unnamed','unnamed','Untitled item 12','denver','SUMMER_DAY','ARTS')`);
+  try {
+    await login(page, 'moderator', '/admin/crawls');
+    const main = page.locator('main').last();
+    await main.getByRole('link', { name: '1 hidden until named' }).click();
+    await expect(main.getByText(/Showing 1 of/)).toBeVisible();
+    await main.getByRole('link', { name: 'Untitled item 12 · Hidden until named', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/camps\/unnamed$/);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='unnamed'`);
+  }
 });
 
 test('a large review queue pages through one run and keeps its filter on return', async ({ page }) => {
@@ -1578,10 +1584,17 @@ test('offline fallback retries only document loads without caching private data'
     await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
   });
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  // clients.claim() can set the controller while activation is still in progress.
+  // Prove a real navigation has passed through the worker before cutting the network.
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+  const online = await page.goto('/privacy');
+  expect(online?.status()).toBe(200);
+  expect(online?.fromServiceWorker()).toBe(true);
   await context.setOffline(true);
   try {
-    expect((await page.goto('/dashboard'))?.status()).toBe(503);
+    const offline = await page.goto('/dashboard');
+    expect(offline?.fromServiceWorker()).toBe(true);
+    expect(offline?.status()).toBe(503);
     await expect(page.getByRole('heading')).toHaveText('We couldn’t connect');
     expect(await page.evaluate(() => caches.keys())).toEqual([]);
     for (const method of ['GET', 'POST']) {
@@ -1634,6 +1647,10 @@ test('guests can share only the public camps in a comparison or cancel without c
     });
   });
   await page.goto('/c/denver/compare?camps=print,trees,paint&extra=omit#omit');
+  const comparison = page.getByRole('table');
+  await expect(comparison).toContainText('Printmaking');
+  await expect(comparison).toContainText('Watercolor Workshop');
+  await expect(comparison).not.toContainText('Forest School');
   await button(page, 'Share').click();
   await expect(page.locator('body')).toHaveAttribute('data-shared', 'http://127.0.0.1:3198/c/denver/compare?camps=print,paint');
   await expect(page.locator('body')).not.toHaveAttribute('data-copied');
