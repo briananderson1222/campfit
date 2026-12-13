@@ -25,21 +25,17 @@ import {
   STATUS_CONFIG,
   CAMP_TYPE_LABELS,
   SUMMER_WEEKS, scheduledInWeek,
-  primaryCategory, getEffectiveStatus,
+  primaryCategory,
   primaryCampType,
 } from "@/lib/types";
 import { cn, priceUnit, formatCurrency, formatAgeBand } from "@/lib/utils";
-import { formatCampDate } from "@/lib/date-format";
+import { formatRegistrationDate } from "@/lib/date-format";
 import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
 import { routes } from "@/lib/routes";
 
 const MAX_COMPARE = 3;
-
-function comparisonStatus(camp: Camp) {
-  return getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
-}
 
 interface CompareClientProps {
   initialCamps: Camp[];
@@ -180,10 +176,10 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                         <span
                           className={cn(
                             "badge text-[10px]",
-                            STATUS_CONFIG[comparisonStatus(camp)].color
+                            STATUS_CONFIG[camp.registrationStatus].color
                           )}
                         >
-                          {STATUS_CONFIG[comparisonStatus(camp)].label}
+                          {STATUS_CONFIG[camp.registrationStatus].label}
                         </span>
                         <TrustBadge camp={camp} className="text-[10px]" />
                       </div>
@@ -350,7 +346,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                     {c.registrationOpenDate ? (
                       <span className="text-sm text-amber-600 font-medium">
                         Opens{" "}
-                        {formatCampDate(c.registrationOpenDate, { month: "short", day: "numeric" })}
+                        {formatRegistrationDate(c.registrationOpenDate, c.registrationOpenTime)}
                       </span>
                     ) : (
                       <span className="text-sm text-bark-400">—</span>
@@ -382,7 +378,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                           rel="noopener noreferrer"
                           className="btn-primary text-xs py-2 justify-center"
                         >
-                          {comparisonStatus(c) === "OPEN" ? "Register" : "Visit camp website"}
+                          {c.registrationStatus === "OPEN" ? "Register" : "Visit camp website"}
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}

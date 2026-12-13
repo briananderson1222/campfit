@@ -2,9 +2,9 @@
  * seed.ts — CSV → Postgres seeder
  *
  * Reads the Denver Camps CSV files, normalizes each row using
- * CsvIngestionAdapter, then upserts into any compatible Postgres via pg.
+ * CsvIngestionAdapter, then stages new drafts for staff review.
  *
- * Run with: npx tsx scripts/seed.ts
+ * Run with npm run seed or npm run seed -- --year=2027 for a new set of CSVs.
  */
 
 import * as fs from "fs";
@@ -12,7 +12,7 @@ import * as path from "path";
 import { parse } from "csv-parse/sync";
 import { Client } from "pg";
 import { CsvIngestionAdapter, CsvFileType } from "@/lib/ingestion/csv-adapter";
-import { CampInput } from "@/lib/ingestion/adapter";
+import { stageCsvDraft } from "@/lib/ingestion/csv-draft";
 import { resolvePgConfig } from "@/lib/db-config";
 import { loadLocalEnv } from "./load-env";
 
@@ -22,14 +22,12 @@ loadLocalEnv();
 
 const DATA_DIR = path.join(process.cwd(), "data");
 
-const CSV_FILES: { file: string; type: CsvFileType }[] = [
-  { file: "Denver Camps 2026.xlsx.csv", type: "summer" },
-  { file: "Denver Camps 2026.sleepaway.xlsx.csv", type: "sleepaway" },
-  { file: "Denver Camps 2026.family.xlsx.csv", type: "family" },
-  { file: "Denver Camps 2026.winter.xlsx.csv", type: "winter" },
-  { file: "Denver Camps 2026.break.xlsx.csv", type: "break" },
-  { file: "Denver Camps 2026.virtual.xlsx.csv", type: "virtual" },
-];
+function inputFiles(year: number) {
+  const types: CsvFileType[] = ["summer", "sleepaway", "family", "winter", "break", "virtual"];
+  return types.map(type => ({
+    type, file: `Denver Camps ${year}${type === "summer" ? "" : "." + type}.xlsx.csv`,
+  }));
+}
 
 // ─── DB Connection ───────────────────────────────────────────
 
@@ -80,120 +78,29 @@ function readCsv(filePath: string): Record<string, string>[] {
 
     return records;
   } catch (e) {
+    process.exitCode = 1;
     console.error(`  Parse error: ${e}`);
     return [];
   }
 }
 
-// ─── DB Upsert ────────────────────────────────────────────────
-
-async function upsertCamp(client: Client, camp: CampInput): Promise<string | null> {
-  // Upsert camp (insert or update on slug conflict)
-  const campResult = await client.query(
-    `INSERT INTO "Camp" (
-      id, slug, name, description, notes, "campType", category,
-      "websiteUrl", "interestingDetails", city, region, neighborhood,
-      address, latitude, longitude, "lunchIncluded",
-      "registrationOpenDate", "registrationOpenTime", "registrationStatus",
-      "sourceType", "sourceUrl", "dataConfidence", "lastVerifiedAt"
-    ) VALUES (
-      gen_random_uuid()::text, $1, $2, $3, $4, $5::\"CampType\", $6::\"CampCategory\",
-      $7, $8, $9, $10, $11,
-      $12, $13, $14, $15,
-      $16::date, $17, $18::\"RegistrationStatus\",
-      $19::\"SourceType\", $20, $21::\"DataConfidence\", NOW()
-    )
-    ON CONFLICT (slug) DO UPDATE SET
-      name = EXCLUDED.name,
-      description = EXCLUDED.description,
-      notes = EXCLUDED.notes,
-      "campType" = EXCLUDED."campType",
-      category = EXCLUDED.category,
-      "websiteUrl" = EXCLUDED."websiteUrl",
-      "interestingDetails" = EXCLUDED."interestingDetails",
-      city = EXCLUDED.city,
-      neighborhood = EXCLUDED.neighborhood,
-      address = EXCLUDED.address,
-      "lunchIncluded" = EXCLUDED."lunchIncluded",
-      "registrationOpenDate" = EXCLUDED."registrationOpenDate",
-      "registrationOpenTime" = EXCLUDED."registrationOpenTime",
-      "registrationStatus" = EXCLUDED."registrationStatus",
-      "dataConfidence" = EXCLUDED."dataConfidence",
-      "updatedAt" = NOW()
-    RETURNING id`,
-    [
-      camp.slug,
-      camp.name,
-      camp.description,
-      camp.notes,
-      camp.campType,
-      camp.category,
-      camp.websiteUrl,
-      camp.interestingDetails,
-      camp.city,
-      camp.region,
-      camp.neighborhood,
-      camp.address,
-      camp.latitude,
-      camp.longitude,
-      camp.lunchIncluded,
-      camp.registrationOpenDate,
-      camp.registrationOpenTime,
-      camp.registrationStatus,
-      camp.sourceType,
-      camp.sourceUrl,
-      camp.dataConfidence,
-    ]
-  );
-
-  const campId = campResult.rows[0]?.id;
-  if (!campId) return null;
-
-  // Delete and re-insert child records (simpler than diffing)
-  await client.query(`DELETE FROM "CampAgeGroup" WHERE "campId" = $1`, [campId]);
-  await client.query(`DELETE FROM "CampSchedule" WHERE "campId" = $1`, [campId]);
-  await client.query(`DELETE FROM "CampPricing" WHERE "campId" = $1`, [campId]);
-
-  // Insert age groups
-  for (const ag of camp.ageGroups) {
-    await client.query(
-      `INSERT INTO "CampAgeGroup" (id, "campId", label, "minAge", "maxAge", "minGrade", "maxGrade")
-       VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6)`,
-      [campId, ag.label, ag.minAge, ag.maxAge, ag.minGrade, ag.maxGrade]
-    );
-  }
-
-  // Insert schedules
-  for (const s of camp.schedules) {
-    await client.query(
-      `INSERT INTO "CampSchedule" (id, "campId", label, "startDate", "endDate", "startTime", "endTime", "earlyDropOff", "latePickup")
-       VALUES (gen_random_uuid()::text, $1, $2, $3::date, $4::date, $5, $6, $7, $8)`,
-      [campId, s.label, s.startDate, s.endDate, s.startTime, s.endTime, s.earlyDropOff, s.latePickup]
-    );
-  }
-
-  // Insert pricing
-  for (const p of camp.pricing) {
-    await client.query(
-      `INSERT INTO "CampPricing" (id, "campId", label, amount, unit, "durationWeeks", "ageQualifier", "discountNotes")
-       VALUES (gen_random_uuid()::text, $1, $2, $3, $4::\"PricingUnit\", $5, $6, $7)`,
-      [campId, p.label, p.amount, p.unit, p.durationWeeks, p.ageQualifier, p.discountNotes]
-    );
-  }
-
-  return campId;
-}
-
 // ─── Main ─────────────────────────────────────────────────────
 
 async function main() {
-  console.log("🏕️  CampFit Seed Script\n");
+  const args = process.argv.slice(2);
+  const year = args.length ? Number(args[0].match(/^--year=(20\d{2})$/)?.[1]) : 2026;
+  if (!year || args.length > 1) throw new Error("Use npm run seed -- --year=2027 or omit the year for the 2026 files.");
+  const files = inputFiles(year);
+  if (!files.some(({ file }) => fs.existsSync(path.join(DATA_DIR, file)))) {
+    throw new Error(`No CSV files found for ${year} in the data directory.`);
+  }
+  console.log(`Staging ${year} camp drafts for review.`);
 
   const client = getClient();
 
   try {
     await client.connect();
-    console.log("✓ Connected to Supabase\n");
+    console.log("✓ Connected to Postgres\n");
   } catch (e) {
     console.error("✗ Connection failed:", e);
     process.exit(1);
@@ -203,7 +110,7 @@ async function main() {
   let totalSkipped = 0;
   const allErrors: { file: string; name: string; error: string }[] = [];
 
-  for (const { file, type } of CSV_FILES) {
+  for (const { file, type } of files) {
     const filePath = path.join(DATA_DIR, file);
 
     if (!fs.existsSync(filePath)) {
@@ -216,7 +123,7 @@ async function main() {
     const rows = readCsv(filePath);
     console.log(`   ${rows.length} rows read`);
 
-    const adapter = new CsvIngestionAdapter(rows, type);
+    const adapter = new CsvIngestionAdapter(rows, type, year);
     let created = 0;
     let skipped = 0;
 
@@ -228,8 +135,12 @@ async function main() {
           skipped++;
           continue;
         }
+        if (!(await stageCsvDraft(client, camp))) {
+          console.warn(`   Record ${i + 1} matches slug ${camp.slug}. Check the program and season in Directory review.`);
+          skipped++;
+          continue;
+        }
 
-        await upsertCamp(client, camp);
         created++;
 
         if (created % 25 === 0) {
@@ -243,15 +154,15 @@ async function main() {
       }
     }
 
-    console.log(`   ✓ ${created} camps seeded, ${skipped} skipped`);
+    console.log(`   ✓ ${created} drafts created, ${skipped} skipped`);
     totalCreated += created;
     totalSkipped += skipped;
   }
 
   await client.end();
 
-  console.log(`\n✅ Seed complete!`);
-  console.log(`   ${totalCreated} camps written to Supabase`);
+  console.log(`\nImport summary`);
+  console.log(`   ${totalCreated} drafts created`);
   console.log(`   ${totalSkipped} rows skipped`);
 
   if (allErrors.length > 0) {
@@ -265,4 +176,4 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main().catch(error => { console.error(error); process.exitCode = 1; });

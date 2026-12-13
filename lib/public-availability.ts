@@ -1,4 +1,25 @@
-import { denverDate, getEffectiveStatus, type Camp } from './types';
+import { denverDate, type Camp, type RegistrationStatus } from './types';
+import { CAMPFIT_TIME_ZONE } from './date-format';
+import { clockMinutes } from './ingestion/session-time';
+
+const denverClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: CAMPFIT_TIME_ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+});
+
+function registrationStatus(camp: Camp, today: string, now: Date): RegistrationStatus {
+  const { registrationStatus: status, registrationOpenDate: opening, registrationCloseDate: closing } = camp;
+  if (closing && closing < today) return 'CLOSED';
+  if (!opening) return status;
+  if (opening > today) return 'COMING_SOON';
+  if (opening === today && (status === 'COMING_SOON' || status === 'OPEN' || status === 'UNKNOWN')) {
+    const start = clockMinutes(camp.registrationOpenTime);
+    if (start !== null) {
+      const [hour, minute] = denverClock.format(now).split(':').map(Number);
+      if (hour * 60 + minute < start) return 'COMING_SOON';
+    }
+  }
+  return status === 'COMING_SOON' ? 'OPEN' : status;
+}
 
 export function currentSessions<T extends { startDate: string; endDate: string | null }>(
   schedules: T[], today = denverDate(),
@@ -10,11 +31,12 @@ export function currentSessions<T extends { startDate: string; endDate: string |
 
 /** Project the recorded history into the information a family can use today.
  * Staff review and ingestion always work from the full original record. */
-export function publicAvailability(camp: Camp, today = denverDate()): Camp {
+export function publicAvailability(camp: Camp, now = new Date()): Camp {
+  const today = denverDate(now);
   const schedules = currentSessions(camp.schedules, today);
   const opening = camp.registrationOpenDate;
   const closing = camp.registrationCloseDate ?? null;
-  let status = getEffectiveStatus(camp.registrationStatus, opening, closing, today);
+  let status = registrationStatus(camp, today, now);
   // A past opening date on its own cannot establish availability this season.
   const hasWindow = (opening && opening >= today) || (closing && closing >= today);
   if (!schedules.length && !hasWindow && status !== 'CLOSED' &&

@@ -999,7 +999,7 @@ test('families see only current sessions and old opening dates do not advertise 
   await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Register at|Add to Calendar/ })).toHaveCount(0);
   await expect(page.getByText('Registration Opens', { exact: true })).toHaveCount(0);
-  await expect(page.locator('script[type="application/ld+json"]').filter({ hasText: 'EventScheduled' })).toHaveCount(0);
+  await expect(page.locator('main script[type="application/ld+json"]')).toHaveCount(0);
   await button(page, 'Save').click();
   await expect(button(page, 'Saved')).toBeVisible();
   expect((await page.request.get('/api/camps/historic/calendar')).status()).toBe(404);
@@ -1092,6 +1092,7 @@ test('families can distinguish sessions on the same dates and download one choic
   await db.query(`
     INSERT INTO "Camp" (id, slug, name, "communitySlug", "campType", category, "registrationOpenDate", "registrationOpenTime")
     VALUES ('studio','studio','Summer Studio','denver','SUMMER_DAY','ARTS','2099-01-08','9:00 AM');
+    INSERT INTO "CampPricing" (id,"campId",label,amount,unit) VALUES ('studio-rate','studio','Half day',100,'PER_DAY');
     INSERT INTO "CampSchedule" (id, "campId", label, "startDate", "endDate", "startTime", "endTime") VALUES
       ('am','studio','Pottery','2099-06-15','2099-06-18','9:00 AM','12:00 PM'),
       ('pm','studio','Pottery','2099-06-15','2099-06-18','1:00 PM','4:00 PM'),
@@ -1102,9 +1103,20 @@ test('families can distinguish sessions on the same dates and download one choic
   const choices = page.getByRole('region', { name: 'Session dates' });
   await expect(choices.getByRole('listitem')).toHaveCount(2);
   await expect(choices).toContainText('Jun 15 – Jun 18, 2099');
-  await expect(page.getByText('January 8, 2099 at 9:00 AM')).toBeVisible();
+  await expect(page.getByText('January 8, 2099 at 9:00 AM MT')).toBeVisible();
+  const events = JSON.parse((await page.locator('main script[type="application/ld+json"]').textContent())!)['@graph'];
+  expect(events).toHaveLength(2);
+  for (const [id, hours] of [['am', '9:00 AM – 12:00 PM'], ['pm', '1:00 PM – 4:00 PM']]) {
+    expect(events).toContainEqual(expect.objectContaining({
+      url: 'https://camp.fit/c/denver/camps/studio#session-' + id,
+      name: 'Summer Studio · Pottery · ' + hours, startDate: '2099-06-15', endDate: '2099-06-18',
+    }));
+  }
+  expect(JSON.stringify(events)).not.toMatch(/availability|offers/);
   await expect(page.getByText('Hours vary by session').first()).toBeVisible();
   await expect(page.getByText('Old theme')).toHaveCount(0);
+  const listing = await (await page.request.get('/llms-full.txt')).text();
+  expect(listing).toContain('2099-01-08 at 9:00 AM MT');
   const link = choices.getByRole('link', { name: /Add Pottery.*1:00 PM – 4:00 PM to calendar/ });
   const calendar = await page.request.get((await link.getAttribute('href'))!);
   expect(calendar.status()).toBe(200);
@@ -1120,6 +1132,13 @@ test('families can distinguish sessions on the same dates and download one choic
     expect((await page.request.get('/api/camps/studio/calendar?session=' + session)).status()).toBe(404);
   }
   expect(await choices.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/c/denver');
+  const card = page.locator('.camp-card').filter({ hasText: 'Summer Studio' }).first();
+  await expect(card).toContainText('Opens Jan 8 at 9:00 AM MT');
+  expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.goto('/c/denver/compare?camps=studio,print');
+  await expect(page.getByText('Opens Jan 8 at 9:00 AM MT')).toBeVisible();
 });
 
 test('a moderator adds dates and fees to a discovery, publishes it and finds the decision', async ({page})=>{

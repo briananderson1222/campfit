@@ -9,6 +9,7 @@ export type UpcomingRegistrationCamp = {
   name: string;
   websiteUrl: string | null;
   registrationOpenDate: string;
+  registrationOpenTime: string | null;
 };
 
 export type RegistrationAlertRecipient = {
@@ -18,10 +19,11 @@ export type RegistrationAlertRecipient = {
 
 export async function getUpcomingRegistrationCamps(): Promise<UpcomingRegistrationCamp[]> {
   const { rows } = await getPool().query<UpcomingRegistrationCamp>(
-    `SELECT id, slug, "communitySlug", name, "websiteUrl", "registrationOpenDate"::text AS "registrationOpenDate"
+    `SELECT id, slug, "communitySlug", name, "websiteUrl", "registrationOpenTime", "registrationOpenDate"::text AS "registrationOpenDate"
      FROM "Camp" c
      WHERE ${PUBLIC_CAMP_SQL}
-     AND "registrationOpenDate" BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'
+     AND "registrationOpenDate" BETWEEN (now() AT TIME ZONE 'America/Denver')::date
+       AND (now() AT TIME ZONE 'America/Denver')::date + 7
      AND "registrationStatus" IN ('COMING_SOON', 'UNKNOWN')`
   );
   return rows;
@@ -58,6 +60,7 @@ export async function claimRegistrationAlert(camp: UpcomingRegistrationCamp, use
      JOIN "Camp" c ON c.id = sc."campId"
      WHERE u.id = $2 AND u.email = $3 AND u."notifyEmail" AND sc."notifyEmail"
        AND c.id = $4 AND c."registrationOpenDate" = $5::date
+       AND c."registrationOpenTime" IS NOT DISTINCT FROM $6
        AND c."registrationStatus" IN ('COMING_SOON', 'UNKNOWN') AND ${PUBLIC_CAMP_SQL}
      ON CONFLICT (id) DO UPDATE
        SET status = 'PENDING', "scheduledFor" = EXCLUDED."scheduledFor"
@@ -65,7 +68,7 @@ export async function claimRegistrationAlert(camp: UpcomingRegistrationCamp, use
           OR ("Notification".status = 'PENDING'
               AND "Notification"."scheduledFor" < EXCLUDED."scheduledFor" - INTERVAL '30 minutes')
      RETURNING id, "scheduledFor"::text`,
-    [id, user.userId, user.email, camp.id, camp.registrationOpenDate],
+    [id, user.userId, user.email, camp.id, camp.registrationOpenDate, camp.registrationOpenTime],
   );
   return rows[0];
 }

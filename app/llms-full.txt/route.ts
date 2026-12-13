@@ -14,7 +14,6 @@ import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
   CAMP_TYPE_LABELS,
-  getEffectiveStatus,
   Camp,
 } from "@/lib/types";
 import { formatAgeBand, formatCurrency, priceUnit } from "@/lib/utils";
@@ -33,7 +32,7 @@ function campToMarkdown(camp: Camp): string {
     `**Type:** ${CAMP_TYPE_LABELS[camp.campType]}`,
   ];
   if (camp.neighborhood) meta.push(`**Neighborhood:** ${camp.neighborhood}`);
-  if (camp.registrationStatus) meta.push(`**Registration:** ${getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null)}`);
+  if (camp.registrationStatus) meta.push(`**Registration:** ${camp.registrationStatus}`);
   lines.push(meta.join(" · "));
   lines.push(``);
 
@@ -80,7 +79,7 @@ function campToMarkdown(camp: Camp): string {
   }
 
   if (camp.registrationOpenDate) {
-    lines.push(`**Registration opens:** ${[camp.registrationOpenDate, camp.registrationOpenTime].filter(Boolean).join(" at ")}`);
+    lines.push(`**Registration opens:** ${camp.registrationOpenDate}${camp.registrationOpenTime ? ` at ${camp.registrationOpenTime} MT` : ""}`);
     lines.push(``);
   }
 

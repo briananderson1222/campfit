@@ -35,3 +35,12 @@ function normalizeDateInput(value: DateInput): Date {
   }
   return new Date(value);
 }
+
+export function formatRegistrationDate(
+  date: string,
+  time: string | null | undefined,
+  options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' },
+): string {
+  const day = formatCampDate(date, options);
+  return time?.trim() ? `${day} at ${time.trim()} MT` : day;
+}

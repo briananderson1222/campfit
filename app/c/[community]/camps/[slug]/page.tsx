@@ -1,4 +1,4 @@
-import { formatCampDate } from "@/lib/date-format";
+import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,7 +26,6 @@ import {
   CAMP_TYPE_LABELS,
   CAMP_TYPE_DESCRIPTIONS,
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
-  getEffectiveStatus,
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
@@ -107,14 +106,13 @@ export default async function CommunityDetailPage(
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const trust = trustStatus(camp);
 
-  const effectiveStatus = getEffectiveStatus(camp.registrationStatus, camp.registrationOpenDate, camp.registrationCloseDate ?? null);
+  const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
   const website = safeExternalHref(camp.websiteUrl);
   const registrationLink = effectiveStatus === "OPEN" ? safeExternalHref(camp.applicationUrl) ?? website : website;
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
   const categoryColor = CATEGORY_COLORS[campCategory];
-  const firstSchedule = camp.schedules[0];
   const summary = scheduleSummary(camp.schedules);
 
   const weekAvailability = SUMMER_WEEKS.map((week) => ({
@@ -124,56 +122,43 @@ export default async function CommunityDetailPage(
 
   const canonicalUrl = `${BASE_URL}/c/${params.community}/camps/${camp.slug}`;
 
-  // JSON-LD structured data
+  // Dates belong to sessions. Rates and registration status belong to the
+  // listing and cannot tell search engines what one session costs or if it has seats.
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Event",
-    name: camp.name,
-    description: camp.description,
-    url: canonicalUrl,
-    ...(camp.address && {
-      location: {
-        "@type": "Place",
-        name: camp.name,
-        address: {
-          "@type": "PostalAddress",
-          streetAddress: camp.address,
-          addressLocality: camp.city || camp.displayName,
-          addressRegion: camp.state || undefined,
-          addressCountry: "US",
-        },
-      },
+    "@graph": camp.schedules.map(session => {
+      const url = `${canonicalUrl}#session-${encodeURIComponent(session.id)}`;
+      const label = session.label.trim();
+      return {
+        "@type": "Event",
+        "@id": url,
+        url,
+        name: [camp.name, label !== camp.name && label, sessionHours(session)].filter(Boolean).join(" · "),
+        startDate: session.startDate,
+        endDate: session.endDate || session.startDate,
+        ...(camp.address && {
+          location: {
+            "@type": "Place",
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: camp.address,
+              addressLocality: camp.city || undefined,
+              addressRegion: camp.state || undefined,
+              addressCountry: "US",
+            },
+          },
+        }),
+        ...(camp.organizationName && {
+          organizer: { "@type": "Organization", name: camp.organizationName },
+        }),
+        eventStatus: "https://schema.org/EventScheduled",
+      };
     }),
-    ...(firstSchedule && {
-      startDate: firstSchedule.startDate,
-      endDate: firstSchedule.endDate,
-    }),
-    ...(camp.pricing.length > 0 && {
-      offers: camp.pricing.map((p) => ({
-        "@type": "Offer",
-        name: p.label,
-        price: p.amount,
-        priceCurrency: "USD",
-        ...(effectiveStatus === "OPEN" ? { availability: "https://schema.org/InStock" }
-          : effectiveStatus === "FULL" || effectiveStatus === "CLOSED" ? { availability: "https://schema.org/SoldOut" } : {}),
-        ...(camp.websiteUrl && { url: camp.websiteUrl }),
-      })),
-    }),
-    organizer: {
-      "@type": "Organization",
-      name: camp.name,
-    },
-    audience: {
-      "@type": "Audience",
-      audienceType: "Children",
-    },
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
   };
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
-      {firstSchedule && (
+      {camp.schedules.length > 0 && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -209,9 +194,9 @@ export default async function CommunityDetailPage(
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
               {camp.name}
             </h1>
-            {camp.websiteUrl && (
+            {website && (
               <a
-                href={camp.websiteUrl}
+                href={website}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-sm text-pine-500 hover:text-pine-600 mt-1 break-all"
@@ -319,6 +304,7 @@ export default async function CommunityDetailPage(
               <h2 id="session-heading" className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
                 Session dates
               </h2>
+              <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">Check with the provider for available spots in each session.</p>
               <ul className="divide-y divide-pine-200/50 dark:divide-pine-700/50">
                 {camp.schedules.map((session) => {
                   const { startDate, endDate, earlyDropOff, latePickup } = session;
@@ -463,7 +449,7 @@ export default async function CommunityDetailPage(
                 <DetailRow
                   icon={<Calendar className="w-4 h-4 text-pine-400" />}
                   label="Registration Opens"
-                  value={[formatCampDate(camp.registrationOpenDate, { month: "long", day: "numeric", year: "numeric" }), camp.registrationOpenTime].filter(Boolean).join(" at ")}
+                  value={formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, { month: "long", day: "numeric", year: "numeric" })}
                 />
               )}
               <DetailRow

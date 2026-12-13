@@ -3,7 +3,7 @@
  * Sends registration-opens alerts for saved camps.
  */
 
-import { formatCampDate } from "@/lib/date-format";
+import { formatRegistrationDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import { Resend } from "resend";
 
@@ -31,13 +31,14 @@ export interface RegistrationAlert {
   campSlug: string;
   communitySlug: string;
   registrationDate: string; // ISO date string
+  registrationTime?: string | null;
   websiteUrl: string;
 }
 
 export async function sendRegistrationAlert(alert: RegistrationAlert) {
   const resend = getResend();
 
-  const formattedDate = formatCampDate(alert.registrationDate, {
+  const formattedDate = formatRegistrationDate(alert.registrationDate, alert.registrationTime, {
     weekday: "long", month: "long", day: "numeric", year: "numeric",
   });
   const website = safeExternalHref(alert.websiteUrl);
@@ -48,7 +49,7 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
   const { data, error } = await resend.emails.send({
     from: notificationSender(),
     to: alert.to,
-    subject: `🏕️ Registration opens soon: ${alert.campName}`,
+    subject: `Camp registration · ${alert.campName}`,
     html: `
 <!DOCTYPE html>
 <html>
@@ -74,14 +75,14 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
   <div class="wrapper">
     <div class="card">
       <div class="logo">Camp<span>Fit</span></div>
-      <h2>Registration opening soon!</h2>
+      <h2>Registration reminder</h2>
       <p>Registration is scheduled to open for a camp you saved.</p>
       <div class="highlight">
         <strong>${escapeHtml(alert.campName)}</strong><br/>
-        <strong>📅 Registration opens: ${formattedDate}</strong>
+        <strong>📅 Registration opens: ${escapeHtml(formattedDate)}</strong>
       </div>
       <a href="${campUrl}" class="btn">View Camp Details →</a>
-      ${website ? `<p style="margin-top:16px;font-size:13px;">Or go directly to <a href="${escapeHtml(website)}">the camp's registration page</a>.</p>` : ""}
+      ${website ? `<p style="margin-top:16px;font-size:13px;">Or go directly to <a href="${escapeHtml(website)}">the camp website</a>.</p>` : ""}
     </div>
     <div class="footer">
       <p>You're receiving this because you saved this camp on CampFit.<br/>
