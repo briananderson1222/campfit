@@ -800,7 +800,7 @@ export function CampEditor({
       </div>
 
       {/* Location */}
-      <div className="glass-panel p-5">
+      <div id="camp-city" className="glass-panel scroll-mt-20 p-5">
         <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Location</h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <EditableField campId={camp.id} field="city" label="City" value={camp.city}

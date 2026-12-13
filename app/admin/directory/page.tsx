@@ -104,13 +104,14 @@ function SourceChecks({ checks }: { checks: SessionSourceCheck[] }) {
 }
 
 function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
+  const city = row.city?.trim() || (row.kind === 'camp' ? 'City needed' : row.community);
   return (
     <div className="min-w-0 space-y-1">
       <Link className="text-base font-bold underline" href={editor(row.kind, row.id)}>
         {row.name || 'Unnamed camp'}
       </Link>
       <p>
-        {[row.provider, row.address, row.city || row.community, CAMP_TYPE_LABELS[row.type as CampType]]
+        {[row.provider, row.address, city, CAMP_TYPE_LABELS[row.type as CampType]]
           .filter(Boolean)
           .join(' · ')}
       </p>

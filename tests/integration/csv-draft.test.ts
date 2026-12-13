@@ -14,11 +14,11 @@ it('stages an unverified draft once, protects staff edits and rolls back incompl
   try {
     const id = await stageCsvDraft(client, camp);
     expect(id).toBeTruthy();
-    const read = () => client.query(`SELECT c.name, c."directoryStatus", c."dataConfidence", c."lastVerifiedAt",
+    const read = () => client.query(`SELECT c.name, c.city, c."directoryStatus", c."dataConfidence", c."lastVerifiedAt",
       s.id, s."startDate"::text FROM "Camp" c JOIN "CampSchedule" s ON s."campId" = c.id WHERE c.id = $1`, [id]);
     const rows = (await read()).rows;
     expect(rows).toEqual([expect.objectContaining({
-      directoryStatus: 'DRAFT', dataConfidence: 'PLACEHOLDER', lastVerifiedAt: null, startDate: '2027-06-07',
+      city: '', directoryStatus: 'DRAFT', dataConfidence: 'PLACEHOLDER', lastVerifiedAt: null, startDate: '2027-06-07',
     })]);
     await client.query(`UPDATE "Camp" SET name = 'Reviewed studio', "directoryStatus" = 'PUBLISHED' WHERE id = $1`, [id]);
     expect(await stageCsvDraft(client, { ...camp, schedules: [] })).toBeNull();

@@ -1318,15 +1318,23 @@ test('families can distinguish sessions on the same dates and download one choic
 
 test('a moderator adds dates and fees to a discovery, publishes it and finds the decision', async ({page})=>{
   const db=getTestPool();
-  await db.query(`INSERT INTO "Camp" (id,name,slug,"websiteUrl","campType",category,"directoryStatus")
-    VALUES ('camp-draft','Aspen Day Camp','camp-draft','https://arts.example/camp','SUMMER_DAY','ARTS','DRAFT')`);
+  await db.query(`INSERT INTO "Camp" (id,name,slug,"websiteUrl","campType",category,"directoryStatus",city)
+    VALUES ('camp-draft','Aspen Day Camp','camp-draft','https://arts.example/camp','SUMMER_DAY','ARTS','DRAFT','')`);
   await login(page,'moderator','/admin/directory?tab=drafts');
   await expect(page.getByText('Aspen Day Camp')).toBeVisible();
+  await expect(page.getByRole('article').filter({hasText:'Aspen Day Camp'})).toContainText('City needed');
   await expect(page.getByText('Forest School')).toHaveCount(0);
   const publicUrl='/c/denver/camps/camp-draft';
   expect((await page.request.get(publicUrl)).status()).toBe(404);
   await page.getByRole('article').filter({hasText:'Aspen Day Camp'}).getByRole('link',{name:'Review draft'}).click();
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.getByRole('link', {name:'Add the missing city'}).click();
+  await expect(button('Edit City')).toBeInViewport();
+  await expect(button('Publish camp')).toHaveCount(0);
+  await button('Edit City').click();
+  await button('Save City').locator('..').locator('input').fill('Denver');
+  await button('Save City').click();
+  await expect(button('Publish camp')).toBeVisible();
   await button('Add session').click();
   await page.getByLabel('Option name').fill('Spring art');
   await page.getByLabel('First day').fill('2027-03-22');

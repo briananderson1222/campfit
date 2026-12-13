@@ -94,7 +94,8 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
           <p className="w-full font-bold">Draft · Hidden from families</p>
           <p className="w-full">Check the source, city, program type and session dates below. Review any matches before publishing.</p>
           {draft.ready ? <DecisionForm id={camp.id} kind="camp" version={draft.version} action="publish"/> :
-            <p>Check the name, city, website and provider status before publishing.</p>}
+            !camp.city?.trim() ? <p><a className="underline" href="#camp-city">Add the missing city</a> before publishing.</p> :
+            <p>Check the name, website and provider status before publishing.</p>}
           <DecisionForm id={camp.id} kind="camp" version={draft.version} action="decline"/>
         </div>}
       </section>

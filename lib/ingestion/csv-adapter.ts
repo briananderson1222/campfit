@@ -11,6 +11,7 @@
 
 import { CampType, summerWeeks } from "@/lib/types";
 import { CampInput, DataIngestionAdapter, IngestionResult, SourceType } from "./adapter";
+import { isDenverMetro, normalizeCity } from "./discovery/denver-metro";
 import { parsePricing } from "./price-parser";
 import { parseAgeGroups, parseColumnAgeMarker } from "./age-parser";
 import { parseHours, parseEarlyDropOff, parseLatePickup, parseWeekColumns, parseWeeksRunField } from "./schedule-parser";
@@ -147,7 +148,11 @@ export class CsvIngestionAdapter implements DataIngestionAdapter {
     const slug = slugify(name);
 
     // ── City ──
-    const city = extractCity(address) || "Denver";
+    // A partial header match for City would also match Capacity.
+    const cityColumn = Object.keys(row).find(key => key.trim().toLowerCase() === "city");
+    const suppliedCity = cityColumn && row[cityColumn]?.trim();
+    const city = suppliedCity && !/^(?:TBD|TBA|unknown|n\/?a|-+)$/i.test(suppliedCity)
+      ? suppliedCity : extractCity(address);
 
     return {
       slug,
@@ -357,17 +362,30 @@ function slugify(name: string): string {
     .slice(0, 80);
 }
 
-function extractCity(address: string): string | null {
-  if (!address) return null;
-  // Try to extract city from address like "4605 Quebec St. Denver, CO 80216"
-  const match = address.match(/,?\s*([A-Za-z\s]+),?\s*CO/i);
-  if (match) return match[1].trim();
-  // Check for known cities
-  const cities = ["Denver", "Evergreen", "Estes Park", "Boulder", "Lakewood", "Littleton", "Arvada", "Golden", "Bailey"];
-  for (const city of cities) {
-    if (address.includes(city)) return city;
+// The Denver workbook also lists mountain camps and nearby municipalities.
+// Keep these separate from the discovery area's eligibility rules.
+const OTHER_CAMP_CITIES = new Set([
+  "bailey", "black forest", "boulder", "colorado springs", "deckers", "durango",
+  "estes park", "evergreen", "florissant", "fort collins", "granby", "indian hills",
+  "keystone", "lafayette", "longmont", "louisville", "superior", "ward", "woodland park",
+]);
+
+function extractCity(address: string): string {
+  // Match a locality before a state, ZIP or the end of an address. A venue
+  // containing "Court", "Country" or "Community" is not a Colorado suffix.
+  const found = new Set<string>();
+  for (const line of address.split(/[;\n()/]|\s+and\s+|(?<=\bCO),\s+/i)) {
+    const locality = line.trim()
+      .replace(/[,\s]+\d{5}(?:-\d{4})?$/, "")
+      .replace(/[,\s]+CO(?:lorado)?\.?$/i, "");
+    const part = normalizeCity(locality).split(/[,|.]/).at(-1)?.trim() ?? "";
+    // Allow an omitted comma after a street address, but never extract
+    // "Denver" just because the venue name ends in "of Denver".
+    const name = part.replace(/^\d+ .+ \b(?:ave|avenue|st|street|blvd|boulevard|dr|drive|rd|road|ct|court|way|ln|lane) /, "");
+    if (isDenverMetro(name) || OTHER_CAMP_CITIES.has(name)) found.add(name);
   }
-  return null;
+  // Drafts with conflicting or missing locations need staff input.
+  return found.size === 1 ? [...found][0].replace(/\b[a-z]/g, letter => letter.toUpperCase()) : "";
 }
 
 function mergeContiguousAgeGroups(
