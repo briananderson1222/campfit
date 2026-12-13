@@ -55,7 +55,7 @@ import { invalidEnumMembers } from './review-format-validation';
 import { resolveCitationText, storedPreparedArtifact } from './citation-text';
 import { resolveReviewExcerpt } from './review-excerpt-resolution';
 import { textStatesTime } from '@/lib/ingestion/session-time';
-import { excerptStatesOnlyYearOf, isStretchedCitation, statesADate, statesSeveralYears, yearOnADateLine, yearsStatedIn } from '@/lib/ingestion/session-year';
+import { hasImpossibleSessionDay, excerptStatesOnlyYearOf, isStretchedCitation, statesADate, statesSeveralYears, yearOnADateLine, yearsStatedIn } from '@/lib/ingestion/session-year';
 import { keepUnstatedSessionTimes } from '@/lib/ingestion/diff-engine';
 import { deriveFieldCorroboration, type ProposalHistoryRow } from './claim-corroboration';
 import { contradictsRecentApproval } from './proposal-classification';
@@ -990,7 +990,7 @@ function checkCitations(changes: ProposedChanges, fields: readonly string[], cit
       // all (the year came from elsewhere); without one, a stretched or
       // multi-year citation must state the row's years itself.
       const ownYearStated = field !== 'schedules'
-        || (year !== undefined ? datesLinesStateNoYear(excerpt) : stretchedCitationStatesYear(excerpt, (diff.new as unknown[])[index]));
+        || (!hasImpossibleSessionDay(excerpt) && (year !== undefined ? datesLinesStateNoYear(excerpt) : stretchedCitationStatesYear(excerpt, (diff.new as unknown[])[index])));
       return resolved.state === 'verified' && ownYearStated && (year === undefined || year.checked)
         ? { checked: true, excerpt, locator: resolved.locator, ...extra }
         : { checked: false, excerpt, ...extra };

@@ -236,14 +236,14 @@ export const CAMP_TARGET_SCHEMA: TargetFieldSchema[] = [
  * per-field prompt rules).
  */
 export const CAMP_FIELD_HINTS: Record<string, string> = {
-  "items[].schedules[].startDate": "Sessions are often written as a range like 'June 9-13, 2026' — the start is the first date. A whole-summer span like 'June 8 to August 7' describing many sessions is NOT one session — only propose it as a schedule if the page genuinely offers a single continuous multi-week session, not a season overview.",
+  "items[].schedules[].startDate": "Omit impossible dates such as April 31. Never repair or roll them forward. Sessions are often written as a range like 'June 9-13, 2026' — the start is the first date. A whole-summer span like 'June 8 to August 7' describing many sessions is NOT one session — only propose it as a schedule if the page genuinely offers a single continuous multi-week session, not a season overview.",
   "items[].schedules[].endDate": "For a range like 'June 9-13, 2026' the end date is 'June 13, 2026' — pair it with the SAME session's startDate.",
   "items[].schedules[].startTime": "Quote the one text that states this session's start and end time together, with its am/pm (e.g. 'Camp runs 9am-3pm'); cite that same text for startTime and endTime. When the page states one daily time for every session, give it on each session, citing that same text. Early drop-off and late pickup are not the session's start or end. A time the page does not state is left unset.",
   "items[].schedules[].endTime": "Pair it with the SAME session's startTime, from the text that states it. Leave unset if the page does not state an end time.",
   "items[].ageGroups[].minAge": "Ground each age band in its own excerpt (e.g. 'Ages 7-9') — do not pair a minAge from one excerpt with a maxAge from a different age band's excerpt.",
-  "items[].pricing[].amount": "Report the numeric dollar amount only, without the '$' sign or any unit suffix (the unit goes in pricing[].unit).",
+  "items[].pricing[].amount": "Omit deposits and installment payments. Report the numeric dollar amount only, without the '$' sign or any unit suffix (the unit goes in pricing[].unit).",
   "items[].pricing[].unit": "Pair each unit with the SAME price entry's amount, from the same excerpt (e.g. '$450 per session' -> PER_SESSION). Do not assume PER_WEEK.",
-  "items[].name": "If the page lists several distinct camps/courses, extract EACH one as its own items[] entry with its own index — do not collapse them into one page-level name like a site title.",
+  "items[].name": "Give each program its own item index. Separate summer, winter and school breaks, and separate counselor training from camper sessions. Keep dates and fees with their program. Use the same item index for every field of that program.",
   "items[].state": "Must be a 2-letter US state abbreviation only (e.g. 'CO'), not a full state name.",
   "items[].zip": "Must be a 5-digit US zip code only.",
   "items[].registrationOpenDate": "Only set if an explicit open/start date for registration is stated — do not infer from the camp's own session dates.",

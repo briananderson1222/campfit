@@ -182,6 +182,23 @@ function isoDate(year: number, month: number, day: number): string | null {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
+// A provider may print an impossible day and the model may silently move
+// it to the preceding or following day. Reject the citation itself even
+// when the proposed ISO value parses. A missing year permits February 29.
+const NAMED_DAYS = new RegExp(
+  String.raw`\b${MONTH_WORD}\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:\s*[-–—]\s*(\d{1,2})(?:st|nd|rd|th)?\b)?(?:,?\s+((?:19|20)\d{2})\b)?`,
+  "gi",
+);
+
+export function hasImpossibleSessionDay(excerpt: string): boolean {
+  for (const [, name, day, lastDay, year] of excerpt.matchAll(NAMED_DAYS)) {
+    const month = MONTHS.indexOf(name!.slice(0, 3).toLowerCase()) + 1;
+    if (!isoDate(Number(year ?? 2000), month, Number(day))) return true;
+    if (lastDay && !isoDate(Number(year ?? 2000), month, Number(lastDay))) return true;
+  }
+  return false;
+}
+
 /**
  * A date line that states more than one year is accepted only as one session
  * stated in full across a year boundary: exactly two dates, each followed by

@@ -106,7 +106,8 @@ export default async function AdminDashboard() {
               {!metrics.fieldRejectionRates.length && <p>No reviews recorded.</p>}
             </div>
             <div>
-              <h3 className="font-bold">Website failure rates</h3>
+              <h3 className="font-bold">Crawl failures by website</h3>
+              <p className="mb-2 text-xs">Includes pages that loaded but could not be read or matched to one camp.</p>
               {metrics.siteFailureRates.map(row => <p key={row.host}>{row.host} · {Math.round(row.failureRate * 100)}% of {row.total}</p>)}
               {!metrics.siteFailureRates.length && <p>No website checks recorded.</p>}
             </div>

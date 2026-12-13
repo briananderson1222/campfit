@@ -389,7 +389,8 @@ function extractionRequest(src: IngestionSourceConfig, deps: TraversePipelineDep
   const paths = new Set(targetSchema.map(field => field.path));
   return {
     targetSchema,
-    fieldHints: Object.fromEntries(Object.entries(fieldHints).filter(([path]) => paths.has(path))),
+    // Freeform site hints apply to the whole page, including a focused retry.
+    fieldHints: Object.fromEntries(Object.entries(fieldHints).filter(([path]) => paths.has(path) || /^site-hint-\d+$/.test(path))),
   };
 }
 

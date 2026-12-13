@@ -55,7 +55,7 @@ import { isValidHttpUrl } from "@/lib/admin/onboarding-validation";
 import { validAgeBounds } from "@/lib/age-bounds";
 import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
-import { sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
+import { hasImpossibleSessionDay, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
 import {
   CAMP_TARGET_SCHEMA,
   ENUM_ARRAY_SCHEMA_PATHS,
@@ -163,6 +163,7 @@ function screenValue(relPath: string, value: unknown, excerpt: string): { ok: tr
       // stretched up to a heading is not the date's own text, and such a
       // year is taken only by the session-year rules (session-year.ts).
       if (SESSION_DATE_PATHS.has(relPath)) {
+        if (hasImpossibleSessionDay(excerpt)) return { ok: false, why: "the source lists an impossible date" };
         return yearOnADateLine(excerpt, value as string, relPath.endsWith("endDate") ? "end" : "start")
           ? { ok: true, value }
           : { ok: false, why: YEAR_NOT_IN_QUOTE };
@@ -268,9 +269,9 @@ export interface AssembledItem {
   droppedEntries: string[];
   /**
    * Present when this one item carries more than one distinct `name`: the
-   * page lists several programs and the provider did not separate them (the
-   * structured-output schema only admits un-indexed paths, so no `items[N]`
-   * index arrives). `names` are the programs seen. No single program's name
+   * page lists several programs and the provider did not separate them.
+   * The recrawl adapter rejects this mixed item before computing a diff.
+   * `names` are the programs seen. No single program's name
    * is taken as the item's name, and a scalar the programs disagree on is not
    * taken from any one of them (`withheldFields`); list fields combine every
    * program's entries.
@@ -425,7 +426,14 @@ function assembleNestedRows(
     const fp = toFieldProposal(entry.proposal, entry.relPath);
     if (entry.subIndex !== undefined) {
       const row = indexedRows.get(entry.subIndex) ?? new Map<string, FieldProposal>();
-      row.set(subField, fp);
+      // A strict answer can still assign two values to the same cell. Never
+      // let the last value silently replace the first, even on a third repeat.
+      const previous = row.get(subField);
+      if (previous && previous.candidateValue !== fp.candidateValue) {
+        row.set(subField, { ...previous, refused: "conflicting values for the same row" });
+      } else if (!previous || fp.refused) {
+        row.set(subField, fp);
+      }
       indexedRows.set(entry.subIndex, row);
     } else {
       const q = unindexedQueues.get(subField) ?? [];
@@ -930,6 +938,11 @@ export function assembleItems(
     const scheduleResult = assembleNestedRows(scheduleEntries, NESTED_ARRAY_FIELDS["schedules[]"]);
     const pricingResult = assembleNestedRows(pricingEntries, NESTED_ARRAY_FIELDS["pricing[]"]);
     warnings.push(...ageGroupResult.warnings, ...scheduleResult.warnings, ...pricingResult.warnings);
+    for (const [field, result] of [["ageGroups", ageGroupResult], ["schedules", scheduleResult], ["pricing", pricingResult]] as const) {
+      if (refusedIn(result.rows).some(fp => fp.refused === "conflicting values for the same row")) {
+        operatorWarnings.push(`Check ${field}. The crawler returned conflicting values for the same row.`);
+      }
+    }
     refuse("ageGroups", refusedIn(ageGroupResult.rows));
     refuse("pricing", refusedIn(pricingResult.rows), false);
 
@@ -994,7 +1007,11 @@ export function assembleItems(
       }
       return { row, yearCitation: found.citation };
     });
-    refuse("schedules", refusedIn(yearResolvedRows.map(({ row }) => row)), false);
+    const refusedScheduleFields = refusedIn(yearResolvedRows.map(({ row }) => row));
+    refuse("schedules", refusedScheduleFields, false);
+    if (refusedScheduleFields.some(fp => hasImpossibleSessionDay(fp.excerpt))) {
+      operatorWarnings.push("The provider lists an impossible date. Confirm the correct day before entering the schedule.");
+    }
     if (yearNotes.length > 0) {
       operatorWarnings.push(
         `${yearNotes.length} session date${yearNotes.length === 1 ? "" : "s"} not given a year from another excerpt on the page (e.g. ${yearNotes.slice(0, 3).join("; ")}) — a year the page does not settle for that session is not filled in`
@@ -1075,6 +1092,13 @@ export function assembleItems(
       const locator = rowLocator(row);
       const amount = parsePricingAmount(row.get("amount"));
       const unit = parsePricingUnit(row.get("unit"));
+      // A deposit reserves a place. Treat it as neither tuition nor a
+      // second program price, even when a model gave it a valid unit.
+      if (/\bdeposits?\b/i.test(row.get("amount")?.excerpt ?? "")) {
+        droppedPricing++;
+        operatorWarnings.push("Pricing withheld. Check the total tuition separately from the deposit.");
+        continue;
+      }
       if (amount === null || unit === null) {
         droppedPricing++;
         const missing = [amount === null ? "amount" : null, unit === null ? "unit" : null].filter(Boolean).join(" and ");

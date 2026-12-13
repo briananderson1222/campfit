@@ -493,6 +493,41 @@ function testSharedD0RelationReplayCorpus() {
 
 // ─── 1. Single-item page targets the known camp unambiguously ────────────
 
+async function testTimedOutExtraction() {
+  let cancelled = false;
+  const result = await runTraverseRecrawlForCamp({
+    campId: "camp-1",
+    websiteUrl: "https://avid4.com/day-camps/colorado/",
+    campName: "Mountain Explorers Day Camp",
+    current: makeCamp({ city: "" }),
+    extractionTimeoutMs: 10,
+    provider: {
+      name: "stalled-runtime",
+      async extract({ signal }) {
+        assert.ok(signal);
+        await new Promise<void>(resolve => {
+          const timer = setTimeout(resolve, 1000);
+          signal.addEventListener("abort", () => {
+            cancelled = true;
+            clearTimeout(timer);
+            resolve();
+          }, { once: true });
+        });
+        throw new Error("private runtime message");
+      },
+    },
+    store: createInMemorySnapshotStore(),
+    mode: "live-with-capture",
+    fetchOptions: makeFixtureFetchOptions(loadFixture("avid4-healthy.html")),
+    log: () => {},
+  });
+  assert.ok(cancelled);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "No usable answer. The model ran out of time.");
+  assert.deepEqual(result.proposedChanges, {});
+  assert.equal(result.contentFingerprint, undefined);
+}
+
 async function testSingleItemPageTargetsKnownCamp() {
   const html = loadFixture("avid4-healthy.html");
   const specs: StubProposalSpec[] = [
@@ -783,7 +818,7 @@ async function testChunkSizeReachesExtraction() {
 
 // ─── 5. AC7: admin-authored site hints reach the provider's fieldHints ───
 
-async function testSiteHintsReachProviderCall() {
+async function testSiteHintsReachProviderCall(catalog = false) {
   const html = loadFixture("avid4-healthy.html");
   let capturedFieldHints: Record<string, string> | undefined;
 
@@ -802,6 +837,8 @@ async function testSiteHintsReachProviderCall() {
     campName: "Mountain Explorers Day Camp",
     current: makeCamp({ id: "camp-5" }),
     siteHints: [hintText],
+    neighborhoods: ["West Park"],
+    catalog,
     provider: capturingProvider,
     store: createInMemorySnapshotStore(),
     mode: "live-with-capture",
@@ -812,6 +849,7 @@ async function testSiteHintsReachProviderCall() {
   assert.ok(capturedFieldHints, "the provider must receive a fieldHints object");
   const values = Object.values(capturedFieldHints ?? {});
   assert.ok(values.includes(hintText), "the admin-authored site hint text must reach the provider's fieldHints");
+  assert.equal("items[].neighborhood" in capturedFieldHints, !catalog);
   // The static per-field hints (traverse-schema.ts's CAMP_FIELD_HINTS) must
   // still be present too — the site hint AUGMENTS, never replaces them.
   assert.ok(
@@ -1299,6 +1337,7 @@ async function testCrawlPipelineWiresNotModifiedToFreshnessSeam() {
 async function main() {
   testComputeDiffBehaviorTable();
   testSharedD0RelationReplayCorpus();
+  await testTimedOutExtraction();
   await testSingleItemPageTargetsKnownCamp();
   await testMultiItemPageMatchesByName();
   await testMultiItemPageAmbiguousFailsLoud();
@@ -1307,6 +1346,7 @@ async function main() {
   await testIncompleteRunWithholdsListUpdates();
   await testChunkSizeReachesExtraction();
   await testSiteHintsReachProviderCall();
+  await testSiteHintsReachProviderCall(true);
   await testNeighborhoodHintReachesProviderCall();
   await testAllFiveCallSitesInvokeSharedPipeline();
   await testCampIdsSweepIsolatesFailures();

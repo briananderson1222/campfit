@@ -124,6 +124,8 @@ export interface TraverseRecrawlOptions {
    */
   neighborhoods?: string[];
   provider: ExtractionProvider;
+  /** Shared by every model call for this camp, including a render retry. */
+  extractionTimeoutMs?: number;
   store: SnapshotStore;
   /** fetch mode; default "live-with-capture" (prod). Tests pass "replay" or inject `fetchOptions.fetch`. */
   mode?: FetchMode;
@@ -318,6 +320,16 @@ export function summarizeCoverage(coverage: readonly ExtractionCoverageEntry[] |
   };
 }
 
+export function describeExtractionFailure(error: string, warnings: readonly string[], coverage?: readonly ExtractionCoverageEntry[]): string {
+  if (error !== "no dispatched chunk returned a usable answer") return error;
+  const reason = warnings.some(w => /^(?:chunk \d+\/\d+ \(chars:\d+-\d+\): )?response truncated at maxTokens/.test(w))
+    ? "The response reached its length limit."
+    : coverage?.some(r => r.reason === "missing-tool-call")
+      ? "The model did not submit the requested fields."
+      : "The model response could not be used.";
+  return `No usable answer. ${reason}`;
+}
+
 /** Same normalization discipline as the domain-name-generation helpers in crawl-pipeline.ts, kept local here to avoid importing FROM crawl-pipeline.ts (which imports this module after the Wave 2 rewire — a cross-import back would be circular). */
 function normalizeItemName(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -333,7 +345,8 @@ type ItemSelection =
  * Select which of the page's `AssembledItem`s corresponds to the known
  * target camp. Never guesses on ambiguity (Stop-short risk 5):
  *  - 0 items: fails as `no-items`.
- *  - 1 item on a URL unique to the listing: assume it is about the
+ *  - 1 item with several program names: no safe assignment of ages, dates or fees.
+ *  - 1 distinct item on a URL unique to the listing: assume it is about the
  *    requested camp (mirrors the retired legacy per-camp extractor's
  *    behavior, which had no multi-item concept at all).
  *  - >1 items: matched by normalized-name equality against the KNOWN camp's
@@ -344,6 +357,12 @@ type ItemSelection =
 function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false): ItemSelection {
   if (items.length === 0) {
     return { reason: "no-items", detail: "traverse extracted zero items from this page" };
+  }
+  if (items.length === 1 && items[0].multiProgram) {
+    return {
+      reason: "ambiguous-multi-item",
+      detail: `The crawler combined ${items[0].multiProgram.names.length} programs. Check the program link or add a site hint before retrying.`,
+    };
   }
   if (items.length === 1 && !sharedPage) {
     return { item: items[0] };
@@ -387,8 +406,20 @@ export async function runTraverseRecrawlForCamp(
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
   const key = JSON.stringify([src.url, src.render, src.catalog, opts.provider.name, extraFieldHints]);
   const cached = cache?.get(key);
+  // The admin route has 300 seconds for fetch, model calls and persistence.
+  // Relay forwards this signal to the SDK or CLI process group. Start the
+  // clock on the first model call so fetch failures remain distinguishable.
+  let deadline: AbortSignal | undefined;
   const fetchResult = cached ?? await runTraverseFetchAndAssemble(src, {
-    provider: opts.provider,
+    provider: {
+      name: opts.provider.name,
+      async extract(input) {
+        deadline ??= AbortSignal.timeout(opts.extractionTimeoutMs ?? 150_000);
+        const signal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline;
+        signal.throwIfAborted();
+        return opts.provider.extract({ ...input, signal });
+      },
+    },
     store: opts.store,
     // `runTraverseFetchAndAssemble` never calls `sink` (it only fetches +
     // groups) — a no-op satisfies `TraversePipelineDeps`'s structural
@@ -412,6 +443,12 @@ export async function runTraverseRecrawlForCamp(
     now: opts.now,
   });
 
+  if (deadline?.aborted) {
+    // Never offer a partial replacement, even if earlier chunks succeeded.
+    fetchResult.ok = false;
+    fetchResult.extractionError = "No usable answer. The model ran out of time.";
+    delete fetchResult.contentFingerprint;
+  }
   if (!cached) cache?.set(key, fetchResult);
   const coverage = summarizeCoverage(fetchResult.coverage);
   const shared = {
@@ -458,8 +495,11 @@ export async function runTraverseRecrawlForCamp(
   }
 
   if (!fetchResult.ok) {
-    const error =
+    const failure =
       fetchResult.fetchError ?? fetchResult.extractionError ?? "traverse: fetch/extraction failed with no snapshot";
+    // The queue persists the error but not raw adapter warnings. Surface only
+    // controlled reasons, never a provider response or extracted page text.
+    const error = describeExtractionFailure(failure, fetchResult.warnings, fetchResult.coverage);
     return {
       ok: false,
       error,

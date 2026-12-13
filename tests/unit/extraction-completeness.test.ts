@@ -62,3 +62,16 @@ describe('extraction completeness', () => {
     expect(hitOutputCap({ reason: 'provider-failure', coverage: [{ chunk: 1, start: 0, end: 5, status: 'unread', reason: 'provider-failure' }] })).toBe(false);
   });
 });
+
+describe("a failed read in the staff queue", () => {
+  it("distinguishes a length limit from a missing tool result without persisting provider warnings", async () => {
+    const { describeExtractionFailure } = await import("@/lib/ingestion/traverse-recrawl-adapter");
+    const error = "no dispatched chunk returned a usable answer";
+    const coverage = [{ chunk: 1, start: 0, end: 50, status: "unread", reason: "missing-tool-call" }] as const;
+    const warnings = ["chunk 1/1 (chars:0-50): response truncated at maxTokens; proposals may be incomplete", "private response"];
+    expect(describeExtractionFailure(error, warnings, coverage)).toBe("No usable answer. The response reached its length limit.");
+    expect(describeExtractionFailure(error, [], coverage)).toContain("did not submit");
+    expect(describeExtractionFailure(error, ["private response"])).not.toContain("private");
+    expect(describeExtractionFailure("http-error: HTTP 404", warnings)).toBe("http-error: HTTP 404");
+  });
+});

@@ -14,15 +14,15 @@ function recommendation(kind: string, pending: boolean) {
         ? 'The last crawl kept the pending proposal.'
         : 'The earlier review is closed. Check the current listing before starting another crawl.';
     case 'EXTRACTION_FAILED':
-      return 'The model could not read the listing. Check that the link goes directly to this program.';
+      return 'The page loaded. Check the program link and try a focused retry. If it fails again, enter confirmed details in the camp editor.';
     case 'MISSING_PAGE':
       return 'Check the provider’s site for a new program page before changing the link.';
     case 'BLOCKED':
-      return 'Site blocks bots. Verify manually or use provider-level hints/manual edits.';
+      return 'The site refused the request. Check the program page manually and enter confirmed details in the camp editor.';
     case 'ROBOTS_BLOCKED':
-      return "robots.txt disallows this bot. Confirm that's intentional, or verify/fill this camp manually instead of crawling.";
+      return "This site does not allow automated visits. Check the page manually and update the camp editor.";
     case 'JS_OR_THIN_PAGE':
-      return 'Page may require JS/manual extraction. Fill fields manually if needed.';
+      return 'Check whether the schedule appears after the page loads or on a separate booking page.';
     case 'SERVER_ERROR':
       return 'Source site unstable. Retry later or verify manually.';
     case 'HTTP_ERROR':
@@ -40,13 +40,13 @@ function recommendation(kind: string, pending: boolean) {
     case 'NO_ITEMS':
       return 'Traverse found no extractable camp/program content on this page. Verify the URL points at a program page.';
     case 'AMBIGUOUS_MATCH':
-      return "This page lists multiple programs and traverse couldn't tell which one is this camp. Point the URL at this camp's own detail page, or add a disambiguating crawl hint.";
+      return "Several programs share this page. Look for a link to this camp’s dates and location before retrying.";
     case 'PARSE_FAILURE':
-      return 'Prompt/model issue or malformed response. Retry after crawl tuning.';
+      return 'The crawler could not read the response. Check the crawl log before retrying.';
     case 'FETCH_FAILURE':
       return 'Network error reaching the source page. Retry later or verify the URL manually.';
     default:
-      return 'Investigate source URL and fill or archive manually.';
+      return 'Check the program page and crawl log before editing the listing.';
   }
 }
 
@@ -167,7 +167,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
               <option value="TIMEOUT">Timeout</option>
               <option value="INVALID_URL">Invalid URL</option>
               <option value="REVIEW_PRESERVED">Review preserved</option>
-              <option value="EXTRACTION_FAILED">No model response</option>
+              <option value="EXTRACTION_FAILED">Unusable model response</option>
               <option value="CONFIG_ERROR">Config error</option>
               <option value="NO_SNAPSHOT">No snapshot</option>
               <option value="NO_ITEMS">No items found</option>
@@ -191,6 +191,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
           const changedSource = !!savedUrl && !!row.latestUrl && savedUrl !== row.latestUrl;
           const currentSource = changedSource && safeExternalHref(savedUrl);
           const dirty = effectiveUrl.trim() !== savedUrl;
+          const busy = savingUrlFor === row.campId || savingHintFor === row.campId || retryingFor === row.campId;
           const focused = kind === 'EXTRACTION_FAILED' && !row.pendingReview && !!savedUrl && savedUrl === row.latestUrl && !dirty;
           return (
             <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
@@ -215,7 +216,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                   <Link href={`/admin/crawls?runId=${row.latestRunId}`} className="btn-secondary text-xs">View crawl log</Link>
                   {row.pendingReview && <Link className="btn-secondary text-xs" href={`/admin/review?campId=${row.campId}`}>Review pending changes</Link>}
                   {retryRuns[row.campId] && <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-secondary text-xs">Follow retry</Link>}
-                  <button disabled={!!row.pendingReview || !!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
+                  <button disabled={busy || row.pendingReview || !!retryingFor || dirty || !savedUrl || !!retryRuns[row.campId]}
                     onClick={async () => {
                       setRetryingFor(row.campId);
                       setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -225,7 +226,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                           body: JSON.stringify({ failedRunId: row.latestRunId, websiteUrl: savedUrl }),
                         });
                         const body = await res.json().catch(() => ({}));
-                        if (!res.ok || !body.runId) throw new Error(body.error ?? 'Failed to retry crawl');
+                        if (!res.ok || !body?.runId) throw new Error(body?.error ?? 'Failed to retry crawl');
                         setRetryRuns(prev => ({ ...prev, [row.campId]: body.runId }));
                         setRowMessages((prev) => ({ ...prev, [row.campId]: `Retry started · run ${body.runId}` }));
                       } catch (error) {
@@ -269,12 +270,13 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                   <div className="flex gap-2">
                     <input
                       id={`url-${row.campId}`}
+                      disabled={busy}
                       value={effectiveUrl}
                       onChange={(event) => setDraftUrls((prev) => ({ ...prev, [row.campId]: event.target.value }))}
                       placeholder="https://..."
                       className="min-w-0 flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
-                    <button aria-label="Save website URL" disabled={!!savingUrlFor || !dirty || !effectiveUrl.trim()}
+                    <button aria-label="Save website URL" disabled={busy || !!savingUrlFor || !dirty || !effectiveUrl.trim()}
                       onClick={async () => {
                         setSavingUrlFor(row.campId);
                         setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
@@ -285,7 +287,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                             body: JSON.stringify({ websiteUrl: effectiveUrl.trim() || null }),
                           });
                           const body = await res.json().catch(() => ({}));
-                          if (!res.ok) throw new Error(body.error ?? 'Failed to save URL');
+                          if (!res.ok || body?.ok !== true) throw new Error(body?.error ?? 'Could not confirm the website change. Check your sign-in and try again.');
                           if (domainOf(effectiveUrl.trim()) !== domain) setDraftHints(prev => ({ ...prev, [row.campId]: '' }));
                           setSavedUrls(prev => ({ ...prev, [row.campId]: effectiveUrl.trim() }));
                           setRetryRuns(prev => ({ ...prev, [row.campId]: '' }));
@@ -305,11 +307,12 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
 
                 {canManageHints && <div className="rounded-xl border border-cream-300 bg-white/70 p-3">
                   <label htmlFor={`hint-${row.campId}`} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Add crawl hint</label>
+                  {domain && !dirty && <p className="mb-2 text-xs">Applies to every camp on <strong>{domain}</strong>.</p>}
                   <div className="flex gap-2">
                     <input id={`hint-${row.campId}`}
                       value={draftHints[row.campId] ?? ''}
                       onChange={(event) => setDraftHints((prev) => ({ ...prev, [row.campId]: event.target.value }))}
-                      disabled={dirty || !domain}
+                      disabled={busy || dirty || !domain}
                       placeholder={dirty ? 'Save the website first' : domain ? `Hint for ${domain}` : 'Add a website first'}
                       className="min-w-0 flex-1 rounded-lg border border-cream-300 px-3 py-2 text-sm"
                     />
@@ -330,7 +333,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                             }),
                           });
                           const body = await res.json().catch(() => ({}));
-                          if (!res.ok) throw new Error(body.error ?? 'Failed to save hint');
+                          if (!res.ok || !body?.id || body.domain !== domain) throw new Error(body?.error ?? 'Could not confirm the hint. Check your sign-in and try again.');
                           setDraftHints((prev) => ({ ...prev, [row.campId]: '' }));
                           setRowMessages((prev) => ({ ...prev, [row.campId]: `Saved crawl hint for ${domain}` }));
                         } catch (error) {
@@ -339,7 +342,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                           setSavingHintFor(null);
                         }
                       }}
-                      aria-label="Save crawl hint" disabled={!!savingHintFor || dirty || !domain || !(draftHints[row.campId] ?? '').trim()}
+                      aria-label="Save crawl hint" disabled={busy || !!savingHintFor || dirty || !domain || !(draftHints[row.campId] ?? '').trim()}
                       className="btn-secondary text-xs disabled:opacity-40"
                     >
                       {savingHintFor === row.campId ? <Loader2 className="inline h-3 w-3 animate-spin" /> : <Lightbulb className="inline h-3 w-3" />}

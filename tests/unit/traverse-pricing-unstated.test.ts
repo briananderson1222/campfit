@@ -114,3 +114,22 @@ describe('pricing entries the page does not state', () => {
     expect(assembledItemToDiffInputs(item).extracted).not.toHaveProperty('pricing');
   });
 });
+
+it('holds tuition for review if a deposit is presented as another price tier', () => {
+  const item = only([...COMPLETE,
+    proposal('items[].pricing[].amount', [0, 2], 250, 'A $250 deposit is required'),
+    proposal('items[].pricing[].unit', [0, 2], 'PER_SESSION', 'A $250 deposit is required'),
+  ]);
+  expect(item.pricing).toEqual([]);
+  expect(item.operatorWarnings.join(' ')).toContain('deposit');
+});
+
+it('withholds a list if one row has two conflicting amounts, even when the first repeats', () => {
+  const item = only([...COMPLETE,
+    proposal('items[].pricing[].amount', [0, 0], 500, '$500 per session'),
+    proposal('items[].pricing[].amount', [0, 0], 450, '$450 per session'),
+  ]);
+  expect(item.pricing).toEqual([]);
+  expect(item.operatorWarnings.join(' ')).toContain('conflicting values for the same row');
+  expect(only([...COMPLETE, ...COMPLETE]).pricing).toHaveLength(2);
+});
