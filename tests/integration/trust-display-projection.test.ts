@@ -69,3 +69,23 @@ describe('trust display projection', () => {
     expect(canBuildReviewTrustBundle({ snapshotRef: 'snapshot:1', citation: { text: 'body', space: 'snapshot-body' } }, { schedules: { old: [], new: [], confidence: 1 } }, ['schedules'])).toBe(true);
   });
 });
+
+it('shows a packet as owner-confirmed only when the event binds the observed value and the owner decision', () => {
+  const base = human();
+  const claimId = base.claims[0].id;
+  const valueSha256 = 'a'.repeat(64);
+  const packetSha256 = 'b'.repeat(64);
+  const source = { ...base.evidence[0], id: 'source', claimId, method: 'observation' as const,
+    evidenceType: 'crawl_observation' as const, integrityRef: 'sha256:' + 'c'.repeat(64),
+    metadata: { reviewKind: 'ai-source-review', valueSha256 }, collectedBy: 'assistant' };
+  const decision = { ...base.evidence[0], id: 'owner', claimId, method: 'attestation' as const,
+    evidenceType: 'human_attestation' as const, collectedBy: base.events[0].actor,
+    integrityRef: 'sha256:' + packetSha256,
+    metadata: { reviewKind: 'owner-confirmation', valueSha256, packetSha256, sourceEvidenceId: source.id } };
+  const bundle = { ...base, evidence: [source, decision],
+    events: [{ ...base.events[0], evidenceIds: [decision.id, source.id] }] };
+  const project = () => projectTrustDisplay(bundle, {}, claimId, new Date(at));
+  expect(project()).toMatchObject({ label: 'Owner confirmed', trustOrigin: 'human', evidenceState: 'attested_no_source' });
+  decision.metadata.valueSha256 = 'd'.repeat(64);
+  expect(project().evidenceState).toBe('stale_unresolvable');
+});

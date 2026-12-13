@@ -1494,9 +1494,16 @@ async function applyRelationField(
     const { rows: noFixedTime } = await client.query<{ id: string }>(
       `SELECT s.id FROM "CampSchedule" s
         WHERE s."campId" = $1 AND s."archivedAt" IS NULL
-          AND (SELECT e.method FROM "SurfaceVerificationEvent" e
+          AND (SELECT e.method = 'no-fixed-time' OR (e.status = 'verified' AND EXISTS (
+                  SELECT 1 FROM "SurfaceEvidence" decision
+                  WHERE decision.id = ANY(e."evidenceIds") AND decision."claimId" = e."claimId"
+                    AND decision."collectedBy" = e.actor AND decision."evidenceType" = 'human_attestation'
+                    AND decision.method = 'attestation' AND decision.metadata->>'reviewKind' = 'no-fixed-time'
+                    AND length(trim(decision.metadata->>'reason')) > 0
+                ))
+                FROM "SurfaceVerificationEvent" e
                 WHERE e."claimId" = 'session.' || s.id || '.time'
-                ORDER BY e."createdAt" DESC, e.id DESC LIMIT 1) = 'no-fixed-time'`,
+                ORDER BY e."createdAt" DESC, e.id DESC LIMIT 1)`,
       [proposal.campId],
     );
     const stored = before.rows.map((row) => ({ ...row, noFixedTime: noFixedTime.some((n) => n.id === row.id) }));

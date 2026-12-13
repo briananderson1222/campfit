@@ -214,19 +214,19 @@ export interface AdminCampRow {
   hasWebsite: boolean;
 }
 
-export async function getAdminCampDetail(campId: string): Promise<AdminCampDetail | null> {
+export async function getAdminCampDetail(campId: string, queryable: Pick<import('pg').PoolClient, 'query'> = db()): Promise<AdminCampDetail | null> {
   type CampDatabaseRow = Omit<AdminCampDetail, 'ageGroups' | 'schedules' | 'pricing' | 'registrationOpenDate' | 'registrationCloseDate'> & {
     registrationOpenDate: string | Date | null;
     registrationCloseDate: string | Date | null;
   };
   const [campRes, ageRes, schedRes, priceRes] = await Promise.all([
-    db().query<CampDatabaseRow>(`SELECT c.*, CASE WHEN p.id IS NOT NULL THEN
+    queryable.query<CampDatabaseRow>(`SELECT c.*, CASE WHEN p.id IS NOT NULL THEN
       json_build_object('id', p.id, 'name', p.name, 'domain', p.domain) END AS provider
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       WHERE c.id = $1`, [campId]),
-    db().query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST`, [campId]),
-    db().query<CampSchedule>(`SELECT id, xmin::text AS version, label, "startDate"::text AS "startDate", "endDate"::text AS "endDate", "startTime", "endTime", "earlyDropOff", "latePickup" FROM "CampSchedule" WHERE "campId" = $1 AND "archivedAt" IS NULL ORDER BY "startDate" ASC`, [campId]),
-    db().query<CampPricing>(`SELECT *, xmin::text AS version FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC`, [campId]),
+    queryable.query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST, id`, [campId]),
+    queryable.query<CampSchedule>(`SELECT id, xmin::text AS version, label, "startDate"::text AS "startDate", "endDate"::text AS "endDate", "startTime", "endTime", "earlyDropOff", "latePickup" FROM "CampSchedule" WHERE "campId" = $1 AND "archivedAt" IS NULL ORDER BY "startDate" ASC, id`, [campId]),
+    queryable.query<CampPricing>(`SELECT *, xmin::text AS version FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC, id`, [campId]),
   ]);
   if (!campRes.rows[0]) return null;
   const camp = campRes.rows[0];

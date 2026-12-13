@@ -1,3 +1,5 @@
+import { getProviderReview } from '@/lib/admin/provider-review';
+import { ProviderReviewPanel } from './provider-review';
 import Link from 'next/link';
 import { getDraftStatus } from '@/lib/admin/directory-repository';
 import { DecisionForm } from '../../directory/decision';
@@ -30,13 +32,18 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
   if (!camp) notFound();
 
   const domain = domainOf(camp.websiteUrl);
-  const [draft, pendingProposals, siteHints, coverage] = await Promise.all([
+  const [draft, pendingProposals, siteHints, coverage, review] = await Promise.all([
     getDraftStatus(camp.id),
     getAdminCampPendingProposals(params.campId),
     auth.access.isAdmin ? getAdminCampSiteHints(domain) : undefined,
     deriveCampVerification(params.campId)
       .then(rollup => coverageFromRollup(rollup, camp))
       .catch(err => { console.error('[admin/camps] deriveCampVerification failed:', err); return null; }),
+    communitySlug && camp.dataConfidence !== 'VERIFIED'
+      ? getProviderReview(camp.id, communitySlug, { loaded: camp }).catch(err => {
+        console.error('[admin/camps] provider review unavailable', err);
+        return null;
+      }) : null,
   ]);
   // After the parallel reads above, not among them: it derives the camp and
   // each session, and holds no connection between reads.
@@ -93,6 +100,7 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
       </section>
 
       <div id="verification" className="mb-5 scroll-mt-20">
+        {review && !draft && !pendingProposals.length && <ProviderReviewPanel key={review.version} review={review} campId={camp.id} />}
         <MissingRequirementsPanel guidance={missingRequirements} />
       </div>
 

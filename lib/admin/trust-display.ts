@@ -60,6 +60,33 @@ export function projectTrustDisplay(
     const actor = event.actor || evidence.collectedBy;
     const at = event.verifiedAt ?? event.createdAt ?? evidence.observedAt;
 
+    // An owner-confirmed packet carries a value digest and the provider
+    // capture digest. Its summary is not a verbatim Traverse snapshot excerpt.
+    if (folded.ownStatus === 'verified' && evidence.metadata?.reviewKind === 'ai-source-review' &&
+        evidence.evidenceType === 'crawl_observation' && /^sha256:[0-9a-f]{64}$/.test(evidence.integrityRef ?? '')) {
+      const decision = folded.entailingEvidence.find(item =>
+        event.evidenceIds.includes(item.id) && item.claimId === claim.id &&
+        item.evidenceType === 'human_attestation' && item.method === 'attestation' &&
+        item.collectedBy === event.actor && (item.metadata?.reviewKind === 'owner-confirmation' ||
+          (item.metadata?.reviewKind === 'no-fixed-time' && claim.fieldOrBehavior === 'time' && !!item.metadata.reason)) &&
+        item.metadata.sourceEvidenceId === evidence.id && item.metadata.valueSha256 === evidence.metadata?.valueSha256 &&
+        /^[0-9a-f]{64}$/.test(String(item.metadata.valueSha256)) &&
+        /^[0-9a-f]{64}$/.test(String(item.metadata.packetSha256)) &&
+        item.integrityRef === 'sha256:' + item.metadata.packetSha256);
+      if (decision) return {
+        evidenceState: 'attested_no_source', trustOrigin: 'human', label: 'Owner confirmed',
+        accessibleName: 'Owner confirmed the provider details in a dated review. No inline source excerpt.',
+        actor, at, sourceRef: evidence.sourceRef, reason: evidence.excerptOrSummary,
+      };
+    }
+
+    if (mode === 'override' && event.method === 'provider-review' && evidence.metadata?.reviewKind === 'provider-review') {
+      return {
+        evidenceState: 'attested_no_source', trustOrigin: 'human', label: 'Staff confirmed',
+        accessibleName: `Provider details checked by ${actor}. No inline source excerpt.`,
+        actor, at, sourceRef: evidence.sourceRef, reason: event.notes,
+      };
+    }
     if (mode === 'override') {
       const reason = typeof evidence.metadata?.reason === 'string' ? evidence.metadata.reason : event.notes;
       return {
