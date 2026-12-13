@@ -20,7 +20,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <LangProvider>
-      <AdsenseLoader />
+      {pathname !== "/invite" && !pathname.startsWith("/auth/") && <AdsenseLoader />}
       <CommunityProvider slug={community} displayName={community}>
         <CompareProvider key={community} community={community}>
           <Nav install={install} />

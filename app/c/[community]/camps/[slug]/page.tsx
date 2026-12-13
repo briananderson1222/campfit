@@ -1,3 +1,4 @@
+import { InviteParents } from "@/components/invite-parents";
 import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
@@ -181,8 +182,8 @@ export default async function CommunityDetailPage(
           <TrustBadge camp={camp} />
         </div>
 
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-80">
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
               {camp.name}
             </h1>
@@ -198,7 +199,8 @@ export default async function CommunityDetailPage(
               </a>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
             <CompareButton slug={camp.slug} />
             <SaveButton campId={camp.id} size="lg" showLabel />
           </div>

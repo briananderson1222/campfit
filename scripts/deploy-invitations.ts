@@ -1,0 +1,27 @@
+// Apply only the invitation and account permissions migration, even on installations with
+// historical migrations applied by hand. Record it in the normal ledger.
+import { runner } from 'node-pg-migrate';
+import { getPool } from '../lib/db';
+import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
+
+const pool = getPool();
+const client = await pool.connect();
+try {
+  await runner({
+    dbClient: client, dir: MIGRATIONS_DIR, migrationsTable: MIGRATIONS_TABLE,
+    direction: 'up', file: '024_parent_invitations', checkOrder: false, verbose: false,
+  });
+  await client.query('SELECT code, "signingKey" FROM "ParentInvite" LIMIT 0');
+  await client.query('SELECT "recipientId", "inviterId", "signupNonce", "qualifiedAt" FROM "ParentReferral" LIMIT 0');
+  const { rows } = await client.query(`
+    SELECT rolname FROM pg_roles
+    WHERE rolname IN ('anon','authenticated') AND EXISTS (
+      SELECT FROM (VALUES ('"ParentInvite"'), ('"ParentReferral"'), ('"SavedCamp"'), ('"User"')) t(name)
+      WHERE has_table_privilege(rolname, t.name, 'SELECT,INSERT,UPDATE,DELETE')
+    )
+  `);
+  if (rows.length) throw new Error('Direct access to private account tables must be disabled before release.');
+} finally {
+  client.release();
+  await pool.end();
+}

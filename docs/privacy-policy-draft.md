@@ -8,7 +8,7 @@
 > [Evidence Appendix](#evidence-appendix) at the end of this document.
 
 **Effective date:** _[TO BE SET UPON PUBLICATION]_
-**Last updated:** _DRAFT — 2026-12-12 (contact process)_
+**Last updated:** _DRAFT — 2026-12-13 (family invitations)_
 
 ---
 
@@ -31,8 +31,7 @@ When you create an account, we collect:
 
 - **Email address** — required to sign in and to send you the alerts you ask
   for.
-- **Display name** — the name you enter at sign-up, or the name returned by
-  Google if you sign in with Google.
+- **Display name** — the name returned by Google if you sign in with Google.
 
 Authentication is handled by **Supabase** (our authentication and database
 provider). You can sign in two ways: with an email address and password, or
@@ -48,6 +47,14 @@ or store your password.
 When you save a camp, we store which camps you saved, the date you saved them,
 any private notes you attach, and your per-camp notification preferences. This
 lets us show you your saved list and alert you about those camps.
+
+### Invitations
+Anyone with an invitation link can see the public camps selected for sharing
+and an invitation code. When a new parent signs up through a referral, we
+associate the two account IDs and record when the reward is earned. A change in
+save limit may tell the inviter someone qualified. Neither family sees the
+other’s email address, saved list, notes or registration activity. CampFit
+does not access contacts.
 
 ### 2.3 Notification preferences
 Your account stores whether you want to receive email notifications. Toggles for
@@ -240,7 +247,7 @@ repository root. "Verified" = confirmed present in the codebase as described on
 | --- | --- | --- | --- |
 | 1 | Site is hosted at https://camp.fit; directory of Denver kids' camps | `app/layout.tsx` (BASE_URL, metadata); `components/footer.tsx` (Denver copy) | Yes |
 | 2 | Browsing without an account requires no personal info | No auth gate on public routes; only `/admin` gated in `proxy.ts` | Yes |
-| 3 | We collect email + display name on account creation | `app/api/saves/route.ts:44` (`INSERT INTO "User" (id, email, name)`); `app/auth/signup/page.tsx` | Yes |
+| 3 | We collect email and an optional Google display name | `lib/save-repository.ts`, `components/signup-form.tsx` | Yes |
 | 4 | Auth handled by Supabase; email/password + Google OAuth | `lib/supabase/server.ts`, `lib/supabase/client.ts`; `app/auth/login/page.tsx` (`signInWithOAuth({provider:"google"})`, `signInWithPassword`); `app/auth/callback/route.ts` | Yes |
 | 5 | Google shares only email + name; no photo/other Google data stored | `app/api/saves/route.ts:48` uses `user.email` + `user.user_metadata?.name` only; no avatar/photo read anywhere | Yes |
 | 6 | We never see or store passwords (Supabase manages them) | No password column in `prisma/schema.prisma` `User`; auth via `@supabase/ssr` | Yes |

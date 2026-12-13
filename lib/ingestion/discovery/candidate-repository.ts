@@ -2,18 +2,8 @@
  * lib/ingestion/discovery/candidate-repository.ts — persistence for the
  * provider-candidate review queue (I22 / #52).
  *
- * Storage is a single ADDITIVE table, "ProviderCandidate". It is deliberately
- * self-contained: it references no existing model (an approved candidate points
- * at the Provider it created by id, but there is no FK, so this table does not
- * touch the claim store / verification / admin-review models that are changing
- * on feat/verification-authority, and it can merge in any order relative to that
- * work). The canonical production migration is
- * prisma/migrations/013_provider_candidates.sql, which contains the SAME DDL as
- * PROVIDER_CANDIDATE_SCHEMA_SQL below. That migration is NOT yet wired into
- * scripts/test-db-reset.ts's SCHEMA_FILES because that file is being modified on
- * the owner's branch; `ensureProviderCandidateSchema()` (idempotent CREATE TABLE
- * IF NOT EXISTS) provisions the table for the discovery CLI and the integration
- * test without editing that shared file. See the PR body's coordination note.
+ * Migrations 013 and 017 create the queue and provenance columns. Legacy
+ * installations can still initialize them through ensureProviderCandidateSchema.
  *
  * The two write paths are strictly separated for the approval gate (R3/AC3):
  *   - `enqueueCandidate` only ever inserts a ProviderCandidate row. It NEVER
@@ -83,7 +73,19 @@ export const PROVIDER_CANDIDATE_SCHEMA_SQL = `
 `;
 
 export async function ensureProviderCandidateSchema(pool: Pool = getPool()): Promise<void> {
-  await pool.query(PROVIDER_CANDIDATE_SCHEMA_SQL);
+  // Even ADD COLUMN IF NOT EXISTS takes an exclusive lock. Avoid blocking
+  // a normal discovery run behind staff reading an already migrated queue.
+  const { rows } = await pool.query(`
+    SELECT count(*) = 5 AND
+      to_regclass('"ProviderCandidate_status_idx"') IS NOT NULL AND
+      to_regclass('"ProviderCandidate_domain_idx"') IS NOT NULL AND
+      to_regclass('"ProviderCandidate_normalizedName_idx"') IS NOT NULL AND
+      to_regclass('"ProviderCandidate_community_idx"') IS NOT NULL AND
+      to_regclass('"ProviderCandidate_aggregatorSourceId_idx"') IS NOT NULL AS ready
+    FROM pg_attribute WHERE attrelid = to_regclass('"ProviderCandidate"') AND NOT attisdropped
+      AND attname IN ('locale', 'aggregatorSourceId', 'provenanceExcerpt', 'provenanceLocator', 'snapshotSourceRef')
+  `);
+  if (!rows[0]?.ready) await pool.query(PROVIDER_CANDIDATE_SCHEMA_SQL);
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────

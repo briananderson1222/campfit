@@ -8,8 +8,8 @@
 #   eslint-config-next's import resolver loads.
 # Bump each pin with the dependency.
 allowBuilds:
-  esbuild@0.28.0: true
-  sharp@0.34.5: true
+  esbuild@0.28.2: true
+  sharp@0.35.6: true
   unrs-resolver@1.12.2: true
 
 # pnpm 11 no longer reads the "pnpm" field from package.json, and it never read
@@ -17,10 +17,24 @@ allowBuilds:
 # package.json's "overrides" block, which is kept so the two tools agree:
 #   @hono/node-server: transitive pin (no current dependent resolves it).
 #   postcss: next@16 pins postcss 8.4.31 exactly; "$postcss" lifts it to the
-#     version resolved for the root devDependency (8.5.15).
+#     version resolved for the root devDependency (8.5.35).
 overrides:
   "@hono/node-server": 1.19.14
   postcss: $postcss
+  # Patched transitive versions for Survey, Traverse and the Next build.
+  "@modelcontextprotocol/server": 2.5.0
+  "browserslist": 4.29.6
+  "brace-expansion@5": 5.1.4
+  "css-what": 8.1.0
+  "csv-parse@7": 7.0.3
+  "glob@13": 14.0.9
+  "zod@4": 4.6.7
+  "cross-spawn@7": 7.1.1
+  "esbuild@0.28": 0.28.2
+  "glob@11": 14.0.9
+  "minimatch@10": 11.0.12
+  "js-yaml@4": 4.3.2
+  "vite@7": 7.3.8
 
 # A newly published version must be at least 24 hours old before it can be
 # resolved into this lockfile. Blunts the most common supply-chain shape (a

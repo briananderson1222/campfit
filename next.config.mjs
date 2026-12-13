@@ -6,6 +6,15 @@ const nextConfig = {
   allowedDevOrigins: ['kontour.python-smelt.ts.net', '100.77.142.114'],
   async headers() {
     return [
+      ...['/invite', '/auth/:path*', '/dashboard', '/api/invites', '/api/saves'].map(source => ({
+        source,
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Cache-Control', value: 'private, no-store' },
+        ],
+      })),
       {
         source: '/manifest.json',
         headers: [{ key: 'Content-Type', value: 'application/manifest+json' }],

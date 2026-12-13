@@ -29,7 +29,9 @@ const users = ['admin', 'moderator', 'parent'].map((id) => ({
   app_metadata: { provider: 'email' },
   user_metadata: {},
   created_at: new Date().toISOString(),
+  email_confirmed_at: new Date().toISOString(),
 }));
+const confirmations = new Map<string, (typeof users)[number]>();
 const sessions = new Map<string, (typeof users)[number]>();
 // Only the external auth service is simulated. The app still uses its normal Supabase
 // clients, session cookies, access checks, database queries and mutation handlers.
@@ -44,12 +46,41 @@ const auth = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return res.end();
   const path = req.url?.split('?')[0];
   const token = req.headers.authorization?.slice('Bearer '.length) ?? '';
+  if (path === '/auth/v1/signup') {
+    let body = '';
+    for await (const data of req) body += data;
+    const input = JSON.parse(body);
+    if (input.email === 'friend@campfit.test' && input.password === 'fixture-only') {
+      const user = {
+        ...users[2], id: 'friend', email: input.email, user_metadata: input.data,
+        created_at: new Date().toISOString(), email_confirmed_at: '',
+      };
+      confirmations.set('local-confirmation', user);
+      return res.end(JSON.stringify(user));
+    }
+  }
+  if (path === '/auth/v1/authorize') {
+    const params = new URL(req.url!, origin).searchParams;
+    const target = new URL(params.get('redirect_to') ?? '/', origin);
+    if (target.origin === origin && params.get('provider') === 'google') {
+      confirmations.set('local-google', {
+        ...users[2], id: 'google-friend', email: 'google-friend@campfit.test', created_at: new Date().toISOString(),
+      });
+      target.searchParams.set('code', 'local-google');
+      return res.writeHead(302, { Location: target.href }).end();
+    }
+  }
   if (path === '/auth/v1/token') {
     let body = '';
     for await (const data of req) body += data;
     const input = JSON.parse(body);
-    const user = users.find((u) => u.email === input.email);
-    if (user && input.password === 'fixture-only') {
+    const pending = input.code_verifier && confirmations.get(input.auth_code);
+    const user = pending || users.find((u) => u.email === input.email);
+    if (user && (pending || input.password === 'fixture-only')) {
+      if (pending) {
+        confirmations.delete(input.auth_code);
+        user.email_confirmed_at = new Date().toISOString();
+      }
       const id = randomUUID();
       sessions.set(id, user);
       return res.end(

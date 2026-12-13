@@ -1,5 +1,6 @@
 "use client";
 
+import { InviteParents } from "@/components/invite-parents";
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary } from "@/lib/public-availability";
@@ -106,6 +107,8 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
             Side-by-side comparison · up to {MAX_COMPARE} camps
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {camps.length > 0 && <InviteParents camps={camps} />}
         {camps.length > 1 && (
           <button
             onClick={handleShare}
@@ -121,6 +124,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
             )}
           </button>
         )}
+        </div>
       </div>
 
       {shareLink && <label className="block text-sm mb-4">

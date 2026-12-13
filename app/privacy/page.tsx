@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata = publicMetadata('/privacy', 'Privacy Policy',
   'How CampFit collects, uses and protects your information. Draft under review.');
 
-const LAST_UPDATED = "DRAFT — 2026-12-12";
+const LAST_UPDATED = "DRAFT — 2026-12-13";
 
 type Block =
   | { kind: "p"; text: string }
@@ -73,7 +73,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Account and profile information. When you create an account we collect your email address (required to sign in and send the alerts you ask for) and a display name (the name you enter at sign-up, or the name Google returns if you sign in with Google).",
+          "Account and profile information. When you create an account we collect your email address (required to sign in and send the alerts you ask for) and, if you use Google, the name Google returns.",
       },
       {
         kind: "p",
@@ -84,6 +84,11 @@ const sections: Section[] = [
         kind: "p",
         text:
           "Saved camps and notes. When you save a camp we store which camps you saved, the date, any private notes you attach, and your per-camp notification preferences.",
+      },
+      {
+        kind: "p",
+        text:
+          "Invitations. Anyone with your link can see the public camps you choose and an invitation code. When a new parent signs up through a referral, we associate the two account IDs and record when the reward is earned. The change in save limit may tell the inviter someone qualified. We do not show either family the other’s email, saved list, notes or registration activity. CampFit does not access your contacts.",
       },
       {
         kind: "p",

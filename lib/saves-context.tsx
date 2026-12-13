@@ -49,10 +49,17 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       if (res.status === 403) {
-        setMessage("Save limit reached. Remove a camp from Saved to make room.");
+        const { limit } = await res.json();
+        if (!limit) throw new Error();
+        setMessage(limit === 5 ? "Save limit reached. Invite a friend from Saved to unlock 10 saves, or remove a camp." : "Save limit reached. Remove a camp from Saved to make room.");
         return false;
       }
-      if (!res.ok || !(await res.json()).success) throw new Error();
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error();
+      if (result.rewarded) {
+        setMessage("You both unlocked 10 free saves!");
+        router.refresh();
+      }
       revision.current++;
       setSavedIds(prev => {
         const ids = new Set(prev);
