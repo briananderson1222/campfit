@@ -54,10 +54,10 @@ function readDates(text: string, { heading, city, ages }: Program) {
       .slice(1)
       .map((line) => line.trim())
       .filter(Boolean);
-    const date = /^\*\*((?:June|July|August) .+?), 9:30 am[–-]3:30 pm(?:, no camps on June 18\\\*)?\*\*$/.exec(
-      lines[0],
-    );
-    if (date && !/20\d\d|(?:June|July|August) \d/i.test(lines.slice(1).join(' '))) return [date[1] + ', 2027'];
+    const date =
+      /^\*\*((?:June|July|August) .+?), 9:30 am[–-]3:30 pm(?:, no camps on June 18\\\*)?\*\*$/.exec(lines[0]);
+    if (date && !/20\d\d|(?:June|July|August) \d/i.test(lines.slice(1).join(' ')))
+      return [date[1] + ', 2027'];
     return;
   }
   if (section.depth !== 2) return;
@@ -85,8 +85,68 @@ function readDates(text: string, { heading, city, ages }: Program) {
   return dates;
 }
 
+// Several expeditions share both a date and a session code. Treat the grade,
+// trip and departure as part of the identity. Compare the entire table for
+// this activity, including sessions which start on the same day.
+function compareExpeditions(text: string, activity: string, schedules: Camp['schedules']) {
+  const faq = uniqueSection(text, 'Expedition FAQs');
+  const table = uniqueSection(text, 'Filter Available Camps');
+  if (
+    !faq?.text.includes(
+      'Expeditions meet at [Peak Expeditionary School, 4617 Independence Street, Wheat Ridge Colorado 80033.]',
+    ) ||
+    !table?.text.includes('SESSION LOCATION DATE GRADE STATUS REGISTRATION LINK')
+  )
+    return;
+  const expected = schedules.filter((s) => s.startDate?.startsWith('2027-'));
+  const key = (label: string, start: string, end: string) => JSON.stringify([label, start, end]);
+  const remaining = new Set(expected.map((s) => key(s.label, s.startDate!, s.endDate ?? '')));
+  if (!expected.length || remaining.size !== expected.length) return;
+  const prefix = 'Expedition ' + activity;
+  const lines = text.split('\n').filter((line) => line.includes(prefix) && !line.startsWith('## '));
+  if (
+    lines.length !== expected.length ||
+    /\b(?:cancelled|canceled|postponed|rescheduled)\b/i.test(table.text)
+  )
+    return;
+  for (const line of lines) {
+    if (!line.startsWith('**' + prefix + ' ') || !table.text.includes(line)) return;
+    const row =
+      /^(5|7|9)th-(6|8|12)th( Steamboat(?: All Female| LGBTQ\+)?| Curt Gowdy)? #(COEX(\d{6})-1WEX)\*\* CO - Expedition Camp (\d\d)\/(\d\d)\/27 - (\d\d)\/(\d\d)\/27 \1th - \2th Open \[Register Now\]\(https:\/\/campscui\.active\.com\/orgs\/Avid4AdventureNew\?season=\d+&session=\d+\)$/.exec(
+        line.slice(prefix.length + 3),
+      );
+    if (!row) return;
+    const [, lo, hi, trip, code, encoded, month, day, endMonth, endDay] = row;
+    if (!['5-6', '7-8', '9-12'].includes(lo + '-' + hi)) return;
+    if (encoded !== month + day + '27' || (activity === 'Multi-Sport') !== !!trip) return;
+    // Biking and climbing omit the park in the table. Require exactly
+    // one matching trip card for those grades before accepting its label.
+    let location = trip?.trim().replace('All Female', 'Girls') ?? activity;
+    if (activity === 'Mountain Biking' || activity === 'Rock Climbing') {
+      const park = activity === 'Mountain Biking' ? 'WY - Curt Gowdy' : 'CO - Staunton';
+      const cards = text
+        .split(/^## /m)
+        .filter(
+          (card) =>
+            card.startsWith(prefix + '\n') && card.includes('**Grades:** ' + lo + 'th - ' + hi + 'th\n'),
+        );
+      if (
+        cards.length !== 1 ||
+        !cards[0].includes('**Location:** ' + park + ' State Park\n') ||
+        !cards[0].includes('**Departure:** Wheat Ridge, CO\n')
+      )
+        return;
+      location = park.slice(5);
+    }
+    const label = location + ' · Grades ' + lo + '–' + hi + ' · ' + code;
+    if (!remaining.delete(key(label, '2027-' + month + '-' + day, '2027-' + endMonth + '-' + endDay))) return;
+  }
+  return expected.length;
+}
+
 export function compareProgramDates(text: string, program: Program, camp: Pick<Camp, 'city' | 'schedules'>) {
   if (camp.city !== program.city) return;
+  if (program.city === 'Wheat Ridge') return compareExpeditions(text, program.heading, camp.schedules);
   const dates = readDates(text, program);
   const expected = camp.schedules
     .filter((s) => s.startDate?.startsWith('2027-'))
@@ -103,14 +163,18 @@ export function compareProgramDates(text: string, program: Program, camp: Pick<C
   return dates.length;
 }
 
-type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions' | 'current'>;
+type DateRequest = Pick<
+  TraverseRecrawlOptions,
+  'campId' | 'websiteUrl' | 'store' | 'fetchOptions' | 'current'
+>;
 
 async function capture(opts: DateRequest) {
   const { snapshot, error } = await fetchSource(
     { id: opts.campId, url: opts.websiteUrl, userAgent: CAMPFIT_FETCH_USER_AGENT },
     opts.fetchOptions,
   );
-  if (!snapshot || error) return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
+  if (!snapshot || error)
+    return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
   if (snapshot.url !== opts.websiteUrl || snapshot.contentType !== 'html' || snapshot.status !== 200)
     return { error: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.' };
   await opts.store.put(snapshot);

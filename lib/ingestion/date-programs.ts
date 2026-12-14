@@ -1,11 +1,17 @@
 // Explicitly reviewed identities. A change to a listing or source requires a new comparison.
 export const programReader = 'program-dates-2027-v1';
 const sources = {
+  'Wheat Ridge': 'https://avid4.com/expedition-camps',
   Golden: 'https://www.cmc.org/youth/adventure-camps/summer-adventure-camps-and-courses',
   Denver: 'https://www.denverartmuseum.org/en/summer-camps',
   'Woodland Park': 'https://www.campelim.com/winter',
 };
 const programs: [string, string, string, keyof typeof sources, string][] = [
+  ['expedition-backpacking', 'Avid4 Expeditions • Backpacking', 'Backpacking', 'Wheat Ridge', ''],
+  ['expedition-mountain-biking', 'Avid4 Expeditions • Mountain Biking', 'Mountain Biking', 'Wheat Ridge', ''],
+  ['expedition-multi-sport', 'Avid4 Expeditions • Multi-Sport', 'Multi-Sport', 'Wheat Ridge', ''],
+  ['expedition-river-trip', 'Avid4 Expeditions • River Trip', 'River Trip', 'Wheat Ridge', ''],
+  ['expedition-rock-climbing', 'Avid4 Expeditions • Rock Climbing', 'Rock Climbing', 'Wheat Ridge', ''],
   ['art-around-the-world', 'Art Around the World', 'Art Around the World', 'Denver', '5-6'],
   ['art-and-nature-ages-5-6', 'Art and Nature (Ages 5-6)', 'Art and Nature', 'Denver', '5-6'],
   [
@@ -15,7 +21,13 @@ const programs: [string, string, string, keyof typeof sources, string][] = [
     'Woodland Park',
     '',
   ],
-  ['camp-elim-high-school', 'Camp Elim · High School Winter Camp', 'High School Winter Camp', 'Woodland Park', ''],
+  [
+    'camp-elim-high-school',
+    'Camp Elim · High School Winter Camp',
+    'High School Winter Camp',
+    'Woodland Park',
+    '',
+  ],
   [
     'camp-elim-snowball',
     'Camp Elim · Middle School Snowball Camp',
