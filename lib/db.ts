@@ -14,8 +14,7 @@ declare global {
   var _pgPool: Pool | undefined;
 }
 
-function createPool(): Pool {
-  const config = resolvePgConfig();
+export function createPool(config = resolvePgConfig()): Pool {
   if (!config) {
     throw new Error("Missing database env vars: set PGHOST/PGUSER/PGPASSWORD or DATABASE_URL");
   }

@@ -4,6 +4,7 @@
  * runtime is a stand-in.
  */
 import type { ExtractionProposal } from "@kontourai/traverse";
+import { providerHeading } from "@/lib/ingestion/program-headings";
 import { selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
 import { describe, expect, it } from "vitest";
 import { buildRelayExtractionSchema } from "@kontourai/traverse/relay";
@@ -254,6 +255,31 @@ describe("repeated single-program headings on long pages", () => {
   const city = (id: string): ExtractionProposal => ({
     ...name(id), fieldPath: "items[].city", candidateValue: "Denver",
     provenance: { excerpt: "Denver", locator: "chars:11-17" },
+  });
+
+  it("requires the configured site, listing and a single separately cited heading", () => {
+    const url = "https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps";
+    const listing = "Lakewood • Camp Galaxy";
+    const heading = providerHeading(url, "denver", "galaxy-5-6", listing);
+    expect(heading).toBe("Camp Galaxy");
+    expect(providerHeading(url + "/archive", "denver", "galaxy-5-6", listing)).toBeUndefined();
+    expect(providerHeading(url, "boulder", "galaxy-5-6", listing)).toBeUndefined();
+    expect(providerHeading(url, "denver", "summer-day-camp", listing)).toBeUndefined();
+    expect(providerHeading(url, "denver", "galaxy-5-6", listing + " North")).toBeUndefined();
+
+    const galaxy = name("a", 0, "Camp Galaxy");
+    const other = name("a", 1, "Camp Odyssey");
+    const items = assembleItems([galaxy, other]);
+    expect(selectTargetItem(items, listing, true, heading)).toEqual({ item: items[0] });
+    expect(selectTargetItem(items, listing, true)).toHaveProperty("reason", "ambiguous-multi-item");
+    for (const input of [
+      [other], [galaxy, name("a", 1, "Camp Galaxy")],
+      [galaxy, name("a", 1, listing)], [galaxy, name("a", 0, "Camp Odyssey")],
+      [{ ...galaxy, provenance: { ...galaxy.provenance, excerpt: "Camp Galaxy North" } }],
+    ]) {
+      expect(selectTargetItem(assembleItems(input), listing, false, heading))
+        .toHaveProperty("reason", "ambiguous-multi-item");
+    }
   });
 
   it("retains only the program with details on a unique page", () => {

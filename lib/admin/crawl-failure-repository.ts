@@ -98,7 +98,7 @@ export async function getUncrawlableCamps(opts?: {
 }
 
 /** Retry only the selected failure type on the same site without an open review. */
-export function crawlRetryBlocker(row: UncrawlableCampRow, expected: 'NO_ITEMS' | 'EXTRACTION_FAILED') {
+export function crawlRetryBlocker(row: UncrawlableCampRow, expected: 'NO_ITEMS' | 'AMBIGUOUS_MATCH' | 'EXTRACTION_FAILED') {
   if (row.pendingReview) return 'pendingReview';
   if (!row.hasWebsite || !row.websiteUrl) return 'missingWebsite';
   if (row.websiteUrl !== row.latestUrl) return 'changedWebsite';

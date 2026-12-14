@@ -1,3 +1,4 @@
+import { expectMailPanel } from '../mail-panel';
 import { SUMMER_WEEKS } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
 import { assertTestDatabase, getTestPool, closeTestPool } from '../integration/test-db';
@@ -47,6 +48,7 @@ test('only site admins see mail setup and aggregate alert failures', async ({ pa
   await getTestPool().query(`INSERT INTO "Notification" ("userId",type,channel,title,body,"scheduledFor",status)
     VALUES ('parent','REGISTRATION_OPENS','EMAIL','Private alert','Private message body',now() AT TIME ZONE 'UTC','FAILED')`);
   await login(page);
+  await expectMailPanel(page);
   const panel = page.getByRole('region', { name: 'Email delivery' });
   await expect(panel).toContainText('1 failed');
   await expect(page.getByRole('region', {name:'Public activity'})).toContainText('Provider clicks');

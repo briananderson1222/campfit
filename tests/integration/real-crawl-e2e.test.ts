@@ -417,6 +417,36 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(await proposalsFor(id)).toHaveLength(0);
   });
 
+  it('matches the three reviewed Lakewood headings without renaming listings or sharing old registration', async () => {
+    const programs = [
+      ['galaxy-5-6', 'Camp Galaxy', 'Galaxy crafts'],
+      ['odassy-7-9', 'Camp Odyssey', 'Odyssey community projects'],
+      ['summer-day-camp', 'Camp E.C.O.', 'Outdoor sports'],
+    ];
+    const ids = [];
+    for (const [slug, heading] of programs) ids.push(await seedCamp(slug, 'Lakewood • ' + heading));
+    const url = 'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps';
+    await getTestPool().query(`UPDATE "Camp" SET "websiteUrl"=$1,"campType"='SUMMER_DAY',"registrationStatus"='UNKNOWN'`, [url]);
+    const notice = 'Registration for 2024 camps is open now.';
+    fixture.html = '<main><a href="/guide.pdf">2024 Camps Guide</a><p>' + notice + '</p>' +
+      programs.map(([, heading, description]) => `<h2>${heading}</h2><p>${description}</p>`).join('') + '</main>';
+    fixture.proposals = programs.flatMap(([, name, description], i) => [
+      { fieldPath: 'items[].name', value: name, excerpt: name, pathIndices: [i] },
+      { fieldPath: 'items[].description', value: description, excerpt: description, pathIndices: [i] },
+      { fieldPath: 'items[].registrationStatus', value: 'OPEN', excerpt: notice, pathIndices: [i] },
+    ]);
+    const result = await crawl(ids, { pageCache: new Map() });
+    expect(modelRequests()).toBe(1);
+    for (const [i, id] of ids.entries()) {
+      expect(result.entry(id).error).toBeFalsy();
+      expect(result.entry(id).warnings?.join(' ')).toContain(programs[i][1]);
+      const [proposal] = await proposalsFor(id);
+      expect(proposal.proposedChanges.description?.new).toBe(programs[i][2]);
+      expect(proposal.proposedChanges.name).toBeUndefined();
+      expect(proposal.proposedChanges.registrationStatus).toBeUndefined();
+    }
+  });
+
   it('requires a positive match for a shared document even when links point to different sections', async () => {
     const target = await seedCamp('summer', 'Pine Ridge Summer');
     const other = await seedCamp('winter', 'Pine Ridge Winter');

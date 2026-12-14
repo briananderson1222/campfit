@@ -1,0 +1,15 @@
+// Reviewed headings on a shared program page. Never strip a venue or
+// provider from arbitrary names (many branches run the same program).
+const lakewoodPage = 'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps';
+
+const headings = new Map([
+  ['summer-day-camp', 'Camp E.C.O.'],
+  ['galaxy-5-6', 'Camp Galaxy'],
+  ['odassy-7-9', 'Camp Odyssey'],
+]);
+
+export function providerHeading(url: string, community: string, slug: string, listing: string) {
+  if (community !== 'denver' || url !== lakewoodPage) return;
+  const heading = headings.get(slug);
+  if (heading && listing === 'Lakewood • ' + heading) return heading;
+}

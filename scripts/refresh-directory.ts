@@ -18,8 +18,9 @@ async function refresh() {
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
-  const retry = retryEmpty || retryExtraction;
-  const expected = retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
+  const retryMatch = process.env.REFRESH_SCOPE === 'retry-match';
+  const retry = retryEmpty || retryExtraction || retryMatch;
+  const expected = retryMatch ? 'AMBIGUOUS_MATCH' : retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retry };
   const failuresToCheck = retry ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
   if (failuresToCheck && campSlugs) {
@@ -38,7 +39,7 @@ async function refresh() {
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
   const pageCache = new Map();
-  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, limit, staleReviewsOnly, retryExtraction, retryEmpty }));
+  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, limit, staleReviewsOnly, retryExtraction, retryEmpty, retryMatch }));
   if (dry || !targets.length) return;
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     log('Refresh requires durable snapshot storage');

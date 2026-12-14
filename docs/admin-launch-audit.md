@@ -27,7 +27,9 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 
 The screen inventory is a rendering check. The action rows describe the workflows actually exercised. Opening a page alone does not verify every action on it.
 
-After deployment, the signed-in production check looks for a correction or an empty queue, the season's AI source counts, the crawl coverage summary and the Survey fixture. It blocks writes after login. The local tests use disposable records for submissions and decisions.
+Production releases run through **Deploy** on main. Git previews remain available on feature branches. Deploy serializes releases and checks main before database changes and again before publishing. The migration job uses session mode on the shared Supabase pooler so the database lock stays on the same connection. If another migration holds the lock, inspect the active job before retrying. Leave the lock in place.
+
+**Production Smoke** compares the Denver directory’s `X-CampFit-Revision` header with the deployed commit. The signed-in check covers the Email delivery panel, corrections, the season’s AI source counts, crawl coverage and the Survey fixture. It blocks writes after login. The mail check reads the alert summary and setup indicators without sending a message. A passing test does not establish inbox delivery. The local tests use disposable records for submissions and decisions.
 
 ## Review workflow for moderators
 
@@ -99,6 +101,7 @@ In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch an
 | `refresh` | Preview due existing camps. A live job skips pending reviews and attempts in the last 24 hours unless a website has since been corrected. Corrections do not override pending reviews. |
 | `stale-reviews` | Revisit untouched proposals older than 30 days after the 24-hour cooldown. Skip open Survey sessions. Require a complete new capture covering every outstanding field. Only a later edit to the same field retires an old suggestion. A change during the crawl preserves the review. |
 | `retry-extraction` | Retry failed extractions with a smaller set of fields on unchanged URLs without pending reviews. Use a small limit and check whether it helps before repeating. |
+| `retry-match` | After reviewing program headings, retry specified camps whose latest failure was **Ambiguous match**. The website must match the failed attempt and there must be no pending review. |
 | `retry-empty` | After a parser fix, retry specified camps whose latest failure was **No programs found**. This runs a full extraction even during the 24-hour cooldown. Only unchanged sites without pending reviews qualify. |
 | `sources` | Test the curated sources or one source key. A live run can discover new listings. The Monday job runs this operation at 06:00 UTC. |
 
@@ -106,7 +109,9 @@ When a provider needs JavaScript, the workflow can load the page in Chromium. Th
 
 The existing-listing operations default to five camps and accept 1–300. A dry run previews selection. Clear **Dry run** to fetch pages and stage changes for review. Start small and inspect the run in CampFit. The daily schedule in the admin panel is separate from the weekly workflow.
 
-To target **refresh**, **retry-extraction** or **retry-empty**, copy the last part of each public camp URL into **camp_slugs**, separated by commas. Set **limit** at least as high as the number of unique slugs. Check the requested and selected counts in the dry run. An unknown or ineligible camp leaves its spot empty. Clear the field before choosing any other operation.
+To target **refresh**, **retry-extraction**, **retry-match** or **retry-empty**, copy the last part of each public camp URL into **camp_slugs**, separated by commas. Set **limit** at least as high as the number of unique slugs. Check the requested and selected counts in the dry run. An unknown or ineligible camp leaves its spot empty. Clear the field before choosing any other operation.
+
+For shared pages, compare the program heading in the crawl log with the section on the provider’s site. Lakewood names its programs Camp Galaxy, Camp Odyssey and Camp E.C.O. The directory keeps the city prefix. These [reviewed headings](../lib/ingestion/program-headings.ts) apply only to the specified URL, community, listing and slug. A missing, duplicate or combined match needs another look. If a linked guide is out of date, check the log for withheld seasonal changes. A successful match alone cannot establish new dates.
 
 ## Private messages and provider corrections
 

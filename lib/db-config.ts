@@ -110,3 +110,14 @@ export function resolvePgConfig(env: NodeJS.ProcessEnv = process.env): PgConfig 
 
   return parseConnectionString(connectionString);
 }
+
+// node-pg-migrate takes a session advisory lock and releases it after the
+// migration transactions. Supabase's shared transaction pool (6543) can
+// assign a different backend to the unlock. Use session mode for this job.
+export function migrationPgConfig(env: NodeJS.ProcessEnv = process.env) {
+  const config = resolvePgConfig(env);
+  if (config?.port === 6543 && config.host.toLowerCase().endsWith('.pooler.supabase.com')) {
+    return { ...config, port: 5432 };
+  }
+  return config;
+}

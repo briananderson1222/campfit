@@ -14,12 +14,16 @@ permissions:
 jobs:
   smoke:
     name: Read-only production smoke
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
     # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production-smoke
     env:
+      EXPECTED_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       PROD_SMOKE_BASE_URL: ${{ vars.PROD_SMOKE_BASE_URL }}
       PROD_SMOKE_ADMIN_REVIEW_PATH: ${{ vars.PROD_SMOKE_ADMIN_REVIEW_PATH }}
       PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_PROD_ADMIN_EMAIL }}

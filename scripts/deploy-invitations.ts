@@ -2,10 +2,11 @@ import { applyColoradoRelease } from './colorado-2027';
 // Apply the account and catalog migrations, even on installations with
 // historical migrations applied by hand. Record it in the normal ledger.
 import { runner } from 'node-pg-migrate';
-import { getPool } from '../lib/db';
+import { createPool } from '../lib/db';
+import { migrationPgConfig } from '../lib/db-config';
 import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
 
-const pool = getPool();
+const pool = createPool(migrationPgConfig());
 const client = await pool.connect();
 try {
   for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access']) {
