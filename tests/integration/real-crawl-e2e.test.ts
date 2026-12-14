@@ -2000,7 +2000,18 @@ it('checks the bound winter programs from one captured page without model calls,
   }
   expect((await pool.query(`SELECT id FROM "Camp" WHERE id=ANY($1) AND "lastCrawledAt" IS NOT NULL
     AND "lastVerifiedAt" IS NULL AND "lastExtractedContentDigest" IS NULL`,[[first,second]])).rowCount).toBe(2);
-  await pool.query(`UPDATE "CampSchedule" SET "startDate"='2027-01-28' WHERE "campId"=$1`,[first]);
+  const previous = await pool.query('SELECT "lastCrawledAt", "lastCrawlAttemptAt" FROM "Camp" WHERE id=$1', [first]);
+  const raced = await crawl([first], {
+    ...options,
+    onProgress: async event => {
+      if (event.type === 'camp_processing') {
+        await pool.query(`UPDATE "CampSchedule" SET "startDate"='2027-01-28' WHERE "campId"=$1`, [first]);
+      }
+    },
+  });
+  expect(raced.entry(first).error).toContain('changed during the check');
+  expect(raced.run.errorCount).toBe(1);
+  expect((await pool.query('SELECT "lastCrawledAt", "lastCrawlAttemptAt" FROM "Camp" WHERE id=$1', [first])).rows).toEqual(previous.rows);
   const drift = await crawl([first],options);
   expect(drift.entry(first).error).toContain('program-mismatch');
   const { refreshPlan } = await import('@/lib/admin/refresh-plan');

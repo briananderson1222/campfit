@@ -51,7 +51,7 @@ import { looksLikeArtifactName } from './content-guards';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal, type ReviewVersion } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
-import { recordCrawlAttempt, recordRecrawlFreshness } from './recrawl-freshness';
+import { recordCrawlAttempt, recordProgramDateMatch, recordRecrawlFreshness } from './recrawl-freshness';
 import { recordExtractionMetrics } from '@/lib/admin/metrics-repository';
 import { buildDiscoveryFieldSources, discoverCampsFromUrl } from './llm-discovery';
 import { runLookoutListingDiscovery } from './lookout-discovery';
@@ -685,7 +685,7 @@ async function runKnownCampStrategy(
         let displayModel = 'unknown';
         let linkedSources: { calendarWarning?: string; scheduleDocuments?: string[] } = {};
         let extractedContentDigest: string | undefined;
-        let datesOnlyUrl: string | undefined;
+        let dateWriteHandled = false;
         try {
           // Rebind after selection. A date-only retry must never fall through
           // to a paid extraction if a listing has since changed.
@@ -777,14 +777,18 @@ async function runKnownCampStrategy(
             // Still record failure metric (shape-adapted — see toLegacyMetricsResult)
             const siteHost = getSiteHost(camp.websiteUrl);
             await recordExtractionMetrics({ runId, campId: camp.id, siteHost, result: toLegacyMetricsResult(result), changesFound: 0, durationMs });
-          } else if (program && result.model === 'traverse:'+programReader) {
-            await tracker.recordItemOutcome({
-              status:'no_changes', campId:camp.id, campName:camp.name, url:camp.websiteUrl, model:result.model,
-              fieldsChanged:[], durationMs, proposalId:null, confidence:0, newProposalsDelta:0,
-              warnings:result.operatorWarnings,
+          } else if (program && result.model === 'traverse:' + programReader) {
+            // No fallback timestamp write if the guard refuses an obsolete result.
+            dateWriteHandled = true;
+            const matched = await recordProgramDateMatch(pool, camp);
+            const entry = { campId: camp.id, campName: camp.name, url: camp.websiteUrl, model: result.model, durationMs };
+            await tracker.recordItemOutcome(matched ? {
+              ...entry, status: 'no_changes', fieldsChanged: [], proposalId: null, confidence: 0,
+              newProposalsDelta: 0, warnings: result.operatorWarnings,
+            } : {
+              ...entry, status: 'error',
+              error: 'traverse-recrawl:program-mismatch: Listing, dates or review changed during the check. Reload before retrying.',
             });
-            datesOnlyUrl = camp.websiteUrl;
-            crawlCompleted = true;
           } else if (result.notModified || result.contentUnchanged) {
             // Conditional GET (campfit#77 AC1, amended): a trustworthy 304 — the
             // page is byte-identical to the prior snapshot. Record CRAWL freshness
@@ -904,10 +908,9 @@ async function runKnownCampStrategy(
         // (a failing camp included). Best-effort: a missed write must not fail
         // the camp, whose outcome is already recorded above.
         try {
-          const recorded = await recordCrawlAttempt(pool, {
+          const recorded = dateWriteHandled || await recordCrawlAttempt(pool, {
             campId: camp.id,
             completed: crawlCompleted,
-            ...(datesOnlyUrl ? {datesOnlyUrl} : {}),
             ...(extractedContentDigest ? { extractedContentDigest } : {}),
           });
           if (!recorded) console.warn(`[crawl] crawl-attempt write skipped: camp ${camp.id} no longer exists`);
@@ -918,7 +921,8 @@ async function runKnownCampStrategy(
         itemsProcessed++;
 
         // Rate limit — be polite to each domain
-        if (di < domainCamps.length - 1) await delay(2000);
+        const next = domainCamps[di + 1];
+        if (next && !(dates?.ids.has(next.id) && dates.captures.has(next.websiteUrl))) await delay(2000);
       }
     })
   );

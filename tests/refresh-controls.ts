@@ -1,0 +1,24 @@
+import { expect, type Page } from '@playwright/test';
+
+// Queue contents change throughout the day. Exercise the controls even
+// when there are no imminent openings or shared pages left to review.
+export async function expectRefreshFilters(page: Page) {
+  const filters = page.getByRole('navigation', { name: 'Refresh filters' });
+  await expect(filters.getByRole('link', { name: /^Registration this week \(\d+\)$/ }))
+    .toHaveAttribute('href', '/admin/crawls/coverage?view=openings');
+  await filters.getByRole('link', { name: /^Limited checks \(\d+\)$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Limited checks', exact: true })).toBeVisible();
+  await expect(filters.getByRole('link', { name: /^Limited checks/ })).toHaveAttribute('aria-current', 'page');
+}
+
+export async function expectCrawlFollowUp(page: Page) {
+  const filters = page.getByRole('group', { name: 'Filter crawl results' });
+  await expect(filters.getByRole('combobox', { name: 'Crawl result' })).toBeEnabled();
+  const shared = page.getByRole('button', { name: 'Show only this page' });
+  if (await shared.count()) {
+    await shared.first().click();
+    await expect(shared).toHaveCount(0);
+    await filters.getByRole('button', { name: 'Clear shared page filter' }).click();
+    await expect(shared.first()).toBeVisible();
+  }
+}

@@ -20,6 +20,8 @@
  * out, and returns whether the row existed so a deleted camp is observable.
  */
 import type { Pool } from 'pg';
+import type { Camp } from '../types';
+import { CRAWLABLE_SQL, PENDING_SQL } from '../admin/crawl-queue';
 
 export interface RecordRecrawlFreshnessInput {
   /** the exact camp whose page was found unchanged — the sole UPDATE target. */
@@ -65,8 +67,6 @@ export interface RecordCrawlAttemptInput {
   completed: boolean;
   /** fingerprint to remember, only when a COMPLETE extraction read that text. Omit to keep the stored one. */
   extractedContentDigest?: string;
-  /** A limited date check cannot stand in for the next full extraction. */
-  datesOnlyUrl?: string;
 }
 
 /**
@@ -78,10 +78,36 @@ export async function recordCrawlAttempt(pool: Pool, input: RecordCrawlAttemptIn
     `UPDATE "Camp"
         SET "lastCrawlAttemptAt" = COALESCE($1::timestamptz, now()),
             "lastCrawledAt" = CASE WHEN $2::boolean THEN COALESCE($1::timestamptz, now()) ELSE "lastCrawledAt" END,
-            "lastExtractedContentDigest" = CASE WHEN $5::text IS NOT NULL THEN NULL
-              ELSE COALESCE($3, "lastExtractedContentDigest") END
-      WHERE id = $4 AND ($5::text IS NULL OR "websiteUrl" = $5)`,
-    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId, input.datesOnlyUrl ?? null]
+            "lastExtractedContentDigest" = COALESCE($3, "lastExtractedContentDigest")
+      WHERE id = $4`,
+    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId]
   );
   return (result.rowCount ?? 0) > 0;
+}
+
+/**
+ * Commit a limited check only against the exact listing and date set selected
+ * before fetching the provider. A new review, edit or archived session means
+ * the comparison is obsolete. Never let a date check skip a later full read.
+ */
+export async function recordProgramDateMatch(
+  pool: Pool,
+  camp: Pick<Camp, 'id' | 'communitySlug' | 'slug' | 'name' | 'city' | 'websiteUrl' | 'schedules'>,
+): Promise<boolean> {
+  // Preserve the ordering of the selection query, including same-day trips.
+  const sessions = camp.schedules.map(s => [s.id, s.label, s.startDate, s.endDate]);
+  const result = await pool.query(
+    `UPDATE "Camp" c
+        SET "lastCrawlAttemptAt" = now(), "lastCrawledAt" = now(), "lastExtractedContentDigest" = NULL
+      WHERE c.id = $1 AND c."communitySlug" = $2 AND c.slug = $3 AND c.name = $4
+        AND c.city = $5 AND c."websiteUrl" = $6 AND ${CRAWLABLE_SQL} AND NOT ${PENDING_SQL}
+        AND NOT EXISTS (SELECT FROM "Provider" p WHERE p.id = c."providerId" AND p."requiresRender")
+        AND $7::jsonb = (
+          SELECT jsonb_agg(jsonb_build_array(s.id, s.label, s."startDate"::text, s."endDate"::text)
+            ORDER BY s."startDate" ASC NULLS LAST, s.label ASC, s.id ASC)
+          FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+        )`,
+    [camp.id, camp.communitySlug, camp.slug, camp.name, camp.city, camp.websiteUrl, JSON.stringify(sessions)],
+  );
+  return result.rowCount === 1;
 }
