@@ -3,6 +3,7 @@ import { browseCamp } from '@/lib/browse-camp';
 import { directory as site } from '@/lib/communities';
 import { cache } from 'react';
 import { getAllCamps } from '@/lib/camp-repository';
+import { requestedCity } from '@/lib/venue';
 import { CampExplorer } from '@/components/camp-explorer';
 import { publicDateChecks } from '@/lib/session-date-checks';
 import { seasonSessions, coverageText, seasonCoverage } from '@/lib/season-coverage';
@@ -36,16 +37,17 @@ export async function generateMetadata({ params }: Props) {
     `${intro} Compare camps by week, age, activity and price. Check registration with each provider.`);
 }
 
-export default async function CommunityPage({ params, searchParams }: Props & { searchParams: Promise<{week?: string}> }) {
+export default async function CommunityPage({ params, searchParams }: Props & { searchParams: Promise<{week?: string; city?: string}> }) {
   const { community } = await params;
   const { listings, coverage } = await directory(community);
-  const requested = (await searchParams).week;
+  const { week: requested, city } = await searchParams;
+  const initialCity = requestedCity(listings, city);
   const week = SUMMER_WEEKS.find(w => w.start === requested)?.start;
   const listing = site.itemList(listings.map(camp => ({
     name: camp.name, path: routes.campDetail(community, camp.slug),
   })));
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listing).replace(/</g, '\\u003c') }} />
-    <CampExplorer key={week ?? "all"} initialWeek={week} camps={listings} coverage={coverage} />
+    <CampExplorer key={JSON.stringify([week,initialCity])} initialCity={initialCity} initialWeek={week} camps={listings} coverage={coverage} />
   </>;
 }

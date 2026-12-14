@@ -3,6 +3,7 @@
 import { InviteParents } from "@/components/invite-parents";
 import { useState, useCallback, useEffect } from "react";
 import { BackToResults } from "@/components/back-to-results";
+import { venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary } from "@/lib/public-availability";
 import { useRouter } from "next/navigation";
@@ -196,10 +197,10 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                       >
                         {camp.name}
                       </Link>
-                      {camp.neighborhood && (
+                      {venueLabel(camp) && (
                         <p className="text-xs text-bark-400 mt-1 flex items-center gap-1">
                           <MapPin className="w-3 h-3" />
-                          {camp.neighborhood}
+                          {venueLabel(camp)}
                         </p>
                       )}
                     </div>

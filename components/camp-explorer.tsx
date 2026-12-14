@@ -22,26 +22,27 @@ import { routes } from "@/lib/routes";
 
 interface CampExplorerProps {
   initialWeek?: string;
+  initialCity?: string;
   camps: BrowseCamp[];
   coverage: ReturnType<typeof seasonCoverage>;
 }
 
 const batch = 18;
 
-export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps) {
+export function CampExplorer({ camps, coverage, initialWeek, initialCity }: CampExplorerProps) {
   const { slug, displayName } = useCommunity();
   const ready = useHydrated();
   const { query, setQuery, inputRef } = useSearchInput();
   const options = useMemo(() => browseOptions(camps), [camps]);
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState<CampFilters>({week:initialWeek});
+  const [filters, setFilters] = useState<CampFilters>({week:initialWeek, city:initialCity});
   const search = useDeferredValue(query);
   const [sort, setSort] = useState("default");
   const resultKey = JSON.stringify([filters, query, sort]);
   const [expanded, setExpanded] = useState({key:"", limit:batch});
   const limit = expanded.key === resultKey ? expanded.limit : batch;
   const [restoredSearch, setRestoredSearch] = useState("");
-  useListHistory("camps:"+slug+":"+SUMMER_YEAR+":"+(initialWeek ?? ""),
+  useListHistory("camps:"+slug+":"+SUMMER_YEAR+":"+(initialWeek ?? "")+":"+(initialCity ?? ""),
     {filters,query,sort,showFilters,limit}, saved => {
       setQuery(saved.query);
       setFilters(saved.filters);
@@ -85,8 +86,9 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
           </Link>}
         </div>
         <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-bark-700 dark:text-cream-100">
-          Find camps in {displayName}
+          Find camps in {slug === "denver" ? "the Denver area" : displayName}
         </h1>
+        {slug === 'denver' && <p className="text-sm">Includes nearby towns and overnight camps farther away. Choose a city to narrow the list.</p>}
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-bark-500 dark:text-cream-300">
           <p>{coverageText(coverage)}</p>
           {reviews && <details className="max-w-xl">
@@ -110,6 +112,22 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
         </label>}
       </div>
       <div className="flex flex-wrap gap-2 my-4">
+        {options.locations.length > 0 && (
+          <select aria-label="City or neighborhood" className="input-field min-h-11 w-auto max-w-full" disabled={!ready}
+            value={filters.city ?? filters.neighborhood ?? ""} onChange={e => {
+              const place = e.target.value;
+              const isCity = options.cities.includes(place);
+              setFilters({...filters, city:isCity ? place : undefined, neighborhood:isCity ? undefined : place || undefined});
+            }}>
+            <option value="">All cities and neighborhoods</option>
+            <optgroup label="Cities">
+              {options.cities.map(city => <option key={city}>{city}</option>)}
+            </optgroup>
+            {options.locations.length > options.cities.length && <optgroup label="Neighborhoods and other locations">
+              {options.locations.filter(place => !options.cities.includes(place)).map(place => <option key={place}>{place}</option>)}
+            </optgroup>}
+          </select>
+        )}
         <select className="input-field min-h-11 w-auto max-w-full" aria-label="Session dates"
           disabled={!ready} value={filters.dateView ?? (filters.sessionYear ? "year" : "")}
           onChange={e => {
@@ -179,6 +197,8 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
         {!results.length ? (
           <div className="text-center py-10 space-y-3">
             <h3 className="font-display font-bold text-lg">No camps found</h3>
+            {filters.city && filterCamps(camps,{...filters,city:undefined,query:search}).length > 0 &&
+              <button className="btn-primary" onClick={() => setFilters({...filters,city:undefined})}>Try all cities</button>}
             {filters.week && filterCamps(camps, { ...filters, week: undefined, query: search }).length > 0 &&
               <button onClick={() => setFilters({ ...filters, week: undefined })} className="btn-primary mx-2">Try any week</button>}
             <button onClick={clear} className="btn-secondary">Clear all filters</button>

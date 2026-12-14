@@ -493,9 +493,11 @@ export const DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE = 450_000;
  */
 export const DEFAULT_EXTRACTION_CHUNK_SIZE = 12_000;
 
-export function resolveExtractionChunkSize(env: Readonly<Record<string, string | undefined>> = process.env): number {
+export function resolveExtractionChunkSize(env: Readonly<Record<string, string | undefined>> = process.env, catalog = false): number {
   const raw = env.TRAVERSE_CHUNK_SIZE;
-  if (raw === undefined || raw.trim() === "") return DEFAULT_EXTRACTION_CHUNK_SIZE;
+  // Focused retries already failed a full read. Fewer programs per response
+  // reduce truncation while the existing page, token and time limits still apply.
+  if (raw === undefined || raw.trim() === "") return catalog ? 6_000 : DEFAULT_EXTRACTION_CHUNK_SIZE;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < 1_000 || value > 32_000) {
     throw new Error(`TRAVERSE_CHUNK_SIZE must be an integer from 1000 to 32000, got "${raw}"`);
@@ -559,7 +561,7 @@ async function runFetchAndExtractAttempt(
     store: deps.store,
     mode,
     maxContentChars: deps.maxContentChars,
-    chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(),
+    chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(process.env, src.catalog),
     // Real, non-unbounded defaults (unlike `maxContentChars` above) — see
     // DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE / DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE's
     // docs for the maxChunks=40 arithmetic. Covers both the scheduled
@@ -967,7 +969,7 @@ async function runTraverseCrawlPipelineForSource(
       ...extractionRequest(src, deps),
       provider: deps.provider,
       maxContentChars: deps.maxContentChars,
-      chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(),
+      chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(process.env, src.catalog),
       // Per-page cost ceiling, exactly as the single-page path applies it — the
       // page/depth caps bound the number of pages, so total spend stays bounded.
       maxProviderCalls: deps.maxProviderCalls ?? DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE,

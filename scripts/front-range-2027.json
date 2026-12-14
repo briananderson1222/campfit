@@ -1,0 +1,89 @@
+{
+  "source": {
+    "url": "https://www.birdconservancy.org/what-we-do/education/bird-camps/",
+    "sha": "4b93ee68de7c025f2cddb403e3199ff99485a5bfbc130dab1ae57311977e9732",
+    "at": "2026-12-14T17:46:26.912Z"
+  },
+  "programs": [
+    {
+      "slug": "barr-lake-the-big-week-camp",
+      "name": "The Big Week Camp at Barr Lake",
+      "description": "Birding trips along the Front Range, including three field trips from Barr Lake. Scholarships are available. Online registration closes two weeks before camp.",
+      "ages": [
+        12,
+        13
+      ],
+      "first": "2027-06-07",
+      "last": "2027-06-11",
+      "weekly": 375
+    },
+    {
+      "slug": "barr-lake-barr-adventure-camp",
+      "name": "Barr Adventure Camp at Barr Lake",
+      "description": "Practice spotting birds in the different habitats around Barr Lake. Scholarships are available. Online registration closes two weeks before camp.",
+      "ages": [
+        10,
+        11
+      ],
+      "first": "2027-07-12",
+      "last": "2027-07-16",
+      "weekly": 325
+    },
+    {
+      "slug": "barr-lake-raptor-camp",
+      "name": "Raptor Camp at Barr Lake",
+      "description": "Learn how grassland raptors hunt and where they fit in the food web. Scholarships are available. Online registration closes two weeks before camp.",
+      "ages": [
+        8,
+        9
+      ],
+      "first": "2027-07-19",
+      "last": "2027-07-23",
+      "weekly": 300
+    },
+    {
+      "slug": "barr-lake-budding-birders-camp",
+      "name": "Budding Birders Camp at Barr Lake",
+      "description": "Practice using binoculars and field guides to identify birds. Scholarships are available. Online registration closes two weeks before camp.",
+      "ages": [
+        6,
+        7
+      ],
+      "first": "2027-07-26",
+      "last": "2027-07-30",
+      "weekly": 300
+    }
+  ],
+  "leads": [
+    {
+      "name": "Arvada Center for the Arts and Humanities",
+      "city": "Arvada",
+      "source": {
+        "url": "https://arvadacenter.org/education/summer-camps",
+        "sha": "e2c97a4398b649bdea734ab8d30da543203ba967b46c780f23e32d581b93bb82",
+        "at": "2026-12-14T17:45:58.402Z"
+      },
+      "note": "The center says 2027 summer camps go on sale in February. Check the new catalog for dates and the exact opening day."
+    },
+    {
+      "name": "Butterfly Pavilion",
+      "city": "Westminster",
+      "source": {
+        "url": "https://butterflies.org/camps/",
+        "sha": "36cca74fe213a4c99dd7a8b6079908cd1f560be23b7e2754066835cb72ebd4d6",
+        "at": "2026-12-14T17:45:58.311Z"
+      },
+      "note": "Summer Camp Adventure is a week of insect science. The page lists 2026 pricing. Check dates and fees for 2027."
+    },
+    {
+      "name": "Wings Over the Rockies",
+      "city": "Denver",
+      "source": {
+        "url": "https://wingsmuseum.org/education/camp/",
+        "sha": "0bb652c9920a7e273596940b264eea3cf63a516a0d879325f827a2c8cd253ed8",
+        "at": "2026-12-14T17:45:58.326Z"
+      },
+      "note": "Air & Space Summer Camp offers weeklong aerospace programs for elementary and middle schoolers. Confirm the campus and 2027 dates. The current winter link is for 2026."
+    }
+  ]
+}

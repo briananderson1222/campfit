@@ -306,6 +306,7 @@ export interface SavedCamp {
 }
 
 export interface CampFilters {
+  city?: string;
   dayHours?: '09-16';
   sessionYear?: number;
   dateView?: 'summer' | 'upcoming' | 'pending';

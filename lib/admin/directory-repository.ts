@@ -10,6 +10,7 @@ export interface DirectoryRecord {
   community: string;
   url: string;
   city: string;
+  neighborhood: string;
   address: string;
   provider: string;
   type: string;
@@ -73,7 +74,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
           ORDER BY position) AS attempts FROM logs WHERE position<=5 GROUP BY camp
       )
       SELECT c.id, 'camp' kind, c.name, c."communitySlug" community, c."websiteUrl" url,
-        c.city, c.address, p.name provider, c."campType"::text type,
+        c.city, c.neighborhood, c.address, p.name provider, c."campType"::text type,
         c."directoryStatus" = 'DRAFT' draft, (c."directoryStatus" = 'PUBLISHED' AND ${NAMED_CAMP_SQL}) visible,
         (c."dataConfidence"='VERIFIED' AND c."lastVerifiedAt" IS NOT NULL) verified,
         c.xmin::text version, c."registrationOpenDate"::text opens, c."registrationStatus"::text registration,
@@ -103,7 +104,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       ) season
       WHERE ${ACTIVE_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug" = ANY($1))
       UNION ALL
-      SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, p.address, '', '',
+      SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, '', p.address, '', '',
         false, false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
         false,false,null,0, 0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')

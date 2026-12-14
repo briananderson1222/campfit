@@ -4,6 +4,8 @@ import { DEFAULT_EXTRACTION_CHUNK_SIZE, resolveExtractionChunkSize } from '@/lib
 
 describe('TRAVERSE_CHUNK_SIZE', () => {
   it("defaults to Traverse's own chunk size", () => {
+    expect(resolveExtractionChunkSize({}, true)).toBe(6_000);
+    expect(resolveExtractionChunkSize({ TRAVERSE_CHUNK_SIZE: '4000' }, true)).toBe(4_000);
     expect(DEFAULT_EXTRACTION_CHUNK_SIZE).toBe(12_000);
     expect(resolveExtractionChunkSize({})).toBe(12_000);
     expect(resolveExtractionChunkSize({ TRAVERSE_CHUNK_SIZE: ' ' })).toBe(12_000);

@@ -1,5 +1,6 @@
 "use client";
 
+import { venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import type { BrowseCamp } from "@/lib/browse-camp";
 import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
@@ -89,7 +90,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
             {(camp.neighborhood || camp.city) && (
               <span className="flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-pine-400" />
-                {camp.neighborhood || camp.city}
+                {venueLabel(camp)}
               </span>
             )}
             {camp.lunchIncluded && camp.schedules.length > 0 && (

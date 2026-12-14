@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
-import { applyColoradoRelease } from '../../scripts/colorado-2027';
+import { applyColoradoRelease, applyFrontRangeRelease } from '../../scripts/colorado-2027';
 import { prunePrivateData } from '@/lib/private-requests';
 import { requestListing, suggestChange, decideListing, listingRequests } from '@/lib/listing-access';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
@@ -110,4 +110,50 @@ it('prioritizes a just-opened calendar once after the pre-opening cooldown', asy
   expect((await due())[0].openingDue).toBe(true);
   await db.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=now()`);
   expect(await due()).toEqual([]);
+});
+
+it('publishes distinct Brighton weeks once and keeps provider leads and staff edits separate', async () => {
+  const db = getTestPool();
+  const client = await db.connect();
+  try {
+    await applyFrontRangeRelease(db, client);
+    await db.query(`UPDATE "Camp" SET description='Staff edit' WHERE slug='barr-lake-raptor-camp'`);
+    await applyFrontRangeRelease(db, client);
+    expect((await db.query('SELECT * FROM "Provider"')).rowCount).toBe(1);
+    expect((await db.query(`SELECT * FROM "ProviderCandidate" WHERE status='PENDING'`)).rowCount).toBe(3);
+    const { rows } =
+      await db.query(`SELECT c.city, c.description, c."registrationOpenTime", g."minAge", p.amount::int, p.unit
+      FROM "Camp" c JOIN "CampAgeGroup" g ON c.id=g."campId" JOIN "CampPricing" p ON p."campId"=c.id
+      WHERE c."registrationOpenDate"='2027-01-04' AND c."directoryStatus"='PUBLISHED' ORDER BY g."minAge"`);
+    expect(rows.map((r) => [r.minAge, r.amount])).toEqual([
+      [6, 300],
+      [8, 300],
+      [10, 325],
+      [12, 375],
+    ]);
+    expect(rows[1].description).toBe('Staff edit');
+    expect(
+      rows.every((r) => r.city === 'Brighton' && r.registrationOpenTime === null && r.unit === 'PER_WEEK'),
+    ).toBe(true);
+    expect((await db.query(`SELECT FROM "SurfaceVerificationEvent" WHERE status='proposed'`)).rowCount).toBe(4);
+  } finally {
+    client.release();
+  }
+});
+
+it('respects a previous provider decision and does not recreate a declined lead', async () => {
+  const db = getTestPool();
+  const client = await db.connect();
+  try {
+    await db.query(`INSERT INTO "ProviderCandidate"
+      (name,"normalizedName","websiteUrl",domain,city,"communitySlug","sourceKey","sourceLabel","retrievedAt",status)
+      VALUES ('Birds','birds','https://birdconservancy.org','birdconservancy.org','Brighton','denver','staff','Staff',now(),'REJECTED'),
+             ('Art','art','https://arvadacenter.org','arvadacenter.org','Arvada','denver','staff','Staff',now(),'REJECTED')`);
+    await applyFrontRangeRelease(db, client);
+    expect((await db.query('SELECT FROM "Camp"')).rowCount).toBe(0);
+    expect((await db.query('SELECT FROM "Provider"')).rowCount).toBe(0);
+    expect((await db.query(`SELECT FROM "ProviderCandidate" WHERE status='PENDING'`)).rowCount).toBe(2);
+  } finally {
+    client.release();
+  }
 });

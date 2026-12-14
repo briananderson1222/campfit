@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { readiness, selectedScope } from '@kontourai/directory';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
-import { areaName, staffAreas } from '@/lib/communities';
+import { venueCity } from '@/lib/venue';
+import { directory, areaName, staffAreas } from '@/lib/communities';
 import Form from 'next/form';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
@@ -33,6 +34,7 @@ const filters = {
   retries: 'Repeated crawl problems',
   prices: 'Missing prices',
   status: 'Unknown registration',
+  venues: 'Check venue city',
   unlinked: 'No provider',
   openings: 'Opening dates',
 };
@@ -114,6 +116,13 @@ function SourceChecks({ checks }: { checks: SessionSourceCheck[] }) {
   );
 }
 
+function venueReview(row: DirectoryRecord) {
+  if (row.kind !== 'camp') return;
+  if (!row.city?.trim()) return 'City missing';
+  if (!venueCity(row) || /multiple|,|\//i.test(row.neighborhood || '')) return 'Check for multiple locations';
+  if (!directory.includes(row.community,row.city)) return 'Outside the usual area';
+}
+
 function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
   const city = row.city?.trim() || (row.kind === 'camp' ? 'City needed' : row.community);
   return (
@@ -121,6 +130,9 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
       <Link className="text-base font-bold underline" href={editor(row.kind, row.id)}>
         {row.name || 'Unnamed camp'}
       </Link>
+      {venueReview(row) && <p className="font-semibold">
+        {venueReview(row)} · {areaName(row.community)} list{row.neighborhood && ' · ' + row.neighborhood}
+      </p>}
       <p>
         {[row.provider, row.address, city, CAMP_TYPE_LABELS[row.type as CampType]]
           .filter(Boolean)
@@ -222,6 +234,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     retries: live.filter(r=>problems(r)>=2).sort((a,b)=>problems(b)-problems(a)||b.count-a.count),
     prices: live.filter((r) => !r.prices || r.missingRates>0).sort((a,b)=>b.missingRates-a.missingRates || impact(a,b)),
     status: live.filter((r) => r.registration === 'UNKNOWN'),
+    venues: live.filter(venueReview).sort((a,b) => Number(a.type === 'SLEEPAWAY') - Number(b.type === 'SLEEPAWAY') || impact(a,b)),
     unlinked: live.filter((r) => !r.provider),
     openings: live
       .filter((r) => r.opens?.startsWith(String(year)) || r.opens?.startsWith(String(year - 1) + '-12'))
@@ -367,7 +380,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                   </article>
                 ))
             : (tab === 'drafts' ? drafts : groups[filter])
-                .filter((r) => matches(r.name, r.provider, r.city, r.url, r.address))
+                .filter((r) => matches(r.name, r.provider, r.city, r.neighborhood, r.url, r.address))
                 .map((r) => (
                   <article key={r.id} className="flex flex-wrap items-center justify-between gap-3">
                     <Listing row={r} year={year} />
@@ -447,6 +460,10 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             Dates count sessions overlapping the calendar year. Prices and registration reflect the current
             listing and may need a season check.
           </p>
+          {filter === 'venues' && <p className="text-sm">
+            Check the program address and drop-off city against the provider page. An overnight camp can serve
+            families from another area. Keep the venue city accurate even when the directory area differs.
+          </p>}
           {filter === 'hours' && <p className="text-sm">
             {missingHours} {missingHours === 1 ? 'session has' : 'sessions have'} no start or end time.
             Camps marked Sleepaway are excluded. Sessions with several tracks or overnight guidance may still need review. Check regular hours with the provider.
