@@ -23,6 +23,9 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await expectOkNavigation(page, '/c/denver');
   await expect(page.getByRole('heading').first()).toBeVisible();
+  await expect(page.getByLabel('Sort camps')).toBeEnabled();
+  await page.getByLabel('Sort camps').selectOption('price');
+  await expect(page.getByText(/Camps without a weekly rate appear last/)).toBeVisible();
 
   await expectOkNavigation(page, '/c/boulder');
   await expect(page.getByRole('button', { name: 'Follow Boulder' })).toBeVisible();
@@ -52,6 +55,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
   await expect(page.getByText('No pending listing corrections', { exact: true })
     .or(page.getByRole('article').getByRole('button', { name: 'Mark reviewed' })).first()).toBeVisible();
+  await expectOkNavigation(page, '/admin/directory?filter=hours');
+  await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
   await expectOkNavigation(page, '/admin/directory?filter=sources');
   await expect(page.getByText(/session dates checked by AI in the \d{4} season/)).toBeVisible();
   await expectOkNavigation(page, '/admin/directory?community=boulder');

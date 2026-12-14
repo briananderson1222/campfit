@@ -69,3 +69,16 @@ it('never widens empty moderator assignments to all providers or area records', 
   expect(await getProviders(null)).toHaveLength(1);
   expect(await getDirectory([], 2027)).toMatchObject({ records: [], candidates: [], flags: [] });
 });
+
+it('alerts followers when an incomplete session gains qualifying hours', async () => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category)
+    VALUES ('river','river','River','boulder','SUMMER_DAY','NATURE');
+    INSERT INTO "CampSchedule"("campId",label,"startDate","endDate","startTime")
+      VALUES ('river','River day','2099-06-02','2099-06-02','8:00 AM')`);
+  expect(await follow(user,'boulder',{dayHours:'invalid'})).toBe(false);
+  expect(await follow(user,'boulder',{dayHours:'09-16'})).toBe(true);
+  expect((await getFollows(user.id))[0].items).toEqual([]);
+  await db.query(`UPDATE "CampSchedule" SET "endTime"='4:30 PM' WHERE "campId"='river'`);
+  expect((await getFollows(user.id))[0]).toMatchObject({count:1,items:[{id:'river'}]});
+});

@@ -1,3 +1,4 @@
+import { browseCamp } from '@/lib/browse-camp';
 import { directory as site } from '@/lib/communities';
 import { cache } from 'react';
 import { getAllCamps } from '@/lib/camp-repository';
@@ -37,6 +38,6 @@ export default async function CommunityPage({ params }: Props) {
   })));
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listing).replace(/</g, '\\u003c') }} />
-    <CampExplorer camps={camps} coverage={coverage} />
+    <CampExplorer camps={camps.map(browseCamp)} coverage={coverage} />
   </>;
 }

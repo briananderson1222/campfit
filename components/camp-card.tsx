@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { formatRegistrationDate } from "@/lib/date-format";
-import { scheduleSummary } from "@/lib/public-availability";
+import type { BrowseCamp } from "@/lib/browse-camp";
+import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
+import { scheduleSummary, sessionHours } from "@/lib/public-availability";
 import {
   MapPin,
-  Clock,
   UtensilsCrossed,
   Sunrise,
 } from "lucide-react";
 import {
-  Camp,
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CATEGORY_LABELS,
   CATEGORY_COLORS,
@@ -26,7 +25,9 @@ import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
 import { routes } from "@/lib/routes";
 
-export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolean }) {
+export function CampCard({ camp, dates, weeklyOnly }: {
+  camp: BrowseCamp; dates: BrowseCamp["schedules"]; weeklyOnly?: boolean;
+}) {
   const { slug: communitySlug } = useCommunity();
   const lowestPrice = lowestRate(camp.pricing, weeklyOnly ? "PER_WEEK" : undefined);
   const ageRange = getAgeRangeSummary(camp.ageGroups);
@@ -36,14 +37,18 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
   const campTypeVal = primaryCampType(camp);
   const categoryColor = CATEGORY_COLORS[campCategory];
   const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek(camp, week)).length;
-  const summary = scheduleSummary(camp.schedules);
+  const summary = scheduleSummary(dates);
+  const next = dates[0];
+  const detail = routes.campDetail(communitySlug, camp.slug);
+  const end = next?.endDate && next.endDate !== next.startDate ? next.endDate : null;
+  const sameYear = end && next.startDate.slice(0, 4) === end.slice(0, 4);
 
   return (
-    <div className="camp-card group">
+    <div className="camp-card group flex flex-col min-w-0 wrap-anywhere">
       {/* Header stripe */}
       <div className="h-2 bg-gradient-to-r from-pine-500 via-pine-400 to-pine-300 opacity-80 group-hover:opacity-100 transition-opacity" />
 
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5 flex flex-col flex-1">
         {/* Top row: badges + save button */}
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -67,7 +72,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
         </div>
 
         {/* Name — full-width link */}
-        <Link prefetch={false} href={routes.campDetail(communitySlug, camp.slug)} className="block">
+        <Link prefetch={false} href={detail} className="block">
           <h3 className="font-display font-bold text-lg text-bark-700 dark:text-cream-200 leading-snug mb-2 group-hover:text-pine-600 transition-colors">
             {camp.name}
           </h3>
@@ -85,12 +90,6 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
                 {camp.neighborhood || camp.city}
               </span>
             )}
-            {summary.hours && (
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-pine-400" />
-                {summary.hours}
-              </span>
-            )}
             {camp.lunchIncluded && camp.schedules.length > 0 && (
               <span className="flex items-center gap-1.5 text-pine-500">
                 <UtensilsCrossed className="w-3.5 h-3.5" />
@@ -106,13 +105,24 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
           </div>
         </Link>
 
+        {next && (
+          <Link prefetch={false} href={detail + "#session-" + encodeURIComponent(next.id)}
+            className="mb-4 block rounded-xl bg-pine-50 p-3 text-sm text-pine-800 dark:bg-pine-500/15 dark:text-pine-100 hover:underline">
+            <span className="block font-bold">
+              {formatCampDate(next.startDate, sameYear ? {month: 'short', day: 'numeric'} : undefined)}
+              {end && ' – ' + formatCampDate(end)}
+            </span>
+            <span className="block">{next.label}{next.label && sessionHours(next) ? ' · ' : ''}{sessionHours(next)}</span>
+            {dates.length > 1 && <span className="block mt-1 text-xs">+ {dates.length - 1} more {dates.length === 2 ? 'session' : 'sessions'}</span>}
+          </Link>
+        )}
         {/* Bottom row: age/weeks + compare + price */}
-        <div className="flex items-end justify-between gap-3 pt-3 border-t border-cream-300/60 dark:border-cream-300/45">
-          <div className="flex flex-col gap-1.5 min-w-0">
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-3 pt-3 border-t border-cream-300/60 dark:border-cream-300/45">
+          <div className="flex flex-col flex-1 basis-32 gap-1.5 min-w-0">
             <span className="text-xs text-bark-300 dark:text-cream-400 uppercase tracking-wide font-semibold">
               {ageRange}
             </span>
-            {campTypeVal === "SUMMER_DAY" && (
+            {campTypeVal === "SUMMER_DAY" && (weeksAvailable > 0 || !next) && (
               <span className="text-xs text-bark-300 dark:text-cream-400">
                 {weeksAvailable > 0
                   ? `${weeksAvailable} week${weeksAvailable !== 1 ? "s" : ""} in summer ${SUMMER_YEAR}`
@@ -134,7 +144,7 @@ export function CampCard({ camp, weeklyOnly }: { camp: Camp; weeklyOnly?: boolea
                 </span>
               </>
             ) : (
-              <span className="text-sm text-bark-300 dark:text-cream-400 italic">Contact for pricing</span>
+              <span className="text-sm text-bark-300 dark:text-cream-400 italic">{weeklyOnly ? 'No weekly rate' : 'Contact for pricing'}</span>
             )}
           </div>
         </div>

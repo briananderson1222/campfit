@@ -19,6 +19,8 @@ export interface DirectoryRecord {
   count: number;
   verified: boolean;
   upcoming: number;
+  missingHours: number;
+  firstMissingHours: string | null;
   hasCurrentSessions: boolean;
   prices: number;
   opens: string | null;
@@ -62,19 +64,28 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
         (c."dataConfidence"='VERIFIED' AND c."lastVerifiedAt" IS NOT NULL) verified,
         c.xmin::text version, c."registrationOpenDate"::text opens, c."registrationStatus"::text registration,
         (SELECT count(*)::int FROM "SavedCamp" WHERE "campId" = c.id) count,
-        (SELECT count(*)::int FROM "CampSchedule" WHERE "campId" = c.id AND "archivedAt" IS NULL
-          AND "endDate" >= make_date($2,1,1) AND "startDate" < make_date($2+1,1,1)) upcoming,
+        season.upcoming, season."missingHours", season."firstMissingHours",
         EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
           AND s."endDate" >= CURRENT_DATE) AS "hasCurrentSessions",
         (SELECT count(*)::int FROM "CampPricing" WHERE "campId" = c.id) prices,
         (SELECT count(*)::int FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING') reviews
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int upcoming, count(*) FILTER (WHERE incomplete)::int AS "missingHours",
+          (array_agg(id ORDER BY "startDate", id) FILTER (WHERE incomplete))[1] AS "firstMissingHours"
+        FROM (
+          SELECT s.id, s."startDate", c."campType" <> 'SLEEPAWAY'
+            AND (nullif(trim(s."startTime"), '') IS NULL OR nullif(trim(s."endTime"), '') IS NULL) AS incomplete
+          FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+            AND s."endDate" >= make_date($2,1,1) AND s."startDate" < make_date($2+1,1,1)
+        ) sessions
+      ) season
       WHERE ${ACTIVE_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug" = ANY($1))
       UNION ALL
       SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, p.address, '', '',
         false, false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
-        0, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
+        0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
       FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))
       ORDER BY name, id`,
       [scope ?? null, year],

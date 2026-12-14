@@ -1,5 +1,6 @@
+import { browseCamp } from '@/lib/browse-camp';
 import { expect, it } from 'vitest';
-import { browseOptions, filterCamps } from '@/lib/camp-search';
+import { browseOptions, filterCamps, matchingSessions } from '@/lib/camp-search';
 import { type Camp, SUMMER_WEEKS } from '@/lib/types';
 
 const [first, second] = SUMMER_WEEKS;
@@ -51,4 +52,26 @@ it('matches the selected year against the session that supplied the search resul
   expect(filterCamps([mixed], { sessionYear, query: 'snow day' })).toEqual([]);
   expect(filterCamps([mixed], { sessionYear: 2099, query: 'snow day' })).toEqual([mixed]);
   expect(filterCamps([camp], { sessionYear: 2099 })).toEqual([]);
+});
+
+it('matches one session covering the whole time window and excludes optional care', () => {
+  const listing = { ...camp, schedules: [
+    { ...camp.schedules[0], startTime: '8:00 AM', endTime: '3:50 PM', latePickup: '5:00 PM' },
+    { ...camp.schedules[1], startTime: '9:00 AM', endTime: '4:00 PM' },
+  ] };
+  const f = { dayHours: '09-16' } as const;
+  expect(filterCamps([listing], { ...f, week: first.start })).toEqual([]);
+  expect(filterCamps([listing], { ...f, query: 'river skills' })).toEqual([]);
+  expect(filterCamps([camp], f)).toEqual([]);
+  expect(filterCamps([listing], { ...f, week: second.start })).toEqual([listing]);
+  expect(matchingSessions(listing, f).map(s => s.id)).toEqual(['rock']);
+  expect(matchingSessions(listing, {query:'river skills'}).map(s => s.id)).toEqual(['river']);
+});
+
+it('keeps the fields used to find camps and omits details from the search payload', () => {
+  const projected = browseCamp({ ...camp, contactEmail: 'contact@example.test', sourceUrl: 'https://source.example' });
+  expect(projected).not.toHaveProperty('contactEmail');
+  expect(projected).not.toHaveProperty('sourceUrl');
+  expect(projected).not.toHaveProperty('notes');
+  expect(filterCamps([projected], { query:'climbing' })).toEqual([projected]);
 });

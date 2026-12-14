@@ -2,7 +2,6 @@
 
 import { X } from "lucide-react";
 import {
-  CampCategory,
   CampType,
   CAMP_TYPE_DESCRIPTIONS,
   AGE_RANGES,
@@ -80,34 +79,6 @@ export function CampFiltersPanel({
       </div>
 
       <div className="space-y-5">
-        {/* Category */}
-        <FilterSection title="Category">
-          <div className="flex flex-wrap gap-2">
-            {options.categories.map(([key, label]) => (
-              <button
-                key={key}
-                aria-pressed={filters.category === key}
-                onClick={() =>
-                  update({
-                    category:
-                      filters.category === key
-                        ? undefined
-                        : (key as CampCategory),
-                  })
-                }
-                className={cn(
-                  "filter-chip",
-                  filters.category === key
-                    ? "filter-chip-active"
-                    : "filter-chip-inactive"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </FilterSection>
-
         {/* Camp Type */}
         <FilterSection title="Camp Type">
           <div className="flex flex-wrap gap-2">
@@ -203,31 +174,7 @@ export function CampFiltersPanel({
           </div>
         </FilterSection>
 
-        {/* Week */}
-        <FilterSection title="Scheduled week">
-          <div className="flex flex-wrap gap-2">
-            {!weeks.length && <p className="text-sm text-bark-500">No summer dates listed yet.</p>}
-            {weeks.map((week) => (
-              <button
-                key={week.start}
-                aria-pressed={filters.week === week.start}
-                onClick={() =>
-                  update({
-                    week: filters.week === week.start ? undefined : week.start,
-                  })
-                }
-                className={cn(
-                  "filter-chip text-xs",
-                  filters.week === week.start
-                    ? "filter-chip-active"
-                    : "filter-chip-inactive"
-                )}
-              >
-                {week.label}
-              </button>
-            ))}
-          </div>
-        </FilterSection>
+        {!weeks.length && <p className="text-sm text-bark-500">No summer dates listed yet.</p>}
       </div>
     </div>
   );

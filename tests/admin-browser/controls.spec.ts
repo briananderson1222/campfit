@@ -1343,6 +1343,8 @@ test('families can distinguish sessions on the same dates and download one choic
   expect(await choices.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/c/denver');
+  // The fixture may sort past the initial batch after other admin scenarios.
+  await page.getByLabel('Search camps', { exact: true }).fill('Summer Studio');
   const card = page.locator('.camp-card').filter({ hasText: 'Summer Studio' }).first();
   await expect(card).toContainText('Opens Jan 8 at 9:00 AM MT');
   expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -1881,4 +1883,88 @@ test('two verified families can share a week and revoke access on mobile', async
     await page.reload();
     await expect(page.getByRole('alert')).toContainText('unavailable');
   } finally { await friend.close(); await cleanup(); }
+});
+
+test('a large directory searches every card and opens the right session on a phone', async ({ page }) => {
+  const db = getTestPool();
+  const week = SUMMER_WEEKS[1];
+  const other = SUMMER_WEEKS[2];
+  const cleanup = () => db.query(`DELETE FROM "Camp" WHERE id LIKE 'browse-test-%'`);
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp"(id, slug, name, "communitySlug", "campType", category, "registrationStatus", description)
+      SELECT 'browse-test-'||n, 'browse-test-'||n, 'River Studio '||n, 'durango', 'SUMMER_DAY', 'ARTS', 'OPEN',
+        'Learn to paint outdoor scenes.' FROM generate_series(1,40) n`);
+    await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate","startTime","endTime") VALUES
+      ('river-am','browse-test-9','Clay morning',$1,$2,'8:00 AM','11:00 AM'),
+      ('river-pm','browse-test-9','Clay afternoon',$1,$2,'1:00 PM','5:00 PM'),
+      ('river-all','browse-test-9','Print studio',$3,$4,'9:00 AM','4:00 PM')`,
+      [week.start,week.end,other.start,other.end]);
+    await db.query(`INSERT INTO "CampPricing" ("campId", label,amount,unit) VALUES
+      ('browse-test-1','Day',25,'PER_DAY'),('browse-test-9','Week',320,'PER_WEEK')`);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/c/durango');
+    const cards = page.locator('.camp-card');
+    await expect(cards).toHaveCount(18);
+    await expect(page.locator('main details li a')).toHaveCount(40);
+    await expect(page.getByLabel('Sort camps')).toBeEnabled();
+    await page.getByRole('button', {name:'Show 18 more camps'}).click();
+    await expect(cards).toHaveCount(36);
+    await page.getByLabel('Sort camps').selectOption('price');
+    await expect(cards).toHaveCount(18);
+    await expect(cards.first()).toContainText('River Studio 9');
+    await expect(cards.first()).toContainText('$320/week');
+    await page.getByLabel('Search camps',{exact:true}).fill('Print studio');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.getByRole('link', {name:/Print studio/})).toHaveAttribute('href','/c/durango/camps/browse-test-9#session-river-all');
+    await page.getByLabel('Search camps',{exact:true}).clear();
+    await page.getByLabel('Summer week').selectOption(week.start);
+    await page.getByRole('button',{name:'Covers 9 AM–4 PM'}).click();
+    await expect(page.getByText('No camps found')).toBeVisible();
+    await page.getByRole('button',{name:'Try any week'}).click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Print studio');
+    await expect(cards).not.toContainText('Clay morning');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await cards.getByRole('link',{name:/Print studio/}).click();
+    await expect(page).toHaveURL(/#session-river-all$/);
+    await expect(page.locator('#session-river-all')).toContainText('Print studio');
+  } finally { await cleanup(); }
+});
+
+test('admins can compare area gaps and moderators see only assigned session hours', async ({ page, context }) => {
+  const db = getTestPool();
+  const week = SUMMER_WEEKS[1];
+  const cleanup = () => db.query(`DELETE FROM "Camp" WHERE id IN ('hours-denver','hours-boulder')`);
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp"(id, slug, name, "communitySlug", "campType", category, "registrationStatus")
+      VALUES ('hours-denver','hours-denver','Denver Art Workshop','denver','SUMMER_DAY','ARTS','OPEN'),
+             ('hours-boulder','hours-boulder','Boulder Art Workshop','boulder','SUMMER_DAY','ARTS','OPEN')`);
+    await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate","startTime") VALUES
+      ('hours-first','hours-denver','Canvas day',$1,$2,'8:00 AM'),
+      ('hours-other','hours-boulder','Color day',$1,$2,'8:00 AM')`, [week.start, week.end]);
+    await login(page);
+    await page.getByRole('link',{name:'Today',exact:true}).click();
+    await expect(page.getByRole('link',{name:'Today',exact:true})).toHaveAttribute('aria-current','page');
+    await page.getByRole('link',{name:'Check session hours'}).click();
+    await page.getByText('Compare community coverage').click();
+    const denver = page.getByRole('region', { name:'Denver coverage' });
+    await denver.getByRole('link',{name:/Missing hours/}).click();
+    await expect(page.locator('select[name=community]')).toHaveValue('denver');
+    await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
+    const href = '/admin/camps/hours-denver#schedule-hours-first';
+    const review = page.locator(`a[href="${href}"]`);
+    await expect(review).toHaveText('Review missing hours');
+    await review.click();
+    await expect(page.locator('#schedules > div > :target')).toContainText(/Start missing|End missing/);
+    expect(page.url()).toContain(href);
+    await expect(page.locator('#schedules > div > :target')).toBeInViewport();
+    await context.clearCookies();
+    await login(page,'moderator','/admin/directory?filter=hours');
+    await expect(page.getByText('Compare community coverage')).toHaveCount(0);
+    await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
+    await expect(review).toBeVisible();
+    await expect(page.getByText('Boulder Art Workshop')).toHaveCount(0);
+  } finally { await cleanup(); }
 });

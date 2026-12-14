@@ -27,6 +27,7 @@ const filters = {
   verification: 'Needs verification',
   verified: 'Verified',
   dates: 'Missing dates',
+  hours: 'Missing hours',
   prices: 'Missing prices',
   status: 'Unknown registration',
   unlinked: 'No provider',
@@ -125,6 +126,7 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
               row.upcoming
                 ? row.upcoming + (row.upcoming === 1 ? ' session in ' : ' sessions in ') + year
                 : 'No dates in ' + year,
+              row.missingHours ? row.missingHours + ' with incomplete hours' : '',
               row.verified ? 'Verified' : 'Needs verification',
               row.prices ? '' : 'No price',
               row.registration?.toLowerCase().replace('_', ' '),
@@ -200,6 +202,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     verification: live.filter(r => !r.verified).sort((a, b) =>
       Number(!!b.upcoming) - Number(!!a.upcoming) || b.count - a.count || a.name.localeCompare(b.name)),
     dates: live.filter((r) => !r.upcoming),
+    hours: live.filter(r => r.missingHours > 0).sort((a,b) =>
+      b.missingHours - a.missingHours || b.count - a.count || a.name.localeCompare(b.name)),
     prices: live.filter((r) => !r.prices),
     status: live.filter((r) => r.registration === 'UNKNOWN'),
     unlinked: live.filter((r) => !r.provider),
@@ -207,6 +211,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
       .filter((r) => r.opens?.startsWith(String(year)) || r.opens?.startsWith(String(year - 1) + '-12'))
       .sort((a, b) => a.opens!.localeCompare(b.opens!)),
   };
+  const missingHours = groups.hours.reduce((sum, row) => sum + row.missingHours, 0);
   const drafts = records.filter((r) => r.draft);
   const suggested = records.flatMap((r) =>
     r.matches.filter((id) => id > r.id).map((id) => [r, byId.get(r.kind + id)!]),
@@ -357,9 +362,16 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                       </Link>
                     )}
                     {!r.draft && <DecisionForm id={r.id} kind="camp" version={r.version} action="hold" />}
-                    <Link className="btn-secondary text-xs" href={editor('camp', r.id)}>
-                      {r.draft ? 'Review draft' : 'Edit camp'}
-                    </Link>
+                    {filter === 'hours' && r.firstMissingHours ? (
+                      <a className="btn-secondary text-xs"
+                        href={editor('camp', r.id) + '#schedule-' + encodeURIComponent(r.firstMissingHours)}>
+                        Review missing hours
+                      </a>
+                    ) : (
+                      <Link className="btn-secondary text-xs" href={editor('camp', r.id)}>
+                        {r.draft ? 'Review draft' : 'Edit camp'}
+                      </Link>
+                    )}
                     {sourceChecks.has(r.id) && <SourceChecks checks={sourceChecks.get(r.id)!} />}
                   </article>
                 ));
@@ -419,6 +431,37 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             Dates count sessions overlapping the calendar year. Prices and registration reflect the current
             listing and may need a season check.
           </p>
+          {filter === 'hours' && <p className="text-sm">
+            {missingHours} {missingHours === 1 ? 'session has' : 'sessions have'} no start or end time.
+            Camps marked Sleepaway are excluded. Check regular hours with the provider.
+            Keep optional care separate. If hours vary by day or track, leave the fields blank until
+            you can represent the schedule accurately.
+          </p>}
+          {!community && options.length > 1 && (
+            <details className="glass-panel p-4">
+              <summary className="cursor-pointer font-semibold">Compare community coverage</summary>
+              <p className="my-3 text-sm">Counts cover public camps across the full area. Choose a gap to open the corresponding queue.</p>
+              <div className="grid md:grid-cols-2 gap-3">
+                {options.map(area => {
+                  const total = live.filter(row => row.community === area).length;
+                  const gaps = (['dates', 'hours', 'prices', 'verification'] as const).map(key => ({
+                    key, count: groups[key].filter(row => row.community === area).length,
+                  }));
+                  return <section key={area} aria-label={areaName(area) + ' coverage'} className="border-t border-cream-300 pt-3 text-sm">
+                    <h3 className="font-bold">{areaName(area)} · {total - gaps[0].count} of {total} dated</h3>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {total ? gaps.map(({key,count}) => count > 0 ? (
+                        <Link key={key} prefetch={false} className="underline py-2"
+                          href={href('season', {community: area, filter: key})}>{filters[key]} ({count})</Link>
+                      ) : null) : (
+                        <Link prefetch={false} className="underline py-2" href={href('providers', {community: area})}>Review provider leads</Link>
+                      )}
+                    </div>
+                  </section>;
+                })}
+              </div>
+            </details>
+          )}
           {filter === 'verification' && (
             <p className="text-sm">Start with camps that have {year} dates, then the most saved camps. Check each provider page and open the requirements to see which fields and sessions need review.</p>
           )}

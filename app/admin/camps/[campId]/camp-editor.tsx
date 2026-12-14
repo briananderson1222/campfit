@@ -840,14 +840,15 @@ export function CampEditor({
           <div className="space-y-1.5">
             {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules"/>}
             {camp.schedules.map(s => (
-              <div key={s.id} className="flex flex-wrap items-center gap-3 text-sm">
+              <div key={s.id} id={'schedule-' + s.id} className="scroll-mt-24 flex flex-wrap items-center gap-3 rounded-lg p-2 text-sm target:ring-2 target:ring-pine-500">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{s.label || 'Session'}</span>
                 <span className="text-bark-400 dark:text-bark-300 text-xs">
                   {formatCampDate(s.startDate)}
                   {' → '}
                   {formatCampDate(s.endDate)}
                 </span>
-                {s.startTime && <span className="text-bark-300 text-xs">{s.startTime}–{s.endTime}</span>}
+                {(s.startTime || s.endTime || camp.campType !== 'SLEEPAWAY') &&
+                  <span className="text-sm">{s.startTime?.trim() || 'Start missing'} – {s.endTime?.trim() || 'End missing'}</span>}
                 {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules" row={s}/>}
               </div>
             ))}
