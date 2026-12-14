@@ -49,6 +49,7 @@ async function refresh() {
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
   const pageCache = new Map();
+  const dateCaptures = retryMatch ? new Map() : undefined;
   log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, limit, staleReviewsOnly, retryExtraction, retryEmpty, retryMatch }));
   if (dry || !targets.length) return;
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -72,7 +73,7 @@ async function refresh() {
     const ids = targets.slice(i, i + 10).map(c => c.id);
     const result = await runCrawlPipeline({
       campIds: ids, ...scope, retryUrls: retry ? selectedUrls : undefined,
-      pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
+      dateCaptures, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {
@@ -98,6 +99,7 @@ async function refresh() {
       attempted: sectionChecks.length, errors: sectionChecks.filter(item => item.error).length,
       ageChanges: sectionChecks.filter(item => item.fieldsChanged?.includes('ageGroups')).length,
     }));
+    if (dateCaptures?.size) log('Program date pages captured or attempted', dateCaptures.size);
     log('Batch totals', JSON.stringify({ ...totals, failures }));
     // Dozens of camps may be on one page. Count independent failures
     // before stopping for a provider outage. A guarded match is a response.

@@ -1,4 +1,4 @@
-import { prepareAndChunk, type ExtractionProposal } from '@kontourai/traverse';
+import { prepareAndChunk, uniqueSection, type ExtractionProposal } from '@kontourai/traverse';
 import catalog from '../../scripts/front-range-2027.json';
 import { summerYear } from '../types';
 import { clockMinutes, readTimes } from './session-time';
@@ -18,19 +18,8 @@ export function venueHeading(url: string, community: string, slug: string, listi
 // of this page also advertises other cities, overnight trips and school breaks.
 function readBlock(text: string, name: string) {
   const heading = '### ' + name;
-  const blocks = text.split(/(?=^#{1,6} )/m).filter((section) => section.startsWith(heading + '\n'));
-  if (
-    blocks.length !== 1 ||
-    text.split('\n').filter(
-      (line) =>
-        line
-          .replace(/^#+\s*/, '')
-          .trim()
-          .toLowerCase() === name.toLowerCase(),
-    ).length !== 1
-  )
-    return;
-  const section = blocks[0];
+  const section = uniqueSection(text, name)?.text;
+  if (!section?.startsWith(heading + '\n')) return;
   if (/\b(?:cancelled|canceled|rescheduled|postponed)\b/i.test(section)) return;
   if (section.match(/^(?:Ages|When|Tuition|Location):/gm)?.length !== 4) return;
   const [age, when, tuition, location] = section

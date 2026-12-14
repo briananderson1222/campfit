@@ -1,0 +1,165 @@
+import { prepareAndChunk, uniqueSection } from '@kontourai/traverse';
+import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
+import { summerYear, type Camp } from '../types';
+import { CAMPFIT_FETCH_USER_AGENT } from './traverse-snapshot-store';
+import type { TraverseRecrawlOptions, TraverseRecrawlResult } from './traverse-recrawl-adapter';
+import { dateProgram, programReader } from './date-programs';
+
+type Program = NonNullable<ReturnType<typeof dateProgram>>;
+const months = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+const span = /^([a-z]+) +(\d{1,2})\s*[-–]\s*(?:([a-z]+) +)?(\d{1,2}), 2027$/i;
+function day(month: string, d: string) {
+  const m = months.indexOf(month.toLowerCase());
+  const date = new Date(Date.UTC(2027, m, Number(d)));
+  if (m >= 0 && date.getUTCMonth() === m) return date.toISOString().slice(0, 10);
+}
+
+// Isolate one program before reading dates. No year inference from the
+// capture time, the current listing, or an adjacent program.
+function readDates(text: string, { heading, city, ages }: Program) {
+  const clean = text.replace(/^(#{1,6} )\*\*(.+?)\*\*\s*$/gm, '$1$2');
+  const section = uniqueSection(clean, heading);
+  if (!section || /\b(?:cancelled|canceled|postponed|rescheduled)\b/i.test(section.text)) return;
+  if (city === 'Denver') {
+    const season = uniqueSection(clean, '2027 Summer Camps');
+    const age = uniqueSection(clean, 'For Campers Ages ' + ages);
+    if (
+      section.depth !== 3 ||
+      season?.depth !== 2 ||
+      age?.depth !== 2 ||
+      season.start >= age.start ||
+      age.start >= section.start
+    )
+      return;
+    if (
+      /^#{1,2} (?!For Campers Ages \d+-\d+$)/m.test(clean.slice(season.end, age.start)) ||
+      /^#{1,2} /m.test(clean.slice(age.end, section.start))
+    )
+      return;
+    const lines = section.text
+      .split('\n')
+      .slice(1)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const date = /^\*\*((?:June|July|August) .+?), 9:30 am[–-]3:30 pm(?:, no camps on June 18\\\*)?\*\*$/.exec(
+      lines[0],
+    );
+    if (date && !/20\d\d|(?:June|July|August) \d/i.test(lines.slice(1).join(' '))) return [date[1] + ', 2027'];
+    return;
+  }
+  if (section.depth !== 2) return;
+  if (city === 'Woodland Park') {
+    const lines = section.text
+      .split('\n')
+      .filter((line) => !/^!\[.*\]\(.*\)$/.test(line) && /20\d\d|^(January|February) \d/i.test(line));
+    if (lines.length === 1) return lines;
+    return;
+  }
+  const block = clean.slice(section.start).split(/^---$/m);
+  if (block.length < 2 || /\b(?:cancelled|canceled|postponed|rescheduled)\b/i.test(block[0])) return;
+  const lines = block[0].split('\n').filter(Boolean);
+  const dates: string[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line === '## Session ' + (dates.length + 1) + ' (9AM-4PM)' && lines[i + 1]?.startsWith('### ')) {
+      dates.push(lines[++i].slice(4));
+    } else if (
+      /^#{1,2} |20\d\d|^### (?:June|July|August) /i.test(line) &&
+      !/^## Overnight (?:camp|backcountry course|multisport adventure course|Hiking course)$/.test(line)
+    )
+      return;
+  }
+  return dates;
+}
+
+export function compareProgramDates(text: string, program: Program, camp: Pick<Camp, 'city' | 'schedules'>) {
+  if (camp.city !== program.city) return;
+  const dates = readDates(text, program);
+  const expected = camp.schedules
+    .filter((s) => s.startDate?.startsWith('2027-'))
+    .map((s) => s.startDate + '/' + (s.endDate || s.startDate));
+  const remaining = new Set(expected);
+  if (!dates?.length || expected.length !== dates.length || remaining.size !== dates.length) return;
+  for (const date of dates) {
+    const m = span.exec(date);
+    if (!m) return;
+    const start = day(m[1], m[2]),
+      end = day(m[3] ?? m[1], m[4]);
+    if (!start || !end || end < start || !remaining.delete(start + '/' + end)) return;
+  }
+  return dates.length;
+}
+
+async function capture(opts: TraverseRecrawlOptions) {
+  const { snapshot, error } = await fetchSource(
+    { id: opts.campId, url: opts.websiteUrl, userAgent: CAMPFIT_FETCH_USER_AGENT },
+    opts.fetchOptions,
+  );
+  if (!snapshot || error) return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
+  if (snapshot.url !== opts.websiteUrl || snapshot.contentType !== 'html' || snapshot.status !== 200)
+    return { error: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.' };
+  await opts.store.put(snapshot);
+  return {
+    text: prepareAndChunk(snapshot.body, 'html').fullText,
+    ref: buildSnapshotSourceRef(snapshot),
+    hash: snapshot.bodyHash,
+  };
+}
+export type DateCaptures = Map<string, ReturnType<typeof capture>>;
+
+// This dedicated retry checks the exact date set. Never create a proposal,
+// advance verification or store a fingerprint that could skip a full read.
+export async function checkProgram(
+  opts: TraverseRecrawlOptions,
+  program: Program,
+  pages: DateCaptures,
+): Promise<TraverseRecrawlResult> {
+  const started = Date.now();
+  const page = pages.get(opts.websiteUrl) ?? capture(opts);
+  pages.set(opts.websiteUrl, page);
+  const data = await page;
+  const count =
+    data.text && summerYear(new Date()) === 2027
+      ? compareProgramDates(data.text, program, opts.current)
+      : undefined;
+  const error = count
+    ? null
+    : (data.error ??
+      'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
+  return {
+    ok: !!count,
+    error,
+    model: 'traverse:' + programReader,
+    matchedItemName: count ? program.heading : null,
+    snapshot: { ref: data.ref ?? null, bodyHash: data.hash ?? null },
+    itemCount: count ? 1 : 0,
+    rawExtraction: { via: programReader, dates: count },
+    warnings: [],
+    operatorWarnings: count
+      ? [
+          program.heading +
+            ' · ' +
+            count +
+            ' matching 2027 date ranges. Check hours, fees and registration separately.',
+        ]
+      : [],
+    proposedChanges: {},
+    overallConfidence: 0,
+    providerCalls: 0,
+    tokensUsed: null,
+    latencyMs: Date.now() - started,
+  };
+}

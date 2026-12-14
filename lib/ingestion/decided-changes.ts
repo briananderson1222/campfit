@@ -19,10 +19,13 @@
  * named on the crawl log (`notProposedAgain`), and a manual edit or a
  * reviewer's recrawl after any page change lifts it.
  */
+import { sameReviewEvidence } from '@kontourai/survey';
 import type { ProposedChanges } from '@/lib/admin/types';
 
 /** A camp's `fieldSources` entry, as review-apply writes it on approval. */
 export interface DecidedFieldSource {
+  subject?: string;
+  field?: string;
   approvedAt?: string;
   excerpt?: string | null;
   /** Fingerprint of the page text the approved proposal was read from, in full (content-fingerprint.ts). Absent on older approvals, after a manual edit, and for an approval made from an incomplete read. */
@@ -45,12 +48,17 @@ export function withholdDecidedChanges(
   changes: ProposedChanges,
   fieldSources: Readonly<Record<string, DecidedFieldSource | undefined>>,
   completeReadFingerprint?: string,
+  subject = 'camp',
 ): { changes: ProposedChanges; decided: DecidedChange[]; warnings: string[] } {
   const kept: ProposedChanges = {};
   const decided: DecidedChange[] = [];
   for (const [field, diff] of Object.entries(changes)) {
     const source = fieldSources[field];
-    if (source?.approvedAt && completeReadFingerprint && source.contentFingerprint === completeReadFingerprint) {
+    if (source?.approvedAt && sameReviewEvidence(
+      // Historical decisions were scoped by Camp.id and the JSON field key.
+      { subject: source.subject ?? subject, field: source.field ?? field, fingerprint: source.contentFingerprint },
+      { subject, field, fingerprint: completeReadFingerprint },
+    )) {
       decided.push({ field, approvedAt: source.approvedAt });
     } else {
       kept[field] = diff;

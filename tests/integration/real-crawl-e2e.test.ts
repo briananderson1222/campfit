@@ -1966,3 +1966,40 @@ describe('directory-wide refresh', () => {
     expect(await resolveCrawlCandidates({ priority: 'all', limit: 2, staleReviewsOnly: true })).toEqual([]);
   });
 });
+
+it('checks the bound winter programs from one captured page without model calls, approval or a proposal', async () => {
+  vi.useFakeTimers({toFake:['Date']});
+  vi.setSystemTime(new Date('2026-12-14T20:00Z'));
+  const pool = getTestPool();
+  const url = 'https://www.campelim.com/winter';
+  const first = await seedCamp('camp-elim-high-school','Camp Elim · High School Winter Camp');
+  const second = await seedCamp('camp-elim-simulcamp','Camp Elim · Winter SimulCamp');
+  await pool.query(`UPDATE "Camp" SET "communitySlug"='pikes-peak',city='Woodland Park',"websiteUrl"=$1,"lastExtractedContentDigest"='old' WHERE id=ANY($2)`,[url,[first,second]]);
+  await pool.query(`INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate") VALUES
+    ($1,'Weekend','2027-01-29','2027-01-31'), ($2,'Weekend','2027-02-05','2027-02-07')`,[first,second]);
+  const dateCaptures = new Map();
+  const options = {
+    dateCaptures, retryUrls:new Map([[first,url],[second,url]]),
+    fetchOptions: {
+      sleep:async()=>{},
+      egressResolver:async()=>[{address:'93.184.216.34',family:4 as const}],
+      egressResponseOracle:{responses:[
+        {urlSuffix:'/robots.txt',body:'User-agent: *\nDisallow:',headers:{'content-type':'text/plain'},repeat:true},
+        {body:'<h2>High School Winter Camp</h2><p>January 29-31, 2027</p><img src="https://test.example/2025.jpg" alt="Camp"><h2>Winter SimulCamp</h2><p>February 5-7, 2027</p>',headers:{'content-type':'text/html'}, repeat:true},
+      ]},
+    },
+  };
+  const result = await crawl([first,second],options);
+  expect(dateCaptures.size).toBe(1);
+  for (const id of [first,second]) {
+    expect(result.entry(id)).toMatchObject({status:'no_changes',fieldsChanged:[]});
+    expect(campLogModelLine(result.entry(id))).toContain('2027 dates only');
+    expect(await proposalsFor(id)).toEqual([]);
+  }
+  expect((await pool.query(`SELECT id FROM "Camp" WHERE id=ANY($1) AND "lastCrawledAt" IS NOT NULL
+    AND "lastVerifiedAt" IS NULL AND "lastExtractedContentDigest" IS NULL`,[[first,second]])).rowCount).toBe(2);
+  await pool.query(`UPDATE "CampSchedule" SET "startDate"='2027-01-28' WHERE "campId"=$1`,[first]);
+  const drift = await crawl([first],options);
+  expect(drift.entry(first).error).toContain('program-mismatch');
+  expect(fixture.runtimes.every(runtime=>runtime.requests.length===0)).toBe(true);
+});

@@ -1,3 +1,4 @@
+import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
@@ -34,6 +35,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     return NextResponse.json({ error: 'Reload the proposal before recrawling.' }, { status: 400 });
   }
   let retryExtraction = false;
+  let match = false;
   if (retry) {
     const [failure] = await getUncrawlableCamps({ campId: camp.id });
     if (!failure || failure.latestRunId !== body.failedRunId || failure.pendingReview ||
@@ -41,6 +43,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
       return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
     }
     retryExtraction = canRetryExtraction(failure);
+    match = failure.latestUrl === camp.websiteUrl && classifyError(failure.latestError) === 'AMBIGUOUS_MATCH';
   }
 
   let resolveRunId!: (id: string) => void;
@@ -63,6 +66,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     forceExtract: !retry,
     replaceReview: version,
     retryExtraction,
+    dateCaptures: match ? new Map() : undefined,
     retryUrls: retry ? new Map([[camp.id, camp.websiteUrl]]) : undefined,
     onProgress: (event) => {
       if (event.type === 'started') resolveRunId(event.runId);

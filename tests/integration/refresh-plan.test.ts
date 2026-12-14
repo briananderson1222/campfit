@@ -66,3 +66,20 @@ it('groups program and model failures without echoing source text', async () => 
   }
   expect(failureReason('https://example.org/?secret=private')).toBeNull();
 });
+
+it('requires independent consecutive evidence for one URL and protects priority checks', () => {
+  const url='https://camp.example/';
+  const error='traverse-recrawl:ambiguous-multi-item';
+  const tries = ['3','2','1'].map(id=>({id,url,status:'error',error,skipped:null}));
+  const row={id:'1',name:'Music',area:'boulder',websiteUrl:url,draft:false,visible:true,named:true,valid:true,
+    eligible:true,changed:false,dates:true,interest:false,pending:false,conflict:false,error,opens:null,completed:null,tried:null};
+  const plan = (attempts:typeof tries)=>planSource({...row,attempts},Date.now());
+  expect(plan(tries).hold).toBe('Check source');
+  expect(plan([tries[0],tries[0]]).hold).toBeNull();
+  expect(plan([tries[0],{...tries[1],url:url+'old'},tries[2]]).hold).toBeNull();
+  expect(plan([tries[0],{...tries[1],error:'timeout:'},tries[2]]).hold).toBeNull();
+  const quiet={...row,error:null,attempts:tries.map(t=>({...t,status:'no_changes',error:null,skipped:'not_modified'}))};
+  expect(planSource(quiet,Date.now()).interval).toBe(21);
+  expect(planSource({...quiet,interest:true},Date.now()).interval).toBe(7);
+  expect(planSource({...quiet,opens:new Date()},Date.now()).interval).toBe(1);
+});

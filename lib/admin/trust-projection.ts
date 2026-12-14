@@ -161,7 +161,22 @@ export function buildCampAttestationTrustInput(args: CampAttestationTrustInputAr
     }));
   }
 
-  const bundle = buildSurveyTrustBundle(builder.build());
+  // A manual attestation is itself the evidence. Survey 9 also emits a
+  // separate decision record for its portable review policy. The local
+  // claim store uses CampFit's own field rules and a single attestation
+  // per field. Keep those events self-contained and preserve the citation.
+  const portable = buildSurveyTrustBundle(builder.build());
+  const evidence = portable.evidence.filter(e => !e.sourceRef?.startsWith('survey:review-outcome:'));
+  const ids = new Set(evidence.map(e => e.id));
+  const bundle: TrustBundle = {
+    ...portable, evidence, policies: [],
+    claims: portable.claims.map(claim => {
+      const local = { ...claim };
+      delete local.verificationPolicyId;
+      return local;
+    }),
+    events: portable.events.map(event => ({ ...event, evidenceIds:event.evidenceIds.filter(id=>ids.has(id)) })),
+  };
   // A human may perform the extraction, but the canonical Evidence method
   // remains attestation; producer identity is carried separately in metadata.
   for (const evidence of bundle.evidence) {

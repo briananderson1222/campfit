@@ -1,3 +1,4 @@
+import { readPattern, type ReadSample } from '@kontourai/lookout';
 import { refreshWindow } from '@kontourai/directory';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
@@ -33,8 +34,10 @@ interface Source {
   pending: boolean;
   conflict: boolean;
   error: string | null;
-  failures: number;
+  attempts?: { id: string; url: string | null; error: string | null; status: string; skipped: string | null }[];
   opens: Date | null;
+  openingDate?: string | null;
+  openingTime?: string | null;
   completed: Date | null;
   tried: Date | null;
 }
@@ -45,11 +48,21 @@ export function planSource(row: Source, now: number) {
   const issue = row.error === null ? null : classifyError(row.error);
   const problem = issue && issue !== 'REVIEW_PRESERVED' ? issue : null;
   const urgent = opens != null && opens >= now - 1.5 * day && opens <= now + 7 * day;
+  // A recovered attempt, a new URL or a different failure ends the streak.
+  const recent: ReadSample[] = (row.attempts ?? []).map((a) => ({
+    attempt: a.id,
+    key: JSON.stringify([a.url, a.error ? classifyError(a.error) : null]),
+    outcome: a.status === 'error' ? 'error' : a.status === 'no_changes' && a.skipped ? 'unchanged' : 'changed',
+  }));
+  const trend = readPattern(recent, JSON.stringify([row.websiteUrl, problem]));
+  const quiet = !problem && trend.outcome === 'unchanged' && trend.streak >= 3;
   const manual =
     problem &&
     !row.changed &&
     (['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
-      (row.failures >= 2 && ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH'].includes(problem)));
+      (trend.outcome === 'error' &&
+        trend.repeated &&
+        ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'BROWSER_REQUIRED'].includes(problem)));
   const hold = row.conflict
     ? 'Recheck changed or past evidence'
     : row.pending
@@ -67,7 +80,9 @@ export function planSource(row: Source, now: number) {
         ? 3
         : !row.dates || row.interest
           ? 7
-          : 14;
+          : quiet
+            ? 21
+            : 14;
   // The SQL eligibility check is repeated under the pipeline's normal
   // safeguards. A source correction invalidates the old URL's cooldown.
   const timing = refreshWindow({
@@ -91,7 +106,9 @@ export function planSource(row: Source, now: number) {
             ? 'Unpublished'
             : !row.dates
               ? 'Waiting for dates'
-              : 'Routine check');
+              : quiet && !row.interest
+                ? 'Three unchanged reads'
+                : 'Routine check');
   return {
     id: row.id,
     name: row.name,
@@ -111,6 +128,9 @@ export function planSource(row: Source, now: number) {
     reason,
     next: timing.next,
     urgent,
+    openingDate: row.opens ? row.openingDate : null,
+    openingTime: row.openingTime,
+    streak: trend.streak,
     interval,
   };
 }
@@ -122,11 +142,22 @@ export async function refreshPlan(areas?: string[], db: Pick<PoolClient, 'query'
   const { rows } = await db
     .query<Source>(
       `
+    WITH attempts AS (
+      SELECT e->>'campId' AS camp, r.id, e, row_number() OVER
+        (PARTITION BY e->>'campId' ORDER BY r."startedAt" DESC, r.id DESC) AS seq
+      FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."campLog") e
+      WHERE r."startedAt" >= now() - interval '45 days'
+    ), history AS (
+      SELECT camp, json_agg(json_build_object('id', id, 'url', e->>'url', 'error', e->>'error',
+        'status', e->>'status', 'skipped', e->>'skipped') ORDER BY seq) AS attempts
+      FROM attempts WHERE seq <= 4 GROUP BY camp
+    )
     SELECT c.id, c.name, c."communitySlug" AS area, c."websiteUrl",
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
       (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
-      CASE WHEN c."directoryStatus"='PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
+      c."registrationOpenDate"::text AS "openingDate", c."registrationOpenTime" AS "openingTime",
+      CASE WHEN c."directoryStatus" ='PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
         THEN ${OPENING_INSTANT_SQL} END AS opens,
       EXISTS (SELECT FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
         AND s."startDate" BETWEEN make_date($2,1,1) AND make_date($2,12,31)
@@ -134,9 +165,10 @@ export async function refreshPlan(areas?: string[], db: Pick<PoolClient, 'query'
       (EXISTS (SELECT FROM "SavedCamp" s WHERE s."campId"=c.id)
         OR EXISTS (SELECT FROM "DirectoryFollow" f WHERE f."communitySlug"=c."communitySlug"
           AND f.filters->>'campId'=c.id AND f.filters->>'sessionYear'=$2::int::text)) AS interest,
-      issue.error, coalesce(issue.failure_count,0)::int AS failures,
+      issue.error, history.attempts,
       reviews.pending, coalesce(reviews.conflict,false) AS conflict
     FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
+    LEFT JOIN history ON history.camp = c.id
     CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,
       bool_or(cardinality(${SUPERSEDED_FIELDS_SQL})>0 OR ${PAST_REGISTRATION_SQL}) AS conflict
       FROM "CampChangeProposal" p WHERE p."campId"=c.id AND p.status='PENDING') reviews

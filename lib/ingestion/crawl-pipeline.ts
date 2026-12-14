@@ -61,7 +61,7 @@ import { createDiscoveryPlaceholderRepository, insertDiscoveryDraft } from './lo
 // until the owner accepts the complete DB-backed parity corpus.
 export const LOOKOUT_RECRAWL_ENABLED = process.env.LOOKOUT_RECRAWL === '1';
 import type { CrawlProgressEvent, CrawlRun, LLMExtractionResult } from '@/lib/admin/types';
-import type { Camp } from '@/lib/types';
+import { summerYear, type Camp } from '@/lib/types';
 import { runTraversePipelineForSource } from './traverse-pipeline';
 import type { TraverseProposalSink, TraversePipelineDeps, TraversePipelineSourceResult } from './traverse-pipeline';
 import type { IngestionSourceConfig } from './sources';
@@ -92,6 +92,8 @@ export async function dispatchKnownCampRecrawl(
   return (deps.enabled ?? LOOKOUT_RECRAWL_ENABLED) ? lookout(options) : legacy(options);
 }
 
+import { dateProgram, programReader } from './date-programs';
+import { checkProgram, type DateCaptures } from './program-date-check';
 import { matchCampProvider } from './discovery/match-camp-provider';
 
 // ── Source-sweep sink helpers (campfit#85 Wave 3 additive strategy) ────────
@@ -290,6 +292,8 @@ export interface CrawlOptions {
   /** Limit retries to the saved URLs shown in the failure queue, with no open reviews. */
   retryUrls?: ReadonlyMap<string, string>;
   retryExtraction?: boolean;
+  /** Explicit match retries only. One snapshot per page per job. */
+  dateCaptures?: DateCaptures;
   pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
@@ -678,6 +682,7 @@ async function runKnownCampStrategy(
         let displayModel = 'unknown';
         let linkedSources: { calendarWarning?: string; scheduleDocuments?: string[] } = {};
         let extractedContentDigest: string | undefined;
+        let datesOnlyUrl: string | undefined;
         try {
           // Fetch site hints for this domain
           const domain = getSiteHost(camp.websiteUrl).replace(/^www\./, '');
@@ -702,9 +707,12 @@ async function runKnownCampStrategy(
             mode === 'fixed' ? setting : profile?.maxTokens ?? 0;
           const budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
           if (!providerInitError && !providers.has(limit)) providers.set(limit,resolveExtractionProvider(focused,limit,retryModel).provider);
+          const program = options.dateCaptures && options.retryUrls && summerYear(new Date()) === 2027 && !options.retryExtraction && !camp.requiresRender
+            ? dateProgram(camp.websiteUrl,camp.communitySlug,camp.slug,camp.name) : undefined;
           const result: TraverseRecrawlResult = providerInitError
             ? providerUnavailableResult(providerInitError)
-            : await usage.run(budget,()=>dispatchKnownCampRecrawl({
+            : await usage.run(budget,()=> {
+              const request: Parameters<typeof dispatchKnownCampRecrawl>[0] = {
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
@@ -725,7 +733,10 @@ async function runKnownCampStrategy(
                 // matches a prior crawl whose saved snapshot is gone.
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
-              }));
+              };
+              return program && options.dateCaptures
+                ? checkProgram(request,program,options.dateCaptures) : dispatchKnownCampRecrawl(request);
+            });
           if (budget.calls) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);
           const durationMs = Date.now() - startMs;
           displayModel = withModelOverrideNote(result.model, options.model);
@@ -757,6 +768,14 @@ async function runKnownCampStrategy(
             // Still record failure metric (shape-adapted — see toLegacyMetricsResult)
             const siteHost = getSiteHost(camp.websiteUrl);
             await recordExtractionMetrics({ runId, campId: camp.id, siteHost, result: toLegacyMetricsResult(result), changesFound: 0, durationMs });
+          } else if (program && result.model === 'traverse:'+programReader) {
+            await tracker.recordItemOutcome({
+              status:'no_changes', campId:camp.id, campName:camp.name, url:camp.websiteUrl, model:result.model,
+              fieldsChanged:[], durationMs, proposalId:null, confidence:0, newProposalsDelta:0,
+              warnings:result.operatorWarnings,
+            });
+            datesOnlyUrl = camp.websiteUrl;
+            crawlCompleted = true;
           } else if (result.notModified || result.contentUnchanged) {
             // Conditional GET (campfit#77 AC1, amended): a trustworthy 304 — the
             // page is byte-identical to the prior snapshot. Record CRAWL freshness
@@ -879,6 +898,7 @@ async function runKnownCampStrategy(
           const recorded = await recordCrawlAttempt(pool, {
             campId: camp.id,
             completed: crawlCompleted,
+            ...(datesOnlyUrl ? {datesOnlyUrl} : {}),
             ...(extractedContentDigest ? { extractedContentDigest } : {}),
           });
           if (!recorded) console.warn(`[crawl] crawl-attempt write skipped: camp ${camp.id} no longer exists`);

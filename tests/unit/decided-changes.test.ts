@@ -131,3 +131,11 @@ describe('after an approve, the review page', () => {
     expect(html).toContain('Office hours 9am-5pm');
   });
 });
+
+it('never suppresses decisions copied from a different camp or field', () => {
+  const changes = { city:{old:'Boulder',new:'Denver'} };
+  const source = { subject:'another',field:'city',approvedAt:APPROVED_AT,contentFingerprint:PAGE };
+  for (const city of [source,{...source,subject:'this',field:'phone'}]) {
+    expect(withholdDecidedChanges(changes,{city},PAGE,'this').changes).toEqual(changes);
+  }
+});

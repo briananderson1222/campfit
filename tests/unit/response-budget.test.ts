@@ -34,7 +34,7 @@ it('requires three low peaks with complete reporting before stepping down', () =
     responseLimit([sample({ limit: 8192, ...changes }), low, low], 'one', 'glm-5.2', false);
   expect(limit({})).toBe(4096);
   expect(limit({ reported: 0 })).toBe(8192);
-  expect(limit({ errors: 1 })).toBe(8192);
+  expect(limit({ errors: 1, reported: 0 })).toBe(8192);
   expect(limit({ peak: 4000 })).toBe(8192);
   expect(summarizeBudgets([low, sample({ limit: 8192, peak: 2200, tokens: 3100 })])).toMatchObject([
     { calls: 2, peak: 2200, tokens: 3600 },

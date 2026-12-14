@@ -682,7 +682,7 @@ export async function runTraverseRecrawlForCamp(
   // A change to a field a reviewer approved from this same page text is not asked again.
   const decided = opts.askAgain
     ? { changes: withheld.changes, decided: [], warnings: [] }
-    : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint);
+    : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint, opts.campId);
   const proposedChanges = decided.changes;
   // Keep a prior-season link with the fields it can affect. A reviewer
   // opening the proposal directly may never see the original crawl log.

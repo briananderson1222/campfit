@@ -1,3 +1,4 @@
+import { programReader } from '@/lib/ingestion/date-programs';
 /**
  * app/admin/crawls/camp-log-view.ts — pure classification of a crawl camp-log
  * entry for the crawls page, split out of the `'use client'` page so it has a
@@ -80,6 +81,7 @@ export function campLogHeldBackLabel(entry: Pick<CrawlCampLogEntry, 'notProposed
  * which model answered, so it is labelled.
  */
 export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'modelSource' | 'coverage' | 'skipped' | 'budget'>): string {
+  if (entry.model === 'traverse:' + programReader) return 'Source check · program heading and 2027 dates only';
   if (entry.skipped) return 'Model: not run (page unchanged)';
   if (entry.model === 'traverse:' + venueReader) return 'Source check · venue, ages, dates, hours and weekly rate';
   if (entry.model === 'traverse:' + sectionReader) return 'Source check · program headings and ages only';

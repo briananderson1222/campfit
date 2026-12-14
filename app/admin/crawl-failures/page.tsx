@@ -1,3 +1,4 @@
+import { groupReviewSources } from '@kontourai/survey';
 import { summerYear } from '@/lib/types';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getUncrawlableCamps, getUnassignedSourceFailures } from '@/lib/admin/crawl-failure-repository';
@@ -17,6 +18,8 @@ export default async function CrawlFailuresPage({ searchParams }: { searchParams
     communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
     limit: 1000,
   });
+  const groups = groupReviewSources(rows, row => row.latestUrl
+    ? { scope: row.communitySlug, source: row.latestUrl } : undefined);
   const unassignedSourceFailures = auth.access.isAdmin
     ? await getUnassignedSourceFailures({ limit: 100 }).catch(() => null)
     : undefined;
@@ -31,7 +34,8 @@ export default async function CrawlFailuresPage({ searchParams }: { searchParams
         </p>
       </div>
 
-      <CrawlFailuresTable key={show} initialView={show} year={year} rows={rows} canManageHints={auth.access.isAdmin} />
+      <CrawlFailuresTable key={show} initialView={show} year={year} rows={groups.flatMap(group =>
+        group.map(row => ({ ...row, sourceGroup: group[0].campId })))} canManageHints={auth.access.isAdmin} />
 
       {unassignedSourceFailures === null
         ? <p role="alert">Unassigned source failures are unavailable. Reload to try again.</p>

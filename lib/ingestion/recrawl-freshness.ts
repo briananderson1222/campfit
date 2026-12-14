@@ -65,6 +65,8 @@ export interface RecordCrawlAttemptInput {
   completed: boolean;
   /** fingerprint to remember, only when a COMPLETE extraction read that text. Omit to keep the stored one. */
   extractedContentDigest?: string;
+  /** A limited date check cannot stand in for the next full extraction. */
+  datesOnlyUrl?: string;
 }
 
 /**
@@ -76,9 +78,10 @@ export async function recordCrawlAttempt(pool: Pool, input: RecordCrawlAttemptIn
     `UPDATE "Camp"
         SET "lastCrawlAttemptAt" = COALESCE($1::timestamptz, now()),
             "lastCrawledAt" = CASE WHEN $2::boolean THEN COALESCE($1::timestamptz, now()) ELSE "lastCrawledAt" END,
-            "lastExtractedContentDigest" = COALESCE($3, "lastExtractedContentDigest")
-      WHERE id = $4`,
-    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId]
+            "lastExtractedContentDigest" = CASE WHEN $5::text IS NOT NULL THEN NULL
+              ELSE COALESCE($3, "lastExtractedContentDigest") END
+      WHERE id = $4 AND ($5::text IS NULL OR "websiteUrl" = $5)`,
+    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId, input.datesOnlyUrl ?? null]
   );
   return (result.rowCount ?? 0) > 0;
 }

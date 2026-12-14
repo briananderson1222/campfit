@@ -1,6 +1,7 @@
 'use client';
 
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
+import { dateProgram } from '@/lib/ingestion/date-programs';
 import { providerHeading } from '@/lib/ingestion/program-headings';
 import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
@@ -61,7 +62,7 @@ function recommendation(kind: string, pending: boolean) {
 
 export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: {
   initialView?: string;
-  rows: UncrawlableCampRow[];
+  rows: (UncrawlableCampRow & {sourceGroup?: string})[];
   canManageHints: boolean;
   year: number;
 }) {
@@ -71,14 +72,16 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
   const [search, setSearch] = useState('');
   const [community, setCommunity] = useState('ALL');
   const [reason, setReason] = useState(initialView === 'preserved' ? 'REVIEW_PRESERVED' : initialView === 'failed' ? 'FAILED' : 'ALL');
+  const [sourceGroup, setSourceGroup] = useState('');
   const [website, setWebsite] = useState('');
   const [visible, setVisible] = useState(20);
-  useListHistory(`admin:failures:${initialView ?? ''}`, { query: search, listing, review, community, reason, website, visible }, saved => {
+  useListHistory(`admin:failures:${initialView ?? ''}`, { query: search, listing, review, community, reason, website, sourceGroup, visible }, saved => {
     setSearch(saved.query);
     setListing(saved.listing);
     setReview(saved.review);
     setCommunity(saved.community);
     setReason(saved.reason);
+    setSourceGroup(saved.sourceGroup ?? '');
     setWebsite(saved.website);
     setVisible(saved.visible);
   });
@@ -107,6 +110,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
+      if (sourceGroup && row.sourceGroup !== sourceGroup) return false;
       const kind = classifyError(row.latestError);
       if (listing === 'MISSING' && (!row.isPublic || row.hasSeasonDates)) return false;
       if (listing === 'PUBLIC' && !row.isPublic) return false;
@@ -124,8 +128,12 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
       const matchesReason = reason === 'ALL' || kind === reason || (reason === 'FAILED' && kind !== 'REVIEW_PRESERVED');
       return matchesSearch && matchesWebsite && matchesCommunity && matchesReason;
     });
-  }, [community, listing, reason, review, rows, savedUrls, search, website]);
+  }, [community, sourceGroup, listing, reason, review, rows, savedUrls, search, website]);
 
+  const groups = new Map<string, number>();
+  for (const row of filtered) {
+    if (row.sourceGroup) groups.set(row.sourceGroup, (groups.get(row.sourceGroup) ?? 0) + 1);
+  }
   const preservedCount = filtered.filter(row => classifyError(row.latestError) === 'REVIEW_PRESERVED').length;
   return (
     <div className="space-y-4">
@@ -186,11 +194,15 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
             </select>
           </div>
         </div>
+        {sourceGroup && <button type="button" className="btn-secondary" onClick={() => {
+          setSourceGroup(''); setVisible(20);
+        }}>Clear shared page filter</button>}
         <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {filtered.length - preservedCount} failed · {preservedCount} preserved</p>
       </fieldset>
 
       <div className="space-y-3">
-        {filtered.slice(0, visible).map((row) => {
+        {filtered.slice(0, visible).map((row, i) => {
+          const size = row.sourceGroup ? groups.get(row.sourceGroup) ?? 1 : 1;
           const kind = classifyError(row.latestError);
           const preserved = kind === 'REVIEW_PRESERVED';
           const effectiveUrl = draftUrls[row.campId] ?? row.websiteUrl ?? row.latestUrl ?? '';
@@ -202,9 +214,18 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
           const currentSource = changedSource && safeExternalHref(savedUrl);
           const dirty = effectiveUrl.trim() !== savedUrl;
           const busy = !ready || savingUrlFor === row.campId || savingHintFor === row.campId || retryingFor === row.campId;
+          const datesOnly = year === 2027 && kind === 'AMBIGUOUS_MATCH' && !changedSource && savedUrl === row.latestUrl &&
+            dateProgram(savedUrl,row.communitySlug,row.campSlug,row.campName);
           const focused = !row.requiresRender && kind === 'EXTRACTION_FAILED' && !row.pendingReview && !!savedUrl && savedUrl === row.latestUrl && !dirty;
           return (
             <div key={row.campId} className="glass-panel break-words p-4 space-y-3">
+              {size > 1 && filtered[i-1]?.sourceGroup !== row.sourceGroup && <div className="border-b pb-3 text-sm">
+                <strong>{size} listings checked on this page · {row.communitySlug}</strong>
+                <p>Compare program names, dates and venues. Each listing has its own review.</p>
+                {!sourceGroup && <button className="underline py-2" disabled={!ready} onClick={() => {
+                  setSourceGroup(row.sourceGroup!); setVisible(20);
+                }}>Show only this page</button>}
+              </div>}
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -254,7 +275,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
                     className="btn-secondary text-xs"
                   >
                     {retryingFor === row.campId ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 inline h-3 w-3" />}
-                    {focused ? 'Retry camp details' : 'Retry'}
+                    {datesOnly ? 'Check 2027 dates' : focused ? 'Retry camp details' : 'Retry'}
                   </button>
                   {currentSource && (
                     <a href={currentSource} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
@@ -283,6 +304,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
                   : kind === 'AMBIGUOUS_MATCH' && heading
                     ? `Look for “${heading}” on the shared page. Retry only if it has its own section. Check the year before using dates or fees.`
                   : kind === 'BROWSER_REQUIRED' ? 'The provider settings changed. Retry using the current website.' : recommendation(kind, row.pendingReview)}</p>
+              {datesOnly && <p className="text-sm">Compare “{datesOnly.heading}” with every listed 2027 date. Fees, hours and registration stay unverified by this check.</p>}
               {focused && <p className="text-sm text-bark-500">This retry keeps the listing name and checks ages, grades, dates, prices and registration. Any changes go to review.
                 {/reached its length limit/i.test(row.latestError ?? '') && ' It reads smaller sections and allows a longer answer by default. A cutoff can leave details missing.'}</p>}
               {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
