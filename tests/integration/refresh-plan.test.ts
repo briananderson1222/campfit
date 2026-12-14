@@ -75,6 +75,9 @@ it('requires independent consecutive evidence for one URL and protects priority 
     eligible:true,changed:false,dates:true,interest:false,pending:false,conflict:false,error,opens:null,completed:null,tried:null};
   const plan = (attempts:typeof tries)=>planSource({...row,attempts},Date.now());
   expect(plan(tries).hold).toBe('Check source');
+  const partial = planSource({ ...row, completed: new Date(), lastRead: { model: 'test', partial: true } }, Date.now());
+  expect(coverageSummary([partial])).toMatchObject({ recent: 1, limited: 1 });
+  expect(coverageSummary([{ ...partial, visible: false }]).limited).toBe(0);
   expect(plan([tries[0],tries[0]]).hold).toBeNull();
   expect(plan([tries[0],{...tries[1],url:url+'old'},tries[2]]).hold).toBeNull();
   expect(plan([tries[0],{...tries[1],error:'timeout:'},tries[2]]).hold).toBeNull();

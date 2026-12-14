@@ -103,7 +103,9 @@ export function compareProgramDates(text: string, program: Program, camp: Pick<C
   return dates.length;
 }
 
-async function capture(opts: TraverseRecrawlOptions) {
+type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions' | 'current'>;
+
+async function capture(opts: DateRequest) {
   const { snapshot, error } = await fetchSource(
     { id: opts.campId, url: opts.websiteUrl, userAgent: CAMPFIT_FETCH_USER_AGENT },
     opts.fetchOptions,
@@ -123,7 +125,7 @@ export type DateCaptures = Map<string, ReturnType<typeof capture>>;
 // This dedicated retry checks the exact date set. Never create a proposal,
 // advance verification or store a fingerprint that could skip a full read.
 export async function checkProgram(
-  opts: TraverseRecrawlOptions,
+  opts: DateRequest,
   program: Program,
   pages: DateCaptures,
 ): Promise<TraverseRecrawlResult> {

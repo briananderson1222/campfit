@@ -1,3 +1,5 @@
+import { dateProgram } from '@/lib/ingestion/date-programs';
+import { summerYear } from '@/lib/types';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
@@ -43,7 +45,12 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
       return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
     }
     retryExtraction = canRetryExtraction(failure);
-    match = failure.latestUrl === camp.websiteUrl && classifyError(failure.latestError) === 'AMBIGUOUS_MATCH';
+    match = summerYear(new Date()) === 2027 && failure.latestUrl === camp.websiteUrl &&
+      classifyError(failure.latestError) === 'AMBIGUOUS_MATCH' &&
+      !!dateProgram(camp.websiteUrl, failure.communitySlug, failure.campSlug, failure.campName);
+  }
+  if (body.datesOnly && !match) {
+    return NextResponse.json({ error: 'Program changed. Reload the failure queue.' }, { status: 409 });
   }
 
   let resolveRunId!: (id: string) => void;
@@ -66,7 +73,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     forceExtract: !retry,
     replaceReview: version,
     retryExtraction,
-    dateCaptures: match ? new Map() : undefined,
+    dateChecks: match ? { ids: new Set([camp.id]), captures: new Map() } : undefined,
     retryUrls: retry ? new Map([[camp.id, camp.websiteUrl]]) : undefined,
     onProgress: (event) => {
       if (event.type === 'started') resolveRunId(event.runId);

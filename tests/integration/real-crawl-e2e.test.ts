@@ -1282,13 +1282,15 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
     await db.query(`UPDATE "CrawlRun" SET status='FAILED', "errorLog"=$2 WHERE id=$1`,
       [failedRunId, JSON.stringify([{ campId, url: CAMP_URL, error: 'no usable answer' }])]);
     requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
-    async function checkConflict(runId: string, websiteUrl: string) {
+    async function checkConflict(runId: string | undefined, websiteUrl: string, datesOnly = false) {
       const response = await recrawlRoute(new Request('http://localhost', {
-        method: 'POST', body: JSON.stringify({ failedRunId: runId, websiteUrl }),
+        method: 'POST', body: JSON.stringify({ failedRunId: runId, websiteUrl, datesOnly }),
       }), { params: Promise.resolve({ campId }) });
       expect(response.status).toBe(409);
     }
     await checkConflict('old-run', CAMP_URL);
+    await checkConflict(failedRunId, CAMP_URL, true);
+    await checkConflict(undefined, CAMP_URL, true);
     await checkConflict(failedRunId, 'https://other.example');
     expect(modelRequests()).toBe(0);
     fixture.proposals = [recorded.programs[0]];
@@ -1979,7 +1981,7 @@ it('checks the bound winter programs from one captured page without model calls,
     ($1,'Weekend','2027-01-29','2027-01-31'), ($2,'Weekend','2027-02-05','2027-02-07')`,[first,second]);
   const dateCaptures = new Map();
   const options = {
-    dateCaptures, retryUrls:new Map([[first,url],[second,url]]),
+    dateChecks:{ids:new Set([first,second]),captures:dateCaptures}, retryUrls:new Map([[first,url],[second,url]]),
     fetchOptions: {
       sleep:async()=>{},
       egressResolver:async()=>[{address:'93.184.216.34',family:4 as const}],
@@ -2001,5 +2003,14 @@ it('checks the bound winter programs from one captured page without model calls,
   await pool.query(`UPDATE "CampSchedule" SET "startDate"='2027-01-28' WHERE "campId"=$1`,[first]);
   const drift = await crawl([first],options);
   expect(drift.entry(first).error).toContain('program-mismatch');
-  expect(fixture.runtimes.every(runtime=>runtime.requests.length===0)).toBe(true);
+  const { refreshPlan } = await import('@/lib/admin/refresh-plan');
+  const plan = await refreshPlan(['pikes-peak']);
+  // A later failure must not make the last successful date check look comprehensive.
+  for (const id of [first, second]) {
+    expect(plan.find(row => row.id === id)?.limited).toBe('Program heading and 2027 dates only');
+  }
+  await pool.query(`UPDATE "Camp" SET name='Changed program' WHERE id=$1`,[first]);
+  const changed = await crawl([first],options);
+  expect(changed.run.errorCount).toBe(1);
+  expect(fixture.runtimes).toHaveLength(0);
 });

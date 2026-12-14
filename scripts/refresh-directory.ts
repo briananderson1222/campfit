@@ -4,11 +4,13 @@ import { getSchedule } from '@/lib/admin/schedule-repository';
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
 import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
-import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
+import { exactDateSelection, parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { getCrawlRun } from '@/lib/admin/crawl-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { dateProgram, programReader } from '@/lib/ingestion/date-programs';
+import { summerYear } from '@/lib/types';
 import { sectionReader } from '@/lib/ingestion/program-headings';
 import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
 
@@ -27,7 +29,8 @@ async function refresh() {
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
-  const retryMatch = process.env.REFRESH_SCOPE === 'retry-match';
+  const strictDates = process.env.REFRESH_SCOPE === 'check-dates';
+  const retryMatch = strictDates || process.env.REFRESH_SCOPE === 'retry-match';
   const retry = retryEmpty || retryExtraction || retryMatch;
   const expected = retryMatch ? 'AMBIGUOUS_MATCH' : retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retry };
@@ -49,19 +52,37 @@ async function refresh() {
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
   const pageCache = new Map();
-  const dateCaptures = retryMatch ? new Map() : undefined;
-  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, limit, staleReviewsOnly, retryExtraction, retryEmpty, retryMatch }));
+  const dateTargets = new Map<string, string>();
+  if (retryMatch && summerYear(new Date()) === 2027) {
+    for (const row of failuresToCheck ?? []) {
+      if (!row.requiresRender && dateProgram(row.websiteUrl ?? '', row.communitySlug, row.campSlug, row.campName)) {
+        dateTargets.set(row.campId, row.campSlug);
+      }
+    }
+  }
+  const dateIds = new Set(dateTargets.keys());
+  const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map() } : undefined;
+  const dateOnly = targets.filter(row=>dateIds.has(row.id)).length;
+  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retryEmpty, retryMatch }));
+  if (strictDates && !exactDateSelection(campSlugs, targets, dateTargets)) {
+    log('Date checks require every requested listing to remain eligible. No checks started.');
+    process.exitCode = 1;
+    return;
+  }
   if (dry || !targets.length) return;
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     log('Refresh requires durable snapshot storage');
     process.exitCode = 1;
     return;
   }
-  const settings = scheduled ?? await getSchedule();
-  const { model, maxTokens } = resolveExtractionProvider(retryExtraction,
-    settings.responseBudget && settings.responseBudget>0 ? settings.responseBudget : undefined,settings.retryModel);
-  log('Extraction profile', JSON.stringify({model,baseline:maxTokens,automatic:settings.responseBudget===0,focused:retryExtraction}));
-  const renderImpl = tryCreateCampfitRenderImpl();
+  const needsExtraction = dateOnly < targets.length;
+  if (needsExtraction) {
+    const settings = scheduled ?? await getSchedule();
+    const { model, maxTokens } = resolveExtractionProvider(retryExtraction,
+      settings.responseBudget && settings.responseBudget>0 ? settings.responseBudget : undefined,settings.retryModel);
+    log('Extraction profile', JSON.stringify({model,baseline:maxTokens,automatic:settings.responseBudget===0,focused:retryExtraction}));
+  }
+  const renderImpl = needsExtraction ? tryCreateCampfitRenderImpl() : undefined;
   const totals = { processed: 0, errors: 0, preserved: 0, incomplete: 0, proposals: 0 };
   const failures: Record<string, number> = {};
   const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
@@ -73,7 +94,7 @@ async function refresh() {
     const ids = targets.slice(i, i + 10).map(c => c.id);
     const result = await runCrawlPipeline({
       campIds: ids, ...scope, retryUrls: retry ? selectedUrls : undefined,
-      dateCaptures, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
+      dateChecks, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {
@@ -99,7 +120,11 @@ async function refresh() {
       attempted: sectionChecks.length, errors: sectionChecks.filter(item => item.error).length,
       ageChanges: sectionChecks.filter(item => item.fieldsChanged?.includes('ageGroups')).length,
     }));
-    if (dateCaptures?.size) log('Program date pages captured or attempted', dateCaptures.size);
+    const checked = run.campLog.filter(item => item.model === 'traverse:'+programReader);
+    if (checked.length) log('Program date checks',JSON.stringify({
+      pagesSoFar:dateChecks?.captures.size, compared:checked.length,
+      matched:checked.filter(item=>item.status==='no_changes').length,
+    }));
     log('Batch totals', JSON.stringify({ ...totals, failures }));
     // Dozens of camps may be on one page. Count independent failures
     // before stopping for a provider outage. A guarded match is a response.
@@ -109,6 +134,7 @@ async function refresh() {
       break;
     }
   }
+  if (strictDates && (totals.processed !== targets.length || totals.errors)) process.exitCode = 1;
   if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
 }
 

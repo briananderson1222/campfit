@@ -293,7 +293,7 @@ export interface CrawlOptions {
   retryUrls?: ReadonlyMap<string, string>;
   retryExtraction?: boolean;
   /** Explicit match retries only. One snapshot per page per job. */
-  dateCaptures?: DateCaptures;
+  dateChecks?: { ids: ReadonlySet<string>; captures: DateCaptures };
   pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
@@ -563,22 +563,25 @@ async function runKnownCampStrategy(
   let retryModel:string|undefined;
   let history:Sample[] = [];
   let profile:ReturnType<typeof resolveExtractionProvider> | undefined;
+  const dates = options.retryUrls && !options.retryExtraction ? options.dateChecks : undefined;
   try {
-    const schedule = await getSchedule();
-    retryModel = schedule.retryModel;
-    const resolved = resolveExtractionProvider(options.retryExtraction,undefined,retryModel);
-    extractionProvider = resolved.provider;
-    profile = resolved;
-    providers.set(resolved.maxTokens ?? 0, resolved.provider);
-    setting = schedule.responseBudget ?? -1;
-    history = await budgetHistory().catch(() => {
-      console.warn('[crawl] No recent response history available. Using baseline limits.');
-      return [];
-    });
     snapshotStore = createCampfitSnapshotStore();
+    if (options.discover || !dates || camps.some(c => !dates.ids.has(c.id))) {
+      const schedule = await getSchedule();
+      retryModel = schedule.retryModel;
+      const resolved = resolveExtractionProvider(options.retryExtraction,undefined,retryModel);
+      extractionProvider = resolved.provider;
+      profile = resolved;
+      providers.set(resolved.maxTokens ?? 0, resolved.provider);
+      setting = schedule.responseBudget ?? -1;
+      history = await budgetHistory().catch(() => {
+        console.warn('[crawl] No recent response history available. Using baseline limits.');
+        return [];
+      });
+    }
   } catch (err) {
     providerInitError = `traverse-recrawl:provider-unavailable: ${err instanceof Error ? err.message : String(err)}`;
-    console.error(`[crawl] extraction provider resolution failed — every camp in this run will fail with a config error: ${providerInitError}`);
+    console.error(`[crawl] could not initialize extraction: ${providerInitError}`);
   }
   warnModelOverrideIgnored(options.model);
 
@@ -684,9 +687,15 @@ async function runKnownCampStrategy(
         let extractedContentDigest: string | undefined;
         let datesOnlyUrl: string | undefined;
         try {
+          // Rebind after selection. A date-only retry must never fall through
+          // to a paid extraction if a listing has since changed.
+          const datesOnly = dates?.ids.has(camp.id);
+          const program = datesOnly && summerYear(new Date()) === 2027 && !camp.requiresRender
+            ? dateProgram(camp.websiteUrl,camp.communitySlug,camp.slug,camp.name) : undefined;
+          if (datesOnly && !program) throw new Error('traverse-recrawl:program-mismatch: Program changed. Reload the failure queue.');
           // Fetch site hints for this domain
           const domain = getSiteHost(camp.websiteUrl).replace(/^www\./, '');
-          const hintsResult = await pool.query<{ hint: string }>(
+          const hintsResult = datesOnly ? {rows:[]} : await pool.query<{ hint: string }>(
             `SELECT hint FROM "CrawlSiteHint" WHERE domain = $1 AND active = true ORDER BY "createdAt" ASC`,
             [domain]
           );
@@ -706,13 +715,16 @@ async function runKnownCampStrategy(
           const limit = mode === 'auto' ? responseLimit(history,camp.websiteUrl,model,focused) :
             mode === 'fixed' ? setting : profile?.maxTokens ?? 0;
           const budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
-          if (!providerInitError && !providers.has(limit)) providers.set(limit,resolveExtractionProvider(focused,limit,retryModel).provider);
-          const program = options.dateCaptures && options.retryUrls && summerYear(new Date()) === 2027 && !options.retryExtraction && !camp.requiresRender
-            ? dateProgram(camp.websiteUrl,camp.communitySlug,camp.slug,camp.name) : undefined;
-          const result: TraverseRecrawlResult = providerInitError
+          if (!datesOnly && !providerInitError && !providers.has(limit))
+            providers.set(limit, resolveExtractionProvider(focused,limit,retryModel).provider);
+          const result: TraverseRecrawlResult = program && dates && snapshotStore
+            ? await checkProgram({
+                campId:camp.id, websiteUrl:camp.websiteUrl, current:camp,
+                store:snapshotStore, fetchOptions:options.fetchOptions,
+              }, program, dates.captures)
+            : providerInitError
             ? providerUnavailableResult(providerInitError)
-            : await usage.run(budget,()=> {
-              const request: Parameters<typeof dispatchKnownCampRecrawl>[0] = {
+            : await usage.run(budget,()=>dispatchKnownCampRecrawl({
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
@@ -733,10 +745,7 @@ async function runKnownCampStrategy(
                 // matches a prior crawl whose saved snapshot is gone.
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
-              };
-              return program && options.dateCaptures
-                ? checkProgram(request,program,options.dateCaptures) : dispatchKnownCampRecrawl(request);
-            });
+              }));
           if (budget.calls) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);
           const durationMs = Date.now() - startMs;
           displayModel = withModelOverrideNote(result.model, options.model);

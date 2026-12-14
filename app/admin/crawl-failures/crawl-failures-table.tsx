@@ -260,7 +260,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
                       try {
                         const res = await fetch(`/api/admin/camps/${row.campId}/crawl`, {
                           method: 'POST', headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ failedRunId: row.latestRunId, websiteUrl: savedUrl }),
+                          body: JSON.stringify({ failedRunId: row.latestRunId, websiteUrl: savedUrl, ...(datesOnly ? { datesOnly:true } : {}) }),
                         });
                         const body = await res.json().catch(() => ({}));
                         if (!res.ok || !body?.runId) throw new Error(body?.error ?? 'Failed to retry crawl');

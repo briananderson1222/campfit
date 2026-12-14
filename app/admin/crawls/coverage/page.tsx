@@ -39,6 +39,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
     ['manual', 'Source or name', plan.filter((r) => r.hold && !r.pending)],
     ['failed', 'Failed', plan.filter((r) => r.problem)],
     ['missing', 'Public without dates', plan.filter((r) => r.visible && !r.dates)],
+    ['limited', 'Limited checks', plan.filter((r) => r.visible && r.recent && r.limited)],
     ['overdue', 'Public without recent success', plan.filter((r) => r.visible && !r.recent)],
     ['all', 'All active', plan],
   ];
@@ -59,7 +60,12 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           unresolved failures
         </p>
         <p className="text-sm">
-          A crawl can finish without confirming dates. Review changes before publishing. If a listing is
+          {summary.limited > 0 && (
+            <Link className="underline" href="/admin/crawls/coverage?view=limited">
+              {summary.limited} of those checked selected fields or read only part of the page.
+            </Link>
+          )}{' '}
+          A completed crawl does not verify a listing. Review changes before publishing. If a listing is
           misleading, use Visibility to hold it while you check.
         </p>
       </section>
@@ -119,6 +125,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
             <p>
               Last attempt {r.tried ? stamp.format(r.tried) : 'never'} · Last success{' '}
               {r.completed ? stamp.format(r.completed) : 'never'}
+              {r.limited && ' · ' + r.limited}
             </p>
             <p className="font-semibold">
               {r.hold
