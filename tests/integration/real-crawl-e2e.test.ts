@@ -1282,13 +1282,15 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
     await db.query(`UPDATE "CrawlRun" SET status='FAILED', "errorLog"=$2 WHERE id=$1`,
       [failedRunId, JSON.stringify([{ campId, url: CAMP_URL, error: 'no usable answer' }])]);
     requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
-    async function checkConflict(runId: string, websiteUrl: string) {
+    async function checkConflict(runId: string | undefined, websiteUrl: string, datesOnly = false) {
       const response = await recrawlRoute(new Request('http://localhost', {
-        method: 'POST', body: JSON.stringify({ failedRunId: runId, websiteUrl }),
+        method: 'POST', body: JSON.stringify({ failedRunId: runId, websiteUrl, datesOnly }),
       }), { params: Promise.resolve({ campId }) });
       expect(response.status).toBe(409);
     }
     await checkConflict('old-run', CAMP_URL);
+    await checkConflict(failedRunId, CAMP_URL, true);
+    await checkConflict(undefined, CAMP_URL, true);
     await checkConflict(failedRunId, 'https://other.example');
     expect(modelRequests()).toBe(0);
     fixture.proposals = [recorded.programs[0]];
@@ -1965,4 +1967,61 @@ describe('directory-wide refresh', () => {
     await expect(createProposal(stale)).rejects.toThrow('review-preserved');
     expect(await resolveCrawlCandidates({ priority: 'all', limit: 2, staleReviewsOnly: true })).toEqual([]);
   });
+});
+
+it('checks the bound winter programs from one captured page without model calls, approval or a proposal', async () => {
+  vi.useFakeTimers({toFake:['Date']});
+  vi.setSystemTime(new Date('2026-12-14T20:00Z'));
+  const pool = getTestPool();
+  const url = 'https://www.campelim.com/winter';
+  const first = await seedCamp('camp-elim-high-school','Camp Elim · High School Winter Camp');
+  const second = await seedCamp('camp-elim-simulcamp','Camp Elim · Winter SimulCamp');
+  await pool.query(`UPDATE "Camp" SET "communitySlug"='pikes-peak',city='Woodland Park',"websiteUrl"=$1,"lastExtractedContentDigest"='old' WHERE id=ANY($2)`,[url,[first,second]]);
+  await pool.query(`INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate") VALUES
+    ($1,'Weekend','2027-01-29','2027-01-31'), ($2,'Weekend','2027-02-05','2027-02-07')`,[first,second]);
+  const dateCaptures = new Map();
+  const options = {
+    dateChecks:{ids:new Set([first,second]),captures:dateCaptures}, retryUrls:new Map([[first,url],[second,url]]),
+    fetchOptions: {
+      sleep:async()=>{},
+      egressResolver:async()=>[{address:'93.184.216.34',family:4 as const}],
+      egressResponseOracle:{responses:[
+        {urlSuffix:'/robots.txt',body:'User-agent: *\nDisallow:',headers:{'content-type':'text/plain'},repeat:true},
+        {body:'<h2>High School Winter Camp</h2><p>January 29-31, 2027</p><img src="https://test.example/2025.jpg" alt="Camp"><h2>Winter SimulCamp</h2><p>February 5-7, 2027</p>',headers:{'content-type':'text/html'}, repeat:true},
+      ]},
+    },
+  };
+  const result = await crawl([first,second],options);
+  expect(dateCaptures.size).toBe(1);
+  for (const id of [first,second]) {
+    expect(result.entry(id)).toMatchObject({status:'no_changes',fieldsChanged:[]});
+    expect(campLogModelLine(result.entry(id))).toContain('2027 dates only');
+    expect(await proposalsFor(id)).toEqual([]);
+  }
+  expect((await pool.query(`SELECT id FROM "Camp" WHERE id=ANY($1) AND "lastCrawledAt" IS NOT NULL
+    AND "lastVerifiedAt" IS NULL AND "lastExtractedContentDigest" IS NULL`,[[first,second]])).rowCount).toBe(2);
+  const previous = await pool.query('SELECT "lastCrawledAt", "lastCrawlAttemptAt" FROM "Camp" WHERE id=$1', [first]);
+  const raced = await crawl([first], {
+    ...options,
+    onProgress: async event => {
+      if (event.type === 'camp_processing') {
+        await pool.query(`UPDATE "CampSchedule" SET "startDate"='2027-01-28' WHERE "campId"=$1`, [first]);
+      }
+    },
+  });
+  expect(raced.entry(first).error).toContain('changed during the check');
+  expect(raced.run.errorCount).toBe(1);
+  expect((await pool.query('SELECT "lastCrawledAt", "lastCrawlAttemptAt" FROM "Camp" WHERE id=$1', [first])).rows).toEqual(previous.rows);
+  const drift = await crawl([first],options);
+  expect(drift.entry(first).error).toContain('program-mismatch');
+  const { refreshPlan } = await import('@/lib/admin/refresh-plan');
+  const plan = await refreshPlan(['pikes-peak']);
+  // A later failure must not make the last successful date check look comprehensive.
+  for (const id of [first, second]) {
+    expect(plan.find(row => row.id === id)?.limited).toBe('Program heading and 2027 dates only');
+  }
+  await pool.query(`UPDATE "Camp" SET name='Changed program' WHERE id=$1`,[first]);
+  const changed = await crawl([first],options);
+  expect(changed.run.errorCount).toBe(1);
+  expect(fixture.runtimes).toHaveLength(0);
 });

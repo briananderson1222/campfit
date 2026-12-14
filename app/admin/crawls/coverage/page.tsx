@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { coverageSummary, dailyBatch, refreshPlan, type RefreshRow } from '@/lib/admin/refresh-plan';
+import { formatRegistrationDate } from '@/lib/date-format';
 import { summerYear } from '@/lib/types';
 
 const stamp = new Intl.DateTimeFormat('en-US', {
@@ -27,10 +28,18 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const year = summerYear(new Date());
   const filters: [string, string, RefreshRow[]][] = [
     ['due', 'Due', plan.filter((r) => r.due)],
+    [
+      'openings',
+      'Registration this week',
+      plan
+        .filter((r) => r.visible && r.urgent)
+        .sort((a, b) => (a.openingDate ?? '').localeCompare(b.openingDate ?? '')),
+    ],
     ['review', 'In review', plan.filter((r) => r.pending)],
     ['manual', 'Source or name', plan.filter((r) => r.hold && !r.pending)],
     ['failed', 'Failed', plan.filter((r) => r.problem)],
     ['missing', 'Public without dates', plan.filter((r) => r.visible && !r.dates)],
+    ['limited', 'Limited checks', plan.filter((r) => r.visible && r.recent && r.limited)],
     ['overdue', 'Public without recent success', plan.filter((r) => r.visible && !r.recent)],
     ['all', 'All active', plan],
   ];
@@ -51,7 +60,12 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           unresolved failures
         </p>
         <p className="text-sm">
-          A crawl can finish without confirming dates. Review changes before publishing. If a listing is
+          {summary.limited > 0 && (
+            <Link className="underline" href="/admin/crawls/coverage?view=limited">
+              {summary.limited} of those checked selected fields or read only part of the page.
+            </Link>
+          )}{' '}
+          A completed crawl does not verify a listing. Review changes before publishing. If a listing is
           misleading, use Visibility to hold it while you check.
         </p>
       </section>
@@ -82,6 +96,12 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
         Times are Mountain time. Eligibility is the earliest check, subject to the daily limit. Filters can
         overlap.
       </p>
+      {selected === 'openings' && (
+        <p className="text-sm">
+          Includes the past 36 hours and next seven days. Check the provider’s public opening, session dates and
+          availability. A listed date alone does not confirm a place is available.
+        </p>
+      )}
       {!rows.length && <p>No listings in this group.</p>}
       <ul className="divide-y divide-cream-300">
         {rows.map((r) => (
@@ -93,9 +113,19 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
               {r.visible ? 'Public' : 'Hidden'} · {year} dates {r.dates ? 'listed' : 'pending'} · {r.reason}
               {r.problem && ' · ' + r.problem}
             </p>
+            {r.urgent && r.openingDate && (
+              <p className="font-semibold">
+                Listed opening · {formatRegistrationDate(r.openingDate, r.openingTime ?? null)}
+                {!r.openingTime && ' · Time unconfirmed'}
+              </p>
+            )}
+            {r.problem && r.streak >= 2 && (
+              <p>{r.streak === 4 ? '4+' : r.streak} consecutive checks with this issue on the same page</p>
+            )}
             <p>
               Last attempt {r.tried ? stamp.format(r.tried) : 'never'} · Last success{' '}
               {r.completed ? stamp.format(r.completed) : 'never'}
+              {r.limited && ' · ' + r.limited}
             </p>
             <p className="font-semibold">
               {r.hold
@@ -103,6 +133,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                 : r.due
                   ? 'Eligible now'
                   : r.next && 'Eligible ' + stamp.format(r.next)}
+              {!r.hold && ' · Check every ' + r.interval + (r.interval === 1 ? ' day' : ' days')}
             </p>
             <div className="flex gap-x-5 flex-wrap">
               {r.pending && (

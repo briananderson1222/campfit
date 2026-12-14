@@ -1,3 +1,4 @@
+import { expectCrawlFollowUp, expectRefreshFilters } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
 import { SUMMER_WEEKS } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
@@ -1579,13 +1580,18 @@ test('moderators can isolate public camps missing season dates and see when an e
   await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
     { campId: 'open-art', url: 'https://new.example/art', error: 'review-preserved: pending changes' },
     { campId: 'dated-art', url: 'https://old.example/dated', error: 'http-error: HTTP 404' },
-    { campId: 'draft-art', url: 'https://arts.example/draft', error: 'no usable answer' },
+    { campId: 'draft-art', url: 'https://old.example/dated', error: 'no usable answer' },
     { campId: 'away-art', url: 'https://arts.example/away', error: 'no usable answer' },
   ])]);
   await login(page, 'moderator', '/admin/crawl-failures');
   await page.setViewportSize({ width: 375, height: 800 });
   const main = page.locator('main').last();
   await expect(main.getByText('Showing 3 of 3 matching camps · 2 failed · 1 preserved')).toBeVisible();
+  await expectCrawlFollowUp(page);
+  await main.getByRole('button',{name:'Show only this page'}).click();
+  await expect(main.getByText('Art Studio',{exact:true})).toBeVisible();
+  await expect(main.getByText('Art Club',{exact:true})).toHaveCount(0);
+  await main.getByRole('button',{name:'Clear shared page filter'}).click();
   await main.getByLabel('Listing', { exact: true }).selectOption('MISSING');
   await expect(main.getByText('Art Club', { exact: true })).toBeVisible();
   await expect(main.getByText(/The earlier review is closed/)).toBeVisible();
@@ -2363,6 +2369,7 @@ test('a family can watch an undated camp on a phone without saving it', async ({
 test('refresh queue separates daily admin settings and local moderation', async ({ page }) => {
   await login(page,'moderator','/admin/crawls');
   await page.getByRole('link',{name:'Review refresh queue'}).click();
+  await expectRefreshFilters(page);
   await page.getByRole('link',{name:/All active/}).click();
   await expect(page.locator('main')).toContainText('Clay Explorers');
   await expect(page.locator('main')).not.toContainText('Forest School');

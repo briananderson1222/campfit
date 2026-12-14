@@ -1,3 +1,5 @@
+import { recommendResponseLimit } from '@kontourai/traverse';
+
 // Learn only is the default. Automatic and fixed ceilings are opt-in.
 export const budgets = [-1, 0, 2048, 4096, 8192, 16384] as const;
 export const standardLimit = 2048;
@@ -20,33 +22,13 @@ export type Sample = { url: string; budget: Attempt };
 // Newest first. Compare the same model, page and schema. An error, an
 // ambiguous name or missing telemetry is never evidence for spending more.
 export function responseLimit(history: Sample[], url: string, model: string, focused: boolean) {
-  const floor = focused ? retryLimit : standardLimit;
   const previous = history
     .filter((s) => s.url === url && s.budget.model === model && s.budget.focused === focused && s.budget.calls > 0)
     .map((s) => s.budget);
-  const last = previous[0];
-  if (!last || last.limit <= 0 || !budgets.some((n) => n === last.limit)) return floor;
-  const current = Math.min(8192, Math.max(floor, last.limit));
-  if (last.cutoffs) return Math.min(8192, Math.max(floor, last.limit * 2));
-  // Returning to automatic must not keep an arbitrary manual ceiling.
-  // Retain enough room for a measured successful response, if available.
-  if (last.mode === 'fixed' || last.mode === 'environment') {
-    if (last.errors || last.reported !== last.calls || !last.peak) return floor;
-    return [floor, 4096, 8192].find((n) => n >= last.peak) ?? 8192;
-  }
-  const stable = previous.slice(0, 3);
-  const lower =
-    stable.length === 3 &&
-    stable.every(
-      (s) =>
-        !s.errors &&
-        !s.cutoffs &&
-        s.limit === last.limit &&
-        s.reported === s.calls &&
-        s.peak > 0 &&
-        s.peak <= current * 0.4,
-    );
-  return lower ? Math.max(floor, current / 2) : current;
+  return recommendResponseLimit(
+    focused ? [retryLimit, 8192] : [standardLimit, 4096, 8192],
+    previous.map(s => ({ ...s, manual: s.mode === 'fixed' || s.mode === 'environment' })),
+  );
 }
 
 export function summarizeBudgets(history: Sample[]) {

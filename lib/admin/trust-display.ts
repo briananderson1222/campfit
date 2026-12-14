@@ -52,7 +52,9 @@ export function projectTrustDisplay(
     if (!event) continue;
     const evidence = event.evidenceIds
       .map((id) => folded.entailingEvidence.find((item) => item.id === id))
-      .filter((item): item is Evidence => Boolean(item)).at(-1);
+      // Survey records the review separately. Use the provider citation for
+      // display even when the decision evidence is last in the event.
+      .filter((item): item is Evidence => !!item && !item.sourceRef?.startsWith('survey:review-outcome:')).at(-1);
     if (!evidence) continue;
     const mode = evidence.metadata?.mode;
     if (folded.ownStatus !== 'verified' && !(folded.ownStatus === 'assumed' && mode === 'override')) continue;

@@ -1,3 +1,4 @@
+import { expectCrawlFollowUp, expectRefreshFilters } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
 import { expect, test, type Page, type Request } from '@playwright/test';
 
@@ -77,6 +78,9 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await expectOkNavigation(page, '/admin/crawls/coverage');
   await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
+  await expectRefreshFilters(page);
+  await expectOkNavigation(page, '/admin/crawl-failures');
+  await expectCrawlFollowUp(page);
   await expectOkNavigation(page, adminReviewPath);
 
   await expect(page.getByRole('heading', { name: 'Survey review workbench' })).toBeVisible();

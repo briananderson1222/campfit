@@ -47,8 +47,8 @@ importers:
         specifier: ^1.0.2
         version: 1.0.2(playwright@1.60.0)
       '@kontourai/lookout':
-        specifier: 0.8.10
-        version: 0.8.10(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
+        specifier: 0.8.11
+        version: 0.8.11(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
       '@kontourai/relay':
         specifier: ^0.9.0
         version: 0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))
@@ -56,11 +56,11 @@ importers:
         specifier: ^4.4.1
         version: 4.4.1(supports-color@7.2.0)
       '@kontourai/survey':
-        specifier: ^8.4.0
-        version: 8.4.0(supports-color@7.2.0)(typescript@6.0.3)
+        specifier: ^9.1.0
+        version: 9.1.0(supports-color@7.2.0)(typescript@6.0.3)
       '@kontourai/traverse':
-        specifier: ^5.0.9
-        version: 5.0.9(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
+        specifier: ^5.1.0
+        version: 5.1.0(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
       '@kontourai/ui':
         specifier: 1.20.1
         version: 1.20.1(react@19.2.9)
@@ -760,8 +760,8 @@ packages:
       playwright:
         optional: true
 
-  '@kontourai/lookout@0.8.10':
-    resolution: {integrity: sha512-R+bx4bVPPY5vbxmwl2VR9troyAyPGaT8HRtYCVbIPdVu6zJvu0O7B599zTAdaTmIy0EsjLp1UkR/jHm+jSEmjw==}
+  '@kontourai/lookout@0.8.11':
+    resolution: {integrity: sha512-yD7Ow3aUYXz7deBfwfMV33ymTbij0NIykl6HUGZMSeaYNi7PXfRIgOrNeTsbvFrhYxD/f9CS+pylj8i4moQSVQ==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -790,8 +790,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/survey@8.4.0':
-    resolution: {integrity: sha512-ziY5IbQGw1TSLiLqv7GTxDTdd8PdssKZOQW/iHBLLnTJwSYi9gXuOq3No9hs+e1uOU37ZI+fnZtswXYUDS0HIQ==}
+  '@kontourai/survey@9.1.0':
+    resolution: {integrity: sha512-q1E0QOv9sWTs961daUH5BDxuF9XJN6Zam4/nYzSbsXx8IxuwYGEhfw362HAM9iPnRw/RhwfVwnRYGBGdlB102A==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -802,6 +802,27 @@ packages:
 
   '@kontourai/traverse@5.0.9':
     resolution: {integrity: sha512-LRrRCdIvRqL5K8gIW15UmTIDZjAoHb9Ng/10K2ZPI5lLGVceTs0ed+ObiluLXP1OUmoImwqCzprhp3DG8KS/LQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@anthropic-ai/sdk': '>=0.20.0'
+      '@google/genai': '>=1.0.0'
+      '@kontourai/relay': '>=0.1.0 <1'
+      openai: '>=4.0.0'
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      '@anthropic-ai/sdk':
+        optional: true
+      '@google/genai':
+        optional: true
+      '@kontourai/relay':
+        optional: true
+      openai:
+        optional: true
+      typescript:
+        optional: true
+
+  '@kontourai/traverse@5.1.0':
+    resolution: {integrity: sha512-p7FrGqcVKcpqTYL1IbfxR3XJrUlRkI9oUbwHNTj3HysfnnWt67ZxFKg55o3QzflfryLhjkRr0cJlza3Dkue7tw==}
     engines: {node: '>=22'}
     peerDependencies:
       '@anthropic-ai/sdk': '>=0.20.0'
@@ -4087,7 +4108,7 @@ snapshots:
     optionalDependencies:
       playwright: 1.60.0
 
-  '@kontourai/lookout@0.8.10(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
+  '@kontourai/lookout@0.8.11(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
     dependencies:
       '@kontourai/datum': 0.8.1(playwright@1.60.0)
       '@kontourai/forage': 1.0.2(playwright@1.60.0)
@@ -4122,7 +4143,7 @@ snapshots:
       - kerberos
       - supports-color
 
-  '@kontourai/survey@8.4.0(supports-color@7.2.0)(typescript@6.0.3)':
+  '@kontourai/survey@9.1.0(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
       '@kontourai/surface': 4.4.1(supports-color@7.2.0)
       '@modelcontextprotocol/server': 2.5.0
@@ -4134,6 +4155,19 @@ snapshots:
       - supports-color
 
   '@kontourai/traverse@5.0.9(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
+    dependencies:
+      '@kontourai/forage': 1.0.2(playwright@1.60.0)
+      linkedom: 0.18.12
+      turndown: 7.2.4
+    optionalDependencies:
+      '@anthropic-ai/sdk': 0.102.0(zod@4.6.7)
+      '@kontourai/relay': 0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - canvas
+      - playwright
+
+  '@kontourai/traverse@5.1.0(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
     dependencies:
       '@kontourai/forage': 1.0.2(playwright@1.60.0)
       linkedom: 0.18.12

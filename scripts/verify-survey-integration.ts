@@ -51,7 +51,12 @@ assert.equal(reviewReport.summary.totalClaims, 4);
 assert.equal(reviewReport.summary.byStatus.verified, 2);
 assert.equal(reviewReport.summary.byStatus.rejected, 1);
 assert.equal(reviewReport.summary.byStatus.superseded, 1);
-assert.equal(reviewReport.evidence.length, 4);
+// Survey 9 records a distinct review attestation for each affirming decision.
+const reviews = reviewReport.evidence.filter(e => e.sourceRef?.startsWith('survey:review-outcome:'));
+assert.equal(reviewReport.evidence.length - reviews.length, 4);
+assert.equal(reviews.length, 2);
+assert.deepEqual(reviews.map(e=>e.claimId).sort(), reviewReport.claims.filter(c=>c.status==='verified').map(c=>c.id).sort());
+assert.ok(reviews.every(e=>e.method==='attestation' && e.observedAt===reviewedAt));
 assert.ok(reviewReport.claims.every((claim) => claim.metadata?.survey));
 const acceptedProposal = reviewReport.claims.find((claim) =>
   claim.fieldOrBehavior === 'description'

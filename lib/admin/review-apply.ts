@@ -1321,7 +1321,7 @@ async function assertNoNewerEdits(client: PoolClient, proposalId: string, fields
  * proposal was read from in full (so a crawl of the same text does not ask
  * again). A proposal made from an incomplete read records no fingerprint.
  */
-function approvedFieldSource(proposal: CampChangeProposal, diff: FieldDiff, reviewedAt: string, reviewed: boolean) {
+function approvedFieldSource(proposal: CampChangeProposal, field: string, diff: FieldDiff, reviewedAt: string, reviewed: boolean) {
   // A proposal from an incomplete read never carries one (the adapter does not
   // store it); the second check keeps that true for any other writer.
   // Only a value a reviewer attested may later stand for "decided on this
@@ -1331,7 +1331,7 @@ function approvedFieldSource(proposal: CampChangeProposal, diff: FieldDiff, revi
     excerpt: diff.excerpt ?? null,
     sourceUrl: diff.sourceUrl ?? proposal.sourceUrl,
     approvedAt: reviewedAt,
-    ...(typeof contentFingerprint === 'string' && contentFingerprint ? { contentFingerprint } : {}),
+    ...(typeof contentFingerprint === 'string' && contentFingerprint ? { contentFingerprint, subject: proposal.campId, field } : {}),
   };
 }
 
@@ -1347,7 +1347,7 @@ async function applyScalarField(
 ): Promise<ChangeLogEntry> {
   const fieldSource = facts.editedFields?.has(field)
     ? { excerpt: null, sourceUrl: null, approvedAt: reviewedAt, correctedBy: reviewer }
-    : approvedFieldSource(proposal, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
+    : approvedFieldSource(proposal, field, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
   await client.query(
     `UPDATE "Camp" SET "${field}" = $1, "fieldSources" = COALESCE("fieldSources", '{}') || $2::jsonb WHERE id = $3`,
     [diff.new, JSON.stringify({ [field]: fieldSource }), proposal.campId]
@@ -1406,7 +1406,7 @@ async function applyEnumArrayField(
   diff: FieldDiff,
   facts: AppliedFacts,
 ): Promise<ChangeLogEntry> {
-  const fieldSource = approvedFieldSource(proposal, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
+  const fieldSource = approvedFieldSource(proposal, field, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
   // Each list has a single-value twin column (`campType`, `category`) that
   // other code still reads. It must stay a member of the list: kept when it
   // still is one, otherwise moved to the list's first member.
@@ -1445,7 +1445,7 @@ async function applyRelationField(
   diff: FieldDiff,
   facts: AppliedFacts,
 ): Promise<{ changeLog: ChangeLogEntry; orphaned?: readonly ExistingScheduleRow[] }> {
-  const fieldSource = approvedFieldSource(proposal, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
+  const fieldSource = approvedFieldSource(proposal, field, diff, reviewedAt, facts.countsAsReview && facts.citations.get(field)?.reviewed === true);
 
   let orphaned: readonly ExistingScheduleRow[] | undefined;
   if (field === 'schedules') {
@@ -1620,7 +1620,8 @@ async function recordAppliedField(
 ): Promise<void> {
   const claimId = campCanonicalClaimId(campId, field);
   const claim = reviewTrustBundle.claims.find((candidate) => candidate.id === claimId);
-  const evidence = reviewTrustBundle.evidence.find((candidate) => candidate.claimId === claimId);
+  const evidence = reviewTrustBundle.evidence.find((candidate) =>
+    candidate.claimId === claimId && !candidate.sourceRef?.startsWith('survey:review-outcome:'));
   const event = reviewTrustBundle.events.find((candidate) => candidate.claimId === claimId);
   if (!claim || !evidence || !event) {
     throw new Error(
