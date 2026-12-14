@@ -1,5 +1,6 @@
 "use client";
 
+import { resumeAreaList } from '@/lib/use-list-history';
 import Link from "next/link";
 import { InstallCampFit, type InstallOptions } from "./install-campfit";
 import { useRef, useState, useEffect } from "react";
@@ -303,6 +304,7 @@ function NavLink({
     <Link
       prefetch={false}
       href={href}
+      onNavigate={() => resumeAreaList(href)}
       className={cn(
         "flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium font-body",
         "text-bark-400 hover:text-bark-600 hover:bg-cream-200/60",
@@ -331,6 +333,7 @@ function MobileNavLink({
     <Link
       prefetch={false}
       href={href}
+      onNavigate={() => resumeAreaList(href)}
       onClick={onClick}
       className="flex items-center gap-3 px-3 py-3 rounded-xl text-bark-500 dark:text-cream-300 hover:bg-cream-200/60 dark:hover:bg-bark-600/60 font-medium transition-colors"
     >

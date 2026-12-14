@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useListHistory } from '@/lib/use-list-history';
 import { useMemo, useState } from 'react';
 import { Building2, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,12 @@ export function ProvidersTable({
   const [pendingFilter, setPendingFilter] = useState<'ALL' | 'PENDING' | 'NO_PENDING'>('ALL');
   const [crawlFilter, setCrawlFilter] = useState<'ALL' | 'NEVER' | 'STALE'>('ALL');
 
+  useListHistory(`admin:providers:${archived}`, { query: search, communityFilter, pendingFilter, crawlFilter }, saved => {
+    setSearch(saved.query);
+    setCommunityFilter(saved.communityFilter);
+    setPendingFilter(saved.pendingFilter);
+    setCrawlFilter(saved.crawlFilter);
+  });
   const communityOptions = useMemo(
     () => ['ALL', ...Array.from(new Set(providers.map((provider) => provider.communitySlug).filter(Boolean)))],
     [providers],

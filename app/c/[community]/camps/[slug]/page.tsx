@@ -7,11 +7,11 @@ import { cache } from "react";
 import { publicMetadata } from "@/lib/seo/public-metadata";
 import { publicDateChecks } from "@/lib/session-date-checks";
 import { seasonSessions } from "@/lib/season-coverage";
+import { BackToResults } from "@/components/back-to-results";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
 import { notFound, redirect } from "next/navigation";
 import {
-  ArrowLeft,
   MapPin,
   Clock,
   UtensilsCrossed,
@@ -163,13 +163,7 @@ export default async function CommunityDetailPage(
       )}
       <AdminCampBar campId={camp.id} campName={camp.name} />
       {/* Breadcrumb */}
-      <Link
-        href={routes.community(params.community)}
-        className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500 transition-colors mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to camps
-      </Link>
+      <BackToResults area={params.community} />
       {/* Header */}
       <div className="mb-8 animate-fade-up">
         <div className="flex flex-wrap items-center gap-2 mb-3">

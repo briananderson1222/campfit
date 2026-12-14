@@ -1,5 +1,6 @@
 "use client";
 
+import { useListHistory, resumeAreaList } from "@/lib/use-list-history";
 import { useSearchOutcome } from './site-metrics';
 import { Fragment, memo, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
@@ -36,6 +37,19 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
   const [filters, setFilters] = useState<CampFilters>({week:initialWeek});
   const search = useDeferredValue(query);
   const [sort, setSort] = useState("default");
+  const resultKey = JSON.stringify([filters, query, sort]);
+  const [expanded, setExpanded] = useState({key:"", limit:batch});
+  const limit = expanded.key === resultKey ? expanded.limit : batch;
+  const [restoredSearch, setRestoredSearch] = useState("");
+  useListHistory("camps:"+slug+":"+SUMMER_YEAR+":"+(initialWeek ?? ""),
+    {filters,query,sort,showFilters,limit}, saved => {
+      setQuery(saved.query);
+      setFilters(saved.filters);
+      setSort(saved.sort);
+      setShowFilters(saved.showFilters);
+      setExpanded({key:JSON.stringify([saved.filters,saved.query,saved.sort]),limit:saved.limit});
+      setRestoredSearch(JSON.stringify([saved.filters,saved.query]));
+    });
   const reviews = reviewText(coverage);
   const weeks = useMemo(() => SUMMER_WEEKS.filter(week =>
     week.start === initialWeek || camps.some(camp => scheduledInWeek(camp, week))), [camps, initialWeek]);
@@ -55,18 +69,18 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
   }, [camps, filters, search, sort]);
 
   const filtered = !!query.trim() || Object.values(filters).some(v => v !== undefined);
-  useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search]), results.length > 0);
+  useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search]), results.length > 0, restoredSearch);
   const opening = results.reduce<BrowseCamp | undefined>((first, {camp}) =>
     camp.registrationStatus === 'COMING_SOON' && camp.registrationOpenDate &&
     (!first?.registrationOpenDate || camp.registrationOpenDate < first.registrationOpenDate) ? camp : first, undefined);
-  const clear = () => { setQuery(""); setFilters({}); };
+  const clear = () => { setQuery(""); setFilters({}); setExpanded({key:"",limit:batch}); };
   const chip = (active: boolean) => cn("filter-chip", active ? "filter-chip-active" : "filter-chip-inactive");
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-10">
       <header className="space-y-3">
         <div className="flex items-center justify-between gap-3 text-sm font-semibold">
           <Link href="/" className="underline underline-offset-4">Change area</Link>
-          {weeks.length > 0 && <Link href={routes.communityCalendar(slug)} className="inline-flex gap-2 items-center py-2 underline underline-offset-4">
+          {weeks.length > 0 && <Link href={routes.communityCalendar(slug)} onNavigate={()=>resumeAreaList(routes.communityCalendar(slug))} className="inline-flex gap-2 items-center py-2 underline underline-offset-4">
             <CalendarDays aria-hidden className="w-4 h-4"/> Summer calendar
           </Link>}
         </div>
@@ -169,7 +183,7 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
               <button onClick={() => setFilters({ ...filters, week: undefined })} className="btn-primary mx-2">Try any week</button>}
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
-        ) : <CampResults key={JSON.stringify([filters, search, sort])} rows={results} groupPending={sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
+        ) : <CampResults limit={limit} onMore={() => setExpanded({key:resultKey, limit:limit+batch})} rows={results} groupPending={sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
       </section>
     </div>
   );
@@ -177,12 +191,12 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
 
 // Keep a crawlable, keyboard-accessible index even before JavaScript loads.
 // Searching and sorting always operate on the complete community.
-const CampResults = memo(function CampResults({ rows, weeklyOnly, groupPending }: {
+const CampResults = memo(function CampResults({ rows, weeklyOnly, groupPending, limit, onMore }: {
+  limit: number; onMore: () => void;
   groupPending: boolean;
   rows: { camp: BrowseCamp; dates: BrowseCamp["schedules"] }[]; weeklyOnly: boolean;
 }) {
   const divider = groupPending ? rows.findIndex(({camp}) => !seasonSessions(camp).length) : -1;
-  const [limit, setLimit] = useState(batch);
   const { slug } = useCommunity();
   return <>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -195,7 +209,7 @@ const CampResults = memo(function CampResults({ rows, weeklyOnly, groupPending }
     </div>
     {rows.length > batch && <div className="text-center my-6 space-y-2">
       <p role="status" className="text-sm">Showing {Math.min(limit, rows.length)} of {rows.length} camps</p>
-      {limit < rows.length && <button className="btn-secondary" onClick={() => setLimit(limit + batch)}>
+      {limit < rows.length && <button className="btn-secondary" onClick={onMore}>
         Show {Math.min(batch, rows.length - limit)} more camps
       </button>}
     </div>}

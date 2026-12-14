@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useListHistory } from '@/lib/use-list-history';
 import { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,12 @@ export function CampsTable({
     focus === 'shared' ? 'SHARED' : focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL',
   );
 
+  useListHistory(`admin:camps:${archived}:${focus ?? ''}`, { query: search, communityFilter, statusFilter, qualityFilter }, saved => {
+    setSearch(saved.query);
+    setCommunityFilter(saved.communityFilter);
+    setStatusFilter(saved.statusFilter);
+    setQualityFilter(saved.qualityFilter);
+  });
   const communityOptions = useMemo(
     () => ['ALL', ...Array.from(new Set(camps.map((camp) => camp.communitySlug).filter(Boolean)))],
     [camps],
