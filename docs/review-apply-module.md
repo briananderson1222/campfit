@@ -108,12 +108,12 @@ returned 500 with Camp data already mutated but the Proposal still showing
 PENDING/unreviewed). Folding the status transition into the transaction
 makes the whole Review Apply atomic.
 
-Provenance writes (`writeChangeLogs`, `recordReviewDecision`) still happen
-**after** `COMMIT`, unchanged in position — they are non-fatal by design
-(the Review Apply itself has already committed by the time they run). A
-failure there is no longer only `console.error`-ed: it is also collected
-into `AppliedReview.provenanceErrors` so a caller can see it instead of it
-being silently swallowed.
+Both individual and batch approvals write `CampChangeLog` under the camp
+lock, in the same transaction as the listing. A failure rolls back the
+decision. Reviews use these rows to identify listing changes since the
+proposal was created. The database stamps the actual write time after lock
+acquisition. Review metrics (`recordReviewDecision`) run after commit and
+report failures in `AppliedReview.provenanceErrors`.
 
 **Fix-pass hardening (fast-fail + keepPending idempotency).** A code review
 noted that dropping the early "already reviewed" check changed a rare edge
@@ -140,7 +140,7 @@ fields instead of re-applying them.
 
 **Fix-pass hardening (provenance-skip discriminator, F13-corrected).** The
 under-lock re-filter above means a `keepPending` call's own post-transaction
-provenance write (`writeChangeLogs`/`recordReviewDecision`) needs to be
+metrics write (`recordReviewDecision`) needs to be
 skipped for the genuine duplicate-retry no-op case above (concurrent
 requests where a whole non-empty derived approved-field set got emptied by
 the re-filter) — otherwise that call would re-report the same
