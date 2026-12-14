@@ -1,7 +1,24 @@
-import type { ExtractionProposal } from "@kontourai/traverse";
+import type { ExtractionProposal, ExtractionResult } from "@kontourai/traverse";
 import { ITEMS_ARRAY_PREFIX } from "./traverse-schema";
 
 export const MIXED_ITEM_MESSAGE = "The crawler left some fields without a program or row number. Check the individual program pages before retrying.";
+
+// A rejected row can leave what looks like a complete, smaller list.
+// Traverse reports malformed tool input and normalized provider proposals
+// separately. Check both before any surviving row can replace stored data.
+export function rejectedRowPosition(warnings?: readonly string[]): boolean {
+  return warnings?.some(warning =>
+    /^dropped malformed tool item at index \d+: invalid pathIndices(?:,|$)/.test(warning) ||
+    /^dropped proposal for "[^"]+": invalid pathIndices$/.test(warning)
+  ) ?? false;
+}
+
+// If every row was dropped, Traverse also returns its generic failure.
+// Keep specific errors, such as authentication failures, actionable.
+export function invalidRowPositions(result: Pick<ExtractionResult, "warnings" | "error" | "proposals">): boolean {
+  if (result.error && result.error !== "no dispatched chunk returned a usable answer") return false;
+  return rejectedRowPosition(result.warnings) || hasMixedItemIndices(result.proposals);
+}
 
 // Legacy responses can omit all positions. Once a request identifies items,
 // assigning every stray field to item zero could mix separate programs.

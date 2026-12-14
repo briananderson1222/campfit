@@ -35,20 +35,20 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@kontourai/datum':
-        specifier: ^0.8.0
-        version: 0.8.0(playwright@1.60.0)
+        specifier: ^0.8.1
+        version: 0.8.1(playwright@1.60.0)
       '@kontourai/directory':
         specifier: https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz
         version: https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz
       '@kontourai/dispatch':
         specifier: ^0.7.0
-        version: 0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.0(playwright@1.60.0))
+        version: 0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.1(playwright@1.60.0))
       '@kontourai/forage':
-        specifier: ^1.0.1
-        version: 1.0.1(playwright@1.60.0)
+        specifier: ^1.0.2
+        version: 1.0.2(playwright@1.60.0)
       '@kontourai/lookout':
-        specifier: 0.8.7
-        version: 0.8.7(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
+        specifier: 0.8.10
+        version: 0.8.10(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
       '@kontourai/relay':
         specifier: ^0.9.0
         version: 0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))
@@ -59,8 +59,8 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(supports-color@7.2.0)(typescript@6.0.3)
       '@kontourai/traverse':
-        specifier: ^5.0.8
-        version: 5.0.8(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
+        specifier: ^5.0.9
+        version: 5.0.9(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
       '@kontourai/ui':
         specifier: 1.20.1
         version: 1.20.1(react@19.2.9)
@@ -717,8 +717,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/datum@0.8.0':
-    resolution: {integrity: sha512-aP12EVopTRNEuYYPCLeNAXFpTcKUpMO46lQoGRDOQ6M/8p27745bZlpSCKAW6IFetu5aHhNmm2Tn/hWlOIe34Q==}
+  '@kontourai/datum@0.8.1':
+    resolution: {integrity: sha512-TyO94LdVmk5WRRI97d+DSN8DmDfx7gNl6OKLcHKLOaei5hN0FKenroeuBwcq460WeKBD/teUjDePh427r+U7Bg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -751,8 +751,8 @@ packages:
       playwright:
         optional: true
 
-  '@kontourai/forage@1.0.1':
-    resolution: {integrity: sha512-sC7NQ57GjTk6CGiReCgxfG8EB4zFHkhZzXtTkNaisN2Fn4Ehi44a1YCaA1C8od6nvBxGE9eCcGJnWDnG5lhQ4A==}
+  '@kontourai/forage@1.0.2':
+    resolution: {integrity: sha512-KJ/g2mRKMvG6LHX42jRqOQyNLPWbWR0JulKYmubq0ZsAlOgykutDNxOv1L//dg8ruAFO6zpE9XiV+8UE9tIKUg==}
     engines: {node: '>=22'}
     peerDependencies:
       playwright: '>=1.40.0'
@@ -760,8 +760,8 @@ packages:
       playwright:
         optional: true
 
-  '@kontourai/lookout@0.8.7':
-    resolution: {integrity: sha512-+iSVZgobs1Tq1gZfSN2e85oywn0SGuvBsmlWT4S0Ii6t9OwpAwCBTSBhU1dHkBlY9kDKtBztuQg8x4qtuv1QrQ==}
+  '@kontourai/lookout@0.8.10':
+    resolution: {integrity: sha512-R+bx4bVPPY5vbxmwl2VR9troyAyPGaT8HRtYCVbIPdVu6zJvu0O7B599zTAdaTmIy0EsjLp1UkR/jHm+jSEmjw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -800,29 +800,8 @@ packages:
       typescript:
         optional: true
 
-  '@kontourai/traverse@5.0.1':
-    resolution: {integrity: sha512-synKmVoM40sDmYMkbEGGK08Wf3Mooa1a1yStZMu2EVdo+MfavrIrgojPmzR+FKLKwqwsX1jLCIgkYxMO055QbQ==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@anthropic-ai/sdk': '>=0.20.0'
-      '@google/genai': '>=1.0.0'
-      '@kontourai/relay': '>=0.1.0 <1'
-      openai: '>=4.0.0'
-      typescript: '>=5.0.0'
-    peerDependenciesMeta:
-      '@anthropic-ai/sdk':
-        optional: true
-      '@google/genai':
-        optional: true
-      '@kontourai/relay':
-        optional: true
-      openai:
-        optional: true
-      typescript:
-        optional: true
-
-  '@kontourai/traverse@5.0.8':
-    resolution: {integrity: sha512-ENgo6eTl5cxgeT5VBdUKL7uBSURMTSrNT21kbccpt/HnRDRY1HgwT/ogFHu6vel5Fqu3qc6lOsskMirxCJpKhg==}
+  '@kontourai/traverse@5.0.9':
+    resolution: {integrity: sha512-LRrRCdIvRqL5K8gIW15UmTIDZjAoHb9Ng/10K2ZPI5lLGVceTs0ed+ObiluLXP1OUmoImwqCzprhp3DG8KS/LQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@anthropic-ai/sdk': '>=0.20.0'
@@ -4082,7 +4061,7 @@ snapshots:
     transitivePeerDependencies:
       - playwright
 
-  '@kontourai/datum@0.8.0(playwright@1.60.0)':
+  '@kontourai/datum@0.8.1(playwright@1.60.0)':
     dependencies:
       '@kontourai/bearing': 0.2.0(playwright@1.60.0)
     transitivePeerDependencies:
@@ -4090,13 +4069,13 @@ snapshots:
 
   '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz': {}
 
-  '@kontourai/dispatch@0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.0(playwright@1.60.0))':
+  '@kontourai/dispatch@0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.1(playwright@1.60.0))':
     dependencies:
       '@kontourai/relay': 0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))
     optionalDependencies:
       '@ai-sdk/provider': 4.0.3
       '@kontourai/bearing': 0.2.0(playwright@1.60.0)
-      '@kontourai/datum': 0.8.0(playwright@1.60.0)
+      '@kontourai/datum': 0.8.1(playwright@1.60.0)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
 
@@ -4104,15 +4083,15 @@ snapshots:
     optionalDependencies:
       playwright: 1.60.0
 
-  '@kontourai/forage@1.0.1(playwright@1.60.0)':
+  '@kontourai/forage@1.0.2(playwright@1.60.0)':
     optionalDependencies:
       playwright: 1.60.0
 
-  '@kontourai/lookout@0.8.7(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
+  '@kontourai/lookout@0.8.10(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
     dependencies:
-      '@kontourai/datum': 0.8.0(playwright@1.60.0)
-      '@kontourai/forage': 1.0.1(playwright@1.60.0)
-      '@kontourai/traverse': 5.0.1(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
+      '@kontourai/datum': 0.8.1(playwright@1.60.0)
+      '@kontourai/forage': 1.0.2(playwright@1.60.0)
+      '@kontourai/traverse': 5.0.9(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
       - '@google/genai'
@@ -4154,22 +4133,9 @@ snapshots:
       - kerberos
       - supports-color
 
-  '@kontourai/traverse@5.0.1(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
+  '@kontourai/traverse@5.0.9(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
     dependencies:
-      '@kontourai/forage': 1.0.1(playwright@1.60.0)
-      linkedom: 0.18.12
-      turndown: 7.2.4
-    optionalDependencies:
-      '@anthropic-ai/sdk': 0.102.0(zod@4.6.7)
-      '@kontourai/relay': 0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))
-      typescript: 6.0.3
-    transitivePeerDependencies:
-      - canvas
-      - playwright
-
-  '@kontourai/traverse@5.0.8(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
-    dependencies:
-      '@kontourai/forage': 1.0.1(playwright@1.60.0)
+      '@kontourai/forage': 1.0.2(playwright@1.60.0)
       linkedom: 0.18.12
       turndown: 7.2.4
     optionalDependencies:

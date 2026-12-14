@@ -167,11 +167,22 @@ try {
   assert.equal(replayCalls, 1, "a seeded unchanged baseline skips replay/provider work and does not rebaseline");
   phase = "changed";
   const next: Snapshot = { ...latest, body: "New", bodyHash: "18fdd549b2ed367ac0c74cbec1214644728515b30edbcb78e7d322757a7c8359", fetchedAt: "2026-07-12T00:00:00.000Z" };
+  // A fetch can succeed and become the latest snapshot even when extraction
+  // fails. A 304 against that snapshot is not evidence of successful review.
+  const unread = await runLookoutRecrawlForCamp(options, {
+    observationStore, surveySpoolRoot: path.join(baselineRoot, "survey"),
+    replayCamp: async () => ({ ...(await replayCamp()), ok: false, error: "traverse-recrawl:ambiguous-multi-item: missing row" }),
+    fetchSource: async () => ({ snapshot: next }), clock: () => "2026-07-12T00:30:00.000Z",
+  });
+  assert.equal(unread.ok, false);
+  assert.equal(latest.bodyHash, next.bodyHash);
   const changed = await runLookoutRecrawlForCamp(options, {
     observationStore, surveySpoolRoot: path.join(baselineRoot, "survey"), replayCamp,
-    fetchSource: async () => ({ snapshot: next }), clock: () => "2026-07-12T01:00:00.000Z",
+    fetchSource: async () => ({ snapshot: { ...next, notModified: true } }), clock: () => "2026-07-12T01:00:00.000Z",
   });
   assert.equal(changed.ok, true, changed.error ?? "changed failed");
+  assert.equal(changed.notModified, undefined, "retry must process the previously unread snapshot");
+  assert.equal(changed.snapshot.bodyHash, next.bodyHash);
   assert.equal((await readdir(path.join(baselineRoot, "survey"))).filter((name) => name.endsWith(".json")).length, 1, "first later change emits exactly one survey");
 
   // Production-coordinator crash recovery: a changed run advances the pointer

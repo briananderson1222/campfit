@@ -51,6 +51,7 @@ import { CAMPFIT_FETCH_USER_AGENT, createCampfitSnapshotStore } from "@/lib/inge
 
 import { canFetchAggregator, getAggregatorSource } from "./aggregator-repository";
 import { AGGREGATOR_CANDIDATE_FIELD_HINTS, AGGREGATOR_CANDIDATE_TARGET_SCHEMA } from "./aggregator-schema";
+import { invalidRowPositions } from "../traverse-item-indices";
 import { groupAggregatorCandidates } from "./aggregator-item-grouping";
 
 /**
@@ -251,14 +252,14 @@ export async function runAggregatorDiscovery(
       provider: deps.provider,
     });
 
-    if (result.error) {
+    let ambiguous = invalidRowPositions(result);
+    if (result.error && !ambiguous) {
       summary.pageErrors.push({ url: page.url, kind: "extraction", error: "The crawler could not read provider details." });
       log(`[aggregator-extraction] ${source.id}: extraction failed for ${page.url}`);
       continue;
     }
 
-    let ambiguous = false;
-    const items = groupAggregatorCandidates(result.proposals, () => { ambiguous = true; });
+    const items = ambiguous ? [] : groupAggregatorCandidates(result.proposals, () => { ambiguous = true; });
     if (ambiguous) {
       summary.pageErrors.push({ url: page.url, kind: "ambiguous", error: "Could not separate provider details." });
     } else if (result.partial) {

@@ -13,11 +13,17 @@ Changing either ID starts a new validator, snapshot, and observation lineage and
 
 `LOOKOUT_RECRAWL=1` selects the Lookout CHECK path. Every other value selects the existing Traverse recrawl adapter. The value is captured when the crawl module initializes; changing the environment of a running process does not change its strategy. Until the owner accepts the complete parity corpus, the default remains off. Rollback is to start a new process with `LOOKOUT_RECRAWL=0`.
 
-Lookout CHECK classifies every effective fetch. `unchanged-304` and `unchanged-hash` skip extraction and update only `lastCrawledAt`. They never update `lastVerifiedAt`. Rendered attempts do not receive HTTP validators.
+Lookout CHECK classifies every effective fetch. For known camps and listing discovery, `unchanged-304` and `unchanged-hash` skip extraction only when Lookout’s `matchesLastExtraction` confirms that the last saved observation covers the same content without a retryable loss. A failed extraction can leave a newer snapshot on disk. The next check replays it against the last successful observation, even on a 304. Skipped checks update only `lastCrawledAt`. They never update `lastVerifiedAt`. Rendered attempts do not receive HTTP validators.
+
+## Provider sweeps
+
+For a single plain page, Lookout checks the provider’s HTTP validators before extraction. CampFit stores the checked page separately under `campfit-processed:` and a hash of the source key, URL and catalog setting. It saves that copy only after a complete extraction of the same page and delivery of all items. A later 304 can skip that page. A failed write, incomplete read, preserved review or unresolved program leaves the previous validator in place. Rendered and linked schedules run even if the homepage is unchanged.
+
+Lookout’s `fromTraverseSnapshotStore` translates between Forage captures and the Traverse records in CampFit storage. Use this adapter for checks, observation comparisons and delivery so the same reference resolves throughout.
 
 ## Events, DB-current review semantics, and baseline
 
-Lookout 0.2.0 obtains the prior proposal observation from its observation store; its emitter does not accept a caller-supplied prior observation. Lookout observations/events therefore own source continuity, freshness, survey emission, and listing discovery. Known-camp reviewer changes are projected through CampFit's D1 DB-current kernel route (`diff-engine` -> `lookout-diff-adapter`) after a changed CHECK. These review projections are not relabeled as event-derived.
+Lookout reads the prior proposal observation directly from its observation store. Lookout observations/events therefore own source continuity, freshness, survey emission, and listing discovery. Known-camp reviewer changes are projected through CampFit's D1 DB-current kernel route (`diff-engine` -> `lookout-diff-adapter`) after a changed CHECK. These review projections are not relabeled as event-derived.
 
 Before event delivery is enabled for an existing source, the current snapshot corpus seeds its observation baseline with zero Lookout events. When replay computes DB-current reviewer proposals, the coordinator marks the result for one unchanged-freshness write without marking it freshness-only; the production crawl dispatcher then creates the normal review proposal exactly once. Zero-event baseline never means zero review proposals. Later changed checks emit normally. This prevents first enablement from mass-emitting existing observations without suppressing a pending snapshot-vs-database change.
 

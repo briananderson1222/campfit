@@ -438,3 +438,30 @@ it("reports mixed provider assignments and keeps distinct pages reviewable", asy
   expect(rows.rows).toHaveLength(4);
   expect(rows.rows.map(row => row.name)).not.toContain("Foothills Adventure Club");
 });
+
+it("does not queue the surviving rows of a page with a rejected provider position", async () => {
+  const id = await registerApprovedAggregator();
+  const deps = buildDeps([]);
+  const provider = deps.provider;
+  const summary = await runAggregatorDiscovery(id, { performedBy: REVIEWER }, {
+    ...deps,
+    provider: {
+      name: provider.name,
+      async extract(input) {
+        const output = await provider.extract(input);
+        if (input.content.includes("Riverside Day Camp")) {
+          output.proposals.push({
+            fieldPath: "items[].name", pathIndices: [-1],
+            candidateValue: "Riverside Day Camp", extractor: provider.name,
+            provenance: { excerpt: "Riverside Day Camp", locator: "provisional" },
+          });
+        }
+        return output;
+      },
+    },
+  }, pool);
+  expect(summary.pageErrors).toEqual([expect.objectContaining({ url: PAGE_A_URL, kind: "ambiguous" })]);
+  expect(summary.enqueuedNew).toBe(4);
+  const rows = await pool.query('SELECT name FROM "ProviderCandidate"');
+  expect(rows.rows.map(row => row.name)).not.toContain("Riverside Day Camp");
+});

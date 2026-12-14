@@ -64,6 +64,17 @@ describe('extraction completeness', () => {
 });
 
 describe("a failed read in the staff queue", () => {
+  it.each([
+    ["lookout-check:forage:robots-denied: disallowed", "ROBOTS_BLOCKED"],
+    ["lookout-check:forage:http-error: HTTP 429 from https://example.test", "BLOCKED"],
+    ["lookout-check:forage:network: connection lost", "FETCH_FAILURE"],
+    ["lookout-baseline:traverse-recrawl:no-items: no matches", "NO_ITEMS"],
+    ["lookout-baseline:corrupt-state: error", "OTHER"],
+  ])("classifies the underlying reason for %s", async (message, expected) => {
+    const { classifyError } = await import("@/lib/admin/crawl-error-kind");
+    expect(classifyError(message)).toBe(expected);
+  });
+
   it("distinguishes a length limit from a missing tool result without persisting provider warnings", async () => {
     const { describeExtractionFailure } = await import("@/lib/ingestion/traverse-recrawl-adapter");
     const error = "no dispatched chunk returned a usable answer";

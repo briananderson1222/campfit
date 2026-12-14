@@ -4,7 +4,7 @@ import type { FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetc
 import { createHash } from "node:crypto";
 import { link, mkdir, open, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
-import { createDriftEmitter, diffProposalSets, extractionProposalIdentity } from "@kontourai/lookout";
+import { fromTraverseSnapshotStore, matchesLastExtraction, createDriftEmitter, diffProposalSets, extractionProposalIdentity } from "@kontourai/lookout";
 import type { ExtractableLookoutSource, StoredProposalObservation } from "@kontourai/lookout";
 import { toForageFetchOptions, isSameSnapshotRef } from "@kontourai/traverse/fetch";
 import { authorDriftSurveyInput } from "./lookout-survey-authoring";
@@ -17,7 +17,6 @@ import {
 } from "./llm-discovery";
 import { discoverCampsFromUrl } from "./llm-discovery";
 import { runLookoutCheck } from "./lookout-check-adapter";
-import { withExactSnapshotLookup } from "./lookout-snapshot-lookup";
 import { createCampfitObservationStore, persistSurveyInput } from "./lookout-observation-store";
 import { assignGlobalItemIndices } from "./traverse-item-indices";
 
@@ -244,17 +243,23 @@ export async function runLookoutListingDiscovery(url: string, options: RunLookou
     fetchOptions: listingFetchOptions,
   });
   if (checked.kind === "error") throw new Error(`lookout-listing:${checked.origin}:${checked.error.kind}: ${checked.error.message}`);
-  const unchangedEnablement = checked.kind === "unchanged-304" || checked.kind === "unchanged-hash";
+  let snapshotRef = checked.kind === "unchanged-304" ? checked.snapshotRef : checked.currentSnapshotRef;
+  let unchangedEnablement = checked.kind === "unchanged-304" || checked.kind === "unchanged-hash";
   if (unchangedEnablement) {
     const latestObservation = await observationStore.loadLatest(source.id);
     if (!latestObservation.ok) throw new Error(`lookout-listing:observation-${latestObservation.error.kind}: ${latestObservation.error.message}`);
-    if (latestObservation.value) return { ...recovered, unchanged: true, baseline: false };
+    const prior = latestObservation.value;
+    if (prior && await matchesLastExtraction(fromTraverseSnapshotStore(options.store), prior.snapshotRef, snapshotRef, prior.incomplete)) {
+      return { ...recovered, unchanged: true, baseline: false };
+    }
+    // A failed read may have saved a newer snapshot. Retry that page as
+    // work against the existing observation, including shell detection.
+    unchangedEnablement = prior === null;
   }
 
   // On first enablement an existing Traverse snapshot may classify unchanged.
   // Replay that exact classified snapshot to seed Lookout's listing baseline;
   // native first-observation semantics guarantee zero events/inserts/survey.
-  let snapshotRef = checked.kind === "unchanged-304" ? checked.snapshotRef : checked.currentSnapshotRef;
   let discovery = await discoverCampsFromUrl(url, { provider: options.provider, store: options.store, mode: "replay" });
   if (discovery.error || !discovery.proposals) throw new Error(discovery.error ?? "Lookout listing replay returned no proposals");
   if (!isSameSnapshotRef(discovery.sourceRef ?? '', snapshotRef)) {
@@ -287,7 +292,7 @@ export async function runLookoutListingDiscovery(url: string, options: RunLookou
   const recordedAt = new Date().toISOString();
   const emitter = createDriftEmitter<ProposalEntity>({
     now: () => recordedAt,
-    snapshotStore: withExactSnapshotLookup(options.store),
+    snapshotStore: fromTraverseSnapshotStore(options.store),
     store: {
       loadLatest: async (sourceId) => {
         const loaded = await observationStore.loadLatest(sourceId);

@@ -96,7 +96,7 @@ import {
   itemDisplayName,
   type TraverseItemProposalRecord,
 } from "./traverse-extractor";
-import { hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
+import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { summerYear } from "../types";
 import { priorCalendar, scheduleDocuments } from "./schedule-documents";
 import { assembleItems, multiProgramWarning, type AssembledItem } from "./traverse-item-grouping";
@@ -307,6 +307,8 @@ export interface TraversePipelineSourceResult {
   coverage?: ExtractionCoverageEntry[];
   /** number of items (camps/courses/programs) traverse grouped out of this page. */
   itemCount: number;
+  /** At least one group combined programs and could not safely reach review. */
+  unroutedPrograms?: true;
   /** proposal ids the sink returned, one per routed item (null = sink no-op / not routed). */
   routedProposalIds: (string | null)[];
   /** total FieldDiff count across all routed items' proposedChanges. */
@@ -812,9 +814,9 @@ async function runCoreFetchAndExtract(
     return { far, core };
   }
 
-  core.extractionError = far.extraction.error ?? (hasMixedItemIndices(far.extraction.proposals)
+  core.extractionError = invalidRowPositions(far.extraction)
     ? `traverse-recrawl:ambiguous-multi-item: ${MIXED_ITEM_MESSAGE}`
-    : null);
+    : far.extraction.error ?? null;
   core.warnings.push(...(far.extraction.warnings ?? []));
   const incomplete = extractionIncompleteness(far.extraction);
   if (incomplete) {
@@ -979,9 +981,16 @@ async function runTraverseCrawlPipelineForSource(
     if (!result.model && extraction.raw?.model) result.model = extraction.raw.model;
     result.warnings.push(...(extraction.warnings ?? []).map((w) => `[crawl ${page.url}] ${w}`));
 
-    if (extraction.error || hasMixedItemIndices(extraction.proposals)) {
+    if (invalidRowPositions(extraction)) {
+      // Keep valid, independently sourced pages, but surface the skipped
+      // page even if another page extracted cleanly.
+      result.extractionError = `traverse-recrawl:ambiguous-multi-item: ${MIXED_ITEM_MESSAGE}`;
+      result.warnings.push(`[crawl ${page.url}] ${MIXED_ITEM_MESSAGE}`);
+      continue;
+    }
+    if (extraction.error) {
       extractionErrors++;
-      result.warnings.push(`[crawl ${page.url}] extraction ${extraction.error ?? MIXED_ITEM_MESSAGE}`);
+      result.warnings.push(`[crawl ${page.url}] extraction ${extraction.error}`);
       continue;
     }
     const pageIncomplete = extractionIncompleteness(extraction);
@@ -991,6 +1000,7 @@ async function runTraverseCrawlPipelineForSource(
     }
 
     const items = assembleItems(extraction.proposals, { preparedText: preparedTextOf(extraction) });
+    if (items.some(item => item.multiProgram)) result.unroutedPrograms = true;
     result.warnings.push(...unroutedMultiProgramWarnings(items).map((w) => `[crawl ${page.url}] ${w}`));
     if (items.length === 0) continue;
 
@@ -1017,9 +1027,7 @@ async function runTraverseCrawlPipelineForSource(
   }
 
   result.latencyMs = now() - startedAt;
-  // ok mirrors the single-page contract: fetch reached at least one page AND
-  // extraction did not fail on EVERY fetched page.
-  if (snapshotPages.length === 0) {
+  if (snapshotPages.length === 0 || result.extractionError) {
     result.ok = false;
   } else if (extractionErrors === snapshotPages.length) {
     result.extractionError = `all ${extractionErrors} crawled page(s) failed extraction`;
@@ -1067,11 +1075,12 @@ export async function runTraversePipelineForSource(
   const { far, core } = await runCoreFetchAndExtract(src, deps);
   const result: TraversePipelineSourceResult = { ...core, itemCount: 0, routedProposalIds: [], routedFieldCount: 0 };
 
-  if (!far.extraction) {
+  if (!far.extraction || !core.ok) {
     return result;
   }
 
   const assembled = assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) });
+  if (assembled.some(item => item.multiProgram)) result.unroutedPrograms = true;
   result.warnings.push(...unroutedMultiProgramWarnings(assembled));
   if (process.env.GITHUB_ACTIONS === "true") {
     log(`Extraction summary ${JSON.stringify({
@@ -1151,7 +1160,7 @@ export async function runTraverseFetchAndAssemble(
 ): Promise<TraverseCampFetchResult> {
   const { far, core } = await runCoreFetchAndExtract(src, deps);
   const page = far.fetch?.snapshot;
-  const items = far.extraction
+  const items = core.ok && far.extraction
     ? assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) })
     : [];
   const documents = page ? scheduleDocuments(page.body, page.url, !!far.extraction && !items.length) : [];

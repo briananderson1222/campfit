@@ -123,7 +123,11 @@ function recordingPool(failCommit = false) {
         stagedName = null;
       }
       if (sql === "ROLLBACK") stagedName = null;
-      if (sql.includes('SELECT name FROM "Camp"')) return { rows: [...names].map((name) => ({ name })), rowCount: names.size };
+      if (sql.includes('SELECT id FROM "Provider"')) {
+        assert.deepEqual(params, ["provider", "denver"]);
+        return { rows: [{ id: "provider" }], rowCount: 1 };
+      }
+      if (sql.includes('SELECT name, "providerId"')) return { rows: [...names].map((name) => ({ name, providerId: params?.[1], sourceUrl: url })), rowCount: names.size };
       if (sql.includes('INSERT INTO "Camp"')) {
         const name = String(params?.[0]);
         if (names.has(name)) return { rows: [], rowCount: 0 };
@@ -222,6 +226,11 @@ try {
   body = "Alder Hiking Beacon Art Cedar Science";
   providerNames = ["Alder Hiking", "Beacon Art", "Cedar Science"];
   currentSnapshot = snap("2026-07-11T00:00:00.000Z");
+  await assert.rejects(runLookoutListingDiscovery(listingUrl, {
+    ...common, fetchSource: async () => ({ snapshot: currentSnapshot }),
+    provider: { name: "offline", async extract() { throw new Error("provider offline"); } },
+  }), /Upstream provider extraction failed/);
+  assert.equal(camps.size, 2, "unread snapshot creates no placeholders");
   failObservation = true;
   await assert.rejects(runLookoutListingDiscovery(listingUrl, { ...common, fetchSource: async () => ({ snapshot: currentSnapshot }) }), /[Ee]mission failed/);
   assert.equal(camps.has("Cedar Science"), true, "DB effect survives observation failure");

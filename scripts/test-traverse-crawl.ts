@@ -153,10 +153,37 @@ async function testCrawlEgressGuardRefusesPrivateHost() {
   console.log(`✓ crawl egress is SSRF-guarded — a seed resolving to 169.254.169.254 is refused (${result.fetchError})`);
 }
 
+async function testInvalidSubpageIsVisible() {
+  const stub = createStubProvider(rocketrySpec);
+  const result = await runTraversePipelineForSource(
+    { key: "ambiguous", name: "Acme", url: "https://crawl.test/home", maxPages: 2, maxDepth: 1 },
+    {
+      provider: {
+        ...stub,
+        async extract(input) {
+          if (!input.content.includes("Rocketry Camp")) return stub.extract(input);
+          const output = await stub.extract(input);
+          return { ...output, warnings: ['dropped proposal for "items[].ageGroups[].maxAge": invalid pathIndices'] };
+        },
+      },
+      store: createInMemorySnapshotStore(),
+      sink: async () => { throw new Error("partial subpage reached review"); },
+      mode: "live-with-capture",
+      fetchOptions: makeCrawlFixtureFetchOptions({ "/home": SEED_HTML, "/camps": CAMPS_HTML }),
+      log: () => {},
+    },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.itemCount, 0);
+  assert.match(result.extractionError ?? "", /^traverse-recrawl:ambiguous-multi-item:/);
+  assert.ok(result.warnings.some(w => w.includes("/camps]") && w.includes("row number")));
+}
+
 // ─── Run ──────────────────────────────────────────────────────────────────
 
 async function main() {
   await testCrawlReachesSubpage();
+  await testInvalidSubpageIsVisible();
   await testSinglePageDefaultDoesNotReachSubpage();
   await testCrawlEgressGuardRefusesPrivateHost();
   console.log("\ntraverse sources-strategy crawl frontier (campfit#133) verification passed");
