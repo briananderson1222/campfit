@@ -69,14 +69,15 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
       }
       setReturned(false);
       setSaved(key);
-      router.refresh();
+      // A refresh here can remount the directory and drop the success link.
+      // Read Saved from the server on navigation, bypassing prefetched results.
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith('You can follow') ? e.message : 'Could not follow this search. Refresh and try again.');
     } finally { setPending(false); }
   }
 
   return <div id="follow" className="scroll-mt-28 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm mt-5">
-    {saved === key ? <Link className="btn-secondary" href="/dashboard">Following · View in Saved</Link> :
+    {saved === key ? <a className="btn-secondary" href="/dashboard">Following · View in Saved</a> :
       <button type="button" className="btn-secondary" onClick={save} disabled={!hydrated || pending}>
         {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
       </button>}

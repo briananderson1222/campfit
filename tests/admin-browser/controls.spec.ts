@@ -1750,7 +1750,9 @@ test('followed filters keep new public matches private and never reset on duplic
   try {
     await login(page, 'parent', '/c/denver');
     await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
+    const followed = page.waitForResponse(r => r.url().endsWith('/api/follows') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Follow these filters' }).click();
+    expect((await followed).status()).toBe(200);
     const go = page.getByRole('link', { name: 'Following · View in Saved' });
     await expect(go).toBeVisible();
     const { rows: [row] } = await db.query(`SELECT * FROM "DirectoryFollow" WHERE "userId"='parent'
