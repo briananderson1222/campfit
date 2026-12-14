@@ -1,3 +1,4 @@
+import { Digest } from './digest';
 import { getFollows } from '@/lib/follow-repository';
 import { FollowedSearches } from '@/components/follows';
 import { redirect } from "next/navigation";
@@ -9,7 +10,8 @@ import { getSavedCamps } from "@/lib/save-repository";
 
 export const metadata = { robots: { index: false, follow: false } };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({searchParams}: {searchParams:Promise<{digest?:string}>}) {
+  const {digest} = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -22,7 +24,7 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       initialSaves={savedCamps}
-      following={<FollowedSearches key={user.id} follows={follows} />}
+      following={<FollowedSearches key={user.id} follows={follows} digest={<Digest member={user.id} confirmed={!!user.email_confirmed_at} status={digest}/>} />}
       userEmail={user.email ?? ""}
       isPremium={plan.isPremium}
       canUpgrade={Boolean(checkoutPriceId())}

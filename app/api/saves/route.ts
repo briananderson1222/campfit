@@ -1,7 +1,7 @@
 import { isParentRequest } from "@/lib/parent-request";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { setRegistrationEmail, deleteSavedCamp, getSavedCampIds, updateParent } from "@/lib/save-repository";
+import { setPlannedSession, setRegistrationEmail, deleteSavedCamp, getSavedCampIds, updateParent } from "@/lib/save-repository";
 
 // GET /api/saves — list the current user's saved camp IDs
 export async function GET() {
@@ -65,6 +65,10 @@ export async function PATCH(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   const data = await request.json().catch(() => null);
+  if (typeof data?.session === "string" && typeof data.selected === "boolean") {
+    const saved = await setPlannedSession(user.id, data.session, data.selected);
+    return NextResponse.json({ success: saved }, { status: saved ? 200 : 404 });
+  }
   if (typeof data?.campId !== "string" || typeof data.notifyEmail !== "boolean") {
     return NextResponse.json({ error: "Choose a saved camp and email preference." }, { status: 400 });
   }

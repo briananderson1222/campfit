@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useSearchOutcome } from './site-metrics';
+import { memo, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { FollowButton } from "./follows";
@@ -20,27 +21,29 @@ import { applyDefaultRanking } from "@/lib/trust";
 import { routes } from "@/lib/routes";
 
 interface CampExplorerProps {
+  initialWeek?: string;
   camps: BrowseCamp[];
   coverage: ReturnType<typeof seasonCoverage>;
 }
 
 const batch = 18;
 
-export function CampExplorer({ camps, coverage }: CampExplorerProps) {
+export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps) {
   const { slug, displayName } = useCommunity();
   const ready = useHydrated();
   const { query, setQuery, inputRef } = useSearchInput();
   const options = useMemo(() => browseOptions(camps), [camps]);
   const [showFilters, setShowFilters] = useState(false);
-  const [filters, setFilters] = useState<CampFilters>({});
+  const [filters, setFilters] = useState<CampFilters>({week:initialWeek});
+  const search = useDeferredValue(query);
   const [sort, setSort] = useState("default");
   const reviews = reviewText(coverage);
   const weeks = useMemo(() => SUMMER_WEEKS.filter(week =>
-    camps.some(camp => scheduledInWeek(camp, week))), [camps]);
+    week.start === initialWeek || camps.some(camp => scheduledInWeek(camp, week))), [camps, initialWeek]);
 
   const ranked = useMemo(() => applyDefaultRanking(camps), [camps]);
   const results = useMemo(() => {
-    const rows = searchCamps(ranked, { ...filters, query });
+    const rows = searchCamps(ranked, { ...filters, query: search });
     if (sort === "name") rows.sort((a, b) => a.camp.name.localeCompare(b.camp.name, 'en'));
     if (sort === "date") rows.sort((a, b) =>
       (a.dates[0]?.startDate ?? "9999").localeCompare(b.dates[0]?.startDate ?? "9999"));
@@ -50,9 +53,10 @@ export function CampExplorer({ camps, coverage }: CampExplorerProps) {
     if (sort === "opening") rows.sort((a, b) =>
       (a.camp.registrationOpenDate || "9999").localeCompare(b.camp.registrationOpenDate || "9999"));
     return rows;
-  }, [ranked, filters, query, sort]);
+  }, [ranked, filters, search, sort]);
 
   const filtered = !!query.trim() || Object.values(filters).some(v => v !== undefined);
+  useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search]), results.length > 0);
   const opening = results.reduce<BrowseCamp | undefined>((first, {camp}) =>
     camp.registrationStatus === 'COMING_SOON' && camp.registrationOpenDate &&
     (!first?.registrationOpenDate || camp.registrationOpenDate < first.registrationOpenDate) ? camp : first, undefined);
@@ -117,7 +121,7 @@ export function CampExplorer({ camps, coverage }: CampExplorerProps) {
       <CampFiltersPanel options={options} weeks={weeks} filters={filters}
         onFiltersChange={setFilters} onClose={() => setShowFilters(false)} show={showFilters}/>
       <FollowButton area={slug} name={displayName} filters={filters} options={options} restore={setFilters} hasQuery={!!query.trim()}/>
-      <section className="mt-6 pb-12">
+      <section aria-busy={query !== search} className="mt-6 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 aria-live="polite" className="section-heading">
             {results.length} {results.length === 1 ? 'camp' : 'camps'}{filtered ? ' found' : ''}
@@ -146,11 +150,11 @@ export function CampExplorer({ camps, coverage }: CampExplorerProps) {
         {!results.length ? (
           <div className="text-center py-10 space-y-3">
             <h3 className="font-display font-bold text-lg">No camps found</h3>
-            {filters.week && filterCamps(camps, { ...filters, week: undefined, query }).length > 0 &&
+            {filters.week && filterCamps(camps, { ...filters, week: undefined, query: search }).length > 0 &&
               <button onClick={() => setFilters({ ...filters, week: undefined })} className="btn-primary mx-2">Try any week</button>}
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
-        ) : <CampResults key={JSON.stringify([filters, query, sort])} rows={results} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
+        ) : <CampResults key={JSON.stringify([filters, search, sort])} rows={results} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
       </section>
     </div>
   );
@@ -158,7 +162,7 @@ export function CampExplorer({ camps, coverage }: CampExplorerProps) {
 
 // Keep a crawlable, keyboard-accessible index even before JavaScript loads.
 // Searching and sorting always operate on the complete community.
-function CampResults({ rows, weeklyOnly }: {
+const CampResults = memo(function CampResults({ rows, weeklyOnly }: {
   rows: { camp: BrowseCamp; dates: BrowseCamp["schedules"] }[]; weeklyOnly: boolean;
 }) {
   const [limit, setLimit] = useState(batch);
@@ -182,4 +186,4 @@ function CampResults({ rows, weeklyOnly }: {
       </ul>
     </details>}
   </>;
-}
+});

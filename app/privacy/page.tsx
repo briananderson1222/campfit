@@ -83,7 +83,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Saved camps and notes. When you save a camp we store which camps you saved, the date, any private notes you attach, and your per-camp notification preferences.",
+          "Saved camps and notes. When you save a camp we store which camps you saved, the date, sessions you add to your private summer plan, any private notes you attach, and your per-camp notification preferences.",
       },
       {
         kind: "p",
@@ -108,7 +108,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Communications. We use Resend for registration alerts. Resend receives the email address and camp names needed for delivery. Following a search does not subscribe you to email.",
+          "Communications. We use Resend for registration alerts and optional weekly emails. We store the confirmed address, consent time and IDs of camps already included to avoid repeats. Weekly emails include a count and a private unsubscribe link. Stop them in Saved or from the email. Resend receives the email address and camp names needed for delivery. Following a search does not subscribe you to email.",
       },
       {
         kind: "p",
@@ -118,7 +118,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
+          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. These include searches with and without results, successful saves and clicks on sessions. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
       },
       {
         kind: "p",

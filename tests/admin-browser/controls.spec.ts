@@ -33,8 +33,14 @@ test('empty browser posts count once in public activity and honor opt-outs', asy
   expect(withBody.status()).toBe(400);
   expect((await db.query('SELECT event, total::int FROM "PublicActivity"')).rows)
     .toEqual([{ event: 'provider_visit', total: 1 }]);
+  for (const action of ['search_results','search_empty','camp_saved','open_session']) {
+    const counted = await page.request.post('/api/activity',{headers:{...headers, 'X-CampFit-Action':action}});
+    expect(counted.status()).toBe(204);
+  }
   await login(page);
   const traffic = page.getByRole('region', {name:'Public activity'});
+  await expect(traffic).toContainText('50% of 2 searches returned no camps.');
+  await expect(traffic.locator('dl > div').filter({ hasText: 'Successful saves' }).locator('dd')).toHaveText('1');
   await expect(traffic.locator('dl > div').filter({ hasText: 'Provider clicks' }).locator('dd')).toHaveText('1');
 });
 
@@ -539,10 +545,13 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
 test('parents can compare saved sessions by week privately on a phone', async ({ page, context }) => {
   const db = getTestPool();
   const [first, second] = SUMMER_WEEKS;
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"registrationStatus")
+    VALUES ('art-match','art-match','Etching Workshop','denver','SUMMER_DAY','ARTS','OPEN')`);
   await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","startTime","endTime") VALUES
     ('clay-first','clay','Morning tiles',$1,$2,'9:00 AM','Noon'),
     ('clay-next','clay','Glaze lab',$3,$4,'1:00 PM','3:00 PM'),
-    ('paint-first','paint','Watercolor lab',$1,$2,null,null)`, [first.start, first.end, second.start, second.end]);
+    ('paint-first','paint','Watercolor lab',$1,$2,null,null),
+    ('print-extra','art-match','Etching',$5,$6,null,null)`, [first.start, first.end, second.start, second.end, SUMMER_WEEKS[4].start, SUMMER_WEEKS[4].end]);
   await db.query(`INSERT INTO "SavedCamp" (id,"userId","campId") VALUES
     ('parent-clay','parent','clay'),('parent-paint','parent','paint')`);
   try {
@@ -552,6 +561,30 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await expect(weeks.getByRole('option', { name: /2 camps/ })).toHaveCount(1);
     await expect(weeks.getByRole('link', { name: /Morning tiles.*9:00 AM/ })).toBeVisible();
     await expect(weeks.getByRole('link', { name: /Watercolor lab/ })).toBeVisible();
+    const tile = weeks.getByRole('article').filter({ hasText: 'Morning tiles' });
+    const water = weeks.getByRole('article').filter({ hasText: 'Watercolor lab' });
+    await tile.getByRole('button', {name:'Add to plan'}).click();
+    await expect(tile.getByRole('button', {name:'Remove from plan'})).toBeEnabled();
+    await water.getByRole('button', {name:'Add to plan'}).click();
+    await expect(weeks.getByText(/Check possible overlaps for 2/)).toBeVisible();
+    await page.reload();
+    await expect(weeks.getByText(/Check possible overlaps for 2/)).toBeVisible();
+    await water.getByRole('button', {name:'Remove from plan'}).click();
+    await expect(weeks.getByText(/Check possible overlaps/)).toHaveCount(0);
+    const exportUrl = await weeks.getByRole('link',{name:'Export planned sessions (.ics)'}).getAttribute('href');
+    const exported = await page.request.get(exportUrl!);
+    expect(exported.status()).toBe(200);
+    const calendar = await exported.text();
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(calendar).toContain('Morning tiles');
+    expect(calendar).not.toMatch(/Watercolor lab|Glaze lab/);
+    await weeks.getByLabel('Week to compare').selectOption(SUMMER_WEEKS[4].start);
+    await weeks.getByRole('button', {name:'Suggest camps like my saves'}).click();
+    await expect(weeks.getByRole('link', {name:'Etching Workshop'})).toHaveAttribute('href','/c/denver/camps/art-match#session-print-extra');
+    await expect(weeks.getByText(/in Denver matches your saves/).first()).toBeVisible();
+    await weeks.getByRole('link',{name:/Find camps in Denver this week/}).click();
+    await expect(page.getByLabel('Summer week')).toHaveValue(SUMMER_WEEKS[4].start);
+    await page.goto('/dashboard');
     await weeks.getByLabel('Week to compare').selectOption(second.start);
     await expect(weeks.getByText('Watercolor lab')).toHaveCount(0);
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
@@ -562,9 +595,10 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await login(page, 'moderator', '/dashboard');
     await expect(page.getByText('No saved camps yet')).toBeVisible();
     await expect(weeks).toHaveCount(0);
+    expect((await page.request.get(exportUrl!)).status()).toBe(404);
   } finally {
     await db.query(`DELETE FROM "SavedCamp" WHERE id IN ('parent-clay','parent-paint');
-      DELETE FROM "CampSchedule" WHERE id IN ('clay-first','clay-next','paint-first')`);
+      DELETE FROM "CampSchedule" WHERE id IN ('clay-first','clay-next','paint-first', 'print-extra'); DELETE FROM "Camp" WHERE id='art-match'`);
   }
 });
 
@@ -1200,7 +1234,7 @@ test('families see only current sessions and old opening dates do not advertise 
   await expect(button(page, 'Saved')).toBeVisible();
   expect((await page.request.get('/api/camps/historic/calendar')).status()).toBe(404);
   await page.goto('/dashboard');
-  await expect(page.getByRole('link', { name: 'Export .ics' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Export all saved sessions (.ics)' })).toHaveCount(0);
   await expect(page.getByText('Check Website', { exact: true })).toBeVisible();
   const index = await (await page.request.get('/llms.txt')).text();
   expect(index).toContain('[Old Arts Studio](https://camp.fit/c/denver/camps/historic)');
@@ -1861,15 +1895,17 @@ test('two verified families can share a week and revoke access on mobile', async
     await expect(friend).toHaveURL(/\/plan\?resume=1$/);
     await expect(friend.getByRole('button',{name:'Join private plan'})).toBeVisible();
     await friend.goto(plan);
-    await expect(friend.getByRole('alert')).toContainText('unavailable');
+    await expect(friend.locator('main').getByRole('alert')).toContainText('unavailable');
     await friend.goto(invite);
     await friend.getByRole('button',{name:'Join private plan'}).click();
     await expect(friend.getByText('Friend available')).toBeVisible();
     await friend.getByLabel(week.label).check();
-    await friend.getByRole('button',{name:'Share my choices'}).click();
     await expect(friend.getByText('Both families',{exact:true})).toBeVisible();
+    await friend.getByRole('button',{name:'Share my choices'}).click();
+    await expect(friend.getByText(/1 week in common at last save/)).toBeVisible();
     const otherCard = friend.getByRole('article').filter({hasText:'Studio by the Lake'});
     await expect(otherCard).toContainText('Matches both families');
+    await expect(otherCard).toContainText('All weeks in common · Matches activity choices');
     await expect(otherCard).toContainText('Friend · interested');
     await otherCard.getByRole('button',{name:'Attending'}).click();
     await expect(otherCard).toContainText('You · attending');
@@ -1881,7 +1917,7 @@ test('two verified families can share a week and revoke access on mobile', async
     await friend.getByRole('button',{name:'Delete shared plan'}).click();
     await expect(friend.getByRole('heading',{name:'Find a week with a friend'})).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('alert')).toContainText('unavailable');
+    await expect(page.locator('main').getByRole('alert')).toContainText('unavailable');
   } finally { await friend.close(); await cleanup(); }
 });
 
@@ -1903,7 +1939,10 @@ test('a large directory searches every card and opens the right session on a pho
     await db.query(`INSERT INTO "CampPricing" ("campId", label,amount,unit) VALUES
       ('browse-test-1','Day',25,'PER_DAY'),('browse-test-9','Week',320,'PER_WEEK')`);
     await page.setViewportSize({ width: 360, height: 780 });
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.goto('/c/durango');
+    await expect(page.locator('html')).toHaveCSS('scroll-behavior','auto');
+    await expect(page.locator('.camp-card').first()).toHaveCSS('animation-name','none');
     const cards = page.locator('.camp-card');
     await expect(cards).toHaveCount(18);
     await expect(page.locator('main details li a')).toHaveCount(40);
@@ -1929,6 +1968,16 @@ test('a large directory searches every card and opens the right session on a pho
     await cards.getByRole('link',{name:/Print studio/}).click();
     await expect(page).toHaveURL(/#session-river-all$/);
     await expect(page.locator('#session-river-all')).toContainText('Print studio');
+    await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate")
+      SELECT 'summer-'||n,'browse-test-'||n,'Arts',$1,$2 FROM generate_series(10,40) n`, [other.start,other.end]);
+    await page.goto('/c/durango/calendar');
+    await expect(page.locator('.calendar-row')).toHaveCount(20);
+    await page.getByRole('button',{name:'Show 12 more camps'}).click();
+    await expect(page.locator('.calendar-row')).toHaveCount(32);
+    await page.getByLabel('Find a camp on the calendar').fill('River Studio 9');
+    await expect(page.locator('.calendar-row')).toHaveCount(1);
+    await expect(page.locator('.calendar-row a[href$="#session-river-all"]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await cleanup(); }
 });
 
@@ -1966,5 +2015,17 @@ test('admins can compare area gaps and moderators see only assigned session hour
     await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
     await expect(review).toBeVisible();
     await expect(page.getByText('Boulder Art Workshop')).toHaveCount(0);
+    await db.query(`INSERT INTO "SessionHours" VALUES ('hours-first',
+      '{"note":"Check the track"}','https://example.test/source','fixture',now())`);
+    await review.click();
+    const session = page.locator('#schedule-hours-first');
+    await expect(session).toContainText('Check the track');
+    await session.getByRole('button',{name:/Edit session/}).click();
+    await expect(session.getByLabel('Option name')).toBeVisible();
+    page.once('dialog', dialog => dialog.accept());
+    await session.getByRole('button',{name:'Withdraw hours note'}).click();
+    await expect(session).toContainText('End missing');
+    await expect(session).not.toContainText('Check the track');
+    expect((await db.query(`SELECT id FROM "CampChangeLog" WHERE "campId"='hours-denver' AND "fieldName"='sessionHours'`)).rowCount).toBe(1);
   } finally { await cleanup(); }
 });

@@ -97,58 +97,20 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
   if (error || !data?.id) throw new Error("Resend did not confirm acceptance of the registration alert.");
 }
 
-export interface NewCampAlert {
-  to: string;
-  camps: { name: string; slug: string; category: string; neighborhood: string }[];
-}
-
-export async function sendNewCampDigest(alert: NewCampAlert) {
-  const resend = getResend();
-  if (alert.camps.length === 0) return;
-
-  const campItems = alert.camps
-    .slice(0, 5)
-    .map(
-      (c) =>
-        `<li style="margin-bottom:12px;"><a href="https://camp.fit/camps/${c.slug}" style="color:#2D6A4F;font-weight:600;">${c.name}</a> <span style="color:#8C7B68;font-size:13px;">· ${c.category} · ${c.neighborhood}</span></li>`
-    )
-    .join("");
-
-  await resend.emails.send({
-    from: notificationSender(),
-    to: alert.to,
-    subject: `🆕 ${alert.camps.length} new camps added to CampFit`,
-    html: `
-<!DOCTYPE html>
-<html>
-<head>
-  <style>
-    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #FDFBF7; margin: 0; padding: 0; }
-    .wrapper { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
-    .card { background: #fff; border-radius: 16px; padding: 32px; border: 1px solid #E8E0D4; }
-    .logo { font-size: 20px; font-weight: 800; color: #3B1F0E; margin-bottom: 24px; }
-    .logo span { color: #C45C3A; }
-    h2 { font-size: 22px; font-weight: 700; color: #3B1F0E; margin: 0 0 16px; }
-    ul { padding-left: 0; list-style: none; margin: 0 0 20px; }
-    .btn { display: inline-block; background: #2D6A4F; color: #fff; padding: 13px 24px; border-radius: 100px; text-decoration: none; font-weight: 600; font-size: 15px; }
-    .footer { font-size: 12px; color: #B8A89A; text-align: center; margin-top: 24px; }
-    a { color: #2D6A4F; }
-  </style>
-</head>
-<body>
-  <div class="wrapper">
-    <div class="card">
-      <div class="logo">Camp<span>Fit</span></div>
-      <h2>New camps just added</h2>
-      <ul>${campItems}</ul>
-      <a href="https://camp.fit" class="btn">Browse All Camps →</a>
-    </div>
-    <div class="footer">
-      <a href="https://camp.fit/dashboard">Manage notifications</a>
-    </div>
-  </div>
-</body>
-</html>
-    `.trim(),
-  });
+export async function sendNewCampDigest(alert: {
+  to:string; token:string; count:number; idempotencyKey:string;
+}) {
+  if (alert.count < 1) return;
+  const stop = 'https://camp.fit/api/digest/unsubscribe?token=' + encodeURIComponent(alert.token);
+  const { data,error } = await getResend().emails.send({
+    from:notificationSender(), to:alert.to,
+    subject:'New matches in CampFit',
+    text:[
+      `You have ${alert.count} new camp ${alert.count === 1 ? 'match' : 'matches'} across your followed searches.`,
+      'Review dates, prices and availability in Saved. https://camp.fit/dashboard',
+      'You signed up for weekly matches in CampFit. Stop weekly emails at ' + stop,
+    ].join('\n\n'),
+    headers:{ 'List-Unsubscribe':'<'+stop+'>', 'List-Unsubscribe-Post':'List-Unsubscribe=One-Click' },
+  }, { idempotencyKey:alert.idempotencyKey });
+  if (error || !data?.id) throw new Error('Digest delivery was not confirmed.');
 }

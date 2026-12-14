@@ -88,7 +88,7 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
   </div>;
 }
 
-export function FollowedSearches({ follows }: { follows: Feed }) {
+export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: React.ReactNode }) {
   const router = useRouter();
   const hydrated = useHydrated();
   // A new dashboard payload supersedes edits to the previous snapshot.
@@ -115,9 +115,10 @@ export function FollowedSearches({ follows }: { follows: Feed }) {
     finally { setPending(false); }
   }
 
-  return <section aria-label="Following" className="glass-panel mb-6 p-5 text-sm">
+  return <section id="following" aria-label="Following" className="scroll-mt-24 glass-panel mb-6 p-5 text-sm">
     <h2 className="font-display text-xl font-bold">Following</h2>
-    <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link> to see new matches here. Only you can see them. No emails.</p>
+    <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link> to see new matches here. Following a search leaves email off until you opt in.</p>
+    {rows.length ? digest : <p id="weekly">Weekly email is off. Follow a search first to get updates here.</p>}
     {error && <p role="alert">{error}</p>}
     {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
       <div className="flex flex-wrap justify-between items-center gap-2">

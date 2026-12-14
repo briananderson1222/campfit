@@ -1,3 +1,5 @@
+import { CAMP_COLLECTIONS_SQL } from './camp-repository';
+import { denverDate, SUMMER_WEEKS } from './types';
 import type { User } from '@supabase/supabase-js';
 import type { PoolClient } from 'pg';
 import { recordReferral, qualifyReferral } from './referrals';
@@ -12,27 +14,14 @@ export async function getSavedCamps(userId: string): Promise<SavedCamp[]> {
     `SELECT sc.id AS "saveId", sc."campId", sc."savedAt"::text, sc."notifyEmail", sc."notifyPush", sc."notifySms", sc.notes AS "saveNotes",
       c.*, ${PUBLIC_NAME_SQL} AS "publicName", ${COMMUNITY_LABEL_SQL} AS "communityLabel", c."registrationOpenDate"::text AS "registrationOpenDate",
       c."registrationCloseDate"::text AS "registrationCloseDate",
-      COALESCE(json_agg(DISTINCT jsonb_build_object(
-        'id', ag."id", 'label', ag."label", 'minAge', ag."minAge", 'maxAge', ag."maxAge",
-        'minGrade', ag."minGrade", 'maxGrade', ag."maxGrade"
-      )) FILTER (WHERE ag."id" IS NOT NULL), '[]') AS "ageGroups",
-      COALESCE(json_agg(DISTINCT jsonb_build_object(
-        'id', s."id", 'label', s."label", 'startDate', s."startDate"::text, 'endDate', s."endDate"::text,
-        'startTime', s."startTime", 'endTime', s."endTime", 'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
-      )) FILTER (WHERE s."id" IS NOT NULL), '[]') AS "schedules",
-      COALESCE(json_agg(DISTINCT jsonb_build_object(
-        'id', p."id", 'label', p."label", 'amount', p."amount"::float, 'unit', p."unit",
-        'durationWeeks', p."durationWeeks", 'ageQualifier', p."ageQualifier", 'discountNotes', p."discountNotes"
-      )) FILTER (WHERE p."id" IS NOT NULL), '[]') AS "pricing"
+      ARRAY(SELECT session FROM "SavedSession" ss WHERE ss.save=sc.id) AS selected,
+      ${CAMP_COLLECTIONS_SQL}
     FROM "SavedCamp" sc JOIN "Camp" c ON c.id = sc."campId"
-    LEFT JOIN "CampAgeGroup" ag ON ag."campId" = c.id
-    LEFT JOIN "CampSchedule" s ON s."campId" = c.id AND s."archivedAt" IS NULL
-    LEFT JOIN "CampPricing" p ON p."campId" = c.id
-    WHERE sc."userId" = $1 AND ${PUBLIC_CAMP_SQL} GROUP BY sc.id, c.id ORDER BY sc."savedAt" DESC`,
+    WHERE sc."userId" = $1 AND ${PUBLIC_CAMP_SQL} ORDER BY sc."savedAt" DESC`,
     [userId],
   );
   return rows.map((row) => ({
-    id: row.saveId, campId: row.campId, savedAt: row.savedAt,
+    id: row.saveId, selectedSessions: row.selected, campId: row.campId, savedAt: row.savedAt,
     notifyEmail: row.notifyEmail, notifyPush: row.notifyPush, notifySms: row.notifySms, notes: row.saveNotes,
     camp: publicAvailability({
       id: row.campId, slug: row.slug, name: row.publicName, description: row.description, notes: null,
@@ -132,5 +121,24 @@ export async function setRegistrationEmail(userId: string, campId: string, enabl
     `UPDATE "SavedCamp" SET "notifyEmail" = $3 WHERE "userId" = $1 AND "campId" = $2`,
     [userId, campId, enabled],
   );
+  return result.rowCount === 1;
+}
+
+// The authenticated account must own the save. No client-supplied camp or
+// account ID can attach an unrelated session to a family's plan.
+export async function setPlannedSession(user: string, session: string, selected: boolean) {
+  const db = getPool();
+  if (!selected) {
+    await db.query(`DELETE FROM "SavedSession" ss USING "SavedCamp" sc
+      WHERE ss.save=sc.id AND sc."userId"=$1 AND ss.session=$2`, [user,session]);
+    return true;
+  }
+  const result = await db.query(`INSERT INTO "SavedSession"(save,session)
+    SELECT sc.id,s.id FROM "SavedCamp" sc JOIN "Camp" c ON sc."campId"=c.id
+    JOIN "CampSchedule" s ON s."campId"=c.id
+    WHERE sc."userId"=$1 AND s.id=$2 AND s."archivedAt" IS NULL AND ${PUBLIC_CAMP_SQL}
+    AND s."startDate" <= $3::date AND coalesce(s."endDate",s."startDate") >= greatest(s."startDate",$4::date,$5::date)
+    ON CONFLICT (save,session) DO UPDATE SET session=EXCLUDED.session`,
+    [user,session,SUMMER_WEEKS.at(-1)!.end,SUMMER_WEEKS[0].start,denverDate()]);
   return result.rowCount === 1;
 }

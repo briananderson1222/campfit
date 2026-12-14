@@ -223,3 +223,22 @@ it('keeps archived, out-of-season and overnight sessions out of the missing hour
   expect(records.find(r => r.id === 'one')).toMatchObject({ upcoming: 2, missingHours: 1, firstMissingHours: halfDay.id });
   expect(records.find(r => r.id === 'two')).toMatchObject({ upcoming: 1, missingHours: 0, firstMissingHours: null });
 });
+
+it('withdraws only the reviewed hours note and returns the intact session to the hours queue', async () => {
+  await setup();
+  const db = getTestPool();
+  const { rows: [schedule] } = await db.query(`SELECT id,xmin::text version FROM "CampSchedule" WHERE "campId"='two'`);
+  const { rows: [note] } = await db.query(`INSERT INTO "SessionHours" VALUES ($1,
+    '{"start":"9:00 AM","end":"4:00 PM","note":"Regular hours"}','https://arts.example','example',now())
+    RETURNING xmin::text AS "hoursVersion"`, [schedule.id]);
+  const action = { action:'withdrawHours', field:'schedules', ...schedule, ...note };
+  const read = async () => (await getDirectory(scoped,2027)).records.find(row => row.id==='two');
+  expect((await read())?.missingHours).toBe(0);
+  await expect(editSeason('one',action,actor)).rejects.toThrow('changed');
+  await expect(editSeason('two',{...action,hoursVersion:'0'},actor)).rejects.toThrow('changed');
+  expect((await read())?.missingHours).toBe(0);
+  await editSeason('two',action,actor);
+  expect(await read()).toMatchObject({ missingHours:1, firstMissingHours:schedule.id });
+  await expect(editSeason('two',action,actor)).rejects.toThrow('changed');
+  expect((await db.query(`SELECT id FROM "CampChangeLog" WHERE "fieldName"='sessionHours'`)).rowCount).toBe(1);
+});

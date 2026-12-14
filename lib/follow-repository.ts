@@ -51,10 +51,9 @@ function followSummary(row: Follow, camps: Camp[]) {
   };
 }
 
-export async function getFollows(userId: string) {
+export async function getFollows(userId: string, areas = new Map<string, Promise<Camp[]>>()) {
   const { rows } = await getPool().query<Follow>(`SELECT id, "communitySlug", filters, seen FROM "DirectoryFollow"
     WHERE "userId"=$1 ORDER BY "createdAt" DESC`, [userId]);
-  const areas = new Map<string, Promise<Camp[]>>();
   return Promise.all(rows.map(async row => {
     const area = row.communitySlug;
     if (!areas.has(area)) areas.set(area, getAllCamps(area));
@@ -63,7 +62,20 @@ export async function getFollows(userId: string) {
 }
 
 export async function unfollow(userId: string, id: string) {
-  return (await getPool().query('DELETE FROM "DirectoryFollow" WHERE "userId"=$1 AND id=$2', [userId, id])).rowCount;
+  const db = await getPool().connect();
+  try {
+    await db.query('BEGIN');
+    // Serialize with other follow changes. Following again starts without email.
+    await db.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE', [userId]);
+    const removed = await db.query('DELETE FROM "DirectoryFollow" WHERE "userId"=$1 AND id=$2', [userId,id]);
+    if (removed.rowCount) await db.query(`DELETE FROM "WeeklyDigest" WHERE member=$1
+      AND NOT EXISTS (SELECT FROM "DirectoryFollow" WHERE "userId"=$1)`, [userId]);
+    await db.query('COMMIT');
+    return removed.rowCount;
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally { db.release(); }
 }
 
 export async function acknowledge(userId: string, id: string, ids: string[]) {

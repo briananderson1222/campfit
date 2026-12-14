@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { count } from '@/components/site-metrics';
 import { usePathname, useRouter } from "next/navigation";
 
 interface SavesContextValue {
@@ -56,6 +57,7 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
       }
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error();
+      if (save) count('camp_saved');
       if (result.rewarded) {
         setMessage("You both unlocked 10 free saves!");
         router.refresh();

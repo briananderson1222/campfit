@@ -433,7 +433,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           </p>
           {filter === 'hours' && <p className="text-sm">
             {missingHours} {missingHours === 1 ? 'session has' : 'sessions have'} no start or end time.
-            Camps marked Sleepaway are excluded. Check regular hours with the provider.
+            Camps marked Sleepaway are excluded. Sessions with several tracks or overnight guidance may still need review. Check regular hours with the provider.
             Keep optional care separate. If hours vary by day or track, leave the fields blank until
             you can represent the schedule accurately.
           </p>}

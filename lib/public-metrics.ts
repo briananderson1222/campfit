@@ -9,6 +9,8 @@ export function publicEvent<T extends { url: string }>(event: T, origin: string)
 export const activityLabels = {
   home: 'Home views', directory: 'Area views', detail: 'Camp views',
   calendar: 'Calendar views', compare: 'Comparison views', open_filters: 'Filter opens',
+  search_results: 'Searches with matches', search_empty: 'Searches without matches',
+  open_session: 'Session clicks', camp_saved: 'Successful saves',
   provider_visit: 'Provider clicks', calendar_export: 'Calendar download clicks',
 };
 export type Activity = keyof typeof activityLabels;

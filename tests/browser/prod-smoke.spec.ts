@@ -27,6 +27,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await page.getByLabel('Sort camps').selectOption('price');
   await expect(page.getByText(/Camps without a weekly rate appear last/)).toBeVisible();
 
+  await expectOkNavigation(page, '/c/denver/calendar');
+  await expect(page.getByLabel('Find a camp on the calendar')).toBeEnabled();
   await expectOkNavigation(page, '/c/boulder');
   await expect(page.getByRole('button', { name: 'Follow Boulder' })).toBeVisible();
   await expectOkNavigation(page, '/bot');
@@ -44,6 +46,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await signIn(page);
   const blockedMutations = await blockFirstPartyMutations(page);
   await expect(page.getByRole('region', { name: 'Following', exact: true })).toBeVisible();
+  await expect(page.locator('#weekly')).toContainText('Weekly email');
   await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
   await expectOkNavigation(page, '/plan');
   await expect(page.getByRole('button', { name: 'Create private plan' })).toBeVisible();

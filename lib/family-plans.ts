@@ -6,7 +6,8 @@ import { PUBLIC_CAMP_SQL } from './public-camp';
 import { getAllCamps } from './camp-repository';
 import { CATEGORY_LABELS, SUMMER_WEEKS, SUMMER_YEAR, denverDate, type Camp } from './types';
 import { areas } from './communities';
-import { clockMinutes } from './ingestion/session-time';
+import { regularHours } from './public-availability';
+import { mayConflict } from './summer-plan';
 
 export type Parent = { id: string; email: string; name: string };
 export type Choice = { weeks: string[]; activities: string[]; dropOff: string | null; pickUp: string | null };
@@ -121,24 +122,36 @@ export async function boardFor(user: string, id: string) {
 export function matchSessions(camps: Camp[], choices: Choice[], picks: Pick[], shared: string[]) {
   const today = denverDate();
   const time = (t: string) => Number(t.slice(0,2))*60 + Number(t.slice(3));
+  const attending = new Set(picks.filter(p => p.mine && p.status === 'attending').map(p => p.session));
+  const booked = camps.flatMap(c => c.schedules.filter(s => attending.has(s.id)));
   return camps.flatMap(c => c.schedules.flatMap(s => {
     const end = s.endDate || s.startDate;
     if (end < today || !s.startDate) return [];
     const weeks = SUMMER_WEEKS.filter(w => w.start <= end && w.end >= s.startDate);
     if (!weeks.length) return [];
     const common = weeks.some(w => shared.includes(w.start));
-    const startTime = clockMinutes(s.startTime), endTime = clockMinutes(s.endTime);
+    const { start:startTime, end:endTime } = regularHours(s);
     const tags = c.categories?.length ? c.categories : [c.category];
     const activities = choices.every(p => !p.activities.length || tags.some(t => p.activities.includes(t)));
     const hours = choices.every(p => (!p.dropOff || (startTime !== null && startTime <= time(p.dropOff)))
       && (!p.pickUp || (endTime !== null && endTime >= time(p.pickUp))));
     const mine = picks.find(p => p.session === s.id && p.mine)?.status;
     const other = picks.find(p => p.session === s.id && !p.mine)?.status;
-    const fits = common && hours && activities && weeks.every(w => shared.includes(w.start))
-      && !['CLOSED','FULL','WAITLIST'].includes(c.registrationStatus);
+    const allWeeks = weeks.every(w => shared.includes(w.start));
+    const unavailable = ['CLOSED','FULL','WAITLIST'].includes(c.registrationStatus);
+    const conflict = booked.some(b => mayConflict(b,s));
+    const fits = allWeeks && hours && activities && !unavailable && !conflict;
+    const reasons = [
+      allWeeks ? 'All weeks in common' : common ? 'Some weeks outside shared dates' : 'No shared week',
+      choices.some(p => p.activities.length) && (activities ? 'Matches activity choices' : 'Different activity'),
+      choices.some(p => p.pickUp || p.dropOff) && (hours ? 'Covers requested hours'
+        : startTime === null || endTime === null ? 'Hours unconfirmed' : 'Outside requested hours'),
+      conflict && 'Possible overlap with your attendance',
+      unavailable && 'Check registration with the provider',
+    ].filter(Boolean).join(' · ');
     const selected = weeks.some(w => choices.some(p => p.weeks.includes(w.start)));
     if (!(mine || other || selected)) return [];
     return [{ name: c.name, slug: c.slug, age: c.ageGroups.map(a => a.label).join(', '), s, mine, other,
-      fits, common, status: c.registrationStatus, rank: mine || other ? 3 : fits ? 2 : common ? 1 : 0 }];
+      fits, common, reasons, status: c.registrationStatus, rank: mine || other ? 10 : fits ? 9 : (common ? 4 : 0) + Number(activities) + Number(hours) - Number(conflict || unavailable) }];
   })).sort((a,b) => b.rank-a.rank || a.s.startDate.localeCompare(b.s.startDate) || a.name.localeCompare(b.name));
 }

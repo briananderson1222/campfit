@@ -8,6 +8,7 @@ import { activityLabels } from '@/lib/public-metrics';
 import { publicActivity, getParentActivity, getDashboardMetrics, getVerifiedCoverageMetric } from '@/lib/admin/metrics-repository';
 import { mailSetup } from '@/lib/contact';
 import { registrationAlertSummary } from '@/lib/notification-repository';
+import { digestReady } from '@/lib/weekly-digest';
 import { CrawlModal } from './crawl-modal';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     auth.access.isAdmin ? publicActivity(days) : null,
   ]);
 
+  const searches = (traffic?.search_results ?? 0) + (traffic?.search_empty ?? 0);
   const queues = [
     ...(activity ? [{ name: 'Private requests', count: activity.requests, href: '/admin/inbox' }] : []),
     { name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
@@ -122,6 +124,11 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           {Object.entries(activityLabels).map(([key,label]) => <div key={key}><dt>{label}</dt>
             <dd className="text-xl font-bold tabular-nums">{traffic[key] ?? 0}</dd></div>)}
         </dl>
+        {searches > 0 && <p className="font-semibold mb-2">
+          {Math.round(100 * (traffic.search_empty ?? 0) / searches)}% of {searches} searches returned no camps.
+        </p>}
+        <p className="mb-2">Search counts include filter changes after a short pause. We don’t store search terms.
+          Successful saves count completed save actions on public pages.</p>
         <p>Denver time, including today. Counting started late on December 13, 2026. Repeat views count again.
           Provider clicks don’t confirm bookings. Browsers with tracking disabled may be missing.</p>
       </section>}
@@ -132,6 +139,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             ['Accounts with saved camps', activity.savers], ['Saves in the last 30 days', activity.recent],
             ['Accounts following searches', activity.followers], ['Followed searches', activity.follows],
             ['Accounts with invite links', activity.links], ['Qualified referrals', activity.qualified], ['Shared plans with two families', activity.plans],
+            ['Accounts planning sessions', activity.planners], ['Weekly email subscribers', activity.subscribers],
+            ['Weekly emails accepted in 7 days', activity.delivered], ['Unconfirmed digest attempts in 7 days', activity.unconfirmed],
           ].map(([label, value]) => <div key={label}>
             <dt>{label}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd>
           </div>)}
@@ -174,6 +183,7 @@ function MailStatus({ alerts }: { alerts: Awaited<ReturnType<typeof registration
       <ul className="list-disc pl-5 space-y-1">
         <li>{sending ? 'Sender settings are present. Verify the domain in the Resend team that issued the key.'
           : 'Set the sender address and sending key for alerts and private messages.'}</li>
+        <li>{digestReady() ? 'Weekly matches are available by opt-in.' : 'Weekly matches are paused until the sending domain is verified.'}</li>
         {!destination && <li>Set the private destination for the contact form and forwarded email.</li>}
         <li>{!forwarding ? 'Public inbox hidden. Complete the forwarding settings and signed webhook.'
           : showInbox ? 'The contact page displays the public inbox.'

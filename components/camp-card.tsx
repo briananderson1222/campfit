@@ -106,7 +106,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
         </Link>
 
         {next && (
-          <Link prefetch={false} href={detail + "#session-" + encodeURIComponent(next.id)}
+          <Link data-metric="open_session" prefetch={false} href={detail + "#session-" + encodeURIComponent(next.id)}
             className="mb-4 block rounded-xl bg-pine-50 p-3 text-sm text-pine-800 dark:bg-pine-500/15 dark:text-pine-100 hover:underline">
             <span className="block font-bold">
               {formatCampDate(next.startDate, sameYear ? {month: 'short', day: 'numeric'} : undefined)}

@@ -52,16 +52,17 @@ function validate(input: Record<string, unknown>, schedule: boolean) {
 // linked prices and unrelated sessions survive every edit.
 export async function editSeason(campId: string, input: Record<string, unknown>, actor: string) {
   const { field, id, version, action } = input;
+  const withdrawHours = field === 'schedules' && action === 'withdrawHours' && typeof input.hoursVersion === 'string';
   if (
     (field !== 'schedules' && field !== 'pricing') ||
-    (action !== 'add' && action !== 'update' && action !== 'remove') ||
+    (action !== 'add' && action !== 'update' && action !== 'remove' && !withdrawHours) ||
     (action !== 'add' && (!id || typeof id !== 'string' || typeof version !== 'string'))
   ) {
     throw new DirectoryConflict('Select a session or fee to edit.');
   }
   const schedule = field === 'schedules';
   const table = schedule ? 'CampSchedule' : 'CampPricing';
-  const values = action === 'remove' ? null : validate(input, schedule);
+  const values = action === 'remove' || withdrawHours ? null : validate(input, schedule);
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
@@ -84,6 +85,21 @@ export async function editSeason(campId: string, input: Record<string, unknown>,
           ).rows[0];
     if (action !== 'add' && !old)
       throw new DirectoryConflict('This option changed. Refresh before editing it.');
+    if (withdrawHours) {
+      const { rows: [note] } = await client.query(
+        'DELETE FROM "SessionHours" WHERE session=$1 AND xmin::text=$2 RETURNING *',
+        [id, input.hoursVersion],
+      );
+      if (!note) throw new DirectoryConflict('The hours note changed. Refresh and check the source again.');
+      // The provider note is supplemental. Keep the session and its verification decisions intact.
+      await writeChangeLogs([{
+        campId, proposalId: null, changedBy: actor, fieldName: 'sessionHours',
+        oldValue: note, newValue: null, changeType: 'UPDATE',
+      }], client);
+      await client.query('UPDATE "Camp" SET "updatedAt"=now() WHERE id=$1', [campId]);
+      await client.query('COMMIT');
+      return;
+    }
     if (
       values &&
       'startDate' in values &&
