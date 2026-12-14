@@ -35,9 +35,8 @@ async function setup() {
   `);
   return (await getDirectory(scoped, 2027)).records;
 }
-it('keeps spreadsheet location references only in staff review', async () => {
+it.each(['Various, see column T', ' TBD '])('keeps the address placeholder %s only in staff review', async (note) => {
   await setup();
-  const note = 'Various, see column T';
   await getTestPool().query('UPDATE "Camp" SET address=$1 WHERE id=$2', [note, 'two']);
   await saveCamp('u', 'two');
   expect((await getCampBySlug('two'))?.address).toBe('');

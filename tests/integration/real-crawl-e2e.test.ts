@@ -310,6 +310,29 @@ describe('program identity and citation checks before applying a proposal', () =
     expect((await proposalsFor(campId)).map(p => p.id)).toEqual([proposal!.id]);
   });
 
+  it('recovers the municipal article without citing feedback or bulk approving an earlier season', async () => {
+    const campId = await seedCamp();
+    await getTestPool().query(`UPDATE "Camp" SET "registrationStatus"='UNKNOWN' WHERE id=$1`, [campId]);
+    const excerpt = 'Registration for 2024 camps is open now.';
+    fixture.html = `<html><body><form method="post"><input type="hidden" name="__VIEWSTATE">
+      <div role="main"><h1>${CAMP_NAME}</h1><p>${excerpt}</p>
+      <div class="se-form-container"><div class="sc-feedback-form">
+        <label>Rate this page</label><textarea>Private reply</textarea>
+      </div></div></div></form></body></html>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'OPEN', excerpt, pathIndices: [0] },
+    ];
+    const result = await crawl([campId], { retryUrls: new Map([[campId, CAMP_URL]]) });
+    expect(result.entry(campId).fieldsChanged).toEqual(['registrationStatus']);
+    const [proposal] = await proposalsFor(campId);
+    const status = proposal!.proposedChanges.registrationStatus;
+    expect(status.excerpt).toBe(excerpt);
+    expect(isBatchSelectableFieldClaim(status, true, 'registrationStatus')).toBe(false);
+    expect(JSON.stringify(proposal!.rawExtraction)).not.toMatch(/Rate this page|Private reply/);
+    expect((await campRow(campId)).registrationStatus).toBe('UNKNOWN');
+  });
+
   it('keeps a venue name on a focused retry and still reviews real eligibility changes', async () => {
     const campId = await seedCamp('north', 'Pine Ridge North • School Break');
     const db = getTestPool();
@@ -436,6 +459,13 @@ describe('program identity and citation checks before applying a proposal', () =
       <a href="/session-list">Summer sessions</a>
       <a href="/sessions?key=private">Sessions</a>
       <a href="/calendar-login">Account</a>
+      <a href="/MY-Denver-Recreation-Programs">Activities during school and summer breaks</a>
+      <a href="/summer-camps-for-kids#dates">Summer camps</a>
+      <a href="/summer-camps-for-kids">Camp</a>
+      <a href="/ARCHIVE-Activities/kids-camps">Summer camps</a>
+      <a href="/login/camps">Camp staff sign in</a>
+      <a href="/camps?key=private">Summer camps</a>
+      <a href="https://external.example/camps">Summer camps</a>
       <a href="https://other.example/session-list">Camp sessions</a>
       <a href="/calendar.PDF#page=2">Planning calendar</a>
       <a href="/calendar.PDF">Calendar</a>
@@ -444,9 +474,13 @@ describe('program identity and citation checks before applying a proposal', () =
       <a href="/dates.pdf?private=1">Dates</a></main>`;
     fixture.proposals = [];
     const result = await crawl([id]);
+    expect(result.entry(id).preparedCharacters).toBeGreaterThan(0);
+    expect(result.entry(id).coverage?.complete).toBeGreaterThan(0);
     expect(result.entry(id).scheduleDocuments).toEqual([
       'https://pineridge.example.test/calendar.PDF', 'https://files.example/camps.pdf',
       'https://pineridge.example.test/session-list',
+      'https://pineridge.example.test/MY-Denver-Recreation-Programs',
+      'https://pineridge.example.test/summer-camps-for-kids',
     ]);
     expect(await proposalsFor(id)).toHaveLength(0);
   });

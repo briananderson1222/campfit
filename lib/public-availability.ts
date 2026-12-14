@@ -44,8 +44,9 @@ export function currentSessions<T extends { startDate: string; endDate: string |
 
 // Imported directions such as "Various, see column T" belong in staff review.
 export function publicAddress(address: string | null): string {
-  return /\bsee\s+(?:(?:the|this|that)\s+)?(?:row|cell|column|sheet|tab)\b/i.test(address ?? '')
-    ? '' : address ?? '';
+  const value = address?.trim() ?? '';
+  if (/^(?:tbd|tba|n\/a|unknown|to be (?:announced|determined))\.?$/i.test(value)) return '';
+  return /\bsee\s+(?:(?:the|this|that)\s+)?(?:row|cell|column|sheet|tab)\b/i.test(value) ? '' : value;
 }
 
 /** Project the recorded history into the information a family can use today.

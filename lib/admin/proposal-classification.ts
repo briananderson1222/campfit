@@ -1,5 +1,5 @@
 import { registrationDateInQuote } from '../ingestion/session-year';
-import { denverDate } from '../types';
+import { denverDate, summerYear } from '../types';
 import type { FieldDiff, ProposedChanges } from './types';
 
 /** A populate claim fills an absent value; it is not a diff against an
@@ -34,6 +34,19 @@ export function isBatchSelectableFieldClaim(diff: FieldDiff | undefined, exact: 
 }
 
 export function reviewCaution(field: string, diff: FieldDiff) {
+  // Old proposals may have no capture or linked guide. Recheck the quoted
+  // camp season at review time, even when two crawls agreed on "OPEN".
+  // A year in an opening date alone is not the program's year.
+  if (field === 'registrationStatus' && typeof diff.excerpt === 'string') {
+    const season = summerYear(new Date());
+    const namedSeasons = diff.excerpt.matchAll(/\b(?:summer\s+(20\d\d)\b|(20\d\d)\s+(?:summer\b|(?:day\s+)?camps?\b))/gi);
+    for (const match of namedSeasons) {
+      const year = Number(match[1] ?? match[2]);
+      if (year < season) {
+        return `The quote mentions the ${year} camp season. Check whether this status applies to ${season} before using it.`;
+      }
+    }
+  }
   if (field === 'registrationOpenDate' || field === 'registrationCloseDate') {
     const day = String(diff.new ?? '');
     if (!validRegistrationDay(day)) return 'Check the registration date. Use a valid calendar date.';

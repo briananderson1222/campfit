@@ -4,6 +4,8 @@ export type ProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
 export type ChangeType = 'UPDATE' | 'NEW_CAMP' | 'FIELD_POPULATED';
 
 export interface CrawlCampLogEntry {
+  /** Length of the prepared text before extraction, independent of how much was read. */
+  preparedCharacters?: number;
   calendarWarning?:string;
   scheduleDocuments?: string[];
   campId: string;
@@ -44,7 +46,7 @@ export interface CrawlCampLogEntry {
    * How much of the page's prepared text the extraction read, for every
    * extraction (complete or not): text ranges in total, fully read, not read,
    * and cut off at the provider's output cap. Absent when no extraction ran
-   * (an error, or an unchanged page) and on older entries.
+   * (for example, a failed fetch or unchanged page) and on older entries.
    */
   coverage?: { ranges: number; complete: number; unread: number; outputTruncated: number };
   /** The page was fetched and found unchanged, so no extraction ran: `not_modified` is an HTTP 304, `content_unchanged` is the same text as the last complete extraction. */

@@ -43,7 +43,7 @@ function recommendation(kind: string, pending: boolean) {
     case 'NO_SNAPSHOT':
       return 'No page snapshot was captured for this fetch. Retry the crawl. If it fails again, check snapshot storage.';
     case 'NO_ITEMS':
-      return 'The crawler found no programs. Check the crawl log for linked schedules or find a page with dates for this camp.';
+      return 'The crawler found no programs. Check the crawl log for program links or schedules. Look for this camp’s location and season before retrying.';
     case 'PROGRAM_MISMATCH':
       return 'Find the registration page for this program before retrying. Check the season, program and location on the booking form.';
     case 'AMBIGUOUS_MATCH':

@@ -50,6 +50,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
   const outcome = campLogOutcome(entry);
   const note = campLogOutcomeNote(entry);
   const heldBack = campLogHeldBackLabel(entry);
+  const noPrograms = !!entry.error && classifyError(entry.error) === 'NO_ITEMS';
   const documents = (entry.scheduleDocuments ?? []).map(safeExternalHref).filter((url): url is string => !!url);
 
   return (
@@ -75,7 +76,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
 
         {outcome === 'preserved' && <span className="text-xs font-semibold text-amber-800">Review preserved</span>}
         {entry.calendarWarning && <span className="text-xs font-bold text-amber-800">Check season</span>}
-        {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">Check schedule links</span>}
+        {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">{noPrograms ? 'Check program links' : 'Check schedule links'}</span>}
         {outcome === 'incomplete' && (
           <span className="text-xs px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded-md font-semibold shrink-0">
             Incomplete
@@ -111,11 +112,19 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
             {entry.url}
           </a>}
           <p className="text-xs text-bark-300">{campLogModelLine(entry)}</p>
+          {noPrograms && typeof entry.preparedCharacters === 'number' && (
+            <p className="text-sm">
+              {entry.preparedCharacters.toLocaleString('en-US')} characters available for extraction.
+              {' '}If the page shows more content, check for an embedded schedule or a separate booking site.
+            </p>
+          )}
 
           {entry.calendarWarning && <p className="text-amber-800">{entry.calendarWarning}</p>}
           {documents.length > 0 && (
             <div className="space-y-1 text-sm">
-              <p>Check these links separately. The crawler only read the original page.</p>
+              <p>{noPrograms
+                ? 'No programs found on the original page. Check these links for this camp, location and season before changing the website.'
+                : 'Check these links separately. The crawler only read the original page.'}</p>
               {documents.map(url => (
                 <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block break-all text-pine-700 underline">
                   {url}
