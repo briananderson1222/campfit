@@ -1,6 +1,7 @@
 'use client';
 
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
+import { providerHeading } from '@/lib/ingestion/program-headings';
 import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
 import { safeExternalHref } from '@/lib/admin/safe-url';
@@ -186,6 +187,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
           const source = row.latestUrl && safeExternalHref(row.latestUrl);
           const savedUrl = savedUrls[row.campId] ?? row.websiteUrl ?? '';
           const domain = domainOf(savedUrl);
+          const heading = providerHeading(savedUrl, row.communitySlug, row.campSlug, row.campName);
           const changedSource = !!savedUrl && !!row.latestUrl && savedUrl !== row.latestUrl;
           const currentSource = changedSource && safeExternalHref(savedUrl);
           const dirty = effectiveUrl.trim() !== savedUrl;
@@ -268,6 +270,8 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
                 ? recommendation('BROWSER_REQUIRED', row.pendingReview)
                 : changedSource
                   ? 'The saved website differs from the failed URL. A retry will use the saved website.'
+                  : kind === 'AMBIGUOUS_MATCH' && heading
+                    ? `Look for “${heading}” on the shared page. Retry only if it has its own section. Check the year before using dates or fees.`
                   : kind === 'BROWSER_REQUIRED' ? 'The provider settings changed. Retry using the current website.' : recommendation(kind, row.pendingReview)}</p>
               {focused && <p className="text-sm text-bark-500">This retry keeps the listing name and checks ages, grades, dates, prices and registration. Any changes go to review.</p>}
               {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}

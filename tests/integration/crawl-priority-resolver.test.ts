@@ -365,6 +365,11 @@ it('limits failed extraction retries before ranking and rejects stale websites a
     expect(canRetryExtraction(failure)).toBe(true);
     expect(extractionRetryBlocker(failure)).toBeNull();
     const empty = { ...failure, latestError: 'traverse-recrawl:no-items: empty page' };
+    const ambiguous = { ...failure, latestError: 'traverse-recrawl:ambiguous-multi-item: shared page' };
+    expect(crawlRetryBlocker(ambiguous, 'AMBIGUOUS_MATCH')).toBeNull();
+    expect(crawlRetryBlocker(empty, 'AMBIGUOUS_MATCH')).toBe('otherFailure');
+    expect(crawlRetryBlocker({ ...ambiguous, pendingReview: true }, 'AMBIGUOUS_MATCH')).toBe('pendingReview');
+    expect(crawlRetryBlocker({ ...ambiguous, websiteUrl: 'https://other.example' }, 'AMBIGUOUS_MATCH')).toBe('changedWebsite');
     expect(crawlRetryBlocker(empty, 'NO_ITEMS')).toBeNull();
     expect(canRetryExtraction(empty)).toBe(false);
     expect(crawlRetryBlocker(failure, 'NO_ITEMS')).toBe('otherFailure');

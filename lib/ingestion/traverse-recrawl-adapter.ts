@@ -48,9 +48,10 @@
 import { describeIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import type { ExtractionCoverageEntry, ExtractionModelSource, ExtractionProvider } from "@kontourai/traverse";
 import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetch";
-import { primaryCampType, type Camp } from "@/lib/types";
+import { primaryCampType, summerYear, type Camp } from "@/lib/types";
 import type { ProposedChanges } from "@/lib/admin/types";
 import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
+import { providerHeading } from "./program-headings";
 import { itemDisplayName } from "./traverse-extractor";
 import type { AssembledItem } from "./traverse-item-grouping";
 import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
@@ -369,6 +370,7 @@ type ItemSelection =
  * target camp. Never guesses on ambiguity (Stop-short risk 5):
  *  - 0 items: fails as `no-items`.
  *  - 1 item with several program names: no safe assignment of ages, dates or fees.
+ *  - A reviewed heading requires one separate, cited match even on a unique URL.
  *  - 1 distinct item on a URL unique to the listing: assume it is about the
  *    requested camp (mirrors the retired legacy per-camp extractor's
  *    behavior, which had no multi-item concept at all).
@@ -378,7 +380,7 @@ type ItemSelection =
  *    multiple matches fail as `ambiguous-multi-item` rather than silently
  *    picking one and risking a wrong-camp write.
  */
-export function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false): ItemSelection {
+export function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false, heading?: string): ItemSelection {
   if (items.length === 0) {
     return { reason: "no-items", detail: "traverse extracted zero items from this page" };
   }
@@ -387,6 +389,23 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
       reason: "ambiguous-multi-item",
       detail: `The crawler combined ${items[0].multiProgram.names.length} programs. Check the program link or add a site hint before retrying.`,
     };
+  }
+  if (heading) {
+    // Count both names before choosing. A mixed record that also mentions
+    // the target or a duplicate heading makes assignment unsafe.
+    const names = new Set([campName, heading].map(normalizeItemName));
+    const matches = items.filter(item => {
+      const value = item.scalars.name?.candidateValue;
+      return (typeof value === "string" && names.has(normalizeItemName(value))) ||
+        item.multiProgram?.names.some(name => names.has(normalizeItemName(name)));
+    });
+    const item = matches[0];
+    const name = item?.scalars.name;
+    if (matches.length === 1 && !item.multiProgram && name && !name.refused &&
+        name.excerpt.split(/\r?\n/).some(line => normalizeItemName(line) === normalizeItemName(heading))) {
+      return { item };
+    }
+    return { reason: "ambiguous-multi-item", detail: `Expected one separate program headed “${heading}”. Check the program heading and link before retrying.` };
   }
   if (items.length === 1 && !sharedPage) {
     return { item: items[0] };
@@ -463,7 +482,12 @@ export async function runTraverseRecrawlForCamp(
     catalog: opts.catalog,
   };
 
-  const extraFieldHints = buildExtraFieldHints(opts);
+  const heading = providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  const extraFieldHints = buildExtraFieldHints(heading ? {
+    ...opts,
+    siteHints: [...(opts.siteHints ?? []),
+      "Each named camp heading is a separate item. Copy its exact name and cite the heading. Keep ages under their own heading. Do not combine programs or carry a prior summer’s registration, fees or dates forward."],
+  } : opts);
   // The orchestrator serializes work on the same domain. Capture once for
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
@@ -578,7 +602,7 @@ export async function runTraverseRecrawlForCamp(
     };
   }
 
-  const selection = checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage), opts.current);
+  const selection = checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading), opts.current);
   if ("reason" in selection) {
     const error = `traverse-recrawl:${selection.reason}: ${selection.detail}`;
     return {
@@ -605,9 +629,9 @@ export async function runTraverseRecrawlForCamp(
   // headings often omit the venue. Flag differences in the crawl log and
   // leave any rename to a full crawl or the editor.
   let keptName = false;
-  if (opts.catalog && opts.current.name?.trim()) {
-    const heading = typeof extracted.name === "string" ? extracted.name.trim() : "";
-    keptName = !!heading && opts.current.name.trim().toLowerCase() !== heading.toLowerCase();
+  if ((opts.catalog || heading) && opts.current.name?.trim()) {
+    const extractedName = typeof extracted.name === "string" ? extracted.name.trim() : "";
+    keptName = !!extractedName && opts.current.name.trim().toLowerCase() !== extractedName.toLowerCase();
     delete extracted.name;
   }
   const withheld = withholdListChangesFromIncompleteRun(
@@ -634,14 +658,26 @@ export async function runTraverseRecrawlForCamp(
   const proposedChanges = decided.changes;
   // Keep a prior-season link with the fields it can affect. A reviewer
   // opening the proposal directly may never see the original crawl log.
+  // The municipal guide can still advertise last summer as open.
+  // Require a current season citation before staging any seasonal changes.
+  const held: string[] = [];
   if (fetchResult.calendarWarning) {
+    const season = summerYear(new Date());
     for (const field of ['registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'registrationOpenTime', 'schedules', 'pricing']) {
       const diff = proposedChanges[field];
-      if (diff) proposedChanges[field] = { ...diff, seasonWarning: fetchResult.calendarWarning };
+      if (!diff) continue;
+      if (heading && !diff.excerpt?.match(/\b20\d{2}\b/g)?.includes(String(season))) {
+        held.push(field);
+        delete proposedChanges[field];
+      } else {
+        proposedChanges[field] = { ...diff, seasonWarning: fetchResult.calendarWarning };
+      }
     }
   }
   const operatorWarnings = [
-    ...(keptName ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
+    ...(held.length ? ['Kept existing season details. The linked guide is old and the source does not confirm the upcoming season for ' + held.join(', ') + '.'] : []),
+    ...(heading ? [`Matched the provider heading “${heading}” and kept the listing name.`] : []),
+    ...(keptName && !heading ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),
     ...withheld.warnings,
     ...decided.warnings,

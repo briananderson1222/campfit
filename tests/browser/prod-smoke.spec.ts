@@ -1,9 +1,11 @@
+import { expectMailPanel } from '../mail-panel';
 import { expect, test, type Page, type Request } from '@playwright/test';
 
 const appOrigin = new URL(requiredEnv('PROD_SMOKE_BASE_URL')).origin;
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 test('production smoke keeps public, auth, and admin review surfaces healthy', async ({ page }) => {
+  test.setTimeout(120_000);
   const errors = collectBrowserErrors(page);
   const adminReviewPath = requiredEnv('PROD_SMOKE_ADMIN_REVIEW_PATH');
 
@@ -21,7 +23,10 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/');
   await expect(page.getByRole('heading', { name: /find camps in/i })).toBeVisible();
 
-  await expectOkNavigation(page, '/c/denver');
+  const directory = await expectOkNavigation(page, '/c/denver');
+  if (process.env.EXPECTED_RELEASE_SHA) {
+    expect(directory?.headers()['x-campfit-revision'], 'Live release').toBe(process.env.EXPECTED_RELEASE_SHA);
+  }
   await expect(page.getByRole('heading').first()).toBeVisible();
   await expect(page.getByLabel('Sort camps')).toBeEnabled();
   await page.getByLabel('Sort camps').selectOption('price');
@@ -52,6 +57,9 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('button', { name: 'Create private plan' })).toBeVisible();
   await expectOkNavigation(page, '/contact');
   await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
+
+  await expectOkNavigation(page, '/admin');
+  await expectMailPanel(page);
 
   // Check queue availability without opening a live report or starting a crawl.
   await expectOkNavigation(page, '/admin/review?tab=reports');
@@ -101,6 +109,7 @@ async function expectOkNavigation(page: Page, path: string) {
   const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
   expect(response, `navigation response for ${path}`).not.toBeNull();
   expect(response?.ok(), `navigation status for ${path}: ${response?.status()}`).toBe(true);
+  return response;
 }
 
 function collectBrowserErrors(page: Page) {

@@ -7,7 +7,12 @@ const nextConfig = {
   // (Next.js blocks cross-origin dev-resource requests by default).
   allowedDevOrigins: ['kontour.python-smelt.ts.net', '100.77.142.114'],
   async headers() {
+    const revision = process.env.CAMPFIT_RELEASE_SHA;
     return [
+      ...(revision && /^[a-f0-9]{40}$/.test(revision) ? [{
+        source: '/c/denver',
+        headers: [{ key: 'X-CampFit-Revision', value: revision }],
+      }] : []),
       ...['/invite', '/auth/:path*', '/dashboard', '/api/invites', '/api/saves', '/api/follows', '/plan', '/admin/inbox', '/contact'].map(source => ({
         source,
         headers: [
