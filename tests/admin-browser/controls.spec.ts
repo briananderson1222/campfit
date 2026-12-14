@@ -1705,20 +1705,33 @@ test('offline fallback retries only document loads without caching private data'
   const online = await page.goto('/privacy');
   expect(online?.status()).toBe(200);
   expect(online?.fromServiceWorker()).toBe(true);
-  await context.setOffline(true);
+  // Chromium can still send the worker's fetch after setOffline() resolves.
+  // Break the underlying connection and verify which requests reached it.
+  const disconnected = ['/dashboard', '/api/saves'];
+  const matches = (url: URL) => disconnected.includes(url.pathname);
+  const attempts: string[] = [];
+  await context.route(matches, async route => {
+    const request = route.request();
+    const owner = request.serviceWorker() ? 'worker' : 'page';
+    attempts.push(`${owner} ${request.method()} ${new URL(request.url()).pathname}`);
+    await route.abort('internetdisconnected');
+  });
   try {
     const offline = await page.goto('/dashboard');
+    expect(attempts).toContain('worker GET /dashboard');
     expect(offline?.fromServiceWorker()).toBe(true);
     expect(offline?.status()).toBe(503);
+    expect(offline?.headers()['cache-control']).toBe('no-store');
     await expect(page.getByRole('heading')).toHaveText('We couldn’t connect');
     expect(await page.evaluate(() => caches.keys())).toEqual([]);
     for (const method of ['GET', 'POST']) {
       expect(await page.evaluate(async method => {
         try { await fetch('/api/saves', { method }); return true; } catch { return false; }
       }, method)).toBe(false);
+      expect(attempts).toContain(`page ${method} /api/saves`);
     }
   } finally {
-    await context.setOffline(false);
+    await context.unroute(matches);
   }
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page).toHaveURL(/auth\/login/);
