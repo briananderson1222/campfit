@@ -148,7 +148,13 @@ function isSurveyReviewSessionFresh(record: SurveyReviewSessionRecord, proposal:
   // the next open recreates them with one.
   if (storedQueueBindingIssues(record).length > 0) return false;
 
-  const current = buildCampSurveyReviewQueueSession(proposal, {
+  // The display name is a label captured when the review opened. Renaming
+  // the camp must not cascade-delete its journal. Still compare all candidate
+  // values, targets, source references, camp identity and community.
+  const originalName = record.snapshot.items[0]?.metadata.producer?.displayName;
+  const current = buildCampSurveyReviewQueueSession({
+    ...proposal, campName: typeof originalName==='string' ? originalName : proposal.campName,
+  }, {
     actorId: record.snapshot.actorId,
     reviewedAt: record.snapshot.reviewedAt,
     includeAppliedFields: true,

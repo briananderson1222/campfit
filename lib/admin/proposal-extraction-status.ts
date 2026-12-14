@@ -86,6 +86,10 @@ export function storedRefusedValues(rawExtraction: Record<string, unknown> | nul
 export function refusedValuesNotice(entry: { field: string; values: readonly string[] }): string {
   const shown = entry.values.slice(0, 6).map((value) => `"${value}"`).join(', ');
   const more = entry.values.length > 6 ? ` and ${entry.values.length - 6} more` : '';
+  if (entry.field === 'registrationOpenDate' || entry.field === 'registrationCloseDate') {
+    const kind = entry.field === 'registrationOpenDate' ? 'opening' : 'closing';
+    return `Registration ${kind} date withheld · ${shown}${more}. Check the exact day, month and year for this program on the provider’s site before editing camp data.`;
+  }
   const verb = entry.values.length === 1 ? 'is' : 'are';
   return `${listFieldLabel(entry.field).replace(/^./, (c) => c.toUpperCase())}: the extraction also returned ${shown}${more}, which ${verb} not valid for this field and ${verb} not proposed.`;
 }

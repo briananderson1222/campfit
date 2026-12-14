@@ -48,6 +48,13 @@ describe('review page extraction notices', () => {
     expect(html).toContain('City: the page states 2 different values (&quot;Denver&quot;, &quot;Golden&quot;). None is proposed; check the page and edit the field manually if one is right.');
   });
 
+  it('explains why staff should check a withheld registration year', () => {
+    const html = render({ refusedValues: { registrationOpenDate: ['2026-01-12'] } });
+    expect(html).toContain('Registration opening date withheld');
+    expect(html).toContain('Check the exact day, month and year');
+    expect(html).not.toContain('registrationOpenDate');
+  });
+
   it('renders nothing for a complete run', () => {
     expect(render({ via: 'traverse-recrawl' })).toBe('');
     expect(render(null)).toBe('');

@@ -1,3 +1,4 @@
+import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
 import { exactProposalSnapshot } from '@/lib/admin/review-apply';
 import { notFound } from 'next/navigation';
 import { getPendingProposalQueue, getProposal } from '@/lib/admin/review-repository';
@@ -16,7 +17,8 @@ import { loadCampTrustDisplays } from '@/lib/admin/trust-display-read';
 import { ReviewDetailHeading } from './review-detail-heading';
 import { reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
 import { ExtractionNotices } from './extraction-notices';
-import { RowCitations } from './row-citations';
+import { getAdminCampDetail } from '@/lib/admin/camp-repository';
+import { formatCampDate } from '@/lib/date-format';
 import { loadMissingRequirements } from '@/lib/admin/missing-requirements';
 import { MissingRequirementsPanel } from '@/components/admin/missing-requirements-panel';
 
@@ -94,12 +96,26 @@ export default async function ReviewDetailPage(
     proposalId: proposal.id,
     reviewSessionId: surveyReviewSessionRecord.id,
   });
-  const [trustDisplays, snapshotState] = await Promise.all([
+  const [live, trustDisplays, snapshot] = await Promise.all([
+    ['pricing','schedules','ageGroups'].some(field=>field in proposal.proposedChanges)
+      ? getAdminCampDetail(proposal.campId) : null,
     loadCampTrustDisplays(proposal.campId),
     proposal.snapshotRef
-      ? exactProposalSnapshot(proposal).then(() => 'available', () => 'unavailable')
-      : 'missing',
+      ? exactProposalSnapshot(proposal).catch(() => null)
+      : null,
   ]);
+  const snapshotState = !proposal.snapshotRef ? 'missing' : snapshot ? 'available' : 'unavailable';
+  // Predict the same exact excerpt check the server performs under lock.
+  if (proposal.snapshotRef) {
+    proposal.unavailableFields = Object.entries(proposal.proposedChanges)
+      .filter(([, diff]) => diff.excerpt?.trim() &&
+        resolveReviewExcerpt(diff.excerpt, snapshot?.citation.text, diff.locator).state !== 'verified')
+      .map(([field]) => field);
+  }
+  if (live) {
+    proposal.campData = {...proposal.campData, schedules:live.schedules, pricing:live.pricing, ageGroups:live.ageGroups};
+  }
+  const older = Date.now() - Date.parse(proposal.createdAt) > 30 * 86400000;
   const overallConfidence = reportedOverallConfidence(proposal);
   const missingRequirements = await loadMissingRequirements(proposal.campId).catch((err) => {
     console.error('[admin/review] loadMissingRequirements failed:', err);
@@ -117,27 +133,21 @@ export default async function ReviewDetailPage(
           <ReviewDetailHeading proposal={proposal} />
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
             <ExternalSourceLink url={proposal.sourceUrl} />
-            <Link href={campHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
+            <a href={campHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
               View camp data
-            </Link>
+            </a>
             {providerHref && (
-              <Link href={providerHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
+              <a href={providerHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
                 View provider
-              </Link>
+              </a>
             )}
           </div>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-sm text-bark-400">Overall confidence</p>
-          <p className="font-display text-3xl font-bold text-bark-700">
-            {overallConfidence === null ? <span className="text-lg text-bark-400">Not reported</span> : `${Math.round(overallConfidence * 100)}%`}
-          </p>
-          {proposal.crawlCompletedAt && (
-            <p className="mt-1 text-xs text-bark-400">
-              Last crawled {new Date(proposal.crawlCompletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-            </p>
-          )}
-        </div>
+        <p className="flex flex-wrap gap-1 text-sm admin-text-muted">
+          Crawl from {formatCampDate(proposal.crawlCompletedAt ?? proposal.createdAt)}
+          {older && <strong> · Over 30 days old. Check the current season.</strong>}
+          {overallConfidence!==null && <> · {Math.round(overallConfidence*100)}% crawler confidence</>}
+        </p>
       </div>
       {snapshotState !== 'available' && (
         <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
@@ -147,7 +157,7 @@ export default async function ReviewDetailPage(
         </p>
       )}
       <ExtractionNotices rawExtraction={proposal.rawExtraction} />
-      <RowCitations proposedChanges={proposal.proposedChanges} />
+
       {missingRequirements && (missingRequirements === 'unavailable' || missingRequirements.dataConfidence !== 'VERIFIED') && (
         <details className="mb-3">
           <summary className="cursor-pointer text-sm font-medium">What’s missing for verification</summary>
@@ -184,7 +194,7 @@ export default async function ReviewDetailPage(
           previousHref: queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null,
         }}
       />
-      <AdminCopilot entityType="CAMP" entityId={proposal.campId} />
+      <AdminCopilot inline entityType="CAMP" entityId={proposal.campId} />
     </div>
   );
 }

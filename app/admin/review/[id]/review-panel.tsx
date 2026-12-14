@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useMemo, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState, useTransition, useEffect } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useCrawl } from '../../use-crawl';
 import { approveOutcome } from './approve-outcome';
 import { useRouter } from 'next/navigation';
@@ -15,7 +16,8 @@ import {
   deriveReviewSessionApplyResultForSnapshot,
 } from '@kontourai/survey/review-workbench';
 import { SiteHints } from '@/components/admin/site-hints';
-import { SurveyReviewWorkbench } from '@/components/admin/survey-review-workbench';
+import { ProposalFields } from '@/components/admin/proposal-fields';
+import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { SurveyReviewTrail } from '@/components/admin/survey-review-trail';
 import { adminTheme } from '@/components/admin/theme';
 import {
@@ -28,7 +30,7 @@ import { formatCampDate, formatCampDateTime } from '@/lib/date-format';
 import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
 import { TrustBadge } from '@/components/trust-badge';
 import type { TrustDisplay } from '@/lib/admin/trust-display';
-import { isFreshDiscoveryProposal } from '@/lib/admin/proposal-classification';
+import { isFreshDiscoveryProposal, needsSeasonCheck } from '@/lib/admin/proposal-classification';
 
 const FIELD_LABELS: Record<string, string> = {
   name: 'Camp Name', organizationName: 'Organization', description: 'Description', campType: 'Camp Type',
@@ -96,6 +98,15 @@ export function ReviewPanel({
   };
 }) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const hydrated = useHydrated();
+  useEffect(() => {
+    const refresh = (event: PageTransitionEvent) => {
+      if (event.persisted) startRefresh(() => router.refresh());
+    };
+    window.addEventListener('pageshow', refresh);
+    return () => window.removeEventListener('pageshow', refresh);
+  }, [router]);
   const hasSurveyReviewSession = Boolean(surveyReviewSession && surveyReviewSessionId);
   const isNewCamp = isFreshDiscoveryProposal(proposal.proposedChanges);
   const proposedChanges = proposal.proposedChanges;
@@ -108,12 +119,11 @@ export function ReviewPanel({
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState<'approve' | 'keep' | 'reject' | null>(null);
   const crawl = useCrawl();
-  const [refreshing, startRefresh] = useTransition();
   const [saveStatus, setSaveStatus] = useState<ReviewSessionPersistenceStatus>('idle');
   const busy = refreshing || !!loading || crawl.state === 'running';
   const [resolved, setResolved] = useState(false);
   const replaced = crawl.state === 'done' && !!crawl.progress?.proposals;
-  const blocked = replaced || resolved || busy || saveStatus === 'saving' || saveStatus === 'error';
+  const blocked = !hydrated || replaced || resolved || busy || saveStatus === 'saving' || saveStatus === 'error';
   const [surveyCollapsed, setSurveyCollapsed] = useState(false);
   const [snapshotCollapsed, setSnapshotCollapsed] = useState(true);
   const [showAllMeta, setShowAllMeta] = useState(false);
@@ -130,17 +140,12 @@ export function ReviewPanel({
     setPersistedSurveyEvents(surveyReviewEvents);
     setSaveStatus('idle');
   }
-  const surveyEventPersistence = useMemo(() => (
-    surveyReviewSessionId
-      ? {
-          proposalId: proposal.id,
-          reviewSessionId: surveyReviewSessionId,
-          initialEvents: surveyReviewEvents,
-        }
-      : undefined
-  ), [proposal.id, surveyReviewEvents, surveyReviewSessionId]);
+  const newerFields = new Set(proposal.newerFields ?? []);
+  const hasReviewWork = persistedSurveyEvents.length>0 || alreadyApplied.size>0 || !!notes.trim();
+  const sourceChanged = proposal.contextFields?.some(field=>field==='websiteUrl'||field==='providerId');
   const handlePersistedSurveyEventsChange = useCallback((events: readonly ReviewSessionEvent[]) => {
     setPersistedSurveyEvents(events);
+    setErrorMessage(null);
   }, []);
   const surveyReplaySummary = useMemo(
     () => deriveSurveyReplaySummary(surveyReviewSession, persistedSurveyEvents, alreadyApplied),
@@ -148,8 +153,11 @@ export function ReviewPanel({
   );
   const savedSurveyDecisionCount = surveyReplaySummary.resolvedCount;
   const surveyItemCount = surveyReviewSession?.items.length ?? 0;
-  const canApplySurveyPartial = surveyReplaySummary.newlyApplicableCount > 0;
-  const canApplySurveyFull = surveyItemCount > 0 && surveyReplaySummary.isValid && savedSurveyDecisionCount >= surveyItemCount;
+  const blockedChoices = surveyReplaySummary.selected.filter(field=>newerFields.has(field));
+  const blockedCitations = surveyReplaySummary.uncorrected.filter(field=>proposal.unavailableFields?.includes(field));
+  const datesToCheck = surveyReplaySummary.datesToCheck;
+  const canApplySurveyPartial = !datesToCheck.length && surveyReplaySummary.newlyApplicableCount > 0 && !blockedChoices.length && !blockedCitations.length;
+  const canApplySurveyFull = !datesToCheck.length && !blockedChoices.length && !blockedCitations.length && surveyItemCount > 0 && surveyReplaySummary.isValid && savedSurveyDecisionCount >= surveyItemCount;
 
   const [savedFields, setSavedFields] = useState<Record<string, string>>({});
   const campData: Record<string, unknown> = { ...proposal.campData, ...savedFields };
@@ -173,6 +181,7 @@ export function ReviewPanel({
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to save field'));
       setCampEditFields(prev => { const n = { ...prev }; delete n[field]; return n; });
       setSavedFields(prev => ({ ...prev, [field]: val }));
+      startRefresh(() => router.refresh());
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to save field');
     } finally {
@@ -194,10 +203,21 @@ export function ReviewPanel({
           expectedEventCount: persistedSurveyEvents.length,
         }),
       });
+      if (res.status===409) {
+        const conflict=await res.json().catch(()=>null);
+        startRefresh(()=>router.refresh());
+        setSurveyCollapsed(false);
+        if (conflict?.newerFields?.length) {
+          document.getElementById('review-choices')?.scrollIntoView({block:'start'});
+          throw new Error('The listing changed while this review was open. Keep the newer values above, then apply the remaining choices.');
+        }
+        throw new Error(conflict?.error || 'This review changed. Check the refreshed choices.');
+      }
       if (!res.ok) throw new Error(await readErrorMessage(res, 'Failed to apply proposal'));
       const result = await res.json().catch(() => null);
       if (result?.success !== true) throw new Error('Could not confirm the approval. Refresh before trying again.');
       const outcome = approveOutcome(result);
+      if (keepPending && !outcome.stay) setNotes('');
       if (outcome.stay) {
         setErrorMessage(outcome.message);
         setKeptSessions(outcome.kept);
@@ -225,6 +245,15 @@ export function ReviewPanel({
   const handleApprove = () => callApprove(false);
   const handleKeep = () => callApprove(true);
   const handleApproveAndNext = () => callApprove(false, true);
+
+  const recrawl = () => {
+    if (hasReviewWork && !window.confirm('Recrawl this listing? A complete new proposal will replace the remaining choices. Applied changes stay on the listing. If the crawl fails or finds nothing new, this review stays open.')) return;
+    setErrorMessage(null);
+    return crawl.start(`/api/admin/camps/${proposal.campId}/crawl`, {
+      replaceReview: { id: proposal.id, reviewSessionId: surveyReviewSessionId,
+        expectedEventCount: persistedSurveyEvents.length, appliedFields: [...alreadyApplied] },
+    });
+  };
 
   const handleReject = async () => {
     if (!window.confirm(alreadyApplied.size
@@ -276,7 +305,6 @@ export function ReviewPanel({
               const isChanged = changedFieldNames.has(field);
               const isEditingCamp = campEditFields[field];
               if (!showAllMeta && (val === null || val === undefined || val === '' || val === false)) return null;
-              const proposedVal = isChanged ? proposedChanges[field]?.new : undefined;
               const proof = trustDisplays[field];
               const isProofOpen = proofOpen.has(field);
 
@@ -286,7 +314,7 @@ export function ReviewPanel({
                   isChanged && 'bg-amber-50/40',
                 )}>
                   <p className="text-xs text-bark-300 uppercase tracking-wide flex items-center gap-1">
-                    <span className={adminTheme.textMuted}>{FIELD_LABELS[field] ?? field}</span>
+                    <span className={adminTheme.textMuted}>{FIELD_LABELS[field] ?? humanizeFieldName(field)}</span>
                     {/* Proof status icon */}
                     {proof ? (
                       <button
@@ -302,7 +330,7 @@ export function ReviewPanel({
                     {INLINE_EDITABLE.has(field) && !isEditingCamp && (
                       <button
                         onClick={() => { setCampEditFields(p => ({ ...p, [field]: true })); setCampEdits(p => ({ ...p, [field]: String(val ?? '') })); }}
-                        aria-label={`Edit ${FIELD_LABELS[field] ?? field}`}
+                        aria-label={`Edit ${FIELD_LABELS[field] ?? humanizeFieldName(field)}`}
                         className="sm:opacity-0 focus:opacity-100 group-hover:opacity-100 ml-1 text-bark-300 hover:text-pine-500 transition-opacity"
                       >
                         <Pencil className="w-3 h-3" />
@@ -326,16 +354,6 @@ export function ReviewPanel({
                       <button onClick={() => setCampEditFields(p => { const n = { ...p }; delete n[field]; return n; })} className="text-bark-300 hover:text-red-400 p-1 shrink-0">
                         <X className="w-3.5 h-3.5" />
                       </button>
-                    </div>
-                  ) : isChanged ? (
-                    <div className="flex items-center gap-1.5 flex-wrap text-sm">
-                      <div className="text-bark-400 line-through text-xs">
-                        <CampFieldValue value={val} field={field} />
-                      </div>
-                      <span className="text-amber-400 text-xs">→</span>
-                      <div className="text-amber-700 font-medium text-xs">
-                        <CampFieldValue value={proposedVal} field={field} highlight />
-                      </div>
                     </div>
                   ) : (
                     <div className={cn('text-bark-600 text-sm', adminTheme.text)}><CampFieldValue value={val} field={field} /></div>
@@ -365,8 +383,8 @@ export function ReviewPanel({
 
   return (
     <div className="space-y-6">
-      {surveyReviewSession && (
-        <section className="glass-panel p-3 sm:p-5 space-y-3 admin-surface-raised" data-testid="real-proposal-survey-workbench">
+      {surveyReviewSession && surveyReviewSessionId && (
+        <section id="review-choices" className="scroll-mt-20 sm:glass-panel sm:p-5 space-y-3" data-testid="real-proposal-survey-workbench">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -377,7 +395,7 @@ export function ReviewPanel({
                 </span>
               </div>
               <p className={cn('mt-1 max-w-3xl text-xs text-bark-400', adminTheme.textMuted)}>
-                Decisions save automatically. Apply them to update the camp. Edited values still need verification.
+                Choices save automatically. Apply to update the listing. Corrections need separate verification.
               </p>
             </div>
             <button
@@ -390,18 +408,19 @@ export function ReviewPanel({
             </button>
           </div>
 
+          {!!proposal.contextFields?.length && <p className="text-sm rounded-xl p-3 admin-surface">
+            {sourceChanged ? 'The source website or provider changed. Keep the current listing and recrawl from the new source.' :
+              'Listing edits since this crawl may affect related suggestions. Check the provider before applying them.'}
+            {' '}Changed fields · {proposal.contextFields.map(humanizeFieldName).join(', ')}.
+          </p>}
           {saveStatus === 'saving' && <p role="status">Saving decisions…</p>}
-          {surveyCollapsed && saveStatus === 'error' && (
-            <p role="alert">Could not save. Open Survey to retry or reload saved decisions.</p>
-          )}
           <div hidden={surveyCollapsed} inert={busy || resolved || replaced} className="space-y-4">
-            <SurveyReviewWorkbench
-              session={surveyReviewSession}
-              appliedFields={alreadyApplied}
-              isNewCamp={isNewCamp}
-              eventPersistence={surveyEventPersistence}
-              onStatusChange={setSaveStatus}
-              onPersistedEventsChange={handlePersistedSurveyEventsChange}
+            <ProposalFields
+              key={surveyReviewSessionId+':'+surveyReviewEvents.length}
+              session={surveyReviewSession} proposal={proposal}
+              reviewSessionId={surveyReviewSessionId} initialEvents={surveyReviewEvents}
+              appliedFields={alreadyApplied} newerFields={newerFields} newCamp={isNewCamp}
+              onStatusChange={setSaveStatus} onPersistedEventsChange={handlePersistedSurveyEventsChange}
               fieldLabels={FIELD_LABELS}
             />
             <details>
@@ -413,7 +432,7 @@ export function ReviewPanel({
       )}
 
       {/* ── Review actions header (always visible) ── */}
-      <div className="flex items-center gap-2">
+      <div id="review-actions" className="scroll-mt-20 flex flex-wrap items-center gap-2">
         <span className="font-semibold text-bark-600 text-sm uppercase tracking-wide admin-text-strong">
           Review actions
         </span>
@@ -421,22 +440,30 @@ export function ReviewPanel({
           {alreadyApplied.size > 0 && <span className="text-pine-500 mr-2">{alreadyApplied.size} applied</span>}
         </span>
         <button
-          disabled={blocked || savedSurveyDecisionCount > 0 || alreadyApplied.size > 0 || !!notes.trim()}
-          onClick={() => crawl.start(`/api/admin/camps/${proposal.campId}/crawl`)}
+          disabled={blocked}
+          onClick={recrawl}
           className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-cream-300 disabled:opacity-40 admin-chip"
         >
           {crawl.state === 'running' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-          Recrawl
+          {crawl.state === 'running' ? 'Checking provider…' : hasReviewWork ? 'Recrawl and replace if successful' : 'Recrawl'}
         </button>
         {crawl.logHref && <Link className="text-xs underline" href={crawl.logHref}>View log</Link>}
       </div>
-      {(savedSurveyDecisionCount > 0 || alreadyApplied.size > 0 || !!notes.trim()) && !resolved && (
-        <p className="text-xs text-bark-500">Finish this review before recrawling so saved work stays with the proposal.</p>
-      )}
+      {!resolved && <div className="space-y-2 text-sm">
+        {datesToCheck.length>0 && <p role="alert"><a href={'#check-'+datesToCheck[0]} onClick={()=>setSurveyCollapsed(false)} className="underline">Confirm the season for the saved date</a></p>}
+        {blockedCitations.length>0 && <p role="alert"><a href="#review-choices" onClick={()=>setSurveyCollapsed(false)} className="underline">Change the selection for missing evidence</a> · {blockedCitations.map(humanizeFieldName).join(', ')}</p>}
+        {blockedChoices.length>0 && <p role="alert"><a href="#review-choices" onClick={()=>setSurveyCollapsed(false)} className="underline">Keep newer values first</a> · {blockedChoices.map(humanizeFieldName).join(', ')}</p>}
+        {saveStatus==='error' && <a href="#review-choices" className="underline" onClick={()=>setSurveyCollapsed(false)}>Review unsaved decisions</a>}
+        <p>{surveyReplaySummary.newlyApplicableCount} selected for the listing · {surveyItemCount-savedSurveyDecisionCount} undecided · {alreadyApplied.size} already applied</p>
+        {surveyItemCount>savedSurveyDecisionCount && <a href="#review-choices" className="underline" onClick={()=>setSurveyCollapsed(false)}>Finish the remaining fields to resolve this review</a>}
+      </div>}
       {crawl.error && <p role="alert">{crawl.error}</p>}
       {crawl.state === 'done' && <p role="status">
-        {replaced ? 'A new proposal replaced this review.' : 'Crawl complete.'} {crawl.progress?.proposals} proposals · {crawl.progress?.errors} errors.{' '}
-        <Link className="underline" href={crawl.reviewHref ?? queueContext?.backHref ?? '/admin/review'}>Check the review queue</Link>
+        {replaced ? 'A new proposal replaced this review.' : crawl.progress?.preserved
+          ? 'The listing, evidence or saved decisions changed. Reload before continuing.'
+          : 'This crawl produced no replacement.'} {crawl.progress?.proposals} proposals · {crawl.progress?.errors} errors.{' '}
+        {!!crawl.progress?.preserved && <button className="underline" onClick={()=>window.location.reload()}>Reload review</button>}
+        {replaced && <Link className="underline" href={crawl.reviewHref ?? queueContext?.backHref ?? '/admin/review'}>Open new suggestions</Link>}
       </p>}
       {resolved && <Link href={queueContext?.backHref ?? '/admin/review'} className="underline">Review closed. Return to queue</Link>}
       {keptSessions.length > 0 && (
@@ -496,7 +523,7 @@ export function ReviewPanel({
               Apply & Keep Reviewing
             </button>
             <button
-              onClick={handleReject}
+              onClick={()=>handleReject()}
               disabled={blocked}
               className="btn-secondary w-full gap-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
             >
@@ -631,7 +658,7 @@ function deriveSurveyReplaySummary(
   alreadyApplied: ReadonlySet<string>,
 ) {
   if (!session) {
-    return { isValid: false, resolvedCount: 0, newlyApplicableCount: 0 };
+    return { isValid: false, resolvedCount: 0, datesToCheck: [] as string[], selected: [] as string[], uncorrected: [] as string[], newlyApplicableCount: 0 };
   }
 
   const applyResult = deriveReviewSessionApplyResultForSnapshot({
@@ -640,11 +667,11 @@ function deriveSurveyReplaySummary(
     requiredResolvedItems: 'none',
   });
   if (!applyResult.ok) {
-    return { isValid: false, resolvedCount: 0, newlyApplicableCount: 0 };
+    return { isValid: false, resolvedCount: 0, datesToCheck: [] as string[], selected: [] as string[], uncorrected: [] as string[], newlyApplicableCount: 0 };
   }
 
   const itemByName = new Map(session.items.map((item) => [item.metadata.name, item]));
-  const newlyApplicableCount = applyResult.results.filter((result) => {
+  const selected = applyResult.results.filter((result) => {
     const target = itemByName.get(result.reviewItemName)?.spec.target;
     return Boolean(
       target &&
@@ -652,14 +679,22 @@ function deriveSurveyReplaySummary(
       result.decision === 'accept-proposed' &&
       result.selectedCandidateRole === 'proposed',
     );
-  }).length;
+  }).map(result=>itemByName.get(result.reviewItemName)!.spec.target);
 
   return {
+    selected,
+    datesToCheck: applyResult.results.flatMap(result => {
+      const target = itemByName.get(result.reviewItemName)!.spec.target;
+      return selected.includes(target) && needsSeasonCheck(target, result.effectiveValue,
+        applyResult.replayedSession.notesByItemName[result.reviewItemName]) ? [target] : [];
+    }),
+    uncorrected: applyResult.results.filter(result=>result.editedValue===undefined)
+      .map(result=>itemByName.get(result.reviewItemName)!.spec.target).filter(field=>selected.includes(field)),
     isValid: true,
     resolvedCount: session.items.filter(item =>
       alreadyApplied.has(item.spec.target) ||
       applyResult.results.some(result => result.reviewItemName === item.metadata.name),
     ).length,
-    newlyApplicableCount,
+    newlyApplicableCount: selected.length,
   };
 }

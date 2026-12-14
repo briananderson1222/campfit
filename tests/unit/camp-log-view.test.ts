@@ -24,7 +24,9 @@ describe('crawl camp-log outcome', () => {
       { status: 'no_changes' },
       { status: 'no_changes', incomplete: { reason: 'max-chunks', unreadRanges: 3 } },
       { status: 'error' },
-    ])).toEqual({ changed: 1, unchanged: 1, incomplete: 1, error: 1 });
+      { status: 'review_preserved' },
+      { status: 'error', error: 'review-preserved: pending' },
+    ])).toEqual({ changed: 1, unchanged: 1, incomplete: 1, error: 1, preserved: 2 });
   });
 
   it('counts pages that hit the output cap among pages that were extracted', () => {

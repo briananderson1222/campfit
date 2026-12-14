@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { getTestDatabaseUrl, resetTestDatabase } from '../../scripts/test-db-reset';
 import { closeTestPool } from '../integration/test-db';
 import { seed } from './seed';
@@ -107,38 +107,39 @@ const auth = createServer(async (req, res) => {
 await resetTestDatabase();
 await seed();
 await closeTestPool();
+// Build and serve with the same disposable database and auth origin. The
+// dev server can restart between sign-in and the protected navigation.
+const env: NodeJS.ProcessEnv = {
+  NODE_ENV: 'production',
+  CAMPFIT_BROWSER_AUDIT: '1',
+  PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  NEXT_TELEMETRY_DISABLED: '1',
+  // Next also reads local dotenv files. Keep database precedence and
+  // external side effects isolated even on a configured developer machine.
+  PGHOST: '',
+  PGUSER: '',
+  PGPASSWORD: '',
+  RESEND_API_KEY: '',
+  RESEND_INBOUND_API_KEY: '',
+  RESEND_INBOUND_WEBHOOK_SECRET: '',
+  CAMPFIT_FORWARD_TO: '',
+  STRIPE_SECRET_KEY: '',
+  DATABASE_URL: database.href,
+  NEXT_PUBLIC_SUPABASE_URL: `http://${host}:${authPort}`,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'campfit-local-anon',
+  SUPABASE_SERVICE_ROLE_KEY: 'campfit-local-service',
+  ADMIN_EMAILS: users[0].email,
+  NEXT_PUBLIC_APP_URL: origin,
+};
+const nextCli = 'node_modules/next/dist/bin/next';
+execFileSync(process.execPath, [nextCli, 'build'], { env, stdio: 'inherit' });
+
 auth.listen(authPort, host, () => {
-  // Turbopack dev intermittently failed JSON parsing on the calendar route in CI.
-  // Keep the real responses and strict status checks, with the webpack dev server.
-  const next = spawn(
-    process.execPath,
-    ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-H', host, '-p', String(port)],
-    {
-      stdio: 'inherit',
-      env: {
-        NODE_ENV: 'development',
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        NEXT_TELEMETRY_DISABLED: '1',
-        // Next also reads local dotenv files. Keep database precedence and
-        // external side effects isolated even on a configured developer machine.
-        PGHOST: '',
-        PGUSER: '',
-        PGPASSWORD: '',
-        RESEND_API_KEY: '',
-        RESEND_INBOUND_API_KEY: '',
-        RESEND_INBOUND_WEBHOOK_SECRET: '',
-        CAMPFIT_FORWARD_TO: '',
-        STRIPE_SECRET_KEY: '',
-        DATABASE_URL: database.href,
-        NEXT_PUBLIC_SUPABASE_URL: `http://${host}:${authPort}`,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: 'campfit-local-anon',
-        SUPABASE_SERVICE_ROLE_KEY: 'campfit-local-service',
-        ADMIN_EMAILS: users[0].email,
-        NEXT_PUBLIC_APP_URL: origin,
-      },
-    },
-  );
+  const next = spawn(process.execPath, [nextCli, 'start', '-H', host, '-p', String(port)], {
+    stdio: 'inherit',
+    env,
+  });
   next.on('exit', (code) => {
     auth.close();
     process.exitCode = code ?? 1;

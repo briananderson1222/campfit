@@ -15,7 +15,7 @@ async function sender(page: Page) {
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForURL('**/dashboard');
-  await expect(page.getByText(/of 5 saves used/)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/of 5 saves used/)).toBeVisible();
   await page.getByRole('button', { name: 'Invite a friend' }).click();
   return page.getByRole('dialog', { name: 'Invite a friend' });
 }
@@ -71,9 +71,9 @@ test('invitation from Saved returns after email confirmation and rewards both fa
     await guest.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(guest.getByRole('alert').filter({ hasText: 'both unlocked 10' })).toBeVisible();
     await guest.getByRole('link', { name: 'View saved camps' }).click();
-    await expect(guest.getByText('1 of 10 saves used', { exact: false })).toBeVisible();
+    await expect(guest.getByRole('main').getByText('1 of 10 saves used', { exact: false })).toBeVisible();
     await page.goto('/dashboard');
-    await expect(page.getByText(/of 10 saves used/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/of 10 saves used/)).toBeVisible();
   } finally {
     await guest.close();
   }
@@ -92,7 +92,7 @@ test('Google invitation survives the callback and qualifies on a different camp 
     await guest.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(guest.getByRole('alert').filter({ hasText: 'both unlocked 10' })).toBeVisible();
     await page.goto('/dashboard');
-    await expect(page.getByText(/of 10 saves used/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/of 10 saves used/)).toBeVisible();
   } finally {
     await guest.close();
   }
@@ -140,7 +140,7 @@ test('existing parents return to the shared camp without earning a new-account b
     await expect(guest).toHaveURL(url);
     await expect(guest.getByRole('link', { name: 'Printmaking' })).toBeVisible();
     await guest.getByRole('link', { name: 'View saved camps' }).click();
-    await expect(guest.getByText(/of 5 saves used/)).toBeVisible();
+    await expect(guest.getByRole('main').getByText(/of 5 saves used/)).toBeVisible();
   } finally {
     await guest.close();
   }

@@ -107,6 +107,7 @@ export function useCrawl() {
     progress: progress && {
       processed: progress.processedCamps, total: progress.totalCamps,
       proposals: progress.newProposals, errors: progress.errorCount,
+      preserved: progress.campLog?.filter(item => item.status === 'review_preserved').length ?? 0,
     },
   };
 }

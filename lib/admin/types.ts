@@ -9,7 +9,7 @@ export interface CrawlCampLogEntry {
   campId: string;
   campName: string;
   url: string;
-  status: 'ok' | 'error' | 'no_changes';
+  status: 'ok' | 'error' | 'no_changes' | 'review_preserved';
   model: string;
   proposals: number;
   fieldsChanged: string[];
@@ -149,6 +149,11 @@ export interface CampChangeProposal {
   communitySlug?: string;
   providerId?: string | null;
   lastVerifiedAt?: string | null;
+  nextSessionDate?: string | null;
+  unavailableFields?: string[];
+  individualOnly?: boolean;
+  newerFields?: string[];
+  contextFields?: string[];
   campData?: Record<string, unknown>; // full camp row for context
   fieldTimeline?: Record<string, { lastUpdatedAt: string | null; lastAttestedAt: string | null }>;
   // joined from CrawlRun

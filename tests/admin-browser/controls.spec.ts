@@ -10,7 +10,6 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  // The first authenticated request compiles the requested route in the dev server.
   await page.waitForURL('http://127.0.0.1:3198' + path);
 }
 
@@ -154,7 +153,7 @@ test('Survey saves a correction, retries a failed save, and preserves the decisi
   });
   expect(stale.status()).toBe(409);
   await apply.click();
-  await expect(status.getByTestId('undo-decision')).toBeDisabled();
+  await expect(status.getByTestId('undo-decision')).toHaveCount(0);
   expect(
     (
       await db.query(
@@ -503,43 +502,47 @@ test('create provider and camp, link staff and accreditation, archive and restor
 test('a parent saves a closed camp, exports the active dates, changes email alerts, and removes it', async ({
   page,
 }) => {
-  await login(page, 'parent', '/c/denver/camps/print');
-  await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
-  const directory = await (await page.request.get('/llms-full.txt')).text();
-  expect(directory).toContain('**Ages:** Ages 5–10\n');
-  await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
-  expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
-  await button(page, 'Save').click();
-  await expect(button(page, 'Saved')).toBeVisible();
-  await page.reload();
-  await expect(button(page, 'Saved')).toBeVisible();
-  for (const url of ['/api/calendar/export', '/api/camps/print/calendar']) {
-    const calendar = await page.request.get(url);
-    expect(calendar.status()).toBe(200);
-    const text = await calendar.text();
-    expect(text).toContain('DTSTART;VALUE=DATE:20270608');
-    expect(text).toContain('DTEND;VALUE=DATE:20270619');
-    expect(text).not.toContain('20270621');
-    expect(text).toContain('/c/denver/camps/print');
+  try {
+    await login(page, 'parent', '/c/denver/camps/print');
+    await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
+    const directory = await (await page.request.get('/llms-full.txt')).text();
+    expect(directory).toContain('**Ages:** Ages 5–10\n');
+    await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
+    expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
+    await button(page, 'Save').click();
+    await expect(button(page, 'Saved')).toBeVisible();
+    await page.reload();
+    await expect(button(page, 'Saved')).toBeVisible();
+    for (const url of ['/api/calendar/export', '/api/camps/print/calendar']) {
+      const calendar = await page.request.get(url);
+      expect(calendar.status()).toBe(200);
+      const text = await calendar.text();
+      expect(text).toContain('DTSTART;VALUE=DATE:20270608');
+      expect(text).toContain('DTEND;VALUE=DATE:20270619');
+      expect(text).not.toContain('20270621');
+      expect(text).toContain('/c/denver/camps/print');
+    }
+    await page.goto('/dashboard');
+    await expect(page.getByRole('main').getByText(/Registration emails may not arrive/)).toBeVisible();
+    const email = page.getByRole('checkbox', { name: 'Registration email alerts' });
+    const previous = await email.isChecked();
+    const patched = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/saves'),
+    );
+    await email.click();
+    expect((await patched).status()).toBe(200);
+    await page.reload();
+    await expect(email).toBeChecked({ checked: !previous });
+    await page.getByRole('button', { name: 'Remove from saved' }).click();
+    await expect(page.getByRole('main').getByText('No saved camps yet')).toBeVisible();
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto('/c/denver/camps/print');
+    await expect(button(page, 'Save')).toBeVisible();
+  } finally {
+    await getTestPool().query(`DELETE FROM "SavedCamp" WHERE "userId"='parent' AND "campId"='print'`);
   }
-  await page.goto('/dashboard');
-  await expect(page.getByText(/Registration emails may not arrive/)).toBeVisible();
-  const email = page.getByLabel('Registration email alerts');
-  const previous = await email.isChecked();
-  const patched = page.waitForResponse(
-    (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/saves'),
-  );
-  await email.click();
-  expect((await patched).status()).toBe(200);
-  await page.reload();
-  await expect(email).toBeChecked({ checked: !previous });
-  await page.getByTitle('Remove from saved').click();
-  await expect(page.getByText('No saved camps yet')).toBeVisible();
-  await page.goto('/admin');
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto('/c/denver/camps/print');
-  await expect(button(page, 'Save')).toBeVisible();
 });
 
 test('parents can compare saved sessions by week privately on a phone', async ({ page, context }) => {
@@ -608,7 +611,7 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await expect(page.locator('#session-clay-next')).toContainText('Glaze lab');
     await context.clearCookies();
     await login(page, 'moderator', '/dashboard');
-    await expect(page.getByText('No saved camps yet')).toBeVisible();
+    await expect(page.getByRole('main').getByText('No saved camps yet')).toBeVisible();
     await expect(weeks).toHaveCount(0);
     expect((await page.request.get(exportUrl!)).status()).toBe(404);
     expect((await page.request.get(reminders!)).status()).toBe(404);
@@ -650,11 +653,18 @@ test('stale reviewer reloads without overwriting another decision or its author'
     const path = '/admin/review/shared-review';
     await login(page, 'admin', path);
     await login(second, 'moderator', path);
+    // Ensure the moderator actually opened the original version before the first write.
+    await expect(second.getByText('0 of 2 decisions saved')).toBeVisible();
+    await expect(button(second, 'Reject All')).toBeEnabled();
     await page.locator('[data-field="city"]').getByTestId('keep-current').click();
     await expect(page.getByText('1 of 2 decisions saved')).toBeVisible();
     const description = second.locator('[data-field="description"]');
     second.once('dialog', (d) => d.accept());
+    const reject = second.waitForResponse(r => r.url().endsWith('/shared-review/reject'));
     await button(second, 'Reject All').click();
+    const rejection = await reject;
+    expect(rejection.request().postDataJSON().expectedEventCount).toBe(0);
+    expect(rejection.status()).toBe(409);
     await expect(second.getByText(/The review changed/)).toBeVisible();
     await description.getByTestId('use-proposed').click();
     await expect(second.getByText(/Saved decisions changed/)).toBeVisible();
@@ -971,7 +981,7 @@ test('accept two matching fields in bulk and resolve only the remaining change i
   await page.getByRole('link', { name: 'Trail Days', exact: true }).click();
   await expect(button(page, 'Apply & Resolve')).toBeDisabled();
   await expect(page.locator('[data-field="city"]').getByTestId('field-chip')).toHaveText('Applied');
-  await expect(page.locator('[data-field="city"]').getByTestId('use-proposed')).toBeDisabled();
+  await expect(page.locator('[data-field="city"]').getByTestId('use-proposed')).toHaveCount(0);
   const session = await db.query(`SELECT id FROM "SurveyReviewSession" WHERE "proposalId"='hike-batch-now'`);
   const premature = await page.request.post('/api/admin/review/hike-batch-now/approve', {
     data: { reviewSessionId: session.rows[0].id, expectedEventCount: 0 },
@@ -1047,7 +1057,7 @@ test('a moderator follows a run to the correct changes and keeps the review filt
       ('check-city','paint','https://arts.example/paint','link-review','{"city":{"old":"Denver","new":"Aurora","mode":"update"}}',0.5,'{"incomplete":{"reason":"provider-failure"}}');
   `);
   await db.query(`UPDATE "CampChangeProposal"
-    SET "proposedChanges" = '{"schedules":{"old":[],"new":[{"startDate":"2099-06-01"}],"mode":"update"}}'
+    SET status='PENDING', "proposedChanges" = '{"schedules":{"old":[],"new":[{"startDate":"2099-06-01"}],"mode":"update"}}'
     WHERE id='shared-review'`);
   await login(page, 'moderator', '/admin/crawls?runId=link-review');
   await page.getByRole('link', { name: 'Review upcoming sessions for 1 camp' }).click();
@@ -1252,7 +1262,7 @@ test('families see only current sessions and old opening dates do not advertise 
   expect((await page.request.get('/api/camps/historic/calendar')).status()).toBe(404);
   await page.goto('/dashboard');
   await expect(page.getByRole('link', { name: 'Export all saved sessions (.ics)' })).toHaveCount(0);
-  await expect(page.getByText('Check Website', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Check Website', { exact: true })).toBeVisible();
   const index = await (await page.request.get('/llms.txt')).text();
   expect(index).toContain('[Old Arts Studio](https://camp.fit/c/denver/camps/historic)');
   const listing = async () => (await (await page.request.get('/llms-full.txt')).text())
@@ -1397,13 +1407,13 @@ test('families can distinguish sessions on the same dates and download one choic
   // The fixture may sort past the initial batch after other admin scenarios.
   await page.getByLabel('Search camps', { exact: true }).fill('Summer Studio');
   const card = page.locator('.camp-card').filter({ hasText: 'Summer Studio' }).first();
-  await expect(card).toContainText('Opens Jan 8 at 9:00 AM MT');
+  await expect(card).toContainText('Opens Jan 8, 2099 at 9:00 AM MT');
   expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto('/c/denver/compare?camps=studio,print');
   const meals = page.getByRole('row').filter({ hasText: 'Lunch' });
   await expect(meals).toContainText(lunch);
   await expect(meals).toContainText('Check with the camp');
-  await expect(page.getByText('Opens Jan 8 at 9:00 AM MT')).toBeVisible();
+  await expect(page.getByText('Opens Jan 8, 2099 at 9:00 AM MT')).toBeVisible();
 });
 
 test('a moderator adds dates and fees to a discovery, publishes it and finds the decision', async ({page})=>{
@@ -1713,13 +1723,13 @@ test('members see the right billing action and can retry a failed portal request
   const db = getTestPool();
   await page.setViewportSize({ width: 320, height: 680 });
   await login(page, 'parent', '/dashboard');
-  await expect(page.getByText(/of 5 saves used/)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/of 5 saves used/)).toBeVisible();
   await expect(button(page, 'Upgrade')).toHaveCount(0);
   expect((await page.request.post('/api/stripe/checkout')).status()).toBe(503);
   await db.query(`UPDATE "User" SET tier='PREMIUM' WHERE id='parent'`);
   try {
     await page.reload();
-    await expect(page.getByText(/Unlimited saves/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/Unlimited saves/)).toBeVisible();
     await expect(button(page, 'Upgrade')).toHaveCount(0);
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
     const manage = button(page, 'Manage subscription');
@@ -2091,4 +2101,135 @@ test('an approved representative submits a sourced correction for moderation wit
     await page.reload();
     await expect(page.getByText('Request listing access')).toBeVisible();
   } finally {await admin.close();await db.query(`DELETE FROM "Camp" WHERE id='grant-test'`);}
+});
+
+test('a phone reviewer returns from camp data, protects later edits and corrects a stale registration year', async ({
+  page,
+}) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,city,"websiteUrl","communitySlug","campType",category,description)
+   VALUES ('journal','journal','Gym Club','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old description');
+   INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel","createdAt") VALUES
+   ('journal-review','journal','https://gym.example/', '{
+     "registrationOpenDate":{"old":null,"new":"2026-01-07","excerpt":"January 7, 2026"},
+     "description":{"old":"Old description","new":"Earlier suggestion"},
+     "city":{"old":"Denver","new":"Aurora"}
+    }',0.99,'fixture',now()-interval '60 days')`);
+  try {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await login(page, 'moderator', '/admin/review');
+    await page.getByRole('link', {name:'Past registration dates'}).click();
+    await page.locator('a[href^="/admin/review/journal-review"]').first().click();
+    await expect(page).toHaveURL(/journal-review/);
+    const field = (key: string) => page.locator('[data-testid="review-field"][data-field="' + key + '"]');
+    const date = field('registrationOpenDate');
+    await expect(date).toContainText('This date has passed');
+    await expect(date).toContainText('was already past when this crawl ran');
+    await expect(date.getByTestId('use-proposed')).toBeDisabled();
+    await date.getByRole('checkbox', {name:/I checked that Jan 7, 2026/}).check();
+    await date.getByTestId('use-proposed').click();
+    await expect(date).toContainText('Checked 2026-01-07 against the provider for this season.');
+    await field('description').getByTestId('use-proposed').click();
+    await expect(page.getByText('2 of 3 decisions saved')).toBeVisible();
+    await page.route('**/api/admin/camps/journal/crawl', route => {
+      expect(route.request().postDataJSON().replaceReview).toMatchObject({ id: 'journal-review', expectedEventCount: 3 });
+      return route.fulfill({ status: 503, json: { error: 'Provider unavailable' } });
+    });
+    page.once('dialog', (dialog) => dialog.accept());
+    await button(page, 'Recrawl and replace if successful').click();
+    await expect(page.getByText('Provider unavailable')).toBeVisible();
+    await page.getByRole('link', { name: 'View camp data' }).click();
+    await expect(page).toHaveURL(/admin\/camps\/journal$/);
+    await expect(page.getByRole('heading', { name: /Gym Club/ }).first()).toBeVisible();
+    await db.query(`UPDATE "Camp" SET name='Gym Club North', description='Latest description' WHERE id='journal';
+    INSERT INTO "CampChangeLog"("campId","changedBy","fieldName") VALUES ('journal','admin','description'),('journal','admin','name')`);
+    await page.goBack();
+    await expect(page).toHaveURL(/journal-review/);
+    await expect(page.getByRole('heading', { name: 'Gym Club North' })).toBeVisible();
+    await expect(field('description')).toContainText('Latest description');
+    await expect(field('description').getByTestId('use-proposed')).toHaveCount(0);
+    await expect(page.getByText('2 of 3 decisions saved')).toBeVisible();
+    await expect(button(page, 'Apply & Keep Reviewing')).toBeDisabled();
+    await button(page, 'Keep all newer values (1)').click();
+    await date.getByTestId('undo-decision').click();
+    await date.getByTestId('edit-proposed-value').fill('2027-01-07');
+    await date.getByRole('button', { name: 'Use correction' }).click();
+    await field('city').getByTestId('keep-current').click();
+    await expect(page.getByText('3 of 3 decisions saved')).toBeVisible();
+    await page.reload();
+    await expect(date).toContainText('Jan 7, 2027');
+    await expect(date).toContainText('January 7, 2026');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(
+      await button(page, 'Record tools').evaluate((el) => getComputedStyle(el.parentElement!).position),
+    ).not.toBe('fixed');
+    await button(page, 'Apply & Resolve').click();
+    await expect(page).toHaveURL(/\/admin\/review\?focus=past-registration&page=1$/);
+    const {
+      rows: [camp],
+    } = await db.query(
+      `SELECT "registrationOpenDate"::text AS day,description,city,"fieldSources" FROM "Camp" WHERE id='journal'`,
+    );
+    expect(camp).toMatchObject({ day: '2027-01-07', city: 'Denver', description: 'Latest description' });
+    expect(camp.fieldSources.registrationOpenDate).toMatchObject({
+      excerpt: null,
+      sourceUrl: null,
+      correctedBy: 'moderator@campfit.test',
+    });
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='journal'`);
+  }
+});
+
+test('a late edit reopens the conflicting field with a one-step recovery and keeps unrelated decisions', async ({
+  page,
+}) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,city,"websiteUrl","communitySlug","campType",category,description)
+   VALUES ('late','late','Late change','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old');
+   INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel") VALUES
+   ('late-review','late','https://gym.example/', '{"description":{"old":"Old","new":"New"},"city":{"old":"Denver","new":"Aurora"}}',0.91,'fixture')`);
+  try {
+    await login(page, 'admin', '/admin/review/late-review');
+    await page.locator('[data-field="description"]').getByTestId('use-proposed').click();
+    await page.locator('[data-field="city"]').getByTestId('use-proposed').click();
+    await expect(page.getByText('2 of 2 decisions saved')).toBeVisible();
+    await db.query(`UPDATE "Camp" SET city='Golden' WHERE id='late';
+    INSERT INTO "CampChangeLog"("campId","changedBy","fieldName") VALUES ('late','admin','city')`);
+    await button(page, 'Apply & Resolve').click();
+    await expect(button(page, 'Keep all newer values (1)')).toBeVisible();
+    await expect(page.locator('[data-field="city"]')).toContainText('Golden');
+    await button(page, 'Keep all newer values (1)').click();
+    await button(page, 'Apply & Resolve').click();
+    await expect(page).toHaveURL(/\/admin\/review$/);
+    expect((await db.query(`SELECT city,description FROM "Camp" WHERE id='late'`)).rows).toEqual([
+      { city: 'Golden', description: 'New' },
+    ]);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='late'`);
+  }
+});
+
+test('unreadable old evidence blocks only the cited suggestion before applying', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,city,"websiteUrl","communitySlug","campType",category,description)
+   VALUES ('snapshot-old','snapshot-old','Missing page','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old');
+   INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel","snapshotRef") VALUES
+   ('old-review','snapshot-old','https://gym.example/', '{"description":{"old":"Old","new":"New","excerpt":"New"},"city":{"old":"Denver","new":"Aurora"}}',0.91,'fixture','invalid')`);
+  try {
+    await login(page, 'admin', '/admin/review/old-review');
+    const desc = page.locator('[data-field="description"]');
+    await expect(desc).toContainText('quoted text can’t be checked');
+    await expect(desc.getByTestId('use-proposed')).toBeDisabled();
+    await desc.getByTestId('keep-current').click();
+    await page.locator('[data-field="city"]').getByTestId('use-proposed').click();
+    await button(page, 'Apply & Resolve').click();
+    await expect(page).toHaveURL(/\/admin\/review$/);
+    expect((await db.query(`SELECT city,description FROM "Camp" WHERE id='snapshot-old'`)).rows[0]).toEqual({
+      city: 'Aurora',
+      description: 'Old',
+    });
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='snapshot-old'`);
+  }
 });

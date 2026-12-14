@@ -62,7 +62,7 @@ export interface StartRunOptions {
  */
 export type ItemOutcome = { calendarWarning?:string; scheduleDocuments?: string[] } & (
   | {
-      status: 'ok' | 'no_changes';
+      status: 'ok' | 'no_changes' | 'review_preserved';
       campId: string;
       campName: string;
       url: string;

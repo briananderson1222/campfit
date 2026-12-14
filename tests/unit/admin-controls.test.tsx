@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { ReviewPanel } from '@/app/admin/review/[id]/review-panel';
 import { AggregatorDiscovery } from '@/app/admin/aggregators/[id]/candidates-panel';
 import { BatchAcceptPanel } from '@/app/admin/review/batch-accept-panel';
@@ -52,7 +53,7 @@ it('keeps Survey decisions mounted and blocks stale actions until a save succeed
   expect(button('Apply & Keep Reviewing').disabled).toBe(true);
   fireEvent.click(button('Show Survey'));
   expect(screen.getAllByTestId('review-field')[0].dataset.state).toBe('accepted');
-  fireEvent.click(screen.getAllByTestId('use-proposed')[1]);
+  fireEvent.click(within(screen.getAllByTestId('review-field')[1]).getByTestId('use-proposed'));
   await waitFor(() => expect(button('Reject All').disabled).toBe(false));
   expect(JSON.parse(fetch.mock.calls[1][1].body).expectedEventCount).toBe(0);
   expect(button('Apply & Keep Reviewing').disabled).toBe(false);
@@ -222,4 +223,13 @@ it('shows the affected pages and next steps after an incomplete discovery withou
   screen.getByText(/Excluded 1 listing for the directory itself/);
   expect(screen.getByRole('link', { name: 'source.example/camps' }).getAttribute('href')).toBe('https://source.example/camps');
   expect(document.body.textContent).not.toMatch(/private diagnostic|raw provider text|javascript:/);
+});
+
+it('shows session years and keeps impossible legacy dates visible without rolling them forward', () => {
+  const { container } = render(<CampFieldValue field="schedules" value={[
+    { startDate: '2027-02-31', endDate: 'bad' }, { startDate: '2027-06-14', endDate: '2027-06-18' },
+  ]} />);
+  expect(container.textContent).toContain('Check date · 2027-02-31');
+  expect(container.textContent).toContain('Check date · bad');
+  expect(container.textContent).toContain('Jun 14, 2027');
 });

@@ -276,3 +276,20 @@ describe("repeated single-program headings on long pages", () => {
     }
   });
 });
+
+
+it('keeps registration tied to its quoted day even when another year appears in the same excerpt', async () => {
+  const excerpt = '2027 camp registration opens December 12, 2026';
+  const providerFor = (value: string) => createReplayProvider([
+    { fieldPath: 'items[].name', value: 'Pine', excerpt: 'Pine', locator: 'items[0]' },
+    { fieldPath: 'items[].registrationOpenDate', value, excerpt, locator: 'items[0]' },
+  ]).provider;
+  for (const value of ['2026-12-12', '2027-12-12', '2026-12-13']) {
+    const result = await runTraverseExtraction({
+      content: '<main><h1>Pine</h1><p>' + excerpt + '</p></main>', sourceRef: SOURCE_REF, provider: providerFor(value),
+    });
+    const [item] = assembleItems(result.proposals);
+    if (value === '2026-12-12') expect(item?.scalars.registrationOpenDate?.candidateValue).toBe(value);
+    else expect(item?.refusedValues.registrationOpenDate).toEqual([value]);
+  }
+});

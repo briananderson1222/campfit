@@ -1,3 +1,4 @@
+import { PAST_REGISTRATION_SQL, NEWER_FIELDS_SQL, CONTEXT_FIELDS_SQL, SUPERSEDED_FIELDS_SQL, INDIVIDUAL_REVIEW_SQL } from './review-conflicts';
 import type { ReportType } from '@/lib/camp-report';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { NO_REVIEW_WORK_SQL, UNTOUCHED_REVIEW_SQL, UPCOMING_CHANGE_SQL } from './crawl-queue';
@@ -13,13 +14,39 @@ import { CAMP_SCALAR_FIELDS } from './proposal-fields';
 import { deriveFieldCorroboration, type FieldCorroboration, type ProposalHistoryRow } from './claim-corroboration';
 import { evaluateShadowAutoAccept } from './shadow-auto-accept';
 import { resolveProposalSnapshots } from './shadow-auto-accept-read';
-import { isBatchSelectableFieldClaim } from './proposal-classification';
+import { isBatchSelectableFieldClaim, reviewCaution } from './proposal-classification';
+
+export type ReviewVersion = {
+  id: string;
+  reviewSessionId: string;
+  expectedEventCount: number;
+  appliedFields: string[];
+};
+
+// Lock first, then read the journal in a new statement. A save racing the
+// lock can commit while we wait. Its events must be visible to this check.
+async function lockReviewVersion(client: PoolClient, opts: ReviewVersion, campId?: string) {
+  const locked = await client.query(
+    `SELECT id FROM "CampChangeProposal" WHERE id = $1 AND status = 'PENDING'
+       AND "appliedFields" @> $2::text[] AND "appliedFields" <@ $2::text[]
+       AND ($3::text IS NULL OR "campId"=$3) FOR UPDATE`,
+    [opts.id, opts.appliedFields, campId ?? null],
+  );
+  if (!locked.rowCount) return false;
+  const journal = await client.query(
+    `SELECT count(e.id) AS count FROM "SurveyReviewSession" s
+       LEFT JOIN "SurveyReviewEvent" e ON e."reviewSessionId" = s.id
+       WHERE s.id = $1 AND s."proposalId" = $2 GROUP BY s.id`,
+    [opts.reviewSessionId, opts.id],
+  );
+  return Number(journal.rows[0]?.count) === opts.expectedEventCount;
+}
 
 export async function createProposal(opts: {
   campId: string;
   crawlRunId: string;
   /** Recheck pending work inside the write transaction. */
-  refreshGuard?: 'empty' | 'stale' | 'manual';
+  refreshGuard?: 'empty' | 'stale' | 'manual' | ReviewVersion;
   sourceUrl: string;
   rawExtraction: Record<string, unknown>;
   proposedChanges: ProposedChanges;
@@ -51,18 +78,48 @@ export async function createProposal(opts: {
     // with it over the Camp and proposal rows.
     await lockCampClaims(client, opts.campId);
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`camp-proposal:${opts.campId}`]);
-    if (opts.refreshGuard) {
+    if (opts.refreshGuard === 'stale' || typeof opts.refreshGuard === 'object') {
+      // Even an untouched queue entry can have a newer listing under it.
+      // Never replace it with a capture made while staff were editing.
+      const stable = await client.query(
+        `SELECT FROM "Camp" c JOIN "CrawlRun" r ON r.id=$3
+         WHERE c.id=$1 AND c."websiteUrl"=$2
+           AND NOT EXISTS (SELECT FROM "CampChangeLog" edit
+             WHERE edit."campId"=c.id AND edit."changedAt">r."startedAt")`,
+        [opts.campId, opts.sourceUrl, opts.crawlRunId],
+      );
+      if (!stable.rowCount || !opts.snapshotRef || !opts.snapshotBodyHash || opts.rawExtraction.incomplete ||
+          !Object.keys(opts.proposedChanges).length) {
+        throw new Error('review-preserved: listing changed or the new capture was incomplete.');
+      }
+    }
+    if (typeof opts.refreshGuard === 'object') {
+      // A reviewer requested a replacement. Keep the old review on a failed,
+      // empty or partial crawl, a source change or any intervening decision.
+      const version = opts.refreshGuard;
+      const other = await client.query(
+        `SELECT FROM "CampChangeProposal" WHERE "campId"=$1 AND status='PENDING' AND id<>$2`,
+        [opts.campId, version.id],
+      );
+      if (other.rowCount || !await lockReviewVersion(client, version, opts.campId)) {
+        throw new Error('review-preserved: the review changed during the crawl.');
+      }
+    } else if (opts.refreshGuard) {
+      // A later staff edit to the exact field retires its old suggestion.
+      // Related edits alone never justify dropping an outstanding field.
       const { rows } = await client.query<{ untouched: boolean; covered: boolean }>(`
         SELECT (${opts.refreshGuard === 'manual' ? NO_REVIEW_WORK_SQL : UNTOUCHED_REVIEW_SQL}) AS untouched,
           NOT EXISTS (SELECT 1 FROM jsonb_object_keys(proposal."proposedChanges") AS f(key)
-            WHERE NOT (f.key = ANY($2::text[]))) AS covered
+            WHERE NOT (f.key = ANY($2::text[]))
+              AND NOT EXISTS (SELECT FROM "CampChangeLog" edit
+                WHERE edit."campId"=proposal."campId" AND edit."changedAt">proposal."createdAt"
+                  AND edit."proposalId" IS DISTINCT FROM proposal.id AND edit."fieldName"=f.key)) AS covered
         FROM "CampChangeProposal" proposal
         WHERE proposal."campId" = $1 AND proposal.status = 'PENDING' FOR UPDATE OF proposal`,
         [opts.campId, Object.keys(opts.proposedChanges)]);
       const preserve = opts.refreshGuard === 'manual' ? rows.some(row => !row.untouched)
         : opts.refreshGuard === 'empty' ? rows.length > 0
-        : rows.length !== 1 || !rows[0].untouched || !rows[0].covered ||
-          !opts.snapshotRef || !opts.snapshotBodyHash || opts.rawExtraction.incomplete;
+        : rows.length !== 1 || !rows[0].untouched || !rows[0].covered;
       if (preserve) {
         throw new Error('review-preserved: open review changed, has reviewer work, or contains evidence missing from this extraction.');
       }
@@ -139,19 +196,21 @@ function buildPendingProposalsBaseQuery(opts: {
   }
   if (opts.focus === 'recent') filters.push(`p."createdAt" >= now() - interval '24 hours'`);
   if (opts.focus === 'upcoming') filters.push(UPCOMING_CHANGE_SQL);
+  if (opts.focus === 'past-registration') filters.push(PAST_REGISTRATION_SQL);
   if (opts.focus === 'details') filters.push(`EXISTS (
     SELECT 1 FROM unnest(ARRAY['schedules','pricing','registrationStatus','registrationOpenDate','registrationCloseDate']) AS f(key)
     WHERE p."proposedChanges" ? f.key AND NOT f.key = ANY(COALESCE(p."appliedFields", '{}'))
   )`);
   if (opts.focus === 'incomplete') filters.push(`jsonb_typeof(p."rawExtraction"->'incomplete') = 'object'`);
   if (opts.focus === 'missing') filters.push(`(p."snapshotRef" IS NULL OR p."snapshotBodyHash" IS NULL)`);
+  if (opts.focus === 'changed') filters.push(`cardinality(${CONTEXT_FIELDS_SQL})>0`);
   if (opts.focus === 'older') filters.push(`p."createdAt" < now() - interval '30 days'`);
 
   return { whereClause: filters.join(' AND '), filterValues, communityScopeClause: communityScope.clause };
 }
 
 const PENDING_PROPOSALS_SELECT = `
-  SELECT p.*, c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
+  SELECT p.*, ${INDIVIDUAL_REVIEW_SQL} AS "individualOnly", ${NEWER_FIELDS_SQL} AS "newerFields", ${CONTEXT_FIELDS_SQL} AS "contextFields", c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
          c."providerId", c."lastVerifiedAt",
          (SELECT count(*)::int FROM "SavedCamp" sc WHERE sc."campId"=c.id) AS "familySaves",
          (SELECT count(*)::int FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
@@ -237,19 +296,23 @@ export async function getCampProposalHistoryBatch(pool: Pool, campIds: string[])
     createdAt: string | Date;
     status: ProposalStatus;
     rejectedFields: string[] | null;
+    supersededFields: string[];
   }>(
     `SELECT id, "campId", "proposedChanges", "sourceUrl", "crawlRunId", "createdAt", status,
+            ${SUPERSEDED_FIELDS_SQL} AS "supersededFields",
             (SELECT array_agg(DISTINCT m.dimensions->>'field')
                FROM "CrawlMetric" m
-              WHERE m."crawlRunId" = ranked."crawlRunId"
+              WHERE m."crawlRunId" = p."crawlRunId"
                 AND m."metricName" = 'field_rejected'
-                AND m.dimensions->>'proposalId' = ranked.id) AS "rejectedFields"
+                AND m.dimensions->>'proposalId' = p.id) AS "rejectedFields"
      FROM (
        SELECT id, "campId", "proposedChanges", "sourceUrl", "crawlRunId", "createdAt", status,
               ROW_NUMBER() OVER (PARTITION BY "campId" ORDER BY "createdAt" DESC) AS rn
        FROM "CampChangeProposal"
        WHERE "campId" = ANY($1::text[])
-     ) ranked
+         AND "createdAt" >= now() - interval '30 days'
+         AND jsonb_typeof("rawExtraction"->'incomplete') IS DISTINCT FROM 'object'
+     ) p
      WHERE rn <= $2`,
     [campIds, PROPOSAL_HISTORY_DEPTH_PER_CAMP],
   );
@@ -263,6 +326,7 @@ export async function getCampProposalHistoryBatch(pool: Pool, campIds: string[])
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
       status: row.status,
       rejectedFields: row.rejectedFields ?? [],
+      supersededFields: row.supersededFields,
     };
     const existing = map.get(row.campId);
     if (existing) existing.push(historyRow);
@@ -416,7 +480,7 @@ export async function getRankedReviewQueue(opts: {
         history,
       });
       fieldCorroboration[field] = corroboration;
-      if (isBatchSelectableFieldClaim(proposal.proposedChanges[field], corroboration.exact)) {
+      if (!proposal.individualOnly && !proposal.newerFields?.includes(field) && isBatchSelectableFieldClaim(proposal.proposedChanges[field], corroboration.exact, field)) {
         batchEligibleFieldCount += 1;
       }
     }
@@ -440,7 +504,7 @@ export async function getRankedReviewQueue(opts: {
   const individualPage = paginate(needsReview);
   // Only read remote snapshots for visible rows whose advisory badge could
   // pass. Never grant a badge without resolving the actual evidence.
-  const candidates = [...batchPage, ...individualPage].filter(row => evaluateShadowAutoAccept({
+  const candidates = [...batchPage, ...individualPage].filter(row => !row.individualOnly && !row.contextFields?.length && !Object.entries(row.proposedChanges).some(([field,diff])=>reviewCaution(field,diff)) && evaluateShadowAutoAccept({
     overallConfidence: row.overallConfidence, proposedChanges: row.proposedChanges, snapshotResolved: true,
   }).wouldAutoAccept);
   const resolved = await resolveProposalSnapshots(
@@ -484,11 +548,14 @@ export async function getReviewedShadowProposals(): Promise<ReviewedShadowPropos
 export async function getProposal(id: string): Promise<CampChangeProposal | null> {
   const pool = getPool();
   const result = await pool.query(
-    `SELECT p.*,
+    `SELECT p.*, ${INDIVIDUAL_REVIEW_SQL} AS "individualOnly", ${NEWER_FIELDS_SQL} AS "newerFields", ${CONTEXT_FIELDS_SQL} AS "contextFields",
             c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
             c."providerId", c."lastVerifiedAt",
             r."startedAt" AS "crawlStartedAt", r."completedAt" AS "crawlCompletedAt",
             r.trigger AS "crawlTrigger", r."triggeredBy" AS "crawlTriggeredBy",
+            (SELECT min(s."startDate")::text FROM "CampSchedule" s
+              WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+                AND s."startDate">=(now() AT TIME ZONE 'America/Denver')::date) AS "nextSessionDate",
             row_to_json(c.*) AS "campData"
      FROM "CampChangeProposal" p
      JOIN "Camp" c ON c.id = p."campId"
@@ -558,18 +625,7 @@ export async function rejectCurrentProposal(opts: {
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
-    const locked = await client.query(
-      `SELECT id FROM "CampChangeProposal" WHERE id = $1 AND status = 'PENDING'
-       AND "appliedFields" @> $2::text[] AND "appliedFields" <@ $2::text[] FOR UPDATE`,
-      [opts.id, opts.appliedFields],
-    );
-    const journal = await client.query(
-      `SELECT count(e.id) AS count FROM "SurveyReviewSession" s
-       LEFT JOIN "SurveyReviewEvent" e ON e."reviewSessionId" = s.id
-       WHERE s.id = $1 AND s."proposalId" = $2 GROUP BY s.id`,
-      [opts.reviewSessionId, opts.id],
-    );
-    if (!locked.rowCount || Number(journal.rows[0]?.count) !== opts.expectedEventCount) {
+    if (!await lockReviewVersion(client, opts)) {
       await client.query('ROLLBACK');
       return false;
     }

@@ -97,6 +97,8 @@ export interface ProposalHistoryRow {
   status: ProposalStatus;
   /** Fields a reviewer rejected on this proposal (from its `field_rejected` review records). */
   rejectedFields: readonly string[];
+  /** A subsequent listing edit invalidates this observation for this field. */
+  supersededFields?: readonly string[];
 }
 
 /** Whether a reviewer rejected `field`'s value on `row` — see the module header. */
@@ -133,15 +135,17 @@ export function deriveFieldCorroboration(params: {
 }): FieldCorroboration {
   const { targetProposalId, targetCrawlRunId, field, history } = params;
 
-  const targetDiff = history.find((row) => row.id === targetProposalId)?.proposedChanges[field];
+  const target = history.find((row) => row.id === targetProposalId);
+  const targetDiff = target?.proposedChanges[field];
   const targetValue = targetDiff?.new;
-  const targetSourceUrl = history.find((row) => row.id === targetProposalId)?.sourceUrl;
+  const targetSourceUrl = targetDiff?.sourceUrl ?? target?.sourceUrl;
 
   const corroboratingProposalIds: string[] = [];
   const corroboratingSourceUrls: string[] = [];
 
   for (const row of history) {
-    if (row.id === targetProposalId) continue;
+    if (!targetDiff || target?.supersededFields?.includes(field)) break;
+    if (row.id === targetProposalId || row.supersededFields?.includes(field)) continue;
     const diff = row.proposedChanges[field];
     if (!diff) continue;
     // Null crawlRunId (either side) never corroborates — see this module's
@@ -153,7 +157,7 @@ export function deriveFieldCorroboration(params: {
     if (!valuesMatch(diff.new, targetValue)) continue;
 
     corroboratingProposalIds.push(row.id);
-    corroboratingSourceUrls.push(row.sourceUrl);
+    corroboratingSourceUrls.push(diff.sourceUrl ?? row.sourceUrl);
   }
 
   return {

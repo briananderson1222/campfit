@@ -1377,8 +1377,17 @@ describe('batch accept runs the same checks as a single approve', () => {
       historyByCamp: await getCampProposalHistoryBatch(getTestPool(), [campId]),
     });
 
+  it('protects an empty field from batch approval even if a caller bypasses the queue', async () => {
+    const campId = await seedCamp();
+    const [, second] = await twoCorroboratingProposals(campId);
+    const result = await batch(campId, second!.id, 'applicationUrl');
+    expect(result.outcomes[0]?.status).toBe('excluded_not_corroborated');
+    expect((await campRow(campId)).applicationUrl).toBeNull();
+  });
+
   it('applies a corroborated field whose excerpt cites the prepared text', async () => {
     const campId = await seedCamp();
+    await getTestPool().query(`UPDATE "Camp" SET "applicationUrl"='https://pineridge.example/old' WHERE id=$1`, [campId]);
     const [, second] = await twoCorroboratingProposals(campId);
     const result = await batch(campId, second!.id, 'applicationUrl');
     expect(result.outcomes).toEqual([{ proposalId: second!.id, field: 'applicationUrl', status: 'applied' }]);
@@ -1387,6 +1396,7 @@ describe('batch accept runs the same checks as a single approve', () => {
 
   it('refuses an inexact citation and writes nothing', async () => {
     const campId = await seedCamp();
+    await getTestPool().query(`UPDATE "Camp" SET "applicationUrl"='https://pineridge.example/old' WHERE id=$1`, [campId]);
     const [, second] = await twoCorroboratingProposals(campId);
     await getTestPool().query(
       `UPDATE "CampChangeProposal" SET "proposedChanges" = jsonb_set("proposedChanges", '{applicationUrl,excerpt}', $2::jsonb) WHERE id = $1`,
@@ -1396,7 +1406,7 @@ describe('batch accept runs the same checks as a single approve', () => {
     expect(result.outcomes).toHaveLength(1);
     expect(result.outcomes[0]!.status).toBe('error');
     expect(result.outcomes[0]!.message).toContain('does not match the stored source text exactly');
-    expect((await campRow(campId)).applicationUrl).toBeNull();
+    expect((await campRow(campId)).applicationUrl).toBe('https://pineridge.example/old');
   });
 
   it('refuses a value outside the allowed set with the same message as a single approve', async () => {
@@ -1515,6 +1525,97 @@ describe('directory-wide refresh', () => {
     expect(second.entry(other).error).toContain('ambiguous-multi-item');
     expect(await proposalsFor(other)).toHaveLength(0);
     expect(modelRequests()).toBe(1);
+  });
+
+  it('re-reads stale snapshots and treats a guarded review as preserved rather than a failed crawl', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = listingFields;
+    fixture.html = listingHtml();
+    await crawl([campId]);
+    const [pending] = await proposalsFor(campId);
+    const pool = getTestPool();
+    await pool.query(`UPDATE "CampChangeProposal" SET "createdAt"=now()-interval '60 days',
+      "proposedChanges"="proposedChanges" || '{"contactPhone":{"old":null,"new":"555"}}'::jsonb WHERE id=$1`, [pending!.id]);
+    await pool.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=now()-interval '2 days' WHERE id=$1`, [campId]);
+    const next = await crawl([campId], { staleReviewsOnly: true });
+    expect(modelRequests()).toBe(2);
+    expect(next.stored).toMatchObject({ errorCount: 0, newProposals: 0, status: 'COMPLETED' });
+    expect(next.entry(campId).status).toBe('review_preserved');
+    expect((await getProposal(pending!.id))!.status).toBe('PENDING');
+  });
+
+  it('keeps reviewer work on failed refresh and replaces only the exact saved version on success', async () => {
+    const campId = await seedCamp();
+    const input = {
+      campId, crawlRunId: await seedRun(), sourceUrl: CAMP_URL, overallConfidence: 0.8,
+      rawExtraction: {}, extractionModel: 'fixture', snapshotRef: 'snapshot', snapshotBodyHash: 'hash',
+      proposedChanges: { city: { old: 'Florissant', new: 'Denver', mode: 'update' as const } },
+    };
+    const id = await createProposal(input);
+    const session = await openSession((await getProposal(id))!);
+    const count = await getTestPool().query('SELECT count(*)::int AS n FROM "SurveyReviewEvent" WHERE "proposalId"=$1',[id]);
+    const version = { id, reviewSessionId: session.id, expectedEventCount: count.rows[0].n, appliedFields: [] };
+    const refresh = { ...input, crawlRunId: await seedRun(), refreshGuard: version };
+    await expect(createProposal({ ...refresh, snapshotRef: null })).rejects.toThrow('review-preserved');
+    await expect(createProposal({ ...refresh, proposedChanges: {} })).rejects.toThrow('review-preserved');
+    await expect(createProposal({ ...refresh, rawExtraction: { incomplete: {} } })).rejects.toThrow('review-preserved');
+    await expect(createProposal({ ...refresh, refreshGuard: { ...version, expectedEventCount: 0 } })).rejects.toThrow('review-preserved');
+    expect((await getProposal(id))?.status).toBe('PENDING');
+    const replacement = await createProposal(refresh);
+    expect((await getProposal(id))?.status).toBe('SKIPPED');
+    expect((await getProposal(replacement))?.status).toBe('PENDING');
+    expect((await getTestPool().query('SELECT id FROM "SurveyReviewEvent" WHERE "proposalId"=$1',[id])).rowCount).toBe(version.expectedEventCount);
+    await expect(createProposal(refresh)).rejects.toThrow('review-preserved');
+  });
+
+  it('requires a fresh season check before applying an older saved registration choice', async () => {
+    const campId = await seedCamp();
+    const id = await createProposal({
+      campId, crawlRunId: await seedRun(), sourceUrl: CAMP_URL, overallConfidence: 0.99,
+      rawExtraction: {}, extractionModel: 'fixture',
+      proposedChanges: { registrationOpenDate: { old: null, new: '2020-01-07' } },
+    });
+    await expect(approveAll((await getProposal(id))!)).rejects.toThrow('confirm the season');
+    expect((await getProposal(id))?.status).toBe('PENDING');
+  });
+
+  it('rolls back the listing and the decision if its edit history cannot be saved', async () => {
+    const campId = await seedCamp();
+    const pool = getTestPool();
+    const id = await createProposal({
+      campId, crawlRunId: await seedRun(), sourceUrl: CAMP_URL, overallConfidence: 0.9,
+      rawExtraction: {}, extractionModel: 'fixture',
+      proposedChanges: { name: { old: CAMP_NAME, new: 'Change Log Test' } },
+    });
+    await pool.query(`ALTER TABLE "CampChangeLog" ADD CONSTRAINT test_refuse_log CHECK ("fieldName" <> 'name') NOT VALID`);
+    try {
+      await expect(approveAll((await getProposal(id))!)).rejects.toThrow('test_refuse_log');
+      expect((await getProposal(id))?.status).toBe('PENDING');
+      expect((await campRow(campId)).name).toBe(CAMP_NAME);
+    } finally {
+      await pool.query('ALTER TABLE "CampChangeLog" DROP CONSTRAINT test_refuse_log');
+    }
+  });
+
+  it('refreshes untouched reviews only when every omitted field has a direct later edit before the crawl', async () => {
+    const campId = await seedCamp();
+    const pool = getTestPool();
+    const input = {
+      campId, crawlRunId: await seedRun(), sourceUrl: CAMP_URL, overallConfidence: 0.8,
+      rawExtraction: {}, extractionModel: 'fixture', snapshotRef: 'snapshot', snapshotBodyHash: 'hash',
+      proposedChanges: { city: { old: 'Florissant', new: 'Denver' } },
+    };
+    const id = await createProposal(input);
+    await pool.query(`UPDATE "CampChangeProposal" SET "createdAt" = now() - interval '40 days' WHERE id = $1`, [id]);
+    const stale = { ...input, refreshGuard: 'stale' as const, proposedChanges: { name: { old: CAMP_NAME, new: 'New Name' } } };
+    await pool.query(`INSERT INTO "CampChangeLog" ("campId","changedBy","fieldName","changedAt")
+      VALUES ($1,'reviewer','address',now()-interval '1 day')`, [campId]);
+    await expect(createProposal(stale)).rejects.toThrow('review-preserved');
+    await pool.query(`INSERT INTO "CampChangeLog" ("campId","changedBy","fieldName","changedAt")
+      VALUES ($1,'reviewer','city',clock_timestamp())`, [campId]);
+    await expect(createProposal(stale)).rejects.toThrow('review-preserved');
+    await createProposal({ ...stale, crawlRunId: await seedRun() });
+    expect((await getProposal(id))?.status).toBe('SKIPPED');
   });
 
   it('only supersedes an untouched old review with complete, captured evidence for every field', async () => {

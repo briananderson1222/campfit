@@ -70,8 +70,8 @@ describe('corroboratedFieldChips', () => {
       corroboratingCount: 0,
       excerpt: null,
       excerptPreview: null,
-      sourceHref: undefined,
-      sourceHost: null,
+      sourceHref: 'https://example.test/camp',
+      sourceHost: 'example.test',
       confidence: 0.5,
       contradictedApprovalAt: null,
     }]);

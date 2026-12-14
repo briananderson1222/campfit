@@ -26,6 +26,13 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   // A retry from the failure queue must not supersede a proposal, even
   // when a reviewer opened it after the moderator loaded the page.
   const retry = body.failedRunId !== undefined;
+  const version = body.replaceReview;
+  if (version !== undefined && (retry || !version ||
+      typeof version.id !== 'string' || typeof version.reviewSessionId !== 'string' ||
+      !Number.isSafeInteger(version.expectedEventCount) || version.expectedEventCount < 0 ||
+      !Array.isArray(version.appliedFields) || !version.appliedFields.every((key: unknown) => typeof key === 'string'))) {
+    return NextResponse.json({ error: 'Reload the proposal before recrawling.' }, { status: 400 });
+  }
   let retryExtraction = false;
   if (retry) {
     const [failure] = await getUncrawlableCamps({ campId: camp.id });
@@ -54,6 +61,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     campIds: [params.campId],
     model,
     forceExtract: !retry,
+    replaceReview: version,
     retryExtraction,
     retryUrls: retry ? new Map([[camp.id, camp.websiteUrl]]) : undefined,
     onProgress: (event) => {

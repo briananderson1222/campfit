@@ -18,6 +18,8 @@ export default defineConfig({
     command: 'tsx tests/admin-browser/server.ts',
     url: baseURL + '/auth/login',
     reuseExistingServer: false,
-    timeout: 120_000,
+    stdout: 'pipe',
+    // Build and start once for the entire browser suite.
+    timeout: 300_000,
   },
 });

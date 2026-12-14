@@ -55,10 +55,11 @@ import { invalidEnumMembers } from './review-format-validation';
 import { resolveCitationText, storedPreparedArtifact } from './citation-text';
 import { resolveReviewExcerpt } from './review-excerpt-resolution';
 import { textStatesTime } from '@/lib/ingestion/session-time';
-import { hasImpossibleSessionDay, excerptStatesOnlyYearOf, isStretchedCitation, statesADate, statesSeveralYears, yearOnADateLine, yearsStatedIn } from '@/lib/ingestion/session-year';
+import { registrationDateInQuote, hasImpossibleSessionDay, excerptStatesOnlyYearOf, isStretchedCitation, statesADate, statesSeveralYears, yearOnADateLine, yearsStatedIn } from '@/lib/ingestion/session-year';
 import { keepUnstatedSessionTimes } from '@/lib/ingestion/diff-engine';
 import { deriveFieldCorroboration, type ProposalHistoryRow } from './claim-corroboration';
-import { contradictsRecentApproval } from './proposal-classification';
+import { NEWER_FIELDS_SQL, SUPERSEDED_FIELDS_SQL, INDIVIDUAL_REVIEW_SQL } from './review-conflicts';
+import { contradictsRecentApproval, isBatchSelectableFieldClaim, validRegistrationDay } from './proposal-classification';
 import type { BatchAcceptClaimRecord, BatchAcceptExclusion } from './batch-accept-audit-repository';
 import { writeChangeLogs } from './changelog-repository';
 import { recordReviewDecision } from './metrics-repository';
@@ -144,7 +145,10 @@ function assertApplicableValues(changes: ProposedChanges, fields: readonly strin
       ? (diff.new as { label?: unknown; startDate?: unknown; endDate?: unknown }[]).filter((row) =>
         typeof row?.startDate === 'string' && typeof row?.endDate === 'string' && row.endDate !== '' && row.endDate.slice(0, 10) < row.startDate.slice(0, 10))
       : [];
-    if (field === 'ageGroups' && Array.isArray(diff.new) && !diff.new.every(validAgeBounds)) {
+    if ((field === 'registrationOpenDate' || field === 'registrationCloseDate') && diff.new != null && !validRegistrationDay(String(diff.new))) {
+      failing.push(field);
+      problems.push('use a valid registration date');
+    } else if (field === 'ageGroups' && Array.isArray(diff.new) && !diff.new.every(validAgeBounds)) {
       failing.push(field);
       problems.push('check the age and grade ranges. Use whole years and put any month cutoff in the label');
     } else if (reversed.length > 0) {
@@ -233,8 +237,7 @@ export interface AppliedReview {
   /** True for a partial Review Apply (proposal stays PENDING/in queue). */
   readonly kept: boolean;
   /**
-   * Non-fatal post-commit provenance-write failures (writeChangeLogs /
-   * recordReviewDecision). The Review Apply itself already committed by the
+   * Non-fatal post-commit review metrics and session cleanup failures. The Review Apply itself already committed by the
    * time these run — see step 7 in the module's transaction flow — so a
    * failure here does not roll back the applied Attributes; it is surfaced
    * here instead of being silently swallowed.
@@ -333,7 +336,7 @@ export class ReviewApplyBusyError extends Error {
 }
 
 export class ReviewApplyConflictError extends Error {
-  constructor(message = 'Proposal has already been reviewed.') {
+  constructor(message = 'Proposal has already been reviewed.', readonly fields: string[] = []) {
     super(message);
     this.name = 'ReviewApplyConflictError';
   }
@@ -387,18 +390,14 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
   // to approve this round" apart from "had approved fields, but they were
   // all already applied" — see F13 in docs/review-apply-module.md.
   let derivedApprovedCount = 0;
-  // Captured inside the transaction (built from the under-lock-filtered
-  // `appliedFields`) but consumed AFTER `COMMIT` by `recordAppliedFieldEvidence`,
-  // below — see this module's header comment on why the evidence-recording
-  // step can't run inside this function's own transaction `client`.
+  // Build and record evidence under the same lock as the field writes.
   let reviewTrustBundle: TrustBundle | undefined;
   // Applied fields whose excerpt was checked as an exact citation of the
   // stored source inside the transaction (see reviewedWithCitation).
   const facts = newAppliedFacts();
   // V3 fix (HIGH, review-code.md): Session rows archived by this round's
   // `schedules` reconciliation (if any) — captured inside the transaction,
-  // consumed AFTER `COMMIT` by `revokeArchivedSessionClaims` (below), same
-  // reasoning as `reviewTrustBundle` above.
+  // consumed after commit by `revokeArchivedSessionClaims`.
   const orphanedSessions: ExistingScheduleRow[] = [];
   let refreshed: RefreshCampVerificationCacheResult | undefined;
 
@@ -446,7 +445,7 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
     // `validateTrustBundle`'s structural check still runs, and fails, inside
     // this transaction exactly as it always has (a malformed Review Decision
     // rolls back the whole apply, same as before this cutover). Its result
-    // is no longer discarded: recordAppliedFieldEvidence (below, post-COMMIT)
+    // is no longer discarded: recordAppliedFieldEvidence (below)
     // feeds the approved subset into `recordEvidence`.
     reviewTrustBundle = buildCampReviewTrustInput({
       proposalId: proposal.id,
@@ -507,6 +506,8 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
     }
     await transitionProposalStatus(client, proposalId, keepPending, appliedFields, reviewer, decision.reviewerNotes, feedbackTags);
 
+    // Subsequent reviews use this history to protect newer edits.
+    await writeChangeLogs(changeLogs, client);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -542,40 +543,8 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
     }
   }
 
-  // Provenance-skip discriminator (F13-corrected): skip writeChangeLogs/
-  // recordReviewDecision ONLY when this was the genuine duplicate-retry
-  // no-op — i.e. the under-lock re-filter (above) emptied a *non-empty*
-  // derived approved set (derivedApprovedCount > 0 && appliedFields.length
-  // === 0). That is the only case where this call's own status transition
-  // (transitionProposalStatus still ran, merging no new fields) is a pure
-  // duplicate of a prior/concurrent, now-committed call's own provenance —
-  // re-recording it would re-report the same rejectedFields metrics that
-  // call already wrote. A keepPending round whose derived approved set was
-  // empty from the start (a reviewer resolves everything as rejected/
-  // keep-current this round, approving nothing new) is NOT a duplicate — it
-  // is a legitimate resolved round in its own right, and records provenance
-  // exactly as a full apply would (in particular, its rejectedFields metrics
-  // land). A full (non-keepPending) apply always records provenance,
-  // matching prior behavior, since it authoritatively resolves the Proposal
-  // exactly once.
-  //
-  // Accepted residual: this discriminator only protects against a fully-
-  // empty-after-filter approved set. Two *concurrent* keepPending calls that
-  // both legitimately derive zero approved fields and an identical
-  // non-empty rejectedFields set (both resolving the same items as
-  // rejected/keep-current) both pass this check as non-duplicates — neither
-  // one's appliedFields is ever forced to empty by the lock, since there is
-  // nothing to filter — so both record provenance, and rejectedFields
-  // metrics can be double-recorded for that vanishingly rare race. There is
-  // no rejection-tracking column (mirroring appliedFields for approvals) to
-  // de-duplicate against; this is audit-only (no Camp/Proposal state
-  // corruption) and accepted rather than fixed here.
-  // `postCommitProvenanceErrors` (revokeArchivedSessionClaims) are always
-  // included — they already ran (or were skipped, per their own
-  // `appliedFields.length`/`orphanedSessions.length` guards above)
-  // independently of the writeChangeLogs/recordReviewDecision
-  // duplicate-retry discriminator below, which only applies to THOSE two
-  // steps.
+  // Suppress duplicate metrics when another reviewer already applied all
+  // selected fields under the lock. A keep-only round still records decisions.
   const provenanceErrors = [
     ...facts.sessionTimesKept.map((message): ProvenanceError => ({ step: 'sessionTimeKept', message })),
     ...postCommitProvenanceErrors,
@@ -589,7 +558,6 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
           effectiveChanges: decision.effectiveChanges,
           reviewerNotes: decision.reviewerNotes,
           feedbackTags,
-          changeLogs,
           keepPending,
         })),
   ];
@@ -723,6 +691,10 @@ export async function applyBatchAcceptedClaims(
         outcomes.push({ proposalId, field, status: 'excluded_not_corroborated', message: 'Changes a value a reviewer approved in the last 30 days; review it individually.' });
         continue;
       }
+      if (proposal.individualOnly || proposal.newerFields?.includes(field) || !isBatchSelectableFieldClaim(proposal.proposedChanges[field], corroboration.exact, field)) {
+        outcomes.push({ proposalId, field, status: 'excluded_not_corroborated', message: 'Check this field in the individual review before applying it.' });
+        continue;
+      }
       corroboratedFields.push(field);
     }
 
@@ -795,6 +767,13 @@ async function applyBatchAcceptedFieldsForProposal(
       narrowedChanges = pickFields(proposal.proposedChanges, newlyAppliedFields);
       assertApplicableValues(narrowedChanges, newlyAppliedFields);
       await assertNoNewerEdits(client, proposal.id, newlyAppliedFields);
+      const review = await client.query(
+        `SELECT ${INDIVIDUAL_REVIEW_SQL} OR (${SUPERSEDED_FIELDS_SQL} && $2::text[]) AS required
+         FROM "CampChangeProposal" p WHERE p.id=$1`, [proposal.id, newlyAppliedFields],
+      );
+      if (review.rows[0]?.required) {
+        throw new ReviewApplyConflictError('Review this listing individually. The listing changed, the crawl needs checking, or a review has started.');
+      }
       const proposalSnapshot = proposal.snapshotRef && approvedFieldsRequireSnapshot(narrowedChanges, newlyAppliedFields)
         ? await exactProposalSnapshot(proposal)
         : undefined;
@@ -841,6 +820,8 @@ async function applyBatchAcceptedFieldsForProposal(
     }
     await transitionProposalStatus(client, proposal.id, keepPending, newlyAppliedFields, actor, BATCH_ACCEPT_REVIEWER_NOTES, undefined);
 
+    // Subsequent reviews use this history to protect newer edits.
+    await writeChangeLogs(changeLogs, client);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -856,12 +837,6 @@ async function applyBatchAcceptedFieldsForProposal(
   // nothing new to record as Evidence/changelog/audit-claim provenance.
   if (newlyAppliedFields.length === 0) {
     return { outcomes, claims: [] };
-  }
-
-  try {
-    await writeChangeLogs(changeLogs);
-  } catch (err) {
-    console.error('applyBatchAcceptedClaims: writeChangeLogs failed (non-fatal):', err);
   }
 
   try {
@@ -966,7 +941,9 @@ function checkCitations(changes: ProposedChanges, fields: readonly string[], cit
       continue;
     }
     if (!Array.isArray(diff.new)) {
-      checks.set(field, { reviewed: Boolean(diff.excerpt?.trim()) });
+      const registration = field === 'registrationOpenDate' || field === 'registrationCloseDate';
+      checks.set(field, { reviewed: Boolean(diff.excerpt?.trim()) &&
+        (!registration || registrationDateInQuote(diff.excerpt!, String(diff.new))) });
       continue;
     }
     const citations = diff.rowCitations;
@@ -1326,24 +1303,14 @@ async function lockAndCheckProposal(client: PoolClient, proposalId: string): Pro
 // value or finishing a partial review of other fields must still work.
 async function assertNoNewerEdits(client: PoolClient, proposalId: string, fields: string[]) {
   if (!fields.length) return;
-  const relevant = new Set(fields);
-  for (const [list, { column }] of Object.entries(ENUM_ARRAY_TWIN)) {
-    if (relevant.has(list) || relevant.has(column)) {
-      relevant.add(list);
-      relevant.add(column);
-    }
-  }
-  const { rows } = await client.query<{ fieldName: string }>(
-    `SELECT DISTINCT edit."fieldName"
-       FROM "CampChangeProposal" p JOIN "CampChangeLog" edit ON edit."campId" = p."campId"
-      WHERE p.id = $1 AND edit."proposalId" IS DISTINCT FROM p.id
-        AND edit."changedAt" > p."createdAt" AND edit."fieldName" = ANY($2::text[])
-      ORDER BY edit."fieldName"`,
-    [proposalId, [...relevant]],
+  const { rows: [row] } = await client.query<{ newer: string[] }>(
+    `SELECT ${NEWER_FIELDS_SQL} AS newer FROM "CampChangeProposal" p WHERE p.id=$1`, [proposalId],
   );
-  if (rows.length) {
+  const conflicts = row.newer.filter(field => fields.includes(field));
+  if (conflicts.length) {
     throw new ReviewApplyConflictError(
-      `Newer edits exist for ${rows.map(row => row.fieldName).join(', ')}. Keep the current values for those fields and review the remaining changes. Nothing was applied.`,
+      `Newer edits exist for ${conflicts.join(', ')}. Keep the current values for those fields and review the remaining changes. Nothing was applied.`,
+      conflicts,
     );
   }
 }
@@ -1973,7 +1940,7 @@ async function transitionProposalStatus(
 }
 
 /**
- * Provenance writes happen outside the transaction — failures here are
+ * Review metrics are written outside the transaction — failures here are
  * non-fatal (the Review Apply itself already committed) and are collected
  * rather than thrown or silently swallowed.
  */
@@ -1985,17 +1952,9 @@ async function recordProvenance(opts: {
   readonly effectiveChanges: ProposedChanges;
   readonly reviewerNotes: string | undefined;
   readonly feedbackTags: string[] | undefined;
-  readonly changeLogs: ChangeLogEntry[];
   readonly keepPending: boolean;
 }): Promise<ProvenanceError[]> {
   const provenanceErrors: ProvenanceError[] = [];
-
-  try {
-    await writeChangeLogs(opts.changeLogs);
-  } catch (logErr) {
-    console.error('writeChangeLogs failed (non-fatal):', logErr);
-    provenanceErrors.push({ step: 'writeChangeLogs', message: String(logErr) });
-  }
 
   try {
     await recordReviewDecision({

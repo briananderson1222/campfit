@@ -31,7 +31,9 @@ After deployment, the signed-in production check looks for a correction or an em
 
 ## Review workflow for moderators
 
-1. Open a proposal from the queue and compare the current and proposed values with the supplied evidence. Open the source snapshot when needed.
+1. Open a proposal and compare the current listing, source quote and crawl date. **Edited since crawl** finds listings with later changes. **Keep all newer values** protects those fields and leaves unrelated decisions alone. A new provider or website affects every field. A related edit, such as a change in registration status, calls for a separate check of the opening date.
+   - **Past registration dates** finds proposals with earlier openings or deadlines. Compare the full date with the next session and the provider’s published season. A summer 2027 camp may have opened in December 2026. A page saying “January 12” alone leaves the year uncertain.
+   - Use **Change decision** to revisit a saved choice, then enter the confirmed day or choose **Could not confirm** and give a reason. Accepting a past date requires a season check. The check is saved with that date in the field history.
 2. Keep the current value, use the proposal or correct a supported scalar field before accepting it. Structured values stay read-only in Survey. Use the record editor for changes to those values.
 3. Wait for the saved-decision count. A retry keeps local decisions after a failed save. A conflict requires reloading the other reviewer's decisions and re-entering any unsaved work.
 4. Use **Apply & Keep Reviewing** to write selected changes and leave the proposal open. Applied fields lock. **Apply & Resolve** closes a completed review. Rejecting remaining changes preserves earlier writes. Notes are submitted with the action.
@@ -59,7 +61,8 @@ On an approved directory source, choose **Run discovery**. Open **Pages to check
    - **Unusable model response** offers **Retry camp details** for ages, grades, dates, prices and registration. This checks the program heading and keeps the listing name. Use a full crawl to review a rename. Saving a corrected website switches back to a full retry. A 150-second model timeout preserves existing review work.
    - Use **Follow retry** to see the result. Reload the queue if another person changed the link or started a review. If the session expires, sign in again and confirm the save. Admins can add a hint for an entire domain. Check the saved domain first. Both full crawls and focused retries use the hint. Avoid restricting the whole domain to one season or location, since a partial list can remove other sessions.
 4. Open **Review this run** or go to **Review** and start with **Upcoming sessions**. Check the year, local site, dates, fees and registration status against the provider. **Dates, fees or registration** includes past seasons too. Check **Partial reads** for omitted information. A missing snapshot reference is one kind of evidence problem. The individual review also warns if a referenced snapshot cannot be verified. Resolve missing evidence before relying on a citation.
-5. Use the Survey steps above. Never treat a completed crawl or an intact snapshot as an endorsement of the proposed values. Check the public camp page after applying a change.
+5. If an old capture is missing, open the review and use **Recrawl**. With saved work, **Recrawl and replace if successful** asks before replacing the remaining choices. A failed, empty or partial read leaves the review open. A **Review preserved** outcome means CampFit kept the earlier proposal. Reload to see current decisions.
+6. Use the Survey steps above. Never treat a completed crawl or an intact snapshot as an endorsement of the proposed values. Check the public camp page after applying a change.
 
 When a camp appears twice under different names, open **Compare camps on this site** on a public listing or draft. Find the other program by name or address. Check location, provider, age group and dates before choosing **Merge duplicate** on the record to archive. The confirmation names the record that will remain. Decision history opens after the merge.
 
@@ -93,7 +96,7 @@ In GitHub Actions, choose **Weekly Camp Scraper**, select the deployed branch an
 | `report` | Count active listings, coverage, shared websites, review backlog and failure categories. |
 | `evidence` | Read and check stored captures and citation text for up to 1,000 recent pending proposals. Logs contain totals. |
 | `refresh` | Preview due existing camps. A live job skips pending reviews and attempts in the last 24 hours unless a website has since been corrected. Corrections do not override pending reviews. |
-| `stale-reviews` | Revisit untouched proposals older than 30 days after the 24-hour cooldown. Skip open Survey sessions. Require a complete capture covering every previous field before replacing a proposal. |
+| `stale-reviews` | Revisit untouched proposals older than 30 days after the 24-hour cooldown. Skip open Survey sessions. Require a complete new capture covering every outstanding field. Only a later edit to the same field retires an old suggestion. A change during the crawl preserves the review. |
 | `retry-extraction` | Retry failed extractions with a smaller set of fields on unchanged URLs without pending reviews. Use a small limit and check whether it helps before repeating. |
 | `sources` | Test the curated sources or one source key. A live run can discover new listings. The Monday job runs this operation at 06:00 UTC. |
 
@@ -143,6 +146,8 @@ For booking pages, compare the date heading and each weekday’s hours with the 
 - Weekly price limits compare only weekly rates and exclude amounts equal to the selected “Under” limit. Clear the limit to see daily rates, session prices and camps without a listed price.
 
 ## Running the checks
+
+The browser suite builds the app once in production mode under `.next/audit` and starts it with the same local settings. This keeps the test login service separate from the normal build. Finish any regular Next.js build before starting the suite because that build cleans `.next`.
 
 **Both database suites drop and recreate the public schema.** Create two empty, disposable databases on loopback. The browser harness requires the exact database name below, explicit credentials and port, and free ports 3198 and 54349. Substitute local test credentials in these examples.
 

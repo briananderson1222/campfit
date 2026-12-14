@@ -69,15 +69,15 @@ function sourceHost(sourceUrl: string | undefined): { href: string | undefined; 
  * (exact-corroborated real diffs) vs. plain (populate or uncorroborated;
  * still requires the existing single-proposal `applyProposalReview` flow). */
 export function corroboratedFieldChips(
-  proposal: Pick<RankedProposal, 'proposedChanges' | 'fieldCorroboration'>,
+  proposal: Pick<RankedProposal, 'proposedChanges' | 'fieldCorroboration' | 'newerFields' | 'individualOnly' | 'sourceUrl'>,
 ): FieldChip[] {
   return prioritizedFields(Object.keys(proposal.proposedChanges)).map((field) => {
     const corroboration = proposal.fieldCorroboration[field];
     const diff = proposal.proposedChanges[field];
-    const source = sourceHost(diff?.sourceUrl);
+    const source = sourceHost(diff?.sourceUrl ?? proposal.sourceUrl);
     return {
       field,
-      selectable: isBatchSelectableFieldClaim(diff, corroboration?.exact === true),
+      selectable: !proposal.individualOnly && !proposal.newerFields?.includes(field) && isBatchSelectableFieldClaim(diff, corroboration?.exact === true, field),
       corroboratingCount: corroboration?.corroboratingProposalIds.length ?? 0,
       excerpt: diff?.excerpt ?? null,
       excerptPreview: excerptPreview(diff?.excerpt),
