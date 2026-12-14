@@ -1,4 +1,4 @@
-import { extract } from "@kontourai/traverse";
+import { extract, type ExtractionProvider } from "@kontourai/traverse";
 import { rememberPreparedText } from "./prepared-text";
 import {
   buildSnapshotSourceRef,
@@ -8,6 +8,7 @@ import {
   type FetchAndExtractResult,
   type FetchSourceOptions,
   type SourceConfig,
+  type Snapshot,
 } from "@kontourai/traverse/fetch";
 
 import { fingerprintSnapshotContent } from "./content-fingerprint";
@@ -20,6 +21,10 @@ import { fingerprintSnapshotContent } from "./content-fingerprint";
 export interface UnchangedContentCheck {
   readonly priorFingerprint: string | null;
 }
+
+// Choose against the captured body, including a re-served 304. The provider
+// identity must participate in the unchanged check as well as the extraction.
+export type SnapshotProvider = (snapshot: Snapshot) => ExtractionProvider | undefined;
 
 export type FetchAndExtractOutcome = FetchAndExtractResult & {
   /** Fingerprint of the fetched snapshot's prepared text. Present only with an {@link UnchangedContentCheck}. */
@@ -48,6 +53,7 @@ export async function fetchAndExtractWithRevalidation(
   opts: FetchAndExtractOptions,
   revalidate = false,
   unchanged?: UnchangedContentCheck,
+  selectProvider?: SnapshotProvider,
 ): Promise<FetchAndExtractOutcome> {
   if (!revalidate || (opts.mode ?? "live") === "replay" || config.render) {
     return fetchAndExtract(config, opts);
@@ -66,11 +72,12 @@ export async function fetchAndExtractWithRevalidation(
   const sourceRef = buildSnapshotSourceRef(snapshot);
   if (!unchanged && snapshot.notModified) return { fetch: fetchResult, sourceRef };
 
+  const provider = selectProvider?.(snapshot) ?? opts.provider;
   const contentFingerprint = unchanged
     ? fingerprintSnapshotContent(snapshot.bodyBytes ?? snapshot.body, snapshot.contentType, {
         targetSchema: opts.targetSchema,
         fieldHints: opts.fieldHints,
-        provider: opts.provider.name,
+        provider: provider.name,
       })
     : undefined;
   if (unchanged && contentFingerprint !== undefined && contentFingerprint === unchanged.priorFingerprint) {
@@ -82,7 +89,7 @@ export async function fetchAndExtractWithRevalidation(
     contentType: snapshot.contentType,
     sourceRef,
     targetSchema: opts.targetSchema,
-    provider: opts.provider,
+    provider,
     fieldHints: opts.fieldHints,
     maxContentChars: opts.maxContentChars,
     prep: opts.prep,

@@ -8,6 +8,9 @@ const headings = new Map([
   ['odassy-7-9', 'Camp Odyssey'],
 ]);
 
+export const lakewoodHeadings = [...headings.values()];
+export const sectionReader = 'lakewood-program-ages-v1';
+
 export function providerHeading(url: string, community: string, slug: string, listing: string) {
   if (community !== 'denver' || url !== lakewoodPage) return;
   const heading = headings.get(slug);

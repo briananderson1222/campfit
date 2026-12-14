@@ -6,6 +6,7 @@ import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { getCrawlRun } from '@/lib/admin/crawl-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { sectionReader } from '@/lib/ingestion/program-headings';
 import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
 
 // Never print site content, model output, or account information to public CI.
@@ -78,6 +79,11 @@ async function refresh() {
     totals.preserved += run.campLog.filter(item => item.status === 'review_preserved').length;
     totals.incomplete += run.campLog.filter(item => item.incomplete).length;
     totals.proposals += run.newProposals;
+    const sectionChecks = run.campLog.filter(item => item.model === 'traverse:' + sectionReader);
+    if (sectionChecks.length) log('Program section checks', JSON.stringify({
+      attempted: sectionChecks.length, errors: sectionChecks.filter(item => item.error).length,
+      ageChanges: sectionChecks.filter(item => item.fieldsChanged?.includes('ageGroups')).length,
+    }));
     log('Batch totals', JSON.stringify({ ...totals, failures }));
     // Dozens of camps may be on one page. Count independent failures
     // before stopping for a provider outage. A guarded match is a response.

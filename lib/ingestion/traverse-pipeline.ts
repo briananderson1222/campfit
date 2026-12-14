@@ -89,7 +89,7 @@ import {
   type ExtractionProvider,
   type PreparedArtifact,
 } from "@kontourai/traverse";
-import { fetchAndExtractWithRevalidation, type FetchAndExtractOutcome } from "./traverse-fetch-extract";
+import { fetchAndExtractWithRevalidation, type FetchAndExtractOutcome, type SnapshotProvider } from "./traverse-fetch-extract";
 import { CAMP_TARGET_SCHEMA, CAMP_FIELD_HINTS } from "./traverse-schema";
 import {
   buildTraverseItemProposalRecords,
@@ -128,6 +128,8 @@ export type TraverseProposalSink = (
 
 export interface TraversePipelineDeps {
   provider: ExtractionProvider;
+  /** Optional source-specific reader for revalidating HTTP recrawls. */
+  selectProvider?: SnapshotProvider;
   store: SnapshotStore;
   sink: TraverseProposalSink;
   /** fetch mode; default "live-with-capture" (prod). Tests/replay pass "replay". */
@@ -577,6 +579,7 @@ async function runFetchAndExtractAttempt(
         opts,
         true,
         deps.priorContentFingerprint === undefined ? undefined : { priorFingerprint: deps.priorContentFingerprint },
+        deps.selectProvider,
       )
     : await fetchAndExtract(config, opts);
   // Session times are placed by their line (prepared-text.ts); both paths keep the text.
