@@ -2069,6 +2069,8 @@ test('an approved representative submits a sourced correction for moderation wit
     await page.getByRole('button',{name:'Request listing access'}).click();
     await expect(page.getByText(/Your request is awaiting/)).toBeVisible();
     await login(admin,'admin','/admin/inbox');
+    const inbox = await admin.reload();
+    expect(inbox?.headers()['referrer-policy']).toBe('same-origin');
     const request=admin.locator('form').filter({hasText:'Clay Mountain'});
     await request.getByLabel(/Official page/).fill('https://studio.example/team');
     await request.getByRole('checkbox').check();
@@ -2082,6 +2084,7 @@ test('an approved representative submits a sourced correction for moderation wit
     await expect(page.getByText('Update sent for review.')).toBeVisible();
     await request.getByRole('checkbox').check();
     await request.getByText('Revoke access').click();
+    await expect(admin.getByRole('heading', { name: 'Private requests' })).toBeVisible();
     await expect(request).toHaveCount(0);
     await admin.goto('/admin/review?tab=reports');
     await expect(admin.getByText(/Approved provider submission/)).toBeVisible();
