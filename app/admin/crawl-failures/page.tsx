@@ -6,10 +6,11 @@ import { UnassignedSourceFailuresTable } from './unassigned-source-failures-tabl
 
 export const dynamic = 'force-dynamic';
 
-export default async function CrawlFailuresPage() {
+export default async function CrawlFailuresPage({ searchParams }: { searchParams?: Promise<{show?:string}> } = {}) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
 
+  const show = (await searchParams)?.show;
   const year = summerYear(new Date());
   const rows = await getUncrawlableCamps({
     year,
@@ -23,14 +24,14 @@ export default async function CrawlFailuresPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-extrabold text-bark-700">Uncrawlable Camps</h1>
+        <h1 className="font-display text-3xl font-extrabold text-bark-700">Crawl follow-up</h1>
         <p className="mt-1 text-sm text-bark-400">
-          These attempts failed in the past 45 days. Start with public camps missing {year} dates. Check pending changes before retrying.
+          The latest unresolved results from the past 45 days. Start with public camps missing {year} dates. A preserved review means the crawler kept the existing proposal.
           {rows.length === 1000 && ' Only the first 1,000 results are shown.'}
         </p>
       </div>
 
-      <CrawlFailuresTable year={year} rows={rows} canManageHints={auth.access.isAdmin} />
+      <CrawlFailuresTable key={show} initialView={show} year={year} rows={rows} canManageHints={auth.access.isAdmin} />
 
       {unassignedSourceFailures === null
         ? <p role="alert">Unassigned source failures are unavailable. Reload to try again.</p>

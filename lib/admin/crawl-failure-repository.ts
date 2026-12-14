@@ -1,5 +1,5 @@
 import { classifyError } from './crawl-error-kind';
-import { PENDING_SQL, WEBSITE_SQL } from './crawl-queue';
+import { OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL } from './crawl-queue';
 import { summerYear } from '@/lib/types';
 import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
@@ -66,24 +66,6 @@ export async function getUncrawlableCamps(opts?: {
   const year = values.push(opts?.year ?? summerYear(new Date()));
   const result = await pool.query<UncrawlableCampRow>(
     `
-      WITH recent_errors AS (
-        SELECT
-          cr.id AS run_id,
-          cr."startedAt",
-          entry->>'campId' AS camp_id,
-          entry->>'error' AS error,
-          entry->>'url' AS url
-        FROM "CrawlRun" cr
-        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(cr."errorLog", '[]'::jsonb)) entry
-        WHERE cr."startedAt" >= now() - interval '45 days'
-      ),
-      ranked AS (
-        SELECT
-          recent_errors.*,
-          row_number() OVER (PARTITION BY camp_id ORDER BY "startedAt" DESC) AS rn,
-          count(*) OVER (PARTITION BY camp_id) AS failure_count
-        FROM recent_errors
-      )
       SELECT
         c.id AS "campId",
         c.name AS "campName",
@@ -96,20 +78,17 @@ export async function getUncrawlableCamps(opts?: {
         c."communitySlug",
         c."websiteUrl",
         COALESCE(provider."requiresRender", false) AS "requiresRender",
-        ranked.error AS "latestError",
-        ranked.url AS "latestUrl",
-        ranked.run_id AS "latestRunId",
-        ranked."startedAt" AS "latestStartedAt",
-        ranked.failure_count::int AS "failureCount"
-      FROM ranked
-      JOIN "Camp" c ON c.id = ranked.camp_id
+        issue.error AS "latestError",
+        issue.url AS "latestUrl",
+        issue.run_id AS "latestRunId",
+        issue."startedAt" AS "latestStartedAt",
+        issue.failure_count::int AS "failureCount"
+      FROM "Camp" c JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
       LEFT JOIN "Provider" provider ON provider.id = c."providerId"
-      WHERE ranked.rn = 1
-        AND ${ACTIVE_CAMP_SQL}
-        AND (c."lastCrawledAt" IS NULL OR c."lastCrawledAt" < ranked."startedAt")
+      WHERE ${ACTIVE_CAMP_SQL}
         ${communityScope.clause}
         ${filters.join(' ')}
-      ORDER BY ranked.failure_count DESC, ranked."startedAt" DESC
+      ORDER BY issue.failure_count DESC, issue."startedAt" DESC
       LIMIT $${values.length + 1}
     `,
     [...values, limit],
@@ -133,7 +112,7 @@ export function canRetryExtraction(row: UncrawlableCampRow) {
 
 export async function getUncrawlableCampCount(communitySlugs?: string[]) {
   const rows = await getUncrawlableCamps({ communitySlugs, limit: 500 });
-  return rows.length;
+  return rows.filter(row => classifyError(row.latestError) !== 'REVIEW_PRESERVED').length;
 }
 
 export interface UnassignedSourceFailureRow {

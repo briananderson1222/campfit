@@ -381,9 +381,14 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(result.entry(other).fieldsChanged).toContain('city');
   });
 
-  it('records linked schedule PDFs even when the page yields no programs', async () => {
+  it('keeps linked schedule PDFs and local session lists as leads even when no programs match', async () => {
     const id = await seedCamp();
     fixture.html = `<main><h1>Registration opens in January</h1>
+      <a href="/session-list#grade">Sessions</a>
+      <a href="/session-list">Summer sessions</a>
+      <a href="/sessions?key=private">Sessions</a>
+      <a href="/calendar-login">Account</a>
+      <a href="https://other.example/session-list">Camp sessions</a>
       <a href="/calendar.PDF#page=2">Planning calendar</a>
       <a href="/calendar.PDF">Calendar</a>
       <a href="https://files.example/camps.pdf">Summer at a glance</a>
@@ -393,6 +398,7 @@ describe('program identity and citation checks before applying a proposal', () =
     const result = await crawl([id]);
     expect(result.entry(id).scheduleDocuments).toEqual([
       'https://pineridge.example.test/calendar.PDF', 'https://files.example/camps.pdf',
+      'https://pineridge.example.test/session-list',
     ]);
     expect(await proposalsFor(id)).toHaveLength(0);
   });

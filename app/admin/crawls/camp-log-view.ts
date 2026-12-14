@@ -118,3 +118,20 @@ export function retryTargets(run: Pick<CrawlRun, 'campLog' | 'errorLog' | 'campI
   const targets = run.status === 'FAILED' ? [...(run.campIds ?? []), ...failed] : [...failed];
   return [...new Set(targets)].filter(id => id && id !== 'run' && !id.startsWith('source:') && !done.has(id));
 }
+
+// Older runs can have only an errorLog entry, or the same protected review
+// in both logs. Never reclassify a run-level failure or an unfinished run.
+export function runOutcome(run: Pick<CrawlRun, 'status' | 'campLog' | 'errorLog' | 'processedCamps' | 'totalCamps' | 'errorCount'>) {
+  const errors = run.errorLog ?? [];
+  const items = run.campLog ?? [];
+  const legacy = errors.filter(item => item.error?.startsWith('review-preserved:'));
+  const protectedItems = items.filter(item => campLogOutcome(item) === 'preserved');
+  const linked = new Set(protectedItems.map(item => item.campId));
+  const missing = legacy.filter(entry => !linked.has(entry.campId));
+  const preserved = protectedItems.length + missing.length;
+  const failed = Math.max(0, run.errorCount - legacy.length, errors.length - legacy.length,
+    items.filter(item => campLogOutcome(item) === 'error').length);
+  const onlyPreserved = preserved > 0 && preserved === run.processedCamps && preserved >= run.totalCamps && !failed;
+  const status = run.status !== 'RUNNING' && onlyPreserved ? 'Preserved' : run.status;
+  return { status, failed, preserved, missing };
+}

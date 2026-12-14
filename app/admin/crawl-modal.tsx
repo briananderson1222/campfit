@@ -174,7 +174,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                         {camp.websiteUrl?.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}
                         {' · '}{camp.lastCrawledAt ? 'Crawled ' + new Date(camp.lastCrawledAt).toLocaleDateString() : 'No completed crawl'}
                         {camp.lastCrawlAttemptAt && (!camp.lastCrawledAt || new Date(camp.lastCrawlAttemptAt) > new Date(camp.lastCrawledAt)) &&
-                          ' · Failed ' + new Date(camp.lastCrawlAttemptAt).toLocaleDateString()}
+                          ' · Last attempt ' + new Date(camp.lastCrawlAttemptAt).toLocaleDateString()}
                         {camp.pendingReview && ' · Pending review'}
                       </p>
                     </li>)}

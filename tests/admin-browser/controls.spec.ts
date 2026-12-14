@@ -373,13 +373,14 @@ test('staff can see crawl gaps and inspect a linked schedule without treating it
       VALUES ('document',ARRAY['clay'],'COMPLETED',1,1,now(),$1)`, [JSON.stringify([{
     campId: 'clay', campName: 'Clay Explorers', url: 'https://arts.example/clay', status: 'no_changes',
     model: 'fixture', proposals: 0, durationMs: 110, fieldsChanged: [], processedAt: new Date().toISOString(),
-    scheduleDocuments: [schedule],
+    scheduleDocuments: [schedule, 'https://arts.example/session-list'],
   }])]);
   await login(page, 'admin', '/admin/crawls?runId=document');
   const run = page.locator('#document');
-  await run.getByRole('button', { name: /Check PDF/ }).click();
+  await run.getByRole('button', { name: /Check schedule links/ }).click();
   await expect(run.getByRole('link', { name: schedule })).toHaveAttribute('href', schedule);
-  await expect(run).toContainText('This crawl only checked the web page');
+  await expect(run.getByRole('link', { name: 'https://arts.example/session-list' })).toBeVisible();
+  await expect(run).toContainText('Check these links separately');
   await page.getByRole('button', { name: 'Run crawl', exact: true }).click();
   const preview = page.getByRole('dialog');
   await preview.getByLabel('What should we check?').selectOption('missing');
@@ -1126,15 +1127,15 @@ test('moderators can retry a failed extraction and see when the review queue cha
   ])]);
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
-  await main.getByLabel('Failure Type').selectOption({ label: 'Wrong program or season' });
+  await main.getByRole('combobox', { name: 'Crawl result' }).selectOption({ label: 'Wrong program or season' });
   await expect(main.getByText(/Find the registration page for this program/)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Retry camp details' })).toHaveCount(0);
-  await main.getByLabel('Failure Type').selectOption('EXTRACTION_FAILED');
+  await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('EXTRACTION_FAILED');
   await expect(main.getByText(/keeps the listing name and checks ages, grades/)).toBeVisible();
   await db.query(`UPDATE "CampChangeProposal" SET status='PENDING' WHERE id='shared-review'`);
   await main.getByRole('button', { name: 'Retry camp details' }).click();
   await expect(main.getByText(/Reload the queue before retrying/)).toBeVisible();
-  const filter = main.getByLabel('Failure Type');
+  const filter = main.getByRole('combobox', { name: 'Crawl result' });
   let release!: () => void;
   const scripts = new Promise<void>(resolve => { release = resolve; });
   const assets = '**/_next/static/**';
@@ -1167,13 +1168,17 @@ test('repair a broken link, correct a rejected edit and follow the retry without
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
   await page.setViewportSize({ width: 375, height: 800 });
-  await main.getByLabel('Failed website').selectOption('arts.example');
-  await expect(main.getByText('Showing 2 of 2 matching camps · 3 unresolved failures')).toBeVisible();
+  await main.getByLabel('Website at crawl').selectOption('arts.example');
+  await expect(main.getByText('Showing 2 of 2 matching camps · 1 failed · 1 preserved')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await main.getByLabel('Failure Type').selectOption('REVIEW_PRESERVED');
+  await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('REVIEW_PRESERVED');
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeDisabled();
   await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=paint');
-  await main.getByLabel('Failure Type').selectOption('MISSING_PAGE');
+  await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('MISSING_PAGE');
+  await expect(main.locator('span').filter({ hasText: /^Missing page$/ })).toBeVisible();
+  await expect(main.getByText('http-error: HTTP 404', { exact: true })).toBeHidden();
+  await main.getByText('Technical details', { exact: true }).click();
+  await expect(main.getByText('http-error: HTTP 404', { exact: true })).toBeVisible();
   const input = main.getByLabel('Fix website URL');
   const save = main.getByRole('button', { name: 'Save website URL' });
   const retry = main.getByRole('button', { name: 'Retry', exact: true });
@@ -1534,13 +1539,13 @@ test('moderators can isolate public camps missing season dates and see when an e
   await login(page, 'moderator', '/admin/crawl-failures');
   await page.setViewportSize({ width: 375, height: 800 });
   const main = page.locator('main').last();
-  await expect(main.getByText('Showing 3 of 3 matching camps · 3 unresolved failures')).toBeVisible();
+  await expect(main.getByText('Showing 3 of 3 matching camps · 2 failed · 1 preserved')).toBeVisible();
   await main.getByLabel('Listing', { exact: true }).selectOption('MISSING');
   await expect(main.getByText('Art Club', { exact: true })).toBeVisible();
   await expect(main.getByText(/The earlier review is closed/)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
   await main.getByLabel('Review status').selectOption('PENDING');
-  await expect(main.getByText(/No uncrawlable camps match/)).toBeVisible();
+  await expect(main.getByText(/No camps match/)).toBeVisible();
   await main.getByLabel('Listing', { exact: true }).selectOption('PUBLIC');
   await main.getByLabel('Search', { exact: true }).fill('old.example');
   await expect(main.getByRole('link', { name: 'Failed URL' })).toHaveAttribute('href', 'https://old.example/dated');
@@ -1700,20 +1705,33 @@ test('offline fallback retries only document loads without caching private data'
   const online = await page.goto('/privacy');
   expect(online?.status()).toBe(200);
   expect(online?.fromServiceWorker()).toBe(true);
-  await context.setOffline(true);
+  // Chromium can still send the worker's fetch after setOffline() resolves.
+  // Break the underlying connection and verify which requests reached it.
+  const disconnected = ['/dashboard', '/api/saves'];
+  const matches = (url: URL) => disconnected.includes(url.pathname);
+  const attempts: string[] = [];
+  await context.route(matches, async route => {
+    const request = route.request();
+    const owner = request.serviceWorker() ? 'worker' : 'page';
+    attempts.push(`${owner} ${request.method()} ${new URL(request.url()).pathname}`);
+    await route.abort('internetdisconnected');
+  });
   try {
     const offline = await page.goto('/dashboard');
+    expect(attempts).toContain('worker GET /dashboard');
     expect(offline?.fromServiceWorker()).toBe(true);
     expect(offline?.status()).toBe(503);
+    expect(offline?.headers()['cache-control']).toBe('no-store');
     await expect(page.getByRole('heading')).toHaveText('We couldn’t connect');
     expect(await page.evaluate(() => caches.keys())).toEqual([]);
     for (const method of ['GET', 'POST']) {
       expect(await page.evaluate(async method => {
         try { await fetch('/api/saves', { method }); return true; } catch { return false; }
       }, method)).toBe(false);
+      expect(attempts).toContain(`page ${method} /api/saves`);
     }
   } finally {
-    await context.setOffline(false);
+    await context.unroute(matches);
   }
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page).toHaveURL(/auth\/login/);
@@ -1911,8 +1929,8 @@ test('two verified families can share a week and revoke access on mobile', async
     await page.getByRole('button', { name:'Copy private link' }).click();
     const invite = await page.getByLabel('Private plan link').inputValue();
     const plan = page.url();
-    await page.getByLabel(week.label).check();
-    await page.getByLabel('Arts & Crafts').check();
+    await page.getByRole('checkbox', { name: week.label }).check();
+    await page.getByRole('checkbox', { name: 'Arts & Crafts' }).check();
     await page.getByRole('button', {name:'Share my choices'}).click();
     const card = page.getByRole('article').filter({hasText:'Studio by the Lake'});
     await card.getByRole('button', {name:'Interested'}).click();
@@ -1930,7 +1948,7 @@ test('two verified families can share a week and revoke access on mobile', async
     await friend.goto(invite);
     await friend.getByRole('button',{name:'Join private plan'}).click();
     await expect(friend.getByText('Friend available')).toBeVisible();
-    await friend.getByLabel(week.label).check();
+    await friend.getByRole('checkbox', { name: week.label }).check();
     await expect(friend.getByText('Both families',{exact:true})).toBeVisible();
     await friend.getByRole('button',{name:'Share my choices'}).click();
     await expect(friend.getByText(/1 week in common at last save/)).toBeVisible();
@@ -2231,5 +2249,33 @@ test('unreadable old evidence blocks only the cited suggestion before applying',
     });
   } finally {
     await db.query(`DELETE FROM "Camp" WHERE id='snapshot-old'`);
+  }
+});
+
+test('the monitor separates protected legacy reviews from retryable failures on a phone', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "CrawlRun" (id,"campIds",status,"totalCamps","processedCamps","errorCount","completedAt","errorLog")
+    VALUES ('protected-history',ARRAY['paint'],'FAILED',1,1,1,now(),$1)`, [JSON.stringify([
+    { campId: 'paint', url: 'https://arts.example/paint', error: 'review-preserved: pending changes' },
+  ])]);
+  try {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await login(page, 'moderator', '/admin/crawls?runId=protected-history');
+    const run = page.locator('#protected-history');
+    await expect(run.getByText('Preserved', { exact: true })).toBeVisible();
+    await expect(run).not.toContainText(/failed before|1 error|review-preserved:/);
+    await expect(run.getByRole('button', { name: /Retry/ })).toHaveCount(0);
+    await expect(run.getByRole('link', { name: 'Check current review' })).toHaveAttribute('href', '/admin/review?campId=paint');
+    await page.getByRole('link', { name: /\d+ preserved reviews?$/ }).click();
+    await expect(page.getByRole('combobox', { name: 'Crawl result' })).toHaveValue('REVIEW_PRESERVED');
+    await expect(page.getByText(/0 failed · [1-9]\d* preserved/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Failed URL' })).toHaveCount(0);
+    await page.goBack();
+    await page.getByRole('link', { name: /\d+ failed crawls?$/ }).click();
+    await expect(page.getByRole('combobox', { name: 'Crawl result' })).toHaveValue('FAILED');
+    await expect(page.getByText(/\d+ failed · 0 preserved/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await db.query(`DELETE FROM "CrawlRun" WHERE id='protected-history'`);
   }
 });

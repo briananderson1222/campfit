@@ -337,7 +337,7 @@ it('rotates due work, scopes counts, and leaves open reviews available only for 
     INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
       SELECT id, "websiteUrl", '{"schedules":{"new":[{"startDate":"2099-07-19"}]}}', 0.5 FROM "Camp" WHERE slug = 'never-crawled-2';
   `);
-  expect(await getQueueSummary(['denver'])).toMatchObject({ active: 7, ready: 1, failed: 1, pending: 1, needsUrl: 2, recent: 2, upcomingReviews: 1 });
+  expect(await getQueueSummary(['denver'])).toMatchObject({ active: 7, ready: 1, failed: 0, preserved: 0, pending: 1, needsUrl: 2, recent: 2, upcomingReviews: 1 });
   expect((await getQueueSummary(['boulder'])).upcomingReviews).toBe(0);
   await db.query(`UPDATE "CampChangeProposal" SET "appliedFields" = ARRAY['schedules'] WHERE "campId" =
     (SELECT id FROM "Camp" WHERE slug = 'never-crawled-2')`);
@@ -448,4 +448,33 @@ it('puts a corrected website back in rotation and records the exact link change'
   expect(await due()).toBe(true);
   expect((await db.query(`SELECT "oldValue"::jsonb AS "oldValue", "newValue"::jsonb AS "newValue" FROM "CampChangeLog" WHERE "campId" = $1`, [camp.id])).rows)
     .toEqual([{ oldValue: 'https://never-1.example.com', newValue: 'https://never-1.example.com/summer' }]);
+});
+
+it('counts protected reviews separately and supersedes obsolete retry targets across both log formats', async () => {
+  await seedCamps();
+  const db = getTestPool();
+  const { rows: [a,b] } = await db.query(`SELECT id FROM "Camp" WHERE slug IN ('never-crawled-1','never-crawled-2') ORDER BY slug`);
+  const ids = [randomUUID(),randomUUID(),randomUUID()];
+  try {
+    await db.query(`INSERT INTO "CrawlRun" (id,"startedAt","errorLog","campLog") VALUES
+      ($1,now()-interval '3 days',$4,'[]'),
+      ($2,now()-interval '2 days','[]',$5),
+      ($3,now()-interval '1 day',$6,'[]')`, [
+      ...ids,
+      JSON.stringify([{campId:a.id,error:'network: failed'}, {campId:b.id,error:'review-preserved: previous'}]),
+      JSON.stringify([{campId:a.id,status:'review_preserved',url:'https://never-1.example.com'}]),
+      JSON.stringify([{campId:b.id,error:'network: failed'}]),
+    ]);
+    const [row] = await getUncrawlableCamps({campId:a.id});
+    expect(row).toMatchObject({latestRunId:ids[1],pendingReview:false, failureCount:1});
+    expect(extractionRetryBlocker(row)).toBe('otherFailure');
+    expect((await getUncrawlableCamps({campId:b.id}))[0]).toMatchObject({latestRunId:ids[2],failureCount:1});
+    expect(await getQueueSummary(['denver'])).toMatchObject({failed:1,preserved:1});
+    expect(await getQueueSummary(['boulder'])).toMatchObject({failed:0,preserved:0});
+    await db.query(`UPDATE "Camp" SET "lastCrawledAt"=now() WHERE id=$1`,[a.id]);
+    expect(await getUncrawlableCamps({campId:a.id})).toEqual([]);
+    expect(await getQueueSummary(['denver'])).toMatchObject({failed:1,preserved:0});
+  } finally {
+    await db.query(`DELETE FROM "CrawlRun" WHERE id=ANY($1)`, [ids]);
+  }
 });
