@@ -630,6 +630,14 @@ export async function runTraverseRecrawlForCamp(
     ? { changes: withheld.changes, decided: [], warnings: [] }
     : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint);
   const proposedChanges = decided.changes;
+  // Keep a prior-season link with the fields it can affect. A reviewer
+  // opening the proposal directly may never see the original crawl log.
+  if (fetchResult.calendarWarning) {
+    for (const field of ['registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'registrationOpenTime', 'schedules', 'pricing']) {
+      const diff = proposedChanges[field];
+      if (diff) proposedChanges[field] = { ...diff, seasonWarning: fetchResult.calendarWarning };
+    }
+  }
   const operatorWarnings = [
     ...(keptName ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),

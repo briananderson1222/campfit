@@ -18,3 +18,10 @@ it('never ignores a selector for another operation', () => {
   expect(() => parseRefreshSlugs('arts,', 'retry-extraction', 1)).toThrow();
   expect(() => parseRefreshSlugs('arts', 'stale-reviews', 1)).toThrow();
 });
+
+it('requires explicit targets for a retry after a parser fix', () => {
+  expect(parseRefreshSlugs('parks,arts', 'retry-empty', 2)).toEqual(['parks', 'arts']);
+  for (const input of [undefined, '', ' ', 'parks,', 'parks,arts,other']) {
+    expect(() => parseRefreshSlugs(input, 'retry-empty', 2)).toThrow();
+  }
+});

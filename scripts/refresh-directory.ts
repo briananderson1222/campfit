@@ -1,5 +1,5 @@
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
-import { canRetryExtraction, extractionRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
@@ -17,25 +17,28 @@ async function refresh() {
   const dry = process.env.DRY_RUN !== 'false';
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
-  const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retryExtraction };
-  const failuresToCheck = retryExtraction ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
+  const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
+  const retry = retryEmpty || retryExtraction;
+  const expected = retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
+  const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retry };
+  const failuresToCheck = retry ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
   if (failuresToCheck && campSlugs) {
     const bySlug = new Map(failuresToCheck.map(row => [row.campSlug, row]));
     const skipped: Record<string, number> = {};
     for (const slug of campSlugs) {
       const row = bySlug.get(slug);
-      const reason = row ? extractionRetryBlocker(row) : 'noUnresolvedFailureIn45Days';
+      const reason = row ? crawlRetryBlocker(row, expected) : 'noUnresolvedFailureIn45Days';
       if (reason) skipped[reason] = (skipped[reason] ?? 0) + 1;
     }
     log('Skipped retry targets', JSON.stringify(skipped));
   }
   const targets = failuresToCheck
     ? failuresToCheck
-        .filter(canRetryExtraction)
+        .filter(row => !crawlRetryBlocker(row, expected))
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
   const pageCache = new Map();
-  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, limit, staleReviewsOnly, retryExtraction }));
+  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, limit, staleReviewsOnly, retryExtraction, retryEmpty }));
   if (dry || !targets.length) return;
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     log('Refresh requires durable snapshot storage');
@@ -54,7 +57,7 @@ async function refresh() {
   for (let i = 0; i < targets.length; i += 10) {
     const ids = targets.slice(i, i + 10).map(c => c.id);
     const result = await runCrawlPipeline({
-      campIds: ids, ...scope, retryUrls: retryExtraction ? selectedUrls : undefined,
+      campIds: ids, ...scope, retryUrls: retry ? selectedUrls : undefined,
       pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,

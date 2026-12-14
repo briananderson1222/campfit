@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { countdown, openingStart } from '@/lib/opening';
 import { careWeek } from '@/lib/care-plan';
-import { priorCalendar } from '@/lib/ingestion/schedule-documents';
+import { priorCalendar, scheduleDocuments } from '@/lib/ingestion/schedule-documents';
 import type { Camp, CampSchedule } from '@/lib/types';
 
 it('handles winter and summer reminders and never invents ambiguous hours', () => {
@@ -19,6 +19,16 @@ it('flags old registration calendars without retaining arbitrary URL details', (
   expect(warning).toContain('2026');
   expect(warning).not.toContain('private');
   expect(priorCalendar(body, 'https://camp.test', 2026)).toBeUndefined();
+});
+
+it('identifies a prior camp guide without treating upload years or private links as evidence', () => {
+  const base = 'https://camp.test';
+  const body = '<a href="/camps-guide-2026.pdf">Accessibility copy</a><a href="/guide?token=private">View 2026 Camps Guide</a>';
+  expect(scheduleDocuments(body, base)).toEqual([base + '/camps-guide-2026.pdf']);
+  expect(priorCalendar(body, base, 2027)).toContain('2026');
+  expect(priorCalendar(body, base, 2027)).not.toContain('private');
+  expect(priorCalendar(body + '<a href="/new">2027 Camp Guide</a>', base, 2027)).toBeUndefined();
+  expect(priorCalendar('<a href="/2025/camp-guide.pdf">2026–27 Camp Guide</a>', base, 2027)).toBeUndefined();
 });
 
 it('compares age-qualified prices across days and does not count unknown hours or costs', () => {
