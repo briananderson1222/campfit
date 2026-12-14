@@ -1,6 +1,6 @@
 import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader } from '@/lib/ingestion/program-headings';
-import { readPattern, type ReadSample } from '@kontourai/lookout';
+import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
 import { refreshWindow } from '@kontourai/directory';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
@@ -37,7 +37,7 @@ interface Source {
   conflict: boolean;
   error: string | null;
   lastRead?: { model: string; partial: boolean } | null;
-  attempts?: { id: string; url: string | null; error: string | null; status: string; skipped: string | null }[];
+  attempts?: SourceAttempt[] | null;
   opens: Date | null;
   openingDate?: string | null;
   openingTime?: string | null;
@@ -60,13 +60,7 @@ export function planSource(row: Source, now: number) {
   const issue = row.error === null ? null : classifyError(row.error);
   const problem = issue && issue !== 'REVIEW_PRESERVED' ? issue : null;
   const urgent = opens != null && opens >= now - 1.5 * day && opens <= now + 7 * day;
-  // A recovered attempt, a new URL or a different failure ends the streak.
-  const recent: ReadSample[] = (row.attempts ?? []).map((a) => ({
-    attempt: a.id,
-    key: JSON.stringify([a.url, a.error ? classifyError(a.error) : null]),
-    outcome: a.status === 'error' ? 'error' : a.status === 'no_changes' && a.skipped ? 'unchanged' : 'changed',
-  }));
-  const trend = readPattern(recent, JSON.stringify([row.websiteUrl, problem]));
+  const trend = sourceReadPattern(row.websiteUrl, problem, row.attempts ?? []);
   const quiet = !problem && trend.outcome === 'unchanged' && trend.streak >= 3;
   const manual =
     problem &&
