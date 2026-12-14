@@ -53,7 +53,9 @@ function send(event:Activity) {
 }
 
 // A settled change counts once. Never send the search, filters or member ID.
-export function useSearchOutcome(active: boolean, pending: boolean, key: string, matches: boolean, restored = '') {
+export function useSearchOutcome(active: boolean, pending: boolean, key: string, matches: boolean, restored = '',
+  recovery?:'search_widen_city'|'search_widen_week') {
+  const hadEmpty = useRef(false);
   const lastRestore = useRef('');
   const suppress = useRef('');
   useEffect(() => {
@@ -63,10 +65,18 @@ export function useSearchOutcome(active: boolean, pending: boolean, key: string,
     }
     if (pending || key === suppress.current) return;
     suppress.current = '';
-    if (!active) return;
-    const timer = window.setTimeout(() => count(matches ? 'search_results' : 'search_empty'), 900);
+    if (!active) {
+      hadEmpty.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      count(matches ? 'search_results' : 'search_empty');
+      if (matches && hadEmpty.current) count('search_recovered');
+      if (!matches && recovery) count(recovery);
+      hadEmpty.current = !matches;
+    }, 900);
     return () => window.clearTimeout(timer);
-  }, [active, pending, key, matches, restored]);
+  }, [active, pending, key, matches, restored, recovery]);
 }
 
 export function SiteMetrics() {

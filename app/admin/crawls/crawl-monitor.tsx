@@ -294,7 +294,7 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
                           <><span>·</span><span className="text-amber-700 font-medium">{counts.incomplete} incomplete</span></>
                         )}
                         {outputCap.truncated > 0 && (
-                          <><span>·</span><span className="text-amber-700" title="Pages where an extraction answer stopped at the model's output cap">{outputCap.truncated} of {outputCap.extracted} hit output cap</span></>
+                          <><span>·</span><span className="text-amber-700" title="CampFit limits the size of each answer. For failed reads, use Retry camp details to check smaller sections with a larger default response limit.">{outputCap.truncated} of {outputCap.extracted} hit output cap</span></>
                         )}
                         {counts.error > 0 && (
                           <><span>·</span><span className="text-red-500 font-medium">{counts.error} errors</span></>

@@ -16,13 +16,16 @@ import { createInMemorySnapshotStore, parseSnapshotSourceRef, type SnapshotStore
 import type { ExtractionProvider } from '@kontourai/traverse';
 
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
-import { createReplayProvider, listingHtml, loadModelOutput, type ReplayRuntime } from '../fixtures/real-crawl/replay';
+import { measured } from '@/lib/ingestion/meter-extraction';
+import { createRelayExtractionProvider } from '@kontourai/traverse/relay';
+import { createReplayRuntime, listingHtml, loadModelOutput, type ReplayRuntime } from '../fixtures/real-crawl/replay';
 
 const fixture = vi.hoisted(() => ({
   proposals: [] as unknown[],
   html: '',
   /** Every model request of the current test, across runs. */
   runtimes: [] as { requests: unknown[] }[],
+  cutoff: false,
   providerFails: false,
   /** Every provider call after the first fails: a multi-chunk page is read only in part. */
   failAfterFirstCall: false,
@@ -40,8 +43,14 @@ vi.mock('next/server', async (importOriginal) => ({
 }));
 
 vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
-  resolveExtractionProvider: () => {
-    const { provider, runtime } = createReplayProvider(fixture.proposals, fixture.model);
+  resolveExtractionProvider: (focused=false,maxTokens=focused ? 4096 : 2048) => {
+    const runtime = createReplayRuntime(fixture.proposals, fixture.model);
+    const provider = createRelayExtractionProvider({maxTokens, runtime:measured({
+      ...runtime, async invoke(request) {
+        const result = await runtime.invoke(request);
+        return fixture.cutoff ? {...result,stopReason:'max_tokens'} : result;
+      }
+    })});
     fixture.runtimes.push(runtime as ReplayRuntime);
     let calls = 0;
     const failing: ExtractionProvider = {
@@ -52,7 +61,7 @@ vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
         return provider.extract(input);
       },
     };
-    return { provider: fixture.providerFails || fixture.failAfterFirstCall ? failing : provider, ref: 'replay', datumProvider: 'codex', model: 'gpt-6.1-sol', maxTokens: 2048 };
+    return { provider: fixture.providerFails || fixture.failAfterFirstCall ? failing : provider, ref: 'replay', datumProvider: 'codex', model: fixture.model, maxTokens };
   },
 }));
 
@@ -198,6 +207,7 @@ afterEach(async () => {
   fixture.proposals = [];
   fixture.html = '';
   fixture.runtimes = [];
+  fixture.cutoff = false;
   fixture.providerFails = false;
   fixture.failAfterFirstCall = false;
   fixture.model = 'gpt-6.1-sol';
@@ -209,7 +219,7 @@ afterEach(async () => {
   await pool.query(`DROP TRIGGER IF EXISTS block_proposal_insert ON "CampChangeProposal"`);
   await pool.query(`ALTER TABLE "Camp" ADD COLUMN IF NOT EXISTS "lastCrawlAttemptAt" TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS "lastExtractedContentDigest" TEXT`);
   // Back to the migration defaults: another suite asserts them, and file order varies.
-  await pool.query(`UPDATE "CrawlSchedule" SET enabled = false, priority = 'stale', "batchSize" = 5, "updatedBy" = NULL`);
+  await pool.query(`UPDATE "CrawlSchedule" SET "responseBudget"=-1, enabled = false, priority = 'stale', "batchSize" = 5, "updatedBy" = NULL`);
   delete process.env.TRAVERSE_CHUNK_SIZE;
   delete process.env.CRON_SECRET;
   await pool.query(`TRUNCATE "Camp" RESTART IDENTITY CASCADE;`);
@@ -219,6 +229,24 @@ afterEach(async () => {
   await pool.query(`TRUNCATE "SurfaceClaimDefinition", "SurfaceVerificationPolicy", "SurfaceClaimGroup" RESTART IDENTITY CASCADE;`);
 });
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
+
+it('learns from a cutoff without an extra request and changes the next limit only after opt-in', async () => {
+  const id = await seedCamp();
+  fixture.html = listingHtml();
+  fixture.proposals = listingFields;
+  fixture.cutoff = true;
+  const first = await crawl([id]);
+  expect(first.entry(id).budget).toMatchObject({mode:'learn',limit:2048,cutoffs:1,calls:1,recommendation:4096});
+  expect(campLogModelLine(first.entry(id))).toContain('suggested next limit 4096');
+  const second = await crawl([id],{forceExtract:true});
+  expect(second.entry(id).budget).toMatchObject({mode:'learn',limit:2048,cutoffs:1,calls:1});
+  fixture.cutoff = false;
+  await getTestPool().query(`UPDATE "CrawlSchedule" SET "responseBudget"=0`);
+  const third = await crawl([id],{forceExtract:true});
+  expect(third.entry(id).budget).toMatchObject({mode:'auto',limit:4096,cutoffs:0,calls:1,peak:409});
+  expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
+    .toEqual([2048,2048,4096]);
+});
 
 describe('program identity and citation checks before applying a proposal', () => {
   it('applies only the requested program from a strict answer with shared dates and prices', async () => {
@@ -748,7 +776,7 @@ describe('program identity and citation checks before applying a proposal', () =
     // Model identity and coverage are recorded for every extraction.
     expect(entry(campId).modelSource).toBe('configured');
     expect(entry(campId).coverage).toEqual({ ranges: 1, complete: 1, unread: 0, outputTruncated: 0 });
-    expect(campLogModelLine(entry(campId))).toBe('Model: traverse:gpt-6.1-sol (configured id; the provider did not report one) · read 1 of 1 text range(s)');
+    expect(campLogModelLine(entry(campId))).toBe('Model: traverse:gpt-6.1-sol (configured id; the provider did not report one) · read 1 of 1 text range(s) · 2048 tokens per answer · 0/1 cut off · peak 409 output tokens');
 
     const [proposal] = await proposalsFor(campId);
     expect(Object.keys(proposal!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing', 'schedules']);

@@ -69,6 +69,22 @@ On an approved directory source, choose **Run discovery**. Open **Pages to check
 
 When a camp appears twice under different names, open **Compare camps on this site** on a public listing or draft. Find the other program by name or address. Check location, provider, age group and dates before choosing **Merge duplicate** on the record to archive. The confirmation names the record that will remain. Decision history opens after the merge.
 
+### Interpreting AI response limits
+
+Go to **Crawls → Schedule → AI response limits** as a site admin. Changes apply to subsequent existing-camp refreshes, including manual retries while the daily schedule is off. The weekly source sweep runs separately. A server override can take precedence on a particular runner.
+
+- **Learn only** starts standard reads at 2,048 output tokens per section and focused retries at 4,096. It records counts from the normal calls and suggests changes. It never repeats a call to collect a sample.
+- **Automatic** uses the latest measured read for the same URL, configured model and type of extraction. A provider cutoff doubles the next ceiling up to 8,192. Three consecutive complete reports with peaks at or below 40% allow one step down, bounded by the starting limit. Returning from a manual ceiling uses the observed peak when available. History covers up to 2,000 measured page reads in the last 100 finished runs within 30 days.
+- **Fixed** sets one ceiling for every section, including focused retries. A large ceiling permits a longer answer. The model may finish earlier. Input tokens and other provider costs are separate. The existing page, time and total usage safeguards still apply.
+
+Expand a run to inspect a failed page. A cutoff can leave a schedule incomplete. Review the program link and use **Retry camp details** for an eligible failed extraction. If the response was complete but the program was ambiguous, check the venue and program heading before trying again. A higher token limit cannot establish a match. No setting approves a proposal.
+
+Use the **benchmark** operation in the directory refresh workflow to compare models against the same two public fixtures. It makes six real model requests with no database access. The score checks names, dates, weekly prices, units and supporting excerpts. Compare total tokens and latency alongside accuracy. One pass gives limited evidence about production behavior.
+
+### Colorado searches and staff boundaries
+
+The Colorado list and calendar group public listings by venue. A city can belong to more than one search area. Each camp keeps its original detail link and one publishing community for moderator access. Check the venue on the provider page before changing a listing. A search-area mismatch alone is no reason to transfer moderation.
+
 ### Spreadsheet imports
 
 By default `npm run seed` reads the six 2026 CSV files in the data directory.

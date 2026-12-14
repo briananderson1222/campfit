@@ -13,6 +13,7 @@ vi.mock("@kontourai/datum", () => ({
 import { resolveExtractionProvider } from "@/lib/ingestion/resolve-extraction-provider";
 
 const runtimeEnvironment = [
+  "TRAVERSE_MAX_TOKENS",
   "TRAVERSE_RUNTIME_PROFILES",
   "TRAVERSE_ALLOW_PROMPTED_STRUCTURED_OUTPUT",
   "TRAVERSE_DISPATCH_MAX_ATTEMPTS",
@@ -41,6 +42,17 @@ describe("application-owned extraction runtime composition", () => {
     const resolved = resolveExtractionProvider();
     expect(resolved.provider.name).toBe("relay-extraction-provider:anthropic-compatible:glm-5.2");
     expect(resolved.model).toBe("glm-5.2");
+  });
+
+  it("gives focused retries more output room and respects the operator override", () => {
+    expect(resolveExtractionProvider().maxTokens).toBe(2048);
+    expect(resolveExtractionProvider(true).maxTokens).toBe(4096);
+    expect(resolveExtractionProvider(true,8192,'glm-5.4')).toMatchObject({maxTokens:8192,model:'glm-5.4'});
+    expect(resolveExtractionProvider(false,4096,'glm-5.4').model).toBe('glm-5.2');
+    process.env.TRAVERSE_MAX_TOKENS = "3072";
+    expect(resolveExtractionProvider(true).maxTokens).toBe(3072);
+    process.env.TRAVERSE_MAX_TOKENS = "-1";
+    expect(() => resolveExtractionProvider()).toThrow(/positive integer/);
   });
 
   it("selects an authenticated local harness without changing Traverse semantics", () => {

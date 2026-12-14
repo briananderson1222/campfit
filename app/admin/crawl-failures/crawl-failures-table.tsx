@@ -283,7 +283,8 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
                   : kind === 'AMBIGUOUS_MATCH' && heading
                     ? `Look for “${heading}” on the shared page. Retry only if it has its own section. Check the year before using dates or fees.`
                   : kind === 'BROWSER_REQUIRED' ? 'The provider settings changed. Retry using the current website.' : recommendation(kind, row.pendingReview)}</p>
-              {focused && <p className="text-sm text-bark-500">This retry keeps the listing name and checks ages, grades, dates, prices and registration. Any changes go to review.</p>}
+              {focused && <p className="text-sm text-bark-500">This retry keeps the listing name and checks ages, grades, dates, prices and registration. Any changes go to review.
+                {/reached its length limit/i.test(row.latestError ?? '') && ' It reads smaller sections and allows a longer answer by default. A cutoff can leave details missing.'}</p>}
               {row.pendingReview && <p className="text-sm text-amber-800">Check the pending proposal first. You can recrawl from its review page.</p>}
 
               <div className="grid gap-3 lg:grid-cols-2">

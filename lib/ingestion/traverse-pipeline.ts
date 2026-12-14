@@ -388,7 +388,7 @@ function summarizeEmbeddedState(embedded: EmbeddedState | undefined): TraverseEm
 
 // A long catalog can exhaust the output budget on contact details before
 // reaching the individual courses. Keep the same indexed paths and evidence.
-function extractionRequest(src: IngestionSourceConfig, deps: TraversePipelineDeps) {
+export function extractionRequest(src: IngestionSourceConfig, deps: Pick<TraversePipelineDeps, "extraFieldHints"> = {}) {
   const fieldHints = mergeFieldHints(deps);
   if (!src.catalog) return { targetSchema: CAMP_TARGET_SCHEMA, fieldHints };
   const targetSchema = CAMP_TARGET_SCHEMA.filter(({ path }) =>
@@ -402,7 +402,7 @@ function extractionRequest(src: IngestionSourceConfig, deps: TraversePipelineDep
 }
 
 /** Merge a per-run `deps.extraFieldHints` override on top of the static `CAMP_FIELD_HINTS` (see `TraversePipelineDeps.extraFieldHints`'s doc). */
-function mergeFieldHints(deps: TraversePipelineDeps): Record<string, string> {
+function mergeFieldHints(deps: Pick<TraversePipelineDeps, "extraFieldHints">): Record<string, string> {
   if (!deps.extraFieldHints || Object.keys(deps.extraFieldHints).length === 0) return CAMP_FIELD_HINTS;
   return { ...CAMP_FIELD_HINTS, ...deps.extraFieldHints };
 }
@@ -477,18 +477,10 @@ export const DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE = 40;
 export const DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE = 450_000;
 
 /**
- * Target characters per extraction chunk (Traverse's `chunkSize`), read from
- * `TRAVERSE_CHUNK_SIZE` when set. The default is Traverse's own, 12_000, so an
- * unset variable changes nothing.
- *
- * Why it is tunable: the production glm profile stops at its 2048-token
- * output cap on dense pages (docs/cutover-report-2026-07.md), and since
- * Traverse 2.0 such a run is partial (`output-truncated`). Raising the output
- * cap made glm worse, not better (see resolve-extraction-provider.ts), so the
- * lever is smaller chunks: fewer items per call, each answer fitting the cap,
- * at the cost of more provider calls on long pages. Lower it (for example to
- * 6_000) when the crawl log's output-cap count stays high. It must be an
- * integer from 1_000 to 32_000 (the per-chunk content budget); anything else
+ * Standard pages target 12,000 input characters. Focused retries target
+ * 6,000 and allow a 4096-token answer for a smaller set of fields. The
+ * separate source-wide call and token ceilings still apply. An explicit
+ * TRAVERSE_CHUNK_SIZE must be an integer from 1000 to 32000. Anything else
  * is refused rather than clamped.
  */
 export const DEFAULT_EXTRACTION_CHUNK_SIZE = 12_000;

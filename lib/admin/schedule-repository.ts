@@ -26,6 +26,8 @@ export interface CrawlSchedule {
   enabled: boolean;
   priority: CrawlSchedulePriority;
   batchSize: number;
+  responseBudget?:number;
+  retryModel?:'default'|'glm-5.4';
   updatedAt: string;
   updatedBy: string | null;
 }
@@ -65,6 +67,8 @@ export async function updateSchedule(patch: {
   enabled?: boolean;
   priority?: CrawlSchedulePriority;
   batchSize?: number;
+  responseBudget?:number;
+  retryModel?:'default'|'glm-5.4';
   updatedBy?: string | null;
 }): Promise<CrawlSchedule> {
   const pool = getPool();
@@ -74,6 +78,8 @@ export async function updateSchedule(patch: {
   if (patch.enabled !== undefined) { sets.push(`enabled = $${i++}`); vals.push(patch.enabled); }
   if (patch.priority !== undefined) { sets.push(`priority = $${i++}`); vals.push(patch.priority); }
   if (patch.batchSize !== undefined) { sets.push(`"batchSize" = $${i++}`); vals.push(patch.batchSize); }
+  if (patch.retryModel !== undefined) { sets.push(`"retryModel" = $${i++}`); vals.push(patch.retryModel); }
+  if (patch.responseBudget !== undefined) { sets.push(`"responseBudget" = $${i++}`); vals.push(patch.responseBudget); }
   if (patch.updatedBy !== undefined) { sets.push(`"updatedBy" = $${i++}`); vals.push(patch.updatedBy); }
   // "updatedAt" always advances on any patch call, even a no-field-changed
   // no-op, so it reflects "last touched", not just "last value-changed".

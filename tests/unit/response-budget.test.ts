@@ -1,0 +1,85 @@
+import { expect, it } from 'vitest';
+import { budgetSuggestions, responseLimit, summarizeBudgets, type Attempt } from '@/lib/ingestion/response-budget';
+import { measured, usage } from '@/lib/ingestion/meter-extraction';
+
+const sample = (fields: Partial<Attempt> = {}) => ({
+  url: 'one',
+  budget: {
+    model: 'glm-5.2',
+    mode: 'learn' as const,
+    focused: false,
+    limit: 2048,
+    calls: 1,
+    cutoffs: 0,
+    errors: 0,
+    reported: 1,
+    tokens: 500,
+    peak: 500,
+    ...fields,
+  },
+});
+
+it('uses real cutoffs on the same URL, model and schema only, with a bounded step', () => {
+  const read = [sample({ cutoffs: 1 })];
+  expect(responseLimit(read, 'one', 'glm-5.2', false)).toBe(4096);
+  expect(responseLimit(read, 'other', 'glm-5.2', false)).toBe(2048);
+  expect(responseLimit(read, 'one', 'glm-5.4', false)).toBe(2048);
+  expect(responseLimit([sample({ limit: 8192, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(8192);
+  expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(2048);
+  expect(responseLimit([], 'one', 'glm-5.4', true)).toBe(4096);
+});
+it('requires three low peaks with complete reporting before stepping down', () => {
+  const low = sample({ limit: 8192 });
+  const limit = (changes: Partial<Attempt>) =>
+    responseLimit([sample({ limit: 8192, ...changes }), low, low], 'one', 'glm-5.2', false);
+  expect(limit({})).toBe(4096);
+  expect(limit({ reported: 0 })).toBe(8192);
+  expect(limit({ errors: 1 })).toBe(8192);
+  expect(limit({ peak: 4000 })).toBe(8192);
+  expect(summarizeBudgets([low, sample({ limit: 8192, peak: 2200, tokens: 3100 })])).toMatchObject([
+    { calls: 2, peak: 2200, tokens: 3600 },
+  ]);
+});
+it('isolates concurrent model calls, records usage on cutoffs and counts missing responses separately', async () => {
+  const runtime = measured({
+    id: 'test',
+    capabilities: () => ({ structuredTools: true, streaming: false, abort: true, usage: true }),
+    async invoke(request) {
+      if (request.metadata?.fail) throw new Error('unavailable');
+      await Promise.resolve();
+      return {
+        provider: 'fake',
+        model: 'test',
+        outputText: '',
+        toolCalls: [],
+        latencyMs: 1,
+        usage: { outputTokens: 320, totalTokens: 500 },
+        stopReason: 'max_tokens',
+      };
+    },
+  });
+  const attempt = () => sample({ calls: 0, reported: 0, tokens: 0, peak: 0 }).budget;
+  const a = attempt(),
+    b = attempt();
+  await Promise.allSettled([
+    usage.run(a, () => runtime.invoke({ messages: [] })),
+    usage.run(b, () => runtime.invoke({ messages: [], metadata: { fail: 'yes' } })),
+  ]);
+  expect(a).toMatchObject({ calls: 1, cutoffs: 1, reported: 1, tokens: 320, peak: 320, errors: 0 });
+  expect(b).toMatchObject({ calls: 1, cutoffs: 0, reported: 0, tokens: 0, errors: 1 });
+});
+
+it('switching to automatic uses measured demand instead of inheriting a manual ceiling', () => {
+  for (const mode of ['environment', 'fixed'] as const) {
+    const read = sample({ mode, limit: 16384 });
+    expect(responseLimit([read], 'one', 'glm-5.2', false)).toBe(2048);
+    expect(responseLimit([sample({ mode, limit: 16384, peak: 3000 })], 'one', 'glm-5.2', false)).toBe(4096);
+  }
+});
+it('counts only the latest recommendation per page and profile', () => {
+  const limited = sample({ cutoffs: 1 });
+  expect(budgetSuggestions([limited, limited, { ...limited, url: 'two' }])).toEqual([
+    { model: 'glm-5.2', focused: false, from: 2048, to: 4096, pages: 2 },
+  ]);
+  expect(budgetSuggestions([sample(), limited])).toEqual([]);
+});

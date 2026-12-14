@@ -1,3 +1,4 @@
+import { statewide } from "@/lib/communities";
 import { sharedSlugs } from "@/lib/invite-links";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -37,7 +38,7 @@ export default async function CommunityComparePage(
   const camps = await Promise.all(
     slugList.map((slug) => getCampBySlug(slug))
   );
-  const validCamps = camps.filter(camp => camp?.communitySlug === community) as NonNullable<(typeof camps)[number]>[];
+  const validCamps = camps.filter(camp => camp && (community === statewide || camp.communitySlug === community)) as NonNullable<(typeof camps)[number]>[];
 
   return (
     <Suspense>

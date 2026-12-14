@@ -13,8 +13,9 @@ const lifetime = 30 * 60 * 1000;
 let resume: { path: string; at: number } | undefined;
 export function resumeAreaList(href: string) {
   const area = location.pathname.match(/^\/c\/[^/]+/)?.[0];
+  const target = href.split('?')[0];
   resume =
-    area && href !== location.pathname && (href === area || href === area + '/calendar')
+    area && target !== location.pathname && (target === area || target === area + '/calendar')
       ? { path: href, at: Date.now() }
       : undefined;
 }
@@ -33,14 +34,15 @@ export function useListHistory<T extends { query: string }>(scope: string, value
       resume?.path === path && !location.hash && Date.now() - resume.at < 15000
         ? Array.from(entries.values())
             .reverse()
-            .find((e) => e.scope === scope && e.path === path)
+            .find((e) => e.scope === scope && (e.path === path ||
+              (scope.startsWith('camps:colorado:') && e.path.split('?')[0] !== location.pathname)))
         : undefined;
     resume = undefined;
     const saved = memory ?? (previous?.scope === scope && previous.id === entry ? previous : recent);
     let frame = 0;
     if (saved && Date.now() - saved.at < lifetime) {
       apply(saved.value as T);
-      if (saved.y > 0) {
+      if (saved.y > 0 && (!saved.path || saved.path === path)) {
         frame = requestAnimationFrame(() => {
           if (path === location.pathname + location.search) window.scrollTo({ top: saved.y, behavior: 'instant' });
         });

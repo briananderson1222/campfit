@@ -1,3 +1,5 @@
+import { venueMatcher } from '@kontourai/directory';
+import { areas } from './communities';
 import { venueCity, venueCities } from './venue';
 import type { BrowseCamp } from './browse-camp';
 import {
@@ -56,7 +58,9 @@ export function searchCamps<T extends BrowseCamp>(camps: T[], filters: CampFilte
   const week = SUMMER_WEEKS.find(w => w.start === filters.week);
   if (filters.week && !week) return [];
   const rows: { camp: T; dates: T["schedules"] }[] = [];
+  const matchesVenue = venueMatcher(areas, filters);
   for (const camp of camps) {
+    if (!matchesVenue(venueCity(camp))) continue;
     if (!matchesProgram(camp,filters)) continue;
     if (filters.city && venueCity(camp) !== filters.city) continue;
     if (filters.neighborhood && !locations(camp).includes(filters.neighborhood)) continue;

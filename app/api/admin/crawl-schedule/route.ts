@@ -13,6 +13,8 @@
  * avoids the `#98`-class drift risk of two sources of truth); `nextRun` is
  * based on the daily GitHub Actions schedule in scrape.yml.
  */
+import { budgetHistory } from '@/lib/admin/budget-history';
+import { budgets, budgetSuggestions, summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getLastScheduledRun, getSchedule, updateSchedule, type CrawlSchedulePriority } from '@/lib/admin/schedule-repository';
@@ -55,22 +57,22 @@ export async function GET() {
     getLastScheduledRun(),
   ]);
 
-  return NextResponse.json({
-    schedule,
-    lastRun,
-    nextRun: computeNextRun(new Date()),
-  });
+  return scheduleResponse(schedule, lastRun);
 }
 
 export async function PATCH(request: Request) {
   const auth = await requireAdminAccess();
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const body = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    return NextResponse.json({error:'Invalid settings.'},{status:400});
   const patch: {
     enabled?: boolean;
     priority?: CrawlSchedulePriority;
     batchSize?: number;
+    responseBudget?:number;
+    retryModel?:'default'|'glm-5.4';
     updatedBy?: string;
   } = {};
 
@@ -101,14 +103,34 @@ export async function PATCH(request: Request) {
     patch.batchSize = body.batchSize;
   }
 
+  if (body.responseBudget !== undefined) {
+    if (!budgets.some(value=>value===body.responseBudget))
+      return NextResponse.json({error:'Choose a listed response limit.'},{status:400});
+    patch.responseBudget = body.responseBudget;
+  }
+  if (body.retryModel !== undefined) {
+    if (body.retryModel !== 'default' && body.retryModel !== 'glm-5.4')
+      return NextResponse.json({error:'Choose a listed retry model.'},{status:400});
+    patch.retryModel = body.retryModel;
+  }
   patch.updatedBy = auth.access.email;
 
   const schedule = await updateSchedule(patch);
   const lastRun = await getLastScheduledRun();
 
+  return scheduleResponse(schedule, lastRun);
+}
+
+async function scheduleResponse(schedule: Awaited<ReturnType<typeof getSchedule>>, lastRun: Awaited<ReturnType<typeof getLastScheduledRun>>) {
+  // A telemetry outage must not make a successful settings change look like a failure.
+  const history = await budgetHistory().catch(() => null);
   return NextResponse.json({
     schedule,
     lastRun,
     nextRun: computeNextRun(new Date()),
+    usage: history && summarizeBudgets(history),
+    suggestions: history && budgetSuggestions(history),
+    override: !!process.env.TRAVERSE_MAX_TOKENS,
+    customModel: !!(process.env.TRAVERSE_MODEL || process.env.TRAVERSE_RUNTIME_PROFILES),
   });
 }

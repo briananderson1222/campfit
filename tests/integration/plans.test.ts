@@ -190,3 +190,26 @@ it('binds each group link to its seat, requires all choices and revokes access t
   expect(await changePlan(other.id,id,form('end',{confirm:'on'}))).toBe(true);
   expect(await boardFor(owner.id,id)).toBeNull();
 });
+
+it('requires agreement on venue cities across directories without widening an existing local plan', async () => {
+  const db = getTestPool();
+  const id = (await inviteOrJoin(owner,{ ...invite, area:'colorado' }))!;
+  const [plan] = await plansFor(owner.id);
+  expect(await inviteOrJoin(friend,{code:plan.invitation!})).toBe(id);
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,"campType",category)
+    VALUES ('a','one','One','denver','Superior','SUMMER_DAY','ARTS'),
+    ('b','two','Two','boulder','Boulder','SUMMER_DAY','ARTS')`);
+  await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate")
+    SELECT id,id,name,$1,$2 FROM "Camp"`, [week.start,week.end]);
+  const choice = (city:string) => form('preferences',{city,week:week.start});
+  expect(await changePlan(owner.id,id,choice('unknown'))).toBe(false);
+  expect(await changePlan(other.id,id,choice('Superior'))).toBe(false);
+  expect(await changePlan(owner.id,id,choice('Superior'))).toBe(true);
+  expect(await changePlan(friend.id,id,choice('Boulder'))).toBe(true);
+  expect((await boardFor(owner.id,id))?.sessions.some(s=>s.fits)).toBe(false);
+  const both = choice('Boulder');
+  both.append('city','Superior');
+  expect(await changePlan(friend.id,id,both)).toBe(true);
+  expect((await boardFor(owner.id,id))?.sessions.filter(s=>s.fits)).toMatchObject([{city:'Superior',communitySlug:'denver'}]);
+  expect(await changePlan(friend.id,id,form('interested',{session:'a'}))).toBe(true);
+});

@@ -1,16 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { sharedSlots } from '@kontourai/directory';
+import { selectedValues, sharedSlots } from '@kontourai/directory';
 import { getPool } from './db';
 import { upsertSaveUser } from './save-repository';
 import { PUBLIC_CAMP_SQL } from './public-camp';
-import { getAllCamps } from './camp-repository';
+import { getDirectoryCamps } from './camp-repository';
 import { CATEGORY_LABELS, SUMMER_WEEKS, SUMMER_YEAR, denverDate, type Camp } from './types';
-import { areas } from './communities';
+import { venueCity, venueCities } from './venue';
+import { areas, statewide } from './communities';
 import { regularHours } from './public-availability';
 import { mayConflict } from './summer-plan';
 
 export type Parent = { id: string; email: string; name: string };
-export type Choice = { weeks: string[]; activities: string[]; dropOff: string | null; pickUp: string | null };
+export type Choice = { cities?:string[]; weeks: string[]; activities: string[]; dropOff: string | null; pickUp: string | null };
 type Plan = { id: string; area: string; invitation: string | null; joined: boolean; trio:boolean; extra:string|null };
 type Pick = { session: string; mine: boolean; status: 'interested' | 'attending' };
 const recipient = (code: string, email: string) =>
@@ -59,7 +60,7 @@ export async function inviteOrJoin(parent: Parent, input: { code: string } | { a
       const email = input.email.trim().toLowerCase();
       const extra = input.extra?.trim().toLowerCase();
       const valid = (value:string) => value!==parent.email.toLowerCase() && value.length<=254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
-      if (areas.some(a => a.slug === input.area) && valid(email) && (!extra || (valid(extra) && extra!==email))) {
+      if ((input.area === statewide || areas.some(a => a.slug === input.area)) && valid(email) && (!extra || (valid(extra) && extra!==email))) {
         const code = randomUUID(), third = randomUUID();
         const { rows } = await db.query(`INSERT INTO "FamilyPlan"(owner,season,area,invitation,recipient,"guestCode","guestHash")
           SELECT $1,$2,$3,$4,$5,$6,$7 WHERE (SELECT count(*) FROM "FamilyPlan" WHERE owner=$1 AND ${active}) < 10
@@ -86,11 +87,21 @@ export async function changePlan(user: string, id: string, form: FormData) {
   if (action === 'preferences') {
     const choice = readChoice(form);
     if (!choice) return false;
-    return (await db.query(`INSERT INTO "PlanChoice"(plan,member,weeks,activities,"dropOff","pickUp")
-      SELECT id,$1,$4,$5,$6,$7 FROM (${plan}) p
+    const requested = form.getAll('city');
+    let cities:string[] = [];
+    if (requested.length) {
+      const owned = await db.query(`SELECT area FROM "FamilyPlan" WHERE id IN (${plan})`,params);
+      const area = owned.rows[0]?.area;
+      if (!area) return false;
+      const selected = selectedValues(venueCities(await getDirectoryCamps(area)),requested);
+      if (!selected) return false;
+      cities = selected;
+    }
+    return (await db.query(`INSERT INTO "PlanChoice"(plan,member,weeks,activities,"dropOff","pickUp",cities)
+      SELECT id,$1,$4,$5,$6,$7,$8 FROM (${plan}) p
       ON CONFLICT (plan,member) DO UPDATE SET weeks=EXCLUDED.weeks,activities=EXCLUDED.activities,
-        "dropOff"=EXCLUDED."dropOff","pickUp"=EXCLUDED."pickUp"`,
-      [...params,choice.weeks,choice.activities,choice.dropOff,choice.pickUp])).rowCount === 1;
+        "dropOff"=EXCLUDED."dropOff","pickUp"=EXCLUDED."pickUp",cities=EXCLUDED.cities`,
+      [...params,choice.weeks,choice.activities,choice.dropOff,choice.pickUp,cities])).rowCount === 1;
   }
   const session = String(form.get('session') || '');
   if (action === 'clear') {
@@ -99,12 +110,12 @@ export async function changePlan(user: string, id: string, form: FormData) {
   }
   if (action !== 'attending' && action !== 'interested') return false;
   return (await db.query(`INSERT INTO "PlanSession"(plan,member,session,status)
-    SELECT p.id,$1,s.id,$5 FROM "FamilyPlan" p JOIN "Camp" c ON c."communitySlug"=p.area
+    SELECT p.id,$1,s.id,$5 FROM "FamilyPlan" p JOIN "Camp" c ON (c."communitySlug"=p.area OR p.area=$9)
     JOIN "CampSchedule" s ON s."campId"=c.id
     WHERE p.id IN (${plan}) AND s.id=$4 AND s."archivedAt" IS NULL AND ${PUBLIC_CAMP_SQL}
       AND s."startDate" <= $6::date AND coalesce(s."endDate",s."startDate") >= greatest($7::date,$8::date,s."startDate")
     ON CONFLICT (plan,member,session) DO UPDATE SET status=EXCLUDED.status`,
-    [...params,session,action,SUMMER_WEEKS.at(-1)!.end,calendar[0],denverDate()])).rowCount === 1;
+    [...params,session,action,SUMMER_WEEKS.at(-1)!.end,calendar[0],denverDate(),statewide])).rowCount === 1;
 }
 
 export async function plansFor(user: string) {
@@ -120,18 +131,18 @@ export async function boardFor(user: string, id: string) {
     FROM "FamilyPlan" WHERE ${member} AND id::text=$3`,params);
   if (!plan) return null;
   const [choices,picks,camps] = await Promise.all([
-    db.query<Choice & { mine: boolean }>(`SELECT weeks,activities,"dropOff","pickUp",member=$1 mine
+    db.query<Choice & { mine: boolean }>(`SELECT weeks,activities,cities,"dropOff","pickUp",member=$1 mine
       FROM "PlanChoice" WHERE plan IN (SELECT id FROM "FamilyPlan" WHERE ${member} AND id::text=$3)`,params),
     db.query<Pick>(`SELECT session,member=$1 mine,status
       FROM "PlanSession" WHERE plan IN (SELECT id FROM "FamilyPlan" WHERE ${member} AND id::text=$3)`,params),
-    getAllCamps(plan.area),
+    getDirectoryCamps(plan.area),
   ]);
   const mine = choices.rows.find(c => c.mine);
   const other = choices.rows.find(c => !c.mine);
   const others = choices.rows.filter(c=>!c.mine);
   const shared = plan.joined && choices.rows.length === (plan.trio?3:2)
     ? sharedSlots(calendar,choices.rows.map(c=>c.weeks)) : [];
-  return { plan, mine, other, others, shared, sessions: matchSessions(camps, choices.rows, picks.rows, shared) };
+  return { plan, cities:venueCities(camps), mine, other, others, shared, sessions: matchSessions(camps, choices.rows, picks.rows, shared) };
 }
 
 export function matchSessions(camps: Camp[], choices: Choice[], picks: Pick[], shared: string[]) {
@@ -155,8 +166,11 @@ export function matchSessions(camps: Camp[], choices: Choice[], picks: Pick[], s
     const allWeeks = weeks.every(w => shared.includes(w.start));
     const unavailable = ['CLOSED','FULL','WAITLIST'].includes(c.registrationStatus);
     const conflict = booked.some(b => mayConflict(b,s));
-    const fits = allWeeks && hours && activities && !unavailable && !conflict;
+    const city = venueCity(c);
+    const location = choices.every(p => !p.cities?.length || p.cities.includes(city));
+    const fits = location && allWeeks && hours && activities && !unavailable && !conflict;
     const reasons = [
+      choices.some(p => p.cities?.length) && (location ? 'Matches city choices' : city ? 'Outside selected cities' : 'Venue unconfirmed'),
       allWeeks ? 'All weeks in common' : common ? 'Some weeks outside shared dates' : 'No shared week',
       choices.some(p => p.activities.length) && (activities ? 'Matches activity choices' : 'Different activity'),
       choices.some(p => p.pickUp || p.dropOff) && (hours ? 'Covers requested hours'
@@ -166,7 +180,7 @@ export function matchSessions(camps: Camp[], choices: Choice[], picks: Pick[], s
     ].filter(Boolean).join(' · ');
     const selected = weeks.some(w => choices.some(p => p.weeks.includes(w.start)));
     if (!(mine || other || selected)) return [];
-    return [{ marks:picks.filter(p=>p.session===s.id && !p.mine).map(p=>p.status), name: c.name, slug: c.slug, age: c.ageGroups.map(a => a.label).join(', '), s, mine, other,
-      fits, common, reasons, status: c.registrationStatus, rank: mine || other ? 10 : fits ? 9 : (common ? 4 : 0) + Number(activities) + Number(hours) - Number(conflict || unavailable) }];
+    return [{ marks:picks.filter(p=>p.session===s.id && !p.mine).map(p=>p.status), name: c.name, slug: c.slug, communitySlug:c.communitySlug, city, age: c.ageGroups.map(a => a.label).join(', '), s, mine, other,
+      fits, common, reasons, status: c.registrationStatus, rank: mine || other ? 10 : fits ? 9 : (common ? 4 : 0) + Number(location) + Number(activities) + Number(hours) - Number(conflict || unavailable) }];
   })).sort((a,b) => b.rank-a.rank || a.s.startDate.localeCompare(b.s.startDate) || a.name.localeCompare(b.name));
 }

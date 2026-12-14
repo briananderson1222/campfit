@@ -40,6 +40,10 @@ import { runTraverseRecrawlForCamp } from './traverse-recrawl-adapter';
 import { runLookoutRecrawlForCamp } from './lookout-check-adapter';
 import { canCheckProviderPage, checkProviderPage } from './provider-drift';
 import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
+import { getSchedule } from '@/lib/admin/schedule-repository';
+import { budgetHistory } from '@/lib/admin/budget-history';
+import { responseLimit, type Attempt, type Sample } from './response-budget';
+import { usage } from './meter-extraction';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { createCampfitSnapshotStore } from './traverse-snapshot-store';
 import { startRun } from './crawl-run-tracker';
@@ -550,8 +554,23 @@ async function runKnownCampStrategy(
   let extractionProvider: ExtractionProvider | null = null;
   let snapshotStore: SnapshotStore | null = null;
   let providerInitError: string | null = null;
+  const providers = new Map<number,ExtractionProvider>();
+  let setting = -1;
+  let retryModel:string|undefined;
+  let history:Sample[] = [];
+  let profile:ReturnType<typeof resolveExtractionProvider> | undefined;
   try {
-    extractionProvider = resolveExtractionProvider().provider;
+    const schedule = await getSchedule();
+    retryModel = schedule.retryModel;
+    const resolved = resolveExtractionProvider(options.retryExtraction,undefined,retryModel);
+    extractionProvider = resolved.provider;
+    profile = resolved;
+    providers.set(resolved.maxTokens ?? 0, resolved.provider);
+    setting = schedule.responseBudget ?? -1;
+    history = await budgetHistory().catch(() => {
+      console.warn('[crawl] No recent response history available. Using baseline limits.');
+      return [];
+    });
     snapshotStore = createCampfitSnapshotStore();
   } catch (err) {
     providerInitError = `traverse-recrawl:provider-unavailable: ${err instanceof Error ? err.message : String(err)}`;
@@ -676,20 +695,28 @@ async function runKnownCampStrategy(
           // computeDiff/JSON.parse step needed here anymore (Wave 1 Task 1.3
           // / Wave 2 Task 2.1).
           const fieldSources = (camp as unknown as { fieldSources: Record<string, { approvedAt?: string }> }).fieldSources ?? {};
+          const focused = !!options.retryExtraction;
+          const model = profile?.model ?? 'unknown';
+          const mode = process.env.TRAVERSE_MAX_TOKENS ? 'environment' : setting === -1 ? 'learn' : setting === 0 ? 'auto' : 'fixed';
+          const limit = mode === 'auto' ? responseLimit(history,camp.websiteUrl,model,focused) :
+            mode === 'fixed' ? setting : profile?.maxTokens ?? 0;
+          const budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
+          if (!providerInitError && !providers.has(limit)) providers.set(limit,resolveExtractionProvider(focused,limit,retryModel).provider);
           const result: TraverseRecrawlResult = providerInitError
             ? providerUnavailableResult(providerInitError)
-            : await dispatchKnownCampRecrawl({
+            : await usage.run(budget,()=>dispatchKnownCampRecrawl({
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
                 sharedPage: camp.sharedPage,
                 catalog: options.retryExtraction,
+                responseLimit: limit,
                 pageCache,
                 current: camp as unknown as Camp,
                 fieldSources,
                 siteHints,
                 neighborhoods: neighborhoods.get(camp.communitySlug ?? 'denver') ?? [],
-                provider: extractionProvider!,
+                provider: providers.get(limit)!,
                 store: snapshotStore!,
                 mode: 'live-with-capture',
                 fetchOptions: options.fetchOptions,
@@ -698,7 +725,8 @@ async function runKnownCampStrategy(
                 // matches a prior crawl whose saved snapshot is gone.
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
-              });
+              }));
+          if (budget.calls) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);
           const durationMs = Date.now() - startMs;
           displayModel = withModelOverrideNote(result.model, options.model);
           linkedSources = { calendarWarning: result.calendarWarning, scheduleDocuments: result.scheduleDocuments };
@@ -721,6 +749,7 @@ async function runKnownCampStrategy(
               ...linkedSources,
               model: displayModel, durationMs, error,
               preparedCharacters: result.preparedCharacters,
+              ...(budget.calls ? {budget} : {}),
               coverage: result.coverage,
               modelSource: result.modelSource,
             });
@@ -816,6 +845,7 @@ async function runKnownCampStrategy(
               populatedListFields: result.populatedListFields,
               notProposedAgain: result.notProposedAgain,
               modelSource: result.modelSource,
+              ...(budget.calls ? {budget} : {}),
               coverage: result.coverage,
             });
             // Only now is this crawl's result durable (the proposal row, or

@@ -104,3 +104,17 @@ it('separates the venue from the area, neighborhood and conflicting legacy defau
   expect(parsePreferences({city:'Golden'},browseOptions(camps))).toEqual({city:'Golden'});
   expect(parsePreferences({city:'Denver'},browseOptions(camps))).toBeNull();
 });
+
+it('combines cities and overlapping areas across owners before applying the other filters', async () => {
+  const { requestedPlaces, placesPath } = await import('@/lib/places');
+  const east = { ...camp,id:'east',city:'Superior' };
+  const wrong = { ...camp,id:'unknown',city:'Denver',neighborhood:'Multiple (outside of Denver)' };
+  const input = [camp,east,wrong];
+  const selection = requestedPlaces({city:['superior','Golden'],area:'boulder'},browseOptions(input).cities)!;
+  expect(placesPath(selection)).toBe('/c/colorado?city=Golden&city=Superior&area=boulder');
+  expect(filterCamps(input,selection)).toEqual([camp,east]);
+  expect(filterCamps(input,{areas:['boulder']})).toEqual([east]);
+  expect(filterCamps(input,{areas:['denver']})).toEqual([camp]);
+  expect(filterCamps(input,{...selection,campType:'SLEEPAWAY'})).toEqual([]);
+  expect(requestedPlaces({city:['Golden','unknown']},browseOptions(input).cities)).toBeNull();
+});

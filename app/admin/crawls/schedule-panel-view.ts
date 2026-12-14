@@ -73,6 +73,10 @@ export function describeNextRun(nextRunIso: string, enabled: boolean): string {
  * `classifyScheduleLoad` below can be a plain, framework-free function over
  * this type without importing anything from the `'use client'` component. */
 export interface ScheduleResponse {
+  usage?:import('@/lib/ingestion/response-budget').Attempt[] | null;
+  suggestions?: ReturnType<typeof import('@/lib/ingestion/response-budget').budgetSuggestions> | null;
+  override?:boolean;
+  customModel?:boolean;
   schedule: CrawlSchedule;
   lastRun: ScheduleLastRun | null;
   nextRun: string;

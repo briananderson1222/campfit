@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // A crawl attempt also bumps Camp.updatedAt. Omit lastmod until we can
   // distinguish substantive public edits from internal bookkeeping.
-  const paths = ['/', '/bot', '/contact', '/privacy'];
+  const paths = ['/', '/c/colorado', '/c/colorado/calendar', '/bot', '/contact', '/privacy'];
   if (resolvePgConfig()) {
     const [camps, communities] = await Promise.all([getCampSlugs(), getDistinctCommunities()]);
     for (const { communitySlug } of communities) {

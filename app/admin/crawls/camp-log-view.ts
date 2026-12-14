@@ -79,7 +79,7 @@ export function campLogHeldBackLabel(entry: Pick<CrawlCampLogEntry, 'notProposed
  * the page was read. A configured id is what the run asked for, not proof of
  * which model answered, so it is labelled.
  */
-export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'modelSource' | 'coverage' | 'skipped'>): string {
+export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'modelSource' | 'coverage' | 'skipped' | 'budget'>): string {
   if (entry.skipped) return 'Model: not run (page unchanged)';
   if (entry.model === 'traverse:' + venueReader) return 'Source check · venue, ages, dates, hours and weekly rate';
   if (entry.model === 'traverse:' + sectionReader) return 'Source check · program headings and ages only';
@@ -92,15 +92,20 @@ export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'model
     ? ` · read ${entry.coverage.complete} of ${entry.coverage.ranges} text range(s)`
       + (entry.coverage.outputTruncated > 0 ? `, ${entry.coverage.outputTruncated} cut off at the output cap` : '')
     : '';
-  return `Model: ${entry.model}${source}${coverage}`;
+  const budget = entry.budget;
+  const usage = budget ? ` · ${budget.limit} tokens per answer · ${budget.cutoffs}/${budget.calls} cut off`
+    + (budget.reported ? ` · peak ${budget.peak} output tokens` : '')
+    + (budget.recommendation && budget.recommendation !== budget.limit && budget.mode !== 'environment' && !(budget.cutoffs && budget.recommendation < budget.limit) ? ` · suggested next limit ${budget.recommendation}` : '') : '';
+  return `Model: ${entry.model}${source}${coverage}${usage}`;
 }
 
 /**
- * How many processed pages of a run hit the provider's output cap, out of the
- * pages whose extraction ran (errors excluded). The rate the owner watches
- * after a Traverse or model change.
+ * Count measured page reads, including failed reads, once per extraction.
+ * Older runs have only an incomplete flag on successful page reads.
  */
-export function outputCapCount(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete'>[]): { truncated: number; extracted: number } {
+export function outputCapCount(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete' | 'budget'>[]): { truncated: number; extracted: number } {
+  const measured = entries.filter(entry => entry.budget?.calls);
+  if (measured.length) return {truncated: measured.filter(entry=>entry.budget?.cutoffs).length, extracted: measured.length};
   const extracted = entries.filter((entry) => entry.status !== 'error');
   return { truncated: extracted.filter((entry) => entry.incomplete?.outputTruncated === true).length, extracted: extracted.length };
 }

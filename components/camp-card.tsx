@@ -42,7 +42,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
   const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek(camp, week)).length;
   const summary = scheduleSummary(dates);
   const next = dates[0];
-  const detail = routes.campDetail(communitySlug, camp.slug);
+  const detail = routes.campDetail(camp.communitySlug ?? communitySlug, camp.slug);
   const end = next?.endDate && next.endDate !== next.startDate ? next.endDate : null;
   const sameYear = end && next.startDate.slice(0, 4) === end.slice(0, 4);
 

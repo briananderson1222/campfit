@@ -208,13 +208,16 @@ export default async function CommunityDetailPage(
         {pendingDates && <WatchDates area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-bark-400 dark:text-cream-400">
           {camp.address && (
-            <span className="flex items-center gap-1.5">
+            <span className="flex flex-wrap items-center gap-1.5">
               <MapPin className="w-4 h-4 text-pine-400" />
               {camp.address}
+              {venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
+                href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
+                  encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
             </span>
           )}
           {venueLabel(camp) && !camp.address && (
-            <span className="flex items-center gap-1.5">
+            <span className="flex flex-wrap items-center gap-1.5">
               <MapPin className="w-4 h-4 text-pine-400" />
               {venueLabel(camp)}
             </span>
