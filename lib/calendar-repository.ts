@@ -1,5 +1,5 @@
 import { type Camp, SUMMER_WEEKS, scheduledInWeek, type HoursGuide } from './types';
-import { currentSessions, upcomingOpening } from './public-availability';
+import { currentSessions, publicAddress, upcomingOpening } from './public-availability';
 import { PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
 
@@ -34,6 +34,7 @@ export async function getSavedCampCalendarRows(authUserId: string, planned = fal
     [authUserId, planned]
   );
   const now = new Date();
-  return rows.map(row => ({ ...row, opening: upcomingOpening(row, now), clock: row.registrationOpenTime, schedules: currentSessions(row.schedules ?? []).filter(s =>
+  return rows.map(row => ({ ...row, address: publicAddress(row.address) || null,
+    opening: upcomingOpening(row, now), clock: row.registrationOpenTime, schedules: currentSessions(row.schedules ?? []).filter(s =>
     !planned || SUMMER_WEEKS.some(week => scheduledInWeek({schedules:[s]},week))) }));
 }

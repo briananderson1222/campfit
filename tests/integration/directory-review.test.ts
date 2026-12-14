@@ -6,7 +6,8 @@ import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { changeArchive, directoryDecision } from '@/lib/admin/directory-actions';
 import { getDirectory, getDirectoryHistory, getDraftStatus } from '@/lib/admin/directory-repository';
 import { getCampBySlug, getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
-import { saveCamp, getSavedCampIds } from '@/lib/save-repository';
+import { saveCamp, getSavedCampIds, getSavedCamps } from '@/lib/save-repository';
+import { getSavedCampCalendarRows } from '@/lib/calendar-repository';
 import { getUpcomingRegistrationCamps } from '@/lib/notification-repository';
 import { storeDiscoveredPrograms } from '@/lib/admin/crawl-onboarding-repository';
 
@@ -34,6 +35,20 @@ async function setup() {
   `);
   return (await getDirectory(scoped, 2027)).records;
 }
+it('keeps spreadsheet location references only in staff review', async () => {
+  await setup();
+  const note = 'Various, see column T';
+  await getTestPool().query('UPDATE "Camp" SET address=$1 WHERE id=$2', [note, 'two']);
+  await saveCamp('u', 'two');
+  expect((await getCampBySlug('two'))?.address).toBe('');
+  expect((await getSavedCamps('u'))[0].camp.address).toBe('');
+  expect((await getSavedCampCalendarRows('u'))[0].address).toBeNull();
+  expect((await getDirectory(scoped, 2027)).records.find(r => r.id === 'two')?.address).toBe(note);
+  const street = '123 Column Street';
+  await getTestPool().query('UPDATE "Camp" SET address=$1 WHERE id=$2', [street, 'two']);
+  expect((await getCampBySlug('two'))?.address).toBe(street);
+  expect((await getSavedCampCalendarRows('u'))[0].address).toBe(street);
+});
 it('holds new programs on every public surface until the reviewed revision is published', async () => {
   const rows = await setup();
   const draft = rows.find((r) => r.id === 'hidden')!;

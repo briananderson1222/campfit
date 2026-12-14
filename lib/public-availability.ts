@@ -42,6 +42,12 @@ export function currentSessions<T extends { startDate: string; endDate: string |
     (!endDate || endDate >= startDate));
 }
 
+// Imported directions such as "Various, see column T" belong in staff review.
+export function publicAddress(address: string | null): string {
+  return /\bsee\s+(?:(?:the|this|that)\s+)?(?:row|cell|column|sheet|tab)\b/i.test(address ?? '')
+    ? '' : address ?? '';
+}
+
 /** Project the recorded history into the information a family can use today.
  * Staff review and ingestion always work from the full original record. */
 export function publicAvailability(camp: Camp, now = new Date()): Camp {
@@ -59,6 +65,7 @@ export function publicAvailability(camp: Camp, now = new Date()): Camp {
   const showOpening = upcomingOpening(camp, now);
   return {
     ...camp,
+    address: publicAddress(camp.address),
     // Old spreadsheet imports put bare flags in the family-facing notes.
     interestingDetails: /^(?:y|n|yes|no|tbd|n\/a)?$/i.test(camp.interestingDetails?.trim() ?? '')
       ? null : camp.interestingDetails,
