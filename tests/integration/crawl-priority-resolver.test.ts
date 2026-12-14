@@ -325,7 +325,7 @@ async function sluggify(rows: { id: string }[]): Promise<string[]> {
 
 import { getQueueSummary } from '@/lib/admin/crawl-queue';
 import { getCrawlPreviewCampsByIds, searchCrawlPreviewCamps } from '@/lib/admin/crawl-repository';
-import { canRetryExtraction, extractionRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { canRetryExtraction, crawlRetryBlocker, extractionRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { retryTargets } from '@/app/admin/crawls/camp-log-view';
 
 it('rotates due work, scopes counts, and leaves open reviews available only for deliberate retries', async () => {
@@ -364,6 +364,13 @@ it('limits failed extraction retries before ranking and rejects stale websites a
     expect(failure.campId).toBe(rows[0].id);
     expect(canRetryExtraction(failure)).toBe(true);
     expect(extractionRetryBlocker(failure)).toBeNull();
+    const empty = { ...failure, latestError: 'traverse-recrawl:no-items: empty page' };
+    expect(crawlRetryBlocker(empty, 'NO_ITEMS')).toBeNull();
+    expect(canRetryExtraction(empty)).toBe(false);
+    expect(crawlRetryBlocker(failure, 'NO_ITEMS')).toBe('otherFailure');
+    expect(crawlRetryBlocker({ ...empty, latestError: 'review-preserved: protected' }, 'NO_ITEMS')).toBe('otherFailure');
+    expect(crawlRetryBlocker({ ...empty, pendingReview: true }, 'NO_ITEMS')).toBe('pendingReview');
+    expect(crawlRetryBlocker({ ...empty, websiteUrl: 'https://other.example' }, 'NO_ITEMS')).toBe('changedWebsite');
     expect(extractionRetryBlocker({ ...failure, latestError: 'network: failed' })).toBe('otherFailure');
     expect(extractionRetryBlocker({ ...failure, websiteUrl: null })).toBe('missingWebsite');
     expect(extractionRetryBlocker({ ...failure, pendingReview: true })).toBe('pendingReview');

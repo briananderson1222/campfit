@@ -1,5 +1,7 @@
 import { load } from 'cheerio';
 
+const campGuide = /(?:^|[^a-z])camps?[\s_-]+guide(?:[^a-z]|$)/i;
+
 // A provider can change a linked calendar without changing the page text.
 // Surface links from the latest capture, even if extraction was skipped.
 // These are leads for staff, never fetched here or used as schedule evidence.
@@ -19,7 +21,7 @@ export function scheduleDocuments(body: string, pageUrl: string): string[] {
       const slug = decodeURIComponent(url.pathname.replace(/\/$/, '').split('/').pop()!);
       const text = [anchor.text(), anchor.attr('aria-label'), anchor.attr('title'), slug].join(' ');
       if (/\.pdf$/i.test(url.pathname)) {
-        if (/calendar|schedule|at[\s_-]+a[\s_-]+glance|(?:^|[^a-z])(?:dates|rates|tuition|price|brochure)/i.test(text)) {
+        if (campGuide.test(text) || /calendar|schedule|at[\s_-]+a[\s_-]+glance|(?:^|[^a-z])(?:dates|rates|tuition|price|brochure)/i.test(text)) {
           documents.add(url.href);
         }
         if (documents.size === 5) return false;
@@ -37,17 +39,34 @@ export function scheduleDocuments(body: string, pageUrl: string): string[] {
 
 // Never retain the URL or query parameters. A link is a lead for staff,
 // not evidence that a provider cancelled or changed a program.
-export function priorCalendar(body:string, pageUrl:string, season:number) {
-  if(!/year=20\d\d/i.test(body)) return undefined;
-  const $=load(body);
-  let prior=0;
-  $('a[href]').each((_,element)=>{
+export function priorCalendar(body: string, pageUrl: string, season: number) {
+  if (!/year=20\d\d|guide/i.test(body)) return undefined;
+  const $ = load(body);
+  let prior = 0;
+  let guideYear = 0;
+  $('a[href]').each((_, element) => {
     try {
-      const url=new URL($(element).attr('href')!,pageUrl);
-      if(!/^https?:$/.test(url.protocol) || !/schedule|calendar|registration/i.test(url.pathname)) return;
-      const year=url.searchParams.get('year');
-      if(year && /^20\d\d$/.test(year) && Number(year)<season) prior=Math.max(prior,Number(year));
+      const anchor = $(element);
+      const url = new URL(anchor.attr('href')!, pageUrl);
+      if (!/^https?:$/.test(url.protocol)) return;
+      const year = url.searchParams.get('year');
+      if (/schedule|calendar|registration/i.test(url.pathname) && year && /^20\d\d$/.test(year) && Number(year) < season) {
+        prior = Math.max(prior, Number(year));
+      }
+      // Ignore upload folders and query strings. A school-year guide can
+      // span two seasons, so only flag an unambiguous past year.
+      for (const label of [anchor.text(), decodeURIComponent(url.pathname.split('/').pop() ?? '')]) {
+        if (!campGuide.test(label)) continue;
+        const years = label.match(/(?<!\d)20\d\d(?!\d)/g);
+        if (years?.length === 1 && !/20\d\d\s*[-–/]\s*\d\d/.test(label)) {
+          guideYear = Math.max(guideYear, Number(years[0]));
+        }
+      }
     } catch { /* Ignore malformed links. */ }
   });
-  return prior ? 'A linked calendar opens in '+prior+'. Check the provider’s '+season+' dates before accepting changes.' : undefined;
+  if (prior) return 'A linked calendar opens in '+prior+'. Check the provider’s '+season+' dates before accepting changes.';
+  if (guideYear && guideYear < season) {
+    return 'The latest dated camp guide linked here is for '+guideYear+'. Check the provider’s '+season+' dates before accepting changes.';
+  }
+  return undefined;
 }

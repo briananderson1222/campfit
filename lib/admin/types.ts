@@ -72,6 +72,8 @@ export interface CrawlRun {
 export interface FieldDiff {
   old: unknown;
   new: unknown;
+  /** A dated guide or registration calendar warrants an individual season check. */
+  seasonWarning?: string;
   /** Extractor's self-reported confidence, for ranking only. Absent = not reported (unknown), never 0. */
   confidence?: number;
   /** True when this change contradicts a value a reviewer approved recently (see diff-engine.ts). */

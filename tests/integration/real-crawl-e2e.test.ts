@@ -110,6 +110,7 @@ import { getOrCreateSurveyReviewSessionForProposal } from '@/lib/admin/survey-re
 import { loadCampTrustDisplays } from '@/lib/admin/trust-display-read';
 import { loadClaimBundle } from '@/lib/admin/claim-store';
 import { resolveCitationText } from '@/lib/admin/citation-text';
+import { isBatchSelectableFieldClaim } from '@/lib/admin/proposal-classification';
 import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
 import { resolveProposalSnapshot } from '@/lib/admin/shadow-auto-accept-read';
 import { storedRefusedValues } from '@/lib/admin/proposal-extraction-status';
@@ -281,6 +282,34 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(proposal!.proposedChanges.city?.new).toBe('Denver');
   });
 
+  it('recovers an empty municipal page on a full retry and protects its new review', async () => {
+    const campId = await seedCamp();
+    const retry = { retryUrls: new Map([[campId, CAMP_URL]]) };
+    fixture.html = `<html><body><a href="#main">Skip to main content</a>
+      <form method="post"><input type="hidden" name="__VIEWSTATE" value="form-state">
+      <div role="main"><h1>${CAMP_NAME}</h1><p>Denver</p></div></form></body></html>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].city', value: 'Denver', excerpt: 'Denver', pathIndices: [0] },
+    ];
+    const changed = await crawl([campId], { retryUrls: new Map([[campId, CAMP_URL + '/old']]) });
+    expect(changed.stored.processedCamps).toBe(0);
+    const result = await crawl([campId], retry);
+    expect(result.entry(campId).fieldsChanged).toEqual(['city']);
+    const [proposal] = await proposalsFor(campId);
+    const parsed = parseSnapshotSourceRef(proposal!.snapshotRef!)!;
+    const snapshot = (await (fixture.store as SnapshotStore).get(parsed.sourceId, parsed.bodyHash))!;
+    const citation = resolveCitationText({
+      snapshotRef: proposal!.snapshotRef!, snapshot, preparedArtifact: proposal!.rawExtraction.preparedArtifact,
+    });
+    expect(citation.ok && citation.space).toBe('prepared');
+    if (!citation.ok) throw new Error('Missing municipal page evidence');
+    expect(citation.text).toContain('Denver');
+    expect(citation.text).not.toContain('form-state');
+    expect((await crawl([campId], retry)).stored.processedCamps).toBe(0);
+    expect((await proposalsFor(campId)).map(p => p.id)).toEqual([proposal!.id]);
+  });
+
   it('keeps a venue name on a focused retry and still reviews real eligibility changes', async () => {
     const campId = await seedCamp('north', 'Pine Ridge North • School Break');
     const db = getTestPool();
@@ -379,6 +408,25 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(classifyError(result.entry(target).error ?? '')).toBe('AMBIGUOUS_MATCH');
     expect(await proposalsFor(target)).toHaveLength(0);
     expect(result.entry(other).fieldsChanged).toContain('city');
+  });
+
+  it('keeps a prior guide warning on seasonal fields and out of unrelated corrections', async () => {
+    const id = await seedCamp();
+    fixture.html = `<main><h1>${CAMP_NAME}</h1><p>Denver</p><p>Registration is closed</p>
+      <a href="/guide.pdf">2024 Camps Guide</a></main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].city', value: 'Denver', excerpt: 'Denver', pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'CLOSED', excerpt: 'Registration is closed', pathIndices: [0] },
+    ];
+    const result = await crawl([id]);
+    const [proposal] = await proposalsFor(id);
+    const { registrationStatus, city } = proposal!.proposedChanges;
+    expect(registrationStatus?.seasonWarning).toContain('2024');
+    expect(registrationStatus.seasonWarning).toBe(result.entry(id).calendarWarning);
+    expect(isBatchSelectableFieldClaim(registrationStatus, true, 'registrationStatus')).toBe(false);
+    expect(city.seasonWarning).toBeUndefined();
+    expect(isBatchSelectableFieldClaim(city, true, 'city')).toBe(true);
   });
 
   it('keeps linked schedule PDFs and local session lists as leads even when no programs match', async () => {

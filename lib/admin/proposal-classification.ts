@@ -50,7 +50,7 @@ export function reviewCaution(field: string, diff: FieldDiff) {
     if (unit(diff.old) && unit(diff.old) !== unit(diff.new))
       return 'The suite or unit changes. Check the full address before replacing it.';
   }
-  return null;
+  return typeof diff.seasonWarning === 'string' && diff.seasonWarning.trim() ? diff.seasonWarning : null;
 }
 
 export function validRegistrationDay(day: string) {

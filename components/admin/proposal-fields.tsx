@@ -380,6 +380,7 @@ function Field({
           {date && (
             <div className="rounded-lg p-3 bg-cream-100 space-y-1 admin-surface">
               {observed && <p>Crawled {formatCampDate(observed)}</p>}
+              {typeof diff.seasonWarning === 'string' && <p className="font-semibold">{diff.seasonWarning}</p>}
               {proposal.nextSessionDate && <p>Next listed session · {formatCampDate(proposal.nextSessionDate)}</p>}
               {outdated && (
                 <p className="font-semibold">{formatCampDate(raw)} was already past when this crawl ran.</p>
@@ -394,7 +395,7 @@ function Field({
                 </p>
               ) : past && !registrationDateInQuote(diff.excerpt ?? '', raw) ? (
                 <p>The quote does not give this exact day, month and year.</p>
-              ) : caution && !past && !modified && edited === undefined ? (
+              ) : caution && caution !== diff.seasonWarning && !past && !modified && edited === undefined ? (
                 <p>{caution}</p>
               ) : null}
             </div>

@@ -97,13 +97,17 @@ export async function getUncrawlableCamps(opts?: {
   return result.rows;
 }
 
-/** Never apply the reduced field set to a replacement site or an open review. */
-export function extractionRetryBlocker(row: UncrawlableCampRow) {
+/** Retry only the selected failure type on the same site without an open review. */
+export function crawlRetryBlocker(row: UncrawlableCampRow, expected: 'NO_ITEMS' | 'EXTRACTION_FAILED') {
   if (row.pendingReview) return 'pendingReview';
   if (!row.hasWebsite || !row.websiteUrl) return 'missingWebsite';
   if (row.websiteUrl !== row.latestUrl) return 'changedWebsite';
-  if (classifyError(row.latestError) !== 'EXTRACTION_FAILED') return 'otherFailure';
+  if (classifyError(row.latestError) !== expected) return 'otherFailure';
   return null;
+}
+
+export function extractionRetryBlocker(row: UncrawlableCampRow) {
+  return crawlRetryBlocker(row, 'EXTRACTION_FAILED');
 }
 
 export function canRetryExtraction(row: UncrawlableCampRow) {

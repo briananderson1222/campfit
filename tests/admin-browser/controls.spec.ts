@@ -367,6 +367,7 @@ test('administrator can grant and revoke community moderation', async ({ page })
 });
 
 test('staff can see crawl gaps and inspect a linked schedule without treating it as checked', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   const db = getTestPool();
   const schedule = 'https://arts.example/calendar.pdf';
   await db.query(`INSERT INTO "CrawlRun" (id,"campIds",status,"totalCamps","processedCamps","completedAt","campLog")
@@ -374,10 +375,14 @@ test('staff can see crawl gaps and inspect a linked schedule without treating it
     campId: 'clay', campName: 'Clay Explorers', url: 'https://arts.example/clay', status: 'no_changes',
     model: 'fixture', proposals: 0, durationMs: 110, fieldsChanged: [], processedAt: new Date().toISOString(),
     scheduleDocuments: [schedule, 'https://arts.example/session-list'],
+    calendarWarning: 'The latest dated camp guide linked here is for 2026. Check the provider’s 2027 dates before accepting changes.',
   }])]);
   await login(page, 'admin', '/admin/crawls?runId=document');
   const run = page.locator('#document');
+  await expect(run.getByText('Check season', { exact: true })).toBeVisible();
   await run.getByRole('button', { name: /Check schedule links/ }).click();
+  await expect(run.getByText(/latest dated camp guide linked here is for 2026/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(run.getByRole('link', { name: schedule })).toHaveAttribute('href', schedule);
   await expect(run.getByRole('link', { name: 'https://arts.example/session-list' })).toBeVisible();
   await expect(run).toContainText('Check these links separately');
@@ -2129,7 +2134,7 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
    VALUES ('journal','journal','Gym Club','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old description');
    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel","createdAt") VALUES
    ('journal-review','journal','https://gym.example/', '{
-     "registrationOpenDate":{"old":null,"new":"2026-01-07","excerpt":"January 7, 2026"},
+     "registrationOpenDate":{"old":null,"new":"2026-01-07","excerpt":"January 7, 2026","seasonWarning":"A linked calendar opens in 2026."},
      "description":{"old":"Old description","new":"Earlier suggestion"},
      "city":{"old":"Denver","new":"Aurora"}
     }',0.99,'fixture',now()-interval '60 days')`);
@@ -2141,6 +2146,7 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     await expect(page).toHaveURL(/journal-review/);
     const field = (key: string) => page.locator('[data-testid="review-field"][data-field="' + key + '"]');
     const date = field('registrationOpenDate');
+    await expect(date).toContainText('A linked calendar opens in 2026.');
     await expect(date).toContainText('This date has passed');
     await expect(date).toContainText('was already past when this crawl ran');
     await expect(date.getByTestId('use-proposed')).toBeDisabled();
