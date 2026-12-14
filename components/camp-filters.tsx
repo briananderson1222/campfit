@@ -133,20 +133,6 @@ export function CampFiltersPanel({
           </div>
         </FilterSection>
 
-        {options.locations.length > 0 && (
-          <FilterSection title="City or neighborhood">
-            <select
-              aria-label="City or neighborhood"
-              className="input-field max-w-sm"
-              value={filters.neighborhood ?? ""}
-              onChange={e => update({ neighborhood: e.target.value || undefined })}
-            >
-              <option value="">All locations</option>
-              {options.locations.map(place => <option key={place}>{place}</option>)}
-            </select>
-          </FilterSection>
-        )}
-
         {/* Cost */}
         <FilterSection title="Weekly price">
           <p className="mb-2 text-sm text-bark-500">A price limit includes only camps with a listed weekly rate.</p>

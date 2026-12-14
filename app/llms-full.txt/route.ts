@@ -1,3 +1,4 @@
+import { venueCity } from '@/lib/venue';
 import { directory } from '@/lib/communities';
 /**
  * GET /llms-full.txt — Complete CampFit camp data as markdown.
@@ -42,6 +43,7 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
   if (!camp.schedules.some(s=>s.startDate.startsWith(SUMMER_YEAR+'-'))) {
     meta.push(`**${SUMMER_YEAR} schedule:** Pending. Do not infer dates, hours or rates from other seasons.`);
   }
+  if (venueCity(camp)) meta.push(`**Venue city:** ${venueCity(camp)}`);
   if (camp.address) meta.push(`**Listed address:** ${camp.address}`);
   if (camp.neighborhood) meta.push(`**Neighborhood:** ${camp.neighborhood}`);
   if (camp.registrationStatus) meta.push(`**Registration:** ${camp.registrationStatus}`);

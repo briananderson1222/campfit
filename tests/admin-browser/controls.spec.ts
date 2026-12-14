@@ -2456,3 +2456,44 @@ test('mobile shortcuts keep separate searches for Camps and Calendar in the curr
   await page.goBack();
   await expect(camps).toHaveValue('clay');
 });
+
+test('venue city narrows the area on mobile and survives a trip to a camp', async ({page}) => {
+  const db = getTestPool();
+  const cleanup = () => db.query(`DELETE FROM "Camp" WHERE id LIKE 'venue-test-%'`);
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,neighborhood,"campType",category)
+      VALUES ('venue-test-west','venue-test-west','Bird Camp','denver','Brighton','Barr Lake','SUMMER_DAY','NATURE'),
+             ('venue-test-east','venue-test-east','Mountain Camp','denver','Golden','','SUMMER_DAY','NATURE')`);
+    await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate") VALUES
+      ('venue-test-west','Birds',$1,$2),('venue-test-east','Hike',$1,$2)`,[SUMMER_WEEKS[2].start,SUMMER_WEEKS[2].end]);
+    await page.setViewportSize({width:375,height:812});
+    await page.goto('/');
+    await page.getByLabel('Search your city').fill('  brighton ');
+    await page.getByRole('link',{name:/Camps in Brighton/}).click();
+    await expect(page).toHaveURL(/\/c\/denver\?city=Brighton$/);
+    const place=page.getByLabel('City or neighborhood');
+    await expect(place).toHaveValue('Brighton');
+    await expect(page.locator('.camp-card')).toHaveCount(1);
+    await expect(page.locator('.camp-card')).toContainText('Brighton · Barr Lake');
+    await page.getByRole('heading',{name:'Bird Camp'}).click();
+    await expect(page.getByText('Brighton · Barr Lake',{exact:true}).first()).toBeVisible();
+    await page.getByRole('link',{name:'Back to camps'}).click();
+    await expect(place).toHaveValue('Brighton');
+    await page.getByLabel('Search camps',{exact:true}).fill('Mountain Camp');
+    await button(page,'Try all cities').click();
+    await expect(page.locator('.camp-card')).toContainText('Mountain Camp');
+    await page.goto('/c/denver/calendar');
+    await page.getByLabel('Calendar city').selectOption('Brighton');
+    await expect(page.locator('.calendar-row')).toHaveCount(1);
+    await expect(page.locator('.calendar-row')).toContainText('Brighton');
+    await expect(page.getByRole('main')).not.toContainText('Mountain Camp');
+    await db.query(`UPDATE "Camp" SET city='Estes Park' WHERE id='venue-test-east'`);
+    await login(page,'moderator','/admin/directory?filter=venues');
+    await expect(page.getByRole('link',{name:'Mountain Camp',exact:true})).toBeVisible();
+    await expect(page.getByText(/Outside the usual area · Denver list/).first()).toBeVisible();
+    await expect(page.getByRole('link',{name:'Bird Camp',exact:true})).toHaveCount(0);
+  } finally {
+    await cleanup();
+  }
+});

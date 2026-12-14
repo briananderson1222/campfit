@@ -1,6 +1,7 @@
 "use client";
 
 import { useListHistory } from "@/lib/use-list-history";
+import { venueCities } from "@/lib/venue";
 import { useSearchOutcome } from "./site-metrics";
 import Link from "next/link";
 import type { CalendarCamp } from "@/lib/browse-camp";
@@ -31,6 +32,8 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedAge, setSelectedAge] = useState(AGE_FILTERS[0]);
   const [selectedType, setSelectedType] = useState<CampType | "ALL">("ALL");
 
+  const cities = useMemo(() => venueCities(camps), [camps]);
+  const [city,setCity] = useState("");
   const [selectedWeek, setSelectedWeek] = useState("");
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
@@ -44,16 +47,17 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       campType: selectedType === "ALL" ? undefined : selectedType,
       ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
     };
-    return camps.filter(camp => (index < 0 || camp.anchors[index]) &&
-      matchesProgram(camp, filters) && camp.name.toLowerCase().includes(search));
-  }, [camps, selectedCategory, selectedAge, selectedType, index, search]);
-  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search]);
+    return camps.filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
+      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search)));
+  }, [camps, selectedCategory, selectedAge, selectedType, index, search, city]);
+  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city]);
   const limit = expanded.key === resultKey ? expanded.limit : 20;
   useListHistory("calendar:"+slug+":"+SUMMER_YEAR,
-    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit}, saved => {
+    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city}, saved => {
       const age = AGE_FILTERS.find(a => a.label === saved.selectedAge.label) ?? AGE_FILTERS[0];
       const key = JSON.stringify([saved.selectedCategory,saved.selectedType,age.label,
-        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase()]);
+        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase(),saved.city]);
+      setCity(saved.city);
       setSelectedCategory(saved.selectedCategory);
       setSelectedType(saved.selectedType);
       setSelectedAge(age);
@@ -63,7 +67,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       setRestoredSearch(key);
     });
   const pending = search !== query.trim().toLowerCase();
-  useSearchOutcome(!!search || selectedCategory !== "ALL" || selectedType !== "ALL" ||
+  useSearchOutcome(!!search || !!city || selectedCategory !== "ALL" || selectedType !== "ALL" ||
     selectedAge !== AGE_FILTERS[0] || index >= 0, pending, resultKey, filteredCamps.length > 0, restoredSearch);
   const options = useMemo(() => classifications(camps), [camps]);
   const categories = [["ALL", "All Categories"], ...options.categories];
@@ -99,14 +103,19 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         <div className="flex items-center gap-2 mb-4 text-bark-400">
           <Filter className="w-4 h-4" />
           <span className="text-sm font-medium">Filter camps</span>
-          {(query || selectedCategory !== "ALL" || selectedType !== "ALL" || selectedAge !== AGE_FILTERS[0] || selectedWeek) &&
+          {(query || city || selectedCategory !== "ALL" || selectedType !== "ALL" || selectedAge !== AGE_FILTERS[0] || selectedWeek) &&
             <button className="ml-auto underline min-h-11 text-sm" onClick={() => {
-              setQuery(""); setSelectedCategory("ALL"); setSelectedType("ALL"); setSelectedAge(AGE_FILTERS[0]);
+              setCity(""); setQuery(""); setSelectedCategory("ALL"); setSelectedType("ALL"); setSelectedAge(AGE_FILTERS[0]);
               setSelectedWeek(""); setExpanded({key:"",limit:20});
             }}>Clear all filters</button>}
         </div>
 
         <div className="space-y-4">
+          {cities.length > 1 && <select aria-label="Calendar city" disabled={!ready}
+            className="input-field max-w-xs sm:mr-3" value={city} onChange={event => setCity(event.target.value)}>
+            <option value="">All cities</option>
+            {cities.map(name => <option key={name}>{name}</option>)}
+          </select>}
           <input className="input-field max-w-md" type="search" aria-label="Find a camp on the calendar"
             placeholder="Find a camp by name" value={query} disabled={!ready} onChange={e => setQuery(e.target.value)} />
           <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">

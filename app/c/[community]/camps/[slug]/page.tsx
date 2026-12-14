@@ -8,6 +8,7 @@ import { publicMetadata } from "@/lib/seo/public-metadata";
 import { publicDateChecks } from "@/lib/session-date-checks";
 import { seasonSessions } from "@/lib/season-coverage";
 import { BackToResults } from "@/components/back-to-results";
+import { venueCity, venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
 import { notFound, redirect } from "next/navigation";
@@ -73,7 +74,7 @@ export async function generateMetadata(
     camp.description ? truncateAtWord(camp.description, 120) : null,
     ageRange && `${ageRange}.`,
     minPrice && `Starting at ${formatCurrency(minPrice.amount)}${priceUnit[minPrice.unit]}.`,
-    camp.neighborhood && `Located in ${camp.neighborhood}, ${camp.displayName}.`,
+    venueLabel(camp) && `Location: ${venueLabel(camp)}.`,
   ]);
 
   const canonicalUrl = routes.campDetail(params.community, camp.slug);
@@ -139,7 +140,7 @@ export default async function CommunityDetailPage(
             address: {
               "@type": "PostalAddress",
               streetAddress: camp.address,
-              addressLocality: camp.city || undefined,
+              addressLocality: venueCity(camp) || undefined,
               addressRegion: camp.state || undefined,
               addressCountry: "US",
             },
@@ -212,10 +213,10 @@ export default async function CommunityDetailPage(
               {camp.address}
             </span>
           )}
-          {camp.neighborhood && !camp.address && (
+          {venueLabel(camp) && !camp.address && (
             <span className="flex items-center gap-1.5">
               <MapPin className="w-4 h-4 text-pine-400" />
-              {camp.neighborhood}, {camp.displayName}
+              {venueLabel(camp)}
             </span>
           )}
           {summary.hours && (

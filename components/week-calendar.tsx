@@ -67,7 +67,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                     <TrustBadge camp={camp} variant="dot" className="shrink-0" />
                   </div>
                   <span className="text-xs text-bark-400 dark:text-cream-300">
-                    {CATEGORY_LABELS[primaryCategory(camp)]}
+                    {camp.city && camp.city + " · "}{CATEGORY_LABELS[primaryCategory(camp)]}
                   </span>
                 </div>
 

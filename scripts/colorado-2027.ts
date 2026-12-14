@@ -8,13 +8,22 @@ import { lockCampForClaimWrites, nextClaimEventTime } from '../lib/admin/unrevie
 import { writeChangeLogs, writeProviderChangeLogs } from '../lib/admin/changelog-repository';
 import { areaName } from '../lib/communities';
 import data from './colorado-2027.json';
+import frontRange from './front-range-2027.json';
 
 const actor = 'campfit-ai-review-2027';
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const hostname = (url: string) => new URL(url).hostname.replace(/^www\./, '');
-type Program = (typeof data.programs)[number];
+// A provider can announce an opening day without specifying an hour.
+type ReleaseRow = (typeof data.programs)[number];
+type Program = { [Field in keyof ReleaseRow]: ReleaseRow[Field] };
 
-async function publish(pool: Pool, db: PoolClient, program: Program, provider: string) {
+async function publish(
+  pool: Pool,
+  db: PoolClient,
+  program: Program,
+  provider: string,
+  details?: { address: string; registration: Program['source']; weekly: boolean },
+) {
   const p = program;
   const {
     rows: [{ id }],
@@ -24,7 +33,7 @@ async function publish(pool: Pool, db: PoolClient, program: Program, provider: s
      "providerId","organizationName","registrationOpenDate","registrationOpenTime","registrationStatus",
      "sourceType","sourceUrl","campTypes",categories,"directoryStatus",address)
     VALUES ($1,$2,$3,'SUMMER_DAY',$4::text::"CampCategory",$5,$6,'CO',$7,$8,$9,$10,$11,$12,$13,
-      'SCRAPER',$5,ARRAY['SUMMER_DAY'],ARRAY[$4::text],'PUBLISHED','') RETURNING id`,
+      'SCRAPER',$5,ARRAY['SUMMER_DAY'],ARRAY[$4::text],'PUBLISHED',$14) RETURNING id`,
     [
       p.slug,
       p.name,
@@ -39,6 +48,7 @@ async function publish(pool: Pool, db: PoolClient, program: Program, provider: s
       p.opening,
       p.time,
       p.opening ? 'COMING_SOON' : 'OPEN',
+      details?.address ?? '',
     ],
   );
   const label = p.grades
@@ -59,7 +69,7 @@ async function publish(pool: Pool, db: PoolClient, program: Program, provider: s
       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id AS sid`,
       [id, title, first, last, start, end],
     );
-    if (price !== null) await addRate(db, id, sid, String(title), String(first), Number(price));
+    if (price !== null) await addRate(db, id, sid, String(title), String(first), Number(price), details?.weekly);
     const claimId = sessionClaimId(sid, 'dates');
     const valueSha256 = digest([title, first, last, start, end]);
     const source = p.source;
@@ -108,7 +118,7 @@ async function publish(pool: Pool, db: PoolClient, program: Program, provider: s
         oldValue: null,
         newValue: {
           source: p.source,
-          registration: p.opening ? data.registration : null,
+          registration: p.opening ? (details?.registration ?? data.registration) : null,
           sessions: p.sessions.length,
           action: 'publish',
         },
@@ -127,11 +137,12 @@ async function addRate(
   title: string,
   first: string,
   amount: number,
+  weekly = false,
 ) {
   await db.query(
     `INSERT INTO "CampPricing" ("campId","scheduleId",label,amount,unit)
-    VALUES ($1,$2,$3,$4,'PER_SESSION')`,
-    [camp, session, title.replace(/ \(ends .*$/, '') + ' · ' + first, amount],
+    VALUES ($1,$2,$3,$4,$5)`,
+    [camp, session, title.replace(/ \(ends .*$/, '') + ' · ' + first, amount, weekly ? 'PER_WEEK' : 'PER_SESSION'],
   );
 }
 
@@ -255,6 +266,96 @@ export async function applyColoradoRelease(pool: Pool, db: PoolClient) {
       );
     await db.query('COMMIT');
     console.log('Colorado 2027 release', { prices, sessions });
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  }
+}
+
+// Four different age bands share one official program page. Check for an
+// existing source before inserting the group, not between its siblings.
+export async function applyFrontRangeRelease(pool: Pool, db: PoolClient) {
+  await db.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+  try {
+    await db.query("SET LOCAL lock_timeout='5s'");
+    const inserted = await db.query(
+      `INSERT INTO "CatalogRelease"(name) VALUES ('2027-front-range-bird-camps') ON CONFLICT DO NOTHING`,
+    );
+    if (!inserted.rowCount) {
+      await db.query('COMMIT');
+      return;
+    }
+    const { source, programs, leads } = frontRange;
+    const name = 'Bird Conservancy of the Rockies';
+    const exists = await db.query(
+      `SELECT FROM "Provider" WHERE domain=$1 OR lower(name)=lower($2)
+       UNION ALL SELECT FROM "ProviderCandidate" WHERE domain=$1 OR lower(name)=lower($2)
+       UNION ALL SELECT FROM "Camp" WHERE "websiteUrl"=$3 OR slug=ANY($4::text[])
+         OR lower(name)=ANY($5::text[])`,
+      [
+        hostname(source.url),
+        name,
+        source.url,
+        programs.map((p) => p.slug),
+        programs.map((p) => p.name.toLowerCase()),
+      ],
+    );
+    if (!exists.rowCount) {
+      const city = 'Brighton';
+      const address = '14500 Lark Bunting Lane, Brighton, CO';
+      const provider = await createProvider({ name, websiteUrl: source.url, city, communitySlug: 'denver' }, db);
+      await writeProviderChangeLogs(
+        [
+          {
+            providerId: provider.id,
+            fieldName: 'Source',
+            newValue: source,
+            oldValue: null,
+            changedBy: actor,
+            changeType: 'UPDATE',
+          },
+        ],
+        db,
+      );
+      for (const p of programs) {
+        await publish(
+          pool,
+          db,
+          {
+            slug: p.slug,
+            name: p.name,
+            description: p.description,
+            provider: name,
+            source,
+            city,
+            area: 'denver',
+            category: 'NATURE',
+            grades: null,
+            ages: p.ages,
+            opening: '2027-01-04',
+            time: null,
+            sessions: [[p.name, p.first, p.last, '9:00 AM', '4:00 PM', p.weekly]],
+          },
+          provider.id,
+          { address, registration: source, weekly: true },
+        );
+      }
+    }
+    let added = 0;
+    for (const lead of leads) {
+      const result = await db.query(
+        `INSERT INTO "ProviderCandidate"
+         (name,"normalizedName","websiteUrl",domain,city,"communitySlug","sourceKey","sourceLabel","retrievedAt","provenanceExcerpt")
+         SELECT $1,lower($1),$2,$3,$4,'denver','front-range-2027','2027 camp research',$5,$6
+         WHERE NOT EXISTS (SELECT FROM "Provider" WHERE domain=$3 OR lower(name)=lower($1)
+           UNION ALL SELECT FROM "ProviderCandidate" WHERE domain=$3 OR lower(name)=lower($1)
+           UNION ALL SELECT FROM "Camp" WHERE "websiteUrl"=$2)`,
+        [lead.name, lead.source.url, hostname(lead.source.url), lead.city, lead.source.at, lead.note],
+      );
+      added += result.rowCount ?? 0;
+    }
+    await db.query('COMMIT');
+    console.log('Front Range release', { programs: exists.rowCount ? 0 : programs.length, candidates: added });
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;

@@ -1,4 +1,4 @@
-import { applyColoradoRelease } from './colorado-2027';
+import { applyColoradoRelease, applyFrontRangeRelease } from './colorado-2027';
 // Apply the account and catalog migrations, even on installations with
 // historical migrations applied by hand. Record it in the normal ledger.
 import { runner } from 'node-pg-migrate';
@@ -35,6 +35,7 @@ try {
   `);
   if (rows.length) throw new Error('Direct access to private account tables must be disabled before release.');
   await applyColoradoRelease(pool,client);
+  await applyFrontRangeRelease(pool,client);
 } finally {
   client.release();
   await pool.end();

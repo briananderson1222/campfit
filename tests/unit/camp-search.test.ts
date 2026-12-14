@@ -89,3 +89,18 @@ it('separates pending, upcoming and summer and ranks evidence only for this year
   expect([checked,partial,camp,pending].map(listingRank)).toEqual([1,2,3,4]);
   expect(dateEvidence(partial,[camp.schedules[1]])).toMatchObject({status:'unconfirmed',covered:0});
 });
+
+it('separates the venue from the area, neighborhood and conflicting legacy defaults', async () => {
+  const { requestedCity, venueLabel } = await import('@/lib/venue');
+  const { parsePreferences } = await import('@/lib/follow-filters');
+  const ambiguous = {...camp, city:'Denver', neighborhood:'Multiple (outside of Denver)'};
+  const nearby = {...camp, city:'Lakewood', neighborhood:'Golden'};
+  const camps = [ambiguous, nearby, camp];
+  expect(requestedCity(camps, ' goldEN ')).toBe('Golden');
+  expect(requestedCity(camps, 'Denver')).toBeUndefined();
+  expect(venueLabel(nearby)).toBe('Lakewood · Golden');
+  expect(venueLabel(ambiguous)).toBe('Multiple (outside of Denver)');
+  expect(filterCamps(camps, {city:'Golden'})).toEqual([camp]);
+  expect(parsePreferences({city:'Golden'},browseOptions(camps))).toEqual({city:'Golden'});
+  expect(parsePreferences({city:'Denver'},browseOptions(camps))).toBeNull();
+});

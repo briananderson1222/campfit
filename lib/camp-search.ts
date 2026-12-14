@@ -1,3 +1,4 @@
+import { venueCity, venueCities } from './venue';
 import type { BrowseCamp } from './browse-camp';
 import {
   type Camp, type CampFilters, CATEGORY_LABELS, CAMP_TYPE_LABELS,
@@ -19,7 +20,7 @@ function types(camp: Classified) {
 }
 
 function locations(camp: BrowseCamp) {
-  return [camp.neighborhood?.trim(), camp.city?.trim()].filter(Boolean);
+  return [camp.neighborhood?.trim(), venueCity(camp)].filter(Boolean);
 }
 
 export function classifications(camps: Classified[]) {
@@ -32,7 +33,7 @@ export function classifications(camps: Classified[]) {
 }
 
 export function browseOptions(camps: BrowseCamp[]) {
-  return { ...classifications(camps), locations: [...new Set(camps.flatMap(locations))].sort((a, b) => a.localeCompare(b, "en")) };
+  return { ...classifications(camps), cities: venueCities(camps), locations: [...new Set(camps.flatMap(locations))].sort((a, b) => a.localeCompare(b, "en")) };
 }
 
 export function matchesProgram(camp: Classified & { ageGroups: Parameters<typeof matchesAgeGroup>[0][] }, filters: CampFilters) {
@@ -57,6 +58,7 @@ export function searchCamps<T extends BrowseCamp>(camps: T[], filters: CampFilte
   const rows: { camp: T; dates: T["schedules"] }[] = [];
   for (const camp of camps) {
     if (!matchesProgram(camp,filters)) continue;
+    if (filters.city && venueCity(camp) !== filters.city) continue;
     if (filters.neighborhood && !locations(camp).includes(filters.neighborhood)) continue;
     if (filters.maxCost) {
       const weekly = lowestRate(camp.pricing, "PER_WEEK");

@@ -789,18 +789,18 @@ async function testIncompleteRunWithholdsListUpdates() {
 // ─── TRAVERSE_CHUNK_SIZE reaches extract() on the recrawl path ───
 
 async function testChunkSizeReachesExtraction() {
-  const paragraphs = Array.from({ length: 40 }, (_, i) => `<p>Session ${i + 1}: outdoor exploring, climbing and river games for the whole week.</p>`).join("");
+  const paragraphs = Array.from({ length: 100 }, (_, i) => `<p>Session ${i + 1}: outdoor exploring, climbing and river games for the whole week.</p>`).join("");
   const html = `<html><body><main><h1>Mountain Explorers Day Camp</h1>${paragraphs}</main></body></html>`;
   const specs: StubProposalSpec[] = [
     { fieldPath: "items[0].name", candidateValue: "Mountain Explorers Day Camp", needle: "Mountain Explorers Day Camp" },
   ];
-  const run = async (chunkSize: string | undefined) => {
+  const run = async (chunkSize: string | undefined, catalog = false) => {
     const previous = process.env.TRAVERSE_CHUNK_SIZE;
     if (chunkSize === undefined) delete process.env.TRAVERSE_CHUNK_SIZE;
     else process.env.TRAVERSE_CHUNK_SIZE = chunkSize;
     try {
       return await runTraverseRecrawlForCamp({
-        campId: "camp-chunks", websiteUrl: "https://avid4.com/day-camps/colorado/", campName: "Mountain Explorers Day Camp",
+        catalog, campId: "camp-chunks", websiteUrl: "https://avid4.com/day-camps/colorado/", campName: "Mountain Explorers Day Camp",
         current: makeCamp({ id: "camp-chunks" }), provider: createStubProvider(specs, { model: "stub-chunks" }),
         store: createInMemorySnapshotStore(), mode: "live-with-capture", fetchOptions: makeFixtureFetchOptions(html), log: () => {},
       });
@@ -810,6 +810,8 @@ async function testChunkSizeReachesExtraction() {
     }
   };
   const byDefault = await run(undefined);
+  const retry = await run(undefined, true);
+  assert.ok(retry.providerCalls > 1, "focused retries split a dense catalog before the default limit");
   const small = await run("1000");
   assert.equal(byDefault.providerCalls, 1, "the page fits one default-size chunk");
   assert.ok(small.providerCalls > 1, `a 1000-char chunk size splits the page into several calls (got ${small.providerCalls})`);
