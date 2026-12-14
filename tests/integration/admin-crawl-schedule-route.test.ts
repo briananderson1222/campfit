@@ -88,7 +88,7 @@ afterEach(async () => {
   // truncating (the table's CHECK constraint + bootstrap insert mean a
   // truncate would just re-require a re-provision to get the row back).
   await pool.query(
-    `UPDATE "CrawlSchedule" SET enabled = false, priority = 'stale', "batchSize" = 5, "updatedBy" = NULL WHERE id = 'default'`,
+    `UPDATE "CrawlSchedule" SET "retryModel"='default', "responseBudget"=-1, enabled = false, priority = 'stale', "batchSize" = 5, "updatedBy" = NULL WHERE id = 'default'`,
   );
   await pool.query(`TRUNCATE "CrawlRun" CASCADE`);
 });
@@ -187,6 +187,18 @@ describe('GET /api/admin/crawl-schedule', () => {
     expect(data.lastRun?.trigger).toBe('SCHEDULED');
   });
 
+  it('reports cutoffs once per page without exposing source URLs or malformed data', async () => {
+    const id = await insertCrawlRun({trigger:'MANUAL',startedAt:new Date()});
+    const page = {url:'https://provider.example/private',budget:{model:'glm-5.2',mode:'learn',focused:false,
+      calls:1,cutoffs:1,limit:2048,reported:1,errors:0,tokens:2048,peak:2048}};
+    await pool.query(`UPDATE "CrawlRun" SET "completedAt"=now(),"campLog"=$1 WHERE id=$2`,
+      [JSON.stringify([page,page,{url:page.url,budget:{}}]),id]);
+    const data=await (await GET()).json();
+    expect(data.usage).toMatchObject([{calls:2,cutoffs:2}]);
+    expect(data.suggestions).toMatchObject([{pages:1,from:2048,to:4096}]);
+    expect(JSON.stringify(data)).not.toContain('provider.example');
+  });
+
   it('lastRun picks the most recent of multiple SCHEDULED runs', async () => {
     await insertCrawlRun({ trigger: 'SCHEDULED', startedAt: new Date(Date.now() - 120_000) });
     const latestId = await insertCrawlRun({ trigger: 'SCHEDULED', startedAt: new Date(Date.now() - 30_000) });
@@ -200,6 +212,19 @@ describe('GET /api/admin/crawl-schedule', () => {
 // ── PATCH ────────────────────────────────────────────────────────────────────
 
 describe('PATCH /api/admin/crawl-schedule', () => {
+  it('defaults to passive collection, rejects arbitrary model names and supports explicit fixed or automatic budgets',async()=>{
+    expect((await (await GET()).json()).schedule).toMatchObject({responseBudget:-1,retryModel:'default'});
+    for(const responseBudget of [null,'8192',-2,6.5,1000000]) {
+      expect((await PATCH(patchRequest({responseBudget}))).status).toBe(400);
+    }
+    expect((await PATCH(patchRequest({retryModel:'unknown'}))).status).toBe(400);
+    for(const responseBudget of [2048,4096,8192,16384,0,-1]) {
+      const res=await PATCH(patchRequest({responseBudget,retryModel:'glm-5.4'}));
+      expect(res.status).toBe(200);
+      expect((await (await GET()).json()).schedule).toMatchObject({responseBudget,retryModel:'glm-5.4',enabled:false});
+    }
+  });
+
   it('persists enabled/priority/batchSize together and a subsequent GET reflects it', async () => {
     const patchRes = await PATCH(patchRequest({ enabled: true, priority: 'never_crawled', batchSize: 10 }));
     expect(patchRes.status).toBe(200);

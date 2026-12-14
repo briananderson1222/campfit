@@ -59,7 +59,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                   <div className="flex items-center gap-1">
                     <Link
                       prefetch={false}
-                      href={routes.campDetail(communitySlug, camp.slug)}
+                      href={routes.campDetail(camp.communitySlug ?? communitySlug, camp.slug)}
                       className="text-base lg:text-sm font-semibold text-bark-500 dark:text-cream-100 hover:text-pine-600 [overflow-wrap:anywhere] lg:truncate transition-colors"
                     >
                       {camp.name}
@@ -85,7 +85,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                       {first ? (
                         <Link
                           data-metric="open_session"
-                          href={routes.campDetail(communitySlug, camp.slug) + "#session-" + encodeURIComponent(first)}
+                          href={routes.campDetail(camp.communitySlug ?? communitySlug, camp.slug) + "#session-" + encodeURIComponent(first)}
                           prefetch={false}
                           aria-label={`View ${camp.name} sessions for ${week.label}`}
                           title={`${camp.name} — ${week.label}`}

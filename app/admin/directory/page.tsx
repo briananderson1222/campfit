@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { readiness, selectedScope } from '@kontourai/directory';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
+import { placesPath } from '@/lib/places';
 import { venueCity } from '@/lib/venue';
 import { directory, areaName, staffAreas } from '@/lib/communities';
 import Form from 'next/form';
@@ -130,6 +131,10 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
       <Link className="text-base font-bold underline" href={editor(row.kind, row.id)}>
         {row.name || 'Unnamed camp'}
       </Link>
+      {row.kind === 'camp' && row.visible && venueCity(row) && <p className="text-sm">
+        Managed in {areaName(row.community)} · <Link prefetch={false} className="underline"
+          href={placesPath({cities:[venueCity(row)]})}>See public camps in {venueCity(row)}</Link>
+      </p>}
       {venueReview(row) && <p className="font-semibold">
         {venueReview(row)} · {areaName(row.community)} list{row.neighborhood && ' · ' + row.neighborhood}
       </p>}

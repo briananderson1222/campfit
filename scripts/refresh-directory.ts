@@ -1,3 +1,4 @@
+import { summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { scheduledTargets } from '@/lib/admin/refresh-plan';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
@@ -55,7 +56,10 @@ async function refresh() {
     process.exitCode = 1;
     return;
   }
-  resolveExtractionProvider();
+  const settings = scheduled ?? await getSchedule();
+  const { model, maxTokens } = resolveExtractionProvider(retryExtraction,
+    settings.responseBudget && settings.responseBudget>0 ? settings.responseBudget : undefined,settings.retryModel);
+  log('Extraction profile', JSON.stringify({model,baseline:maxTokens,automatic:settings.responseBudget===0,focused:retryExtraction}));
   const renderImpl = tryCreateCampfitRenderImpl();
   const totals = { processed: 0, errors: 0, preserved: 0, incomplete: 0, proposals: 0 };
   const failures: Record<string, number> = {};
@@ -82,6 +86,8 @@ async function refresh() {
     });
     const run = await getCrawlRun(result.id);
     if (!run) throw new Error('Run missing');
+    const attempts = run.campLog.flatMap(entry=>entry.budget ? [entry.budget] : []);
+    if (attempts.length) log('Response usage',JSON.stringify(summarizeBudgets(attempts.map(budget=>({url:'',budget})))));
     totals.processed += run.processedCamps;
     totals.errors += run.errorCount;
     totals.preserved += run.campLog.filter(item => item.status === 'review_preserved').length;

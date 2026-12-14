@@ -40,6 +40,14 @@ describe('crawl camp-log outcome', () => {
     ])).toEqual({ truncated: 1, extracted: 4 });
   });
 
+  it('includes measured failures and excludes cached listings from the cutoff rate', () => {
+    expect(outputCapCount([
+      { status:'error', budget:{mode:'learn',model:'test',limit:2048,focused:false,calls:2,cutoffs:1,
+        reported:1,errors:1,tokens:2048,peak:2048} },
+      { status:'no_changes' },
+    ])).toEqual({ truncated:1, extracted:1 });
+  });
+
   it('builds the incomplete note from what was actually withheld or filled', () => {
     const base = { reason: 'output-truncated', unreadRanges: 1, outputTruncated: true };
     const listsOnly = campLogOutcomeNote({

@@ -1,16 +1,20 @@
-import { parseSelection } from '@kontourai/directory';
+import { areas, areaName } from './communities';
+import { selectedValues, parseSelection } from '@kontourai/directory';
 import { AGE_RANGES, CATEGORY_LABELS, CAMP_TYPE_LABELS, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks, type CampFilters } from './types';
 import type { browseOptions } from './camp-search';
 
-export type Preferences = Pick<CampFilters, 'category' | 'campType' | 'city' | 'neighborhood' | 'week' | 'dayHours' | 'sessionYear' | 'dateView' | 'maxCost'> & { grade?: number; campId?: string };
+export type Preferences = Pick<CampFilters, 'category' | 'campType' | 'areas' | 'cities' | 'city' | 'neighborhood' | 'week' | 'dayHours' | 'sessionYear' | 'dateView' | 'maxCost'> & { grade?: number; campId?: string };
 
 export function preferences(f: CampFilters): Preferences {
-  return { dateView: f.dateView, category: f.category, campType: f.campType, city: f.city, neighborhood: f.neighborhood,
+  return { areas:f.areas, cities:f.cities, dateView: f.dateView, category: f.category, campType: f.campType, city: f.city, neighborhood: f.neighborhood,
     week: f.week, dayHours: f.dayHours, sessionYear: f.sessionYear, maxCost: f.maxCost, grade: f.ageGroup?.minGrade };
 }
 
 export function parsePreferences(input: unknown, options: ReturnType<typeof browseOptions>): Preferences | null {
-  return parseSelection({
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const { cities, areas: regions, ...rest } = input as Record<string,unknown>;
+  if ((cities !== undefined || regions !== undefined) && 'city' in rest) return null;
+  const selected = parseSelection({
     category: options.categories.map(([key]) => key as keyof typeof CATEGORY_LABELS),
     campType: options.campTypes.map(([key]) => key as keyof typeof CAMP_TYPE_LABELS),
     city: options.cities,
@@ -21,13 +25,26 @@ export function parsePreferences(input: unknown, options: ReturnType<typeof brow
     dateView: ['summer', 'upcoming'] as const,
     sessionYear: [SUMMER_YEAR],
     week: SUMMER_WEEKS.map(w => w.start),
-  }, input);
+  }, rest);
+  if (!selected) return null;
+  const result: Preferences = selected;
+  if (cities !== undefined) {
+    const choices = selectedValues(options.cities, cities);
+    if (!choices) return null;
+    result.cities = choices;
+  }
+  if (regions !== undefined) {
+    const choices = selectedValues(areas.map(area => area.slug), regions);
+    if (!choices) return null;
+    result.areas = choices;
+  }
+  return result;
 }
 
 export function describePreferences(p: Preferences) {
   return [
     p.category && CATEGORY_LABELS[p.category], p.campType && CAMP_TYPE_LABELS[p.campType],
-    p.city, p.neighborhood, AGE_RANGES.find(a => a.minGrade === p.grade)?.label,
+    p.areas?.map(slug => slug === 'denver' ? 'Denver metro' : areaName(slug) + ' area').join(', '), p.cities?.join(', '), p.city, p.neighborhood, AGE_RANGES.find(a => a.minGrade === p.grade)?.label,
     p.dateView === 'summer' && 'Summer', p.dateView === 'upcoming' && 'Upcoming dates',
     p.dayHours && '9 AM to 4 PM covered',
     p.maxCost && 'Under $' + p.maxCost + '/week',

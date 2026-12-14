@@ -28,39 +28,20 @@
  * datum-native mechanisms (`DATUM_ROLE_*`, `DATUM_BASEURL_*`, or just editing
  * `.datum/config.json`) for anything more than a one-off override.
  *
- * `TRAVERSE_MAX_TOKENS` overrides the Anthropic adapter's response token
- * budget (default {@link DEFAULT_EXTRACTION_MAX_TOKENS}, currently 2048 —
- * the adapter's own default). Counter-intuitively, RAISING this for the
- * per-item schema made glm-5.2-via-Z.AI extraction WORSE, not better: probed
- * live against the same idtech snapshot at 2048/4096/6144/8192,
- * `stop_reason === "max_tokens"` fired at EVERY budget (this model spends
- * output tokens on something ahead of the tool_use block — the response
- * never has room to finish it once the budget grows past ~2048), but at
- * 4096+ the response was truncated before ANY valid tool_use JSON completed
- * (0 proposals); only 2048 forced the model to reach usable tool_use content
- * before truncating. See the idtech row and its root-cause note in
- * docs/cutover-report-2026-07.md. Left overridable per-provider/model via
- * this env var since a different provider may not share this behavior.
+ * `TRAVERSE_MAX_TOKENS` overrides the per-call response budget. Keep the
+ * standard 2048 cap on full-schema reads (see docs/cutover-report-2026-07.md).
+ * A focused retry asks for fewer fields with 6000 character input chunks.
+ * In the December 2026 GLM-5.2 benchmark the four-program fixture truncated
+ * at 2048 and matched all dates and weekly fees at both 4096 and 8192.
+ * See scripts/benchmark-extraction.ts and Actions run 49361832164.
  *
- * Revisited for traverse 0.5.0's large-page chunking (2026-07 addendum, see
- * docs/cutover-report-2026-07.md): `maxContentChars` (unset here, so the
- * adapter/traverse default of 32_000 applies) became the PER-CHUNK content
- * budget, not a whole-page one — orthogonal to this module's `maxTokens`,
- * which is still the per-CALL (i.e. per-chunk) OUTPUT budget. Chunking cuts
- * how much a single tool-use response has to enumerate (idtech's ~23 courses
- * split across chunks instead of one call), which is what actually recovers
- * most of idtech's under-extraction — DEFAULT_EXTRACTION_MAX_TOKENS itself
- * did not need to change: a live idtech re-probe under 0.5.1 still hit
- * `stop_reason === "max_tokens"` on EVERY chunk at 2048, so the same
- * per-call ceiling (and the same "raising it makes glm-5.2 worse, not
- * better" quirk above) still holds — chunking works around the ceiling by
- * shrinking what has to fit under it per call, not by raising it.
- *
- * Only imported by LIVE scripts (scripts/scrape.ts, scripts/cutover-report.ts) —
+ * Used by live scripts and the admin crawler —
  * never by `test:traverse-replay`, which supplies its own stub
  * `ExtractionProvider` (tests/fixtures/traverse/stub-provider.ts), so CI needs
  * no datum config and no key.
  */
+import { measured } from './meter-extraction';
+import { standardLimit, retryLimit } from './response-budget';
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { resolve } from "@kontourai/datum";
@@ -71,12 +52,11 @@ import { createRelayExtractionProvider } from "@kontourai/traverse/relay";
 import type { ExtractionProvider } from "@kontourai/traverse";
 
 /**
- * Default output token budget for the Anthropic adapter. Explicitly set to
- * match the adapter's own built-in default (2048) — see the module doc
- * above for why raising it empirically made glm-5.2-via-Z.AI extraction
- * WORSE on the per-item schema, not better.
+ * Output budgets per call. Full pages and focused catalog retries use
+ * different schemas and input chunk sizes.
  */
-export const DEFAULT_EXTRACTION_MAX_TOKENS = 2048;
+export const DEFAULT_EXTRACTION_MAX_TOKENS = standardLimit;
+export const CATALOG_RETRY_MAX_TOKENS = retryLimit;
 
 /**
  * Provider-request retries for the `anthropic` runtime profile. Relay 0.7
@@ -117,11 +97,11 @@ function persistDispatchReceipt(receiptPath: string, receipt: DispatchReceipt): 
  * `scripts/traverse-parity.ts`) are expected to catch it and print
  * NOT_VERIFIED-style run instructions rather than crash.
  */
-export function resolveExtractionProvider(): ResolvedExtractionProvider {
+export function resolveExtractionProvider(focusedRetry = false, responseBudget?: number, retryModel?:string): ResolvedExtractionProvider {
   const ref = process.env.TRAVERSE_ROLE || "extraction-default";
   const maxTokens = process.env.TRAVERSE_MAX_TOKENS
     ? Number(process.env.TRAVERSE_MAX_TOKENS)
-    : DEFAULT_EXTRACTION_MAX_TOKENS;
+    : responseBudget ?? (focusedRetry ? CATALOG_RETRY_MAX_TOKENS : DEFAULT_EXTRACTION_MAX_TOKENS);
 
   if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
     throw new Error("TRAVERSE_MAX_TOKENS must be a positive integer");
@@ -137,7 +117,8 @@ export function resolveExtractionProvider(): ResolvedExtractionProvider {
   const usesApiKeyProvider = configuredSpecs.length === 0 || configuredSpecs.some((spec) => spec.profile === "anthropic");
   const resolved = usesApiKeyProvider ? resolve(ref) : undefined;
 
-  const model = process.env.TRAVERSE_MODEL || resolved?.model || configuredSpecs[0]!.model;
+  const selected = focusedRetry && !configuredSpecs.length && resolved?.provider === 'zai' && retryModel === 'glm-5.4' ? retryModel : undefined;
+  const model = process.env.TRAVERSE_MODEL || selected || resolved?.model || configuredSpecs[0]!.model;
   const baseUrl = resolved ? process.env.ANTHROPIC_BASE_URL || resolved.baseUrl : undefined;
   const profileSpecs = configuredSpecs.length > 0
     ? configuredSpecs
@@ -181,7 +162,7 @@ export function resolveExtractionProvider(): ResolvedExtractionProvider {
   // `[A-Za-z0-9._:@/+~-]` before any model call, so the list is joined with
   // `/` and `+` (brackets and commas made every Dispatch crawl fail).
   const provider = createRelayExtractionProvider({
-    runtime,
+    runtime:measured(runtime),
     maxTokens,
     ...(dispatched
       ? { name: `relay-extraction-provider:${runtime.id}/${profileSpecs.map((spec) => `${spec.profile}:${spec.model}`).join("+")}` }

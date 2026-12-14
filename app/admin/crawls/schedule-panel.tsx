@@ -1,5 +1,6 @@
 'use client';
 
+import { budgets } from '@/lib/ingestion/response-budget';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Clock, AlertTriangle, ToggleLeft, ToggleRight, Loader2, XCircle } from 'lucide-react';
@@ -19,7 +20,7 @@ const PRIORITY_ICONS: Record<CrawlSchedulePriority, React.ReactNode> = {
   never_crawled: <AlertTriangle className="w-4 h-4" />,
 };
 
-type SchedulePatch = Partial<Pick<CrawlSchedule, 'enabled' | 'priority' | 'batchSize'>>;
+type SchedulePatch = Partial<Pick<CrawlSchedule, 'enabled' | 'priority' | 'batchSize' | 'responseBudget' | 'retryModel'>>;
 
 /** The panel's own initial-load state — distinct from `'loading'` so a
  * failed GET renders a "failed to load" message with a retry affordance
@@ -177,6 +178,45 @@ export function SchedulePanel() {
         <p>{describeNextRun(nextRun, schedule.enabled)}</p>
       </div>
 
+      <div className="border-t pt-3 space-y-2 text-sm">
+        <h3 className="font-bold">AI response limits</h3>
+        <p>Applies to manual and scheduled refreshes of existing camps. Each section gets its own limit. The weekly source sweep runs separately.</p>
+        <div className="flex flex-wrap gap-3">
+          <label className="min-w-0">Response budget
+            <select className="input-field block my-1 min-h-11 max-w-full" disabled={saving}
+              value={schedule.responseBudget ?? -1} onChange={e=>patch({responseBudget:Number(e.target.value)})}>
+              {budgets.map(n=><option key={n} value={n}>{n===-1?'Learn only':n===0?'Automatic':'Fixed · '+n.toLocaleString('en-US')+' tokens'}</option>)}
+            </select>
+          </label>
+          <label className="min-w-0">Focused retry model
+            <select className="input-field block my-1 min-h-11 max-w-full" disabled={saving}
+              value={schedule.retryModel ?? 'default'} onChange={e=>patch({retryModel:e.target.value==='glm-5.4'?'glm-5.4':'default'})}>
+              <option value="default">Default model</option>
+              <option value="glm-5.4">GLM-5.4 · Z.AI</option>
+            </select>
+          </label>
+        </div>
+        <p role="status">{saving?'Saving…':schedule.responseBudget===0?
+          'Automatic starts at 2,048 tokens, or 4,096 for focused retries. A cutoff raises the next limit for that page and model, up to 8,192. Three reads using at most 40% lower it one step.':
+          (schedule.responseBudget ?? -1)===-1?
+          'Learn only records usage and suggests limits in the run log. Standard reads get 2,048 tokens and focused retries get 4,096. No extra requests.':
+          'Fixed applies the same limit to every section, including retries. Larger answers can take longer and cost more.'}</p>
+        {(panelState.data.override || panelState.data.customModel) && <p>Server overrides take precedence on this deployment. Other runners may have different settings.</p>}
+        <details>
+          <summary className="cursor-pointer py-2 font-semibold">Recent usage and cutoffs</summary>
+          <p>Up to 2,000 page reads from the last 100 completed runs within 30 days. Counts exclude cached pages and checks that skipped AI.</p>
+          {panelState.data.usage===null && <p>Usage history is temporarily unavailable.</p>}
+          {panelState.data.suggestions?.map(({model,focused,from,to,pages},i)=>
+            <p key={i} className="my-2 font-semibold">Automatic would change {pages} {pages===1?'page':'pages'} for {model} · {focused?'Focused retry':'Standard'} from {from.toLocaleString('en-US')} to {to.toLocaleString('en-US')} tokens.</p>
+          )}
+          {panelState.data.usage?.length===0 && <p>No measured responses yet. Older runs have no token breakdown.</p>}
+          {panelState.data.usage?.map((sample,i)=><p className="py-2 border-t wrap-anywhere" key={i}>
+            <strong>{sample.model} · {sample.focused?'Focused retry':'Standard'} · {sample.mode} · {sample.limit.toLocaleString('en-US')} tokens</strong><br/>
+            {sample.calls} calls · {sample.cutoffs} cut off · {sample.errors} failed · {sample.reported} with usage
+            {sample.reported>0 && <> · {sample.tokens.toLocaleString('en-US')} output tokens · {sample.peak.toLocaleString('en-US')} peak</>}
+          </p>)}
+        </details>
+      </div>
       {patchError && (
         <p role="alert" className="text-xs text-red-500 bg-red-50 border border-red-100 rounded px-2 py-1">{patchError}</p>
       )}

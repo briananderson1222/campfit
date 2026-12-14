@@ -3,6 +3,7 @@ import { defineDirectory } from '@kontourai/directory';
 
 // A community is a practical day-camp search area. A camp's actual venue
 // lives in city/address and may differ, especially for overnight programs.
+export const statewide = 'colorado';
 export const areas = [
   { slug: 'denver', name: 'Denver', cities: denverCities },
   { slug: 'boulder', name: 'Boulder', cities: ['Boulder', 'Longmont', 'Lafayette', 'Louisville', 'Erie', 'Superior', 'Niwot'] },
@@ -17,5 +18,5 @@ export const areas = [
 ];
 
 export const directory = defineDirectory({ brand: 'CampFit', region: 'Colorado', origin: 'https://camp.fit', item: 'camp', items: 'camps', areas });
-export const areaName = directory.name;
+export const areaName = (slug:string) => slug === statewide ? 'Colorado' : directory.name(slug);
 export const staffAreas = directory.options;

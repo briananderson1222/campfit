@@ -411,6 +411,20 @@ test('scheduled crawl settings persist and the run log opens', async ({ page }) 
   const priority = page.getByRole('combobox', { name: 'Priority' });
   const batch = page.getByRole('combobox', { name: 'Batch size' });
   const toggle = page.locator('button[title$="scheduled crawl"]');
+  const limit=page.getByRole('combobox',{name:'Response budget'});
+  const model=page.getByRole('combobox',{name:'Focused retry model'});
+  await expect(limit).toHaveValue('-1');
+  await limit.selectOption('0');
+  await expect(page.getByText(/Automatic starts at/)).toBeVisible();
+  await model.selectOption('glm-5.4');
+  await limit.selectOption('8192');
+  await expect(page.getByText(/Fixed applies/)).toBeVisible();
+  await page.reload();
+  await expect(model).toHaveValue('glm-5.4');
+  await expect(limit).toHaveValue('8192');
+  await model.selectOption('default');
+  await limit.selectOption('-1');
+  await expect(page.getByText(/Learn only records/)).toBeVisible();
   const wasOn = (await toggle.getAttribute('aria-pressed')) === 'true';
   const next = (await priority.inputValue()) === 'stale' ? 'never_crawled' : 'stale';
   const size = (await batch.inputValue()) === '5' ? '10' : '5';
@@ -2383,6 +2397,7 @@ test('local search and provider clicks count once per milestone and send no sear
   await provider.click();
   await expect.poll(() => events.filter(e => e === 'provider_visit')).toHaveLength(2);
   expect(events.filter(e => e === 'search_provider')).toHaveLength(1);
+  expect(events.filter(e => e === 'search_recovered')).toHaveLength(1);
   expect(events.filter(e => e === 'search_empty')).toHaveLength(1);
   expect(events.filter(e => e === 'search_results')).toHaveLength(1);
   await page.goBack();
@@ -2470,7 +2485,10 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
     await page.setViewportSize({width:375,height:812});
     await page.goto('/');
     await page.getByLabel('Search your city').fill('  brighton ');
-    await page.getByRole('link',{name:/Camps in Brighton/}).click();
+    await page.getByRole('link',{name:'All camps in Brighton'}).click();
+    await expect(page).toHaveURL(/\/c\/colorado\?city=Brighton$/);
+    await expect(page.locator('.camp-card')).toHaveCount(1);
+    await page.goto('/c/denver?city=Brighton');
     await expect(page).toHaveURL(/\/c\/denver\?city=Brighton$/);
     const place=page.getByLabel('City or neighborhood');
     await expect(place).toHaveValue('Brighton');
@@ -2496,4 +2514,78 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
   } finally {
     await cleanup();
   }
+});
+
+test('Colorado keeps matching cities and weeks across directories, calendars and Back', async ({page}) => {
+  const db=getTestPool();
+  const cleanup=()=>db.query(`DELETE FROM "Camp" WHERE id LIKE 'co-place-%'`);
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,"campType",category)
+      VALUES ('co-place-a','co-place-a','Pine Owls','denver','Superior','SUMMER_DAY','NATURE'),
+             ('co-place-b','co-place-b','Pine Hikes','boulder','Boulder','SUMMER_DAY','NATURE')`);
+    await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate")
+      SELECT id,name,$1,$2 FROM "Camp" WHERE id LIKE 'co-place-%'`,[SUMMER_WEEKS[2].start,SUMMER_WEEKS[2].end]);
+    await page.setViewportSize({width:375,height:812});
+    await page.goto('/c/colorado?city=Superior');
+    await page.getByLabel('Add city',{exact:true}).selectOption('Boulder');
+    await page.getByLabel('Add area',{exact:true}).selectOption('boulder');
+    await page.getByLabel('Search camps',{exact:true}).fill('Pine');
+    await page.getByLabel('Summer week',{exact:true}).selectOption(SUMMER_WEEKS[2].start);
+    await expect(page.locator('.camp-card')).toHaveCount(2);
+    await button(page,'Remember on this device').click();
+    await expect(page.getByText('Places saved on this device.')).toBeVisible();
+    await page.getByRole('link',{name:'Summer calendar',exact:true}).first().click();
+    await expect(page.locator('.calendar-row')).toHaveCount(2);
+    await expect(page.getByLabel('Search camps',{exact:true})).toHaveValue('Pine');
+    await expect(page.getByLabel('Summer week',{exact:true})).toHaveValue(SUMMER_WEEKS[2].start);
+    expect(page.url()).not.toContain('Pine');
+    await page.getByRole('link',{name:'Pine Owls',exact:true}).click();
+    await expect(page).toHaveURL(/\/c\/denver\/camps\/co-place-a$/);
+    await page.getByRole('link',{name:'Back to calendar'}).click();
+    await expect(page.locator('.calendar-row')).toHaveCount(2);
+    await page.goto('/c/colorado');
+    await button(page,'Use my areas').click();
+    await expect(button(page,'Remove Superior')).toBeVisible();
+    await button(page,'Forget my areas').click();
+    await expect(button(page,'Use my areas')).toHaveCount(0);
+    await page.getByLabel('Search camps',{exact:true}).fill('Pine');
+    for (const name of ['Pine Owls','Pine Hikes']) {
+      await page.locator('.camp-card').filter({hasText:name}).getByRole('button',{name:'Compare',exact:true}).click();
+    }
+    await button(page,'Compare selected camps').click();
+    for (const href of ['/c/denver/camps/co-place-a','/c/boulder/camps/co-place-b']) {
+      await expect(page.locator('table a[href="'+href+'"]').first()).toBeAttached();
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  } finally { await cleanup(); }
+});
+
+test('a Colorado follow reopens filters and points to a new session in the original area', async ({page}) => {
+  const db = getTestPool();
+  const cleanup = async () => {
+    await db.query(`DELETE FROM "DirectoryFollow" WHERE "userId"='parent' AND "communitySlug"='colorado'`);
+    await db.query(`DELETE FROM "Camp" WHERE id='co-inbox'`);
+  };
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,"campType",category)
+      VALUES ('co-inbox','co-inbox','Spring Trail','denver','Superior','SUMMER_DAY','NATURE')`);
+    await login(page,'parent','/c/colorado?city=Superior');
+    await button(page,'Day camps').click();
+    await button(page,'Follow these filters').click();
+    const saved = page.getByRole('link',{name:'Following · View in Saved'});
+    await expect(saved).toBeVisible();
+    await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate")
+      VALUES ('co-session','co-inbox','Trail week',$1,$2)`,[SUMMER_WEEKS[3].start,SUMMER_WEEKS[3].end]);
+    await saved.click();
+    const panel=page.getByRole('region',{name:'Following',exact:true});
+    await expect(panel.getByRole('link',{name:'Spring Trail'})).toHaveAttribute('href','/c/denver/camps/co-inbox#session-co-session');
+    await panel.getByRole('button',{name:'Mark matches as seen'}).click();
+    await expect(panel.getByText(/0 new · 1 matching/)).toBeVisible();
+    await panel.getByRole('link',{name:'Colorado',exact:true}).click();
+    await expect(button(page,'Day camps')).toHaveAttribute('aria-pressed','true');
+    await expect(button(page,'Remove Superior')).toBeVisible();
+    await expect(saved).toBeVisible();
+  } finally { await cleanup(); }
 });

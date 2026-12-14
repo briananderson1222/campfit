@@ -13,7 +13,8 @@ function previousList(area: string) {
   if (!previous) return;
   const url = new URL(previous);
   if (url.origin !== location.origin) return;
-  if (url.pathname === routes.community(area) || url.pathname === routes.communityCalendar(area))
+  if (url.pathname === routes.community(area) || url.pathname === routes.communityCalendar(area) ||
+      url.pathname === '/c/colorado' || url.pathname === '/c/colorado/calendar')
     return url.pathname;
 }
 
@@ -31,7 +32,7 @@ export function BackToResults({ area }: { area: string }) {
       className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500 transition-colors mb-4"
     >
       <ArrowLeft className="w-4 h-4" />
-      {path === routes.communityCalendar(area) ? 'Back to calendar' : 'Back to camps'}
+      {path.endsWith('/calendar') ? 'Back to calendar' : 'Back to camps'}
     </Link>
   );
 }

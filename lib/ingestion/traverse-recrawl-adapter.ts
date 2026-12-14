@@ -78,6 +78,7 @@ export interface TraverseRecrawlOptions {
   /** A provider page already linked to several listings needs a positive name match. */
   sharedPage?: boolean;
   catalog?: boolean;
+  responseLimit?: number;
   /** Only within one refresh, never between jobs. */
   pageCache?: Map<string, TraverseCampFetchResult>;
   /** the known camp's full current row — `computeDiff`'s `current` (old-value diffing / populate-vs-update). */
@@ -494,7 +495,7 @@ export async function runTraverseRecrawlForCamp(
   // The orchestrator serializes work on the same domain. Capture once for
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
-  const key = JSON.stringify([src.url, src.render, src.catalog, venue ? venueReader : opts.provider.name, extraFieldHints]);
+  const key = JSON.stringify([src.url, src.render, src.catalog, venue ? venueReader : opts.provider.name, opts.responseLimit, extraFieldHints]);
   const cached = cache?.get(key);
   // The admin route has 300 seconds for fetch, model calls and persistence.
   // Relay forwards this signal to the SDK or CLI process group. Start the

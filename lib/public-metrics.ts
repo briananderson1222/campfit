@@ -7,6 +7,9 @@ export function publicEvent<T extends { url: string }>(event: T, origin: string)
 }
 
 export const activityLabels = {
+  search_recovered: 'Searches with matches after an empty result',
+  search_widen_city: 'Empty searches with matches in other cities',
+  search_widen_week: 'Empty searches with matches in other weeks',
   search_save: 'Search to save', search_provider: 'Search to provider',
   search_plan: 'Search to session pick', match_return: 'New matches opened',
   home: 'Home views', directory: 'Area views', detail: 'Camp views',

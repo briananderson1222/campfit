@@ -306,6 +306,8 @@ export interface SavedCamp {
 }
 
 export interface CampFilters {
+  cities?: string[];
+  areas?: string[];
   city?: string;
   dayHours?: '09-16';
   sessionYear?: number;

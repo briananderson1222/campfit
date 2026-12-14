@@ -49,6 +49,7 @@ async function Plans({ userId }: { userId: string }) {
       <p>Choose an area, then share a private link yourself. Only the confirmed email you enter can join.
         We don’t send an email. No child names or details are needed.</p>
       <label className="block">Camp area<select name="area" className="input-field block w-full mt-1" required>
+        <option value="colorado">Colorado · choose cities together</option>
         {areas.map(a => <option key={a.communitySlug} value={a.communitySlug}>{a.displayName}</option>)}
       </select></label>
       <label className="block">Friend’s account email<input className="input-field block w-full mt-1" type="email" name="email" required autoComplete="off" maxLength={254} /></label>
@@ -87,6 +88,15 @@ function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<t
           </label>)}
         </div>
       </fieldset>
+      {board.cities.length > 1 && <fieldset>
+        <legend className="font-bold">Which camp cities work for you?</legend>
+        <p className="text-sm">Choose all that work. Leave blank for any city. Sharing your choices makes them visible to the families in this plan.</p>
+        <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
+          {board.cities.map(city => <label className="py-3" key={city}>
+            <input type="checkbox" name="city" value={city} defaultChecked={mine?.cities?.includes(city)}/> {city}
+          </label>)}
+        </div>
+      </fieldset>}
       <fieldset><legend className="font-bold">Activities · leave blank for any</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2 text-sm">
           {Object.entries(CATEGORY_LABELS).map(([k,v]) => <label className="py-1" key={k}>
@@ -98,19 +108,20 @@ function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<t
         <label>Camp ends after or at<input className="block input-field" type="time" name="pickUp" defaultValue={mine?.pickUp || ''}/></label>
       </div>
       {others.map((other,i) => <p key={i} className="text-sm">Friend’s preferences · {other.activities.map(a => CATEGORY_LABELS[a as keyof typeof CATEGORY_LABELS]).join(', ') || 'Any activity'}
+        {!!other.cities?.length && ' · '+other.cities.join(', ')}
         {other.dropOff && ' · Start by '+other.dropOff}{other.pickUp && ' · End at or after '+other.pickUp}</p>)}
       <button name="action" value="preferences" className="btn-primary">Share my choices</button>
       {saved && <p role="status">Plan updated.</p>}
     </form>
     <section id="choices" className={panel+' scroll-mt-24'}>
       <h2 className={heading}>Session ideas · {sessions.filter(s => s.fits).length} matching {plan.trio?"all three":"both"}</h2>
-      <p className="text-sm">Marked sessions come first, then camps covering your shared weeks, activities and hours.
+      <p className="text-sm">Marked sessions come first, then camps covering your shared weeks, cities, activities and hours.
         Check age limits, exact dates and availability with the provider. Marking attendance does not make a booking.</p>
       {!sessions.length && <p>Try another week or <Link className="underline" href={routes.community(plan.area)}>browse all area camps</Link>. Only published summer dates appear here.</p>}
-      {shortlist.map(({s,name,slug,age,mine,other,marks,fits,common,status,reasons}) => <article className="border-t pt-4 space-y-2 wrap-anywhere" key={s.id}>
+      {shortlist.map(({s,name,slug,communitySlug,city,age,mine,other,marks,fits,common,status,reasons}) => <article className="border-t pt-4 space-y-2 wrap-anywhere" key={s.id}>
         <p className="font-semibold text-sm">{fits ? (plan.trio?'Matches all three families':'Matches both families') : common ? 'Shared week · check details' : 'Other option'} · {status.replaceAll('_',' ').toLowerCase()}</p>
         <p className="text-sm text-bark-500 dark:text-cream-300">{reasons}</p>
-        <Link className="underline font-bold" prefetch={false} href={routes.campDetail(plan.area,slug)+'#session-'+s.id}>{name}</Link>
+        <Link className="underline font-bold" prefetch={false} href={routes.campDetail(communitySlug,slug)+'#session-'+s.id}>{name}</Link>{city && ' · '+city}
         <p>{s.label} · {s.startDate}{s.endDate && s.startDate !== s.endDate && ' – '+s.endDate}{sessionHours(s) && ' · '+sessionHours(s)}</p>
         {age && <p className="text-sm">{age}</p>}
         <p>You · {mine || 'No mark'} &nbsp; {plan.trio ? 'Friends · '+(marks.join(' · ') || 'No marks') : 'Friend · '+(other || 'No mark')}</p>

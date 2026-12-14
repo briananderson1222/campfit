@@ -110,3 +110,30 @@ it('a date watch only reacts to a published, in-area season match and does not c
   expect((await db.query('SELECT * FROM "SavedCamp"')).rowCount).toBe(0);
   expect((await db.query('SELECT * FROM "WeeklyDigest"')).rowCount).toBe(0);
 });
+
+it('deduplicates venue follows and alerts on a new matching week at an existing camp', async () => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,"campType",category)
+    VALUES ('east','east','East','denver','Superior','SUMMER_DAY','NATURE'),
+           ('west','west','West','boulder','Boulder','SUMMER_DAY','NATURE')`);
+  const preference = { cities:['Superior','Boulder'], areas:['boulder'], category:'NATURE' };
+  expect(await follow(user,'colorado',{cities:[]})).toBe(false);
+  expect(await follow(user,'colorado',{cities:['Superior','Bad']})).toBe(false);
+  expect(await follow(user,'colorado',{areas:['unknown']})).toBe(false);
+  expect(await follow(user,'denver',preference)).toBe(false);
+  expect(await follow(user,'colorado',preference)).toBe(true);
+  expect(await follow(user,'colorado',{ ...preference,cities:['Boulder','Superior'] })).toBe(true);
+  const add = (id:string,day:number) => db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate")
+    VALUES ($1,'east','Week',make_date(2099,6,$2),make_date(2099,6,$2+4))`, [id,day]);
+  await add('new',1);
+  const feed=await getFollows(user.id);
+  expect(feed).toHaveLength(1);
+  const [row]=feed;
+  expect(row.items).toHaveLength(2);
+  expect(row.items[0]).toMatchObject({ newIds:['session:new'], communitySlug:'denver' });
+  await add('later',8);
+  expect(await acknowledge(user.id,row.id,['session:new'])).toMatchObject({count:1});
+  expect(await acknowledge(user.id,row.id,['session:later'])).toMatchObject({count:0});
+  await db.query(`UPDATE "CampSchedule" SET "archivedAt"=now() WHERE "campId"='east'`);
+  expect((await getFollows(user.id))[0].count).toBe(0);
+});

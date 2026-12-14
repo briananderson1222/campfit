@@ -24,6 +24,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
   })).sort((a,b) => Number(!!b.city && directory.includes(b.communitySlug,b.city)) -
                       Number(!!a.city && directory.includes(a.communitySlug,a.city)));
 
+  const exact = filtered.find(area => area.city)?.city;
   return (
     <div className="min-h-[80vh] flex flex-col items-center justify-center px-4 py-16">
       {/* Hero */}
@@ -55,11 +56,14 @@ export function CityPicker({ communities }: { communities: Community[] }) {
 
       {/* Community cards */}
       <div className="w-full max-w-2xl grid gap-3 animate-fade-up stagger-2">
+        <Link prefetch={false} className="btn-primary min-h-12" href={routes.community('colorado') + (exact ? '?city=' + encodeURIComponent(exact) : '')}>
+          {exact ? 'All camps in ' + exact : 'Explore all Colorado · Choose multiple cities'}
+        </Link>
         {filtered.map((community) => (
           <Link
             prefetch={false}
             key={community.communitySlug}
-            href={routes.community(community.communitySlug) + (community.city ? '?city=' + encodeURIComponent(community.city) : '')}
+            href={routes.community(community.communitySlug)}
             className="city-picker-card flex items-center justify-between w-full px-6 py-5 group"
           >
             <div className="flex items-center gap-4 min-w-0">
@@ -68,12 +72,10 @@ export function CityPicker({ communities }: { communities: Community[] }) {
               </div>
               <div className="text-left min-w-0">
                 <span className="city-picker-card-title block truncate font-display font-bold text-lg transition-colors">
-                  {community.city ? 'Camps in ' + community.city : community.displayName}
+                  {community.displayName}
                 </span>
-                <p className="city-picker-card-meta text-sm">{community.city
-                  ? 'Filter the ' + community.displayName + ' list by venue city'
-                  : directory.countLabel(community.count)}</p>
-                {!community.city && !!community.cities?.length && <p className="city-picker-card-meta text-sm">
+                <p className="city-picker-card-meta text-sm">{directory.countLabel(community.count)}</p>
+                {!!community.cities?.length && <p className="city-picker-card-meta text-sm">
                   {community.visible.join(' · ')}{community.remaining ? ' and more' : ''}
                 </p>}
               </div>

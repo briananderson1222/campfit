@@ -134,6 +134,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <p className="mb-2">Search counts include filter changes after a short pause. We don’t store search terms.
           Search conversions count the first save, provider click or plan addition within 30 minutes of a search with matches in the same tab. New match clicks come from Following. A family can count more than once.</p>
         <p>Denver time, including today. Counting started late on December 13, 2026. Repeat views count again.
+          Empty searches count the first suggestion that would work, checking cities before weeks.
+          Recovery counts a later filtered search with results on the same page.
           Provider clicks don’t confirm bookings. Browsers with tracking disabled may be missing.</p>
       </section>}
       {activity && <section className="glass-panel p-5 text-sm" aria-label="Parent activity">

@@ -192,7 +192,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                         <TrustBadge camp={camp} className="text-[10px]" />
                       </div>
                       <Link
-                        href={routes.campDetail(communitySlug, camp.slug)}
+                        href={routes.campDetail(camp.communitySlug, camp.slug)}
                         className="font-display font-bold text-bark-700 hover:text-pine-600 transition-colors leading-tight block"
                       >
                         {camp.name}
@@ -362,7 +362,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                   <td key={c.id} className="px-3 pt-4 pb-2 align-top">
                     <div className="flex flex-col gap-2">
                       <Link
-                        href={routes.campDetail(communitySlug, c.slug)}
+                        href={routes.campDetail(c.communitySlug, c.slug)}
                         className="btn-secondary text-xs py-2 justify-center"
                       >
                         View Details

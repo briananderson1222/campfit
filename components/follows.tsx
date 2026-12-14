@@ -4,6 +4,7 @@ import { conversion } from './site-metrics';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { placesPath } from '@/lib/places';
 import { routes } from '@/lib/routes';
 import type { browseOptions } from '@/lib/camp-search';
 import { AGE_RANGES, type CampFilters } from '@/lib/types';
@@ -12,6 +13,11 @@ import type { getFollows } from '@/lib/follow-repository';
 import { useHydrated } from '@/lib/use-hydrated';
 
 type Feed = Awaited<ReturnType<typeof getFollows>>;
+
+function matchPath(camp: Feed[number]['items'][number], area:string) {
+  const session = camp.newIds?.find(id=>id.startsWith('session:'))?.slice(8);
+  return routes.campDetail(camp.communitySlug ?? area,camp.slug) + (session ? '#session-'+encodeURIComponent(session) : '');
+}
 
 async function change(method: 'POST' | 'PATCH' | 'DELETE', data: unknown): Promise<'login' | { success: true; follow?: Feed[number] }> {
   const response = await fetch('/api/follows', {
@@ -38,7 +44,7 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
   const router = useRouter();
   const [returned, setReturned] = useState(false);
   useEffect(() => {
-    if (location.hash !== '#follow') return;
+    if (location.hash !== '#follow' && location.hash !== '#saved-search') return;
     try {
       const pending = sessionStorage.getItem('pendingFollow');
       if (!pending) return;
@@ -48,8 +54,10 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
       const parsed = parsePreferences(data.filters, options);
       if (!parsed) return;
       const { grade, ...rest } = parsed;
-      restore({ ...rest, ageGroup: AGE_RANGES.find(a => a.minGrade === grade) });
-      setReturned(true);
+      const restored = { ...rest, ageGroup: AGE_RANGES.find(a => a.minGrade === grade) };
+      restore(restored);
+      if (location.hash === '#saved-search') setSaved(JSON.stringify({area,filters:preferences(restored)}));
+      else setReturned(true);
     } catch { /* Storage is optional. Let the parent select filters manually. */ }
   }, [area, options, restore]);
   const selection = preferences(filters);
@@ -103,7 +111,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
     setError('');
     setPending(true);
     try {
-      const ids = method === 'PATCH' ? row.items.slice(0, row.count).map(c => c.id) : undefined;
+      const ids = method === 'PATCH' ? row.items.slice(0, row.count).flatMap(c => c.newIds ?? [c.id]) : undefined;
       const result = await change(method, { id: row.id, ids });
       if (result === 'login') return router.push('/auth/login?next=/dashboard');
       if (method === 'DELETE') {
@@ -119,19 +127,27 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 
   return <section id="following" aria-label="Following" className="scroll-mt-24 glass-panel mb-6 p-5 text-sm">
     <h2 className="font-display text-xl font-bold">Following</h2>
-    <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link>, or follow dates on a camp page. New matches appear here. Weekly email is opt-in.</p>
+    <p className="my-2">Follow <Link className="underline" href="/c/colorado">cities, areas or a filtered search</Link>, or follow dates on a camp page. New matches appear here. Weekly email is opt-in.</p>
     {rows.length ? digest : <p id="weekly">Weekly email is off. Follow a search first to get updates here.</p>}
     {error && <p role="alert">{error}</p>}
     {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
       <div className="flex flex-wrap justify-between items-center gap-2">
-        <h3><Link className="font-bold underline" href={routes.community(row.area)}>{row.name}</Link> · {row.label}</h3>
+        <h3><Link className="font-bold underline" href={row.search ? placesPath(row.search)+'#saved-search' : routes.community(row.area)}
+          onNavigate={()=>{
+            if (!row.search) return;
+            try {
+              sessionStorage.setItem('pendingFollow',JSON.stringify({
+                data:{area:row.area,filters:row.search},expires:Date.now()+60000,
+              }));
+            } catch { /* The link retains the selected places. */ }
+          }}>{row.name}</Link> · {row.label}</h3>
         <button className="underline p-2" disabled={!hydrated || pending} onClick={() => update(row, 'DELETE')}>Unfollow</button>
       </div>
       <details open={row.count > 0}>
         <summary className="cursor-pointer font-semibold py-2" aria-live="polite">{row.count} new · {row.items.length} matching {row.items.length === 1 ? 'camp' : 'camps'}</summary>
         <ul>{row.items.map((camp, i) => <li key={camp.id} className="py-2">
           {i < row.count && <strong>New · </strong>}
-          <Link prefetch={false} className="underline" onClick={()=>{if(i<row.count) conversion("match_return");}} href={routes.campDetail(row.area, camp.slug)}>{camp.name}</Link>
+          <Link prefetch={false} className="underline" onClick={()=>{if(i<row.count) conversion("match_return");}} href={matchPath(camp,row.area)}>{camp.name}</Link>
           {i + 1 === row.count && <div className="mt-2">
             <button disabled={!hydrated || pending} className="btn-secondary" onClick={() => update(row, 'PATCH')}>Mark matches as seen</button>
           </div>}

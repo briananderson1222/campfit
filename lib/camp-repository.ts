@@ -1,3 +1,4 @@
+import { statewide } from './communities';
 import { publicAvailability } from './public-availability';
 import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 /**
@@ -65,6 +66,15 @@ const CAMPS_WITH_RELATIONS_SQL = `
 /**
  * Fetch all camps for a community with their related age groups, schedules, and pricing.
  */
+// A public search scope only. Never use a virtual area for staff queries.
+export async function getDirectoryCamps(area: string): Promise<Camp[]> {
+  if (area !== statewide) return getAllCamps(area);
+  const result = await getPool().query<Camp>(
+    `${CAMPS_WITH_RELATIONS_SQL} GROUP BY c."id" ORDER BY c."name", c."id"`
+  );
+  return result.rows.map(camp => publicAvailability(camp));
+}
+
 export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
   const pool = getPool();
   const result = await pool.query<Camp>(

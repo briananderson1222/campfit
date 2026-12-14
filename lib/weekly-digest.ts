@@ -50,8 +50,10 @@ export async function runDigests() {
     try {
       const follows = await getFollows(row.member, areas);
       const previous = new Set(row.sent);
-      const ids = [...new Set(follows.flatMap(f => f.items.slice(0,f.count).map(c => c.id)))].filter(id => !previous.has(id));
+      const matches = follows.flatMap(f => f.items.slice(0,f.count));
+      const ids = [...new Set(matches.flatMap(c => c.newIds ?? [c.id]))].filter(id => !previous.has(id));
       if (!ids.length) continue;
+      const count = new Set(matches.filter(c=>(c.newIds ?? [c.id]).some(id=>!previous.has(id))).map(c=>c.id)).size;
       // Re-check consent after matching. A racing cron cannot claim the same
       // address twice. Hold the week even if the provider response is lost.
       const { rows: [claim] } = await db.query(`UPDATE "WeeklyDigest" d SET attempt=now(), accepted=NULL,
@@ -59,7 +61,7 @@ export async function runDigests() {
         FROM "User" u WHERE d.token=$1 AND ${eligible} RETURNING d.email,d.week::text`,[row.token]);
       if (!claim) continue;
       await sendNewCampDigest({
-        to: claim.email, token:row.token, count:ids.length,
+        to: claim.email, token:row.token, count,
         idempotencyKey: createHash('sha256').update(row.token+claim.week).digest('hex'),
       });
       await db.query(`UPDATE "WeeklyDigest" SET accepted=now(),sent=sent || $2::text[] WHERE token=$1`,[row.token,ids]);

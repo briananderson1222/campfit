@@ -60,7 +60,7 @@ export interface StartRunOptions {
  * explicit outcome branches (`result.ok` true/false) `crawl-pipeline.ts`'s
  * per-camp loop previously inlined directly.
  */
-export type ItemOutcome = { calendarWarning?:string; scheduleDocuments?: string[] } & (
+export type ItemOutcome = { budget?: CrawlCampLogEntry['budget']; calendarWarning?:string; scheduleDocuments?: string[] } & (
   | {
       status: 'ok' | 'no_changes' | 'review_preserved';
       campId: string;
@@ -189,6 +189,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         status: 'error', model: outcome.model,
         ...(outcome.preparedCharacters !== undefined ? { preparedCharacters: outcome.preparedCharacters } : {}),
         ...(outcome.modelSource ? { modelSource: outcome.modelSource } : {}),
+        ...(outcome.budget ? {budget:outcome.budget} : {}),
         ...(outcome.coverage ? { coverage: outcome.coverage } : {}),
         proposals: 0, fieldsChanged: [], error: outcome.error,
         durationMs: outcome.durationMs, processedAt: new Date().toISOString(),
@@ -209,6 +210,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         ...(outcome.providerAction ? { providerAction: outcome.providerAction } : {}),
         ...(outcome.warnings && outcome.warnings.length > 0 ? { warnings: outcome.warnings } : {}),
         ...(outcome.modelSource ? { modelSource: outcome.modelSource } : {}),
+        ...(outcome.budget ? {budget:outcome.budget} : {}),
         ...(outcome.coverage ? { coverage: outcome.coverage } : {}),
         ...(outcome.notProposedAgain?.length ? { notProposedAgain: [...outcome.notProposedAgain] } : {}),
         ...(outcome.skipped ? { skipped: outcome.skipped } : {}),

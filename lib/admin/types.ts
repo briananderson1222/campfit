@@ -4,6 +4,7 @@ export type ProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
 export type ChangeType = 'UPDATE' | 'NEW_CAMP' | 'FIELD_POPULATED';
 
 export interface CrawlCampLogEntry {
+  budget?: import('@/lib/ingestion/response-budget').Attempt;
   /** Length of the prepared text before extraction, independent of how much was read. */
   preparedCharacters?: number;
   calendarWarning?:string;
