@@ -321,7 +321,10 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE campfit_audit_test'
           pnpm exec playwright install chromium
-          npm run test:admin-browser
+          # Give the two-account provider flow a fresh dev server and database.
+          # A long webpack run has dropped the connection during its reload.
+          npm run test:admin-browser -- --grep 'an approved representative'
+          npm run test:admin-browser -- --grep-invert 'an approved representative'
 
   review_apply_unit_tests:
     name: Review Apply module tests (vitest, throwaway Postgres)

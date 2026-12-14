@@ -7,13 +7,18 @@ import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { getDirectory } from '@/lib/admin/directory-repository';
 import data from '../../scripts/colorado-2027.json';
 
-beforeAll(assertTestDatabase);
+beforeAll(async () => {
+  await assertTestDatabase();
+  await clearFixtures();
+});
 afterAll(closeTestPool);
-afterEach(async () => {
+afterEach(clearFixtures);
+
+async function clearFixtures() {
   await getTestPool().query(
     'TRUNCATE "User","Camp","Provider","CatalogRelease","ProviderCandidate","SurfaceClaimDefinition","CrawlRun" CASCADE',
   );
-});
+}
 
 it('applies sourced tuition and new listings once, leaves mismatches out and records proposed evidence', async () => {
   const db = getTestPool();

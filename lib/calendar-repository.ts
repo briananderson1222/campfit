@@ -1,5 +1,5 @@
-import { SUMMER_WEEKS, scheduledInWeek, type HoursGuide } from './types';
-import { currentSessions } from './public-availability';
+import { type Camp, SUMMER_WEEKS, scheduledInWeek, type HoursGuide } from './types';
+import { currentSessions, upcomingOpening } from './public-availability';
 import { PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
 
@@ -7,11 +7,11 @@ type CalendarSchedule = { hoursGuide?: HoursGuide | null; id: string; startDate:
 export type SavedCampCalendarRow = { opening?:string|null; clock?:string|null; id: string; communitySlug: string; slug: string; name: string; description: string | null; address: string | null; websiteUrl: string | null; schedules: CalendarSchedule[] | null };
 
 export async function getSavedCampCalendarRows(authUserId: string, planned = false): Promise<SavedCampCalendarRow[]> {
-  const { rows } = await getPool().query<SavedCampCalendarRow>(
+  type CalendarRow = SavedCampCalendarRow & Pick<Camp, 'registrationStatus' | 'registrationOpenDate' | 'registrationCloseDate' | 'registrationOpenTime'>;
+  const { rows } = await getPool().query<CalendarRow>(
     `SELECT
-       CASE WHEN c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
-         AND (c."registrationCloseDate" IS NULL OR c."registrationCloseDate" >= c."registrationOpenDate")
-         THEN c."registrationOpenDate"::text END AS opening, c."registrationOpenTime" AS clock,
+       c."registrationStatus", c."registrationOpenDate"::text AS "registrationOpenDate",
+       c."registrationCloseDate"::text AS "registrationCloseDate", c."registrationOpenTime",
        c.id, c."communitySlug", c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, c.address, c."websiteUrl",
        json_agg(
          json_build_object(
@@ -33,6 +33,7 @@ export async function getSavedCampCalendarRows(authUserId: string, planned = fal
      GROUP BY c.id`,
     [authUserId, planned]
   );
-  return rows.map(row => ({ ...row, schedules: currentSessions(row.schedules ?? []).filter(s =>
+  const now = new Date();
+  return rows.map(row => ({ ...row, opening: upcomingOpening(row, now), clock: row.registrationOpenTime, schedules: currentSessions(row.schedules ?? []).filter(s =>
     !planned || SUMMER_WEEKS.some(week => scheduledInWeek({schedules:[s]},week))) }));
 }

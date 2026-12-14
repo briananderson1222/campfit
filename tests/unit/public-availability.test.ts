@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { currentSessions, lunchSummary, publicAvailability, scheduleSummary } from '@/lib/public-availability';
+import { upcomingOpening, currentSessions, lunchSummary, publicAvailability, scheduleSummary } from '@/lib/public-availability';
 import { matchesAgeGroup, formatAgeBand, formatCurrency, lowestRate, priceUnit, getAgeRangeSummary } from '@/lib/utils';
 import { denverDate, type Camp, type CampPricing } from '@/lib/types';
 
@@ -123,4 +123,13 @@ it('does not turn a default meal flag or an old season into a lunch guarantee', 
   const past = publicAvailability({ ...camp, lunchIncluded: true }, now);
   expect(lunchSummary(past)).toBe('Check with the camp');
   expect(lunchSummary({ ...camp, lunchIncluded: true })).toContain('Confirm for your session');
+});
+
+it('keeps saved cards and reminder exports aligned even with an old closed status', () => {
+  const source = { ...camp, registrationOpenDate: '2027-01-04', registrationStatus: 'CLOSED' as const };
+  expect(upcomingOpening(source, now)).toEqual('2027-01-04');
+  expect(publicAvailability(source, now).registrationOpenDate).toEqual(upcomingOpening(source, now));
+  const conflict = { ...source, registrationCloseDate: '2026-12-28' };
+  expect(upcomingOpening(conflict, now)).toBeNull();
+  expect(publicAvailability(conflict, now).registrationOpenDate).toBeNull();
 });

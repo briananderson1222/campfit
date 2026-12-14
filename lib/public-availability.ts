@@ -6,8 +6,11 @@ const denverClock = new Intl.DateTimeFormat('en-GB', {
   timeZone: CAMPFIT_TIME_ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
 });
 
-function registrationStatus(camp: Camp, today: string, now: Date): RegistrationStatus {
+type Registration = Pick<Camp, 'registrationStatus' | 'registrationOpenDate' | 'registrationCloseDate' | 'registrationOpenTime'>;
+
+function registrationStatus(camp: Registration, today: string, now: Date): RegistrationStatus {
   const { registrationStatus: status, registrationOpenDate: opening, registrationCloseDate: closing } = camp;
+  if (closing && opening && closing < opening) return 'UNKNOWN';
   if (closing && closing < today) return 'CLOSED';
   if (!opening) return status;
   if (opening > today) return 'COMING_SOON';
@@ -19,6 +22,16 @@ function registrationStatus(camp: Camp, today: string, now: Date): RegistrationS
     }
   }
   return status === 'COMING_SOON' ? 'OPEN' : status;
+}
+
+// Resolve a future opening the same way on saved cards and in calendar exports.
+// An earlier closing date means the registration window needs review.
+export function upcomingOpening(camp: Registration, now: Date) {
+  const today = denverDate(now);
+  const { registrationOpenDate: opening, registrationCloseDate: closing } = camp;
+  if (!opening || opening < today || (closing && closing < opening)) return null;
+  const status = registrationStatus(camp, today, now);
+  return status === 'CLOSED' || status === 'FULL' || status === 'WAITLIST' ? null : opening;
 }
 
 export function currentSessions<T extends { startDate: string; endDate: string | null }>(
@@ -43,7 +56,7 @@ export function publicAvailability(camp: Camp, now = new Date()): Camp {
       (camp.dataConfidence !== 'VERIFIED' || camp.schedules.length || opening)) {
     status = 'UNKNOWN';
   }
-  const showOpening = opening && opening >= today && status !== 'CLOSED';
+  const showOpening = upcomingOpening(camp, now);
   return {
     ...camp,
     // Old spreadsheet imports put bare flags in the family-facing notes.
