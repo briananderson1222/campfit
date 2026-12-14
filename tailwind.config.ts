@@ -76,8 +76,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ['"Bricolage Grotesque"', "system-ui", "sans-serif"],
-        body: ['"Nunito Sans"', "system-ui", "sans-serif"],
+        display: ['"Bricolage Grotesque Variable"', "system-ui", "sans-serif"],
+        body: ['"Nunito Sans Variable"', "system-ui", "sans-serif"],
       },
       borderRadius: {
         "2xl": "1rem",
@@ -91,9 +91,9 @@ const config: Config = {
         glow: "0 0 40px -8px rgba(231, 111, 81, 0.3)",
       },
       animation: {
-        "fade-in": "fadeIn 0.5s ease-out both",
-        "fade-up": "fadeUp 0.6s ease-out both",
-        "slide-in": "slideIn 0.4s ease-out both",
+        "fade-in": "fadeIn 0.18s ease-out both",
+        "fade-up": "fadeUp 0.22s ease-out both",
+        "slide-in": "slideIn 0.2s ease-out both",
         float: "float 6s ease-in-out infinite",
       },
       keyframes: {
@@ -102,7 +102,7 @@ const config: Config = {
           to: { opacity: "1" },
         },
         fadeUp: {
-          from: { opacity: "0", transform: "translateY(16px)" },
+          from: { opacity: "0.7", transform: "translateY(6px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
         slideIn: {

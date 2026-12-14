@@ -44,7 +44,15 @@ export interface CampAgeGroup {
   maxGrade: number | null;
 }
 
+export interface HoursGuide {
+  note: string;
+  // The regular time window covered on every program day by one stated option.
+  start?: string;
+  end?: string;
+}
+
 export interface CampSchedule {
+  hoursGuide?: HoursGuide | null;
   id: string;
   label: string;
   startDate: string;
@@ -56,6 +64,7 @@ export interface CampSchedule {
 }
 
 export interface CampPricing {
+  scheduleId?: string | null;
   id: string;
   label: string;
   amount: number;
@@ -285,6 +294,7 @@ export interface Community {
 }
 
 export interface SavedCamp {
+  selectedSessions?: string[];
   id: string;
   campId: string;
   camp: Camp;
@@ -405,7 +415,7 @@ export function summerWeeks(year: number) {
   return weeks;
 }
 
-export function scheduledInWeek(camp: Pick<Camp, 'schedules'>, week: { start: string; end: string }) {
+export function scheduledInWeek(camp: { schedules: { startDate: string; endDate: string | null }[] }, week: { start: string; end: string }) {
   return camp.schedules.some(s => s.startDate && s.startDate <= week.end && (s.endDate || s.startDate) >= week.start);
 }
 

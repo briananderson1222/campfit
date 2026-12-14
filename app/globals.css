@@ -1,5 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700;9..144,900&family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/nunito-sans";
+@import "@kontourai/ui/fonts.css";
 @import "tailwindcss";
 @import "@kontourai/ui/tokens.css" layer(base);
 
@@ -10,7 +11,6 @@
     color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
@@ -68,12 +68,14 @@
       transition-all duration-300 ease-out overflow-hidden;
   }
 
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .camp-card:hover {
     @apply shadow-camp-hover -translate-y-1;
   }
 
   .camp-card:hover .camp-card-image {
     transform: scale(1.03);
+  }
   }
 
   .filter-chip {
@@ -449,12 +451,12 @@
 
 
 @layer utilities {
-  .stagger-1 { animation-delay: 0.1s; }
-  .stagger-2 { animation-delay: 0.2s; }
-  .stagger-3 { animation-delay: 0.3s; }
-  .stagger-4 { animation-delay: 0.4s; }
-  .stagger-5 { animation-delay: 0.5s; }
-  .stagger-6 { animation-delay: 0.6s; }
+  .stagger-1 { animation-delay: 20ms; }
+  .stagger-2 { animation-delay: 40ms; }
+  .stagger-3 { animation-delay: 60ms; }
+  .stagger-4 { animation-delay: 80ms; }
+  .stagger-5 { animation-delay: 100ms; }
+  .stagger-6 { animation-delay: 120ms; }
 
   .text-balance {
     text-wrap: balance;
@@ -479,4 +481,54 @@
   :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]) {
     font-size: max(1rem, 16px);
   }
+}
+
+.plan-stat {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 1rem;
+  padding: .8rem;
+  font-size: .875rem;
+}
+.plan-stat strong { display: block; font: 700 1.5rem/1.2 "Bricolage Grotesque Variable", system-ui; }
+.plan-week {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: .85rem;
+  padding: .6rem .4rem;
+  font-size: .75rem;
+  cursor: pointer;
+}
+.plan-week[aria-pressed=true], .plan-slot:has(:checked), #choices button[aria-pressed=true] {
+  background-color: #22543f;
+  color: white;
+}
+.plan-week:focus-visible, .plan-slot:focus-within { outline: 2px solid #cb6025; outline-offset: 3px; }
+@media (pointer: coarse) {
+  .filter-chip, .compare-chip, button.btn-secondary, button.btn-primary { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:root { scroll-behavior: smooth; }
+  .plan-week, .plan-slot, .camp-card, .btn-primary, .btn-secondary, .filter-chip {
+    transition-property: background-color, border-color, color, translate, scale, box-shadow;
+    transition-duration: 170ms;
+    transition-timing-function: ease-out;
+  }
+  :is(.plan-week,.btn-primary,.btn-secondary,.filter-chip):active:not(:disabled) { scale: .97; }
+  .reveal-content, .camp-card:nth-child(n+19), #choices [role=status] {
+    animation: settle 180ms ease-out;
+  }
+  @keyframes settle {
+    from { opacity: .65; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .camp-card:hover { translate: none !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-row:nth-child(n+21) { animation: settle 180ms ease-out; }
 }

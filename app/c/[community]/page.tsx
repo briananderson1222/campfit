@@ -1,3 +1,4 @@
+import { SUMMER_WEEKS } from '@/lib/types';
 import { browseCamp } from '@/lib/browse-camp';
 import { directory as site } from '@/lib/communities';
 import { cache } from 'react';
@@ -30,14 +31,16 @@ export async function generateMetadata({ params }: Props) {
     `${intro} Compare camps by week, age, activity and price. Check registration with each provider.`);
 }
 
-export default async function CommunityPage({ params }: Props) {
+export default async function CommunityPage({ params, searchParams }: Props & { searchParams: Promise<{week?: string}> }) {
   const { community } = await params;
   const { camps, coverage } = await directory(community);
+  const requested = (await searchParams).week;
+  const week = SUMMER_WEEKS.find(w => w.start === requested)?.start;
   const listing = site.itemList(applyDefaultRanking(camps).map(camp => ({
     name: camp.name, path: routes.campDetail(community, camp.slug),
   })));
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listing).replace(/</g, '\\u003c') }} />
-    <CampExplorer camps={camps.map(browseCamp)} coverage={coverage} />
+    <CampExplorer key={week ?? "all"} initialWeek={week} camps={camps.map(browseCamp)} coverage={coverage} />
   </>;
 }

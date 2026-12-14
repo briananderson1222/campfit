@@ -183,8 +183,8 @@
 
 /* Kontour controls use CampFit's typography and follow the app theme. */
 .admin-workspace {
-  --k-font-ui: "Nunito Sans", system-ui, sans-serif;
-  --k-font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --k-font-ui: "Nunito Sans Variable", system-ui, sans-serif;
+  --k-font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --k-action: var(--color-pine-700);
   --k-action-contrast: white;
   --k-focus: var(--color-pine-600);

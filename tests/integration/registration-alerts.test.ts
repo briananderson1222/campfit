@@ -97,3 +97,52 @@ it('honors both email preferences and excludes archived providers and camps', as
   }
   expect(send).not.toHaveBeenCalled();
 });
+
+it('requires confirmed opt-in, deduplicates follows, limits delivery and honors one-click unsubscribe', async () => {
+  const { digestEnabled, setDigest, runDigests } = await import('@/lib/weekly-digest');
+  const { POST, GET: view } = await import('@/app/api/digest/unsubscribe/route');
+  const db = getTestPool();
+  await db.query(`INSERT INTO "DirectoryFollow" ("userId","communitySlug",filters,seen)
+    VALUES ('parent','denver','{}','{}'),('parent','denver','{"category":"ARTS"}','{}')`);
+  const owner = { id:'parent', email:'parent@campfit.test', email_confirmed_at:new Date().toISOString() };
+  expect(await setDigest(owner,true)).toBe(false);
+  vi.stubEnv('CAMPFIT_DIGEST_SENDER_VERIFIED','true');
+  try {
+    expect(await setDigest({...owner, email_confirmed_at:undefined},true)).toBe(false);
+    expect(await setDigest({...owner, email:'other@example.test'},true)).toBe(false);
+    expect(await setDigest(owner,true)).toBe(true);
+    await Promise.all([runDigests(),runDigests()]);
+    expect(send).toHaveBeenCalledTimes(1);
+    const email = send.mock.calls[0][0];
+    expect(email.text).toContain('1 new camp match ');
+    expect(email.text).not.toMatch(/Pottery|ARTS|parent@|denver/i);
+    const stop = email.headers['List-Unsubscribe'].slice(1,-1);
+    expect(email.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    expect(view().status).toBe(200);
+    expect(await digestEnabled(owner.id)).toBe(true);
+    await db.query(`UPDATE "WeeklyDigest" SET attempt=now()-interval '8 days'`);
+    await runDigests();
+    expect(send).toHaveBeenCalledTimes(1);
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category)
+      VALUES ('new','new','New Art','denver','SUMMER_DAY','ARTS');
+      UPDATE "User" SET "notifyEmail"=false`);
+    await runDigests();
+    expect(send).toHaveBeenCalledTimes(1);
+    const unsubscribe = () => POST(new Request(stop,{method:'POST',body:new URLSearchParams({'List-Unsubscribe':'One-Click'})}));
+    await unsubscribe();
+    expect(await digestEnabled(owner.id)).toBe(false);
+    await db.query('UPDATE "User" SET "notifyEmail"=true');
+    expect(await setDigest(owner,true)).toBe(true);
+    await unsubscribe();
+    expect(await digestEnabled(owner.id)).toBe(true);
+    const { getFollows, unfollow } = await import('@/lib/follow-repository');
+    const [one,two] = await getFollows(owner.id);
+    await unfollow(owner.id,one.id);
+    expect(await digestEnabled(owner.id)).toBe(true);
+    await unfollow(owner.id,two.id);
+    expect(await digestEnabled(owner.id)).toBe(false);
+    expect(await setDigest(owner,true)).toBe(false);
+    await runDigests();
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally { vi.stubEnv('CAMPFIT_DIGEST_SENDER_VERIFIED','false'); }
+});

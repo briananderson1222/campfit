@@ -101,7 +101,7 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
               title="Export current and upcoming sessions"
             >
               <CalendarArrowDown className="w-4 h-4" />
-              Export .ics
+              Export all saved sessions (.ics)
             </a>
           )}
           {(isPremium || canUpgrade) && <button
@@ -116,6 +116,11 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
       </div>
 
       {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
+      {savedCamps.length > 0 && <nav aria-label="Saved sections" className="flex flex-wrap gap-x-5 mb-4 text-sm font-semibold">
+        <a className="underline py-3" href="#saved-weeks">Summer plan</a>
+        <a className="underline py-3" href="#saved-list">Saved camps</a>
+        <a className="underline py-3" href="#following">Following</a>
+      </nav>}
       {/* Save limit bar */}
       {!isPremium && <div className="mb-8 animate-fade-up stagger-1">
         <div className="h-2 rounded-full bg-cream-300/60 overflow-hidden">
@@ -157,7 +162,7 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
       {following}
       <SavedWeeks saves={savedCamps} />
       {/* Saved camps list */}
-      <div className="space-y-4 mb-12">
+      <div id="saved-list" className="scroll-mt-24 space-y-4 mb-12">
         {savedCamps.length === 0 ? (
           <div className="text-center py-16 glass-panel">
             <Heart className="w-10 h-10 mx-auto mb-3 text-bark-300 opacity-40" />
@@ -182,7 +187,7 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
               <div
                 key={saved.id}
                 className="glass-panel p-5 sm:p-6 animate-fade-up"
-                style={{ animationDelay: `${i * 0.1 + 0.2}s` }}
+                style={{ animationDelay: `${Math.min(i, 4) * 35}ms` }}
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>

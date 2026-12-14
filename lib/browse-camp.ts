@@ -1,4 +1,4 @@
-import type { Camp } from './types';
+import { type Camp, scheduledInWeek, SUMMER_WEEKS } from './types';
 
 // Only send fields used by search, the directory cards and the weekly calendar.
 // Contact, source, address and application details stay on the detail page.
@@ -19,3 +19,15 @@ export function browseCamp(camp: Camp) {
 }
 
 export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName'> & Pick<Camp, 'organizationName'>;
+
+// Only the first linked session in each week is rendered in the calendar.
+// Resolve the anchors once on the server instead of shipping every schedule.
+export function calendarCamp(camp: Camp) {
+  const { id, slug, name, category, categories, campType, campTypes, dataConfidence, lastVerifiedAt } = camp;
+  return {
+    id, slug, name, category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
+    ageGroups: camp.ageGroups.map(({minAge,maxAge,minGrade,maxGrade}) => ({minAge,maxAge,minGrade,maxGrade})),
+    anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s => scheduledInWeek({schedules:[s]},week))?.id ?? null),
+  };
+}
+export type CalendarCamp = ReturnType<typeof calendarCamp>;

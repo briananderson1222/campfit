@@ -75,6 +75,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
           (array_agg(id ORDER BY "startDate", id) FILTER (WHERE incomplete))[1] AS "firstMissingHours"
         FROM (
           SELECT s.id, s."startDate", c."campType" <> 'SLEEPAWAY'
+            AND NOT EXISTS (SELECT 1 FROM "SessionHours" h WHERE h.session=s.id AND h.guidance ? 'start')
             AND (nullif(trim(s."startTime"), '') IS NULL OR nullif(trim(s."endTime"), '') IS NULL) AS incomplete
           FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
             AND s."endDate" >= make_date($2,1,1) AND s."startDate" < make_date($2+1,1,1)

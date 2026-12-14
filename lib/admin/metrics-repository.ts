@@ -312,10 +312,15 @@ export async function getDashboardMetrics(): Promise<{
 /** Snapshot of retained actions. Never return identities or filter values. */
 export async function getParentActivity() {
   const { rows: [activity] } = await getPool().query<{
+    planners: number; subscribers: number; delivered: number; unconfirmed: number;
     requests: number; plans: number; savers: number; recent: number; followers: number; follows: number; links: number; qualified: number;
   }>(`
     SELECT (SELECT count(*) FROM "PrivateRequest" WHERE "createdAt" >= now() - interval '30 days')::int requests,
       (SELECT count(*) FROM "FamilyPlan" WHERE partner IS NOT NULL)::int plans,
+      (SELECT count(DISTINCT save."userId")::int FROM "SavedSession" ss JOIN "SavedCamp" save ON save.id=ss.save) planners,
+      (SELECT count(*)::int FROM "WeeklyDigest") subscribers,
+      (SELECT count(*)::int FROM "WeeklyDigest" WHERE accepted >= now()-interval '7 days') delivered,
+      (SELECT count(*)::int FROM "WeeklyDigest" WHERE accepted IS NULL AND attempt >= now()-interval '7 days') unconfirmed,
       count(DISTINCT sc."userId")::int savers,
       count(*) FILTER (WHERE sc."savedAt" >= (now() AT TIME ZONE 'UTC') - interval '30 days')::int recent,
       (SELECT count(DISTINCT "userId")::int FROM "DirectoryFollow") followers,

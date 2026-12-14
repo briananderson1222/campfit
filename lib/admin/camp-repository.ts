@@ -225,7 +225,12 @@ export async function getAdminCampDetail(campId: string, queryable: Pick<import(
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       WHERE c.id = $1`, [campId]),
     queryable.query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST, id`, [campId]),
-    queryable.query<CampSchedule>(`SELECT id, xmin::text AS version, label, "startDate"::text AS "startDate", "endDate"::text AS "endDate", "startTime", "endTime", "earlyDropOff", "latePickup" FROM "CampSchedule" WHERE "campId" = $1 AND "archivedAt" IS NULL ORDER BY "startDate" ASC, id`, [campId]),
+    queryable.query<CampSchedule>(`
+      SELECT s.id, s.xmin::text AS version, s.label, s."startDate"::text AS "startDate", s."endDate"::text AS "endDate",
+        s."startTime", s."endTime", s."earlyDropOff", s."latePickup", h.guidance AS "hoursGuide", h.source AS "hoursSource",
+        h.xmin::text AS "hoursVersion", to_char(h.observed AT TIME ZONE 'America/Denver','YYYY-MM-DD') AS "hoursObserved"
+      FROM "CampSchedule" s LEFT JOIN "SessionHours" h ON h.session=s.id
+      WHERE s."campId" = $1 AND s."archivedAt" IS NULL ORDER BY s."startDate" ASC, s.id`, [campId]),
     queryable.query<CampPricing>(`SELECT *, xmin::text AS version FROM "CampPricing" WHERE "campId" = $1 ORDER BY amount ASC, id`, [campId]),
   ]);
   if (!campRes.rows[0]) return null;

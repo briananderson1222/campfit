@@ -64,9 +64,17 @@ export function lunchSummary(camp: Pick<Camp, 'lunchIncluded' | 'schedules'>) {
     : 'Check with the camp';
 }
 
-type Hours = Pick<Camp['schedules'][number], 'startTime' | 'endTime'>;
+type Hours = Pick<Camp['schedules'][number], 'startTime' | 'endTime' | 'hoursGuide'>;
+
+export function regularHours(session: Hours) {
+  return {
+    start: clockMinutes(session.startTime ?? session.hoursGuide?.start),
+    end: clockMinutes(session.endTime ?? session.hoursGuide?.end),
+  };
+}
 
 export function sessionHours(session: Hours): string {
+  if (session.hoursGuide) return session.hoursGuide.note;
   const { startTime, endTime } = session;
   if (!startTime) return endTime ? `Ends at ${endTime}` : '';
   return endTime ? `${startTime} – ${endTime}` : startTime;

@@ -16,11 +16,21 @@ function beforeSend<T extends { url: string }>(event: T) {
   return optedOut() ? null : publicEvent(event, window.location.origin);
 }
 
-function count(event: Activity) {
+export function count(event: Activity) {
+  if (optedOut() || !pageActivity(window.location.pathname)) return;
   void fetch('/api/activity', {
     method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
     headers: { 'X-CampFit-Action': event },
   }).catch(() => {});
+}
+
+// A settled change counts once. Never send the search, filters or member ID.
+export function useSearchOutcome(active: boolean, pending: boolean, key: string, matches: boolean) {
+  useEffect(() => {
+    if (!active || pending) return;
+    const timer = window.setTimeout(() => count(matches ? 'search_results' : 'search_empty'), 900);
+    return () => window.clearTimeout(timer);
+  }, [active, pending, key, matches]);
 }
 
 export function SiteMetrics() {
@@ -35,7 +45,7 @@ export function SiteMetrics() {
     function onClick(event: MouseEvent) {
       if (!(event.target instanceof Element) || !window.location.pathname.startsWith('/c/')) return;
       const action = event.target.closest('[data-metric]')?.getAttribute('data-metric');
-      if (action === 'provider_visit' || action === 'calendar_export' || action === 'open_filters') {
+      if (action === 'provider_visit' || action === 'calendar_export' || action === 'open_filters' || action === 'open_session') {
         count(action);
         track(action);
       }

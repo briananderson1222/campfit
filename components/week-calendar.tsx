@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import type { BrowseCamp } from "@/lib/browse-camp";
-import { SUMMER_WEEKS, scheduledInWeek, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
+import type { CalendarCamp } from "@/lib/browse-camp";
+import { SUMMER_WEEKS, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
 import { routes } from "@/lib/routes";
 
 interface WeekCalendarProps {
-  camps: BrowseCamp[];
+  camps: CalendarCamp[];
   selectedWeek?: string;
 }
 
@@ -53,7 +53,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
             const barColor = CATEGORY_BAR_COLORS[primaryCategory(camp)];
 
             return (
-              <div key={camp.id} className="flex flex-wrap items-center gap-2 py-4 lg:flex-nowrap lg:gap-0 lg:py-0">
+              <div key={camp.id} className="calendar-row flex flex-wrap items-center gap-2 py-4 lg:flex-nowrap lg:gap-0 lg:py-0">
                 {/* Camp name */}
                 <div className="w-full shrink-0 lg:w-52 lg:pr-3">
                   <div className="flex items-center gap-1">
@@ -72,8 +72,8 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                 </div>
 
                 {/* Week cells */}
-                {SUMMER_WEEKS.map((week) => {
-                  const first = camp.schedules.find(session => scheduledInWeek({ schedules: [session] }, week));
+                {SUMMER_WEEKS.map((week,index) => {
+                  const first = camp.anchors[index];
 
                   return (
                     <div
@@ -84,7 +84,8 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                     >
                       {first ? (
                         <Link
-                          href={routes.campDetail(communitySlug, camp.slug) + "#session-" + encodeURIComponent(first.id)}
+                          data-metric="open_session"
+                          href={routes.campDetail(communitySlug, camp.slug) + "#session-" + encodeURIComponent(first)}
                           prefetch={false}
                           aria-label={`View ${camp.name} sessions for ${week.label}`}
                           title={`${camp.name} — ${week.label}`}

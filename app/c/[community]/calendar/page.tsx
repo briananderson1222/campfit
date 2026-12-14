@@ -1,8 +1,8 @@
-import { browseCamp } from '@/lib/browse-camp';
+import { calendarCamp } from '@/lib/browse-camp';
 import { publicMetadata } from '@/lib/seo/public-metadata';
 import { cache } from 'react';
 import { getAllCamps } from "@/lib/camp-repository";
-import { SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek } from "@/lib/types";
+import { SUMMER_YEAR } from "@/lib/types";
 import { CalendarExplorer } from "@/components/calendar-explorer";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export default async function CommunityCalendarPage(
 ) {
   const params = await props.params;
   const camps = await loadCamps(params.community);
-  const summerCamps = camps.filter(camp => SUMMER_WEEKS.some(week => scheduledInWeek(camp, week)));
+  const summerCamps = camps.map(calendarCamp).filter(camp => camp.anchors.some(Boolean));
 
-  return <CalendarExplorer camps={summerCamps.map(browseCamp)} />;
+  return <CalendarExplorer camps={summerCamps} />;
 }

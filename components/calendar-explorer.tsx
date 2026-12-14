@@ -1,26 +1,27 @@
 "use client";
 
+import { useSearchOutcome } from "./site-metrics";
 import Link from "next/link";
-import type { BrowseCamp } from "@/lib/browse-camp";
+import type { CalendarCamp } from "@/lib/browse-camp";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
-import { useState, useMemo } from "react";
+import { memo, useDeferredValue, useState, useMemo } from "react";
 import { CalendarDays, Filter } from "lucide-react";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
-  SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek,
+  SUMMER_YEAR, SUMMER_WEEKS,
   AGE_RANGES,
   CampCategory,
   CampType,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { browseOptions, filterCamps } from "@/lib/camp-search";
+import { classifications, matchesProgram } from "@/lib/camp-search";
 import { useHydrated } from "@/lib/use-hydrated";
 
 const AGE_FILTERS = [{ label: "All Ages", minAge: 0, maxAge: 99, minGrade: -1, maxGrade: 12 }, ...AGE_RANGES];
 
 interface CalendarExplorerProps {
-  camps: BrowseCamp[];
+  camps: CalendarCamp[];
 }
 
 export function CalendarExplorer({ camps }: CalendarExplorerProps) {
@@ -30,14 +31,24 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedType, setSelectedType] = useState<CampType | "ALL">("ALL");
 
   const [selectedWeek, setSelectedWeek] = useState("");
-  const week = SUMMER_WEEKS.find(item => item.start === selectedWeek);
+  const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
-  const filteredCamps = useMemo(() => filterCamps(camps, {
-    category: selectedCategory === "ALL" ? undefined : selectedCategory,
-    campType: selectedType === "ALL" ? undefined : selectedType,
-    ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
-  }).filter(camp => !week || scheduledInWeek(camp, week)), [camps, selectedCategory, selectedAge, selectedType, week]);
-  const options = useMemo(() => browseOptions(camps), [camps]);
+  const [query,setQuery] = useState("");
+  const search = useDeferredValue(query.trim().toLowerCase());
+  const filteredCamps = useMemo(() => {
+    const filters = {
+      category: selectedCategory === "ALL" ? undefined : selectedCategory,
+      campType: selectedType === "ALL" ? undefined : selectedType,
+      ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
+    };
+    return camps.filter(camp => (index < 0 || camp.anchors[index]) &&
+      matchesProgram(camp, filters) && camp.name.toLowerCase().includes(search));
+  }, [camps, selectedCategory, selectedAge, selectedType, index, search]);
+  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search]);
+  const pending = search !== query.trim().toLowerCase();
+  useSearchOutcome(!!search || selectedCategory !== "ALL" || selectedType !== "ALL" ||
+    selectedAge !== AGE_FILTERS[0] || index >= 0, pending, resultKey, filteredCamps.length > 0);
+  const options = useMemo(() => classifications(camps), [camps]);
   const categories = [["ALL", "All Categories"], ...options.categories];
   const campTypes = [["ALL", "All Types"], ...options.campTypes];
 
@@ -74,6 +85,8 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         </div>
 
         <div className="space-y-4">
+          <input className="input-field max-w-md" type="search" aria-label="Find a camp on the calendar"
+            placeholder="Find a camp by name" value={query} disabled={!ready} onChange={e => setQuery(e.target.value)} />
           <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
             Summer week
             <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
@@ -172,7 +185,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       </div>
 
       {/* Calendar */}
-      <div className="glass-panel p-4 sm:p-6 animate-fade-up stagger-3">
+      <div aria-busy={pending} className="glass-panel p-4 sm:p-6 animate-fade-up stagger-3">
         {filteredCamps.length === 0 ? (
           <div className="text-center py-16 text-bark-300">
             <CalendarDays className="w-10 h-10 mx-auto mb-3 opacity-40" />
@@ -182,15 +195,28 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             <p className="text-sm mt-1">Try broadening your search</p>
           </div>
         ) : (
-          <WeekCalendar camps={filteredCamps} selectedWeek={week?.start} />
+          <CalendarRows key={resultKey}
+            camps={filteredCamps} week={selectedWeek} />
         )}
       </div>
 
       <p role="status" className="text-center text-xs text-bark-400 mt-6">
-        Showing {filteredCamps.length} of {camps.length} scheduled camps
+        {filteredCamps.length <= 20 ? "Showing" : "Matched"} {filteredCamps.length} of {camps.length} scheduled camps
       </p>
       </>
       )}
     </div>
   );
 }
+
+const CalendarRows = memo(function CalendarRows({camps,week}: {camps: CalendarCamp[]; week:string}) {
+  const [limit,setLimit] = useState(20);
+  return <>
+    <WeekCalendar camps={camps.slice(0,limit)} selectedWeek={week} />
+    {limit < camps.length && <div className="mt-5 text-center">
+      <button className="btn-secondary" onClick={() => setLimit(limit+20)}>
+        Show {Math.min(20,camps.length-limit)} more camps
+      </button>
+    </div>}
+  </>;
+});

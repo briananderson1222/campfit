@@ -3,16 +3,18 @@ import {
   type Camp, type CampFilters, CATEGORY_LABELS, CAMP_TYPE_LABELS,
   scheduledInWeek, SUMMER_WEEKS,
 } from "./types";
-import { clockMinutes } from './ingestion/session-time';
+import { regularHours } from './public-availability';
 import { seasonSessions } from './season-coverage';
 import { lowestRate, matchesAgeGroup } from "./utils";
 
 // Some listings predate the multi-select fields. Use the same fallback as the cards.
-function categories(camp: BrowseCamp) {
+type Classified = Pick<BrowseCamp, 'category'|'categories'|'campType'|'campTypes'>;
+
+function categories(camp: Classified) {
   return camp.categories?.length ? camp.categories : [camp.category];
 }
 
-function types(camp: BrowseCamp) {
+function types(camp: Classified) {
   return camp.campTypes?.length ? camp.campTypes : [camp.campType];
 }
 
@@ -20,14 +22,24 @@ function locations(camp: BrowseCamp) {
   return [camp.neighborhood?.trim(), camp.city?.trim()].filter(Boolean);
 }
 
-export function browseOptions(camps: BrowseCamp[]) {
+export function classifications(camps: Classified[]) {
   const activities = new Set(camps.flatMap(categories));
   const formats = new Set(camps.flatMap(types));
   return {
     categories: Object.entries(CATEGORY_LABELS).filter(([key]) => activities.has(key as Camp["category"])),
     campTypes: Object.entries(CAMP_TYPE_LABELS).filter(([key]) => formats.has(key as Camp["campType"])),
-    locations: [...new Set(camps.flatMap(locations))].sort((a, b) => a.localeCompare(b, "en")),
   };
+}
+
+export function browseOptions(camps: BrowseCamp[]) {
+  return { ...classifications(camps), locations: [...new Set(camps.flatMap(locations))].sort((a, b) => a.localeCompare(b, "en")) };
+}
+
+export function matchesProgram(camp: Classified & { ageGroups: Parameters<typeof matchesAgeGroup>[0][] }, filters: CampFilters) {
+  if (filters.category && !categories(camp).includes(filters.category)) return false;
+  if (filters.campType && !types(camp).includes(filters.campType)) return false;
+  const group = filters.ageGroup;
+  return !group || camp.ageGroups.some(ages => matchesAgeGroup(ages,group));
 }
 
 function normalize(value: string) {
@@ -44,11 +56,8 @@ export function searchCamps<T extends BrowseCamp>(camps: T[], filters: CampFilte
   if (filters.week && !week) return [];
   const rows: { camp: T; dates: T["schedules"] }[] = [];
   for (const camp of camps) {
-    if (filters.category && !categories(camp).includes(filters.category)) continue;
-    if (filters.campType && !types(camp).includes(filters.campType)) continue;
+    if (!matchesProgram(camp,filters)) continue;
     if (filters.neighborhood && !locations(camp).includes(filters.neighborhood)) continue;
-    const group = filters.ageGroup;
-    if (group && !camp.ageGroups.some(ages => matchesAgeGroup(ages, group))) continue;
     if (filters.maxCost) {
       const weekly = lowestRate(camp.pricing, "PER_WEEK");
       if (!weekly || weekly.amount >= filters.maxCost) continue;
@@ -76,7 +85,7 @@ export function matchingSessions(camp: BrowseCamp, filters: CampFilters,
   let dates = filters.sessionYear ? seasonSessions(camp, filters.sessionYear) : camp.schedules;
   if (week) dates = dates.filter(s => scheduledInWeek({ schedules: [s] }, week));
   if (filters.dayHours) dates = dates.filter(s => {
-    const start = clockMinutes(s.startTime), end = clockMinutes(s.endTime);
+    const { start, end } = regularHours(s);
     return start !== null && end !== null && start <= 9 * 60 && end >= 16 * 60;
   });
   if (!query || !dates.length) return dates;

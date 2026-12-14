@@ -29,7 +29,9 @@ The area configuration is in `lib/communities.ts`. Empty areas can receive moder
 
 Open **Directory review → Season readiness** and choose the year. With multiple assigned areas, expand **Compare community coverage** to see how many published camps have dates in each area. Select a gap to open its queue. For an empty area, start with provider leads.
 
-**Missing hours** lists public camps with at least one active session overlapping the year that lacks a start or end time. It excludes sleepaway camps. The area counts show camps, while the queue also totals the affected sessions. Start with **Review missing hours** to jump to the first incomplete row. Check the original program and session before editing. Keep optional care separate and leave a time blank if the provider offers multiple schedules without identifying which one applies.
+**Missing hours** lists public camps with at least one active session overlapping the year that lacks a start or end time. It excludes sleepaway camps and sessions with a sourced regular window. Notes that describe several tracks, enrollment-only instructions or overnight stays remain in the queue. The area counts show camps, while the queue also totals the affected sessions. Start with **Review missing hours** to jump to the first incomplete row. Check the original program and session before editing. Keep optional care separate and leave a time blank if the provider offers multiple schedules without identifying which one applies.
+
+A supplemental hours note has a source, observation date and content hash. It does not confer staff verification. When schedules vary, search uses only hours common to the regular days. **Edit session → Withdraw hours note** removes the note from public pages and filters, records the withdrawal in decision history and preserves existing dates and staff decisions. Changing the label, times or dates also clears the note.
 
 ## Search as a family
 
@@ -39,13 +41,23 @@ Age, grade and pricing records apply to the camp and can vary by session. **Lowe
 
 ## Measure activity
 
-Parents can follow a community or a filtered search from the directory. Each account can follow 20 searches for free. Follows do not spend a camp save or earn referral credit. The initial matching IDs establish a baseline. A newly published camp or a previously unmatched listing that gains matching dates can appear as new. A change to a listing that already matched does not qualify. The current release shows results in Saved. Registration email preferences remain separate.
+Parents can follow a community or a filtered search from the directory. Each account can follow 20 searches for free. Follows do not spend a camp save or earn referral credit. The initial matching IDs establish a baseline. A newly published camp or a previously unmatched listing that gains matching dates can appear as new. A change to a listing that already matched does not qualify. New matches appear in Saved. Registration email preferences remain separate.
 
 Use **Admin → Parent activity** to count accounts with saves, recent retained saves, follows, invitation links, qualified referrals and plans with two participating families. The dashboard does not measure deleted saves or bookings.
 
-In **Public activity**, choose today, the last 7 days or the last 30 days. Each period includes today in Denver. The counts cover page views, filter opens, calendar download clicks and provider clicks. Repeated views count again. These daily totals expire after 90 days and do not depend on Vercel custom event support. They exclude private pages, automated browser tests and browsers that send Global Privacy Control or Do Not Track. They cannot tell you how many different people visited or returned. Keep raw searches, referral codes, emails and family attributes out of analytics.
+In **Public activity**, choose today, the last 7 days or the last 30 days. Each period includes today in Denver. The counts cover page views, filter opens, searches with and without matches, session clicks, completed saves, calendar download clicks and provider clicks. A directory or calendar search counts after 900 ms without a change. Sorting and loading more results do not count as searches. Repeated views count again. These daily totals expire after 90 days and do not depend on Vercel custom event support. They exclude private pages, automated browser tests and browsers that send Global Privacy Control or Do Not Track. They cannot tell you how many different people visited or returned. Keep raw searches, referral codes, emails and family attributes out of analytics.
 
-Measure the next improvement by whether families return to review new results. Consider an optional weekly email only after verifying the sender, consent and unsubscribe flow. Deduplicate overlapping searches by stable camp ID, send nothing for an empty week and avoid child details in messages.
+## Weekly matches
+
+A confirmed account with a followed search can opt into a weekly email from **Saved → Following** once the sender is verified. Keep `CAMPFIT_DIGEST_SENDER_VERIFIED` off until Resend confirms the sender in the team that owns the sending key. The daily notification job skips empty results, counts each new camp once across overlapping searches and records the provider’s acceptance separately from attempts. An accepted request does not confirm inbox delivery.
+
+The message contains a count and links to Saved and unsubscribe. The unsubscribe link opens a confirmation page, and mail clients can use one-click POST. Stopping the digest preserves registration reminders and follows. Removing the last follow also stops weekly email.
+
+## Plan privately
+
+Use **Saved → Summer plan** to pick individual sessions and compare weeks. The five bars show which weekdays fall within selected dates. They cannot account for holidays, partial days or closures. A possible overlap means dates intersect and the recorded hours do not rule out a conflict. The estimate counts each session once for one camper and shows how many have no usable price. Check eligibility and additional fees with the provider.
+
+Choose **Export planned sessions** for only the selected dates, or **Export all saved sessions** for the entire shortlist. Removing a save also removes its picks. **Suggest camps like my saves** looks for another camp in the same area with a matching activity and type, skips potential conflicts and excludes full, closed and waitlisted camps. A match does not guarantee availability or eligibility.
 
 ## Plan a week together
 

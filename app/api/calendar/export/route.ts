@@ -1,7 +1,8 @@
+import { safeExternalHref } from "@/lib/admin/safe-url";
 import { directory } from '@/lib/communities';
 import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
- * GET /api/calendar/export — Export all saved camps as a single .ics calendar.
+ * GET /api/calendar/export — Export saved camps or just the private summer plan.
  * Requires auth session.
  */
 
@@ -16,7 +17,7 @@ function toIcsDate(dateStr: string): string {
   return dateStr.replace(/-/g, "");
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -26,8 +27,13 @@ export async function GET() {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  // Get all saved camps with schedules for this user
-  const rows = await getSavedCampCalendarRows(user.id);
+  const scope = new URL(request.url).searchParams.get('scope');
+  if (scope !== null && scope !== 'plan') return new Response('Unknown calendar', { status: 400 });
+  const planned = scope === 'plan';
+  const rows = await getSavedCampCalendarRows(user.id, planned);
+  if (planned && !rows.some(camp => camp.schedules?.length)) {
+    return new Response('Your summer plan has no upcoming sessions.', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   const baseUrl = directory.origin;
   const lines: string[] = [
@@ -36,12 +42,13 @@ export async function GET() {
     "PRODID:-//CampFit//CampFit//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:My CampFit Camps",
+    planned ? "X-WR-CALNAME:My CampFit Summer Plan" : "X-WR-CALNAME:My CampFit Camps",
     "X-WR-TIMEZONE:America/Denver",
   ];
 
   for (const camp of rows) {
     const schedules = camp.schedules || [];
+    const website = safeExternalHref(camp.websiteUrl);
     const description = [
       camp.description?.slice(0, 200),
       `Details: ${baseUrl}/c/${camp.communitySlug}/camps/${camp.slug}`,
@@ -62,7 +69,7 @@ export async function GET() {
         `SUMMARY:${escapeIcs(calendarSessionTitle(camp.name, s))}`,
         `DESCRIPTION:${escapeIcs(description)}`,
         ...(camp.address ? [`LOCATION:${escapeIcs(camp.address)}`] : []),
-        ...(camp.websiteUrl ? [`URL:${camp.websiteUrl}`] : []),
+        ...(website ? [`URL:${website}`] : []),
         "END:VEVENT"
       );
     }
@@ -74,7 +81,7 @@ export async function GET() {
   return new Response(icsContent, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="my-campfit-camps.ics"',
+      "Content-Disposition": planned ? 'attachment; filename="campfit-plan.ics"' : 'attachment; filename="my-campfit-camps.ics"',
       "Cache-Control": "no-store",
     },
   });

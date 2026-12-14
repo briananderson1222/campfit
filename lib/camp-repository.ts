@@ -12,17 +12,9 @@ import { Camp, CampCategory, CampType, Community } from "@/lib/types";
 
 // ─── SQL ──────────────────────────────────────────────────────────────────
 
-const CAMPS_WITH_RELATIONS_SQL = `
-  SELECT
-    c.id, c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, NULL::text AS notes, c."campType", c.category,
-    c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
-    c."interestingDetails", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
-    c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
-    c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", c."organizationName", c."providerId",
-    c."campTypes", c."categories", c.state, c.zip,
-    c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
-    c."registrationOpenDate"::text AS "registrationOpenDate",
-    c."registrationCloseDate"::text AS "registrationCloseDate",
+// Aggregate each collection independently to avoid multiplying sessions by
+// every age group and price on the Saved page.
+export const CAMP_COLLECTIONS_SQL = `
     COALESCE((
       SELECT json_agg(jsonb_build_object(
         'id', ag."id", 'label', ag."label",
@@ -37,18 +29,33 @@ const CAMPS_WITH_RELATIONS_SQL = `
         'startDate', s."startDate"::text, 'endDate', s."endDate"::text,
         'startTime', s."startTime", 'endTime', s."endTime",
         'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
-      ) ORDER BY s."startDate" ASC NULLS LAST, s."label" ASC)
-      FROM "CampSchedule" s WHERE s."campId" = c."id" AND s."archivedAt" IS NULL
+      ) || CASE WHEN h.session IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('hoursGuide', h.guidance) END
+      ORDER BY s."startDate" ASC NULLS LAST, s."label" ASC)
+      FROM "CampSchedule" s LEFT JOIN "SessionHours" h ON h.session=s.id WHERE s."campId" = c."id" AND s."archivedAt" IS NULL
     ), '[]') AS "schedules",
     COALESCE((
       SELECT json_agg(jsonb_build_object(
-        'id', p."id", 'label', p."label",
+        'id', p."id", 'label', p."label", 'scheduleId', p."scheduleId",
         'amount', p."amount"::float, 'unit', p."unit",
         'durationWeeks', p."durationWeeks",
         'ageQualifier', p."ageQualifier", 'discountNotes', p."discountNotes"
       ) ORDER BY p."amount" ASC NULLS LAST)
       FROM "CampPricing" p WHERE p."campId" = c."id"
     ), '[]') AS "pricing"
+`;
+
+const CAMPS_WITH_RELATIONS_SQL = `
+  SELECT
+    c.id, c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, NULL::text AS notes, c."campType", c.category,
+    c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
+    c."interestingDetails", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
+    c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
+    c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", c."organizationName", c."providerId",
+    c."campTypes", c."categories", c.state, c.zip,
+    c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
+    c."registrationOpenDate"::text AS "registrationOpenDate",
+    c."registrationCloseDate"::text AS "registrationCloseDate",
+    ${CAMP_COLLECTIONS_SQL}
   FROM "Camp" c
   WHERE ${PUBLIC_CAMP_SQL}
 `;

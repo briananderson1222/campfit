@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Join } from './join';
 import { createClient } from '@/lib/supabase/server';
+import { sessionHours } from '@/lib/public-availability';
 import { boardFor, plansFor } from '@/lib/family-plans';
 import { getDistinctCommunities } from '@/lib/camp-repository';
 import { areaName } from '@/lib/communities';
@@ -74,11 +75,12 @@ function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<t
       <input type="hidden" name="id" value={plan.id}/>
       <fieldset>
         <legend className={heading}>Which weeks work for you?</legend>
-        <p className="text-sm my-2">{shared.length} weeks in common · Select any weeks you could attend.</p>
+        <p className="text-sm my-2">{shared.length} {shared.length === 1 ? 'week' : 'weeks'} in common at last save · Share your choices to update matches.</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-          {SUMMER_WEEKS.map(w => <label key={w.start} className={'rounded-xl border p-3 text-sm cursor-pointer '+(shared.includes(w.start) ? 'bg-pine-600 text-white' : 'border-cream-300')}>
-            <input type="checkbox" name="week" value={w.start} defaultChecked={mine?.weeks.includes(w.start)} /> {w.label}
-            <span className="block mt-1 text-xs">{shared.includes(w.start) ? 'Both families' : other?.weeks.includes(w.start) ? 'Friend available' : '—'}</span>
+          {SUMMER_WEEKS.map(w => <label key={w.start} className="plan-slot rounded-xl border border-cream-300 p-3 text-sm cursor-pointer">
+            <input className="peer" type="checkbox" name="week" value={w.start} defaultChecked={mine?.weeks.includes(w.start)} /> {w.label}
+            <span className="block mt-1 text-xs peer-checked:hidden">{other?.weeks.includes(w.start) ? 'Friend available' : '—'}</span>
+            <span className="hidden mt-1 text-xs peer-checked:block">{other?.weeks.includes(w.start) ? 'Both families' : 'Your pick'}</span>
           </label>)}
         </div>
       </fieldset>
@@ -102,10 +104,11 @@ function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<t
       <p className="text-sm">Marked sessions come first, then camps covering your shared weeks, activities and hours.
         Check age limits, exact dates and availability with the provider. Marking attendance does not make a booking.</p>
       {!sessions.length && <p>Try another week or <Link className="underline" href={routes.community(plan.area)}>browse all area camps</Link>. Only published summer dates appear here.</p>}
-      {shortlist.map(({s,name,slug,age,mine,other,fits,common,status}) => <article className="border-t pt-4 space-y-2" key={s.id}>
+      {shortlist.map(({s,name,slug,age,mine,other,fits,common,status,reasons}) => <article className="border-t pt-4 space-y-2 wrap-anywhere" key={s.id}>
         <p className="font-semibold text-sm">{fits ? 'Matches both families' : common ? 'Shared week · check details' : 'Other option'} · {status.replaceAll('_',' ').toLowerCase()}</p>
+        <p className="text-sm text-bark-500 dark:text-cream-300">{reasons}</p>
         <Link className="underline font-bold" prefetch={false} href={routes.campDetail(plan.area,slug)+'#session-'+s.id}>{name}</Link>
-        <p>{s.label} · {s.startDate}{s.endDate && s.startDate !== s.endDate && ' – '+s.endDate}{s.startTime && s.endTime && ' · '+s.startTime+' – '+s.endTime}</p>
+        <p>{s.label} · {s.startDate}{s.endDate && s.startDate !== s.endDate && ' – '+s.endDate}{sessionHours(s) && ' · '+sessionHours(s)}</p>
         {age && <p className="text-sm">{age}</p>}
         <p>You · {mine || 'No mark'} &nbsp; Friend · {other || 'No mark'}</p>
         <form className="flex flex-wrap gap-2" action={editPlan}>

@@ -1,10 +1,12 @@
 'use client';
 import { useState } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
 type Row = {
   id: string;
   version?: string;
+  hoursVersion?: string;
   label: string;
   startDate?: string;
   endDate?: string;
@@ -23,7 +25,9 @@ export function SeasonOption({
   field: 'schedules' | 'pricing';
   row?: Row;
 }) {
+  const ready = useHydrated();
   const [editing, setEditing] = useState(false);
+  const [hoursVersion, setHoursVersion] = useState(row?.hoursVersion);
   const [version, setVersion] = useState(row?.version);
   const { saving, error, setError, saveJson } = useAdminSave();
   const noun = field === 'pricing' ? 'fee' : 'session';
@@ -33,9 +37,11 @@ export function SeasonOption({
       <button
         type="button"
         className="text-xs font-semibold underline"
+        disabled={!ready}
         aria-label={row ? `Edit ${noun} · ${row.label}` : undefined}
         onClick={() => {
           setVersion(row?.version);
+          setHoursVersion(row?.hoursVersion);
           setEditing(true);
         }}
       >
@@ -50,6 +56,7 @@ export function SeasonOption({
         action,
         id: row?.id,
         version,
+        hoursVersion,
       })
     )
       setEditing(false);
@@ -136,6 +143,15 @@ export function SeasonOption({
         >
           Cancel
         </button>
+        {field === 'schedules' && hoursVersion && (
+          <button type="button" className="underline" disabled={saving} onClick={() => {
+            if (window.confirm('Withdraw this hours note from public pages and search? The original session and dates will stay in place.')) {
+              void submit('withdrawHours');
+            }
+          }}>
+            Withdraw hours note
+          </button>
+        )}
         {row && (
           <button
             type="button"

@@ -121,3 +121,54 @@ it('limits simultaneous invitations and accepts the same invitation only once', 
   expect(attempts.filter(Boolean)).toEqual([plans[0].id]);
   expect(await plansFor(friend.id)).toHaveLength(1);
 });
+
+it('restricts private selections to current saved sessions and clears stale guidance after edits', async () => {
+  const { getSavedCamps, setPlannedSession, deleteSavedCamp } = await import('@/lib/save-repository');
+  const { getAllCamps } = await import('@/lib/camp-repository');
+  const { filterCamps } = await import('@/lib/camp-search');
+  const db = getTestPool();
+  await db.query(`INSERT INTO "User"(id,email) VALUES ('a','a@example.test'),('b','b@example.test');
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category)
+      VALUES ('test','test','Test','denver','SUMMER_DAY','ARTS');
+    INSERT INTO "SavedCamp"(id,"userId","campId") VALUES ('saved','a','test')`);
+  await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate")
+    VALUES ('canvas','test','Canvas',$1,$2)`, [week.start,week.end]);
+  await db.query(`INSERT INTO "SessionHours" VALUES ('canvas',
+    '{"note":"Standard week","start":"9:00 AM","end":"4:00 PM"}','https://example.test','hash',now())`);
+  expect(await setPlannedSession('b','canvas',true)).toBe(false);
+  expect(await setPlannedSession('a','canvas',true)).toBe(true);
+  await setPlannedSession('b','canvas',false);
+  expect((await getSavedCamps('a'))[0].selectedSessions).toEqual(['canvas']);
+  expect(filterCamps(await getAllCamps('denver'),{dayHours:'09-16'})).toHaveLength(1);
+  await db.query(`UPDATE "CampSchedule" SET label='Different'`);
+  expect(filterCamps(await getAllCamps('denver'),{dayHours:'09-16'})).toHaveLength(0);
+  await db.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT'`);
+  expect(await setPlannedSession('a','canvas',true)).toBe(false);
+  expect(await getSavedCamps('a')).toHaveLength(0);
+  await deleteSavedCamp('a','test');
+  expect((await db.query('SELECT session FROM "SavedSession"')).rows).toHaveLength(0);
+});
+
+it('suggests sessions that fit a saved program and skips unavailable, conflicting and unrelated options', async () => {
+  const { suggestSessions } = await import('@/lib/session-suggestions');
+  const db = getTestPool();
+  await db.query(`INSERT INTO "User"(id,email) VALUES ('parent','parent@example.test');
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"registrationStatus") VALUES
+      ('arts','arts','Drama','denver','SUMMER_DAY','ARTS','OPEN'),
+      ('nature','nature','Camping','denver','SLEEPAWAY','NATURE','OPEN'),
+      ('mixed','mixed','Nature Day','denver','SUMMER_DAY','NATURE','OPEN'),
+      ('match','match','Drawing','denver','SUMMER_DAY','ARTS','OPEN'),
+      ('full','full','Painting','denver','SUMMER_DAY','ARTS','FULL'),
+      ('other','other','Canvas','boulder','SUMMER_DAY','ARTS','OPEN');
+    INSERT INTO "SavedCamp"(id,"campId","userId") VALUES ('one','arts','parent'),('two','nature','parent')`);
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate","startTime","endTime")
+    SELECT id,id,name,$1,$2,'9:00 AM','Noon' FROM "Camp"`, [week.start,week.end]);
+  await db.query(`INSERT INTO "SavedSession" VALUES ('one','arts')`);
+  expect(await suggestSessions('parent',week.start)).toEqual([]);
+  await db.query(`UPDATE "CampSchedule" SET "startTime"='1:00 PM',"endTime"='4:00 PM' WHERE id<>'arts'`);
+  expect(await suggestSessions('parent',week.start)).toMatchObject([
+    { name:'Drawing', href:'/c/denver/camps/match#session-match' },
+  ]);
+  expect(await suggestSessions('someone-else',week.start)).toEqual([]);
+  expect(await suggestSessions('parent','wrong-week')).toEqual([]);
+});

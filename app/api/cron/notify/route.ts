@@ -6,6 +6,7 @@
  * and sends email alerts to users who have saved them.
  */
 
+import { runDigests } from '@/lib/weekly-digest';
 import { prunePrivateData } from "@/lib/private-requests";
 import { NextResponse } from "next/server";
 import { sendRegistrationAlert } from "@/lib/notifications/email";
@@ -27,10 +28,6 @@ export async function GET(request: Request) {
 
   // Find camps with registration opening in the next 7 days
   const camps = await getUpcomingRegistrationCamps();
-
-  if (camps.length === 0) {
-    return NextResponse.json({ sent: 0, message: "No upcoming registrations" });
-  }
 
   let sent = 0;
   let failed = 0;
@@ -63,9 +60,11 @@ export async function GET(request: Request) {
     }
   }
 
+  const digests = await runDigests();
   return NextResponse.json({
+    ...(digests.sent || digests.failed ? { digests } : {}),
     sent,
     camps: camps.length,
     failed,
-  }, { status: failed ? 502 : 200 });
+  }, { status: failed || digests.failed ? 502 : 200 });
 }

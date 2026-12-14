@@ -1,5 +1,6 @@
 'use client';
 
+import { safeExternalHref } from '@/lib/admin/safe-url';
 import { SeasonOption } from './season-option';
 import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
@@ -49,7 +50,7 @@ interface Camp {
   fieldTimeline?: Record<string, FieldTimeline>;
   createdAt: string; updatedAt: string;
   ageGroups: AgeGroup[];
-  schedules: { id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null }[];
+  schedules: { hoursGuide?: { note: string } | null; hoursSource?: string; hoursVersion?: string; hoursObserved?: string; id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null }[];
   pricing: { id: string; label: string; amount: number; unit: string }[];
 }
 
@@ -847,7 +848,10 @@ export function CampEditor({
                   {' → '}
                   {formatCampDate(s.endDate)}
                 </span>
-                {(s.startTime || s.endTime || camp.campType !== 'SLEEPAWAY') &&
+                {s.hoursGuide ? <span className="text-sm">AI review of provider hours · {s.hoursObserved} · {s.hoursGuide.note}{' '}
+                  <a href={safeExternalHref(s.hoursSource)} target="_blank" rel="noreferrer" className="underline">Source</a>
+                  <span className="block text-xs">Changing the name, dates or times removes this guidance.</span>
+                </span> : (s.startTime || s.endTime || camp.campType !== 'SLEEPAWAY') &&
                   <span className="text-sm">{s.startTime?.trim() || 'Start missing'} – {s.endTime?.trim() || 'End missing'}</span>}
                 {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules" row={s}/>}
               </div>

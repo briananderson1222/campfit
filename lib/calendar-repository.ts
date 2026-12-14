@@ -1,11 +1,12 @@
+import { SUMMER_WEEKS, scheduledInWeek, type HoursGuide } from './types';
 import { currentSessions } from './public-availability';
 import { PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
 
-type CalendarSchedule = { id: string; startDate: string; endDate: string | null; startTime: string | null; endTime: string | null; label: string | null };
+type CalendarSchedule = { hoursGuide?: HoursGuide | null; id: string; startDate: string; endDate: string | null; startTime: string | null; endTime: string | null; label: string | null };
 export type SavedCampCalendarRow = { id: string; communitySlug: string; slug: string; name: string; description: string | null; address: string | null; websiteUrl: string | null; schedules: CalendarSchedule[] | null };
 
-export async function getSavedCampCalendarRows(authUserId: string): Promise<SavedCampCalendarRow[]> {
+export async function getSavedCampCalendarRows(authUserId: string, planned = false): Promise<SavedCampCalendarRow[]> {
   const { rows } = await getPool().query<SavedCampCalendarRow>(
     `SELECT
        c.id, c."communitySlug", c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, c.address, c."websiteUrl",
@@ -16,15 +17,19 @@ export async function getSavedCampCalendarRows(authUserId: string): Promise<Save
            'endDate', cs."endDate"::text,
            'startTime', cs."startTime",
            'endTime', cs."endTime",
-           'label', cs.label
+           'label', cs.label, 'hoursGuide', h.guidance
          ) ORDER BY cs."startDate"
        ) FILTER (WHERE cs.id IS NOT NULL) AS schedules
      FROM "SavedCamp" us
      JOIN "Camp" c ON c.id = us."campId"
      LEFT JOIN "CampSchedule" cs ON cs."campId" = c.id AND cs."archivedAt" IS NULL
+     LEFT JOIN "SessionHours" h ON h.session=cs.id
      WHERE us."userId" = $1 AND ${PUBLIC_CAMP_SQL}
+       AND (NOT $2::boolean OR EXISTS (
+         SELECT FROM "SavedSession" pick WHERE pick.save=us.id AND pick.session=cs.id))
      GROUP BY c.id`,
-    [authUserId]
+    [authUserId, planned]
   );
-  return rows.map(row => ({ ...row, schedules: currentSessions(row.schedules ?? []) }));
+  return rows.map(row => ({ ...row, schedules: currentSessions(row.schedules ?? []).filter(s =>
+    !planned || SUMMER_WEEKS.some(week => scheduledInWeek({schedules:[s]},week))) }));
 }
