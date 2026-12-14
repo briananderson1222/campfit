@@ -12,7 +12,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, report, enable-daily, refresh, evidence, stale-reviews, retry-extraction, retry-empty, retry-match]
+        options: [sources, benchmark, report, enable-daily, refresh, evidence, stale-reviews, retry-extraction, retry-empty, retry-match]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
@@ -68,6 +68,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Fixed public fixtures only. No database, snapshot bucket or user input.
+      - name: Compare model response limits
+        if: inputs.operation == 'benchmark'
+        timeout-minutes: 10
+        run: pnpm exec tsx scripts/benchmark-extraction.ts
+        env:
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
 
       - name: Activate daily refresh on untouched initial settings
         if: inputs.operation == 'enable-daily'

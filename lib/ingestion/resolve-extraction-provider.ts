@@ -123,6 +123,9 @@ export function resolveExtractionProvider(): ResolvedExtractionProvider {
     ? Number(process.env.TRAVERSE_MAX_TOKENS)
     : DEFAULT_EXTRACTION_MAX_TOKENS;
 
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+    throw new Error("TRAVERSE_MAX_TOKENS must be a positive integer");
+  }
   const configuredProfiles = (process.env.TRAVERSE_RUNTIME_PROFILES || "")
     .split(",")
     .map((value) => value.trim())

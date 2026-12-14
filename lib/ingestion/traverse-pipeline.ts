@@ -388,7 +388,7 @@ function summarizeEmbeddedState(embedded: EmbeddedState | undefined): TraverseEm
 
 // A long catalog can exhaust the output budget on contact details before
 // reaching the individual courses. Keep the same indexed paths and evidence.
-function extractionRequest(src: IngestionSourceConfig, deps: TraversePipelineDeps) {
+export function extractionRequest(src: IngestionSourceConfig, deps: TraversePipelineDeps) {
   const fieldHints = mergeFieldHints(deps);
   if (!src.catalog) return { targetSchema: CAMP_TARGET_SCHEMA, fieldHints };
   const targetSchema = CAMP_TARGET_SCHEMA.filter(({ path }) =>
