@@ -2,7 +2,7 @@
 import type { ExtractionProvider } from "@kontourai/traverse";
 import { parseAnySnapshotSourceRef, type FetchMode, type FetchSourceOptions, type SnapshotStore } from "@kontourai/traverse/fetch";
 import { DISCOVERY_FIELD_HINTS, DISCOVERY_TARGET_SCHEMA } from "./discovery-schema";
-import { hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
+import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { groupDiscoveryItems } from "./discovery-item-grouping";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
 import { fetchAndExtractWithRevalidation } from "./traverse-fetch-extract";
@@ -84,6 +84,9 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
     if (!result.extraction) {
       return { isListingPage: false, stubs: [], model, error: "Extraction failed: no extraction result" };
     }
+    if (invalidRowPositions(result.extraction)) {
+      return { isListingPage: false, stubs: [], model, error: MIXED_ITEM_MESSAGE };
+    }
     if (result.extraction.error) {
       return { isListingPage: false, stubs: [], model, error: "Upstream provider extraction failed" };
     }
@@ -91,9 +94,6 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
       return { isListingPage: false, stubs: [], model, error: "Extraction failed: snapshot source ref missing" };
     }
 
-    if (hasMixedItemIndices(result.extraction.proposals)) {
-      return { isListingPage: false, stubs: [], model, error: MIXED_ITEM_MESSAGE };
-    }
     const sourceUrl = result.fetch.snapshot.url;
     const grouped = groupDiscoveryItems(result.extraction.proposals, sourceUrl);
     const incomplete = extractionIncompleteness(result.extraction);

@@ -286,6 +286,17 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect(stored!.errorLog.every((e) => e.campId === 'source:failing-source')).toBe(true);
   });
 
+  it.each([{ maxPages: 6 }, { maxDepth: 1 }, { render: true }])('never skips linked or rendered schedules based on the seed page %j', async options => {
+    runLookoutCheckMock.mockResolvedValue({ kind: 'unchanged-304' });
+    runTraversePipelineForSource.mockImplementation(stubSourceResult);
+    await runCrawlPipeline({
+      triggeredBy: 'test:linked-schedules', trigger: 'MANUAL', driftGate: true,
+      sources: [{ key: 'linked', name: 'Linked', url: 'https://example.test/linked', ...options }],
+    });
+    expect(runLookoutCheckMock).not.toHaveBeenCalled();
+    expect(runTraversePipelineForSource).toHaveBeenCalledTimes(1);
+  });
+
   it('campfit#134 driftGate: an authoritative unchanged-304 CHECK skips extraction entirely (no runTraversePipelineForSource call, zero proposals, a no_changes campLog outcome)', async () => {
     // Only an authoritative server 304 (validator match) is render-independent
     // and safe to skip on — see the crawl-pipeline.ts driftGate comment.

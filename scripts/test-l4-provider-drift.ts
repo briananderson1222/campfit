@@ -1,79 +1,16 @@
 /**
- * test-l4-provider-drift.ts — campfit#134 verification (offline, no DB).
- *
- * Proves the sources-strategy drift gate's LOGIC: a Lookout CHECK
- * (`runLookoutCheck`/`isLookoutUnchanged`, lookout-check-adapter.ts) against
- * a `providerSourceToLookoutSource`-keyed source, gating whether
- * `runTraversePipelineForSource` (traverse-pipeline.ts) ever runs at all —
- * exactly the sequence `crawl-pipeline.ts`'s `CrawlOptions.driftGate` branch
- * performs inside `runSourceSweepStrategy`.
- *
- * This cannot call `runSourceSweepStrategy`/`runCrawlPipeline({ sources })`
- * directly: that function unconditionally calls `getPool()` (`@/lib/db`)
- * plus `startRun`/`createProposal`/`ensureAnchorCamp`, which need a real
- * Postgres connection — there is no vitest-style module mocking available in
- * a plain `tsx` script (unlike `tests/integration/crawl-pipeline-sources-strategy.test.ts`,
- * which uses `vi.mock`). So this test instead composes the SAME production
- * primitives the driftGate branch calls, in the SAME sequence, with a
- * DB-free fake standing in for the anchor-camp/proposal-persistence layer —
- * proving the LOGIC (drift check -> skip-or-extract -> scalar diff ->
- * changesFound gate) is correct, exactly like test-l4-lookout-discovery.ts
- * and test-l4-lookout-check.ts already do for their own composed paths (they
- * don't call runCrawlPipeline either).
- *
- * No network: fetches route through the real SSRF-guarded fetch
- * (`createGuardedTraverseFetchOptions`, invoked internally by both
- * `runLookoutCheck` and `runTraversePipelineForSource`) with a fixture
- * `egressResponseOracle`/`egressResolver` serving canned HTML — the exact
- * convention scripts/test-traverse-crawl.ts and
- * scripts/test-traverse-cost-guards.ts already prove works for this
- * composed setup (a raw injected `fetch` is refused by the guard as
- * UNTRUSTED_TRANSPORT, so the oracle is the only network-free path in).
- *
- * The skip is gated on `unchanged-304` ONLY (campfit#134 HIGH fix), NOT
- * `unchanged-hash`: this CHECK does a PLAIN fetch, but the extraction path
- * renders JS-shell provider pages — so a byte-identical plain-fetch body
- * (`unchanged-hash`) can't prove the RENDERED content is unchanged, and an
- * invariant JS shell would otherwise be skipped permanently. Only an
- * authoritative server 304 (validator match) is render-independent and safe
- * to skip on. A `unchanged-hash` result falls through to the shell-aware
- * extraction, which produces zero proposals if genuinely unchanged (the
- * sink's `changesFound > 0` gate). This harness can't drive a real
- * `unchanged-304` (the in-memory fixture serves no ETag/Last-Modified
- * validators, so the fetch layer never issues a conditional request) — the
- * authoritative-304-skips path is covered by the DB-backed integration test
- * (`tests/integration/crawl-pipeline-sources-strategy.test.ts`, which mocks
- * a `unchanged-304` CheckResult). This script proves the safety-critical
- * half: `unchanged-hash` does NOT skip.
- *
- * Asserts:
- *  1. Run 1 (cold, no prior snapshot): both fixture provider sources CHECK
- *     as "changed" -> extraction runs for both -> one proposal record per
- *     source's single item.
- *  2. Run 2 (identical content, no mutation): both sources CHECK as
- *     "unchanged-hash" -> extraction is NOT skipped (the shell-safety
- *     property) -> extract() DOES run for both -> but ZERO new proposals,
- *     because the re-extracted content is unchanged vs. current DB values.
- *  3. Run 3 (only provider A's page changes — one new item, one changed
- *     scalar on the existing item): provider A CHECKs "changed" and yields
- *     exactly the expected delta (one populate record for the new item, one
- *     update record for the existing item's single changed field); provider
- *     B CHECKs "unchanged-hash" — its extraction re-runs (not skipped) but
- *     yields zero proposals (unchanged vs. current DB values).
+ * Offline provider sweep. Use the production Lookout check and Traverse
+ * pipeline with fixture responses and a fake review sink. The DB integration
+ * suite covers the real sink, linked pages and rendered schedules.
  */
-
 import assert from "node:assert/strict";
 import {
   createInMemorySnapshotStore,
-  fetchSource as traverseFetchSource,
   type FetchSourceOptions,
   type SnapshotStore,
 } from "@kontourai/traverse/fetch";
 import type { ExtractionProposal, ExtractionProvider } from "@kontourai/traverse";
-import { providerSourceToLookoutSource } from "../lib/ingestion/lookout-sources";
-import { fetchSource as forageFetchSource } from "@kontourai/forage/fetch";
-import { toForageFetchOptions } from "@kontourai/traverse/fetch";
-import { runLookoutCheck } from "../lib/ingestion/lookout-check-adapter";
+import { checkProviderPage } from "../lib/ingestion/provider-drift";
 import {
   runTraversePipelineForSource,
   type TraverseProposalSink,
@@ -205,11 +142,6 @@ const fakeSink: TraverseProposalSink = async (record, meta) => {
   return `fake-proposal-${proposals.length}`;
 };
 
-// ─── The composed driftGate branch under test — mirrors crawl-pipeline.ts's
-// runSourceSweepStrategy driftGate branch EXACTLY: CHECK first (reusing the
-// same SnapshotStore for both CHECK and extraction), skip-if-unchanged,
-// else fall through to runTraversePipelineForSource. ───────────────────────
-
 async function runOneSourceThroughDriftGate(
   src: IngestionSourceConfig,
   store: SnapshotStore,
@@ -217,17 +149,8 @@ async function runOneSourceThroughDriftGate(
   html: string,
 ): Promise<{ skipped: boolean; checkKind: string; result?: TraversePipelineSourceResult }> {
   const fetchOptions = buildFetchOptions(html);
-  const checkResult = await runLookoutCheck(providerSourceToLookoutSource(src), {
-    store,
-    // Lookout fetches through forage since 0.3.1; the fixture's Traverse-shaped
-    // seams are translated at the boundary (traverse#115).
-    fetchSource: forageFetchSource,
-    fetchOptions: toForageFetchOptions(fetchOptions as never),
-  });
-  // Mirrors crawl-pipeline.ts's driftGate branch EXACTLY (campfit#134 HIGH
-  // fix): skip extraction ONLY on an authoritative server 304, never on a
-  // plain-fetch `unchanged-hash` (which can't prove rendered content is
-  // unchanged).
+  const gate = await checkProviderPage(src, store, fetchOptions);
+  const checkResult = gate.result;
   if (checkResult.kind === "unchanged-304") {
     return { skipped: true, checkKind: checkResult.kind };
   }
@@ -239,6 +162,7 @@ async function runOneSourceThroughDriftGate(
     currentByItemNames: fakeCurrentByItemNames,
     fetchOptions,
   });
+  await gate.recordSuccess(result);
   return { skipped: false, checkKind: checkResult.kind, result };
 }
 
@@ -335,4 +259,34 @@ const store = createInMemorySnapshotStore();
   assert.deepEqual([...newItemProposal!.fieldsChanged].sort(), ["name", "registrationStatus"], "run 3: a never-before-seen item populates every scalar it has");
 }
 
-console.log("PASS L4 provider drift gate: cold CHECK extracts; a plain-fetch unchanged-hash does NOT skip (JS-shell safety — extraction re-runs, zero proposals); a changed source yields exactly its delta while an unchanged sibling re-extracts to zero proposals. (Authoritative-304 skip covered by the DB integration test.)");
+// A successful preflight alone must never enable a 304 skip.
+{
+  const isolated = createInMemorySnapshotStore();
+  const html = pageHtml(beaconItemsRef.current);
+  const options = buildFetchOptions(html);
+  options.egressResponseOracle.responses = [
+    { urlSuffix: "/robots.txt", body: "User-agent: *\nDisallow:", headers: { "content-type": "text/plain" }, repeat: true },
+    { status: 304, whenHeaders: { "if-none-match": '"v1"' }, repeat: true },
+    { body: html, headers: { "content-type": "text/html; charset=utf-8", etag: '"v1"' }, withoutHeaders: ["if-none-match"], repeat: true },
+  ];
+  const check = () => checkProviderPage(beaconSrc, isolated, options);
+  const pending = await check();
+  assert.equal(pending.result.kind, "changed");
+  const read = await runTraversePipelineForSource(beaconSrc, {
+    provider: beacon.provider, store: isolated, sink: fakeSink,
+    mode: "live-with-capture", currentByItemNames: fakeCurrentByItemNames, fetchOptions: options,
+  });
+  assert.equal(read.ok, true);
+  for (const attempt of [
+    { ...read, ok: false }, { ...read, incomplete: { reason: "provider-failure" as const } },
+    { ...read, rendered: true as const }, { ...read, snapshotRef: "other" },
+    { ...read, routedProposalIds: [] }, { ...read, unroutedPrograms: true as const },
+  ]) {
+    await pending.recordSuccess(attempt);
+    assert.equal((await check()).result.kind, "changed", "refetch after a failed or unrelated read");
+  }
+  await pending.recordSuccess(read);
+  assert.equal((await check()).result.kind, "unchanged-304", "a completed read can reuse its validator");
+}
+
+console.log("PASS provider sweep checks, retry after failed extraction and reuse after a complete read");

@@ -48,7 +48,7 @@ function recommendation(kind: string, pending: boolean) {
     case 'PROGRAM_MISMATCH':
       return 'Find the registration page for this program before retrying. Check the season, program and location on the booking form.';
     case 'AMBIGUOUS_MATCH':
-      return "Several programs share this page. Look for a link to this camp’s dates and location before retrying.";
+      return "The crawler couldn’t match every detail to this program. No changes were proposed. Check the program link and compare all age ranges, dates and prices before retrying.";
     case 'PARSE_FAILURE':
       return 'The crawler could not read the response. Check the crawl log before retrying.';
     case 'FETCH_FAILURE':

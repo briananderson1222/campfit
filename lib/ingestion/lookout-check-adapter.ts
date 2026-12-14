@@ -1,4 +1,4 @@
-import { createCheckRunner, type CheckResult, type ExtractableLookoutSource, type LookoutSource, type RenderPolicy, type ObservationStore, type ProposalSetObservation } from "@kontourai/lookout";
+import { fromTraverseSnapshotStore, matchesLastExtraction, createCheckRunner, type CheckResult, type ExtractableLookoutSource, type LookoutSource, type RenderPolicy, type ObservationStore, type ProposalSetObservation } from "@kontourai/lookout";
 import type { FetchSource, CreateCheckRunnerOptions } from "@kontourai/lookout";
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { toForageFetchOptions, isSameSnapshotRef } from "@kontourai/traverse/fetch";
@@ -7,13 +7,15 @@ import { createGuardedFetch, type EgressResponseOracle } from "@kontourai/forage
 import type { Camp } from "@/lib/types";
 import { CAMPFIT_FETCH_USER_AGENT } from "./traverse-snapshot-store";
 import { runTraverseRecrawlForCamp, type TraverseRecrawlOptions, type TraverseRecrawlResult } from "./traverse-recrawl-adapter";
+import type { SnapshotStore } from "@kontourai/traverse/fetch";
 import { createCampfitObservationStore, emitCampfitObservation, recoverPendingSurveyDelivery } from "./lookout-observation-store";
 import { createGuardedTraverseFetchOptions, type EgressResolver } from "@/lib/security/egress-url-policy";
 
 export { LOOKOUT_CADENCE_HINT, campToLookoutSource, listingToLookoutSource } from "./lookout-sources";
 import { campToLookoutSource } from "./lookout-sources";
 
-export interface RunLookoutCheckOptions extends Omit<CreateCheckRunnerOptions, "fetchSource"> {
+export interface RunLookoutCheckOptions extends Omit<CreateCheckRunnerOptions, "fetchSource" | "store"> {
+  store: SnapshotStore;
   fetchSource: FetchSource;
   userAgent?: string;
   /** Deterministic threat-fixture seam; production uses the canonical resolver. */
@@ -72,7 +74,7 @@ export async function runLookoutCheck(source: LookoutSource, options: RunLookout
   const fetchOptions = resolver || egressResponseOracle
     ? { ...plainFetchOptions, fetch: createGuardedFetch({ ...(resolver ? { resolver } : {}), ...(egressResponseOracle ? { responseOracle: egressResponseOracle } : {}) }) }
     : options.fetchOptions;
-  return createCheckRunner({ ...options, fetchOptions, fetchSource }).check(source);
+  return createCheckRunner({ ...options, store: fromTraverseSnapshotStore(options.store), fetchOptions, fetchSource }).check(source);
 }
 
 export function isLookoutUnchanged(result: CheckResult): boolean {
@@ -113,12 +115,12 @@ export async function runLookoutRecrawlForCamp(
   if (checked.kind === "error") {
     return failed(options, `lookout-check:${checked.origin}:${checked.error.kind}: ${checked.error.message}`);
   }
+  let snapshotRef = checked.kind === "unchanged-304" ? checked.snapshotRef : checked.currentSnapshotRef;
   if (checked.kind === "unchanged-304" || checked.kind === "unchanged-hash") {
-    const snapshotRef = checked.kind === "unchanged-304" ? checked.snapshotRef : checked.currentSnapshotRef;
-    const persisted = observationStore ? await observationStore.loadLatest(source.id) : null;
+    const persisted = await observationStore.loadLatest(source.id);
     let baselineResult: TraverseRecrawlResult | null = null;
-    if (persisted && !persisted.ok) return failed(options, `lookout-baseline:${persisted.error.kind}: ${persisted.error.message}`);
-    if (!persisted || persisted.value === null) {
+    if (!persisted.ok) return failed(options, `lookout-baseline:${persisted.error.kind}: ${persisted.error.message}`);
+    if (persisted.value === null) {
       // CHECK can be unchanged on first enablement because Traverse already has
       // a production snapshot corpus. Replay that exact classified snapshot to
       // seed Lookout's observation baseline without reviewer-visible events.
@@ -152,13 +154,18 @@ export async function runLookoutRecrawlForCamp(
         warnings: [...checked.warnings, ...baselineResult.warnings, `lookout:${checked.kind}`],
       };
     }
-    return { ...failed(options, ""), ok: true, notModified: true, error: null, snapshot: { ref: snapshotRef, bodyHash: null }, warnings: [...checked.warnings, `lookout:${checked.kind}`] };
+    // CHECK compares fetches. If the last extraction failed after CHECK
+    // saved a page, replay it against the older observation, even on a 304.
+    const prior = persisted.value;
+    if (prior && await matchesLastExtraction(fromTraverseSnapshotStore(options.store), prior.snapshotRef, snapshotRef, prior.incomplete)) {
+      return { ...failed(options, ""), ok: true, notModified: true, error: null, snapshot: { ref: snapshotRef, bodyHash: null }, warnings: [...checked.warnings, `lookout:${checked.kind}`] };
+    }
   }
   // The plain extraction classifies shell content only; it cannot render on
   // its own. A shell warning triggers one separately Lookout-classified render.
   let replayed = await replayCamp({ ...options, requiresRender: false, mode: "replay", fetchOptions: undefined });
-  if (!isSameSnapshotRef(replayed.snapshot.ref ?? '', checked.currentSnapshotRef)) {
-    return failed(options, `lookout-check:snapshot-mismatch: classified ${checked.currentSnapshotRef}, replayed ${replayed.snapshot.ref ?? "none"}`);
+  if (!isSameSnapshotRef(replayed.snapshot.ref ?? '', snapshotRef)) {
+    return failed(options, `lookout-check:snapshot-mismatch: classified ${snapshotRef}, replayed ${replayed.snapshot.ref ?? "none"}`);
   }
   const shellWarning = replayed.warnings.some((warning) => warning.startsWith("js-shell-suspected:"));
   if (policy === "on-shell-warning" && shellWarning && options.fetchOptions?.renderImpl) {
@@ -173,9 +180,10 @@ export async function runLookoutRecrawlForCamp(
         ? `lookout-check:${checked.origin}:${checked.error.kind}: ${checked.error.message}`
         : `lookout-check:render-retry-${checked.kind}`);
     }
+    snapshotRef = checked.currentSnapshotRef;
     replayed = await replayCamp({ ...options, requiresRender: false, mode: "replay", fetchOptions: undefined });
-    if (!isSameSnapshotRef(replayed.snapshot.ref ?? '', checked.currentSnapshotRef)) {
-      return failed(options, `lookout-check:snapshot-mismatch: classified ${checked.currentSnapshotRef}, replayed ${replayed.snapshot.ref ?? "none"}`);
+    if (!isSameSnapshotRef(replayed.snapshot.ref ?? '', snapshotRef)) {
+      return failed(options, `lookout-check:snapshot-mismatch: classified ${snapshotRef}, replayed ${replayed.snapshot.ref ?? "none"}`);
     }
   }
   if (!replayed.ok) return replayed;
@@ -185,7 +193,7 @@ export async function runLookoutRecrawlForCamp(
   const proposals = selection.proposals;
   const observation: ProposalSetObservation = {
     sourceId: source.id,
-    snapshotRef: checked.currentSnapshotRef,
+    snapshotRef,
     observedAt: checked.checkedAt,
     proposals,
     // Lookout never reports a proposal missing from an incomplete run as
@@ -194,6 +202,7 @@ export async function runLookoutRecrawlForCamp(
   };
   const emission = await emitCampfitObservation({
     source, observation, checkedAt: checked.checkedAt, proposals,
+    resultKind: checked.kind === "changed" ? "changed" : "unchanged-hash",
     entityKey: options.campId, store: observationStore, snapshotStore: options.store,
     spoolRoot: deps.surveySpoolRoot, now: deps.clock, faults: deps.emissionFaults,
   });

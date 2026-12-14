@@ -20,13 +20,14 @@
  *     gap made visible here instead of silently no-oping).
  */
 export function classifyError(error: string) {
-  const lower = error.toLowerCase();
+  // Lookout wraps fetch errors during checks and extraction errors during baseline replay.
+  const lower = error.toLowerCase().replace(/^lookout-(?:baseline|check:forage):/, '');
   if (lower.startsWith('review-preserved:')) return 'REVIEW_PRESERVED';
 
   // ── traverse-recrawl-adapter.ts / crawl-pipeline.ts's own tagged strings ──
   // (`traverse-recrawl:<reason>: ...`) — checked first since they're the most
   // specific/unambiguous prefix.
-  if (/^(?:lookout-baseline:)?traverse-recrawl:program-mismatch:/.test(lower)) return 'PROGRAM_MISMATCH';
+  if (lower.startsWith('traverse-recrawl:program-mismatch:')) return 'PROGRAM_MISMATCH';
   if (lower.startsWith('traverse-recrawl:no-items')) return 'NO_ITEMS';
   if (lower.startsWith('traverse-recrawl:ambiguous-multi-item')) return 'AMBIGUOUS_MATCH';
   if (lower.startsWith('traverse-recrawl:provider-unavailable')) return 'CONFIG_ERROR';

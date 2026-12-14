@@ -55,16 +55,13 @@ export const priorGuideProvider: SnapshotProvider = snapshot => {
         // Traverse may split the page into structural chunks. Never join
         // a heading from one request to an age range from a different one.
         if (!content.includes(row.heading) || !content.includes(row.ages)) continue;
-        // Traverse recovers pathIndices from indexed field paths. The
-        // normalized pathIndices property is output-only.
-        const item = 'items[' + i + ']';
         proposals.push({
-          fieldPath: item + '.name', candidateValue: row.name,
+          fieldPath: 'items[].name', pathIndices: [i], candidateValue: row.name,
           provenance: cite(row.heading), extractor: sectionReader,
         });
         for (const bound of ['minAge', 'maxAge'] as const) {
           proposals.push({
-            fieldPath: item + '.ageGroups[0].' + bound, candidateValue: row[bound],
+            fieldPath: 'items[].ageGroups[].' + bound, pathIndices: [i, 0], candidateValue: row[bound],
             provenance: cite(row.ages), extractor: sectionReader,
           });
         }

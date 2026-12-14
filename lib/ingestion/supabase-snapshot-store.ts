@@ -214,7 +214,7 @@ function readRecord(value: unknown): Snapshot | undefined {
  * to `fetchedAt` text, then `bodyHash`, both descending. A `fetchedAt` that
  * does not parse orders last.
  */
-function sortNewestFirst(snapshots: Snapshot[]): Snapshot[] {
+function sortNewestFirst(snapshots: ParsedObjectName[]): ParsedObjectName[] {
   const keyed = snapshots.map((snapshot) => {
     const ms = Date.parse(snapshot.fetchedAt);
     return {
@@ -312,13 +312,15 @@ export function createSupabaseSnapshotStore(
     return names;
   }
 
-  async function readAll(sourceId: string, hashPrefix = ""): Promise<Snapshot[]> {
+  // Filenames contain the same timestamp and digest we validate below.
+  // Order that metadata first so latest() normally downloads just one body.
+  async function readSnapshots(sourceId: string, hashPrefix = "", limit = Infinity): Promise<Snapshot[]> {
     const prefix = encodeURIComponent(sourceId);
     const objectNames = await listObjectNames(sourceId);
     if (!objectNames) return [];
 
     const snapshots: Snapshot[] = [];
-    for (const object of objectNames) {
+    for (const object of sortNewestFirst(objectNames)) {
       if (!object.bodyHash.startsWith(hashPrefix)) continue;
       try {
         const result = await objects.download(`${prefix}/${object.name}`);
@@ -331,13 +333,14 @@ export function createSupabaseSnapshotStore(
           parsed.bodyHash === object.bodyHash
         ) {
           snapshots.push(parsed);
+          if (snapshots.length >= limit) break;
         }
       } catch {
         // A missing, corrupt, or concurrently-deleted object is absent to readers.
       }
     }
 
-    return sortNewestFirst(snapshots);
+    return snapshots;
   }
 
   return {
@@ -360,7 +363,7 @@ export function createSupabaseSnapshotStore(
     },
 
     async latest(sourceId) {
-      return (await readAll(sourceId))[0];
+      return (await readSnapshots(sourceId, "", 1))[0];
     },
 
     async getCapture(ref) {
@@ -379,7 +382,7 @@ export function createSupabaseSnapshotStore(
     },
 
     async get(sourceId, bodyHash) {
-      const snapshots = await readAll(sourceId, bodyHash);
+      const snapshots = await readSnapshots(sourceId, bodyHash, bodyHash.length === 64 ? 1 : Infinity);
       const exact = snapshots.find((snapshot) => snapshot.bodyHash === bodyHash);
       if (exact) return exact;
 
@@ -391,7 +394,7 @@ export function createSupabaseSnapshotStore(
     },
 
     async list(sourceId) {
-      return readAll(sourceId);
+      return readSnapshots(sourceId);
     },
   } satisfies CaptureStore;
 }

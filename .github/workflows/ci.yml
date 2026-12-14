@@ -47,6 +47,14 @@ jobs:
           npm run test:d0-identity-hydration
           npm run test:d1-lookout-adapter
 
+      - name: Check Lookout retries, discovery and review delivery
+        run: |
+          npm run test:l4-lookout-check
+          npm run test:l4-lookout-discovery
+          npm run test:l4-lookout-events
+          npm run test:l4-provider-drift
+          npm run report:l4-lookout-parity -- --output "$RUNNER_TEMP/lookout-parity.md"
+
       - name: Traverse replay proof (schema-directed extraction pilot)
         run: npm run test:traverse-replay
 

@@ -36,11 +36,9 @@ import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, STALE_REVIEW_SQL } from '@/lib/adm
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
-import { fetchSource as traverseFetchSource, toForageFetchOptions } from '@kontourai/traverse/fetch';
-import { fetchSource as forageFetchSource } from '@kontourai/forage/fetch';
 import { runTraverseRecrawlForCamp } from './traverse-recrawl-adapter';
-import { runLookoutCheck, runLookoutRecrawlForCamp } from './lookout-check-adapter';
-import { providerSourceToLookoutSource } from './lookout-sources';
+import { runLookoutRecrawlForCamp } from './lookout-check-adapter';
+import { canCheckProviderPage, checkProviderPage } from './provider-drift';
 import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { createCampfitSnapshotStore } from './traverse-snapshot-store';
@@ -344,16 +342,9 @@ export interface CrawlOptions {
    * provide a renderer. Web routes omit it and fail closed when required. */
   fetchOptions?: FetchSourceOptions;
   /**
-   * Opt-in drift gate for the `sources` strategy (campfit#134): before
-   * extracting a source, run a Lookout CHECK (`runLookoutCheck`,
-   * lookout-check-adapter.ts) against the source's page. An
-   * `unchanged-304`/`unchanged-hash` result skips extraction entirely for
-   * that source (zero LLM calls, a `no_changes` tracker outcome) — a
-   * `changed`/`error` result proceeds to extraction exactly as today. Off by
-   * default so the curated `INGESTION_SOURCES` sweep (`scripts/scrape.ts`)
-   * is byte-for-byte unchanged when this is absent. Ignored by the camp
-   * strategy (which has its own, separately-flagged `LOOKOUT_RECRAWL_ENABLED`
-   * drift path — see `dispatchKnownCampRecrawl`).
+   * On a single plain provider page, skip a 304 only against a capture
+   * that was processed successfully. Rendered and linked pages still run.
+   * The known-camp path uses its own observation history.
    */
   driftGate?: boolean;
 }
@@ -972,9 +963,11 @@ async function runSourceSweepBody(
       // proposal, and records the item's outcome through the SAME tracker
       // the camp strategy uses — this is the one place a real, resolved
       // campId becomes available for a routed item.
+      let allItemsDelivered = true;
       const sink: TraverseProposalSink = async (record, meta) => {
         const campId = await ensureAnchorCamp(pool, record.itemName, meta.sourceUrl);
         if (!campId) {
+          allItemsDelivered = false;
           await tracker.recordUnhandledError({
             campId: sourceFailureCampId(src.key), campName: src.name, url: meta.sourceUrl,
             error: 'traverse-recrawl:ambiguous-multi-item: Missing name or conflicting listing. Verify the program and source.',
@@ -1013,6 +1006,7 @@ async function runSourceSweepBody(
             return null;
           });
           if (!proposalId) {
+            allItemsDelivered = false;
             itemsProcessed++;
             return null;
           }
@@ -1034,40 +1028,14 @@ async function runSourceSweepBody(
         return proposalId;
       };
 
-      // campfit#134: opt-in drift gate — run a Lookout CHECK against this
-      // source's page BEFORE extracting. An authoritative server 304 skips
-      // extraction entirely (zero LLM calls); a changed/hash-unchanged/error
-      // CHECK falls through to the normal extraction path below exactly as if
-      // `driftGate` were unset (fail OPEN, never closed). Reuses the SAME
-      // `snapshotStore` the sweep already resolved above — no second store
-      // instance.
-      if (options.driftGate) {
-        const checkResult = await runLookoutCheck(providerSourceToLookoutSource(src), {
-          store: snapshotStore!,
-          // Lookout fetches through forage since 0.3.1; Traverse-shaped options
-          // are translated at the boundary rather than cast (traverse#115).
-          fetchSource: forageFetchSource,
-          fetchOptions: toForageFetchOptions(options.fetchOptions),
-        });
-        // Observability (campfit#134): a persistently broken CHECK layer must
-        // be visible in logs rather than silently degrading to always-extract.
+      const gate = options.driftGate && canCheckProviderPage(src)
+        ? await checkProviderPage(src, snapshotStore!, options.fetchOptions)
+        : null;
+      if (gate) {
+        const checkResult = gate.result;
         if (checkResult.kind === 'error') {
-          console.warn(
-            `[crawl] ${src.key}: driftGate CHECK error (${checkResult.origin}:${checkResult.error.kind}: ${checkResult.error.message}) — falling through to extraction (fail-open)`
-          );
+          console.warn(`[crawl] ${src.key}: driftGate CHECK error (${checkResult.origin}:${checkResult.error.kind}) — proceeding to extraction`);
         }
-        // Skip extraction ONLY on an authoritative server 304 (validator
-        // match). `unchanged-hash` on a plain fetch is NOT trustworthy here —
-        // the extraction path (runTraversePipelineForSource) renders JS-shell
-        // provider pages, but this CHECK does a plain fetch, so byte-identical
-        // plain-fetch bodies can't prove the RENDERED content is unchanged
-        // (an invariant JS shell would be skipped permanently after run 1 —
-        // exactly the SPA provider population this feature targets). Only an
-        // authoritative server 304 is render-independent and safe to skip on.
-        // A hash-unchanged page falls through to the shell-aware extraction,
-        // which produces zero proposals if genuinely unchanged (the sink's
-        // `changesFound > 0` gate). Render-aware hash-based CHECK is a P1
-        // follow-up.
         if (checkResult.kind === 'unchanged-304') {
           // Mirrors the "zero items resolved for this source" shape below
           // (result.itemCount === 0) — no item/campId exists yet at this
@@ -1098,10 +1066,15 @@ async function runSourceSweepBody(
       // CrawlOptions.onSourceResult's doc for why this exists (Wave 4
       // callers rebuilding their own ingestion report).
       await options.onSourceResult?.(result);
+      if (gate && allItemsDelivered) {
+        await gate.recordSuccess(result).catch(() => {
+          console.warn(`[crawl] ${src.key}: could not save the validator for the next check`);
+        });
+      }
 
       if (!result.ok) {
-        // Whole-source fetch/extraction failure — no item was ever grouped,
-        // so no campId was ever resolved. recordUnhandledError (not
+        // A source-level failure has no single campId, even if an independent
+        // page in the same sweep produced usable items. recordUnhandledError (not
         // recordItemOutcome): there is no item to write a campLog entry
         // about, only a real, non-blank source-level identifier for
         // errorLog (never the pre-convergence campId: "" placeholder).

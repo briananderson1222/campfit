@@ -149,12 +149,8 @@ async function main() {
       sources,
       triggeredBy: 'crawl-aggregator-providers',
       trigger: 'MANUAL',
-      // campfit#134: opt-in drift gate — a Lookout CHECK runs against each
-      // provider source's page before extraction; an unchanged page is
-      // skipped entirely (zero LLM calls). Paired with the real
-      // currentByItemNames resolver below so an extraction that DOES run
-      // diffs against actual current Camp values instead of always treating
-      // every scalar as new.
+      // A 304 can skip a successfully processed single page. Linked
+      // schedules still need checking when the provider homepage is unchanged.
       driftGate: true,
       currentByItemNames: async (_sourceKey, itemNames) => {
         const out = new Map<string, Record<string, unknown>>();

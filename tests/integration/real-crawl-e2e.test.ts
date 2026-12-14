@@ -417,6 +417,26 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(await proposalsFor(id)).toHaveLength(0);
   });
 
+  it.each([true, false])('holds a crawl with a malformed row (valid rows remain = %s)', async (partial) => {
+    const id = await seedCamp();
+    await getTestPool().query(`INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge") VALUES ($1,'Ages 5–12',5,12)`, [id]);
+    fixture.html = `<main><h1>${CAMP_NAME}</h1><p>Ages 5-7</p><p>Ages 8-12</p></main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].ageGroups[].minAge', value: 5, excerpt: 'Ages 5-7', pathIndices: [0, 0] },
+      { fieldPath: 'items[].ageGroups[].maxAge', value: 7, excerpt: 'Ages 5-7', pathIndices: [0, 0] },
+      { fieldPath: 'items[].ageGroups[].minAge', value: 8, excerpt: 'Ages 8-12', pathIndices: [1] },
+      { fieldPath: 'items[].ageGroups[].maxAge', value: 12, excerpt: 'Ages 8-12', pathIndices: [1] },
+    ];
+    if (!partial) fixture.proposals = fixture.proposals.slice(-2);
+    const result = await crawl([id]);
+    expect(classifyError(result.entry(id).error ?? '')).toBe('AMBIGUOUS_MATCH');
+    expect(classifyError('lookout-baseline:' + result.entry(id).error)).toBe('AMBIGUOUS_MATCH');
+    expect(await proposalsFor(id)).toHaveLength(0);
+    expect((await campRow(id)).lastExtractedContentDigest).toBeNull();
+    expect((await listRows(id)).ages).toEqual([{ minAge: 5, maxAge: 12 }]);
+  });
+
   const cityPage = 'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps';
   const cityGuide = `<main>
     <a href="/guide.pdf">View 2024 Camps Guide</a><p>Registration for 2024 camps is open now.</p>

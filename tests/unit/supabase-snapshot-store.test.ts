@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildSnapshotSourceRef, fetchSource, snapshotHashBasis, type Snapshot } from "@kontourai/traverse/fetch";
 import { buildSnapshotSourceRef as buildForageSnapshotRef, parseSnapshotSourceRef as parseForageSnapshotRef } from "@kontourai/forage/fetch";
 
-import { withExactSnapshotLookup } from "@/lib/ingestion/lookout-snapshot-lookup";
+import { fromTraverseSnapshotStore } from "@kontourai/lookout";
 import { isSnapshotIntact } from "@/lib/ingestion/snapshot-integrity";
 
 import {
@@ -24,6 +24,7 @@ class InMemoryStorageClient implements SnapshotStorageClient {
   readonly objects = new Map<string, string>();
   readonly createdBuckets: Array<{ id: string; options: { public: boolean } }> = [];
   getBucketCalls = 0;
+  downloads = 0;
   private readonly buckets = new Set<string>();
 
   async getBucket(id: string) {
@@ -78,6 +79,7 @@ class InMemoryStorageClient implements SnapshotStorageClient {
         return { data, error: null };
       },
       download: async (path: string) => {
+        this.downloads++;
         const body = this.objects.get(`${bucket}/${path}`);
         if (body === undefined) {
           return {
@@ -133,6 +135,24 @@ describe("createSupabaseSnapshotStore", () => {
     expect([...storage.objects.keys()][0]).toContain(
       `${SNAPSHOT_BUCKET}/${encodeURIComponent(older.sourceId)}/`,
     );
+  });
+
+  it("downloads only the newest valid body for latest and full hash lookups", async () => {
+    const storage = new InMemoryStorageClient();
+    const store = createSupabaseSnapshotStore({ storage });
+    const history = Array.from({ length: 12 }, (_, hour) =>
+      snapshot(`2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`, { body: "Same dates" }));
+    for (const entry of history) await store.put(entry);
+    const newest = history.at(-1)!;
+    expect(await store.latest(newest.sourceId)).toEqual(newest);
+    expect(storage.downloads).toBe(1);
+    expect(await store.get(newest.sourceId, newest.bodyHash)).toEqual(newest);
+    expect(storage.downloads).toBe(2);
+    const key = [...storage.objects.keys()].find(path => path.includes(newest.fetchedAt))!;
+    storage.objects.set(key, "{");
+    expect(await store.latest(newest.sourceId)).toEqual(history.at(-2));
+    expect(storage.downloads).toBe(4);
+    expect(await store.list(newest.sourceId)).toEqual(history.slice(0, -1).reverse());
   });
 
   it("resolves an unambiguous body-hash prefix", async () => {
@@ -213,6 +233,18 @@ describe("Forage 1.0 captures in the Supabase store (Lookout CHECK path)", () =>
     bodyHash: createHash("sha256").update(bytes).digest("hex"),
   } as unknown as Snapshot;
 
+  it("round-trips Forage validators and non-UTF8 bytes through the Traverse store", async () => {
+    const store = createSupabaseSnapshotStore({ storage: new InMemoryStorageClient() });
+    const exact = fromTraverseSnapshotStore(store);
+    const { contentType, ...record } = capture;
+    const incoming = { ...record, headers: { "content-type": "text/html; charset=windows-1252", etag: '"v1"' } };
+    await exact.put(incoming);
+    const reference = buildForageSnapshotRef(incoming);
+    expect((await store.latest(capture.sourceId))?.contentType).toBe(contentType);
+    expect(await exact.latest(capture.sourceId)).toEqual(incoming);
+    expect(await exact.findExact(parseForageSnapshotRef(reference)!)).toEqual({ kind: "found", snapshot: incoming });
+  });
+
   it("reads back a byte-exact capture whose Forage reference still resolves", async () => {
     const store = createSupabaseSnapshotStore({ storage: new InMemoryStorageClient() });
     const reference = buildForageSnapshotRef(capture as never);
@@ -223,26 +255,26 @@ describe("Forage 1.0 captures in the Supabase store (Lookout CHECK path)", () =>
     expect(buildForageSnapshotRef(readBack as never)).toBe(reference);
 
     const lookup = parseForageSnapshotRef(reference)!;
-    const found = await withExactSnapshotLookup(store).findExact(lookup);
+    const found = await fromTraverseSnapshotStore(store).findExact(lookup);
     expect(found.kind).toBe("found");
   });
 
   it("exact lookup refuses a hash prefix and a mismatched envelope digest", async () => {
     const store = createSupabaseSnapshotStore({ storage: new InMemoryStorageClient() });
     await store.put(capture);
-    const exact = withExactSnapshotLookup(store);
+    const exact = fromTraverseSnapshotStore(store);
     const lookup = parseForageSnapshotRef(buildForageSnapshotRef(capture as never))!;
 
     expect((await exact.findExact({ ...lookup, bodyHash: lookup.bodyHash.slice(0, 16).padEnd(64, "0") })).kind).toBe("missing");
     expect((await exact.findExact({ ...lookup, snapshotDigest: "0".repeat(64) })).kind).toBe("mismatch");
-    expect((await exact.findExact({ ...lookup, url: "https://charset.example/other" })).kind).toBe("mismatch");
+    expect((await exact.findExact({ ...lookup, url: "https://charset.example/other" })).kind).toBe("missing");
   });
 
   it('exact lookup never returns a same-hash capture from a different fetch', async () => {
     const store = createSupabaseSnapshotStore({ storage: new InMemoryStorageClient() });
     const later = { ...capture, fetchedAt: '2026-09-29T10:00:00.000Z' } as unknown as Snapshot;
     const laterLookup = parseForageSnapshotRef(buildForageSnapshotRef(later as never))!;
-    const exact = withExactSnapshotLookup(store);
+    const exact = fromTraverseSnapshotStore(store);
 
     // Only the earlier fetch is stored: the later reference must not resolve to it.
     await store.put(capture);

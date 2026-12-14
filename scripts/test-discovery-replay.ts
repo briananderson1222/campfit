@@ -126,6 +126,15 @@ async function faultAndBoundaryChecks() {
   });
   assert.match(mixed.error ?? "", /without a program or row number/);
   assert.deepEqual(mixed.stubs, []);
+  const incompleteRows = await discoverCampsFromUrl(url, {
+    provider: createStubProvider([...specs(row), {
+      fieldPath: "items[9007199254740993].name", candidateValue: "River Makers", needle: "River Makers",
+    }]),
+    store: createInMemorySnapshotStore(),
+    fetchOptions: fixtureFetchOptions(body),
+  });
+  assert.match(incompleteRows.error ?? "", /without a program or row number/);
+  assert.deepEqual(incompleteRows.stubs, []);
   const unindexed = await discoverCampsFromUrl(url, {
     provider: createStubProvider(specs(row).map(spec => ({ ...spec, fieldPath: spec.fieldPath.replace(/\[\d+\]/, "[]") }))),
     store: createInMemorySnapshotStore(),

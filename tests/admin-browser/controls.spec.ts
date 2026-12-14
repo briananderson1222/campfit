@@ -1148,9 +1148,12 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
     { campId: 'print', url: 'https://arts.example/print', error: 'no usable answer' },
     { campId: 'clay', url: 'https://arts.example/clay', error: 'traverse-recrawl:program-mismatch: afterschool enrollment' },
+    { campId: 'paint', url: 'https://arts.example/paint', error: 'lookout-baseline:traverse-recrawl:ambiguous-multi-item: missing row number' },
   ])]);
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
+  await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('AMBIGUOUS_MATCH');
+  await expect(main.getByText(/compare all age ranges, dates and prices/)).toBeVisible();
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption({ label: 'Wrong program or season' });
   await expect(main.getByText(/Find the registration page for this program/)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Retry camp details' })).toHaveCount(0);

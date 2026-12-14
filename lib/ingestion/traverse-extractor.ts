@@ -28,6 +28,7 @@
  * are actually appliable.
  */
 
+import { rejectedRowPosition } from "./traverse-item-indices";
 import { preparedTextOf, rememberPreparedText } from "./prepared-text";
 import { extract } from "@kontourai/traverse";
 import type {
@@ -248,6 +249,7 @@ export function buildTraverseItemProposalRecords(
     currentByItemName?: Map<string, Record<string, unknown>>;
   } = {}
 ): TraverseItemProposalRecord[] {
+  if (rejectedRowPosition(result.warnings)) return [];
   const sourceUrl = opts.sourceUrl ?? "";
   const items = assembleItems(result.proposals, { preparedText: preparedTextOf(result) });
   const incomplete = extractionIncompleteness(result);
