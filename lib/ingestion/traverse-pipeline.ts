@@ -98,7 +98,7 @@ import {
 } from "./traverse-extractor";
 import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { summerYear } from "../types";
-import { priorCalendar, scheduleDocuments } from "./schedule-documents";
+import { priorCalendar, priorSeasonHeading, scheduleDocuments } from "./schedule-documents";
 import { assembleItems, multiProgramWarning, type AssembledItem } from "./traverse-item-grouping";
 import { CAMPFIT_FETCH_USER_AGENT } from "./traverse-snapshot-store";
 import type { IngestionSourceConfig } from "./sources";
@@ -1137,6 +1137,7 @@ export async function runTraversePipelineForSource(
 export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
   calendarWarning?: string;
   scheduleDocuments?: string[];
+  pastSeasonOnly?: boolean;
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
 }
@@ -1164,8 +1165,10 @@ export async function runTraverseFetchAndAssemble(
     ? assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) })
     : [];
   const documents = page ? scheduleDocuments(page.body, page.url, !!far.extraction && !items.length) : [];
-  const calendarWarning=page && priorCalendar(page.body,page.url,summerYear(new Date()));
-  return { ...core, items, ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}) };
+  const season = summerYear(new Date());
+  const oldHeading = page?.contentType === 'html' ? priorSeasonHeading(page.body, season) : undefined;
+  const calendarWarning = oldHeading ?? (page && priorCalendar(page.body,page.url,season));
+  return { ...core, items, ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}) };
 }
 
 /**

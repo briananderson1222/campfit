@@ -313,7 +313,7 @@ export async function getDashboardMetrics(): Promise<{
 export async function getParentActivity() {
   const { rows: [activity] } = await getPool().query<{
     planners: number; subscribers: number; delivered: number; unconfirmed: number;
-    requests: number; plans: number; savers: number; recent: number; followers: number; follows: number; links: number; qualified: number;
+    requests: number; plans: number; savers: number; recent: number; followers: number; follows: number; watches: number; links: number; referrals: number; qualified: number;
   }>(`
     SELECT ((SELECT count(*) FROM "PrivateRequest" WHERE "createdAt" >= now() - interval '30 days')
         + (SELECT count(*) FROM "ListingAccess" WHERE closed IS NULL AND approved IS NULL AND requested>now()-interval '30 days'))::int requests,
@@ -325,8 +325,10 @@ export async function getParentActivity() {
       count(DISTINCT sc."userId")::int savers,
       count(*) FILTER (WHERE sc."savedAt" >= (now() AT TIME ZONE 'UTC') - interval '30 days')::int recent,
       (SELECT count(DISTINCT "userId")::int FROM "DirectoryFollow") followers,
-      (SELECT count(*)::int FROM "DirectoryFollow") follows,
+      (SELECT count(*)::int FROM "DirectoryFollow" WHERE NOT (filters ? 'campId')) follows,
+      (SELECT count(*)::int FROM "DirectoryFollow" WHERE filters ? 'campId') watches,
       (SELECT count(*)::int FROM "ParentInvite") links,
+      (SELECT count(*)::int FROM "ParentReferral") referrals,
       (SELECT count(*)::int FROM "ParentReferral" WHERE "qualifiedAt" IS NOT NULL) qualified
     FROM "SavedCamp" sc JOIN "Camp" c ON sc."campId"=c.id WHERE ${PUBLIC_CAMP_SQL}
   `);

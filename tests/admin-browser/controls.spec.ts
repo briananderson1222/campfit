@@ -2307,3 +2307,72 @@ test('the monitor separates protected legacy reviews from retryable failures on 
     await db.query(`DELETE FROM "CrawlRun" WHERE id='protected-history'`);
   }
 });
+
+test('a family can watch an undated camp on a phone without saving it', async ({ page }) => {
+  await page.setViewportSize({width:375,height:800});
+  const db = getTestPool();
+  try {
+    await login(page,'parent','/c/denver');
+    const dates = page.getByRole('combobox',{name:'Session dates'});
+    await dates.selectOption('summer');
+    await expect(page.locator('.camp-card').filter({hasText:'Clay Explorers'})).toHaveCount(0);
+    await dates.selectOption('pending');
+    await expect(page.getByRole('combobox',{name:'Summer week'})).toBeDisabled();
+    await page.locator('.camp-card').filter({hasText:'Clay Explorers'}).getByRole('link',{name:/Follow for dates/}).click();
+    await page.getByRole('button',{name:'Notify me when dates are published'}).click();
+    await page.getByRole('link',{name:/Following dates/}).click();
+    await expect(page.getByRole('region',{name:'Following',exact:true})).toContainText('Clay Explorers · 2027 dates');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await db.query(`DELETE FROM "DirectoryFollow" WHERE "userId"='parent' AND filters->>'campId'='clay'`);
+  }
+});
+
+test('refresh queue separates daily admin settings and local moderation', async ({ page }) => {
+  await login(page,'moderator','/admin/crawls');
+  await page.getByRole('link',{name:'Review refresh queue'}).click();
+  await page.getByRole('link',{name:/All active/}).click();
+  await expect(page.locator('main')).toContainText('Clay Explorers');
+  await expect(page.locator('main')).not.toContainText('Forest School');
+  await expect(page.getByRole('link',{name:'Manage schedule'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:/Daily preview/})).toHaveCount(0);
+});
+
+test('local search and provider clicks count once per milestone and send no search text', async ({ page }) => {
+  // Exercise the ordinary browser branch only on the isolated fixture origin.
+  // Intercept every metric before it reaches a database or a third party.
+  await page.addInitScript(() => {
+    if (location.origin === 'http://127.0.0.1:3198') {
+      Object.defineProperty(navigator, 'webdriver', {value:false});
+    }
+  });
+  const events: string[] = [];
+  const unexpected: string[] = [];
+  await page.route('**/_vercel/**', route => route.fulfill({status:204}));
+  await page.route('**/api/activity**', async route => {
+    const request = route.request();
+    const headers = await request.allHeaders();
+    const event = headers['x-campfit-action'];
+    if (request.postData() || headers.cookie || headers.referer || new URL(request.url()).search) unexpected.push(event);
+    events.push(event);
+    await route.fulfill({status:204});
+  });
+  await page.goto('/c/denver');
+  await expect.poll(() => events).toContain('directory');
+  const search = page.getByLabel('Search camps', {exact:true});
+  await search.fill('no such program');
+  await expect.poll(() => events).toContain('search_empty');
+  await search.fill('Printmaking');
+  await expect.poll(() => events).toContain('search_results');
+  await page.goto('/c/denver/camps/print');
+  await expect.poll(() => events).toContain('detail');
+  const provider = page.locator('[data-metric="provider_visit"]').first();
+  await provider.evaluate(node => node.addEventListener('click', event => event.preventDefault()));
+  await provider.click();
+  await provider.click();
+  await expect.poll(() => events.filter(e => e === 'provider_visit')).toHaveLength(2);
+  expect(events.filter(e => e === 'search_provider')).toHaveLength(1);
+  expect(events.filter(e => e === 'search_empty')).toHaveLength(1);
+  expect(events.filter(e => e === 'search_results')).toHaveLength(1);
+  expect(unexpected).toEqual([]);
+});

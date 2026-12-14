@@ -569,6 +569,23 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(result.entry(other).fieldsChanged).toContain('city');
   });
 
+  it('withholds last summer’s registration but keeps independently sourced corrections', async () => {
+    const id = await seedCamp();
+    fixture.html = `<main><h1>2024 Summer Camp</h1><p>${CAMP_NAME}</p><p>Denver</p><p>Registration is closed</p>
+      </main>`;
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].city', value: 'Denver', excerpt: 'Denver', pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'CLOSED', excerpt: 'Registration is closed', pathIndices: [0] },
+    ];
+    const result = await crawl([id]);
+    const [proposal] = await proposalsFor(id);
+    const { registrationStatus, city } = proposal!.proposedChanges;
+    expect(registrationStatus).toBeUndefined();
+    expect(result.entry(id).calendarWarning).toContain('2024');
+    expect(city.new).toBe('Denver');
+  });
+
   it('keeps a prior guide warning on seasonal fields and out of unrelated corrections', async () => {
     const id = await seedCamp();
     fixture.html = `<main><h1>${CAMP_NAME}</h1><p>Denver</p><p>Registration is closed</p>

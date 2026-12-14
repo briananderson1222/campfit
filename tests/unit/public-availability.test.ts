@@ -41,10 +41,10 @@ it('does not recycle last season’s opening, hours or registration status', () 
   expect(status({ registrationStatus: 'OPEN', registrationOpenDate: null, schedules: [] })).toBe('UNKNOWN');
   expect(status({ registrationStatus: 'CLOSED' })).toBe('CLOSED');
   expect(status({ registrationOpenDate: '2027-02-04' })).toBe('COMING_SOON');
-  expect(status({ registrationOpenDate: today })).toBe('OPEN');
-  expect(status({ registrationCloseDate: '2026-12-15' })).toBe('OPEN');
+  expect(status({ registrationOpenDate: today })).toBe('UNKNOWN');
+  expect(status({ registrationCloseDate: '2026-12-15' })).toBe('UNKNOWN');
   expect(status({ registrationCloseDate: '2026-12-01' })).toBe('CLOSED');
-  expect(status({ registrationStatus: 'OPEN', dataConfidence: 'VERIFIED', registrationOpenDate: null, schedules: [] })).toBe('OPEN');
+  expect(status({ registrationStatus: 'OPEN', dataConfidence: 'VERIFIED', registrationOpenDate: null, schedules: [] })).toBe('UNKNOWN');
 });
 
 it('preserves the unit on the lowest rate and leaves missing prices and ages unspecified', () => {
@@ -106,13 +106,16 @@ it.each([
   ['2026-12-15', '6:00 AM', '2026-12-15T13:00:00Z'],
   ['2027-06-01', '12:30 PM', '2027-06-01T18:30:00Z'],
   ['2027-06-01', '12:00 AM', '2027-06-01T06:00:00Z'],
-])('opens at the provider time in Denver on %s at %s', (date, time, instant) => {
+])('stops promising a future opening at the provider time in Denver on %s at %s', (date, time, instant) => {
   const source = { ...camp, registrationOpenDate: date, registrationOpenTime: time };
   const before = new Date(Date.parse(instant) - 1);
   const at = new Date(instant);
   expect(publicAvailability(source, before).registrationStatus).toBe('COMING_SOON');
   expect(publicAvailability({ ...source, registrationStatus: 'OPEN' }, before).registrationStatus).toBe('COMING_SOON');
-  expect(publicAvailability(source, at).registrationStatus).toBe('OPEN');
+  expect(publicAvailability(source, at).registrationStatus).toBe('UNKNOWN');
+  const dated = { ...source, registrationStatus: 'OPEN' as const, schedules: [{ ...camp.schedules[0], startDate: '2099-06-01', endDate: '2099-06-01' }] };
+  expect(publicAvailability(dated, at).registrationStatus).toBe('OPEN');
+  expect(publicAvailability({ ...dated, registrationStatus: 'COMING_SOON' }, at).registrationStatus).toBe('UNKNOWN');
   for (const status of ['FULL', 'WAITLIST', 'CLOSED'] as const) {
     expect(publicAvailability({ ...source, registrationStatus: status }, at).registrationStatus).toBe(status);
   }

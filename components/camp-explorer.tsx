@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchOutcome } from './site-metrics';
-import { memo, useDeferredValue, useMemo, useState } from "react";
+import { Fragment, memo, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { FollowButton } from "./follows";
@@ -9,15 +9,14 @@ import { CampCard } from "./camp-card";
 import { SearchBar } from "./search-bar";
 import { CampFiltersPanel } from "./camp-filters";
 import type { BrowseCamp } from "@/lib/browse-camp";
-import { coverageText, reviewText, type seasonCoverage } from "@/lib/season-coverage";
-import { SUMMER_WEEKS, scheduledInWeek, type CampCategory, type CampFilters } from "@/lib/types";
+import { coverageText, reviewText, seasonSessions, type seasonCoverage } from "@/lib/season-coverage";
+import { SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek, type CampCategory, type CampFilters } from "@/lib/types";
 import { formatRegistrationDate } from "@/lib/date-format";
 import { cn, lowestRate } from "@/lib/utils";
 import { browseOptions, filterCamps, searchCamps } from "@/lib/camp-search";
 import { useSearchInput } from "@/lib/use-search-input";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useCommunity } from "@/lib/community-context";
-import { applyDefaultRanking } from "@/lib/trust";
 import { routes } from "@/lib/routes";
 
 interface CampExplorerProps {
@@ -41,9 +40,9 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
   const weeks = useMemo(() => SUMMER_WEEKS.filter(week =>
     week.start === initialWeek || camps.some(camp => scheduledInWeek(camp, week))), [camps, initialWeek]);
 
-  const ranked = useMemo(() => applyDefaultRanking(camps), [camps]);
+  const pending = filters.dateView === "pending";
   const results = useMemo(() => {
-    const rows = searchCamps(ranked, { ...filters, query: search });
+    const rows = searchCamps(camps, { ...filters, query: search });
     if (sort === "name") rows.sort((a, b) => a.camp.name.localeCompare(b.camp.name, 'en'));
     if (sort === "date") rows.sort((a, b) =>
       (a.dates[0]?.startDate ?? "9999").localeCompare(b.dates[0]?.startDate ?? "9999"));
@@ -53,7 +52,7 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
     if (sort === "opening") rows.sort((a, b) =>
       (a.camp.registrationOpenDate || "9999").localeCompare(b.camp.registrationOpenDate || "9999"));
     return rows;
-  }, [ranked, filters, search, sort]);
+  }, [camps, filters, search, sort]);
 
   const filtered = !!query.trim() || Object.values(filters).some(v => v !== undefined);
   useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search]), results.length > 0);
@@ -89,7 +88,7 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
         </div>
         {weeks.length > 0 && <label className="flex flex-1 sm:flex-none gap-3 items-center text-sm font-semibold">
           Summer week
-          <select className="input-field min-h-11 flex-1 sm:w-auto" aria-label="Summer week" disabled={!ready}
+          <select className="input-field min-h-11 flex-1 sm:w-auto" aria-label="Summer week" disabled={!ready || pending}
             value={filters.week ?? ""} onChange={e => setFilters({ ...filters, week: e.target.value || undefined })}>
             <option value="">Any week</option>
             {weeks.map(w => <option key={w.start} value={w.start}>{w.label}</option>)}
@@ -97,12 +96,27 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
         </label>}
       </div>
       <div className="flex flex-wrap gap-2 my-4">
+        <select className="input-field min-h-11 w-auto max-w-full" aria-label="Session dates"
+          disabled={!ready} value={filters.dateView ?? (filters.sessionYear ? "year" : "")}
+          onChange={e => {
+            const yearOnly = e.target.value === "year";
+            const dateView = yearOnly ? undefined : e.target.value as CampFilters["dateView"] || undefined;
+            setFilters(f => ({ ...f, dateView, sessionYear: yearOnly || dateView === "summer" ? coverage.year : undefined,
+              ...(dateView === "pending" ? { week: undefined, dayHours: undefined } : {}) }));
+          }}>
+          <option value="">All listings</option>
+          <option value="year">Any {coverage.year} date</option>
+          <option value="summer">Summer {coverage.year}</option>
+          <option value="upcoming">All upcoming dates</option>
+          <option value="pending">{coverage.year} schedule pending ({camps.length - coverage.listings})</option>
+        </select>
         {coverage.listings > 0 && coverage.listings < camps.length && (
-          <button disabled={!ready} aria-pressed={filters.sessionYear === coverage.year}
-            onClick={() => setFilters(f => ({ ...f, sessionYear: f.sessionYear ? undefined : coverage.year }))}
-            className={chip(!!filters.sessionYear)}>Has {coverage.year} dates</button>
+          <button disabled={!ready} aria-pressed={!filters.dateView && filters.sessionYear === coverage.year}
+            onClick={() => setFilters(f => ({ ...f, dateView: undefined,
+              sessionYear: !f.dateView && f.sessionYear ? undefined : coverage.year }))}
+            className={chip(!filters.dateView && !!filters.sessionYear)}>Has {coverage.year} dates</button>
         )}
-        {camps.some(c => c.schedules.length > 0) && <button disabled={!ready} aria-pressed={!!filters.dayHours}
+        {camps.some(c => c.schedules.length > 0) && <button disabled={!ready || pending} aria-pressed={!!filters.dayHours}
           onClick={() => setFilters(f => ({ ...f, dayHours: f.dayHours ? undefined : '09-16' }))}
           className={chip(!!filters.dayHours)}>Covers 9 AM–4 PM</button>}
         {options.categories.length > 5 && <select className="input-field min-h-11 md:hidden" aria-label="Activity"
@@ -120,7 +134,8 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
       {filters.dayHours && <p className="my-3 text-sm">Only sessions with listed hours starting by 9 AM and ending at or after 4 PM. Check individual days and breaks. Optional care is excluded.</p>}
       <CampFiltersPanel options={options} weeks={weeks} filters={filters}
         onFiltersChange={setFilters} onClose={() => setShowFilters(false)} show={showFilters}/>
-      <FollowButton area={slug} name={displayName} filters={filters} options={options} restore={setFilters} hasQuery={!!query.trim()}/>
+      {pending ? <p className="text-sm">Choose a camp to follow its dates. Week and hour filters need a published schedule.</p> :
+        <FollowButton area={slug} name={displayName} filters={filters} options={options} restore={setFilters} hasQuery={!!query.trim()}/>}
       <section aria-busy={query !== search} className="mt-6 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 aria-live="polite" className="section-heading">
@@ -154,7 +169,7 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
               <button onClick={() => setFilters({ ...filters, week: undefined })} className="btn-primary mx-2">Try any week</button>}
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
-        ) : <CampResults key={JSON.stringify([filters, search, sort])} rows={results} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
+        ) : <CampResults key={JSON.stringify([filters, search, sort])} rows={results} groupPending={sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
       </section>
     </div>
   );
@@ -162,15 +177,20 @@ export function CampExplorer({ camps, coverage, initialWeek }: CampExplorerProps
 
 // Keep a crawlable, keyboard-accessible index even before JavaScript loads.
 // Searching and sorting always operate on the complete community.
-const CampResults = memo(function CampResults({ rows, weeklyOnly }: {
+const CampResults = memo(function CampResults({ rows, weeklyOnly, groupPending }: {
+  groupPending: boolean;
   rows: { camp: BrowseCamp; dates: BrowseCamp["schedules"] }[]; weeklyOnly: boolean;
 }) {
+  const divider = groupPending ? rows.findIndex(({camp}) => !seasonSessions(camp).length) : -1;
   const [limit, setLimit] = useState(batch);
   const { slug } = useCommunity();
   return <>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-      {rows.slice(0, limit).map(({camp, dates}) => (
-        <CampCard key={camp.id} camp={camp} dates={dates} weeklyOnly={weeklyOnly}/>
+      {rows.slice(0, limit).map(({camp, dates}, index) => (
+        <Fragment key={camp.id}>
+          {index === divider && <h3 className="col-span-full text-lg font-bold mt-3">Waiting for {SUMMER_YEAR} dates</h3>}
+          <CampCard camp={camp} dates={dates} weeklyOnly={weeklyOnly}/>
+        </Fragment>
       ))}
     </div>
     {rows.length > batch && <div className="text-center my-6 space-y-2">

@@ -4,21 +4,31 @@ import { getPool } from './db';
 import { upsertSaveUser } from './save-repository';
 import { getAllCamps } from './camp-repository';
 import { browseOptions, filterCamps } from './camp-search';
-import { AGE_RANGES, type Camp } from './types';
+import { AGE_RANGES, SUMMER_YEAR, type Camp } from './types';
 import { areaName } from './communities';
 import { describePreferences, parsePreferences, type Preferences } from './follow-filters';
 
 type Follow = { id: string; communitySlug: string; filters: Preferences; seen: string[] };
 
-function matches(camps: Camp[], { grade, ...filters }: Preferences, seen: string[]) {
+function matches(camps: Camp[], { grade, campId, ...filters }: Preferences, seen: string[]) {
   const ageGroup = AGE_RANGES.find(a => a.minGrade === grade);
-  const matching = filterCamps(camps, { ...filters, ageGroup });
+  const matching = filterCamps(campId ? camps.filter(c => c.id === campId) : camps, { ...filters, ageGroup });
   return matchChanges(matching, camp => camp.id, seen);
 }
 
 export async function follow(user: User, area: string, input: unknown) {
   const camps = await getAllCamps(area);
-  const filters = parsePreferences(input, browseOptions(camps));
+  // A date watch must always refer to a public camp in this area. Never
+  // silently broaden a missing or malformed id to the whole community.
+  let filters: Preferences | null;
+  if (input && typeof input === 'object' && 'campId' in input) {
+    if (Object.keys(input).length !== 2 || !('sessionYear' in input) || input.sessionYear !== SUMMER_YEAR ||
+        typeof input.campId !== 'string' || !input.campId || !camps.some(c => c.id === input.campId)) return false;
+    filters = { campId: input.campId, sessionYear: SUMMER_YEAR };
+  } else {
+    filters = parsePreferences(input, browseOptions(camps));
+    if (filters?.dateView === 'summer' && !filters.sessionYear) return false;
+  }
   if (!camps.length || !filters) return false;
   const db = await getPool().connect();
   try {
@@ -27,7 +37,7 @@ export async function follow(user: User, area: string, input: unknown) {
     await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.user_metadata?.name ?? '' }, db);
     const { rows } = await db.query(`INSERT INTO "DirectoryFollow" ("userId","communitySlug",filters,seen)
       SELECT $1,$2,$3::jsonb,$4::text[] WHERE (SELECT count(*) FROM "DirectoryFollow" WHERE "userId"=$1) < 20
-      ON CONFLICT DO NOTHING RETURNING id`, [user.id, area, filters, matches(camps, filters, []).ids]);
+      ON CONFLICT DO NOTHING RETURNING id`, [user.id, area, filters, filters.campId ? [] : matches(camps, filters, []).ids]);
     // Repeated clicks must not reset the baseline, even at the limit.
     const exists = rows.length || (await db.query(`SELECT id FROM "DirectoryFollow"
       WHERE "userId"=$1 AND "communitySlug"=$2 AND filters=$3`, [user.id, area, filters])).rowCount;
@@ -46,7 +56,10 @@ function followSummary(row: Follow, camps: Camp[]) {
   const fresh = new Set(added.map(c => c.id));
   return {
     id: row.id, area: row.communitySlug, name: camps[0]?.displayName || areaName(row.communitySlug),
-    label: describePreferences(row.filters), count: fresh.size,
+    label: row.filters.campId
+      ? (camps.find(c => c.id === row.filters.campId)?.name ?? 'Listing unavailable') + ' · ' + row.filters.sessionYear + ' dates'
+      : describePreferences(row.filters),
+    count: fresh.size,
     items: [...added, ...all.filter(c => !fresh.has(c.id))].map(({ id, name, slug }) => ({ id, name, slug })),
   };
 }

@@ -62,3 +62,25 @@ it('compares age-qualified prices across days and does not count unknown hours o
   options[0].session.endTime = null;
   expect(careWeek('2027-06-01', options, care).dayStatus[0]).toBe('unknown');
 });
+
+it('finds public booking links without retaining account pages, tokens or unrelated frames', () => {
+  const page = 'https://camp.example/summer';
+  const html = `<a href="/registration#fall">Register</a>
+    <a href="/registration/login">Register</a><a href="/registration?code=x">Register</a>
+    <iframe src="https://app.iclasspro.com/portal/arts/camps"></iframe>
+    <iframe src="https://app.iclasspro.com.evil.example/camps"></iframe>
+    <a href="https://www.hisawyer.com:8081/kids">Book</a>
+    <a href="https://www.hisawyer.com/kids/account">Enroll</a>
+    <a href="https://www.hisawyer.com/kids">Enroll</a>`;
+  expect(scheduleDocuments(html,page)).toEqual(['https://camp.example/registration',
+    'https://app.iclasspro.com/portal/arts/camps','https://www.hisawyer.com/kids']);
+});
+
+it('keeps mixed and ambiguous page years out of the past-season rule', async () => {
+  const { priorSeasonHeading } = await import('@/lib/ingestion/schedule-documents');
+  const old = '<h1>Summer Camp 2026</h1><p>Registration is open</p>';
+  expect(priorSeasonHeading(old,2027)).toContain('2026');
+  for (const suffix of ['<p>2027 details</p>', '<p>2026–27</p>', '<h1>Other program</h1>']) {
+    expect(priorSeasonHeading(old+suffix,2027)).toBeUndefined();
+  }
+});

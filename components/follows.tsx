@@ -119,7 +119,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 
   return <section id="following" aria-label="Following" className="scroll-mt-24 glass-panel mb-6 p-5 text-sm">
     <h2 className="font-display text-xl font-bold">Following</h2>
-    <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link> to see new matches here. Following a search leaves email off until you opt in.</p>
+    <p className="my-2">Follow an <Link className="underline" href="/">area or filtered search</Link>, or follow dates on a camp page. New matches appear here. Weekly email is opt-in.</p>
     {rows.length ? digest : <p id="weekly">Weekly email is off. Follow a search first to get updates here.</p>}
     {error && <p role="alert">{error}</p>}
     {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
@@ -138,5 +138,38 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
         </li>)}</ul>
       </details>
     </div>)}
+  </section>;
+}
+
+// After login the parent returns to this control for a deliberate second click.
+export function WatchDates({ area, campId, slug, year }: { area:string; campId:string; slug:string; year:number }) {
+  const router = useRouter();
+  const ready = useHydrated();
+  const [state, setState] = useState<'idle'|'busy'|'saved'>('idle');
+  const [error, setError] = useState('');
+  async function watch() {
+    setError('');
+    setState('busy');
+    try {
+      const result = await change('POST', {area, filters: {campId, sessionYear:year}});
+      if (result === 'login') {
+        setState('idle');
+        router.push('/auth/login?next=' + encodeURIComponent(routes.campDetail(area, slug) + '#watch-dates'));
+        return;
+      }
+      setState('saved');
+    } catch (e) {
+      setError(e instanceof Error && e.message.startsWith('You can follow') ? e.message : 'Could not follow dates. Refresh and try again.');
+      setState('idle');
+    }
+  }
+  return <section id="watch-dates" aria-label="Schedule updates" className="scroll-mt-28 mt-5 rounded-xl bg-pine-50 dark:bg-pine-500/10 p-4 text-sm">
+    <p className="font-semibold">{year} schedule pending</p>
+    <p className="mt-1 mb-3">See new {year} dates in Saved without using a save slot. Confirm fees and ages for the new season with the provider.</p>
+    {state === 'saved' ? <a className="btn-secondary" href="/dashboard#following">Following dates · View in Saved</a> :
+      <button className="btn-secondary" disabled={!ready || state === 'busy'} onClick={watch}>
+        {state === 'busy' ? 'Saving…' : 'Notify me when dates are published'}
+      </button>}
+    {error && <p role="alert">{error}</p>}
   </section>;
 }

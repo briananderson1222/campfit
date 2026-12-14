@@ -1,0 +1,184 @@
+import { refreshWindow } from '@kontourai/directory';
+import type { PoolClient } from 'pg';
+import { getPool } from '@/lib/db';
+import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
+import { summerYear } from '@/lib/types';
+import { classifyError, crawlResultLabels, failureReason } from './crawl-error-kind';
+import {
+  DUE_SQL,
+  OPEN_CRAWL_ISSUE_SQL,
+  RECENT_CRAWL_ISSUES_SQL,
+  SOURCE_CHANGED_SQL,
+  WEBSITE_SQL,
+  OPENING_INSTANT_SQL,
+} from './crawl-queue';
+import { SUPERSEDED_FIELDS_SQL, PAST_REGISTRATION_SQL } from './review-conflicts';
+import { asCrawlSchemaError } from './crawl-repository';
+import type { CrawlSchedule } from './schedule-repository';
+
+const day = 86400000;
+interface Source {
+  id: string;
+  name: string;
+  area: string;
+  websiteUrl: string | null;
+  draft: boolean;
+  visible: boolean;
+  named: boolean;
+  valid: boolean;
+  eligible: boolean;
+  changed: boolean;
+  dates: boolean;
+  interest: boolean;
+  pending: boolean;
+  conflict: boolean;
+  error: string | null;
+  failures: number;
+  opens: Date | null;
+  completed: Date | null;
+  tried: Date | null;
+}
+
+export function planSource(row: Source, now: number) {
+  const lastAttempt = row.tried?.getTime() ?? null;
+  const opens = row.opens?.getTime();
+  const issue = row.error === null ? null : classifyError(row.error);
+  const problem = issue && issue !== 'REVIEW_PRESERVED' ? issue : null;
+  const urgent = opens != null && opens >= now - 1.5 * day && opens <= now + 7 * day;
+  const manual =
+    problem &&
+    !row.changed &&
+    (['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
+      (row.failures >= 2 && ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH'].includes(problem)));
+  const hold = row.conflict
+    ? 'Recheck changed or past evidence'
+    : row.pending
+      ? 'Finish review'
+      : !row.named
+        ? 'Fix name'
+        : !row.valid || manual
+          ? 'Check source'
+          : null;
+  const interval = !row.visible
+    ? 30
+    : urgent
+      ? 1
+      : row.interest && !row.dates
+        ? 3
+        : !row.dates || row.interest
+          ? 7
+          : 14;
+  // The SQL eligibility check is repeated under the pipeline's normal
+  // safeguards. A source correction invalidates the old URL's cooldown.
+  const timing = refreshWindow({
+    now,
+    lastAttempt: row.changed ? null : lastAttempt,
+    interval: interval * day,
+    opening: urgent ? opens : undefined,
+    cooldown: 2 * 3600000,
+    hold: !!hold,
+  });
+  const due = row.eligible && timing.due;
+  const reason =
+    hold ??
+    (row.changed
+      ? 'Updated source'
+      : urgent
+        ? 'Registration opening'
+        : !row.tried
+          ? 'First attempt'
+          : !row.visible
+            ? 'Unpublished'
+            : !row.dates
+              ? 'Waiting for dates'
+              : 'Routine check');
+  return {
+    id: row.id,
+    name: row.name,
+    area: row.area,
+    websiteUrl: row.websiteUrl,
+    draft: row.draft,
+    visible: row.visible,
+    dates: row.dates,
+    pending: row.pending,
+    conflict: row.conflict,
+    recent: !!row.completed && row.completed.getTime() >= now - 30 * day,
+    completed: row.completed,
+    tried: row.tried,
+    problem: problem ? (failureReason(row.error!) ?? crawlResultLabels[problem]) : null,
+    due,
+    hold,
+    reason,
+    next: timing.next,
+    urgent,
+    interval,
+  };
+}
+
+export type RefreshRow = ReturnType<typeof planSource>;
+
+export async function refreshPlan(areas?: string[], db: Pick<PoolClient, 'query'> = getPool()) {
+  const now = new Date();
+  const { rows } = await db
+    .query<Source>(
+      `
+    SELECT c.id, c.name, c."communitySlug" AS area, c."websiteUrl",
+      c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
+      (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
+      c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
+      CASE WHEN c."directoryStatus"='PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
+        THEN ${OPENING_INSTANT_SQL} END AS opens,
+      EXISTS (SELECT FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+        AND s."startDate" BETWEEN make_date($2,1,1) AND make_date($2,12,31)
+        AND coalesce(s."endDate",s."startDate") >= greatest(s."startDate",(now() AT TIME ZONE 'America/Denver')::date)) AS dates,
+      (EXISTS (SELECT FROM "SavedCamp" s WHERE s."campId"=c.id)
+        OR EXISTS (SELECT FROM "DirectoryFollow" f WHERE f."communitySlug"=c."communitySlug"
+          AND f.filters->>'campId'=c.id AND f.filters->>'sessionYear'=$2::int::text)) AS interest,
+      issue.error, coalesce(issue.failure_count,0)::int AS failures,
+      reviews.pending, coalesce(reviews.conflict,false) AS conflict
+    FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
+    CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,
+      bool_or(cardinality(${SUPERSEDED_FIELDS_SQL})>0 OR ${PAST_REGISTRATION_SQL}) AS conflict
+      FROM "CampChangeProposal" p WHERE p."campId"=c.id AND p.status='PENDING') reviews
+    WHERE ${ACTIVE_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))`,
+      [areas ?? null, summerYear(now)],
+    )
+    .catch((error: unknown) => {
+      throw asCrawlSchemaError(error);
+    });
+  return rows
+    .map((row) => planSource(row, now.getTime()))
+    .sort(
+      (a, b) =>
+        Number(b.due) - Number(a.due) ||
+        Number(b.urgent) - Number(a.urgent) ||
+        (a.next ?? Infinity) - (b.next ?? Infinity) ||
+        a.interval - b.interval ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+export function dailyBatch(plan: RefreshRow[], schedule: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
+  if (![5, 10].includes(schedule.batchSize) || !['stale', 'never_crawled'].includes(schedule.priority)) {
+    throw new Error('Invalid daily crawl settings');
+  }
+  return plan.filter((r) => r.due && (schedule.priority === 'stale' || !r.completed)).slice(0, schedule.batchSize);
+}
+
+export function coverageSummary(plan: RefreshRow[]) {
+  const live = plan.filter((r) => r.visible);
+  return {
+    public: live.length,
+    recent: live.filter((r) => r.recent).length,
+    never: live.filter((r) => !r.completed).length,
+    dated: live.filter((r) => r.dates).length,
+    pending: live.filter((r) => r.pending).length,
+    failed: live.filter((r) => r.problem).length,
+    held: live.filter((r) => r.hold).length,
+    due: live.filter((r) => r.due).length,
+  };
+}
+
+export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
+  return dailyBatch(await refreshPlan(), settings).map((row) => ({ id: row.id, websiteUrl: row.websiteUrl! }));
+}

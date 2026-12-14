@@ -1,7 +1,7 @@
 import type { BrowseCamp } from './browse-camp';
 import {
   type Camp, type CampFilters, CATEGORY_LABELS, CAMP_TYPE_LABELS,
-  scheduledInWeek, SUMMER_WEEKS,
+  scheduledInWeek, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks,
 } from "./types";
 import { regularHours } from './public-availability';
 import { seasonSessions } from './season-coverage';
@@ -62,8 +62,13 @@ export function searchCamps<T extends BrowseCamp>(camps: T[], filters: CampFilte
       const weekly = lowestRate(camp.pricing, "PER_WEEK");
       if (!weekly || weekly.amount >= filters.maxCost) continue;
     }
+    if (filters.dateView === 'pending') {
+      if (week || filters.dayHours || seasonSessions(camp, filters.sessionYear ?? SUMMER_YEAR).length) continue;
+      if (!query || matchesListing(camp, query)) rows.push({ camp, dates: [] });
+      continue;
+    }
     const dates = matchingSessions(camp, filters, query, week);
-    if (!dates.length && (week || filters.sessionYear || filters.dayHours || (query && !matchesListing(camp, query)))) continue;
+    if (!dates.length && (week || filters.dateView || filters.sessionYear || filters.dayHours || (query && !matchesListing(camp, query)))) continue;
     rows.push({ camp, dates });
   }
   return rows;
@@ -81,8 +86,12 @@ function matchesListing(camp: BrowseCamp, query: string) {
 // still qualify the listing when its sessions use different names.
 export function matchingSessions(camp: BrowseCamp, filters: CampFilters,
   query = normalize(filters.query ?? ""), week = SUMMER_WEEKS.find(w => w.start === filters.week)) {
-  if (filters.week && !week) return [];
+  if (filters.dateView === 'pending' || (filters.week && !week)) return [];
   let dates = filters.sessionYear ? seasonSessions(camp, filters.sessionYear) : camp.schedules;
+  if (filters.dateView === 'summer') {
+    const weeks = filters.sessionYear && filters.sessionYear !== SUMMER_YEAR ? summerWeeks(filters.sessionYear) : SUMMER_WEEKS;
+    dates = dates.filter(s => weeks.some(w => scheduledInWeek({ schedules: [s] }, w)));
+  }
   if (week) dates = dates.filter(s => scheduledInWeek({ schedules: [s] }, week));
   if (filters.dayHours) dates = dates.filter(s => {
     const { start, end } = regularHours(s);

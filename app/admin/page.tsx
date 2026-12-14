@@ -141,8 +141,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <dl className="my-4 grid gap-4 sm:grid-cols-3">
           {[
             ['Accounts with saved camps', activity.savers], ['Saves in the last 30 days', activity.recent],
-            ['Accounts following searches', activity.followers], ['Followed searches', activity.follows],
-            ['Accounts with invite links', activity.links], ['Qualified referrals', activity.qualified], ['Shared plans with two families', activity.plans],
+            ['Accounts following updates', activity.followers], ['Area and search follows', activity.follows], ['Camp date watches', activity.watches],
+            ['Accounts with invite links', activity.links], ['Referred signups', activity.referrals], ['Qualified referrals', activity.qualified], ['Plans with at least two families', activity.plans],
             ['Accounts planning sessions', activity.planners], ['Weekly email subscribers', activity.subscribers],
             ['Weekly emails accepted in 7 days', activity.delivered], ['Unconfirmed digest attempts in 7 days', activity.unconfirmed],
           ].map(([label, value]) => <div key={label}>
@@ -150,7 +150,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </div>)}
         </dl>
         <p>These counts reflect current records. Saves include only public camps still on a list. An invite link can be created without being sent.</p>
-        <p>Use Vercel Web Analytics for public page views and visits. These counts include signed-in accounts only.</p>
+        <p>These counts include signed-in accounts only. Date watches are separate from saves. A referral qualifies after email verification and a first save.</p>
       </section>}
       {alerts && <MailStatus alerts={alerts} />}
       {metrics && (

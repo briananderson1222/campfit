@@ -450,6 +450,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/coverage">Review refresh queue</Link>
           <button onClick={fetchRuns} className="btn-secondary text-sm gap-2">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
@@ -460,7 +461,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
       {queue ? (
         <section aria-label="Directory coverage" className="glass-panel mb-4 space-y-3 p-4 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <h2 className="font-semibold">{queue.ready} ready to crawl</h2>
+            <h2 className="font-semibold">{queue.ready} eligible for manual refresh</h2>
             <span>{queue.recent} of {queue.active} crawled in 30 days</span>
           </div>
           {queue.upcomingReviews > 0 && (
@@ -479,7 +480,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
           <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.upcoming} with current or upcoming dates on file</p>
         </section>
       ) : !loading && !loadError && <p role="alert">Directory counts unavailable. Refresh to try again.</p>}
-      {!communities && <SchedulePanel />}
+      {!communities && <div id="schedule" className="scroll-mt-24"><SchedulePanel /></div>}
       {loadError && <p role="alert" className="mb-4 text-red-600">Could not refresh crawl history. Try Refresh again.</p>}
       {!loading && !loadError && highlightId && !runs.some(run => run.id === highlightId) && (
         <p role="status" className="mb-4">This crawl is unavailable in your communities.</p>
