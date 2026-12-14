@@ -1,3 +1,4 @@
+import { planOverview } from '@kontourai/directory';
 import { regularHours } from './public-availability';
 import { SUMMER_WEEKS, type CampPricing, type CampSchedule } from './types';
 
@@ -42,19 +43,16 @@ export function sessionEstimate({ session, pricing }: Item) {
 
 export function summerPlan(items: Item[]) {
   const unique = [...new Map(items.map(item => [item.session.id,item])).values()];
-  const conflicts = new Set<string>();
-  let total = 0, unknown = 0;
-  for (const [i,item] of unique.entries()) {
-    const estimate = sessionEstimate(item);
-    if (estimate === null) unknown++;
-    else total += estimate;
-    for (let j = 0; j < i; j++) {
-      if (mayConflict(item.session,unique[j].session)) {
-        conflicts.add(item.session.id);
-        conflicts.add(unique[j].session.id);
-      }
-    }
-  }
+  const { conflicts, subtotal, unpriced: unknown } = planOverview([], unique, {
+    id: item => item.session.id,
+    cost: item => {
+      const estimate = sessionEstimate(item);
+      return estimate === null ? null : Math.round(estimate * 100);
+    },
+    conflicts: (a,b) => mayConflict(a.session,b.session),
+    covers: ({session}, day) => overlap(session,day,day),
+  });
+  const total = subtotal / 100;
   const weeks = SUMMER_WEEKS.map(week => {
     const sessions = unique.filter(({session}) => overlap(session,week.start,week.end));
     const days = Array.from({length:5}, (_,i) => {

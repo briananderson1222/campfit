@@ -1,5 +1,7 @@
 "use client";
 
+import { WatchDates } from './follows';
+import { SUMMER_YEAR } from '@/lib/types';
 import { InviteParents } from "@/components/invite-parents";
 import { useState } from "react";
 import Link from "next/link";
@@ -19,6 +21,7 @@ import { routes } from "@/lib/routes";
 
 interface DashboardClientProps {
   initialSaves: SavedCamp[];
+  watched?: string[];
   following?: React.ReactNode;
   userEmail: string;
   isPremium: boolean;
@@ -26,7 +29,7 @@ interface DashboardClientProps {
   freeSaveLimit: number;
 }
 
-export function DashboardClient({ initialSaves, following, userEmail, isPremium, canUpgrade, freeSaveLimit }: DashboardClientProps) {
+export function DashboardClient({ initialSaves, watched, following, userEmail, isPremium, canUpgrade, freeSaveLimit }: DashboardClientProps) {
   const { setSaved, isSaving } = useSaves();
   const [savedCamps, setSavedCamps] = useState<SavedCamp[]>(initialSaves);
   const [error, setError] = useState('');
@@ -235,7 +238,7 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
                   {camp.registrationOpenDate && (
                     <span className="flex items-center gap-1.5 text-amber-500">
                       <Calendar className="w-3.5 h-3.5" />
-                      Opens {countdown(camp.registrationOpenDate)} ·{" "}
+                      {countdown(camp.registrationOpenDate) ? 'Opens '+countdown(camp.registrationOpenDate) : 'Listed opening'} ·{" "}
                       {formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}
                     </span>
                   )}
@@ -261,6 +264,9 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
                     )}
                   </div>
                 </div>
+                {watched?.includes(camp.id)
+                  ? <a href="#following" className="btn-secondary mt-3">Following updates · Manage</a>
+                  : <WatchDates updates compact area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>}
               </div>
             );
           })

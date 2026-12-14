@@ -205,7 +205,7 @@ export default async function CommunityDetailPage(
           </div>
         </div>
 
-        {pendingDates && <WatchDates area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>}
+        <WatchDates updates={!pendingDates} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-bark-400 dark:text-cream-400">
           {camp.address && (
             <span className="flex flex-wrap items-center gap-1.5">

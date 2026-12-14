@@ -116,6 +116,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
       if (result === 'login') return router.push('/auth/login?next=/dashboard');
       if (method === 'DELETE') {
         setEdits({ source: follows, rows: rows.filter(item => item.id !== row.id) });
+        if (row.items.some(item=>item.updates)) router.refresh();
       } else {
         const updated = result.follow;
         if (updated?.id !== row.id) throw new Error('Missing updated search');
@@ -127,7 +128,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 
   return <section id="following" aria-label="Following" className="scroll-mt-24 glass-panel mb-6 p-5 text-sm">
     <h2 className="font-display text-xl font-bold">Following</h2>
-    <p className="my-2">Follow <Link className="underline" href="/c/colorado">cities, areas or a filtered search</Link>, or follow dates on a camp page. New matches appear here. Weekly email is opt-in.</p>
+    <p className="my-2">Follow <Link className="underline" href="/c/colorado">cities, areas or a filtered search</Link>, or follow schedule and registration updates on a camp page. New matches appear here. Weekly email is opt-in.</p>
     {rows.length ? digest : <p id="weekly">Weekly email is off. Follow a search first to get updates here.</p>}
     {error && <p role="alert">{error}</p>}
     {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
@@ -146,8 +147,9 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
       <details open={row.count > 0}>
         <summary className="cursor-pointer font-semibold py-2" aria-live="polite">{row.count} new · {row.items.length} matching {row.items.length === 1 ? 'camp' : 'camps'}</summary>
         <ul>{row.items.map((camp, i) => <li key={camp.id} className="py-2">
-          {i < row.count && <strong>New · </strong>}
+          {i < row.count && <strong>{camp.updates ? 'Updated' : 'New'} · </strong>}
           <Link prefetch={false} className="underline" onClick={()=>{if(i<row.count) conversion("match_return");}} href={matchPath(camp,row.area)}>{camp.name}</Link>
+          {!!camp.updates?.length && <p>{camp.updates.join(' · ')}</p>}
           {i + 1 === row.count && <div className="mt-2">
             <button disabled={!hydrated || pending} className="btn-secondary" onClick={() => update(row, 'PATCH')}>Mark matches as seen</button>
           </div>}
@@ -158,7 +160,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 }
 
 // After login the parent returns to this control for a deliberate second click.
-export function WatchDates({ area, campId, slug, year }: { area:string; campId:string; slug:string; year:number }) {
+export function WatchDates({ area, campId, slug, year, updates=false, compact=false }: { updates?:boolean; compact?:boolean; area:string; campId:string; slug:string; year:number }) {
   const router = useRouter();
   const ready = useHydrated();
   const [state, setState] = useState<'idle'|'busy'|'saved'>('idle');
@@ -167,24 +169,28 @@ export function WatchDates({ area, campId, slug, year }: { area:string; campId:s
     setError('');
     setState('busy');
     try {
-      const result = await change('POST', {area, filters: {campId, sessionYear:year}});
+      const result = await change('POST', {area, filters: {campId, sessionYear:year, ...(updates ? {updates:true} : {})}});
       if (result === 'login') {
         setState('idle');
         router.push('/auth/login?next=' + encodeURIComponent(routes.campDetail(area, slug) + '#watch-dates'));
         return;
       }
       setState('saved');
+      if (compact) router.refresh();
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith('You can follow') ? e.message : 'Could not follow dates. Refresh and try again.');
       setState('idle');
     }
   }
-  return <section id="watch-dates" aria-label="Schedule updates" className="scroll-mt-28 mt-5 rounded-xl bg-pine-50 dark:bg-pine-500/10 p-4 text-sm">
-    <p className="font-semibold">{year} schedule pending</p>
-    <p className="mt-1 mb-3">See new {year} dates in Saved without using a save slot. Confirm fees and ages for the new season with the provider.</p>
-    {state === 'saved' ? <a className="btn-secondary" href="/dashboard#following">Following dates · View in Saved</a> :
+  return <section id={compact ? undefined : 'watch-dates'} aria-label="Schedule updates"
+    className={compact ? 'mt-3 text-sm' : 'scroll-mt-28 mt-5 rounded-xl bg-pine-50 dark:bg-pine-500/10 p-4 text-sm'}>
+    {!compact && (updates ? <p className="mb-3">See {year} session changes and registration updates in Saved. Weekly email is optional.</p> : <>
+      <p className="font-semibold">{year} schedule pending</p>
+      <p className="mt-1 mb-3">See new {year} dates in Saved without using a save slot. Confirm fees and ages for the new season with the provider.</p>
+    </>)}
+    {state === 'saved' ? <a className="btn-secondary" href="/dashboard#following">{updates ? 'Following updates' : 'Following dates'} · View in Saved</a> :
       <button className="btn-secondary" disabled={!ready || state === 'busy'} onClick={watch}>
-        {state === 'busy' ? 'Saving…' : 'Notify me when dates are published'}
+        {state === 'busy' ? 'Saving…' : updates ? 'Follow schedule and registration' : 'Notify me when dates are published'}
       </button>}
     {error && <p role="alert">{error}</p>}
   </section>;

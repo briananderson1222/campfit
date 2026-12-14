@@ -1,22 +1,38 @@
+import { createHash } from 'node:crypto';
 import { matchChanges } from '@kontourai/directory';
 import type { User } from '@supabase/supabase-js';
 import { getPool } from './db';
 import { upsertSaveUser } from './save-repository';
 import { getDirectoryCamps } from './camp-repository';
 import { browseOptions, searchCamps } from './camp-search';
-import { AGE_RANGES, SUMMER_YEAR, type Camp } from './types';
+import { denverDate, AGE_RANGES, SUMMER_YEAR, type Camp } from './types';
 import { areaName, statewide } from './communities';
 import { describePreferences, parsePreferences, type Preferences } from './follow-filters';
 
 type Follow = { id: string; communitySlug: string; filters: Preferences; seen: string[] };
 
-function matches(camps: Camp[], { grade, campId, ...filters }: Preferences, seen: string[], bySession:boolean) {
+// One baseline per public listing. Track removals and corrections as well
+// as additions, without generating changes from ordering or internal IDs.
+function versions(camp: Camp, year: number) {
+  const hash = (kind:string, value:unknown) => kind+':'+createHash('sha256')
+    .update(JSON.stringify([camp.id,year,value])).digest('hex');
+  const day = camp.registrationOpenDate;
+  const dates = camp.schedules.filter(s=>s.startDate?.startsWith(year+'-'))
+    .map(s=>JSON.stringify([s.startDate,s.endDate,s.startTime,s.endTime])).sort();
+  return [hash('schedule',dates),hash('registration',[camp.registrationStatus,day,camp.registrationOpenTime]),
+    ...(day && day <= denverDate() && ['COMING_SOON','UNKNOWN','OPEN'].includes(camp.registrationStatus)
+      ? [hash('opening',day)] : [])];
+}
+
+function matches(camps: Camp[], { grade, campId, updates, ...filters }: Preferences, seen: string[], bySession:boolean) {
   const ageGroup = AGE_RANGES.find(a => a.minGrade === grade);
-  const rows = searchCamps(campId ? camps.filter(c => c.id === campId) : camps, { ...filters, ageGroup });
+  const scope = campId ? camps.filter(c => c.id === campId) : camps;
+  const rows = updates ? scope.map(camp=>({camp, dates:camp.schedules}))
+    : searchCamps(scope, { ...filters, ageGroup });
   // Area follows predate session tracking and their baseline contains camp IDs.
   // New statewide follows can surface new sessions at a previously seen camp.
   const events = rows.map(({camp,dates}) => ({
-    camp, ids:bySession ? [camp.id,...dates.map(s=>'session:'+s.id)] : [camp.id],
+    camp, ids:updates ? versions(camp,filters.sessionYear!) : bySession ? [camp.id,...dates.map(s=>'session:'+s.id)] : [camp.id],
   }));
   const baseline = matchChanges(events.flatMap(row=>row.ids), id=>id, seen);
   const fresh = new Set(baseline.added);
@@ -34,9 +50,10 @@ export async function follow(user: User, area: string, input: unknown) {
   // silently broaden a missing or malformed id to the whole community.
   let filters: Preferences | null;
   if (input && typeof input === 'object' && 'campId' in input) {
-    if (area === statewide || Object.keys(input).length !== 2 || !('sessionYear' in input) || input.sessionYear !== SUMMER_YEAR ||
+    const updates = 'updates' in input && input.updates === true;
+    if (area === statewide || Object.keys(input).length !== (updates ? 3 : 2) || !('sessionYear' in input) || input.sessionYear !== SUMMER_YEAR ||
         typeof input.campId !== 'string' || !input.campId || !camps.some(c => c.id === input.campId)) return false;
-    filters = { campId: input.campId, sessionYear: SUMMER_YEAR };
+    filters = { campId: input.campId, sessionYear: SUMMER_YEAR, ...(updates ? {updates:true} : {}) };
   } else {
     filters = parsePreferences(input, browseOptions(camps));
     if (area !== statewide && (filters?.cities || filters?.areas)) return false;
@@ -50,7 +67,7 @@ export async function follow(user: User, area: string, input: unknown) {
     await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.user_metadata?.name ?? '' }, db);
     const { rows } = await db.query(`INSERT INTO "DirectoryFollow" ("userId","communitySlug",filters,seen)
       SELECT $1,$2,$3::jsonb,$4::text[] WHERE (SELECT count(*) FROM "DirectoryFollow" WHERE "userId"=$1) < 20
-      ON CONFLICT DO NOTHING RETURNING id`, [user.id, area, filters, filters.campId ? [] : matches(camps, filters, [], area === statewide).ids]);
+      ON CONFLICT DO NOTHING RETURNING id`, [user.id, area, filters, filters.campId && !filters.updates ? [] : matches(camps, filters, [], area === statewide).ids]);
     // Repeated clicks must not reset the baseline, even at the limit.
     const exists = rows.length || (await db.query(`SELECT id FROM "DirectoryFollow"
       WHERE "userId"=$1 AND "communitySlug"=$2 AND filters=$3`, [user.id, area, filters])).rowCount;
@@ -71,11 +88,15 @@ function followSummary(row: Follow, camps: Camp[]) {
     id: row.id, area: row.communitySlug, name: row.communitySlug === statewide ? 'Colorado' : camps[0]?.displayName || areaName(row.communitySlug),
     ...(regional ? { search:row.filters } : {}),
     label: row.filters.campId
-      ? (camps.find(c => c.id === row.filters.campId)?.name ?? 'Listing unavailable') + ' · ' + row.filters.sessionYear + ' dates'
+      ? (camps.find(c => c.id === row.filters.campId)?.name ?? 'Listing unavailable') + ' · ' + row.filters.sessionYear + (row.filters.updates ? ' schedule and registration' : ' dates')
       : describePreferences(row.filters),
     count: added.length,
     items: [...added, ...familiar].map(({camp:{id,name,slug,communitySlug},fresh}) => ({
-      id,name,slug,...(regional ? {communitySlug,newIds:fresh} : {}),
+      id,name,slug,
+      ...(row.filters.updates ? {newIds:fresh, updates:fresh.map(key =>
+        key.startsWith('schedule:') ? 'Schedule changed' :
+        key.startsWith('opening:') ? 'Listed opening day reached · check availability' : 'Registration details changed')} : {}),
+      ...(regional ? {communitySlug,newIds:fresh} : {}),
     })),
   };
 }
@@ -113,7 +134,20 @@ export async function acknowledge(userId: string, id: string, ids: string[]) {
   if (!row) return null;
   const displayed = new Set(ids);
   const camps = await getDirectoryCamps(row.communitySlug);
-  const { added } = matches(camps, row.filters, row.seen, row.communitySlug === statewide);
+  const { added, ids:current } = matches(camps, row.filters, row.seen, row.communitySlug === statewide);
+  if (row.filters.updates) {
+    // A stale tab cannot clear a later revision. Replace the previous
+    // baseline so that a correction back to an earlier value is visible.
+    if (!added.length || !added.every(c=>c.fresh.every(key=>displayed.has(key)))) return followSummary(row,camps);
+    const result = await getPool().query(
+      'UPDATE "DirectoryFollow" SET seen=$3 WHERE "userId"=$1 AND id=$2 AND seen=$4',
+      [userId,id,current,row.seen]);
+    if (!result.rowCount) {
+      const {rows:[latest]} = await getPool().query<Follow>('SELECT * FROM "DirectoryFollow" WHERE "userId"=$1 AND id=$2',[userId,id]);
+      return latest ? followSummary(latest,camps) : null;
+    }
+    return followSummary({...row,seen:current},camps);
+  }
   // Merge with concurrent acknowledgements, leaving unseen arrivals unread.
   const { rows: [updated] } = await getPool().query<{ seen: string[] }>(`
     UPDATE "DirectoryFollow" SET seen=ARRAY(SELECT DISTINCT unnest(seen || $3::text[]))

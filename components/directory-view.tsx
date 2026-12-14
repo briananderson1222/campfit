@@ -1,4 +1,5 @@
 import { SUMMER_WEEKS } from '@/lib/types';
+import { filterCamps } from '@/lib/camp-search';
 import { browseCamp } from '@/lib/browse-camp';
 import { directory as site, statewide } from '@/lib/communities';
 import { cache } from 'react';
@@ -48,15 +49,17 @@ export async function DirectoryView({
     );
   const initialCity = places ? undefined : requestedCity(listings, city);
   const week = SUMMER_WEEKS.find((w) => w.start === requested)?.start;
-  const listing = site.itemList(
-    listings.map((camp) => ({
+  const visible = week || initialCity || places?.cities || places?.areas
+    ? filterCamps(listings, {week, city:initialCity, ...places}) : listings;
+  const listing = !calendar && visible.length ? site.itemList(
+    visible.map((camp) => ({
       name: camp.name,
       path: routes.campDetail(camp.communitySlug, camp.slug),
     })),
-  );
+  ) : null;
   return (
     <>
-      {!calendar && (
+      {listing && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(listing).replace(/</g, '\\u003c') }}

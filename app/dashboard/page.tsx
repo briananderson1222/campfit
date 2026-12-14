@@ -24,6 +24,7 @@ export default async function DashboardPage({searchParams}: {searchParams:Promis
   return (
     <DashboardClient
       initialSaves={savedCamps}
+      watched={follows.flatMap(f=>f.items.filter(item=>item.updates).map(item=>item.id))}
       following={<FollowedSearches key={user.id} follows={follows} digest={<Digest member={user.id} confirmed={!!user.email_confirmed_at} status={digest}/>} />}
       userEmail={user.email ?? ""}
       isPremium={plan.isPremium}
