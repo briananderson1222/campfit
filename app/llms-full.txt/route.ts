@@ -148,7 +148,7 @@ export async function GET() {
   ];
 
   for (const [category, categoryCamps] of Array.from(byCategory.entries())) {
-    lines.push(`## ${CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] ?? category} (${categoryCamps.length} camps)`);
+    lines.push(`## ${CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] ?? category} (${categoryCamps.length} ${categoryCamps.length === 1 ? 'camp' : 'camps'})`);
     lines.push(``);
     for (const camp of categoryCamps) {
       lines.push(campToMarkdown(camp, checks));

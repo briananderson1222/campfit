@@ -104,11 +104,15 @@ export async function getCampsByType(
 
   if (campType) {
     params.push(campType);
-    conditions.push(`c."campType" = $${params.length}::"CampType"`);
+    conditions.push(`$${params.length}::text = ANY(
+      CASE WHEN cardinality(c."campTypes") > 0 THEN c."campTypes"
+        ELSE ARRAY[c."campType"::text] END)`);
   }
   if (category) {
     params.push(category);
-    conditions.push(`c."category" = $${params.length}::"CampCategory"`);
+    conditions.push(`$${params.length}::text = ANY(
+      CASE WHEN cardinality(c."categories") > 0 THEN c."categories"
+        ELSE ARRAY[c."category"::text] END)`);
   }
 
   const where = `AND ${conditions.join(" AND ")}`;
