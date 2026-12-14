@@ -51,7 +51,8 @@ import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/tr
 import { primaryCampType, summerYear, type Camp } from "@/lib/types";
 import type { ProposedChanges } from "@/lib/admin/types";
 import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
-import { providerHeading, sectionReader } from "./program-headings";
+import { venueHeading, venueProgramProvider, completeVenueProgram } from "./venue-programs";
+import { providerHeading, sectionReader, venueReader } from "./program-headings";
 import { completeProgramAges, priorGuideProvider } from "./prior-guide-provider";
 import { itemDisplayName } from "./traverse-extractor";
 import type { AssembledItem } from "./traverse-item-grouping";
@@ -483,7 +484,8 @@ export async function runTraverseRecrawlForCamp(
     catalog: opts.catalog,
   };
 
-  const heading = providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  const venue = venueHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  const heading = venue ?? providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
   const extraFieldHints = buildExtraFieldHints(heading ? {
     ...opts,
     siteHints: [...(opts.siteHints ?? []),
@@ -492,7 +494,7 @@ export async function runTraverseRecrawlForCamp(
   // The orchestrator serializes work on the same domain. Capture once for
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
-  const key = JSON.stringify([src.url, src.render, src.catalog, opts.provider.name, extraFieldHints]);
+  const key = JSON.stringify([src.url, src.render, src.catalog, venue ? venueReader : opts.provider.name, extraFieldHints]);
   const cached = cache?.get(key);
   // The admin route has 300 seconds for fetch, model calls and persistence.
   // Relay forwards this signal to the SDK or CLI process group. Start the
@@ -521,7 +523,7 @@ export async function runTraverseRecrawlForCamp(
     // RENDER). Reuses `opts.store` (the existing filesystem SnapshotStore) for
     // the prior-snapshot validator lookup; no new cache.
     revalidate: true,
-    selectProvider: heading ? priorGuideProvider : undefined,
+    selectProvider: venue ? venueProgramProvider : heading ? priorGuideProvider : undefined,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,
     extraFieldHints,
@@ -605,9 +607,16 @@ export async function runTraverseRecrawlForCamp(
   }
 
   const agesOnly = fetchResult.model === sectionReader;
-  const selection: ItemSelection = agesOnly && (fetchResult.incomplete || !completeProgramAges(fetchResult.items))
+  let selection: ItemSelection = agesOnly && (fetchResult.incomplete || !completeProgramAges(fetchResult.items))
     ? { reason: "ambiguous-multi-item", detail: "Could not pair every program heading with a single age range. Check the city’s camp descriptions before retrying." }
     : checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading), opts.current);
+  if (venue && (fetchResult.model !== venueReader || fetchResult.incomplete ||
+      primaryCampType(opts.current) !== "SUMMER_DAY" || opts.current.city?.trim().toLowerCase() !== "brighton" ||
+      opts.current.schedules.some(week => !week.startDate?.startsWith(summerYear(new Date()) + "-")) ||
+      opts.current.schedules.length > 1 || opts.current.pricing.length > 1 ||
+      !("item" in selection) || !completeVenueProgram(selection.item))) {
+    selection = { reason: "ambiguous-multi-item", detail: "Check this program’s heading, venue, dates, ages and weekly rate on the provider page." };
+  }
   if ("reason" in selection) {
     const error = `traverse-recrawl:${selection.reason}: ${selection.detail}`;
     return {
@@ -639,8 +648,17 @@ export async function runTraverseRecrawlForCamp(
     keptName = !!extractedName && opts.current.name.trim().toLowerCase() !== extractedName.toLowerCase();
     delete extracted.name;
   }
+  // The catalog uses the public program name as its session label. Keep
+  // citation text separate so an unchanged week does not propose replacing
+  // the session or breaking its link to the weekly price.
+  if (venue) {
+    const session = extracted.schedules?.[0];
+    const rate = extracted.pricing?.[0];
+    if (session) session.label = opts.campName;
+    if (session && rate) rate.label = opts.campName + " · " + session.startDate;
+  }
   // A single age heading cannot replace multiple bands or grade restrictions.
-  const preserveEligibility = agesOnly && (opts.current.ageGroups.length > 1 ||
+  const preserveEligibility = (agesOnly || !!venue) && (opts.current.ageGroups.length > 1 ||
     opts.current.ageGroups.some(group => group.minGrade != null || group.maxGrade != null));
   if (preserveEligibility) delete extracted.ageGroups;
   const withheld = withholdListChangesFromIncompleteRun(
@@ -685,6 +703,7 @@ export async function runTraverseRecrawlForCamp(
     }
   }
   const operatorWarnings = [
+    ...(venue ? ["Checked the venue, dates, hours, ages and weekly rate. Check registration separately."] : []),
     ...(agesOnly ? ["Only program headings and ages were checked. The city still advertises an earlier summer. Check again when it posts the new guide."] : []),
     ...(preserveEligibility ? ["Kept the existing eligibility rules. Compare all grade and age groups in the editor."] : []),
     ...(held.length ? ['Kept existing season details. The source does not confirm the upcoming season for ' + held.join(', ') + '.'] : []),

@@ -9,6 +9,7 @@ const headings = new Map([
 ]);
 
 export const lakewoodHeadings = [...headings.values()];
+export const venueReader = 'brighton-day-programs-v1';
 export const sectionReader = 'lakewood-program-ages-v1';
 
 export function providerHeading(url: string, community: string, slug: string, listing: string) {
