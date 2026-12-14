@@ -1,3 +1,6 @@
+import { humanizeFieldName } from '@/lib/admin/survey-presentation';
+import { formatCampDate } from '@/lib/date-format';
+import { reviewCaution } from '@/lib/admin/proposal-classification';
 import { areaName } from '@/lib/communities';
 import { REPORT_TYPES } from '@/lib/camp-report';
 import { redirect } from 'next/navigation';
@@ -131,19 +134,12 @@ export default async function ReviewQueuePage(
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h1 className="font-display text-3xl font-extrabold text-bark-700">Review Queue</h1>
-          <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="text-sm font-semibold underline">Decision history</Link>
-          <p className="text-bark-400 text-sm mt-1">
-            {proposalTotal} pending proposal{proposalTotal !== 1 ? 's' : ''}
-            {rankedCount < proposalTotal && (
-              <span className="text-amber-600"> (showing {rankedCount} of {proposalTotal} — ranked queue is capped)</span>
-            )} ·{' '}
-            {unverifiedTotal} unverified camp{unverifiedTotal !== 1 ? 's' : ''} ·{' '}
-            {reportTotal} listing correction{reportTotal !== 1 ? 's' : ''}
-          </p>
+          {rankedCount < proposalTotal && <p>Showing {rankedCount} of {proposalTotal} proposals. Use a filter to narrow the queue.</p>}
         </div>
+        <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="text-sm font-semibold underline py-2">Decision history</Link>
       </div>
 
       {community && <p className="mb-3">{areaName(community)} · <Link className="underline" href={buildReviewHref({tab})}>Clear community</Link></p>}
@@ -161,7 +157,7 @@ export default async function ReviewQueuePage(
               Provider: {providerId}
             </span>
           )}
-          <Link href="/admin/review" className="text-xs text-bark-400 hover:text-pine-600">
+          <Link href={buildReviewHref({community})} className="text-sm underline">
             Clear filters
           </Link>
         </div>
@@ -195,12 +191,13 @@ export default async function ReviewQueuePage(
       </div>
 
       {tab === 'proposals' && (
-        <nav aria-label="Filter proposals" className="mb-5 flex flex-wrap gap-2 text-sm">
-          {Object.entries({ '': 'All changes', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
-            incomplete: 'Partial reads', missing: 'Missing snapshot reference', older: 'Over 30 days old' }).map(([value, label]) => (
+        <nav aria-label="Filter proposals" className="mb-4 flex flex-wrap gap-1 text-sm">
+          <p className="w-full text-sm mb-1">Check crawl suggestions against the listing. Only applied changes update camp data.</p>
+          {Object.entries({ '': 'All changes', changed: 'Edited since crawl', 'past-registration': 'Past registration dates', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
+            incomplete: 'Partial reads', missing: 'No saved page', older: 'Over 30 days old' }).map(([value, label]) => (
             <Link key={value} prefetch={false} href={buildReviewHref({ ...filters, focus: value })}
               aria-current={(focus ?? '') === value ? 'page' : undefined}
-              className={cn('rounded-lg px-3 py-2', (focus ?? '') === value ? 'bg-pine-700 text-white' : 'bg-cream-100 text-bark-600 hover:bg-cream-200')}>
+              className={cn('rounded-full px-3 py-2 border border-cream-300', (focus ?? '') === value ? 'bg-pine-700 text-white' : 'bg-cream-100 text-bark-600 hover:bg-cream-200')}>
               {label}
             </Link>
           ))}
@@ -211,16 +208,15 @@ export default async function ReviewQueuePage(
         batchReady.length === 0 && needsReview.length === 0 ? (
           <div className="glass-panel p-16 text-center">
             <p className="text-bark-300 text-lg">No pending proposals</p>
-            <p className="text-bark-200 text-sm mt-2">{community && <p className="mb-3">{areaName(community)} · <Link className="underline" href={buildReviewHref({tab})}>Clear community</Link></p>}
-      {(campId || providerId || runId || focus) ? 'No pending changes match these filters.' : 'Run a crawl to generate proposals for review.'}</p>
+            <p className="text-bark-500 text-sm mt-2">{(campId || providerId || runId || focus) ? 'No pending changes match these filters.' : 'Run a crawl to generate proposals for review.'}</p>
           </div>
         ) : (
           <div className="space-y-8">
-            <section>
-              <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
-                Batch-ready
+            <section className={batchTotal===0?'hidden':''}>
+              <h2 className="font-display font-bold text-bark-700 mb-2">
+                Matching suggestions
                 <span className="text-sm font-normal text-bark-400">
-                  ({batchTotal}) · Matching evidence, highest confidence first
+                  ({batchTotal} {batchTotal===1?"listing":"listings"})
                 </span>
               </h2>
               {batchTotal > 0 && !batchReady.length
@@ -232,7 +228,7 @@ export default async function ReviewQueuePage(
               <h2 className="font-display font-bold text-bark-700 mb-3 flex items-center gap-2">
                 Needs individual review
                 <span className="text-sm font-normal text-bark-400">
-                  ({individualTotal}) · Lowest confidence first
+                  ({individualTotal})
                 </span>
               </h2>
               {needsReview.length === 0 ? (
@@ -241,6 +237,8 @@ export default async function ReviewQueuePage(
                 <div className="space-y-3">
                   {needsReview.map(proposal => {
                     const changeCount = Object.keys(proposal.proposedChanges).length;
+                    const cautions = Object.entries(proposal.proposedChanges)
+                      .filter(([field, diff]) => reviewCaution(field, diff)).map(([field]) => humanizeFieldName(field));
                     const conf = reportedOverallConfidence(proposal);
                     return (
                       <Link
@@ -248,29 +246,32 @@ export default async function ReviewQueuePage(
                         href={buildDetailHref(proposal.id, { page, ...filters })}
                         className="glass-panel p-5 flex items-center gap-4 hover:border-pine-300/60 transition-colors group"
                       >
-                        <ConfidenceBadge value={conf} />
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1">
                             <h3 className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors truncate">
                               {proposal.campName}
                             </h3>
-                            <span className="text-xs text-bark-300 shrink-0">{proposal.communitySlug}</span>
+                            <span className="text-xs text-bark-300 shrink-0">{areaName(proposal.communitySlug??"")}</span>
                             <span className="text-xs">{proposal.familySaves??0} saves · {proposal.currentSessions??0} upcoming sessions</span>
                             <NewCampMarker proposedChanges={proposal.proposedChanges} />
                             <ShadowAutoAcceptBadge show={proposal.shadowAutoAccept} />
                           </div>
                           <p className="text-xs text-bark-400 mb-2">
-                            {changeCount} field{changeCount !== 1 ? 's' : ''} changed
+                            {changeCount} suggested {changeCount===1?'change':'changes'} · {formatCampDate(proposal.crawlCompletedAt??proposal.createdAt)}
+                            {conf!==null && <> · {Math.round(conf*100)}% crawler confidence</>}
+                            {proposal.appliedFields?.length>0 && <> · {proposal.appliedFields.length} applied</>}
                             {storedExtractionIncompleteness(proposal.rawExtraction) && <strong className="text-amber-800"> · Partial read</strong>}
-                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash) && <strong className="text-amber-800"> · Missing snapshot reference</strong>}
-                            {proposal.crawlCompletedAt && (
-                              <span> · Crawled {new Date(proposal.crawlCompletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}</span>
-                            )}
+                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash) && <strong> · No saved page</strong>}
                           </p>
+                          {!!proposal.contextFields?.length && <p className="text-sm font-semibold text-amber-800 mb-2">
+                            Edited since crawl · {proposal.newerFields?.length===changeCount?'All suggestions superseded':
+                              proposal.newerFields?.length ? proposal.newerFields.length+' protected' : 'Check related changes'}
+                          </p>}
+                          {cautions.length > 0 && <p className="mb-2 text-sm font-semibold">Check with provider · {cautions.join(', ')}</p>}
                           <div className="flex flex-wrap gap-1.5">
                             {prioritizedFields(Object.keys(proposal.proposedChanges)).slice(0, 5).map(field => (
                               <span key={field} className="px-2 py-0.5 rounded-full bg-cream-100 text-bark-500 text-xs">
-                                {field}
+                                {humanizeFieldName(field)}
                               </span>
                             ))}
                             {changeCount > 5 && (
@@ -289,6 +290,7 @@ export default async function ReviewQueuePage(
         )
       )}
 
+      {tab === 'unverified' && <p className="mb-3 text-sm">Camps awaiting verification with no pending crawl suggestions. Open a camp to see what still needs evidence.</p>}
       {tab === 'unverified' && (
         unverifiedCamps.length === 0 ? (
           <div className="glass-panel p-16 text-center">
@@ -400,26 +402,6 @@ function TabLink({ href, active, children }: { href: string; active: boolean; ch
     >
       {children}
     </Link>
-  );
-}
-
-function ConfidenceBadge({ value }: { value: number | null }) {
-  if (value === null) {
-    return (
-      <div className="w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 bg-cream-200 text-bark-500 font-semibold" title="No confidence was reported for these changes">
-        <span className="text-[11px] leading-tight text-center">Not<br />reported</span>
-      </div>
-    );
-  }
-  const pct = Math.round(value * 100);
-  return (
-    <div className={cn(
-      'w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 text-white font-bold',
-      pct >= 80 ? 'bg-pine-500' : pct >= 50 ? 'bg-amber-400' : 'bg-red-400'
-    )}>
-      <span className="text-lg leading-none">{pct}</span>
-      <span className="text-[10px] leading-none opacity-80">%</span>
-    </div>
   );
 }
 

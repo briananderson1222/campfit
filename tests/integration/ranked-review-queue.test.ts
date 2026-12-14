@@ -97,6 +97,66 @@ describe('getRankedReviewQueue', () => {
     await closeTestPool();
   });
 
+  it('withdraws only evidence superseded since observation and protects every field on a source change', async () => {
+    const pool = getTestPool();
+    const campId = await insertCamp(pool);
+    const proposedChanges = {
+      ...diff('Aurora'),
+      contactPhone: { old: '303-555-1111', new: '303-555-2222' },
+    };
+    const base = { campId, proposedChanges, overallConfidence: 0.99 };
+    const old = await insertProposal(pool, { ...base, crawlRunId: await insertCrawlRun(pool), status: 'SKIPPED' });
+    await pool.query(`UPDATE "CampChangeProposal" SET "createdAt"=now()-interval '2 days',
+      "appliedFields"=ARRAY['city'] WHERE id=$1`, [old]);
+    await pool.query(`INSERT INTO "CampChangeLog" ("campId","fieldName","changedAt","changedBy")
+      VALUES ($1,'city',now()-interval '1 day','reviewer')`, [campId]);
+    const id = await insertProposal(pool, { ...base, crawlRunId: await insertCrawlRun(pool) });
+    const queue = await getRankedReviewQueue({ campId });
+    expect(queue.batchReady[0]).toMatchObject({ id, batchEligibleFieldCount: 1, newerFields: [],
+      fieldCorroboration: { city: { exact: false }, contactPhone: { exact: true } } });
+    await pool.query(`INSERT INTO "CampChangeLog" ("campId","fieldName","changedAt","changedBy")
+      VALUES ($1,'websiteUrl',now()+interval '1 second','reviewer')`, [campId]);
+    const changed = await getRankedReviewQueue({ campId, focus: 'changed' });
+    expect(changed.batchReady).toHaveLength(0);
+    expect(changed.needsReview[0]).toMatchObject({ id, newerFields: ['city', 'contactPhone'] });
+  });
+
+  it('sends a repeated registration date to individual review after a status edit while retaining unrelated evidence', async () => {
+    const pool = getTestPool();
+    const campId = await insertCamp(pool);
+    const base = { campId, overallConfidence: 0.99, proposedChanges: {
+      ...diff('Aurora'),
+      registrationOpenDate: { old: '2099-02-01', new: '2099-01-07', excerpt: 'Opens January 7, 2099' },
+    } };
+    await insertProposal(pool, { ...base, crawlRunId: await insertCrawlRun(pool), status: 'SKIPPED' });
+    const id = await insertProposal(pool, { ...base, crawlRunId: await insertCrawlRun(pool) });
+    expect((await getRankedReviewQueue({ campId })).batchReady[0]?.batchEligibleFieldCount).toBe(2);
+    await pool.query(`INSERT INTO "CampChangeLog" ("campId","fieldName","changedAt","changedBy")
+      VALUES ($1,'registrationStatus',now()+interval '1 second','reviewer')`, [campId]);
+    expect((await getRankedReviewQueue({ campId })).batchReady[0]).toMatchObject({
+      id, batchEligibleFieldCount: 1, newerFields: [], contextFields: ['registrationStatus'],
+      fieldCorroboration: { city: { exact: true }, registrationOpenDate: { exact: false } },
+    });
+  });
+
+  it('withholds expired registration and missing suites and sends incomplete or old crawls to individual review', async () => {
+    const pool = getTestPool();
+    const campId = await insertCamp(pool);
+    const proposedChanges = {
+      ...diff('Aurora'),
+      address: { old: '100 Main St, Suite 120', new: '100 Main St' },
+      registrationOpenDate: { old: '2020-02-01', new: '2020-01-07' },
+    };
+    const base = { campId, proposedChanges, overallConfidence: 0.99 };
+    await insertProposal(pool, { ...base, crawlRunId: await insertCrawlRun(pool), status: 'SKIPPED' });
+    const id = await insertProposal(pool, { ...base, crawlRunId: await insertCrawlRun(pool) });
+    expect((await getRankedReviewQueue({ campId })).batchReady[0]?.batchEligibleFieldCount).toBe(1);
+    await pool.query(`UPDATE "CampChangeProposal" SET "rawExtraction"='{"incomplete":{"reason":"limit"}}' WHERE id=$1`, [id]);
+    expect((await getRankedReviewQueue({ campId })).batchReady).toHaveLength(0);
+    await pool.query(`UPDATE "CampChangeProposal" SET "rawExtraction"='{}',"createdAt"=now()-interval '31 days' WHERE id=$1`, [id]);
+    expect((await getRankedReviewQueue({ campId })).needsReview[0]?.id).toBe(id);
+  });
+
   it('surfaces true for exact stored low-risk evidence and false for missing provenance', async () => {
     const pool = getTestPool();
     const store = createInMemorySnapshotStore();

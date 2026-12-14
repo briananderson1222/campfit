@@ -199,14 +199,17 @@ export function hasImpossibleSessionDay(excerpt: string): boolean {
   return false;
 }
 
-/**
- * A date line that states more than one year is accepted only as one session
- * stated in full across a year boundary: exactly two dates, each followed by
- * its own four-digit year, joined by a range joiner ("-", "to", "through",
- * "until"), the second not before the first, and no other year on the line.
- * Returns the two dates, `YYYY-MM-DD`, or null.
- */
-export function sessionStatedInFull(line: string): { start: string; end: string } | null {
+// Registration sometimes opens in a different year from the camp itself.
+// A heading or a copyright year must never supply the year of a quoted date.
+export function registrationDateInQuote(excerpt: string, value: string): boolean {
+  const day = value.slice(0, 10);
+  return excerpt.split("\n").some((line) => {
+    const dates = explicitDates(line);
+    return dates?.some((date) => date.iso === day) || line.match(/\b\d{4}-\d{2}-\d{2}\b/g)?.includes(day);
+  });
+}
+
+function explicitDates(line: string) {
   const dates: { iso: string; from: number; to: number; year: number }[] = [];
   for (const match of line.matchAll(FULL_DATE_RE)) {
     const g = match;
@@ -225,6 +228,19 @@ export function sessionStatedInFull(line: string): { start: string; end: string 
     if (iso === null) return null;
     dates.push({ iso, from: match.index!, to: match.index! + match[0].length, year });
   }
+  return dates;
+}
+
+/**
+ * A date line that states more than one year is accepted only as one session
+ * stated in full across a year boundary: exactly two dates, each followed by
+ * its own four-digit year, joined by a range joiner ("-", "to", "through",
+ * "until"), the second not before the first, and no other year on the line.
+ * Returns the two dates, `YYYY-MM-DD`, or null.
+ */
+export function sessionStatedInFull(line: string): { start: string; end: string } | null {
+  const dates = explicitDates(line);
+  if (!dates) return null;
   if (dates.length !== 2) return null;
   if ([...line.matchAll(ANY_DATE_RE)].length !== 2) return null;
   const [first, second] = dates as [typeof dates[0], typeof dates[0]];

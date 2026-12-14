@@ -10,23 +10,25 @@
 import type { CrawlCampLogEntry, CrawlRun } from '@/lib/admin/types';
 import { listFieldLabel } from '@/lib/admin/proposal-extraction-status';
 
-export type CampLogOutcome = 'error' | 'incomplete' | 'changed' | 'unchanged';
+export type CampLogOutcome = 'preserved' | 'error' | 'incomplete' | 'changed' | 'unchanged';
 
-export function campLogOutcome(entry: Pick<CrawlCampLogEntry, 'status' | 'incomplete'>): CampLogOutcome {
+export function campLogOutcome(entry: Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete'>): CampLogOutcome {
+  if (entry.status === 'review_preserved' || entry.error?.startsWith('review-preserved:')) return 'preserved';
   if (entry.status === 'error') return 'error';
   if (entry.incomplete) return 'incomplete';
   return entry.status === 'ok' ? 'changed' : 'unchanged';
 }
 
-export function campLogOutcomeCounts(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'incomplete'>[]): Record<CampLogOutcome, number> {
-  const counts: Record<CampLogOutcome, number> = { error: 0, incomplete: 0, changed: 0, unchanged: 0 };
+export function campLogOutcomeCounts(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete'>[]): Record<CampLogOutcome, number> {
+  const counts: Record<CampLogOutcome, number> = { preserved: 0, error: 0, incomplete: 0, changed: 0, unchanged: 0 };
   for (const entry of entries) counts[campLogOutcome(entry)]++;
   return counts;
 }
 
 /** The expanded row's explanation line, or null when the outcome needs none. */
-export function campLogOutcomeNote(entry: Pick<CrawlCampLogEntry, 'status' | 'incomplete' | 'fieldsChanged' | 'skipped' | 'notProposedAgain'>): string | null {
+export function campLogOutcomeNote(entry: Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete' | 'fieldsChanged' | 'skipped' | 'notProposedAgain'>): string | null {
   const outcome = campLogOutcome(entry);
+  if (outcome === 'preserved') return 'The crawl could not safely replace an open review. Check the saved choices and any newer listing edits before recrawling.';
   const held = entry.notProposedAgain ?? [];
   // Not "the page agrees with the data": the model read these differently.
   if (outcome === 'unchanged' && held.length > 0) return `No new proposal — ${notProposedAgainNote(held)}`;
@@ -95,7 +97,7 @@ export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'model
  * pages whose extraction ran (errors excluded). The rate the owner watches
  * after a Traverse or model change.
  */
-export function outputCapCount(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'incomplete'>[]): { truncated: number; extracted: number } {
+export function outputCapCount(entries: readonly Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete'>[]): { truncated: number; extracted: number } {
   const extracted = entries.filter((entry) => entry.status !== 'error');
   return { truncated: extracted.filter((entry) => entry.incomplete?.outputTruncated === true).length, extracted: extracted.length };
 }
@@ -103,10 +105,14 @@ export function outputCapCount(entries: readonly Pick<CrawlCampLogEntry, 'status
 /** Partial runs finish as COMPLETED. A retry should never reprocess successes. */
 export function retryTargets(run: Pick<CrawlRun, 'campLog' | 'errorLog' | 'campIds' | 'status'>): string[] {
   if (run.status === 'RUNNING') return [];
-  const failed = new Set((run.errorLog ?? []).map(item => item.campId));
+  const failed = new Set<string>();
   const done = new Set<string>();
+  for (const item of run.errorLog ?? []) {
+    if (item.error?.startsWith('review-preserved:')) done.add(item.campId);
+    else failed.add(item.campId);
+  }
   for (const item of run.campLog ?? []) {
-    if (item.status === 'error') failed.add(item.campId);
+    if (campLogOutcome(item) === 'error') failed.add(item.campId);
     else done.add(item.campId);
   }
   const targets = run.status === 'FAILED' ? [...(run.campIds ?? []), ...failed] : [...failed];

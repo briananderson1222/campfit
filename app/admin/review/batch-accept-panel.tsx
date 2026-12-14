@@ -1,6 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { areaName } from '@/lib/communities';
+import { humanizeFieldName } from '@/lib/admin/survey-presentation';
+import { formatCampDate } from '@/lib/date-format';
 import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -94,9 +97,9 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
 
   return (
     <div className="space-y-3">
-      <div className="sticky top-0 z-10 glass-panel px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+      <div className="glass-panel p-3 flex items-center justify-between gap-3 flex-wrap">
         <p className="text-sm text-bark-500">
-          Select changes that match across crawls. Accepting updates the public listings.
+          Two or more crawls suggested the same value. Check each source before applying selected changes to the listings.
         </p>
         <button
           onClick={submitBatch}
@@ -118,14 +121,16 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
 
       {proposals.map((proposal) => {
         const changeCount = Object.keys(proposal.proposedChanges).length;
-        const chips = corroboratedFieldChips(proposal);
+        const chips = corroboratedFieldChips(proposal).filter(chip=>chip.selectable);
+        const remaining = changeCount-chips.length;
+        const href = `/admin/review/${proposal.id}${queueSearch ? `?${queueSearch}` : ''}`;
         return (
-          <div key={proposal.id} className="glass-panel p-5">
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-semibold text-bark-700 truncate">
+          <div key={proposal.id} className="glass-panel p-3 sm:p-5 wrap-anywhere">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <h3 className="font-semibold text-bark-700">
                 <Link prefetch={false} className="underline" href={`/admin/review/${proposal.id}${queueSearch ? `?${queueSearch}` : ''}`}>{proposal.campName}</Link>
               </h3>
-              <span className="text-xs text-bark-300 shrink-0">{proposal.communitySlug}</span>
+              <span className="text-xs text-bark-300 shrink-0">Area · {areaName(proposal.communitySlug??'')}</span>
               <ShadowAutoAcceptBadge show={proposal.shadowAutoAccept} />
               <span className="ml-auto text-xs font-semibold text-pine-600 shrink-0">
                 {(() => {
@@ -135,8 +140,10 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
               </span>
             </div>
             <p className="text-xs text-bark-400 mb-2">
-              {changeCount} field{changeCount !== 1 ? 's' : ''} changed
+              {formatCampDate(proposal.createdAt)} · {chips.length} selectable · {remaining} for individual review
             </p>
+            <Link className="inline-block text-sm underline font-semibold pb-3" prefetch={false} href={href}>Review all {changeCount} suggestions</Link>
+            {!!proposal.contextFields?.length && <p className="mb-2">Other fields changed after this crawl. Check related edits before applying.</p>}
             <div className="space-y-1.5">
               {chips.map((chip) => {
                 const key = selectionKey(proposal.id, chip.field);
@@ -158,10 +165,10 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
                             checked={selected.has(key)}
                             onChange={() => toggle(proposal.id, chip.field)}
                             disabled={state === 'running' || (result != null && result.status === 'applied')}
-                            className="w-3.5 h-3.5 accent-pine-600"
+                            className="w-5 h-5 accent-pine-600"
                           />
                         )}
-                        {chip.field}
+                        {humanizeFieldName(chip.field)}
                         {result && (
                           result.status === 'applied'
                             ? <CheckCircle2 className="w-3 h-3 text-pine-600" />
@@ -204,7 +211,8 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
                     )}
                     <details className="mt-1.5 text-xs text-bark-400">
                       <summary className="cursor-pointer select-none text-[11px] font-semibold text-bark-400 hover:text-pine-600">
-                        Evidence{chip.excerptPreview ? ` — “${chip.excerptPreview}”` : ' — no excerpt provided'}
+                        Source excerpt · {chip.corroboratingCount+1} matching crawls
+                        {proposal.fieldCorroboration[chip.field]?.sameSourceUrl && ' · Same page seen again'}
                       </summary>
                       <div className="mt-2 flex items-start gap-1.5 rounded-md bg-white/70 px-2.5 py-2">
                         <Quote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />

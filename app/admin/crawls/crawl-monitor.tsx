@@ -8,6 +8,7 @@ import {
   ExternalLink, RefreshCw, Loader2, Clock,
 } from 'lucide-react';
 import { safeExternalHref } from '@/lib/admin/safe-url';
+import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { cn } from '@/lib/utils';
 import { CrawlModal } from '@/app/admin/crawl-modal';
 import { SchedulePanel } from './schedule-panel';
@@ -70,6 +71,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
         <span className="flex-1 font-medium text-bark-600 truncate">{entry.campName}</span>
         <span className="text-xs text-bark-300 shrink-0">{Math.round(entry.durationMs / 1000)}s</span>
 
+        {outcome === 'preserved' && <span className="text-xs font-semibold text-amber-800">Review preserved</span>}
         {entry.calendarWarning && <span className="text-xs font-bold text-amber-800">Older calendar</span>}
         {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">Check PDF</span>}
         {outcome === 'incomplete' && (
@@ -129,13 +131,14 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
             <div className="flex flex-wrap gap-1 mt-1">
               {entry.fieldsChanged.map(f => (
                 <span key={f} className="text-xs px-1.5 py-0.5 bg-pine-50 border border-pine-200 text-pine-700 rounded">
-                  {f}
+                  {humanizeFieldName(f)}
                 </span>
               ))}
             </div>
           )}
 
-          {entry.error && (
+          {outcome === 'preserved' && <Link className="text-sm underline" href={'/admin/review?campId='+encodeURIComponent(entry.campId)}>Check current review</Link>}
+          {entry.error && outcome !== 'preserved' && (
             <p className="text-xs text-red-500 bg-red-50 border border-red-100 rounded px-2 py-1 mt-1">
               {entry.error}
             </p>
@@ -264,6 +267,7 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
                         <span className="text-pine-600 font-medium">{counts.changed} changed</span>
                         <span>·</span>
                         <span>{counts.unchanged} unchanged</span>
+                        {counts.preserved > 0 && <span>· {counts.preserved} reviews preserved</span>}
                         {counts.incomplete > 0 && (
                           <><span>·</span><span className="text-amber-700 font-medium">{counts.incomplete} incomplete</span></>
                         )}

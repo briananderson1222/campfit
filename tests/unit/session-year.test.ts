@@ -16,7 +16,7 @@ import { runTraverseExtraction } from '@/lib/ingestion/traverse-extractor';
 import { assembleItems } from '@/lib/ingestion/traverse-item-grouping';
 import { assembledItemToDiffInputs } from '@/lib/ingestion/traverse-diff-inputs';
 import { preparedTextOf } from '@/lib/ingestion/prepared-text';
-import { excerptStatesOnlyYearOf, yearsStatedIn } from '@/lib/ingestion/session-year';
+import { excerptStatesOnlyYearOf, registrationDateInQuote, yearsStatedIn } from '@/lib/ingestion/session-year';
 import { RowCitations } from '@/app/admin/review/[id]/row-citations';
 import { createReplayProvider } from '../fixtures/real-crawl/replay';
 
@@ -681,6 +681,19 @@ describe('provider date errors', () => {
     for (const [line, first, last] of [['February 29, 2028', '2028-02-29', '2028-02-29'], ['April 30–May 2, 2027', '2027-04-30', '2027-05-02']] as const) {
       const { item } = await extract([line], session(first, last, line));
       expect(item.schedules).toHaveLength(1);
+    }
+  });
+});
+
+describe('registration year evidence', () => {
+  it('does not assign the current year or next season to a yearless January opening', () => {
+    const excerpt = 'Registration Opens January 12th. Summer Camp 2027. Final payment due May 1, 2026.';
+    expect(registrationDateInQuote(excerpt, '2026-01-12')).toBe(false);
+    expect(registrationDateInQuote(excerpt, '2027-01-12')).toBe(false);
+  });
+  it('accepts multiple common forms of a complete date', () => {
+    for (const text of ['January 12th, 2027', 'Jan 12 2027', '1/12/2027', '2027-01-12']) {
+      expect(registrationDateInQuote(text, '2027-01-12')).toBe(true);
     }
   });
 });

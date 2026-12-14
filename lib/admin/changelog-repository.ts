@@ -25,8 +25,8 @@ export async function writeChangeLogs(
   const pool = client ?? getPool();
   for (const entry of entries) {
     await pool.query(
-      `INSERT INTO "CampChangeLog" ("campId", "proposalId", "changedBy", "fieldName", "oldValue", "newValue", "changeType")
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      `INSERT INTO "CampChangeLog" ("campId", "proposalId", "changedBy", "fieldName", "oldValue", "newValue", "changeType", "changedAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp())`,
       [
         entry.campId,
         entry.proposalId,

@@ -5,6 +5,7 @@ import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ENUM_OPTIONS, labelFor } from '@/lib/enums';
 import { CAMP_TYPE_DESCRIPTIONS } from '@/lib/types';
+import { validRegistrationDay } from '@/lib/admin/proposal-classification';
 import { formatCampDate } from '@/lib/date-format';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 
@@ -126,7 +127,7 @@ export function CampFieldValue({
   if (str.match(/^\d{4}-\d{2}-\d{2}/)) {
     return (
       <p className={cn('leading-relaxed', highlight ? 'text-pine-700 font-medium dark:text-pine-200' : 'text-bark-500 dark:text-cream-300')}>
-        {formatCampDate(str)}
+        {displayDay(str)}
       </p>
     );
   }
@@ -548,11 +549,15 @@ export function formatGradeValue(value: unknown): string {
   return Number(value) === 0 ? 'K' : String(value);
 }
 
+function displayDay(value: string) {
+  const day = value.slice(0, 10);
+  if (!validRegistrationDay(day) || !Number.isFinite(Date.parse(value))) return `Check date · ${value}`;
+  return formatCampDate(day);
+}
+
 function dateRange(start: unknown, end: unknown) {
   if (!start && !end) return null;
-  return [start, end].filter(Boolean).map((value) => (
-    formatCampDate(String(value), { month: 'short', day: 'numeric' })
-  )).join(' - ');
+  return [start, end].filter(Boolean).map(value => displayDay(String(value))).join(' – ');
 }
 
 function timeRange(start: unknown, end: unknown) {

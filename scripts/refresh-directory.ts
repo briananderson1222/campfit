@@ -44,7 +44,7 @@ async function refresh() {
   }
   resolveExtractionProvider();
   const renderImpl = tryCreateCampfitRenderImpl();
-  const totals = { processed: 0, errors: 0, incomplete: 0, proposals: 0 };
+  const totals = { processed: 0, errors: 0, preserved: 0, incomplete: 0, proposals: 0 };
   const failures: Record<string, number> = {};
   const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
   const failedPages = new Set<string>();
@@ -71,6 +71,7 @@ async function refresh() {
     if (!run) throw new Error('Run missing');
     totals.processed += run.processedCamps;
     totals.errors += run.errorCount;
+    totals.preserved += run.campLog.filter(item => item.status === 'review_preserved').length;
     totals.incomplete += run.campLog.filter(item => item.incomplete).length;
     totals.proposals += run.newProposals;
     log('Batch totals', JSON.stringify({ ...totals, failures }));

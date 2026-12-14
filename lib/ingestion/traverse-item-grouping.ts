@@ -58,7 +58,7 @@ import { assignGlobalItemIndices, hasMixedItemIndices } from "./traverse-item-in
 export { assignGlobalItemIndices } from "./traverse-item-indices";
 import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
-import { hasImpossibleSessionDay, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
+import { hasImpossibleSessionDay, registrationDateInQuote, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
 import {
   CAMP_TARGET_SCHEMA,
   ENUM_ARRAY_SCHEMA_PATHS,
@@ -170,6 +170,11 @@ function screenValue(relPath: string, value: unknown, excerpt: string): { ok: tr
         return yearOnADateLine(excerpt, value as string, relPath.endsWith("endDate") ? "end" : "start")
           ? { ok: true, value }
           : { ok: false, why: YEAR_NOT_IN_QUOTE };
+      }
+      if (relPath === "registrationOpenDate" || relPath === "registrationCloseDate") {
+        return registrationDateInQuote(excerpt, value as string)
+          ? { ok: true, value }
+          : { ok: false, why: "the citation does not give this exact registration day, month and year" };
       }
       return excerpt.includes((value as string).slice(0, 4))
         ? { ok: true, value }

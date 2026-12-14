@@ -1,3 +1,6 @@
+import { CONTEXT_FIELDS_SQL, NEWER_FIELDS_SQL, PAST_REGISTRATION_SQL } from '@/lib/admin/review-conflicts';
+import { registrationDateInQuote } from '@/lib/ingestion/session-year';
+import { validRegistrationDay } from '@/lib/admin/proposal-classification';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
@@ -28,13 +31,33 @@ async function report() {
     if (schema.crawl) console.log('Queue', JSON.stringify(await getQueueSummary(undefined, client)));
     const { rows: [reviews] } = await client.query(`
       SELECT count(*)::int AS proposals,
-        count(*) FILTER (WHERE cp."createdAt" < now() - interval '30 days')::int AS older_than_month,
-        count(*) FILTER (WHERE cp."snapshotRef" IS NULL)::int AS missing_snapshot_ref,
-        count(*) FILTER (WHERE cp."proposedChanges" ? 'schedules')::int AS with_dates,
-        count(*) FILTER (WHERE cp."proposedChanges" ? 'pricing')::int AS with_prices
-      FROM "CampChangeProposal" cp JOIN "Camp" c ON c.id = cp."campId"
-      WHERE cp.status = 'PENDING' AND ${ACTIVE_CAMP_SQL}`);
+        count(*) FILTER (WHERE cardinality(${CONTEXT_FIELDS_SQL})>0)::int AS edited_since_crawl,
+        count(*) FILTER (WHERE cardinality(${NEWER_FIELDS_SQL})>0)::int AS conflicting,
+        count(*) FILTER (WHERE ${PAST_REGISTRATION_SQL})::int AS past_registration,
+        count(*) FILTER (WHERE p."createdAt" < now() - interval '30 days')::int AS older_than_month,
+        count(*) FILTER (WHERE p."snapshotRef" IS NULL)::int AS missing_snapshot_ref,
+        count(*) FILTER (WHERE p."proposedChanges" ? 'schedules')::int AS with_dates,
+        count(*) FILTER (WHERE p."proposedChanges" ? 'pricing')::int AS with_prices
+      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
+      WHERE p.status = 'PENDING' AND ${ACTIVE_CAMP_SQL}`);
     console.log('Queue reviews', JSON.stringify(reviews));
+    // Distinguish a past opening that was already old at capture from a
+    // review that aged in the queue. Do not publish the quote or listing.
+    const { rows: openings } = await client.query<{ day: string; excerpt: string | null; observed: string }>(`
+      SELECT p."proposedChanges"#>>'{registrationOpenDate,new}' AS day,
+        p."proposedChanges"#>>'{registrationOpenDate,excerpt}' AS excerpt,
+        to_char(COALESCE(r."startedAt",p."createdAt") AT TIME ZONE 'America/Denver','YYYY-MM-DD') AS observed
+      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId"
+        LEFT JOIN "CrawlRun" r ON r.id=p."crawlRunId"
+      WHERE p.status='PENDING' AND ${ACTIVE_CAMP_SQL}
+        AND p."proposedChanges" ? 'registrationOpenDate'
+        AND NOT 'registrationOpenDate' = ANY(COALESCE(p."appliedFields",'{}'))`);
+    const pastAtCapture = openings.filter(row => validRegistrationDay(row.day) && row.day < row.observed);
+    console.log('Registration evidence', JSON.stringify({
+      pending: openings.length, pastAtCapture: pastAtCapture.length,
+      pastWithoutExactQuote: pastAtCapture.filter(row => !registrationDateInQuote(row.excerpt ?? '', row.day)).length,
+      invalid: openings.filter(row => !validRegistrationDay(row.day)).length,
+    }));
     const { rows: problems } = await client.query<{ slug: string; issue: string | null }>(`
       WITH errors AS (
         SELECT DISTINCT ON (e->>'campId') e->>'campId' AS id, e->>'error' AS issue, r."startedAt"

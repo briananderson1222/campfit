@@ -8,6 +8,7 @@ import {
 } from '@kontourai/survey/review-workbench';
 import type { CampReviewQueueSession } from './survey-review-items';
 import { SurveyReviewSessionStaleError } from './survey-review-sessions';
+import { needsSeasonCheck } from './proposal-classification';
 import type { CampChangeProposal } from './types';
 
 export interface SurveyReviewApplyResult {
@@ -122,6 +123,14 @@ export function deriveCampApplyFromSurveySession(opts: {
     throw new SurveyReviewApplyError(
       applyResult.issues.map((issue) => issue.message).join(' '),
     );
+  }
+
+  for (const result of applyResult.results) {
+    const field = opts.session.items.find(item => item.metadata.name === result.reviewItemName)?.spec.target;
+    if (field && !alreadyApplied.has(field) && result.decision === 'accept-proposed' &&
+        needsSeasonCheck(field, result.effectiveValue, applyResult.replayedSession.notesByItemName[result.reviewItemName])) {
+      throw new SurveyReviewApplyError('This registration date has passed. Change the decision and confirm the season before applying it.');
+    }
   }
 
   const actions = applyResult.actions.map((mapping) => mapping.action);

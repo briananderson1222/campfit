@@ -154,7 +154,7 @@ test('Survey saves a correction, retries a failed save, and preserves the decisi
   });
   expect(stale.status()).toBe(409);
   await apply.click();
-  await expect(status.getByTestId('undo-decision')).toBeDisabled();
+  await expect(status.getByTestId('undo-decision')).toHaveCount(0);
   expect(
     (
       await db.query(
@@ -650,11 +650,18 @@ test('stale reviewer reloads without overwriting another decision or its author'
     const path = '/admin/review/shared-review';
     await login(page, 'admin', path);
     await login(second, 'moderator', path);
+    // Ensure the moderator actually opened the original version before the first write.
+    await expect(second.getByText('0 of 2 decisions saved')).toBeVisible();
+    await expect(button(second, 'Reject All')).toBeEnabled();
     await page.locator('[data-field="city"]').getByTestId('keep-current').click();
     await expect(page.getByText('1 of 2 decisions saved')).toBeVisible();
     const description = second.locator('[data-field="description"]');
     second.once('dialog', (d) => d.accept());
+    const reject = second.waitForResponse(r => r.url().endsWith('/shared-review/reject'));
     await button(second, 'Reject All').click();
+    const rejection = await reject;
+    expect(rejection.request().postDataJSON().expectedEventCount).toBe(0);
+    expect(rejection.status()).toBe(409);
     await expect(second.getByText(/The review changed/)).toBeVisible();
     await description.getByTestId('use-proposed').click();
     await expect(second.getByText(/Saved decisions changed/)).toBeVisible();
@@ -971,7 +978,7 @@ test('accept two matching fields in bulk and resolve only the remaining change i
   await page.getByRole('link', { name: 'Trail Days', exact: true }).click();
   await expect(button(page, 'Apply & Resolve')).toBeDisabled();
   await expect(page.locator('[data-field="city"]').getByTestId('field-chip')).toHaveText('Applied');
-  await expect(page.locator('[data-field="city"]').getByTestId('use-proposed')).toBeDisabled();
+  await expect(page.locator('[data-field="city"]').getByTestId('use-proposed')).toHaveCount(0);
   const session = await db.query(`SELECT id FROM "SurveyReviewSession" WHERE "proposalId"='hike-batch-now'`);
   const premature = await page.request.post('/api/admin/review/hike-batch-now/approve', {
     data: { reviewSessionId: session.rows[0].id, expectedEventCount: 0 },
@@ -1047,7 +1054,7 @@ test('a moderator follows a run to the correct changes and keeps the review filt
       ('check-city','paint','https://arts.example/paint','link-review','{"city":{"old":"Denver","new":"Aurora","mode":"update"}}',0.5,'{"incomplete":{"reason":"provider-failure"}}');
   `);
   await db.query(`UPDATE "CampChangeProposal"
-    SET "proposedChanges" = '{"schedules":{"old":[],"new":[{"startDate":"2099-06-01"}],"mode":"update"}}'
+    SET status='PENDING', "proposedChanges" = '{"schedules":{"old":[],"new":[{"startDate":"2099-06-01"}],"mode":"update"}}'
     WHERE id='shared-review'`);
   await login(page, 'moderator', '/admin/crawls?runId=link-review');
   await page.getByRole('link', { name: 'Review upcoming sessions for 1 camp' }).click();
@@ -1397,13 +1404,13 @@ test('families can distinguish sessions on the same dates and download one choic
   // The fixture may sort past the initial batch after other admin scenarios.
   await page.getByLabel('Search camps', { exact: true }).fill('Summer Studio');
   const card = page.locator('.camp-card').filter({ hasText: 'Summer Studio' }).first();
-  await expect(card).toContainText('Opens Jan 8 at 9:00 AM MT');
+  await expect(card).toContainText('Opens Jan 8, 2099 at 9:00 AM MT');
   expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto('/c/denver/compare?camps=studio,print');
   const meals = page.getByRole('row').filter({ hasText: 'Lunch' });
   await expect(meals).toContainText(lunch);
   await expect(meals).toContainText('Check with the camp');
-  await expect(page.getByText('Opens Jan 8 at 9:00 AM MT')).toBeVisible();
+  await expect(page.getByText('Opens Jan 8, 2099 at 9:00 AM MT')).toBeVisible();
 });
 
 test('a moderator adds dates and fees to a discovery, publishes it and finds the decision', async ({page})=>{
@@ -2091,4 +2098,135 @@ test('an approved representative submits a sourced correction for moderation wit
     await page.reload();
     await expect(page.getByText('Request listing access')).toBeVisible();
   } finally {await admin.close();await db.query(`DELETE FROM "Camp" WHERE id='grant-test'`);}
+});
+
+test('a phone reviewer returns from camp data, protects later edits and corrects a stale registration year', async ({
+  page,
+}) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,city,"websiteUrl","communitySlug","campType",category,description)
+   VALUES ('journal','journal','Gym Club','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old description');
+   INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel","createdAt") VALUES
+   ('journal-review','journal','https://gym.example/', '{
+     "registrationOpenDate":{"old":null,"new":"2026-01-07","excerpt":"January 7, 2026"},
+     "description":{"old":"Old description","new":"Earlier suggestion"},
+     "city":{"old":"Denver","new":"Aurora"}
+    }',0.99,'fixture',now()-interval '60 days')`);
+  try {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await login(page, 'moderator', '/admin/review');
+    await page.getByRole('link', {name:'Past registration dates'}).click();
+    await page.locator('a[href^="/admin/review/journal-review"]').first().click();
+    await expect(page).toHaveURL(/journal-review/);
+    const field = (key: string) => page.locator('[data-testid="review-field"][data-field="' + key + '"]');
+    const date = field('registrationOpenDate');
+    await expect(date).toContainText('This date has passed');
+    await expect(date).toContainText('was already past when this crawl ran');
+    await expect(date.getByTestId('use-proposed')).toBeDisabled();
+    await date.getByRole('checkbox', {name:/I checked that Jan 7, 2026/}).check();
+    await date.getByTestId('use-proposed').click();
+    await expect(date).toContainText('Checked 2026-01-07 against the provider for this season.');
+    await field('description').getByTestId('use-proposed').click();
+    await expect(page.getByText('2 of 3 decisions saved')).toBeVisible();
+    await page.route('**/api/admin/camps/journal/crawl', route => {
+      expect(route.request().postDataJSON().replaceReview).toMatchObject({ id: 'journal-review', expectedEventCount: 3 });
+      return route.fulfill({ status: 503, json: { error: 'Provider unavailable' } });
+    });
+    page.once('dialog', (dialog) => dialog.accept());
+    await button(page, 'Recrawl and replace if successful').click();
+    await expect(page.getByText('Provider unavailable')).toBeVisible();
+    await page.getByRole('link', { name: 'View camp data' }).click();
+    await expect(page).toHaveURL(/admin\/camps\/journal$/);
+    await expect(page.getByRole('heading', { name: /Gym Club/ }).first()).toBeVisible();
+    await db.query(`UPDATE "Camp" SET name='Gym Club North', description='Latest description' WHERE id='journal';
+    INSERT INTO "CampChangeLog"("campId","changedBy","fieldName") VALUES ('journal','admin','description'),('journal','admin','name')`);
+    await page.goBack();
+    await expect(page).toHaveURL(/journal-review/);
+    await expect(page.getByRole('heading', { name: 'Gym Club North' })).toBeVisible();
+    await expect(field('description')).toContainText('Latest description');
+    await expect(field('description').getByTestId('use-proposed')).toHaveCount(0);
+    await expect(page.getByText('2 of 3 decisions saved')).toBeVisible();
+    await expect(button(page, 'Apply & Keep Reviewing')).toBeDisabled();
+    await button(page, 'Keep all newer values (1)').click();
+    await date.getByTestId('undo-decision').click();
+    await date.getByTestId('edit-proposed-value').fill('2027-01-07');
+    await date.getByRole('button', { name: 'Use correction' }).click();
+    await field('city').getByTestId('keep-current').click();
+    await expect(page.getByText('3 of 3 decisions saved')).toBeVisible();
+    await page.reload();
+    await expect(date).toContainText('Jan 7, 2027');
+    await expect(date).toContainText('January 7, 2026');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(
+      await button(page, 'Record tools').evaluate((el) => getComputedStyle(el.parentElement!).position),
+    ).not.toBe('fixed');
+    await button(page, 'Apply & Resolve').click();
+    await expect(page).toHaveURL(/\/admin\/review\?focus=past-registration&page=1$/);
+    const {
+      rows: [camp],
+    } = await db.query(
+      `SELECT "registrationOpenDate"::text AS day,description,city,"fieldSources" FROM "Camp" WHERE id='journal'`,
+    );
+    expect(camp).toMatchObject({ day: '2027-01-07', city: 'Denver', description: 'Latest description' });
+    expect(camp.fieldSources.registrationOpenDate).toMatchObject({
+      excerpt: null,
+      sourceUrl: null,
+      correctedBy: 'moderator@campfit.test',
+    });
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='journal'`);
+  }
+});
+
+test('a late edit reopens the conflicting field with a one-step recovery and keeps unrelated decisions', async ({
+  page,
+}) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,city,"websiteUrl","communitySlug","campType",category,description)
+   VALUES ('late','late','Late change','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old');
+   INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel") VALUES
+   ('late-review','late','https://gym.example/', '{"description":{"old":"Old","new":"New"},"city":{"old":"Denver","new":"Aurora"}}',0.91,'fixture')`);
+  try {
+    await login(page, 'admin', '/admin/review/late-review');
+    await page.locator('[data-field="description"]').getByTestId('use-proposed').click();
+    await page.locator('[data-field="city"]').getByTestId('use-proposed').click();
+    await expect(page.getByText('2 of 2 decisions saved')).toBeVisible();
+    await db.query(`UPDATE "Camp" SET city='Golden' WHERE id='late';
+    INSERT INTO "CampChangeLog"("campId","changedBy","fieldName") VALUES ('late','admin','city')`);
+    await button(page, 'Apply & Resolve').click();
+    await expect(button(page, 'Keep all newer values (1)')).toBeVisible();
+    await expect(page.locator('[data-field="city"]')).toContainText('Golden');
+    await button(page, 'Keep all newer values (1)').click();
+    await button(page, 'Apply & Resolve').click();
+    await expect(page).toHaveURL(/\/admin\/review$/);
+    expect((await db.query(`SELECT city,description FROM "Camp" WHERE id='late'`)).rows).toEqual([
+      { city: 'Golden', description: 'New' },
+    ]);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='late'`);
+  }
+});
+
+test('unreadable old evidence blocks only the cited suggestion before applying', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,city,"websiteUrl","communitySlug","campType",category,description)
+   VALUES ('snapshot-old','snapshot-old','Missing page','Denver','https://gym.example/','denver','SUMMER_DAY','OTHER','Old');
+   INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel","snapshotRef") VALUES
+   ('old-review','snapshot-old','https://gym.example/', '{"description":{"old":"Old","new":"New","excerpt":"New"},"city":{"old":"Denver","new":"Aurora"}}',0.91,'fixture','invalid')`);
+  try {
+    await login(page, 'admin', '/admin/review/old-review');
+    const desc = page.locator('[data-field="description"]');
+    await expect(desc).toContainText('quoted text can’t be checked');
+    await expect(desc.getByTestId('use-proposed')).toBeDisabled();
+    await desc.getByTestId('keep-current').click();
+    await page.locator('[data-field="city"]').getByTestId('use-proposed').click();
+    await button(page, 'Apply & Resolve').click();
+    await expect(page).toHaveURL(/\/admin\/review$/);
+    expect((await db.query(`SELECT city,description FROM "Camp" WHERE id='snapshot-old'`)).rows[0]).toEqual({
+      city: 'Aurora',
+      description: 'Old',
+    });
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='snapshot-old'`);
+  }
 });

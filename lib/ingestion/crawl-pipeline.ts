@@ -47,7 +47,7 @@ import { createCampfitSnapshotStore } from './traverse-snapshot-store';
 import { startRun } from './crawl-run-tracker';
 import { looksLikeArtifactName } from './content-guards';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
-import { createProposal } from '@/lib/admin/review-repository';
+import { createProposal, type ReviewVersion } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordRecrawlFreshness } from './recrawl-freshness';
 import { recordExtractionMetrics } from '@/lib/admin/metrics-repository';
@@ -284,6 +284,7 @@ export interface CrawlOptions {
   campIds?: string[];
   dueOnly?: boolean;
   staleReviewsOnly?: boolean;
+  replaceReview?: ReviewVersion;
   /** Limit retries to the saved URLs shown in the failure queue, with no open reviews. */
   retryUrls?: ReadonlyMap<string, string>;
   retryExtraction?: boolean;
@@ -664,6 +665,7 @@ async function runKnownCampStrategy(
         // every attempt is recorded, a completed one advances `lastCrawledAt`,
         // and only a complete extraction records the text it read.
         let crawlCompleted = false;
+        let displayModel = 'unknown';
         let extractedContentDigest: string | undefined;
         try {
           // Fetch site hints for this domain
@@ -700,11 +702,13 @@ async function runKnownCampStrategy(
                 mode: 'live-with-capture',
                 fetchOptions: options.fetchOptions,
                 requiresRender: camp.requiresRender,
-                priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls),
+                // A stale-review sweep needs fresh evidence even if the page
+                // matches a prior crawl whose saved snapshot is gone.
+                priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
               });
           const durationMs = Date.now() - startMs;
-          const displayModel = withModelOverrideNote(result.model, options.model);
+          displayModel = withModelOverrideNote(result.model, options.model);
 
           // First Lookout enablement may classify byte-identical input while
           // replay still finds a DB-current change. Record crawl freshness,
@@ -772,7 +776,9 @@ async function runKnownCampStrategy(
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,
-                refreshGuard: options.staleReviewsOnly ? 'stale' : (options.dueOnly || options.retryUrls || options.retryExtraction) ? 'empty' : 'manual',
+                refreshGuard: options.staleReviewsOnly ? 'stale'
+                  : (options.dueOnly || options.retryUrls || options.retryExtraction) ? 'empty'
+                  : options.replaceReview ?? 'manual',
                 sourceUrl: camp.websiteUrl,
                 rawExtraction: result.rawExtraction,
                 proposedChanges,
@@ -829,7 +835,17 @@ async function runKnownCampStrategy(
           }
         } catch (err) {
           const error = err instanceof Error ? err.message : String(err);
-          await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error });
+          if (error.startsWith('review-preserved:')) {
+            // The guard kept a review intact. This is neither a fetch failure
+            // nor evidence of unchanged content. Do not advance freshness.
+            await tracker.recordItemOutcome({
+              status: 'review_preserved', campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              model: displayModel, durationMs: Date.now() - startMs, fieldsChanged: [],
+              proposalId: null, confidence: 0, newProposalsDelta: 0,
+            });
+          } else {
+            await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error });
+          }
         }
 
         // Scheduling state, written for every attempt so the queue advances
@@ -987,8 +1003,9 @@ async function runSourceSweepBody(
             if (!(error instanceof Error) || !error.message.startsWith('review-preserved:')) throw error;
             // A pending review for one course must not drop the rest of the catalog.
             await tracker.recordItemOutcome({
-              status: 'error', campId, campName: record.itemName, url: meta.sourceUrl,
-              model: record.extractionModel, durationMs: Date.now() - startMs, error: error.message,
+              status: 'review_preserved', campId, campName: record.itemName, url: meta.sourceUrl,
+              model: record.extractionModel, durationMs: Date.now() - startMs, fieldsChanged: [],
+              proposalId: null, confidence: record.overallConfidence, newProposalsDelta: 0,
             });
             return null;
           });

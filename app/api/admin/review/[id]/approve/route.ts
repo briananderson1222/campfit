@@ -55,6 +55,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
     if (error instanceof ReviewApplyProposalNotFoundError || error instanceof ReviewApplySessionNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }
+    if (error instanceof ReviewApplyConflictError && error.fields.length) {
+      return NextResponse.json({ error: 'The listing changed during review. Nothing was applied.', newerFields: error.fields }, { status: 409 });
+    }
     if (error instanceof SurveyReviewSessionStaleError || error instanceof ReviewApplyConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
@@ -84,6 +87,6 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       );
     }
     console.error('Approve error:', error);
-    return NextResponse.json({ error: String(error) }, { status: 500 });
+    return NextResponse.json({ error: 'Could not confirm the update. Reload the review to check saved decisions.' }, { status: 500 });
   }
 }
