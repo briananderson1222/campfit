@@ -13,6 +13,11 @@ on:
         type: choice
         default: report
         options: [sources, benchmark, report, enable-daily, refresh, evidence, stale-reviews, retry-extraction, retry-empty, retry-match]
+      benchmark_model:
+        description: "Model for the fixture benchmark only"
+        type: choice
+        default: glm-5.2
+        options: [glm-5.2, glm-5.4]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
@@ -75,6 +80,7 @@ jobs:
         timeout-minutes: 10
         run: pnpm exec tsx scripts/benchmark-extraction.ts
         env:
+          TRAVERSE_MODEL: ${{ inputs.benchmark_model == 'glm-5.4' && 'glm-5.4' || 'glm-5.2' }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
 
       - name: Activate daily refresh on untouched initial settings
