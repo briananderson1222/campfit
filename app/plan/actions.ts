@@ -14,7 +14,7 @@ export async function editPlan(form: FormData) {
   try {
     if (action === 'invite' || action === 'join') {
       const id = await inviteOrJoin(parent, action === 'join' ? { code: String(form.get('code') || '') }
-        : { area: String(form.get('area')), email: String(form.get('email') || '') });
+        : { area: String(form.get('area')), email: String(form.get('email') || ''), extra:String(form.get('extra') || '') });
       dest += id ? '?id='+id : '?error='+action;
     } else {
       const id = String(form.get('id'));

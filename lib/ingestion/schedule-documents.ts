@@ -25,3 +25,20 @@ export function scheduleDocuments(body: string, pageUrl: string): string[] {
   });
   return [...links];
 }
+
+// Never retain the URL or query parameters. A link is a lead for staff,
+// not evidence that a provider cancelled or changed a program.
+export function priorCalendar(body:string, pageUrl:string, season:number) {
+  if(!/year=20\d\d/i.test(body)) return undefined;
+  const $=load(body);
+  let prior=0;
+  $('a[href]').each((_,element)=>{
+    try {
+      const url=new URL($(element).attr('href')!,pageUrl);
+      if(!/^https?:$/.test(url.protocol) || !/schedule|calendar|registration/i.test(url.pathname)) return;
+      const year=url.searchParams.get('year');
+      if(year && /^20\d\d$/.test(year) && Number(year)<season) prior=Math.max(prior,Number(year));
+    } catch { /* Ignore malformed links. */ }
+  });
+  return prior ? 'A linked calendar opens in '+prior+'. Check the provider’s '+season+' dates before accepting changes.' : undefined;
+}

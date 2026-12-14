@@ -70,6 +70,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
         <span className="flex-1 font-medium text-bark-600 truncate">{entry.campName}</span>
         <span className="text-xs text-bark-300 shrink-0">{Math.round(entry.durationMs / 1000)}s</span>
 
+        {entry.calendarWarning && <span className="text-xs font-bold text-amber-800">Older calendar</span>}
         {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">Check PDF</span>}
         {outcome === 'incomplete' && (
           <span className="text-xs px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded-md font-semibold shrink-0">
@@ -107,6 +108,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
           </a>
           <p className="text-xs text-bark-300">{campLogModelLine(entry)}</p>
 
+          {entry.calendarWarning && <p className="text-amber-800">{entry.calendarWarning}</p>}
           {documents.length > 0 && (
             <div className="space-y-1 text-sm">
               <p>The provider linked these PDFs. This crawl only checked the web page.</p>

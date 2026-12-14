@@ -12,6 +12,7 @@ type Row = {
   endDate?: string;
   startTime?: string | null;
   endTime?: string | null;
+  scheduleId?:string|null;
   amount?: number;
   unit?: string;
 };
@@ -20,10 +21,12 @@ export function SeasonOption({
   campId,
   field,
   row,
+  sessions=[],
 }: {
   campId: string;
   field: 'schedules' | 'pricing';
   row?: Row;
+  sessions?: Row[];
 }) {
   const ready = useHydrated();
   const [editing, setEditing] = useState(false);
@@ -99,6 +102,12 @@ export function SeasonOption({
         </>
       ) : (
         <>
+          <label className="sm:col-span-2 min-w-0">Applies to
+            <select className={input} name="scheduleId" defaultValue={row?.scheduleId??''}>
+              <option value="">All sessions</option>
+              {sessions.map(s=><option key={s.id} value={s.id}>{s.startDate?.slice(0,10)} · {s.label}</option>)}
+            </select>
+          </label>
           <label>
             Fee in dollars
             <input

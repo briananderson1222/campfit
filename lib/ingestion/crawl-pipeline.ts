@@ -721,6 +721,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: 'error',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              calendarWarning: result.calendarWarning,
               scheduleDocuments: result.scheduleDocuments,
               model: displayModel, durationMs, error,
             });
@@ -750,6 +751,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: 'no_changes',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              calendarWarning: result.calendarWarning,
               scheduleDocuments: result.scheduleDocuments,
               model: displayModel,
               fieldsChanged: [],
@@ -800,6 +802,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: changesFound > 0 ? 'ok' : 'no_changes',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
+              calendarWarning: result.calendarWarning,
               scheduleDocuments: result.scheduleDocuments,
               model: displayModel,
               fieldsChanged: Object.keys(proposedChanges),

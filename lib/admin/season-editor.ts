@@ -85,6 +85,14 @@ export async function editSeason(campId: string, input: Record<string, unknown>,
           ).rows[0];
     if (action !== 'add' && !old)
       throw new DirectoryConflict('This option changed. Refresh before editing it.');
+    if (!schedule && values && input.scheduleId !== undefined) {
+      const linked=input.scheduleId;
+      if(typeof linked!=='string' || (linked && !(await client.query(
+        'SELECT FROM "CampSchedule" WHERE "campId"=$1 AND id=$2 AND "archivedAt" IS NULL FOR UPDATE',
+        [campId,linked],
+      )).rowCount)) throw new DirectoryConflict('Choose a current session from this camp.');
+      Object.assign(values,{scheduleId:linked||null});
+    }
     if (withdrawHours) {
       const { rows: [note] } = await client.query(
         'DELETE FROM "SessionHours" WHERE session=$1 AND xmin::text=$2 RETURNING *',
@@ -149,7 +157,7 @@ export async function editSeason(campId: string, input: Record<string, unknown>,
       const { rows } = await client.query<{ id: string }>(
         `SELECT id FROM "CampSchedule" WHERE "campId"=$1 AND "archivedAt" IS NULL
           AND ($2::text IS NULL OR id=$2)`,
-        [campId, old?.scheduleId ?? null],
+        [campId, old && updated && old.scheduleId!==updated.scheduleId ? null : old?.scheduleId ?? updated?.scheduleId ?? null],
       );
       await withdrawVerification(
         client,

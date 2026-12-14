@@ -1510,6 +1510,12 @@ async function applyRelationField(
     facts.appliedSchedules = sessionRowsToApply(diff, stored, facts.sessionTimesKept);
     const reconciliation = await applyScheduleReconciliation(client, proposal.campId, facts.appliedSchedules);
     orphaned = reconciliation.orphaned;
+    if (orphaned.length && (await client.query(
+      'SELECT FROM "CampPricing" WHERE "scheduleId"=ANY($1::text[]) LIMIT 1',
+      [orphaned.map(row=>row.id)],
+    )).rowCount) throw new ReviewApplyConflictError(
+      'This change would archive a session with linked fees. Review its fees in Camp Data first. Nothing was applied.',
+    );
     if (reconciliation.matchedIds.length > 0) {
       const after = await client.query<{ id: string; startTime: string | null; endTime: string | null }>(
         `SELECT id, "startTime", "endTime" FROM "CampSchedule" WHERE id = ANY($1::text[])`,
@@ -1520,6 +1526,11 @@ async function applyRelationField(
       }
     }
   } else {
+    if (field==='pricing' && (await client.query(
+      'SELECT FROM "CampPricing" WHERE "campId"=$1 AND "scheduleId" IS NOT NULL LIMIT 1', [proposal.campId],
+    )).rowCount) throw new ReviewApplyConflictError(
+      'This listing has session-specific fees. Keep current pricing here and edit individual fees in Camp Data. Nothing was applied.',
+    );
     const table = RELATION_TABLES[field];
     await client.query(`DELETE FROM "${table}" WHERE "campId" = $1`, [proposal.campId]);
 

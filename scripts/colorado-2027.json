@@ -1,0 +1,1042 @@
+{
+  "catalog": {
+    "url": "https://www.colorado.edu/sciencediscovery/media/1643",
+    "sha": "75617ab1b90962b649fe92dbee1579f739377cdc227d45d8d4488a0910672ea4",
+    "at": "2026-12-14T03:28:57.397Z"
+  },
+  "tuition": [
+    [
+      "cu-science-discovery-grades-k-1",
+      "Wild Wings and Forest Things (ends 4 PM, 3 PM Friday)",
+      "2027-06-01",
+      "2027-06-04",
+      "9:00 AM",
+      null,
+      555
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Great World Safari (ends 4 PM, 3 PM Friday)",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session A) (ends 4 PM, 3 PM Friday)",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session B) (ends 4 PM, 3 PM Friday)",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Wild Wings and Forest Things",
+      "2027-06-14",
+      "2027-06-17",
+      "9:00 AM",
+      "4:00 PM",
+      555
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Prehistoric Pioneers (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session A) (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session B) (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Reaction Movement Lab (ends 4 PM, 3 PM Friday)",
+      "2027-06-28",
+      "2027-07-02",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Great World Safari (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session A) (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session B) (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Reaction Movement Lab (ends 4 PM, 3 PM Friday)",
+      "2027-07-19",
+      "2027-07-23",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Prehistoric Pioneers (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session A) (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-k-1",
+      "Rockets For Junior Astronauts (Session B) (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "CUSD Monarch Project (ends 4 PM, 3 PM Friday)",
+      "2027-06-01",
+      "2027-06-04",
+      "9:00 AM",
+      null,
+      555
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "Mind Benders Academy (ends 4 PM, 3 PM Friday)",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "CUSD Monarch Project",
+      "2027-06-14",
+      "2027-06-17",
+      "9:00 AM",
+      "4:00 PM",
+      555
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "Wild Engineering Expedition (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "ECO Art Masters (ends 4 PM, 3 PM Friday)",
+      "2027-06-28",
+      "2027-07-02",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "Mind Benders Academy (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "ECO Art Masters (ends 4 PM, 3 PM Friday)",
+      "2027-07-19",
+      "2027-07-23",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-2-3",
+      "Wild Engineering Expedition (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Interactive Arcade Engineers (ends 4 PM, 3 PM Friday)",
+      "2027-06-01",
+      "2027-06-04",
+      "9:00 AM",
+      null,
+      585
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Strategic Games Lab (ends 4 PM, 3 PM Friday)",
+      "2027-06-01",
+      "2027-06-04",
+      "9:00 AM",
+      null,
+      555
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "DIY Playhouse (ends 4 PM, 3 PM Friday)",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Muggle Magic: The Science of Harry Potter (ends 4 PM, 3 PM Friday)",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Interactive Arcade Engineers",
+      "2027-06-14",
+      "2027-06-17",
+      "9:00 AM",
+      "4:00 PM",
+      585
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Strategic Games Lab",
+      "2027-06-14",
+      "2027-06-17",
+      "9:00 AM",
+      "4:00 PM",
+      555
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "DIY Playhouse (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Star Wars: Cosmic Jedi Academy (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Game Design Architects (ends 4 PM, 3 PM Friday)",
+      "2027-06-28",
+      "2027-07-02",
+      "9:00 AM",
+      null,
+      685
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Jurassic Earth Lab (ends 4 PM, 3 PM Friday)",
+      "2027-06-28",
+      "2027-07-02",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "LEGO Lab: Structures, Machines and Bots (ends 4 PM, 3 PM Friday)",
+      "2027-06-28",
+      "2027-07-02",
+      "9:00 AM",
+      null,
+      685
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Game Design Architects (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      null,
+      685
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Muggle Magic: The Science of Harry Potter (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Jurassic Earth Lab (ends 4 PM, 3 PM Friday)",
+      "2027-07-19",
+      "2027-07-23",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Star Wars: Cosmic Jedi Academy (ends 4 PM, 3 PM Friday)",
+      "2027-07-19",
+      "2027-07-23",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "LEGO Lab: Structures, Machines and Bots (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      null,
+      685
+    ],
+    [
+      "cu-science-discovery-grades-4-5",
+      "Muggle Magic: The Science of Harry Potter (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      null,
+      655
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "LEGO Spike Prime",
+      "2027-06-01",
+      "2027-06-04",
+      "9:00 AM",
+      "12:00 PM",
+      315
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Navigating Nature",
+      "2027-06-01",
+      "2027-06-04",
+      "9:00 AM",
+      "12:00 PM",
+      285
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Tech Threads: Wearable Technology and E-Textiles (ends 4 PM, 3 PM Friday)",
+      "2027-06-01",
+      "2027-06-04",
+      "1:00 PM",
+      null,
+      345
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Arduino: From Code to Creation",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      "12:00 PM",
+      405
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Engineering is Everywhere",
+      "2027-06-07",
+      "2027-06-11",
+      "9:00 AM",
+      "12:00 PM",
+      335
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "LEGO Spike Prime",
+      "2027-06-14",
+      "2027-06-17",
+      "9:00 AM",
+      "12:00 PM",
+      315
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Navigating Nature",
+      "2027-06-14",
+      "2027-06-17",
+      "9:00 AM",
+      "12:00 PM",
+      285
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Tech Threads: Wearable Technology and E-Textiles",
+      "2027-06-14",
+      "2027-06-17",
+      "1:00 PM",
+      "4:00 PM",
+      345
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Invention Convention: The Ultimate Inventor's Workshop (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      null,
+      685
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Minecraft Academy (ends 4 PM, 3 PM Friday)",
+      "2027-06-21",
+      "2027-06-25",
+      "1:00 PM",
+      null,
+      365
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Programming with Python",
+      "2027-06-21",
+      "2027-06-25",
+      "9:00 AM",
+      "12:00 PM",
+      365
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Take it to 11",
+      "2027-06-28",
+      "2027-07-02",
+      "9:00 AM",
+      "12:00 PM",
+      365
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Board Game Design (ends 4 PM, 3 PM Friday)",
+      "2027-07-12",
+      "2027-07-16",
+      "1:00 PM",
+      null,
+      335
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Engineering is Everywhere",
+      "2027-07-12",
+      "2027-07-16",
+      "9:00 AM",
+      "12:00 PM",
+      335
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Arduino: From Code to Creation",
+      "2027-07-19",
+      "2027-07-23",
+      "9:00 AM",
+      "12:00 PM",
+      405
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Digital Fabrication Studio (ends 4 PM, 3 PM Friday)",
+      "2027-07-19",
+      "2027-07-23",
+      "1:00 PM",
+      null,
+      365
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Invention Convention: The Ultimate Inventor's Workshop (ends 4 PM, 3 PM Friday)",
+      "2027-07-19",
+      "2027-07-23",
+      "9:00 AM",
+      null,
+      685
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Advanced Programming with Python",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      "12:00 PM",
+      365
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Minecraft Academy (ends 4 PM, 3 PM Friday)",
+      "2027-07-26",
+      "2027-07-30",
+      "1:00 PM",
+      null,
+      365
+    ],
+    [
+      "cu-science-discovery-grades-6-8",
+      "Take it to 11",
+      "2027-07-26",
+      "2027-07-30",
+      "9:00 AM",
+      "12:00 PM",
+      365
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Aerospace",
+      "2027-06-07",
+      "2027-06-11",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Biotechnology",
+      "2027-06-07",
+      "2027-06-11",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Pre-Med Academy",
+      "2027-06-07",
+      "2027-06-11",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Video Game Design: Tiny Games",
+      "2027-06-07",
+      "2027-06-11",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "CU Pilots",
+      "2027-06-14",
+      "2027-06-17",
+      "9:30 AM",
+      "3:00 PM",
+      820
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Neuroscience",
+      "2027-06-14",
+      "2027-06-17",
+      "9:30 AM",
+      "3:00 PM",
+      635
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Biotechnology",
+      "2027-06-21",
+      "2027-06-25",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Creative Engineering and Design",
+      "2027-06-21",
+      "2027-06-25",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Aerospace",
+      "2027-06-28",
+      "2027-07-02",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Chemical Engineering for a Changing World",
+      "2027-06-28",
+      "2027-07-02",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Forensics",
+      "2027-06-28",
+      "2027-07-02",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "CU Pilots",
+      "2027-07-12",
+      "2027-07-16",
+      "9:30 AM",
+      "3:00 PM",
+      935
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Neuroscience",
+      "2027-07-12",
+      "2027-07-16",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Pre-Med Academy",
+      "2027-07-12",
+      "2027-07-16",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Forensics",
+      "2027-07-19",
+      "2027-07-23",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ],
+    [
+      "cu-science-discovery-grades-9-12",
+      "Video Game Design: Tiny Games",
+      "2027-07-19",
+      "2027-07-23",
+      "9:30 AM",
+      "3:00 PM",
+      750
+    ]
+  ],
+  "registration": {
+    "url": "https://www.keystonescienceschool.org/camp/2027-registration-opening-info/",
+    "sha": "720ea2bf7485b77fce40a3e7ad436a74a44b5a2d3ac1576c1212780e334ebed8",
+    "at": "2026-12-14T03:28:58.269Z"
+  },
+  "programs": [
+    {
+      "area": "summit-county",
+      "city": "Keystone",
+      "provider": "Keystone Science School",
+      "slug": "keystone-science-day-camp",
+      "name": "Keystone Science School · Day Camp",
+      "description": "Outdoor science for children entering K–5 who are at least five. Full rates exclude lunch. On Jan 13, Summit School District families can register from 7 to 8 AM Mountain and may qualify for reduced rates. General registration starts at 10 AM. Confirm the final four-day week’s tuition.",
+      "category": "STEM",
+      "opening": "2027-01-13",
+      "time": "10:00 AM",
+      "ages": [5, null],
+      "grades": [
+        0,
+        5
+      ],
+      "source": {
+        "url": "https://www.keystonescienceschool.org/camp/day-camp/",
+        "sha": "2612b86c81efdf76279d46bc567f35a159c5dc4804991626be27558ee5705060",
+        "at": "2026-12-14T03:28:58.450Z"
+      },
+      "sessions": [
+        [
+          "Roots to Cones",
+          "2027-06-07",
+          "2027-06-11",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "School of Rocks!",
+          "2027-06-14",
+          "2027-06-18",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "From Peak to Basin in Water",
+          "2027-06-21",
+          "2027-06-25",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "Lifestyles of the Alpine Wildlife",
+          "2027-06-28",
+          "2027-07-02",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "Echoes of Extinction",
+          "2027-07-06",
+          "2027-07-09",
+          "8:30 AM",
+          "5:00 PM",
+          440
+        ],
+        [
+          "Blooms Under the Canopy",
+          "2027-07-12",
+          "2027-07-16",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "Topography of Rocks & Ridges",
+          "2027-07-19",
+          "2027-07-23",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "Living in the Water",
+          "2027-07-26",
+          "2027-07-30",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "Wildlife, Masters of Design",
+          "2027-08-02",
+          "2027-08-06",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "The Science of CLAW",
+          "2027-08-09",
+          "2027-08-13",
+          "8:30 AM",
+          "5:00 PM",
+          549
+        ],
+        [
+          "Entomological Empires",
+          "2027-08-16",
+          "2027-08-19",
+          "8:30 AM",
+          "5:00 PM",
+          null
+        ]
+      ]
+    },
+    {
+      "area": "summit-county",
+      "city": "Keystone",
+      "provider": "Keystone Science School",
+      "slug": "keystone-science-pathfinders",
+      "name": "Keystone Science School · Pathfinders",
+      "description": "Middle school day trips with a choice of themes most weeks. Full rates exclude lunch. Check reduced rates, pickup times and optional sleepovers with Keystone.",
+      "category": "STEM",
+      "opening": "2027-01-13",
+      "time": "10:00 AM",
+      "ages": null,
+      "grades": [
+        6,
+        8
+      ],
+      "source": {
+        "url": "https://www.keystonescienceschool.org/camp/pathfinders/",
+        "sha": "d0f507cce00e3c25e96d155c9fc3ea2c02a9f43eed1db3f3d409a544f778d44e",
+        "at": "2026-12-14T03:28:58.564Z"
+      },
+      "sessions": [
+        [
+          "Rock",
+          "2027-06-07",
+          "2027-06-11",
+          null,
+          null,
+          649
+        ],
+        [
+          "Horse",
+          "2027-06-07",
+          "2027-06-11",
+          null,
+          null,
+          749
+        ],
+        [
+          "Outdoor Skills",
+          "2027-06-14",
+          "2027-06-18",
+          null,
+          null,
+          649
+        ],
+        [
+          "Water",
+          "2027-06-14",
+          "2027-06-18",
+          null,
+          null,
+          699
+        ],
+        [
+          "Rock",
+          "2027-06-21",
+          "2027-06-25",
+          null,
+          null,
+          649
+        ],
+        [
+          "Horse",
+          "2027-06-21",
+          "2027-06-25",
+          null,
+          null,
+          749
+        ],
+        [
+          "Outdoor Skills",
+          "2027-06-28",
+          "2027-07-02",
+          null,
+          null,
+          649
+        ],
+        [
+          "Water",
+          "2027-06-28",
+          "2027-07-02",
+          null,
+          null,
+          699
+        ],
+        [
+          "Outdoor Skills",
+          "2027-07-07",
+          "2027-07-09",
+          null,
+          null,
+          649
+        ],
+        [
+          "Rock",
+          "2027-07-12",
+          "2027-07-16",
+          null,
+          null,
+          649
+        ],
+        [
+          "Horse",
+          "2027-07-12",
+          "2027-07-16",
+          null,
+          null,
+          749
+        ],
+        [
+          "Outdoor Skills",
+          "2027-07-19",
+          "2027-07-23",
+          null,
+          null,
+          649
+        ],
+        [
+          "Water",
+          "2027-07-19",
+          "2027-07-23",
+          null,
+          null,
+          699
+        ],
+        [
+          "Rock",
+          "2027-07-26",
+          "2027-07-30",
+          null,
+          null,
+          649
+        ],
+        [
+          "Horse",
+          "2027-07-26",
+          "2027-07-30",
+          null,
+          null,
+          749
+        ],
+        [
+          "Outdoor Skills",
+          "2027-08-02",
+          "2027-08-06",
+          null,
+          null,
+          649
+        ],
+        [
+          "Water",
+          "2027-08-02",
+          "2027-08-06",
+          null,
+          null,
+          699
+        ],
+        [
+          "Outdoor Skills",
+          "2027-08-09",
+          "2027-08-13",
+          null,
+          null,
+          649
+        ]
+      ]
+    },
+    {
+      "area": "durango",
+      "city": "Durango",
+      "provider": "Durango Mountain Camp",
+      "slug": "durango-mountain-camp",
+      "name": "Durango Mountain Camp",
+      "description": "Academic instruction and outdoor activities for students with dyslexia. Day program only this summer. New applicants pay a $150 application fee separate from tuition. Confirm the calendar and campus details with the provider.",
+      "category": "ACADEMIC",
+      "opening": null,
+      "time": null,
+      "ages": [
+        9,
+        16
+      ],
+      "grades": null,
+      "source": {
+        "url": "https://www.durangomountaincamp.com/apply-today",
+        "sha": "53eaa898abb3901b604e9ce77bdbcc2e98f929175e71c314727454c6582853f4",
+        "at": "2026-12-14T03:31:07.545Z"
+      },
+      "sessions": [
+        [
+          "Day program · Monday–Friday",
+          "2027-06-25",
+          "2027-07-31",
+          "8:50 AM",
+          "5:15 PM",
+          null
+        ]
+      ]
+    }
+  ],
+  "leads": [
+    {
+      "area": "telluride",
+      "city": "Mountain Village",
+      "name": "Telluride Ski Resort Kids Camps",
+      "source": {
+        "url": "https://tellurideskiresort.com/kids-camps/",
+        "sha": "d15e3b7f8fb56341eb5a87abac0d1b3e0b4d04bc625f6fa36a512a4c7dd917a8",
+        "at": "2026-12-14T03:28:58.640Z"
+      },
+      "note": "Ages 5–14. The 2027 page explicitly says operational dates are pending. Do not import 2026 dates."
+    },
+    {
+      "area": "pueblo",
+      "city": "Pueblo",
+      "name": "Nature and Wildlife Discovery Center",
+      "source": {
+        "url": "https://www.hikeandlearn.org/plan-your-visit",
+        "sha": "329cd6be9a124fe336b756f0a6b48845354a655dda8de3453f8db60a2066efaa",
+        "at": "2026-12-14T03:31:40.474Z"
+      },
+      "note": "BioQuest Friday series described. Confirm new dates and whether summer camps return before publishing."
+    }
+  ]
+}

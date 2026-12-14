@@ -250,11 +250,12 @@ export default async function ReviewQueuePage(
                       >
                         <ConfidenceBadge value={conf} />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
                             <h3 className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors truncate">
                               {proposal.campName}
                             </h3>
                             <span className="text-xs text-bark-300 shrink-0">{proposal.communitySlug}</span>
+                            <span className="text-xs">{proposal.familySaves??0} saves · {proposal.currentSessions??0} upcoming sessions</span>
                             <NewCampMarker proposedChanges={proposal.proposedChanges} />
                             <ShadowAutoAcceptBadge show={proposal.shadowAutoAccept} />
                           </div>
@@ -358,7 +359,7 @@ export default async function ReviewQueuePage(
                   </div>
                   <p className="text-sm text-bark-500 mt-1.5 leading-relaxed whitespace-pre-wrap">{report.description}</p>
                   <p className="text-xs text-bark-300 mt-2">
-                    {report.userEmail ?? 'Anonymous'} ·{' '}
+                    {report.listingAccess?'Approved provider submission':report.userEmail ?? 'Anonymous'} ·{' '}
                     {new Date(report.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
                   </p>
                 </div>

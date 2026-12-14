@@ -84,7 +84,7 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/nunito-sans": "^5.3.1",
     "@kontourai/datum": "^0.8.0",
-    "@kontourai/directory": "https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz",
+    "@kontourai/directory": "https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz",
     "@kontourai/dispatch": "^0.7.0",
     "@kontourai/forage": "^1.0.1",
     "@kontourai/lookout": "0.8.7",

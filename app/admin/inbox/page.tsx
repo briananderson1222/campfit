@@ -1,3 +1,6 @@
+import { decideListing, listingRequests } from '@/lib/listing-access';
+import { safeExternalHref } from '@/lib/admin/safe-url';
+import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -14,15 +17,36 @@ async function resolve(form: FormData) {
   revalidatePath('/admin');
 }
 
-export default async function Inbox() {
+async function decide(form:FormData) {
+  'use server';
+  const auth=await requireAdminAccess();
+  if('error' in auth || !auth.access.isAdmin || form.get('confirm')!=='on') notFound();
+  const ok=await decideListing(auth.access,String(form.get('id')),String(form.get('action')),String(form.get('source')));
+  revalidatePath('/admin/inbox');
+  redirect('/admin/inbox?decision='+(ok?'saved':'error'));
+}
+
+export default async function Inbox({searchParams}:{searchParams:Promise<{decision?:string}>}) {
   const auth = await requireAdminAccess();
   if ('error' in auth || !auth.access.isAdmin) notFound();
-  const rows = await openRequests();
+  const [rows,access,{decision}]=await Promise.all([openRequests(),listingRequests(auth.access),searchParams]);
   return <section className="space-y-5 max-w-3xl">
     <h1 className="font-display text-3xl font-bold">Private requests</h1>
     <p>Only site admins can read these messages. Reply from your mailbox, then remove the request.
       The daily cleanup removes messages after 30 days. Showing the oldest 50 first.</p>
-    {!rows.length && <p>No open requests.</p>}
+    {decision==='error' && <p role="alert">Decision failed. Use a public HTTPS page on the listed host without query parameters. You cannot approve yourself.</p>}
+    {decision==='saved' && <p role="status">Access updated.</p>}
+    {access.map(a=><form key={a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere">
+      <h2 className="font-bold">{a.approved?'Approved representative':'Listing access request'} · {a.name} · {a.area}</h2>
+      <input type="hidden" name="id" value={a.id}/>
+      <p>{a.email} · <a className="underline" href={safeExternalHref(a.website)} target="_blank" rel="noopener noreferrer">Check official site</a></p>
+      {!a.approved && <label className="block">Official page identifying this contact (required for approval)
+        <input className="input-field w-full" name="source" type="url" maxLength={1000} /></label>}
+      <label className="block"><input type="checkbox" name="confirm" required/> {a.approved?'Remove access to submit updates':'I checked the provider’s published contact details independently'}</label>
+      {!a.approved && <button className="btn-primary mr-4" name="action" value="approve">Approve representative</button>}
+      <button className="btn-secondary" name="action" value="close">{a.approved?'Revoke access':'Decline request'}</button>
+    </form>)}
+    {!rows.length && !access.length && <p>No open requests.</p>}
     {rows.map(row => <article key={row.id} className="glass-panel p-5 space-y-3 wrap-anywhere">
       <h2 className="font-bold">{row.topic} · {row.createdAt.toLocaleString('en-US', { timeZone: 'America/Denver' })} MT</h2>
       <a className="underline" href={'mailto:' + encodeURIComponent(row.email).replace('%40','@')}>Reply to {row.email}</a>

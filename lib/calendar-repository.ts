@@ -4,11 +4,14 @@ import { PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 import { getPool } from '@/lib/db';
 
 type CalendarSchedule = { hoursGuide?: HoursGuide | null; id: string; startDate: string; endDate: string | null; startTime: string | null; endTime: string | null; label: string | null };
-export type SavedCampCalendarRow = { id: string; communitySlug: string; slug: string; name: string; description: string | null; address: string | null; websiteUrl: string | null; schedules: CalendarSchedule[] | null };
+export type SavedCampCalendarRow = { opening?:string|null; clock?:string|null; id: string; communitySlug: string; slug: string; name: string; description: string | null; address: string | null; websiteUrl: string | null; schedules: CalendarSchedule[] | null };
 
 export async function getSavedCampCalendarRows(authUserId: string, planned = false): Promise<SavedCampCalendarRow[]> {
   const { rows } = await getPool().query<SavedCampCalendarRow>(
     `SELECT
+       CASE WHEN c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
+         AND (c."registrationCloseDate" IS NULL OR c."registrationCloseDate" >= c."registrationOpenDate")
+         THEN c."registrationOpenDate"::text END AS opening, c."registrationOpenTime" AS clock,
        c.id, c."communitySlug", c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, c.address, c."websiteUrl",
        json_agg(
          json_build_object(

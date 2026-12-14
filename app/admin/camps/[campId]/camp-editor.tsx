@@ -51,7 +51,7 @@ interface Camp {
   createdAt: string; updatedAt: string;
   ageGroups: AgeGroup[];
   schedules: { hoursGuide?: { note: string } | null; hoursSource?: string; hoursVersion?: string; hoursObserved?: string; id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null }[];
-  pricing: { id: string; label: string; amount: number; unit: string }[];
+  pricing: { scheduleId?:string|null; id: string; label: string; amount: number; unit: string }[];
 }
 
 interface Provider { id: string; name: string; domain: string | null; }
@@ -867,13 +867,14 @@ export function CampEditor({
             {camp.pricing.length > 0 && <AttestInlineButton isAttested={isAttested('pricing')} onAttest={attestProp('pricing')} />}
           </div>
           <div className="space-y-1.5">
-            {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing"/>}
+            {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing" sessions={camp.schedules}/>}
             {camp.pricing.map(p => (
               <div key={p.id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{p.label || 'Standard'}</span>
                 <span className="text-bark-600 dark:text-cream-200 font-semibold">${p.amount}</span>
                 <span className="text-bark-300 text-xs">{p.unit?.replace('_', ' ').toLowerCase()}</span>
-                {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing" row={p}/>}
+                {p.scheduleId && <span className="text-xs">For {camp.schedules.find(s=>s.id===p.scheduleId)?.label || 'linked session'}</span>}
+                {!camp.archivedAt && <SeasonOption campId={camp.id} field="pricing" sessions={camp.schedules} row={p}/>}
               </div>
             ))}
           </div>

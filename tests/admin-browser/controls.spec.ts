@@ -554,6 +554,7 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     ('print-extra','art-match','Etching',$5,$6,null,null)`, [first.start, first.end, second.start, second.end, SUMMER_WEEKS[4].start, SUMMER_WEEKS[4].end]);
   await db.query(`INSERT INTO "SavedCamp" (id,"userId","campId") VALUES
     ('parent-clay','parent','clay'),('parent-paint','parent','paint')`);
+  await db.query(`UPDATE "Camp" SET "registrationOpenDate"='2099-01-04',"registrationOpenTime"='10:00 AM' WHERE id='clay'`);
   try {
     await page.setViewportSize({ width: 375, height: 740 });
     await login(page, 'parent', '/dashboard');
@@ -561,6 +562,15 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await expect(weeks.getByRole('option', { name: /2 camps/ })).toHaveCount(1);
     await expect(weeks.getByRole('link', { name: /Morning tiles.*9:00 AM/ })).toBeVisible();
     await expect(weeks.getByRole('link', { name: /Watercolor lab/ })).toBeVisible();
+    const reminders = await page.getByRole('link',{name:'Registration reminders (.ics)'}).getAttribute('href');
+    const response = await page.request.get(reminders!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toContain('no-store');
+    const ics = await response.text();
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(ics).toContain('DTSTART:20990104T170000Z');
+    expect(ics).toContain('TRIGGER:-PT30M');
+    expect(ics).not.toMatch(/Morning tiles|Watercolor lab|Glaze lab/);
     const tile = weeks.getByRole('article').filter({ hasText: 'Morning tiles' });
     const water = weeks.getByRole('article').filter({ hasText: 'Watercolor lab' });
     await tile.getByRole('button', {name:'Add to plan'}).click();
@@ -571,6 +581,11 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await expect(weeks.getByText(/Check possible overlaps for 2/)).toBeVisible();
     await water.getByRole('button', {name:'Remove from plan'}).click();
     await expect(weeks.getByText(/Check possible overlaps/)).toHaveCount(0);
+    await weeks.getByText('Check care gaps and compare tuition').click();
+    await weeks.getByRole('button',{name:'Check this week'}).click();
+    await expect(weeks.getByText('Mon · Partial')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await weeks.getByRole('button',{name:'Clear',exact:true}).click();
     const exportUrl = await weeks.getByRole('link',{name:'Export planned sessions (.ics)'}).getAttribute('href');
     const exported = await page.request.get(exportUrl!);
     expect(exported.status()).toBe(200);
@@ -596,8 +611,10 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await expect(page.getByText('No saved camps yet')).toBeVisible();
     await expect(weeks).toHaveCount(0);
     expect((await page.request.get(exportUrl!)).status()).toBe(404);
+    expect((await page.request.get(reminders!)).status()).toBe(404);
   } finally {
-    await db.query(`DELETE FROM "SavedCamp" WHERE id IN ('parent-clay','parent-paint');
+    await db.query(`UPDATE "Camp" SET "registrationOpenDate"=NULL,"registrationOpenTime"=NULL WHERE id='clay';
+      DELETE FROM "SavedCamp" WHERE id IN ('parent-clay','parent-paint');
       DELETE FROM "CampSchedule" WHERE id IN ('clay-first','clay-next','paint-first', 'print-extra'); DELETE FROM "Camp" WHERE id='art-match'`);
   }
 });
@@ -1416,9 +1433,11 @@ test('a moderator adds dates and fees to a discovery, publishes it and finds the
   await expect(button('Edit session · Spring art')).toBeVisible();
   await button('Add fee').click();
   await page.getByLabel('Option name').fill('Full week');
+  await page.getByLabel('Applies to').selectOption({index:1});
   await page.getByLabel('Fee in dollars').fill('275');
   await button('Save fee').click();
   await expect(button('Edit fee · Full week')).toBeVisible();
+  await expect(page.getByText('For Spring art')).toBeVisible();
   await button('Publish camp').click();
   await page.getByLabel('Decision note').fill('Spring schedule checked');
   await button('Confirm publish camp').click();
@@ -1942,7 +1961,11 @@ test('a large directory searches every card and opens the right session on a pho
       ('browse-test-1','Day',25,'PER_DAY'),('browse-test-9','Week',320,'PER_WEEK')`);
     await page.setViewportSize({ width: 360, height: 780 });
     await page.emulateMedia({reducedMotion:'reduce'});
-    await page.goto('/c/durango');
+    const response=await page.goto('/c/durango');
+    const {gzipSync}=await import('node:zlib');
+    expect(gzipSync(await response!.body()).length).toBeLessThan(95000);
+    await expect(page.getByRole('navigation',{name:'Family shortcuts'})).toBeVisible();
+    expect(await page.locator('main *').count()).toBeLessThan(1800);
     await expect(page.locator('html')).toHaveCSS('scroll-behavior','auto');
     await expect(page.locator('.camp-card').first()).toHaveCSS('animation-name','none');
     const cards = page.locator('.camp-card');
@@ -1972,7 +1995,9 @@ test('a large directory searches every card and opens the right session on a pho
     await expect(page.locator('#session-river-all')).toContainText('Print studio');
     await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate")
       SELECT 'summer-'||n,'browse-test-'||n,'Arts',$1,$2 FROM generate_series(10,40) n`, [other.start,other.end]);
-    await page.goto('/c/durango/calendar');
+    const calendar=await page.goto('/c/durango/calendar');
+    expect(gzipSync(await calendar!.body()).length).toBeLessThan(80000);
+    expect(await page.locator('main *').count()).toBeLessThan(1400);
     await expect(page.locator('.calendar-row')).toHaveCount(20);
     await page.getByRole('button',{name:'Show 12 more camps'}).click();
     await expect(page.locator('.calendar-row')).toHaveCount(32);
@@ -2030,4 +2055,37 @@ test('admins can compare area gaps and moderators see only assigned session hour
     await expect(session).not.toContainText('Check the track');
     expect((await db.query(`SELECT id FROM "CampChangeLog" WHERE "campId"='hours-denver' AND "fieldName"='sessionHours'`)).rowCount).toBe(1);
   } finally { await cleanup(); }
+});
+
+test('an approved representative submits a sourced correction for moderation without changing the listing', async ({page,browser})=>{
+  const db=getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category,"websiteUrl")
+    VALUES ('grant-test','grant-test','Clay Mountain','denver','SUMMER_DAY','ARTS','https://studio.example/camps')`);
+  const admin=await browser.newPage();
+  try {
+    await login(page,'parent','/c/denver/camps/grant-test');
+    await page.getByRole('link',{name:'Manage this listing'}).click();
+    await page.getByRole('checkbox',{name:/represent this program/}).check();
+    await page.getByRole('button',{name:'Request listing access'}).click();
+    await expect(page.getByText(/Your request is awaiting/)).toBeVisible();
+    await login(admin,'admin','/admin/inbox');
+    const request=admin.locator('form').filter({hasText:'Clay Mountain'});
+    await request.getByLabel(/Official page/).fill('https://studio.example/team');
+    await request.getByRole('checkbox').check();
+    await request.getByText('Approve representative').click();
+    await expect(request.getByText('Revoke access')).toBeVisible();
+    await page.reload();
+    await page.getByLabel(/What should change/).fill('For 2027, Glaze Week ends at noon.');
+    await page.getByLabel(/Public source/).fill('https://studio.example/sessions');
+    await page.getByRole('checkbox',{name:/represent this program/}).check();
+    await page.getByRole('button',{name:'Submit update'}).click();
+    await expect(page.getByText('Update sent for review.')).toBeVisible();
+    await request.getByRole('checkbox').check();
+    await request.getByText('Revoke access').click();
+    await expect(request).toHaveCount(0);
+    await admin.goto('/admin/review?tab=reports');
+    await expect(admin.getByText(/Approved provider submission/)).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Request listing access')).toBeVisible();
+  } finally {await admin.close();await db.query(`DELETE FROM "Camp" WHERE id='grant-test'`);}
 });

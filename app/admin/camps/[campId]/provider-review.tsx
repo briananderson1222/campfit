@@ -48,13 +48,15 @@ export function ProviderReviewPanel({ review, campId }: { review: ProviderReview
           {(g.minAge != null || g.maxAge != null) && <> · Ages {g.minAge ?? '?'}–{g.maxAge ?? '?'}</>}
           {(g.minGrade != null || g.maxGrade != null) && <> · Grades {g.minGrade ?? '?'}–{g.maxGrade ?? '?'}</>}
         </li>)}
-        {review.pricing.map(p => <li key={p.id}>{p.label} · ${p.amount} {p.unit.replaceAll('_', ' ').toLowerCase()}
+        {review.pricing.filter(p=>!p.scheduleId).map(p => <li key={p.id}>{p.label} · ${p.amount} {p.unit.replaceAll('_', ' ').toLowerCase()}
           {p.durationWeeks && <> · {p.durationWeeks} weeks</>} {p.ageQualifier} {p.discountNotes}
         </li>)}
       </ul>
       <ul className="my-3 divide-y divide-cream-300">
         {review.schedules.map(s => <li key={s.id} className="py-2">
           <strong>{s.label}</strong> · {s.startDate} to {s.endDate} · {review.overnight ? 'Overnight' : `${s.startTime}–${s.endTime}`}
+          {review.pricing.filter(p=>p.scheduleId===s.id).map(p=><p key={p.id}>{p.label} · ${p.amount} {p.unit.replaceAll('_',' ').toLowerCase()}
+            {p.durationWeeks && <> · {p.durationWeeks} weeks</>} {p.ageQualifier} {p.discountNotes}</p>)}
           {s.earlyDropOff && <> · Early drop-off {s.earlyDropOff}</>}
           {s.latePickup && <> · Late pickup {s.latePickup}</>}
         </li>)}

@@ -1,5 +1,5 @@
 /** Shared ranking for the admin preview, scheduled jobs and directory refresh. */
-import { CRAWLABLE_SQL, DUE_SQL, MISSING_FIELDS_SQL, PENDING_SQL, STALE_REVIEW_SQL } from './crawl-queue';
+import { CRAWLABLE_SQL, DUE_SQL, OPENING_DUE_SQL, MISSING_FIELDS_SQL, PENDING_SQL, STALE_REVIEW_SQL } from './crawl-queue';
 import { getPool } from '@/lib/db';
 import { asCrawlSchemaError } from './crawl-repository';
 
@@ -23,6 +23,7 @@ export interface CrawlCandidate {
   pendingReview: boolean;
   missingFieldCount: number;
   missingFields: string[];
+  openingDue?: boolean;
   openingSoon?: string | null;
   priorityScore: number;
 }
@@ -79,6 +80,7 @@ export async function resolveCrawlCandidates(
     WITH candidates AS (
       SELECT c.id, c.name, c."communitySlug", c."websiteUrl", c."dataConfidence", c."registrationStatus",
         c."lastVerifiedAt", c."lastCrawledAt", c."lastCrawlAttemptAt",
+        ${OPENING_DUE_SQL} AS "openingDue",
         ${PENDING_SQL} AS "pendingReview", ${MISSING_FIELDS_SQL} AS "missingFields",
         CASE WHEN c."directoryStatus" = 'PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN')
           AND c."registrationOpenDate" BETWEEN (now() AT TIME ZONE 'America/Denver')::date - 1
@@ -110,7 +112,7 @@ export async function resolveCrawlCandidates(
       ) AS "priorityScore"
     FROM candidates
     ${opts.priority === 'missing' ? 'WHERE cardinality("missingFields") > 0' : ''}
-    ORDER BY ${opts.dueOnly ? `"openingSoon" ASC NULLS LAST,
+    ORDER BY ${opts.dueOnly ? `"openingDue" DESC NULLS LAST, "openingSoon" ASC NULLS LAST,
       date_trunc('day', COALESCE("lastCrawlAttemptAt", "lastCrawledAt")) ASC NULLS FIRST,` : ''}
       "priorityScore" DESC, "lastCrawlAttemptAt" ASC NULLS FIRST, id ASC
     LIMIT $${params.length + 1}

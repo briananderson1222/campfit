@@ -1,5 +1,7 @@
 "use client";
 
+import { CarePlanner } from "./care-planner";
+import { conversion } from "./site-metrics";
 import { ideasForWeek } from "@/app/dashboard/suggestions";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -36,6 +38,7 @@ export function SavedWeeks({ saves }: { saves: SavedCamp[] }) {
       const response = await fetch('/api/saves', { method:'PATCH', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({session,selected}) });
       if (!response.ok || !(await response.json()).success) throw new Error();
+      if(selected) conversion("search_plan");
       setEdits(prev => ({...prev, [session]:selected}));
     } catch { setError(true); }
     finally { setPending(""); }
@@ -71,6 +74,7 @@ export function SavedWeeks({ saves }: { saves: SavedCamp[] }) {
       {[...areas].map(([slug,name]) => <Link key={slug} prefetch={false} className="underline text-sm py-2"
         href={routes.community(slug)+'?week='+active.start}>Find camps in {name} this week</Link>)}
     </div>
+    <CarePlanner options={options} start={active.start} label={active.label} />
     <Suggestions key={JSON.stringify([active.start,options.filter(o => o.chosen).map(o => o.session.id),saves.map(s => s.id)])} start={active.start} />
     {error && <p role="alert">Couldn’t save that session. Refresh to check the latest dates.</p>}
     <div key={active.start} className="reveal-content space-y-3 text-sm" aria-live="polite">

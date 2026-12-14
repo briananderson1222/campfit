@@ -50,6 +50,7 @@ export function publicAvailability(camp: Camp, now = new Date()): Camp {
     interestingDetails: /^(?:y|n|yes|no|tbd|n\/a)?$/i.test(camp.interestingDetails?.trim() ?? '')
       ? null : camp.interestingDetails,
     schedules,
+    pricing: camp.pricing?.filter(p=>!p.scheduleId || schedules.some(s=>s.id===p.scheduleId)),
     registrationStatus: status,
     registrationOpenDate: showOpening ? opening : null,
     registrationOpenTime: showOpening ? camp.registrationOpenTime : null,
@@ -78,6 +79,12 @@ export function sessionHours(session: Hours): string {
   const { startTime, endTime } = session;
   if (!startTime) return endTime ? `Ends at ${endTime}` : '';
   return endTime ? `${startTime} – ${endTime}` : startTime;
+}
+
+// Imported rate labels may repeat the session title and date verbatim.
+export function sessionRateLabel(session: Pick<Camp['schedules'][number], 'label' | 'startDate'>, label: string) {
+  const generated = session.label?.replace(/ \(ends .*$/, '') + ' · ' + session.startDate;
+  return label === session.label || label === generated ? '' : label;
 }
 
 export function scheduleSummary(schedules: Camp['schedules']) {

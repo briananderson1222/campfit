@@ -105,3 +105,17 @@ it('requires a separate reason and explicit confirmation for overnight sessions 
   `);
   expect(rows).toEqual([{ method: 'no-fixed-time', notes: 'Overnight stay all week' }]);
 });
+
+it('requires all linked sessions to have a fee and rejects an unpriced session added after review',async()=>{
+  await seed();
+  const db=getTestPool();
+  await db.query('UPDATE "CampPricing" SET "scheduleId"=(SELECT id FROM "CampSchedule" LIMIT 1)');
+  const review=await getProviderReview('test','denver');
+  expect(review?.pricing[0].scheduleId).toBe(review?.schedules[0].id);
+  expect((await submit(review!.version)).status).toBe(200);
+  await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate","startTime","endTime")
+    VALUES ('new','test','Second',current_date+20,current_date+24,'9:00 AM','4:00 PM')`);
+  const result=await deriveCampAndSessionVerification('test');
+  expect(result.sessions.get('new')?.status).not.toBe('verified');
+  expect(result.camp.status).not.toBe('verified');
+});
