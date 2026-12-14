@@ -729,6 +729,9 @@ async function runKnownCampStrategy(
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
               ...linkedSources,
               model: displayModel, durationMs, error,
+              preparedCharacters: result.preparedCharacters,
+              coverage: result.coverage,
+              modelSource: result.modelSource,
             });
 
             // Still record failure metric (shape-adapted — see toLegacyMetricsResult)

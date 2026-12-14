@@ -1148,10 +1148,10 @@ export async function runTraverseFetchAndAssemble(
 ): Promise<TraverseCampFetchResult> {
   const { far, core } = await runCoreFetchAndExtract(src, deps);
   const page = far.fetch?.snapshot;
-  const documents = page ? scheduleDocuments(page.body, page.url) : [];
   const items = far.extraction
     ? assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) })
     : [];
+  const documents = page ? scheduleDocuments(page.body, page.url, !!far.extraction && !items.length) : [];
   const calendarWarning=page && priorCalendar(page.body,page.url,summerYear(new Date()));
   return { ...core, items, ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}) };
 }

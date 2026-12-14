@@ -88,6 +88,9 @@ export type ItemOutcome = { calendarWarning?:string; scheduleDocuments?: string[
     }
   | {
       status: 'error';
+      preparedCharacters?: number;
+      coverage?: CrawlCampLogEntry['coverage'];
+      modelSource?: CrawlCampLogEntry['modelSource'];
       campId: string;
       campName: string;
       url: string;
@@ -184,6 +187,9 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: 'error', model: outcome.model,
+        ...(outcome.preparedCharacters !== undefined ? { preparedCharacters: outcome.preparedCharacters } : {}),
+        ...(outcome.modelSource ? { modelSource: outcome.modelSource } : {}),
+        ...(outcome.coverage ? { coverage: outcome.coverage } : {}),
         proposals: 0, fieldsChanged: [], error: outcome.error,
         durationMs: outcome.durationMs, processedAt: new Date().toISOString(),
       };

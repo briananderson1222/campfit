@@ -371,11 +371,17 @@ test('staff can see crawl gaps and inspect a linked schedule without treating it
   const db = getTestPool();
   const schedule = 'https://arts.example/calendar.pdf';
   await db.query(`INSERT INTO "CrawlRun" (id,"campIds",status,"totalCamps","processedCamps","completedAt","campLog")
-      VALUES ('document',ARRAY['clay'],'COMPLETED',1,1,now(),$1)`, [JSON.stringify([{
+      VALUES ('document',ARRAY['clay','paint'],'COMPLETED',2,2,now(),$1)`, [JSON.stringify([{
     campId: 'clay', campName: 'Clay Explorers', url: 'https://arts.example/clay', status: 'no_changes',
     model: 'fixture', proposals: 0, durationMs: 110, fieldsChanged: [], processedAt: new Date().toISOString(),
     scheduleDocuments: [schedule, 'https://arts.example/session-list'],
     calendarWarning: 'The latest dated camp guide linked here is for 2026. Check the provider’s 2027 dates before accepting changes.',
+  }, {
+    campId: 'paint', campName: 'Watercolor Workshop', url: 'https://arts.example/', status: 'error',
+    model: 'fixture', proposals: 0, durationMs: 110, fieldsChanged: [], processedAt: new Date().toISOString(),
+    error: 'traverse-recrawl:no-items: traverse extracted zero items from this page',
+    preparedCharacters: 10561,
+    scheduleDocuments: ['https://arts.example/summer-camps-for-kids'],
   }])]);
   await login(page, 'admin', '/admin/crawls?runId=document');
   const run = page.locator('#document');
@@ -386,6 +392,11 @@ test('staff can see crawl gaps and inspect a linked schedule without treating it
   await expect(run.getByRole('link', { name: schedule })).toHaveAttribute('href', schedule);
   await expect(run.getByRole('link', { name: 'https://arts.example/session-list' })).toBeVisible();
   await expect(run).toContainText('Check these links separately');
+  await run.getByRole('button', { name: /Check program links/ }).click();
+  await expect(run.getByRole('link', { name: 'https://arts.example/summer-camps-for-kids' })).toBeVisible();
+  await expect(run).toContainText('No programs found on the original page');
+  await expect(run).toContainText('10,561 characters available for extraction');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Run crawl', exact: true }).click();
   const preview = page.getByRole('dialog');
   await preview.getByLabel('What should we check?').selectOption('missing');
@@ -955,7 +966,7 @@ test('public and account routes load on mobile with working metadata and assets'
   }
 });
 
-test('accept two matching fields in bulk and resolve only the remaining change in Survey', async ({
+test('accept matching fields in bulk and open an earlier season directly for individual review', async ({
   page,
 }) => {
   const db = getTestPool();
@@ -967,11 +978,14 @@ test('accept two matching fields in bulk and resolve only the remaining change i
     INSERT INTO "CampChangeProposal" (id,"campId","crawlRunId","sourceUrl","proposedChanges","overallConfidence","extractionModel",status)
     SELECT c.id || '-' || r.id, c.id, r.id, 'https://arts.example/' || c.id,
       '{"city":{"old":"Denver","new":"Golden","confidence":0.9,"sourceUrl":"https://arts.example/"}}'::jsonb ||
-      CASE WHEN c.id='hike' THEN '{"description":{"old":"Trail maps","new":"Map reading","confidence":0.9,"sourceUrl":"https://arts.example/"}}'::jsonb ELSE '{}'::jsonb END,
+      CASE WHEN c.id='hike' THEN '{"description":{"old":"Trail maps","new":"Map reading","confidence":0.9,"sourceUrl":"https://arts.example/"},"registrationStatus":{"old":"UNKNOWN","new":"OPEN","excerpt":"Registration for 2024 camps is open now."}}'::jsonb ELSE '{}'::jsonb END,
       0.9, 'fixture', (CASE WHEN r.id='batch-now' THEN 'PENDING' ELSE 'APPROVED' END)::"ProposalStatus"
     FROM "Camp" c CROSS JOIN "CrawlRun" r WHERE c.id IN ('hike','bike') AND r.id IN ('batch-now','batch-before');
   `);
   await login(page, 'admin', '/admin/review');
+  await expect(page.getByLabel('Accept registrationStatus for Trail Days')).toHaveCount(0);
+  const previousSeason = page.locator('a[href*="hike-batch-now"][href$="#check-registrationStatus"]');
+  await expect(previousSeason).toHaveText('Registration Status');
   await page.getByLabel('Accept city for Trail Days').check();
   await page.getByLabel('Accept city for Bike Days').check();
   await button(page, 'Batch accept (2 selected)').click();
@@ -984,7 +998,9 @@ test('accept two matching fields in bulk and resolve only the remaining change i
     { city: 'Golden' },
     { city: 'Golden' },
   ]);
-  await page.getByRole('link', { name: 'Trail Days', exact: true }).click();
+  await previousSeason.click();
+  const status = page.locator('[data-field="registrationStatus"]');
+  await expect(status).toContainText('The quote mentions the 2024 camp season');
   await expect(button(page, 'Apply & Resolve')).toBeDisabled();
   await expect(page.locator('[data-field="city"]').getByTestId('field-chip')).toHaveText('Applied');
   await expect(page.locator('[data-field="city"]').getByTestId('use-proposed')).toHaveCount(0);
@@ -993,6 +1009,7 @@ test('accept two matching fields in bulk and resolve only the remaining change i
     data: { reviewSessionId: session.rows[0].id, expectedEventCount: 0 },
   });
   expect(premature.status()).toBe(400);
+  await status.getByTestId('keep-current').click();
   await page.locator('[data-field="description"]').getByTestId('use-proposed').click();
   await button(page, 'Apply & Resolve').click();
   await expect(page).toHaveURL(/\/admin\/review$/);

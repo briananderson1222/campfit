@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { areaName } from '@/lib/communities';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
+import { reviewCaution } from '@/lib/admin/proposal-classification';
 import { formatCampDate } from '@/lib/date-format';
 import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { useState } from 'react';
@@ -121,8 +122,10 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
 
       {proposals.map((proposal) => {
         const changeCount = Object.keys(proposal.proposedChanges).length;
-        const chips = corroboratedFieldChips(proposal).filter(chip=>chip.selectable);
-        const remaining = changeCount-chips.length;
+        const allChips = corroboratedFieldChips(proposal);
+        const chips = allChips.filter(chip => chip.selectable);
+        const cautions = allChips.filter(chip => !chip.selectable && reviewCaution(chip.field, proposal.proposedChanges[chip.field]));
+        const remaining = changeCount - chips.length;
         const href = `/admin/review/${proposal.id}${queueSearch ? `?${queueSearch}` : ''}`;
         return (
           <div key={proposal.id} className="glass-panel p-3 sm:p-5 wrap-anywhere">
@@ -143,6 +146,16 @@ export function BatchAcceptPanel({ proposals, queueSearch }: { proposals: Ranked
               {formatCampDate(proposal.createdAt)} · {chips.length} selectable · {remaining} for individual review
             </p>
             <Link className="inline-block text-sm underline font-semibold pb-3" prefetch={false} href={href}>Review all {changeCount} suggestions</Link>
+            {cautions.length > 0 && (
+              <p className="mb-2 flex flex-wrap gap-x-2 gap-y-1 text-sm font-semibold">
+                Check with provider
+                {cautions.map(({ field }) => (
+                  <Link key={field} className="underline" prefetch={false} href={`${href}#check-${field}`}>
+                    {humanizeFieldName(field)}
+                  </Link>
+                ))}
+              </p>
+            )}
             {!!proposal.contextFields?.length && <p className="mb-2">Other fields changed after this crawl. Check related edits before applying.</p>}
             <div className="space-y-1.5">
               {chips.map((chip) => {

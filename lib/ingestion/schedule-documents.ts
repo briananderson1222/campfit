@@ -5,11 +5,12 @@ const campGuide = /(?:^|[^a-z])camps?[\s_-]+guide(?:[^a-z]|$)/i;
 // A provider can change a linked calendar without changing the page text.
 // Surface links from the latest capture, even if extraction was skipped.
 // These are leads for staff, never fetched here or used as schedule evidence.
-export function scheduleDocuments(body: string, pageUrl: string): string[] {
-  if (!/\.pdf|session|dates|schedule|calendar/i.test(body)) return [];
+export function scheduleDocuments(body: string, pageUrl: string, includePrograms = false): string[] {
+  if (!includePrograms && !/\.pdf|session|dates|schedule|calendar/i.test(body)) return [];
   const $ = load(body);
   const documents = new Set<string>();
   const pages = new Set<string>();
+  const programs = new Set<string>();
   $('a[href]').each((_, element) => {
     const anchor = $(element);
     try {
@@ -29,12 +30,21 @@ export function scheduleDocuments(body: string, pageUrl: string): string[] {
           /^(?:(?:summer|camp|20\d\d)[-_])*(?:session-list|sessions|dates-and-rates|dates-rates|schedule|calendar)\b/i.test(slug) &&
           /\b(?:sessions?|dates|schedule|calendar)\b/i.test(anchor.text() || anchor.attr('aria-label') || '')) {
         pages.add(url.href);
+      } else if (includePrograms && programs.size < 5 && url.origin === source.origin &&
+          /^\/[a-z0-9/_-]+$/i.test(url.pathname) &&
+          url.pathname.replace(/\/$/, '') !== source.pathname.replace(/\/$/, '') &&
+          !/(?:^|[\/_-])(?:archive\w*|login|account|signup|checkout|cart|logout|admin|payment)(?:[\/_-]|$)/i.test(url.pathname) &&
+          /(?:^|[-_])(?:camps?|recreation-programs|school-break)(?:[-_]|$)/i.test(slug) &&
+          /\b(?:camps?|school (?:and summer )?breaks?|summer breaks?)\b/i.test(anchor.text())) {
+        // A directory link can help staff find a program after an empty
+        // extraction. Never follow it or treat it as supporting evidence.
+        programs.add(url.href);
       }
     } catch {
       // A malformed reference should not prevent a crawl.
     }
   });
-  return [...documents, ...pages].slice(0, 5);
+  return [...documents, ...pages, ...programs].slice(0, 5);
 }
 
 // Never retain the URL or query parameters. A link is a lead for staff,

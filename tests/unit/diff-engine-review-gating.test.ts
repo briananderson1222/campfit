@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeDiff, computeOverallConfidence } from '@/lib/ingestion/diff-engine';
+import { isBatchSelectableFieldClaim, reviewCaution } from '@/lib/admin/proposal-classification';
 import type { Camp } from '@/lib/types';
 
 const NOW = Date.parse('2026-06-15T12:00:00.000Z');
@@ -23,6 +24,20 @@ describe('computeDiff review gating', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('rechecks the season of a saved registration quote without treating an early opening as stale', () => {
+    const status = { old: 'UNKNOWN', new: 'OPEN', excerpt: 'Registration for 2026 camps is open now.' };
+    const eligible = (excerpt: string) => isBatchSelectableFieldClaim({ ...status, excerpt }, true, 'registrationStatus');
+    expect(eligible(status.excerpt)).toBe(true);
+    vi.setSystemTime(new Date('2026-12-13T18:00:00Z'));
+    expect(eligible(status.excerpt)).toBe(false);
+    expect(reviewCaution('registrationStatus', status)).toContain('2027');
+    expect(eligible('Summer 2026 registration closed. See our 2027 camps.')).toBe(false);
+    expect(eligible('Registration for 2026 day camps has closed.')).toBe(false);
+    expect(eligible('Registration for Summer 2027 opened December 1, 2026.')).toBe(true);
+    expect(eligible('Register in December 2026 for winter break.')).toBe(true);
+    expect(reviewCaution('city', status)).toBeNull();
   });
 
   it('emits a change that contradicts a value approved 5 days ago at confidence 0.79, flagged', () => {
