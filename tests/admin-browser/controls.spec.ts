@@ -1343,6 +1343,8 @@ test('families can distinguish sessions on the same dates and download one choic
   expect(await choices.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/c/denver');
+  // The fixture may sort past the initial batch after other admin scenarios.
+  await page.getByLabel('Search camps', { exact: true }).fill('Summer Studio');
   const card = page.locator('.camp-card').filter({ hasText: 'Summer Studio' }).first();
   await expect(card).toContainText('Opens Jan 8 at 9:00 AM MT');
   expect(await card.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
