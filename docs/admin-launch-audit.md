@@ -113,6 +113,8 @@ To target **refresh**, **retry-extraction**, **retry-match** or **retry-empty**,
 
 For shared pages, compare the program heading in the crawl log with the section on the provider’s site. Lakewood names its programs Camp Galaxy, Camp Odyssey and Camp E.C.O. The directory keeps the city prefix. These [reviewed headings](../lib/ingestion/program-headings.ts) apply only to the specified URL, community, listing and slug. A missing, duplicate or combined match needs another look. If a linked guide is out of date, check the log for withheld seasonal changes. A successful match alone cannot establish new dates.
 
+When Lakewood still advertises registration for a past summer and links an old guide, the log shows **Source check · program headings and ages only**. The crawler checks all three heading and age pairs together. A changed age range needs individual review against the quoted text. Existing grade restrictions and multiple age bands stay in place. If the layout changes, compare the headings and eligibility on the city page before retrying. A current season notice or guide restores full extraction. Never carry a past registration date into the upcoming summer.
+
 ## Private messages and provider corrections
 
 Site admins can check **Email delivery** on the dashboard. The seven-day totals show the latest outcome for each registration alert by its last scheduled attempt. A retry replaces the previous outcome. Resend must return a message ID before CampFit counts an alert as accepted. Check the delivery event in Resend separately. The totals exclude contact requests and forwarded mail.

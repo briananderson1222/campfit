@@ -51,7 +51,8 @@ import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/tr
 import { primaryCampType, summerYear, type Camp } from "@/lib/types";
 import type { ProposedChanges } from "@/lib/admin/types";
 import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
-import { providerHeading } from "./program-headings";
+import { providerHeading, sectionReader } from "./program-headings";
+import { completeProgramAges, priorGuideProvider } from "./prior-guide-provider";
 import { itemDisplayName } from "./traverse-extractor";
 import type { AssembledItem } from "./traverse-item-grouping";
 import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
@@ -520,6 +521,7 @@ export async function runTraverseRecrawlForCamp(
     // RENDER). Reuses `opts.store` (the existing filesystem SnapshotStore) for
     // the prior-snapshot validator lookup; no new cache.
     revalidate: true,
+    selectProvider: heading ? priorGuideProvider : undefined,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,
     extraFieldHints,
@@ -602,7 +604,10 @@ export async function runTraverseRecrawlForCamp(
     };
   }
 
-  const selection = checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading), opts.current);
+  const agesOnly = fetchResult.model === sectionReader;
+  const selection: ItemSelection = agesOnly && (fetchResult.incomplete || !completeProgramAges(fetchResult.items))
+    ? { reason: "ambiguous-multi-item", detail: "Could not pair every program heading with a single age range. Check the city’s camp descriptions before retrying." }
+    : checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading), opts.current);
   if ("reason" in selection) {
     const error = `traverse-recrawl:${selection.reason}: ${selection.detail}`;
     return {
@@ -634,6 +639,10 @@ export async function runTraverseRecrawlForCamp(
     keptName = !!extractedName && opts.current.name.trim().toLowerCase() !== extractedName.toLowerCase();
     delete extracted.name;
   }
+  // A single age heading cannot replace multiple bands or grade restrictions.
+  const preserveEligibility = agesOnly && (opts.current.ageGroups.length > 1 ||
+    opts.current.ageGroups.some(group => group.minGrade != null || group.maxGrade != null));
+  if (preserveEligibility) delete extracted.ageGroups;
   const withheld = withholdListChangesFromIncompleteRun(
     computeDiff(
       opts.current,
@@ -662,6 +671,7 @@ export async function runTraverseRecrawlForCamp(
   // Require a current season citation before staging any seasonal changes.
   const held: string[] = [];
   if (fetchResult.calendarWarning) {
+    if (agesOnly && proposedChanges.ageGroups) proposedChanges.ageGroups.seasonWarning = fetchResult.calendarWarning;
     const season = summerYear(new Date());
     for (const field of ['registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'registrationOpenTime', 'schedules', 'pricing']) {
       const diff = proposedChanges[field];
@@ -675,6 +685,8 @@ export async function runTraverseRecrawlForCamp(
     }
   }
   const operatorWarnings = [
+    ...(agesOnly ? ["Only program headings and ages were checked. The city still advertises an earlier summer. Check again when it posts the new guide."] : []),
+    ...(preserveEligibility ? ["Kept the existing eligibility rules. Compare all grade and age groups in the editor."] : []),
     ...(held.length ? ['Kept existing season details. The linked guide is old and the source does not confirm the upcoming season for ' + held.join(', ') + '.'] : []),
     ...(heading ? [`Matched the provider heading “${heading}” and kept the listing name.`] : []),
     ...(keptName && !heading ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),

@@ -417,6 +417,92 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(await proposalsFor(id)).toHaveLength(0);
   });
 
+  const cityPage = 'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps';
+  const cityGuide = `<main>
+    <a href="/guide.pdf">View 2024 Camps Guide</a><p>Registration for 2024 camps is open now.</p>
+    <h2>Camp Descriptions</h2>
+    <h2>Camp Galaxy</h2><h3>For children ages 5-6</h3><p>Arts and crafts</p>
+    <h2>Camp Odyssey</h2><h3>For children ages 7-9</h3><p>Sports</p>
+    <h2>Camp E.C.O.&nbsp;</h2><h3>For youth ages 10-12</h3><p>Swimming</p>
+    <h3>How to Register:</h3><p>Registration opens in February. Pay the $60 registration fee.</p>
+    <h2>Camp Paha</h2><p>For individuals ages 6-25</p>
+  </main>`;
+
+  async function seedCityPrograms() {
+    const programs = [
+      ['galaxy-5-6', 'Camp Galaxy', 5, 6],
+      ['odassy-7-9', 'Camp Odyssey', 7, 9],
+      ['summer-day-camp', 'Camp E.C.O.', 10, 12],
+    ] as const;
+    const ids: string[] = [];
+    for (const [slug, heading, min, max] of programs) {
+      const id = await seedCamp(slug, 'Lakewood • ' + heading);
+      ids.push(id);
+      await getTestPool().query(`INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge")
+        VALUES ($1,$2,$3,$4)`, [id, 'Ages ' + min + '–' + max, min, max]);
+    }
+    await getTestPool().query(`UPDATE "Camp" SET "websiteUrl"=$1,"campType"='SUMMER_DAY',"registrationStatus"='UNKNOWN'`, [cityPage]);
+    return ids;
+  }
+
+  it('reads the old Lakewood guide by section, keeps source citations and checks a new season again', async () => {
+    const ids = await seedCityPrograms();
+    fixture.html = cityGuide.replace('7-9', '7-10');
+    const result = await crawl(ids, { pageCache: new Map() });
+    expect(modelRequests()).toBe(0);
+    for (const id of ids) {
+      const entry = result.entry(id);
+      expect(entry.error).toBeFalsy();
+      expect(entry.warnings?.join(' ')).toContain('Only program headings and ages');
+      expect(campLogModelLine(entry)).toContain('headings and ages only');
+      expect(entry.calendarWarning).toContain('2024');
+      if (id !== ids[1]) expect(await proposalsFor(id)).toHaveLength(0);
+    }
+    const [proposal] = await proposalsFor(ids[1]);
+    expect(Object.keys(proposal.proposedChanges)).toEqual(['ageGroups']);
+    const ages = proposal.proposedChanges.ageGroups;
+    expect(ages.new).toMatchObject([{ minAge: 7, maxAge: 10 }]);
+    expect(ages.excerpt).toBe('ages 7-10');
+    expect(ages.seasonWarning).toContain('2024');
+    expect(ages.locator).toMatch(/^chars:\d+-\d+$/);
+    expect(isBatchSelectableFieldClaim(ages, true, 'ageGroups')).toBe(false);
+    expect((await approveAll(proposal)).provenanceErrors).toEqual([]);
+    expect((await listRows(ids[1])).ages).toEqual([{ minAge: 7, maxAge: 10 }]);
+    expect((await campRow(ids[0])).lastVerifiedAt).toBeNull();
+    expect((await crawl([ids[0]])).entry(ids[0]).skipped).toBe('content_unchanged');
+
+    fixture.html = cityGuide.replace('</main>', '<p>Summer 2099 registration coming soon</p></main>');
+    fixture.proposals = [{ fieldPath: 'items[].name', value: 'Camp Galaxy', excerpt: 'Camp Galaxy', pathIndices: [0] }];
+    const current = await crawl([ids[0]]);
+    expect(modelRequests()).toBeGreaterThan(0);
+    expect(current.entry(ids[0]).error).toBeFalsy();
+  });
+
+  it.each([
+    ['missing', cityGuide.replace('<h2>Camp Odyssey</h2>', '')],
+    ['duplicate', cityGuide.replace('</main>', '<h2>Camp Galaxy</h2></main>')],
+    ['mixed', cityGuide.replace('Camp Galaxy', 'Camp Galaxy and Camp Odyssey')],
+    ['reversed', cityGuide.replace('10-12', '12-10')],
+    ['conflicting eligibility', cityGuide.replace('Sports', 'For ages 8-11 only')],
+    ['additional band', cityGuide.replace('5-6', '5-6</h3><h3>For children ages 4-5')],
+  ])('keeps Lakewood in the queue for a %s section', async (_, html) => {
+    const [id] = await seedCityPrograms();
+    fixture.html = html;
+    const result = await crawl([id]);
+    expect(modelRequests()).toBe(0);
+    expect(classifyError(result.entry(id).error ?? '')).toBe('AMBIGUOUS_MATCH');
+    expect(await proposalsFor(id)).toHaveLength(0);
+  });
+
+  it('preserves detailed eligibility on Lakewood’s earlier guide', async () => {
+    const [id] = await seedCityPrograms();
+    await getTestPool().query(`UPDATE "CampAgeGroup" SET "minGrade"=1 WHERE "campId"=$1`, [id]);
+    fixture.html = cityGuide.replace('5-6', '5-7');
+    const result = await crawl([id]);
+    expect(result.entry(id).warnings?.join(' ')).toContain('Kept the existing eligibility rules');
+    expect(await proposalsFor(id)).toHaveLength(0);
+  });
+
   it('matches the three reviewed Lakewood headings without renaming listings or sharing old registration', async () => {
     const programs = [
       ['galaxy-5-6', 'Camp Galaxy', 'Galaxy crafts'],
@@ -428,7 +514,7 @@ describe('program identity and citation checks before applying a proposal', () =
     const url = 'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps';
     await getTestPool().query(`UPDATE "Camp" SET "websiteUrl"=$1,"campType"='SUMMER_DAY',"registrationStatus"='UNKNOWN'`, [url]);
     const notice = 'Registration for 2024 camps is open now.';
-    fixture.html = '<main><a href="/guide.pdf">2024 Camps Guide</a><p>' + notice + '</p>' +
+    fixture.html = '<main><p>Summer 2099 dates coming soon</p><a href="/guide.pdf">2024 Camps Guide</a><p>' + notice + '</p>' +
       programs.map(([, heading, description]) => `<h2>${heading}</h2><p>${description}</p>`).join('') + '</main>';
     fixture.proposals = programs.flatMap(([, name, description], i) => [
       { fieldPath: 'items[].name', value: name, excerpt: name, pathIndices: [i] },
