@@ -465,6 +465,56 @@ describe('program identity and citation checks before applying a proposal', () =
     return ids;
   }
 
+  it('checks Brighton day programs under the right venue heading and refuses moved or duplicated sections', async () => {
+    const { default: catalog } = await import('../../scripts/front-range-2027.json');
+    const { SUMMER_YEAR } = await import('@/lib/types');
+    const first = 1 + ((8 - new Date(Date.UTC(SUMMER_YEAR, 5, 1)).getUTCDay()) % 7);
+    const ids: string[] = [];
+    for (const program of catalog.programs.slice(0, 2)) ids.push(await seedCamp(program.slug, program.name));
+    await getTestPool().query(`UPDATE "Camp" SET "websiteUrl"=$1, city='Brighton', "campType"='SUMMER_DAY'`, [
+      catalog.source.url,
+    ]);
+    const sections = catalog.programs.slice(0, 2).map(
+      (program, i) =>
+        `<h3>${program.name.split(' at ')[0]}</h3><p>Ages: ${program.ages.join('-')}<br>
+         When: June ${first + 7 * i}-${first + 7 * i + 4}, ${SUMMER_YEAR}. 9 a.m. to 4 p.m. Daily.<br>
+         Tuition: $${program.weekly}/week; scholarships are available.<br>
+         Location: Environmental Learning Center, 14500 Lark Bunting Lane, Brighton, CO</p>`,
+    );
+    const page = (parts: string[]) => '<main><h2>Day camps</h2>' + parts.join('') + '</main>';
+    fixture.html = page(sections);
+    const result = await crawl(ids, { pageCache: new Map() });
+    expect(modelRequests()).toBe(0);
+    for (const [i, id] of ids.entries()) {
+      const entry = result.entry(id);
+      expect(entry.error).toBeFalsy();
+      expect(campLogModelLine(entry)).toContain('venue, ages, dates');
+      const [proposal] = await proposalsFor(id);
+      const { schedules, pricing, ageGroups } = proposal.proposedChanges;
+      expect(proposal.proposedChanges.name).toBeUndefined();
+      expect(schedules.new).toMatchObject([
+        { label: catalog.programs[i].name, startTime: '9:00 AM', endTime: '4:00 PM' },
+      ]);
+      expect(pricing.new).toMatchObject([{ unit: 'PER_WEEK', amount: catalog.programs[i].weekly }]);
+      expect(ageGroups.new).toMatchObject([{ minAge: catalog.programs[i].ages[0] }]);
+      expect((await approveAll(proposal)).provenanceErrors).toEqual([]);
+    }
+    fixture.html = page([
+      sections[0].replace('9 a.m.', '8 a.m.').replace('$375', '$390'),
+      sections[1].replace(String(SUMMER_YEAR), String(SUMMER_YEAR - 1)),
+    ]);
+    const revised = await crawl(ids, { pageCache: new Map() });
+    expect(revised.entry(ids[1]).error).toContain('ambiguous-multi-item');
+    const [, edit] = await proposalsFor(ids[0]);
+    expect(edit.proposedChanges.pricing.new).toMatchObject([{ amount: 390 }]);
+    expect(edit.proposedChanges.schedules.new).toMatchObject([{ startTime: '8:00 AM' }]);
+    expect((await approveAll(edit)).provenanceErrors).toEqual([]);
+    fixture.html = page([sections[0], sections[0], sections[1].replace('Brighton, CO', 'Boulder, CO')]);
+    const changed = await crawl(ids, { pageCache: new Map() });
+    for (const id of ids) expect(changed.entry(id).error).toContain('ambiguous-multi-item');
+    expect(modelRequests()).toBe(0);
+  }, 30000);
+
   it('reads the old Lakewood guide by section, keeps source citations and checks a new season again', async () => {
     const ids = await seedCityPrograms();
     fixture.html = cityGuide.replace('7-9', '7-10');
