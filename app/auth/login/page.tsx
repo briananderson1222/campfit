@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Compass, Mail, Lock, LogIn, AlertCircle, TreePine } from "lucide-react";
 import { authReturnPath } from "@/lib/auth-return-path";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -17,7 +17,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const next = authReturnPath(searchParams.get("next"));
   const ready = useHydrated();
@@ -46,8 +45,8 @@ function LoginForm() {
       setError(error.message);
       setLoading(false);
     } else {
-      router.replace(next);
-      router.refresh();
+      // Start a fresh document with the destination’s headers and new session.
+      window.location.replace(next);
     }
   };
 

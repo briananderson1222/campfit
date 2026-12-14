@@ -17,7 +17,7 @@ export async function PATCH(req: Request, props: { params: Promise<{ reportId: s
   }
   const adminNotes = typeof body.adminNotes === 'string' ? body.adminNotes.trim() || null : null;
 
-  const rowCount = await updateCampReportReview(params.reportId, status, adminNotes);
+  const rowCount = await updateCampReportReview(params.reportId, status, adminNotes, auth.access.userId);
 
   if (!rowCount) return NextResponse.json({ error: 'This correction is no longer pending. Reload the queue.' }, { status: 409 });
   return NextResponse.json({ ok: true, status });

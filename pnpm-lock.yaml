@@ -38,8 +38,8 @@ importers:
         specifier: ^0.8.0
         version: 0.8.0(playwright@1.60.0)
       '@kontourai/directory':
-        specifier: https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz
-        version: https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz
+        specifier: https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz
+        version: https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz
       '@kontourai/dispatch':
         specifier: ^0.7.0
         version: 0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.0(playwright@1.60.0))
@@ -722,9 +722,9 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz':
-    resolution: {integrity: sha512-ZX46i3RWLq3Z7h1d2AW40c0S7Ufc/G0JNvL2+BpWQpUF4d+GtvqxBUHpDv7d2K6GMjzH93OdUqqrzQLMyXCoRQ==, tarball: https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz}
-    version: 0.2.0
+  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz':
+    resolution: {integrity: sha512-CUfbOJrYI5qKf0yn7ZNthS6YqinfXNY0Zopdoii/3Hw92wmgF9UzGYHkO7hxUIqvVCJnvTe2BmWwKPUq8xr6cw==, tarball: https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz}
+    version: 0.3.0
 
   '@kontourai/dispatch@0.7.0':
     resolution: {integrity: sha512-jBmgwSwPfwsjDQGxpq2SSmt+j5qtn4WflM/j7sto7dJw/EBHcVmOJR0qjF4M0W/xhuEKKzd3WQq4CzcK7q7a6A==}
@@ -4088,7 +4088,7 @@ snapshots:
     transitivePeerDependencies:
       - playwright
 
-  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.2.0/kontourai-directory-0.2.0.tgz': {}
+  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.3.0/kontourai-directory-0.3.0.tgz': {}
 
   '@kontourai/dispatch@0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.0(playwright@1.60.0))':
     dependencies:

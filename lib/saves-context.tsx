@@ -85,7 +85,7 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
   return (
     <SavesContext.Provider value={{ savedIds, setSaved, isSaved: id => savedIds.has(id), isSaving: id => pending.has(id) }}>
       {children}
-      {message && <div role="alert" className="fixed bottom-[calc(1rem+var(--safe-bottom))] left-[calc(1rem+var(--safe-left))] right-[calc(1rem+var(--safe-right))] mx-auto max-w-md z-50 rounded-xl bg-bark-700 text-white p-4 shadow-lg">
+      {message && <div role="alert" className="save-message fixed bottom-[calc(1rem+var(--safe-bottom))] left-[calc(1rem+var(--safe-left))] right-[calc(1rem+var(--safe-right))] mx-auto max-w-md z-50 rounded-xl bg-bark-700 text-white p-4 shadow-lg">
         {message} <button className="underline" onClick={() => setMessage('')}>Dismiss</button>
       </div>}
     </SavesContext.Provider>

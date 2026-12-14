@@ -229,6 +229,7 @@ export interface TraverseRecrawlResult {
   rawExtraction: Record<string, unknown>;
   /** The matched item's operator-facing notes (AssembledItem.operatorWarnings); the crawl pipeline copies them into the run's camp log. */
   operatorWarnings?: string[];
+  calendarWarning?: string;
   scheduleDocuments?: string[];
   /**
    * Present when the extraction did not read all of the page's text (see
@@ -514,6 +515,7 @@ export async function runTraverseRecrawlForCamp(
   const coverage = summarizeCoverage(fetchResult.coverage);
   const shared = {
     model: fetchResult.model ? `traverse:${fetchResult.model}` : "traverse:unknown",
+    ...(fetchResult.calendarWarning? {calendarWarning:fetchResult.calendarWarning}:{}),
     ...(fetchResult.scheduleDocuments ? { scheduleDocuments: fetchResult.scheduleDocuments } : {}),
     snapshot: { ref: fetchResult.snapshotRef, bodyHash: fetchResult.snapshotBodyHash },
     tokensUsed: cached ? null : fetchResult.tokensUsed,

@@ -128,7 +128,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           {Math.round(100 * (traffic.search_empty ?? 0) / searches)}% of {searches} searches returned no camps.
         </p>}
         <p className="mb-2">Search counts include filter changes after a short pause. We don’t store search terms.
-          Successful saves count completed save actions on public pages.</p>
+          Search conversions count the first save, provider click or plan addition within 30 minutes of a search with matches in the same tab. New match clicks come from Following. A family can count more than once.</p>
         <p>Denver time, including today. Counting started late on December 13, 2026. Repeat views count again.
           Provider clicks don’t confirm bookings. Browsers with tracking disabled may be missing.</p>
       </section>}

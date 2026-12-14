@@ -1,6 +1,8 @@
 "use client";
 
-import { CompareProvider } from "@/lib/compare-context";
+import Link from 'next/link';
+import { Compass, CalendarDays, Heart, Users } from 'lucide-react';
+import { useCompare, CompareProvider } from "@/lib/compare-context";
 import { CommunityProvider } from "@/lib/community-context";
 import { useParams, usePathname } from "next/navigation";
 import { useCampFitInstall } from "./install-campfit";
@@ -26,9 +28,29 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <Nav install={install} />
           <main className="flex-1">{children}</main>
           <Footer install={install} />
+          {(pathname==='/' || pathname.startsWith('/c/') || pathname==='/plan' || pathname==='/dashboard') &&
+            <FamilyNav path={pathname} area={community}/>}
           {pathname.startsWith("/c/") && !pathname.endsWith("/compare") && <CompareBar />}
         </CompareProvider>
       </CommunityProvider>
     </LangProvider>
   );
+}
+
+function FamilyNav({path,area}:{path:string;area:string}) {
+  const {compareList}=useCompare();
+  if(compareList.length && path.startsWith('/c/') && !path.endsWith('/compare')) return null;
+  const local=path.startsWith('/c/');
+  const links=[
+    {name:'Explore',href:'/',icon:Compass},
+    ...(local?[{name:'Calendar',href:'/c/'+area+'/calendar',icon:CalendarDays}]:[]),
+    {name:'Saved',href:'/dashboard',icon:Heart},
+    {name:'Together',href:'/plan',icon:Users},
+  ];
+  return <nav aria-label="Family shortcuts" className="family-nav sm:hidden">
+    {links.map(({icon:Icon,name,href})=><Link key={name} prefetch={false} href={href}
+      aria-current={path===href?'page':undefined}>
+      <Icon aria-hidden size={20}/>{name}
+    </Link>)}
+  </nav>;
 }

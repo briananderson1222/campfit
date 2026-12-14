@@ -8,7 +8,7 @@ import { publicMetadata } from "@/lib/seo/public-metadata";
 import { publicDateChecks } from "@/lib/session-date-checks";
 import { seasonSessions } from "@/lib/season-coverage";
 import Link from "next/link";
-import { lunchSummary, scheduleSummary, sessionHours } from "@/lib/public-availability";
+import { lunchSummary, scheduleSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
@@ -316,6 +316,11 @@ export default async function CommunityDetailPage(
                       <div className="min-w-0 break-words text-sm">
                         <p className="font-semibold text-bark-700 dark:text-cream-100">{label}</p>
                         <p className="text-bark-500 dark:text-cream-300">{dates}{hours && ` · ${hours}`}</p>
+                        {camp.pricing.filter(p=>p.scheduleId===session.id).map(p=><p className="font-bold" key={p.id}>
+                          {formatCurrency(p.amount)}{priceUnit[p.unit]}
+                          {[sessionRateLabel(session,p.label),p.ageQualifier,p.discountNotes].filter(Boolean).map((text,i)=>
+                            <span key={i}> · {text}</span>)}
+                        </p>)}
                         {observed && (
                           <p className="mt-1 text-xs text-bark-500 dark:text-cream-300">
                             AI checked dates on <time dateTime={observed}>{formatCampDate(observed)}</time>
@@ -367,14 +372,14 @@ export default async function CommunityDetailPage(
         {/* Right column — sidebar */}
         <div className="space-y-6">
           {/* Pricing */}
-          {camp.pricing.length > 0 && (
+          {camp.pricing.some(p=>!p.scheduleId) && (
             <section className="glass-panel p-6 animate-fade-up stagger-1">
               <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
                 <DollarSign className="w-5 h-5 text-pine-400" />
                 Pricing
               </h2>
               <div className="space-y-3">
-                {camp.pricing.map((p) => (
+                {camp.pricing.filter(p=>!p.scheduleId).map((p) => (
                   <div
                     key={p.id}
                     className="flex items-start justify-between p-3 rounded-xl bg-cream-200/40 dark:bg-bark-600/40"
@@ -398,10 +403,10 @@ export default async function CommunityDetailPage(
                   </div>
                 ))}
               </div>
-              {camp.pricing.some((p) => p.discountNotes) && (
+              {camp.pricing.some((p) => !p.scheduleId && p.discountNotes) && (
                 <div className="mt-3 text-xs text-pine-500 space-y-1">
                   {camp.pricing
-                    .filter((p) => p.discountNotes)
+                    .filter((p) => !p.scheduleId && p.discountNotes)
                     .map((p) => (
                       <p key={p.id}>{p.discountNotes}</p>
                     ))}
@@ -489,6 +494,7 @@ export default async function CommunityDetailPage(
             </a>
           )}
 
+          {website && <Link prefetch={false} className="text-sm block text-center underline py-2" href={'/provider/'+encodeURIComponent(camp.id)}>Manage this listing</Link>}
           {/* Report */}
           <div className="flex justify-center pt-2">
             <ReportButton campId={camp.id} campName={camp.name} />

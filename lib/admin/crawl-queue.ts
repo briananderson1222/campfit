@@ -17,7 +17,24 @@ export const UNTOUCHED_REVIEW_SQL = `${NO_REVIEW_WORK_SQL}
 export const STALE_REVIEW_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND ${UNTOUCHED_REVIEW_SQL})
   AND COALESCE(c."lastCrawlAttemptAt", '-infinity') < now() - interval '24 hours'`;
+// First refresh after registration opens. Unstated times use noon for queue
+// scheduling only. A pre-opening attempt cannot suppress the entire launch day.
+const clock = `upper(trim(c."registrationOpenTime"))`;
+const opening = `((c."registrationOpenDate" + CASE
+    WHEN ${clock} = 'MIDNIGHT' THEN time '00:00'
+    WHEN ${clock} ~ '^(0?[1-9]|1[0-2])(:[0-5][0-9])?[[:space:]]*[AP][.]?[[:space:]]?M[.]?$'
+      THEN make_time(
+        substring(${clock} from '^[0-9]+')::int % 12 + CASE WHEN position('P' in ${clock}) > 0 THEN 12 ELSE 0 END,
+        COALESCE(substring(${clock} from ':([0-9]+)')::int, 0), 0)
+    WHEN ${clock} ~ '^(0[0-9]|1[3-9]|2[0-3]):[0-5][0-9]$' THEN ${clock}::time
+    ELSE time '12:00' END) AT TIME ZONE 'America/Denver')`;
+export const OPENING_DUE_SQL = `(c."directoryStatus"='PUBLISHED' AND c."registrationOpenDate" IS NOT NULL
+  AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
+  AND ${opening} BETWEEN now()-interval '36 hours' AND now()
+  AND greatest(c."lastCrawlAttemptAt",c."lastCrawledAt",'-infinity') < ${opening}
+  AND greatest(c."lastCrawlAttemptAt",c."lastCrawledAt",'-infinity') < now()-interval '2 hours')`;
 export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
+  OR ${OPENING_DUE_SQL}
   OR EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
     AND fix."fieldName" = 'websiteUrl' AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt")))
   AND NOT ${PENDING_SQL}`;

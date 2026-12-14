@@ -166,7 +166,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                 {loading ? <p role="status">Loading camps…</p> : results.length ? (
                   <ul className="max-h-56 overflow-y-auto divide-y divide-cream-300">
                     {results.map(camp => <li key={camp.id} className="py-2">
-                      {camp.openingSoon && <p className="font-semibold">Registration date · {camp.openingSoon}</p>}
+                      {camp.openingSoon && <p className="font-semibold">{camp.openingDue?'Check after opening':'Registration date'} · {camp.openingSoon}</p>}
                       {specific ? <Checkbox checked={selected.some(c => c.id === camp.id)} onChange={() => toggle(camp)}
                         label={`${camp.name} · ${camp.communitySlug}`} /> : <>{camp.name} · {camp.communitySlug}</>}
                       {!!camp.missingFields?.length && <p className="text-sm">Missing {camp.missingFields.join(', ')}</p>}

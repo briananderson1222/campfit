@@ -315,8 +315,9 @@ export async function getParentActivity() {
     planners: number; subscribers: number; delivered: number; unconfirmed: number;
     requests: number; plans: number; savers: number; recent: number; followers: number; follows: number; links: number; qualified: number;
   }>(`
-    SELECT (SELECT count(*) FROM "PrivateRequest" WHERE "createdAt" >= now() - interval '30 days')::int requests,
-      (SELECT count(*) FROM "FamilyPlan" WHERE partner IS NOT NULL)::int plans,
+    SELECT ((SELECT count(*) FROM "PrivateRequest" WHERE "createdAt" >= now() - interval '30 days')
+        + (SELECT count(*) FROM "ListingAccess" WHERE closed IS NULL AND approved IS NULL AND requested>now()-interval '30 days'))::int requests,
+      (SELECT count(*) FROM "FamilyPlan" WHERE partner IS NOT NULL AND "guestCode" IS NULL)::int plans,
       (SELECT count(DISTINCT save."userId")::int FROM "SavedSession" ss JOIN "SavedCamp" save ON save.id=ss.save) planners,
       (SELECT count(*)::int FROM "WeeklyDigest") subscribers,
       (SELECT count(*)::int FROM "WeeklyDigest" WHERE accepted >= now()-interval '7 days') delivered,

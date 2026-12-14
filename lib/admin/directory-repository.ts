@@ -20,9 +20,13 @@ export interface DirectoryRecord {
   verified: boolean;
   upcoming: number;
   missingHours: number;
+  missingRates:number;
   firstMissingHours: string | null;
   hasCurrentSessions: boolean;
   prices: number;
+  ages: boolean;
+  recent: boolean;
+  crawlHistory: { status:string; changed:string[]; partial:boolean; day:string }[] | null;
   opens: string | null;
   registration: string;
   reviews: number;
@@ -58,23 +62,39 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
   const [entries, flags, candidates] = await Promise.all([
     db.query<DirectoryRecord>(
       `
+      WITH logs AS (
+        SELECT entry->>'campId' camp, entry, cr."startedAt",
+          row_number() OVER (PARTITION BY entry->>'campId' ORDER BY cr."startedAt" DESC,cr.id) position
+        FROM "CrawlRun" cr CROSS JOIN LATERAL jsonb_array_elements(cr."campLog") entry
+        WHERE cr."startedAt" >= now()-interval '45 days'
+      ), history AS (
+        SELECT camp,json_agg(json_build_object('status',entry->>'status','changed',entry->'fieldsChanged',
+          'partial',entry->'incomplete' IS NOT NULL,'day',to_char("startedAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD'))
+          ORDER BY position) AS attempts FROM logs WHERE position<=5 GROUP BY camp
+      )
       SELECT c.id, 'camp' kind, c.name, c."communitySlug" community, c."websiteUrl" url,
         c.city, c.address, p.name provider, c."campType"::text type,
         c."directoryStatus" = 'DRAFT' draft, (c."directoryStatus" = 'PUBLISHED' AND ${NAMED_CAMP_SQL}) visible,
         (c."dataConfidence"='VERIFIED' AND c."lastVerifiedAt" IS NOT NULL) verified,
         c.xmin::text version, c."registrationOpenDate"::text opens, c."registrationStatus"::text registration,
         (SELECT count(*)::int FROM "SavedCamp" WHERE "campId" = c.id) count,
-        season.upcoming, season."missingHours", season."firstMissingHours",
+        EXISTS(SELECT FROM "CampAgeGroup" g WHERE g."campId"=c.id AND
+          coalesce(g."minAge",g."maxAge",g."minGrade",g."maxGrade") IS NOT NULL) AS ages,
+        coalesce(c."lastCrawledAt">=now()-interval '30 days',false) AS recent,
+        history.attempts AS "crawlHistory",
+        season.upcoming, season."missingRates", season."missingHours", season."firstMissingHours",
         EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
           AND s."endDate" >= CURRENT_DATE) AS "hasCurrentSessions",
         (SELECT count(*)::int FROM "CampPricing" WHERE "campId" = c.id) prices,
         (SELECT count(*)::int FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING') reviews
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
+      LEFT JOIN history ON history.camp=c.id
       CROSS JOIN LATERAL (
-        SELECT count(*)::int upcoming, count(*) FILTER (WHERE incomplete)::int AS "missingHours",
+        SELECT count(*)::int upcoming, count(*) FILTER (WHERE unpriced)::int AS "missingRates", count(*) FILTER (WHERE incomplete)::int AS "missingHours",
           (array_agg(id ORDER BY "startDate", id) FILTER (WHERE incomplete))[1] AS "firstMissingHours"
         FROM (
-          SELECT s.id, s."startDate", c."campType" <> 'SLEEPAWAY'
+          SELECT s.id, s."startDate", NOT EXISTS(SELECT FROM "CampPricing" price WHERE price."campId"=c.id
+            AND (price."scheduleId" IS NULL OR price."scheduleId"=s.id)) AS unpriced, c."campType" <> 'SLEEPAWAY'
             AND NOT EXISTS (SELECT 1 FROM "SessionHours" h WHERE h.session=s.id AND h.guidance ? 'start')
             AND (nullif(trim(s."startTime"), '') IS NULL OR nullif(trim(s."endTime"), '') IS NULL) AS incomplete
           FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
@@ -86,7 +106,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, p.address, '', '',
         false, false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
-        0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
+        false,false,null,0, 0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
       FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))
       ORDER BY name, id`,
       [scope ?? null, year],

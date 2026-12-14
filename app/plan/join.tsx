@@ -41,9 +41,9 @@ export function Join({ email }: { email?: string }) {
   return <form action={editPlan} onSubmit={() => {
     try { sessionStorage.removeItem(storage); } catch { /* Storage is optional. */ }
   }} className="glass-panel p-5 space-y-4">
-    <h2 className="text-xl font-bold">Join one other family</h2>
-    <p>Only join if you know who invited you. Both families see the choices and session marks you add to this plan.
-      Your saved camps, account details and other plans stay private. Either family can end the plan.</p>
+    <h2 className="text-xl font-bold">{/^(group|third)-/.test(code) ? 'Join a three-family plan' : 'Join one other family'}</h2>
+    <p>Only join if you know who invited you. Every family in this plan, including anyone still invited, can see the choices and session marks you add to this plan.
+      Your saved camps, account details and other plans stay private. Any participant can end the plan for everyone.</p>
     <p>Signed in as {email}</p>
     <input type="hidden" name="code" value={code}/>
     <button className="btn-primary" name="action" value="join">Join private plan</button>

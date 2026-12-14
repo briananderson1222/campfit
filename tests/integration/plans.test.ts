@@ -172,3 +172,21 @@ it('suggests sessions that fit a saved program and skips unavailable, conflictin
   expect(await suggestSessions('someone-else',week.start)).toEqual([]);
   expect(await suggestSessions('parent','wrong-week')).toEqual([]);
 });
+
+it('binds each group link to its seat, requires all choices and revokes access together', async () => {
+  expect(await inviteOrJoin(owner,{...invite,extra:friend.email})).toBeUndefined();
+  const id=(await inviteOrJoin(owner,{...invite,extra:other.email}))!;
+  const [plan]=await plansFor(owner.id);
+  expect(await inviteOrJoin(friend,{code:plan.invitation!.slice(6)})).toBeUndefined();
+  expect(await inviteOrJoin(friend,{code:plan.extra!})).toBeUndefined();
+  expect(await inviteOrJoin(other,{code:plan.extra!})).toBe(id);
+  expect((await boardFor(other.id,id))!.plan.invitation).toBeNull();
+  expect(await inviteOrJoin(friend,{code:plan.invitation!})).toBe(id);
+  const choice=form('preferences',{week:week.start});
+  for(const person of [owner,friend]) expect(await changePlan(person.id,id,choice)).toBe(true);
+  expect((await boardFor(other.id,id))!.shared).toEqual([]);
+  expect(await changePlan(other.id,id,choice)).toBe(true);
+  expect((await boardFor(friend.id,id))!.shared).toEqual([week.start]);
+  expect(await changePlan(other.id,id,form('end',{confirm:'on'}))).toBe(true);
+  expect(await boardFor(owner.id,id)).toBeNull();
+});

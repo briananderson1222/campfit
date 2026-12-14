@@ -15,8 +15,11 @@ export async function prunePrivateData() {
   const db = getPool();
   await db.query(`DELETE FROM "PrivateRequest" WHERE "createdAt" < now() - interval '30 days'`);
   await db.query(`DELETE FROM "PublicActivity" WHERE day < (now() AT TIME ZONE 'America/Denver')::date - 89`);
+  await db.query(`UPDATE "ListingAccess" SET closed=now(), email=NULL, "closedBy"='expired'
+    WHERE closed IS NULL AND (approved <= now()-interval '1 year'
+      OR (approved IS NULL AND requested <= now()-interval '30 days'))`);
   await db.query(`DELETE FROM "FamilyPlan"
-    WHERE (partner IS NULL AND "createdAt" < now() - interval '7 days')
+    WHERE ((partner IS NULL OR "guestCode" IS NOT NULL) AND "createdAt" < now() - interval '7 days')
        OR season < EXTRACT(YEAR FROM (now() AT TIME ZONE 'America/Denver') + interval '4 months')`);
 }
 

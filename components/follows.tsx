@@ -1,5 +1,6 @@
 'use client';
 
+import { conversion } from './site-metrics';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -130,7 +131,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
         <summary className="cursor-pointer font-semibold py-2" aria-live="polite">{row.count} new · {row.items.length} matching {row.items.length === 1 ? 'camp' : 'camps'}</summary>
         <ul>{row.items.map((camp, i) => <li key={camp.id} className="py-2">
           {i < row.count && <strong>New · </strong>}
-          <Link prefetch={false} className="underline" href={routes.campDetail(row.area, camp.slug)}>{camp.name}</Link>
+          <Link prefetch={false} className="underline" onClick={()=>{if(i<row.count) conversion("match_return");}} href={routes.campDetail(row.area, camp.slug)}>{camp.name}</Link>
           {i + 1 === row.count && <div className="mt-2">
             <button disabled={!hydrated || pending} className="btn-secondary" onClick={() => update(row, 'PATCH')}>Mark matches as seen</button>
           </div>}

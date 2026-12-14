@@ -97,7 +97,8 @@ import {
   type TraverseItemProposalRecord,
 } from "./traverse-extractor";
 import { hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
-import { scheduleDocuments } from "./schedule-documents";
+import { summerYear } from "../types";
+import { priorCalendar, scheduleDocuments } from "./schedule-documents";
 import { assembleItems, multiProgramWarning, type AssembledItem } from "./traverse-item-grouping";
 import { CAMPFIT_FETCH_USER_AGENT } from "./traverse-snapshot-store";
 import type { IngestionSourceConfig } from "./sources";
@@ -1122,6 +1123,7 @@ export async function runTraversePipelineForSource(
  * `extractionError`).
  */
 export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
+  calendarWarning?: string;
   scheduleDocuments?: string[];
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
@@ -1150,7 +1152,8 @@ export async function runTraverseFetchAndAssemble(
   const items = far.extraction
     ? assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) })
     : [];
-  return { ...core, items, ...(documents.length ? { scheduleDocuments: documents } : {}) };
+  const calendarWarning=page && priorCalendar(page.body,page.url,summerYear(new Date()));
+  return { ...core, items, ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}) };
 }
 
 /**

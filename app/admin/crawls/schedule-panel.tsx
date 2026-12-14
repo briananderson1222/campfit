@@ -127,7 +127,7 @@ export function SchedulePanel() {
         </button>
       </div>
 
-      <p className="text-xs text-bark-500">Daily batches skip open reviews and camps attempted in the last 24 hours. The weekly source sweep runs separately.</p>
+      <p className="text-xs text-bark-500">Daily batches skip open reviews and wait 24 hours between attempts. A first check after registration opens can run after two hours. Unknown opening times use noon Mountain for scheduling. The weekly source sweep runs separately.</p>
       <div className="flex flex-wrap gap-4">
         <label className="text-xs font-medium text-bark-400 flex flex-col gap-1">
           Priority

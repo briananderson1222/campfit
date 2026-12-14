@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { SavedWeeks } from "./saved-weeks";
 import { useSaves } from "@/lib/saves-context";
+import { countdown } from "@/lib/opening";
 import { formatRegistrationDate } from "@/lib/date-format";
 import {
   Heart, Mail,
@@ -93,6 +94,8 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {savedCamps.some(({camp})=>camp.registrationOpenDate && ['OPEN','UNKNOWN','COMING_SOON'].includes(camp.registrationStatus)) &&
+            <a href="/api/calendar/export?scope=openings" download="campfit-registration.ics" className="btn-secondary text-sm">Registration reminders (.ics)</a>}
           {savedCamps.some(({ camp }) => camp.schedules.length > 0) && (
             <a
               href="/api/calendar/export"
@@ -232,7 +235,7 @@ export function DashboardClient({ initialSaves, following, userEmail, isPremium,
                   {camp.registrationOpenDate && (
                     <span className="flex items-center gap-1.5 text-amber-500">
                       <Calendar className="w-3.5 h-3.5" />
-                      Opens{" "}
+                      Opens {countdown(camp.registrationOpenDate)} ·{" "}
                       {formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}
                     </span>
                   )}

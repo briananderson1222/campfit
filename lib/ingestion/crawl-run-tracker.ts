@@ -60,7 +60,7 @@ export interface StartRunOptions {
  * explicit outcome branches (`result.ok` true/false) `crawl-pipeline.ts`'s
  * per-camp loop previously inlined directly.
  */
-export type ItemOutcome = { scheduleDocuments?: string[] } & (
+export type ItemOutcome = { calendarWarning?:string; scheduleDocuments?: string[] } & (
   | {
       status: 'ok' | 'no_changes';
       campId: string;
@@ -180,6 +180,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         appendCrawlError(run.id, { campId: outcome.campId, error: outcome.error, url: outcome.url })
       );
       const entry: CrawlCampLogEntry = {
+        ...(outcome.calendarWarning ? {calendarWarning:outcome.calendarWarning}:{}),
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: 'error', model: outcome.model,
@@ -192,6 +193,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
       newProposals += outcome.newProposalsDelta;
       const changesFound = outcome.fieldsChanged.length;
       const entry: CrawlCampLogEntry = {
+        ...(outcome.calendarWarning ? {calendarWarning:outcome.calendarWarning}:{}),
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: outcome.status, model: outcome.model,

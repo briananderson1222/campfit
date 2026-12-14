@@ -15,7 +15,7 @@ import { publicDateChecks } from '@/lib/session-date-checks';
 import { coverageText, reviewText, seasonCoverage } from '@/lib/season-coverage';
 import { trustStatus } from '@/lib/trust';
 import { safeExternalHref } from '@/lib/admin/safe-url';
-import { lunchSummary, sessionHours } from "@/lib/public-availability";
+import { lunchSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
 import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
@@ -59,7 +59,7 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
 
   // Pricing
   if (camp.pricing.length > 0) {
-    const priceStr = camp.pricing.filter(p => Number.isFinite(p.amount)).map((p) => {
+    const priceStr = camp.pricing.filter(p => !p.scheduleId && Number.isFinite(p.amount)).map((p) => {
       const discount = p.discountNotes ? ` (${p.discountNotes})` : "";
       const age = p.ageQualifier ? ` (${p.ageQualifier})` : "";
       return `${p.label}${age}: ${formatCurrency(p.amount)}${priceUnit[p.unit]}${discount}`;
@@ -76,6 +76,9 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
       const hours = sessionHours(session);
       const details = [session.label, range, hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
         session.latePickup && `Late pickup ${session.latePickup}`];
+      for(const rate of camp.pricing.filter(p=>p.scheduleId===session.id && Number.isFinite(p.amount))) {
+        details.push([sessionRateLabel(session,rate.label),formatCurrency(rate.amount)+priceUnit[rate.unit],rate.ageQualifier,rate.discountNotes].filter(Boolean).join(' '));
+      }
       const checked = checks.get(session.id);
       if (checked) details.push(`AI date check on ${checked}`);
       details.push(`[Session](${canonical}#session-${encodeURIComponent(session.id)})`);

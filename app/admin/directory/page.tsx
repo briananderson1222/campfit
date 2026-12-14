@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { selectedScope } from '@kontourai/directory';
+import { readiness, selectedScope } from '@kontourai/directory';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
 import { areaName, staffAreas } from '@/lib/communities';
 import Form from 'next/form';
@@ -28,11 +28,18 @@ const filters = {
   verified: 'Verified',
   dates: 'Missing dates',
   hours: 'Missing hours',
+  ages: 'Missing ages or grades',
+  stale: 'No crawl in 30 days',
+  retries: 'Repeated crawl problems',
   prices: 'Missing prices',
   status: 'Unknown registration',
   unlinked: 'No provider',
   openings: 'Opening dates',
 };
+const problems=(row:DirectoryRecord)=>row.crawlHistory?.filter(a=>a.partial||a.status==='error').length??0;
+function impact(a:DirectoryRecord,b:DirectoryRecord) {
+  return b.count-a.count || b.upcoming-a.upcoming || a.name.localeCompare(b.name);
+}
 function editor(kind: string, id: string) {
   return '/admin/' + (kind === 'camp' ? 'camps' : 'providers') + '/' + encodeURIComponent(id);
 }
@@ -128,7 +135,8 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
                 : 'No dates in ' + year,
               row.missingHours ? row.missingHours + ' with incomplete hours' : '',
               row.verified ? 'Verified' : 'Needs verification',
-              row.prices ? '' : 'No price',
+              row.ages ? '' : 'Check ages',
+              row.missingRates ? row.missingRates+' sessions without a fee' : row.prices ? '' : 'No price',
               row.registration?.toLowerCase().replace('_', ' '),
               row.opens ? 'Opens ' + row.opens : '',
               row.count ? row.count + ' saves' : '',
@@ -139,6 +147,11 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
       </p>
       <div className="flex flex-wrap gap-3">
         <Source url={row.url} />
+        {!!row.crawlHistory?.length && <details className="w-full text-sm">
+          <summary className="cursor-pointer underline">{problems(row)} problems in {row.crawlHistory.length} recent attempts</summary>
+          <p>Up to five attempts over 45 days. Changes are proposed fields. Check the review before publishing.</p>
+          {row.crawlHistory.map((a,i)=><p key={i}>{i===0?'Latest':i===1?'Previous':'Earlier'} · {a.day} · {a.partial?'Incomplete':a.status==='error'?'Failed':a.status==='no_changes'?'No proposed changes':'Processed'} {a.changed?.join(', ')}</p>)}
+        </details>}
         {row.kind === 'camp' && !row.verified && (
           <Link className="underline" prefetch={false} href={editor('camp', row.id) + '#verification'}>
             Check requirements
@@ -196,15 +209,18 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     : new Map<string, SessionSourceCheck[]>();
   const groups = {
     sources: live.filter(r => !r.verified && sourceChecks.has(r.id)).sort((a, b) =>
-      Number(!!a.reviews) - Number(!!b.reviews) || b.count - a.count || a.name.localeCompare(b.name)),
+      Number(!!a.reviews) - Number(!!b.reviews) || impact(a,b)),
     all: live,
     verified: live.filter(r => r.verified),
     verification: live.filter(r => !r.verified).sort((a, b) =>
-      Number(!!b.upcoming) - Number(!!a.upcoming) || b.count - a.count || a.name.localeCompare(b.name)),
+      Number(!!b.upcoming) - Number(!!a.upcoming) || impact(a,b)),
     dates: live.filter((r) => !r.upcoming),
     hours: live.filter(r => r.missingHours > 0).sort((a,b) =>
-      b.missingHours - a.missingHours || b.count - a.count || a.name.localeCompare(b.name)),
-    prices: live.filter((r) => !r.prices),
+      b.missingHours - a.missingHours || impact(a,b)),
+    ages: live.filter(r=>!r.ages),
+    stale: live.filter(r=>!r.recent),
+    retries: live.filter(r=>problems(r)>=2).sort((a,b)=>problems(b)-problems(a)||b.count-a.count),
+    prices: live.filter((r) => !r.prices || r.missingRates>0).sort((a,b)=>b.missingRates-a.missingRates || impact(a,b)),
     status: live.filter((r) => r.registration === 'UNKNOWN'),
     unlinked: live.filter((r) => !r.provider),
     openings: live
@@ -440,15 +456,20 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           {!community && options.length > 1 && (
             <details className="glass-panel p-4">
               <summary className="cursor-pointer font-semibold">Compare community coverage</summary>
-              <p className="my-3 text-sm">Counts cover public camps across the full area. Choose a gap to open the corresponding queue.</p>
+              <p className="my-3 text-sm">Counts cover public camps across the full area. Planning details require dates, day camp hours, an age or grade, a price for each session and a known registration status. Review verification and crawl recency separately.</p>
               <div className="grid md:grid-cols-2 gap-3">
                 {options.map(area => {
-                  const total = live.filter(row => row.community === area).length;
-                  const gaps = (['dates', 'hours', 'prices', 'verification'] as const).map(key => ({
+                  const summary = readiness(live.filter(row=>row.community===area), {
+                    dated:r=>r.upcoming>0, times:r=>!r.missingHours, eligible:r=>r.ages,
+                    rates:r=>r.prices>0 && !r.missingRates, status:r=>r.registration!=='UNKNOWN',
+                  });
+                  const total=summary.total;
+                  const gaps = (['dates','hours','prices','ages','status','verification','stale','retries'] as const).map(key => ({
                     key, count: groups[key].filter(row => row.community === area).length,
                   }));
                   return <section key={area} aria-label={areaName(area) + ' coverage'} className="border-t border-cream-300 pt-3 text-sm">
                     <h3 className="font-bold">{areaName(area)} · {total - gaps[0].count} of {total} dated</h3>
+                    {total>0 && <p>{summary.complete} of {total} ({summary.percent}%) have planning details</p>}
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                       {total ? gaps.map(({key,count}) => count > 0 ? (
                         <Link key={key} prefetch={false} className="underline py-2"

@@ -29,7 +29,6 @@ export async function getProviderReview(campId: string, community: string, optio
       AND NOT EXISTS (SELECT 1 FROM "CampChangeProposal" WHERE "campId"=c.id AND status='PENDING')
       AND NOT EXISTS (SELECT 1 FROM "CampReport" WHERE "campId"=c.id AND status='PENDING')
       AND NOT EXISTS (SELECT 1 FROM "ReviewFlag" WHERE "entityId" IN (c.id,c."providerId") AND status='OPEN')
-      AND NOT EXISTS (SELECT 1 FROM "CampPricing" WHERE "campId"=c.id AND "scheduleId" IS NOT NULL)
       AND NOT EXISTS (
         SELECT 1 FROM "SurfaceClaimDefinition" d
         JOIN LATERAL (SELECT status FROM "SurfaceVerificationEvent" WHERE "claimId"=d.id
@@ -48,6 +47,8 @@ export async function getProviderReview(campId: string, community: string, optio
         (g.minAge != null && g.maxAge != null && g.minAge > g.maxAge) ||
         (g.minGrade != null && g.maxGrade != null && g.minGrade > g.maxGrade)) ||
       camp.pricing.some(p => !p.label?.trim() || !p.unit || p.amount == null || !Number.isFinite(Number(p.amount)) || p.amount < 0)) return null;
+  if(camp.pricing.some(p=>p.scheduleId && !camp.schedules.some(s=>s.id===p.scheduleId)) ||
+      camp.schedules.some(s=>!camp.pricing.some(p=>!p.scheduleId || p.scheduleId===s.id))) return null;
   const today = denverDate();
   if ((camp.registrationOpenDate && camp.registrationCloseDate && camp.registrationOpenDate > camp.registrationCloseDate) ||
       (camp.registrationOpenDate && camp.registrationOpenDate > today && camp.registrationStatus !== 'COMING_SOON') ||

@@ -18,6 +18,34 @@ function beforeSend<T extends { url: string }>(event: T) {
 
 export function count(event: Activity) {
   if (optedOut() || !pageActivity(window.location.pathname)) return;
+  if(event==='search_results' || event==='search_empty') {
+    try {
+      for(const step of ['search_save','search_provider','search_plan']) {
+        if(event==='search_results') sessionStorage.setItem('cf:'+step,String(Date.now()+1800000));
+        else sessionStorage.removeItem('cf:'+step);
+      }
+    } catch { /* Storage is optional. */ }
+  }
+  if(event==='camp_saved') conversion('search_save');
+  if(event==='provider_visit') conversion('search_provider');
+  send(event);
+}
+
+// Only the milestone name leaves the tab. No page, member, session or filter identifiers.
+export function conversion(event:'search_save'|'search_provider'|'search_plan'|'match_return') {
+  if(optedOut()) return;
+  if(event!=='match_return') {
+    try {
+      const key='cf:'+event;
+      const until=Number(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      if(!(until>Date.now())) return;
+    } catch { return; }
+  }
+  send(event);
+}
+
+function send(event:Activity) {
   void fetch('/api/activity', {
     method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
     headers: { 'X-CampFit-Action': event },

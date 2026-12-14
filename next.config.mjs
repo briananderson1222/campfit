@@ -9,7 +9,9 @@ const nextConfig = {
       ...['/invite', '/auth/:path*', '/dashboard', '/api/invites', '/api/saves', '/api/follows', '/plan', '/admin/inbox', '/contact'].map(source => ({
         source,
         headers: [
-          { key: 'Referrer-Policy', value: 'no-referrer' },
+          // Native form posts need their same-origin Origin for Next’s CSRF check.
+          // Keep referrers off external requests and off all invite/auth requests.
+          { key: 'Referrer-Policy', value: ['/admin/inbox', '/plan', '/contact'].includes(source) ? 'same-origin' : 'no-referrer' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'" },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Cache-Control', value: 'private, no-store' },

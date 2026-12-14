@@ -26,12 +26,9 @@
  *
  * 1. **Inherited Session Attribute Claims** (`buildInheritedSessionClaims`):
  *    `eligibility`/`registration-status`/`price-options`/`registration-path`
- *    have no per-Session schema field today (decision 4's own "explicit
- *    Verification Gap for unknowns" language) — each is `derivedFrom` the
- *    corresponding Camp-level Claim, `metadata.inherited: 'camp-level'`. Only
- *    synthesized when no REAL, session-specific Claim already exists for that
- *    id (a future per-session data source, e.g. `CampPricing.scheduleId`,
- *    simply shadows this fallback the day a real Claim gets persisted).
+ *    normally derive from the matching camp field. A real session claim
+ *    takes precedence. With only session-linked rates, uncovered sessions
+ *    cannot inherit pricing from the rest of the listing.
  * 2. **Rollup Claims** (`session.<id>.verified`, `camp.<id>.sessions-verified`):
  *    each is given an own status of `verified` via a synthesized
  *    `calculation_trace` Evidence + `verification` Event (an unregistered,
@@ -391,6 +388,14 @@ async function buildEvaluationBundle(pool: Pool | PoolClient, campId: string, sc
   const loaded = await loadClaimBundle(pool, subjectRefs);
   const bundle = await withoutUnattestedEmptyLists(pool, campId, loaded);
   const existingClaimIds = new Set(bundle.claims.map((claim) => claim.id));
+  // Never inherit another session's fee. If this listing only has linked rates,
+  // a session without a rate must have independent price evidence or stay open.
+  const {rows:rates}=await pool.query<{scheduleId:string|null}>(
+    'SELECT DISTINCT "scheduleId" FROM "CampPricing" WHERE "campId"=$1',[campId]);
+  const priced=new Set(rates.map(r=>r.scheduleId));
+  if(priced.size && !priced.has(null)) {
+    for(const id of scheduleIds) if(!priced.has(id)) existingClaimIds.add(sessionClaimId(id,'price-options'));
+  }
 
   const claims: Claim[] = [...bundle.claims];
   const evidence: Evidence[] = [...bundle.evidence];

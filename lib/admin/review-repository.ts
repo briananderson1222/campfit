@@ -153,6 +153,9 @@ function buildPendingProposalsBaseQuery(opts: {
 const PENDING_PROPOSALS_SELECT = `
   SELECT p.*, c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
          c."providerId", c."lastVerifiedAt",
+         (SELECT count(*)::int FROM "SavedCamp" sc WHERE sc."campId"=c.id) AS "familySaves",
+         (SELECT count(*)::int FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+           AND s."endDate">=current_date) AS "currentSessions",
          r."startedAt" AS "crawlStartedAt", r."completedAt" AS "crawlCompletedAt", r.trigger AS "crawlTrigger"
   FROM "CampChangeProposal" p
   JOIN "Camp" c ON c.id = p."campId"
@@ -271,6 +274,8 @@ export async function getCampProposalHistoryBatch(pool: Pool, campIds: string[])
 
 /** A pending `CampChangeProposal`, annotated with its per-scalar-field exact-corroboration derivation. */
 export interface RankedProposal extends CampChangeProposal {
+  familySaves?:number;
+  currentSessions?:number;
   fieldCorroboration: Record<string, FieldCorroboration>;
   /** Count of this proposal's scalar, non-populate diff fields with exact corroboration. */
   batchEligibleFieldCount: number;
@@ -363,14 +368,14 @@ export async function getRankedReviewQueue(opts: {
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
        WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
-       ORDER BY p.priority DESC, p."overallConfidence" DESC, p."createdAt" DESC, p.id
+       ORDER BY p.priority DESC, "familySaves" DESC, "currentSessions" DESC, p."overallConfidence" DESC, p."createdAt" DESC, p.id
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
     ),
     pool.query<CampChangeProposal>(
       `${PENDING_PROPOSALS_SELECT}
        WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
-       ORDER BY p.priority DESC, p."overallConfidence" ASC, p."createdAt" DESC, p.id
+       ORDER BY p.priority DESC, "familySaves" DESC, "currentSessions" DESC, p."overallConfidence" ASC, p."createdAt" DESC, p.id
        LIMIT $${capParamIndex}`,
       [...filterValues, safetyCap],
     ),
@@ -418,13 +423,15 @@ export async function getRankedReviewQueue(opts: {
     return { ...proposal, proposedChanges, fieldCorroboration, batchEligibleFieldCount, shadowAutoAccept: false };
   });
 
+  const impact = (a:RankedProposal,b:RankedProposal) => (b.priority-a.priority) ||
+    ((b.familySaves??0)-(a.familySaves??0)) || ((b.currentSessions??0)-(a.currentSessions??0));
   const batchReady = ranked
     .filter((proposal) => proposal.batchEligibleFieldCount > 0)
-    .sort((a, b) => (b.priority - a.priority) || (b.overallConfidence - a.overallConfidence))
+    .sort((a, b) => impact(a,b) || (b.overallConfidence - a.overallConfidence))
     .slice(0, safetyCap);
   const needsReview = ranked
     .filter((proposal) => proposal.batchEligibleFieldCount === 0)
-    .sort((a, b) => (b.priority - a.priority) || (a.overallConfidence - b.overallConfidence))
+    .sort((a, b) => impact(a,b) || (a.overallConfidence - b.overallConfidence))
     .slice(0, safetyCap);
 
   const paginate = (list: RankedProposal[]) => (limit === undefined ? list : list.slice(offset, offset + limit));
@@ -694,6 +701,7 @@ export async function getPendingCount(communitySlugs?: string[]): Promise<number
 }
 
 export interface CampReport {
+  listingAccess?:string|null;
   id: string;
   campId: string;
   campName: string;
