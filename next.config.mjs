@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Keep the browser suite's local auth settings out of the normal build.
+  distDir: process.env.CAMPFIT_BROWSER_AUDIT === '1' ? '.next/audit' : '.next',
   // Dev-only: allow serving the dev app across the owner's tailnet
   // (Next.js blocks cross-origin dev-resource requests by default).
   allowedDevOrigins: ['kontour.python-smelt.ts.net', '100.77.142.114'],

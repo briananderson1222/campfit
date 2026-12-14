@@ -10,7 +10,6 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  // The first authenticated request compiles the requested route in the dev server.
   await page.waitForURL('http://127.0.0.1:3198' + path);
 }
 
@@ -503,43 +502,47 @@ test('create provider and camp, link staff and accreditation, archive and restor
 test('a parent saves a closed camp, exports the active dates, changes email alerts, and removes it', async ({
   page,
 }) => {
-  await login(page, 'parent', '/c/denver/camps/print');
-  await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
-  const directory = await (await page.request.get('/llms-full.txt')).text();
-  expect(directory).toContain('**Ages:** Ages 5–10\n');
-  await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
-  expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
-  await button(page, 'Save').click();
-  await expect(button(page, 'Saved')).toBeVisible();
-  await page.reload();
-  await expect(button(page, 'Saved')).toBeVisible();
-  for (const url of ['/api/calendar/export', '/api/camps/print/calendar']) {
-    const calendar = await page.request.get(url);
-    expect(calendar.status()).toBe(200);
-    const text = await calendar.text();
-    expect(text).toContain('DTSTART;VALUE=DATE:20270608');
-    expect(text).toContain('DTEND;VALUE=DATE:20270619');
-    expect(text).not.toContain('20270621');
-    expect(text).toContain('/c/denver/camps/print');
+  try {
+    await login(page, 'parent', '/c/denver/camps/print');
+    await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
+    const directory = await (await page.request.get('/llms-full.txt')).text();
+    expect(directory).toContain('**Ages:** Ages 5–10\n');
+    await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Register at/ })).toHaveCount(0);
+    expect(await (await page.request.get('/c/denver')).text()).not.toContain('Private audit note');
+    await button(page, 'Save').click();
+    await expect(button(page, 'Saved')).toBeVisible();
+    await page.reload();
+    await expect(button(page, 'Saved')).toBeVisible();
+    for (const url of ['/api/calendar/export', '/api/camps/print/calendar']) {
+      const calendar = await page.request.get(url);
+      expect(calendar.status()).toBe(200);
+      const text = await calendar.text();
+      expect(text).toContain('DTSTART;VALUE=DATE:20270608');
+      expect(text).toContain('DTEND;VALUE=DATE:20270619');
+      expect(text).not.toContain('20270621');
+      expect(text).toContain('/c/denver/camps/print');
+    }
+    await page.goto('/dashboard');
+    await expect(page.getByRole('main').getByText(/Registration emails may not arrive/)).toBeVisible();
+    const email = page.getByRole('checkbox', { name: 'Registration email alerts' });
+    const previous = await email.isChecked();
+    const patched = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/saves'),
+    );
+    await email.click();
+    expect((await patched).status()).toBe(200);
+    await page.reload();
+    await expect(email).toBeChecked({ checked: !previous });
+    await page.getByRole('button', { name: 'Remove from saved' }).click();
+    await expect(page.getByRole('main').getByText('No saved camps yet')).toBeVisible();
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto('/c/denver/camps/print');
+    await expect(button(page, 'Save')).toBeVisible();
+  } finally {
+    await getTestPool().query(`DELETE FROM "SavedCamp" WHERE "userId"='parent' AND "campId"='print'`);
   }
-  await page.goto('/dashboard');
-  await expect(page.getByText(/Registration emails may not arrive/)).toBeVisible();
-  const email = page.getByLabel('Registration email alerts');
-  const previous = await email.isChecked();
-  const patched = page.waitForResponse(
-    (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/saves'),
-  );
-  await email.click();
-  expect((await patched).status()).toBe(200);
-  await page.reload();
-  await expect(email).toBeChecked({ checked: !previous });
-  await page.getByTitle('Remove from saved').click();
-  await expect(page.getByText('No saved camps yet')).toBeVisible();
-  await page.goto('/admin');
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await page.goto('/c/denver/camps/print');
-  await expect(button(page, 'Save')).toBeVisible();
 });
 
 test('parents can compare saved sessions by week privately on a phone', async ({ page, context }) => {
@@ -608,7 +611,7 @@ test('parents can compare saved sessions by week privately on a phone', async ({
     await expect(page.locator('#session-clay-next')).toContainText('Glaze lab');
     await context.clearCookies();
     await login(page, 'moderator', '/dashboard');
-    await expect(page.getByText('No saved camps yet')).toBeVisible();
+    await expect(page.getByRole('main').getByText('No saved camps yet')).toBeVisible();
     await expect(weeks).toHaveCount(0);
     expect((await page.request.get(exportUrl!)).status()).toBe(404);
     expect((await page.request.get(reminders!)).status()).toBe(404);
@@ -1259,7 +1262,7 @@ test('families see only current sessions and old opening dates do not advertise 
   expect((await page.request.get('/api/camps/historic/calendar')).status()).toBe(404);
   await page.goto('/dashboard');
   await expect(page.getByRole('link', { name: 'Export all saved sessions (.ics)' })).toHaveCount(0);
-  await expect(page.getByText('Check Website', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Check Website', { exact: true })).toBeVisible();
   const index = await (await page.request.get('/llms.txt')).text();
   expect(index).toContain('[Old Arts Studio](https://camp.fit/c/denver/camps/historic)');
   const listing = async () => (await (await page.request.get('/llms-full.txt')).text())
@@ -1720,13 +1723,13 @@ test('members see the right billing action and can retry a failed portal request
   const db = getTestPool();
   await page.setViewportSize({ width: 320, height: 680 });
   await login(page, 'parent', '/dashboard');
-  await expect(page.getByText(/of 5 saves used/)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/of 5 saves used/)).toBeVisible();
   await expect(button(page, 'Upgrade')).toHaveCount(0);
   expect((await page.request.post('/api/stripe/checkout')).status()).toBe(503);
   await db.query(`UPDATE "User" SET tier='PREMIUM' WHERE id='parent'`);
   try {
     await page.reload();
-    await expect(page.getByText(/Unlimited saves/)).toBeVisible();
+    await expect(page.getByRole('main').getByText(/Unlimited saves/)).toBeVisible();
     await expect(button(page, 'Upgrade')).toHaveCount(0);
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
     const manage = button(page, 'Manage subscription');

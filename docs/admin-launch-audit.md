@@ -147,6 +147,8 @@ For booking pages, compare the date heading and each weekday’s hours with the 
 
 ## Running the checks
 
+The browser suite builds the app once in production mode under `.next/audit` and starts it with the same local settings. This keeps the test login service separate from the normal build. Finish any regular Next.js build before starting the suite because that build cleans `.next`.
+
 **Both database suites drop and recreate the public schema.** Create two empty, disposable databases on loopback. The browser harness requires the exact database name below, explicit credentials and port, and free ports 3198 and 54349. Substitute local test credentials in these examples.
 
 ```sh
