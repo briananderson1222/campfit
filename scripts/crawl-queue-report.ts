@@ -4,7 +4,7 @@ import { validRegistrationDay } from '@/lib/admin/proposal-classification';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
-import { getQueueSummary, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
+import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 
 // This runs in a public Actions job. Only emit aggregate counts and fixed
@@ -59,14 +59,9 @@ async function report() {
       invalid: openings.filter(row => !validRegistrationDay(row.day)).length,
     }));
     const { rows: problems } = await client.query<{ slug: string; issue: string | null }>(`
-      WITH errors AS (
-        SELECT DISTINCT ON (e->>'campId') e->>'campId' AS id, e->>'error' AS issue, r."startedAt"
-        FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."errorLog") e
-        WHERE r."startedAt" >= now() - interval '45 days'
-        ORDER BY e->>'campId', r."startedAt" DESC
-      )
-      SELECT c.slug, errors.issue FROM "Camp" c LEFT JOIN errors ON c.id = errors.id
-      WHERE ${ACTIVE_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR errors."startedAt" > COALESCE(c."lastCrawledAt", '-infinity'))`);
+      SELECT c.slug, issue.error AS issue FROM "Camp" c
+      LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
+      WHERE ${ACTIVE_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR issue.camp_id IS NOT NULL)`);
     // Match public directory slugs offline without logging input text or URLs.
     const groups = new Map<string, string[]>();
     for (const row of problems) {

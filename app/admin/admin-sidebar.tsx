@@ -38,7 +38,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
     { href: "/admin/review", icon: <ClipboardList className="w-4 h-4" />, label: "Review Queue", badge: pendingCount },
     { href: "/admin/provider-review", icon: <GitBranch className="w-4 h-4" />, label: "Provider Review", badge: pendingProviderCount },
     { href: "/admin/crawls", icon: <History className="w-4 h-4" />, label: "Crawl Monitor" },
-    { href: "/admin/crawl-failures", icon: <AlertTriangle className="w-4 h-4" />, label: "Uncrawlable Camps" },
+    { href: "/admin/crawl-failures", icon: <AlertTriangle className="w-4 h-4" />, label: "Crawl follow-up" },
     { href: "/admin/providers", icon: <Building2 className="w-4 h-4" />, label: "Providers" },
     { href: "/admin/aggregators", icon: <Globe2 className="w-4 h-4" />, label: "Aggregators" },
     { href: "/admin/camps", icon: <Database className="w-4 h-4" />, label: "Camp Data" },

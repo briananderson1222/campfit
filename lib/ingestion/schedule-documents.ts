@@ -4,26 +4,35 @@ import { load } from 'cheerio';
 // Surface links from the latest capture, even if extraction was skipped.
 // These are leads for staff, never fetched here or used as schedule evidence.
 export function scheduleDocuments(body: string, pageUrl: string): string[] {
-  if (!/\.pdf/i.test(body)) return [];
+  if (!/\.pdf|session|dates|schedule|calendar/i.test(body)) return [];
   const $ = load(body);
-  const links = new Set<string>();
+  const documents = new Set<string>();
+  const pages = new Set<string>();
   $('a[href]').each((_, element) => {
     const anchor = $(element);
     try {
-      const url = new URL(anchor.attr('href')!, pageUrl);
+      const source = new URL(pageUrl);
+      const url = new URL(anchor.attr('href')!, source);
       if (!/^https?:$/.test(url.protocol) || url.username || url.password ||
-          url.search || url.href.length > 1500 || !/\.pdf$/i.test(url.pathname)) return;
-      const text = [anchor.text(), anchor.attr('aria-label'), anchor.attr('title'),
-        decodeURIComponent(url.pathname.split('/').pop()!)].join(' ');
-      if (!/calendar|schedule|at[\s_-]+a[\s_-]+glance|(?:^|[^a-z])(?:dates|rates|tuition|price|brochure)/i.test(text)) return;
+          url.search || url.href.length > 1500) return;
       url.hash = '';
-      links.add(url.href);
-      if (links.size === 5) return false;
+      const slug = decodeURIComponent(url.pathname.replace(/\/$/, '').split('/').pop()!);
+      const text = [anchor.text(), anchor.attr('aria-label'), anchor.attr('title'), slug].join(' ');
+      if (/\.pdf$/i.test(url.pathname)) {
+        if (/calendar|schedule|at[\s_-]+a[\s_-]+glance|(?:^|[^a-z])(?:dates|rates|tuition|price|brochure)/i.test(text)) {
+          documents.add(url.href);
+        }
+        if (documents.size === 5) return false;
+      } else if (pages.size < 5 && url.origin === source.origin && url.pathname !== source.pathname &&
+          /^(?:(?:summer|camp|20\d\d)[-_])*(?:session-list|sessions|dates-and-rates|dates-rates|schedule|calendar)\b/i.test(slug) &&
+          /\b(?:sessions?|dates|schedule|calendar)\b/i.test(anchor.text() || anchor.attr('aria-label') || '')) {
+        pages.add(url.href);
+      }
     } catch {
       // A malformed reference should not prevent a crawl.
     }
   });
-  return [...links];
+  return [...documents, ...pages].slice(0, 5);
 }
 
 // Never retain the URL or query parameters. A link is a lead for staff,

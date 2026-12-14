@@ -1,3 +1,4 @@
+import { runOutcome } from './crawls/camp-log-view';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -90,21 +91,24 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-bark-700">Recent crawls</h2>
           <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
-            <Link href="/admin/crawl-failures" className="hover:underline">Investigate failures</Link>
+            <Link href="/admin/crawl-failures" className="hover:underline">Check crawl results</Link>
             <Link href="/admin/crawls" className="hover:underline">{scope ? 'Crawl monitor' : 'Monitor and schedule'}</Link>
           </div>
         </div>
         {!runs.length && <p className="mt-4 text-sm">No crawls recorded for these communities.</p>}
         <div className="mt-2 divide-y divide-cream-300">
-          {runs.map(run => (
-            <Link key={run.id} href={`/admin/crawls?runId=${run.id}`}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm hover:underline">
-              <strong className="w-24 capitalize">{run.status.toLowerCase()}</strong>
-              <span className="flex-1 min-w-44">{run.processedCamps}/{run.totalCamps} camps · {run.newProposals} proposals · {run.errorCount} errors</span>
-              <span className="text-xs">{new Date(run.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Denver', timeZoneName: 'short' })}</span>
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          ))}
+          {runs.map(run => {
+            const outcome = runOutcome(run);
+            return (
+              <Link key={run.id} href={`/admin/crawls?runId=${run.id}`}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm hover:underline">
+                <strong className="w-24 capitalize">{outcome.status.toLowerCase()}</strong>
+                <span className="flex-1 min-w-44">{run.processedCamps}/{run.totalCamps} camps · {run.newProposals} proposals · {outcome.failed} errors{outcome.preserved > 0 && ` · ${outcome.preserved} preserved`}</span>
+                <span className="text-xs">{new Date(run.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Denver', timeZoneName: 'short' })}</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            );
+          })}
         </div>
       </section>
       {traffic && <section id="activity" className="glass-panel p-5 text-sm scroll-mt-24" aria-label="Public activity">

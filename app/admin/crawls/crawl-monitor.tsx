@@ -7,6 +7,7 @@ import {
   ChevronDown, ChevronUp, CheckCircle, XCircle, Minus, AlertTriangle,
   ExternalLink, RefreshCw, Loader2, Clock,
 } from 'lucide-react';
+import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { cn } from '@/lib/utils';
@@ -14,7 +15,7 @@ import { CrawlModal } from '@/app/admin/crawl-modal';
 import { SchedulePanel } from './schedule-panel';
 import type { CrawlRun, CrawlCampLogEntry } from '@/lib/admin/types';
 import type { QueueSummary } from '@/lib/admin/crawl-queue';
-import { retryTargets, campLogHeldBackLabel, campLogModelLine, campLogOutcome, campLogOutcomeCounts, campLogOutcomeNote, outputCapCount } from './camp-log-view';
+import { runOutcome, retryTargets, campLogHeldBackLabel, campLogModelLine, campLogOutcome, campLogOutcomeCounts, campLogOutcomeNote, outputCapCount } from './camp-log-view';
 
 function durationLabel(startedAt: string, completedAt: string | null, isRunning = false): string {
   const end = isRunning ? Date.now() : (completedAt ? new Date(completedAt).getTime() : Date.now());
@@ -29,6 +30,7 @@ function durationLabel(startedAt: string, completedAt: string | null, isRunning 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
     COMPLETED: 'bg-pine-100 text-pine-700',
+    Preserved: 'bg-amber-100 text-amber-800',
     FAILED:    'bg-red-100 text-red-600',
     RUNNING:   'bg-amber-100 text-amber-700',
   };
@@ -73,7 +75,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
 
         {outcome === 'preserved' && <span className="text-xs font-semibold text-amber-800">Review preserved</span>}
         {entry.calendarWarning && <span className="text-xs font-bold text-amber-800">Older calendar</span>}
-        {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">Check PDF</span>}
+        {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">Check schedule links</span>}
         {outcome === 'incomplete' && (
           <span className="text-xs px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded-md font-semibold shrink-0">
             Incomplete
@@ -103,17 +105,17 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
 
       {expanded && (
         <div className="px-8 pb-3 space-y-1.5">
-          <a href={entry.url} target="_blank" rel="noopener noreferrer"
+          {safeExternalHref(entry.url) && <a href={safeExternalHref(entry.url)} target="_blank" rel="noopener noreferrer"
             className="text-xs text-pine-500 hover:text-pine-600 flex items-center gap-1 truncate max-w-xs">
             <ExternalLink className="w-3 h-3 shrink-0" />
             {entry.url}
-          </a>
+          </a>}
           <p className="text-xs text-bark-300">{campLogModelLine(entry)}</p>
 
           {entry.calendarWarning && <p className="text-amber-800">{entry.calendarWarning}</p>}
           {documents.length > 0 && (
             <div className="space-y-1 text-sm">
-              <p>The provider linked these PDFs. This crawl only checked the web page.</p>
+              <p>Check these links separately. The crawler only read the original page.</p>
               {documents.map(url => (
                 <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block break-all text-pine-700 underline">
                   {url}
@@ -139,9 +141,12 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
 
           {outcome === 'preserved' && <Link className="text-sm underline" href={'/admin/review?campId='+encodeURIComponent(entry.campId)}>Check current review</Link>}
           {entry.error && outcome !== 'preserved' && (
-            <p className="text-xs text-red-500 bg-red-50 border border-red-100 rounded px-2 py-1 mt-1">
+            <details className="text-sm break-words">
+              <summary className="cursor-pointer py-2 font-medium text-red-700">
+                {crawlResultLabels[classifyError(entry.error)]} · Technical details
+              </summary>
               {entry.error}
-            </p>
+            </details>
           )}
 
           {note && (
@@ -162,6 +167,7 @@ interface RunWithLog extends CrawlRun {
 function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run: RunWithLog; highlight: boolean; campNames: Record<string, string>; onRetry: (campIds: string[] | undefined) => void }) {
   const run = initialRun;
   const retryIds = retryTargets(run);
+  const outcome = runOutcome(run);
   const [expanded, setExpanded] = useState(highlight || run.status === 'RUNNING');
   const [elapsed, setElapsed] = useState(() => durationLabel(run.startedAt, run.completedAt, run.status === 'RUNNING'));
 
@@ -194,13 +200,13 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
       )}
 
       <div className="p-4 sm:p-5">
-        <div className="flex items-start gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <button
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
-            className="flex-1 flex items-start gap-3 text-left min-w-0"
+            className="flex-1 basis-56 flex items-start gap-3 text-left min-w-0"
           >
-            <StatusBadge status={run.status} />
+            <StatusBadge status={outcome.status} />
 
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-bark-700">
@@ -208,7 +214,8 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
                   ? `${run.processedCamps} / ${run.totalCamps} camps`
                   : run.status === 'RUNNING' ? 'Starting…' : 'No camps processed'}
                 {run.newProposals > 0 && <span className="text-pine-600 font-normal ml-2">· {run.newProposals} proposals</span>}
-                {run.errorCount > 0 && <span className="text-red-500 font-medium ml-2">· {run.errorCount} error{run.errorCount !== 1 ? 's' : ''}</span>}
+                {outcome.preserved > 0 && outcome.status !== 'Preserved' && <span className="text-amber-800 ml-2">· {outcome.preserved} preserved</span>}
+                {outcome.failed > 0 && <span className="text-red-500 font-medium ml-2">· {outcome.failed} error{outcome.failed !== 1 ? 's' : ''}</span>}
                 {run.status === 'RUNNING' && run.processedCamps === 0 && (Date.now() - new Date(run.startedAt).getTime()) > 300000 && (
                   <span className="text-amber-600 font-normal ml-2">· may be stuck</span>
                 )}
@@ -253,6 +260,12 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
         {/* Camp log */}
         {expanded && (
           <div className="mt-4 border border-cream-300/40 rounded-xl overflow-hidden">
+            {outcome.missing.map(({ campId }, index) => (
+              <div key={index} className="break-words p-3 text-sm text-amber-800">
+                Review preserved · {campNames[campId] ?? 'Camp'} ·{' '}
+                <Link className="underline" href={'/admin/review?campId='+encodeURIComponent(campId)}>Check current review</Link>
+              </div>
+            ))}
             {run.campLog.length > 0 ? (
               <>
                 <div className="px-3 py-1.5 bg-cream-100/60 border-b border-cream-200/40 flex items-center justify-between flex-wrap gap-2">
@@ -312,20 +325,20 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
                       <span className="text-xs text-bark-300">Waiting for first camp to complete…</span>
                     </>
                   )}
-                  {run.errorCount > 0 && (
+                  {outcome.failed > 0 && (
                     <p className="text-xs text-red-500 font-medium mt-1">
-                      {run.errorCount} error{run.errorCount !== 1 ? 's' : ''} recorded
+                      {outcome.failed} error{outcome.failed !== 1 ? 's' : ''} recorded
                     </p>
                   )}
                 </div>
               );
-            })() : run.status === 'FAILED' && run.campLog.length === 0 ? (
+            })() : outcome.status === 'FAILED' && run.campLog.length === 0 ? (
               <div className="px-3 py-4 space-y-1">
                 <p className="text-xs text-red-500 font-medium flex items-center gap-1.5">
-                  <XCircle className="w-3.5 h-3.5" /> Crawl failed before processing any camps
+                  <XCircle className="w-3.5 h-3.5" /> {run.processedCamps ? 'Crawl could not finish' : 'Crawl failed before processing any camps'}
                 </p>
                 <p className="text-xs text-bark-300">
-                  {run.errorLog?.[0]?.error || 'No reason was recorded.'}
+                  {run.errorLog?.find(entry => !entry.error?.startsWith('review-preserved:'))?.error || 'No reason was recorded.'}
                 </p>
               </div>
             ) : run.totalCamps === 0 ? (
@@ -451,9 +464,10 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
             <Link href="/admin/camps?focus=name">{queue.needsName} hidden until named</Link>
             <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
             <Link href="/admin/camps?focus=shared">Check shared program pages</Link>
-            <Link href="/admin/crawl-failures">Review recent failures</Link>
+            <Link href="/admin/crawl-failures?show=failed">{queue.failed} {queue.failed === 1 ? 'failed crawl' : 'failed crawls'}</Link>
+            <Link href="/admin/crawl-failures?show=preserved">{queue.preserved} {queue.preserved === 1 ? 'preserved review' : 'preserved reviews'}</Link>
           </div>
-          <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.failed} failed on the last attempt · {queue.upcoming} with current or upcoming dates on file</p>
+          <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.upcoming} with current or upcoming dates on file</p>
         </section>
       ) : !loading && !loadError && <p role="alert">Directory counts unavailable. Refresh to try again.</p>}
       {!communities && <SchedulePanel />}

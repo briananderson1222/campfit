@@ -58,6 +58,28 @@ export const UPCOMING_CHANGE_SQL = `NOT 'schedules' = ANY(COALESCE(p."appliedFie
       WHERE substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
       AND substring(COALESCE(session->>'endDate', session->>'startDate'), 1, 10) >= to_char(current_date, 'YYYY-MM-DD'))`;
 
+// Older runs wrote protected reviews to errorLog. New runs keep them in
+// campLog without moving lastCrawledAt. Rank both together so an earlier
+// failure cannot prompt a retry after a newer crawl protected a review.
+export const RECENT_CRAWL_ISSUES_SQL = `
+  SELECT DISTINCT ON (camp_id) *,
+    count(*) FILTER (WHERE NOT preserved) OVER (PARTITION BY camp_id) AS failure_count
+  FROM (
+    SELECT r.id AS run_id, r."startedAt", e->>'campId' AS camp_id, e->>'url' AS url,
+      COALESCE(e->>'error','') AS error, COALESCE(e->>'error','') ILIKE 'review-preserved:%' AS preserved
+    FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."errorLog") e
+    WHERE r."startedAt" >= now() - interval '45 days'
+    UNION ALL
+    SELECT r.id, r."startedAt", e->>'campId', e->>'url', 'review-preserved:', true
+    FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."campLog") e
+    WHERE r."startedAt" >= now() - interval '45 days'
+      AND r."campLog" @> '[{"status":"review_preserved"}]' AND e->>'status' = 'review_preserved'
+  ) issues
+  ORDER BY camp_id, "startedAt" DESC, preserved, run_id DESC`;
+
+export const OPEN_CRAWL_ISSUE_SQL = `issue.camp_id = c.id
+  AND issue."startedAt" > COALESCE(c."lastCrawledAt", '-infinity')`;
+
 export interface QueueSummary {
   active: number;
   needsName: number;
@@ -66,6 +88,7 @@ export interface QueueSummary {
   ready: number;
   neverCompleted: number;
   failed: number;
+  preserved: number;
   recent: number;
   upcoming: number;
   upcomingReviews: number;
@@ -79,13 +102,15 @@ export async function getQueueSummary(communities?: string[], db: Pick<PoolClien
       count(*) FILTER (WHERE ${PENDING_SQL})::int AS pending,
       count(*) FILTER (WHERE ${WEBSITE_SQL} AND ${DUE_SQL})::int AS ready,
       count(*) FILTER (WHERE c."lastCrawledAt" IS NULL)::int AS "neverCompleted",
-      count(*) FILTER (WHERE c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity'))::int AS failed,
+      count(*) FILTER (WHERE NOT issue.preserved)::int AS failed,
+      count(*) FILTER (WHERE issue.preserved)::int AS preserved,
       count(*) FILTER (WHERE c."lastCrawledAt" >= now() - interval '30 days')::int AS recent,
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "CampChangeProposal" p
         WHERE p."campId" = c.id AND p.status = 'PENDING' AND ${UPCOMING_CHANGE_SQL}))::int AS "upcomingReviews",
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id
         AND s."archivedAt" IS NULL AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE))::int AS upcoming
-    FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}
+    FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
+    WHERE ${ACTIVE_CAMP_SQL}
       AND ($1::text[] IS NULL OR c."communitySlug" = ANY($1::text[]))`, [communities ?? null]);
   return rows[0];
 }

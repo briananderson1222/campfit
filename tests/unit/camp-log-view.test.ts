@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { campLogOutcome, campLogOutcomeCounts, campLogOutcomeNote, outputCapCount } from '@/app/admin/crawls/camp-log-view';
+import { runOutcome, campLogOutcome, campLogOutcomeCounts, campLogOutcomeNote, outputCapCount } from '@/app/admin/crawls/camp-log-view';
 
 describe('crawl camp-log outcome', () => {
   it('never shows an incomplete run as unchanged or plainly changed', () => {
@@ -57,4 +57,23 @@ describe('crawl camp-log outcome', () => {
     expect(populated).toContain('possibly missing entries: age groups');
     expect(populated).not.toContain('withheld');
   });
+});
+
+it('separates legacy protected reviews from errors without masking interruptions or real failures', () => {
+  const held = { campId: 'a', url: 'https://arts.example', error: 'review-preserved: earlier choices' };
+  const run = {
+    status: 'FAILED' as const, totalCamps: 1, processedCamps: 1, errorCount: 1,
+    errorLog: [held], campLog: [],
+  };
+  expect(runOutcome(run)).toEqual({ status: 'Preserved', failed: 0, preserved: 1, missing: [held] });
+  expect(runOutcome({ ...run, totalCamps: 2 }).status).toBe('FAILED');
+  expect(runOutcome({ ...run, status: 'RUNNING' }).status).toBe('RUNNING');
+  expect(runOutcome({ ...run, errorLog: [held, { ...held, campId: 'run', error: 'run aborted' }] }))
+    .toMatchObject({ status: 'FAILED', failed: 1, preserved: 1 });
+  const entry = {
+    ...held, campName: 'Arts', model: 'fixture', status: 'error' as const,
+    proposals: 0, durationMs: 20, processedAt: '2026-11-02', fieldsChanged: [],
+  };
+  expect(runOutcome({ ...run, campLog: [entry] }))
+    .toEqual({ status: 'Preserved', failed: 0, preserved: 1, missing: [] });
 });

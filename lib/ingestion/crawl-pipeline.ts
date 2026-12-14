@@ -666,6 +666,7 @@ async function runKnownCampStrategy(
         // and only a complete extraction records the text it read.
         let crawlCompleted = false;
         let displayModel = 'unknown';
+        let linkedSources: { calendarWarning?: string; scheduleDocuments?: string[] } = {};
         let extractedContentDigest: string | undefined;
         try {
           // Fetch site hints for this domain
@@ -709,6 +710,7 @@ async function runKnownCampStrategy(
               });
           const durationMs = Date.now() - startMs;
           displayModel = withModelOverrideNote(result.model, options.model);
+          linkedSources = { calendarWarning: result.calendarWarning, scheduleDocuments: result.scheduleDocuments };
 
           // First Lookout enablement may classify byte-identical input while
           // replay still finds a DB-current change. Record crawl freshness,
@@ -725,8 +727,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: 'error',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
-              calendarWarning: result.calendarWarning,
-              scheduleDocuments: result.scheduleDocuments,
+              ...linkedSources,
               model: displayModel, durationMs, error,
             });
 
@@ -755,8 +756,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: 'no_changes',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
-              calendarWarning: result.calendarWarning,
-              scheduleDocuments: result.scheduleDocuments,
+              ...linkedSources,
               model: displayModel,
               fieldsChanged: [],
               durationMs,
@@ -808,8 +808,7 @@ async function runKnownCampStrategy(
             await tracker.recordItemOutcome({
               status: changesFound > 0 ? 'ok' : 'no_changes',
               campId: camp.id, campName: camp.name, url: camp.websiteUrl,
-              calendarWarning: result.calendarWarning,
-              scheduleDocuments: result.scheduleDocuments,
+              ...linkedSources,
               model: displayModel,
               fieldsChanged: Object.keys(proposedChanges),
               durationMs,
@@ -839,6 +838,7 @@ async function runKnownCampStrategy(
             // The guard kept a review intact. This is neither a fetch failure
             // nor evidence of unchanged content. Do not advance freshness.
             await tracker.recordItemOutcome({
+              ...linkedSources,
               status: 'review_preserved', campId: camp.id, campName: camp.name, url: camp.websiteUrl,
               model: displayModel, durationMs: Date.now() - startMs, fieldsChanged: [],
               proposalId: null, confidence: 0, newProposalsDelta: 0,

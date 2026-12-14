@@ -89,8 +89,11 @@ jobs:
       - name: Refresh existing listings
         if: inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction'
         run: |
-          pnpm exec tsx scripts/refresh-directory.ts
+          # Keep the queue diagnostic even when all selected pages failed.
+          refresh_status=0
+          pnpm exec tsx scripts/refresh-directory.ts || refresh_status=$?
           pnpm exec tsx scripts/crawl-queue-report.ts
+          exit "$refresh_status"
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           REFRESH_CAMP_SLUGS: ${{ inputs.camp_slugs }}

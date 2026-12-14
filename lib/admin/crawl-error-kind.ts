@@ -59,3 +59,26 @@ export function classifyError(error: string) {
   if (lower.includes('no dispatched chunk') || lower.includes('no usable answer')) return 'EXTRACTION_FAILED';
   return 'OTHER';
 }
+
+export const crawlResultLabels: Record<ReturnType<typeof classifyError>, string> = {
+  MISSING_PAGE: 'Missing page',
+  BLOCKED: 'Blocked',
+  ROBOTS_BLOCKED: 'Automated visits disallowed',
+  JS_OR_THIN_PAGE: 'Little page content',
+  SERVER_ERROR: 'Server error',
+  HTTP_ERROR: 'Other HTTP error',
+  TOO_MANY_REDIRECTS: 'Too many redirects',
+  TIMEOUT: 'Timeout',
+  INVALID_URL: 'Invalid URL',
+  REVIEW_PRESERVED: 'Review preserved',
+  EXTRACTION_FAILED: 'Unusable model response',
+  BROWSER_REQUIRED: 'Browser required',
+  CONFIG_ERROR: 'Configuration error',
+  NO_SNAPSHOT: 'No snapshot',
+  NO_ITEMS: 'No programs found',
+  PROGRAM_MISMATCH: 'Wrong program or season',
+  AMBIGUOUS_MATCH: 'Ambiguous match',
+  PARSE_FAILURE: 'Parse failure',
+  FETCH_FAILURE: 'Fetch failure',
+  OTHER: 'Other',
+};

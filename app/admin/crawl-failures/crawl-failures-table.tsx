@@ -1,7 +1,7 @@
 'use client';
 
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
-import { classifyError } from '@/lib/admin/crawl-error-kind';
+import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -15,7 +15,9 @@ function recommendation(kind: string, pending: boolean) {
         ? 'The last crawl kept the pending proposal.'
         : 'The earlier review is closed. Check the current listing before starting another crawl.';
     case 'EXTRACTION_FAILED':
-      return 'The page loaded. Check the program link and try a focused retry. If it fails again, enter confirmed details in the camp editor.';
+      return pending
+        ? 'The page loaded, but the crawler could not read the program details. Check the source before replacing the proposal.'
+        : 'The page loaded. Check the program link and try a focused retry. If it fails again, enter confirmed details in the camp editor.';
     case 'MISSING_PAGE':
       return 'Check the provider’s site for a new program page before changing the link.';
     case 'BLOCKED':
@@ -41,7 +43,7 @@ function recommendation(kind: string, pending: boolean) {
     case 'NO_SNAPSHOT':
       return 'No page snapshot was captured for this fetch. Retry the crawl. If it fails again, check snapshot storage.';
     case 'NO_ITEMS':
-      return 'Traverse found no extractable camp/program content on this page. Verify the URL points at a program page.';
+      return 'The crawler found no programs. Check the crawl log for linked schedules or find a page with dates for this camp.';
     case 'PROGRAM_MISMATCH':
       return 'Find the registration page for this program before retrying. Check the season, program and location on the booking form.';
     case 'AMBIGUOUS_MATCH':
@@ -55,7 +57,8 @@ function recommendation(kind: string, pending: boolean) {
   }
 }
 
-export function CrawlFailuresTable({ rows, canManageHints, year }: {
+export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: {
+  initialView?: string;
   rows: UncrawlableCampRow[];
   canManageHints: boolean;
   year: number;
@@ -65,7 +68,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
   const [review, setReview] = useState('ALL');
   const [search, setSearch] = useState('');
   const [community, setCommunity] = useState('ALL');
-  const [reason, setReason] = useState('ALL');
+  const [reason, setReason] = useState(initialView === 'preserved' ? 'REVIEW_PRESERVED' : initialView === 'failed' ? 'FAILED' : 'ALL');
   const [website, setWebsite] = useState('');
   const [visible, setVisible] = useState(20);
   const websites = useMemo(() => {
@@ -101,19 +104,21 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
       const matchesSearch = !query
         || row.campName.toLowerCase().includes(query)
         || row.campSlug.toLowerCase().includes(query)
+        || crawlResultLabels[kind].toLowerCase().includes(query)
         || row.latestError.toLowerCase().includes(query)
         || row.latestUrl?.toLowerCase().includes(query)
         || (savedUrls[row.campId] ?? row.websiteUrl)?.toLowerCase().includes(query);
       const matchesWebsite = !website || domainOf(row.latestUrl ?? row.websiteUrl ?? '') === website;
       const matchesCommunity = community === 'ALL' || row.communitySlug === community;
-      const matchesReason = reason === 'ALL' || kind === reason;
+      const matchesReason = reason === 'ALL' || kind === reason || (reason === 'FAILED' && kind !== 'REVIEW_PRESERVED');
       return matchesSearch && matchesWebsite && matchesCommunity && matchesReason;
     });
   }, [community, listing, reason, review, rows, savedUrls, search, website]);
 
+  const preservedCount = filtered.filter(row => classifyError(row.latestError) === 'REVIEW_PRESERVED').length;
   return (
     <div className="space-y-4">
-      <fieldset disabled={!ready} aria-label="Filter crawl failures" className="glass-panel min-w-0 p-4 space-y-3">
+      <fieldset disabled={!ready} aria-label="Filter crawl results" className="glass-panel min-w-0 p-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <div className="min-w-0">
             <label htmlFor="failure-listing" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Listing</label>
@@ -144,7 +149,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor="failed-website" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failed website</label>
+            <label htmlFor="failed-website" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Website at crawl</label>
             <select id="failed-website" value={website} onChange={e => { setWebsite(e.target.value); setVisible(20); }}
               className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
               <option value="">All websites</option>
@@ -160,38 +165,23 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
             </select>
           </div>
           <div className="min-w-0">
-            <label htmlFor="crawl-failures-failure-type" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Failure Type</label>
+            <label htmlFor="crawl-failures-failure-type" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Crawl result</label>
             <select id="crawl-failures-failure-type" value={reason} onChange={(event) => { setReason(event.target.value); setVisible(20); }} className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm">
-              <option value="ALL">All failure types</option>
-              <option value="MISSING_PAGE">Missing page</option>
-              <option value="BLOCKED">Blocked</option>
-              <option value="ROBOTS_BLOCKED">Robots-denied</option>
-              <option value="JS_OR_THIN_PAGE">JS / thin page</option>
-              <option value="SERVER_ERROR">Server error</option>
-              <option value="HTTP_ERROR">Other HTTP error</option>
-              <option value="TOO_MANY_REDIRECTS">Too many redirects</option>
-              <option value="TIMEOUT">Timeout</option>
-              <option value="INVALID_URL">Invalid URL</option>
-              <option value="REVIEW_PRESERVED">Review preserved</option>
-              <option value="EXTRACTION_FAILED">Unusable model response</option>
-              <option value="BROWSER_REQUIRED">Browser required</option>
-              <option value="CONFIG_ERROR">Config error</option>
-              <option value="NO_SNAPSHOT">No snapshot</option>
-              <option value="NO_ITEMS">No items found</option>
-              <option value="PROGRAM_MISMATCH">Wrong program or season</option>
-              <option value="AMBIGUOUS_MATCH">Ambiguous match</option>
-              <option value="PARSE_FAILURE">Parse failure</option>
-              <option value="FETCH_FAILURE">Fetch failure</option>
-              <option value="OTHER">Other</option>
+              <option value="ALL">All results</option>
+              <option value="FAILED">All failures</option>
+              {Object.entries(crawlResultLabels).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
             </select>
           </div>
         </div>
-        <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {rows.length} unresolved failures</p>
+        <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {filtered.length - preservedCount} failed · {preservedCount} preserved</p>
       </fieldset>
 
       <div className="space-y-3">
         {filtered.slice(0, visible).map((row) => {
           const kind = classifyError(row.latestError);
+          const preserved = kind === 'REVIEW_PRESERVED';
           const effectiveUrl = draftUrls[row.campId] ?? row.websiteUrl ?? row.latestUrl ?? '';
           const source = row.latestUrl && safeExternalHref(row.latestUrl);
           const savedUrl = savedUrls[row.campId] ?? row.websiteUrl ?? '';
@@ -212,11 +202,17 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                     <span className="text-xs font-semibold text-bark-500">
                       {row.isPublic ? (row.hasSeasonDates ? `Has ${year} dates` : `No ${year} dates`) : 'Draft or hidden'}
                     </span>
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">{kind === 'PROGRAM_MISMATCH' ? 'Wrong program or season' : kind}</span>
-                    <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">{row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${preserved ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-700'}`}>
+                      {crawlResultLabels[kind]}
+                    </span>
+                    {!preserved && (
+                      <span className="rounded-full bg-cream-200 px-2 py-0.5 text-xs font-semibold text-bark-500">
+                        {row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'} in 45 days
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs text-bark-400">
-                    {row.communitySlug} · latest failure {new Date(row.latestStartedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    {row.communitySlug} · {preserved ? 'review preserved' : 'latest failure'} {new Date(row.latestStartedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -255,17 +251,20 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
                   )}
                   {source && (
                     <a href={source} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
-                      Failed URL <ExternalLink className="ml-1 inline h-3 w-3" />
+                      {preserved ? 'Crawled URL' : 'Failed URL'} <ExternalLink className="ml-1 inline h-3 w-3" />
                     </a>
                   )}
                 </div>
               </div>
 
-              <div className="break-words rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {row.latestError}
-              </div>
+              {!preserved && row.latestError && (
+                <details className="text-sm text-bark-500">
+                  <summary className="cursor-pointer py-2">Technical details</summary>
+                  <p className="break-words">{row.latestError}</p>
+                </details>
+              )}
 
-              <p className="text-sm text-bark-500">{row.requiresRender
+              <p className="text-sm text-bark-500">{preserved ? recommendation(kind, row.pendingReview) : row.requiresRender
                 ? recommendation('BROWSER_REQUIRED', row.pendingReview)
                 : changedSource
                   ? 'The saved website differs from the failed URL. A retry will use the saved website.'
@@ -372,7 +371,7 @@ export function CrawlFailuresTable({ rows, canManageHints, year }: {
           Show {Math.min(20, filtered.length - visible)} more
         </button>}
         {filtered.length === 0 && (
-          <div className="glass-panel p-12 text-center text-bark-300">No uncrawlable camps match the current filters.</div>
+          <div className="glass-panel p-12 text-center text-bark-300">No camps match the current filters.</div>
         )}
       </div>
     </div>
