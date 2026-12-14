@@ -11,9 +11,7 @@
  *
  * `lastRun` is derived live from `CrawlRun` (never a second stored copy —
  * avoids the `#98`-class drift risk of two sources of truth); `nextRun` is
- * plain `Date` arithmetic against the fixed cron hour `vercel.json`'s
- * `/api/cron/crawl` entry runs on (Wave 2's cron-route task) — no new
- * cron-parsing dependency for a single fixed daily hour.
+ * based on the daily GitHub Actions schedule in scrape.yml.
  */
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -21,13 +19,6 @@ import { getLastScheduledRun, getSchedule, updateSchedule, type CrawlSchedulePri
 
 export const dynamic = 'force-dynamic';
 
-/**
- * Fixed daily cron hour (UTC) that `vercel.json`'s `/api/cron/crawl` entry
- * (`0 21 * * *`, Wave 2) runs on. A plain constant, not parsed from the cron
- * string itself — matches the plan's explicit "no new cron-parsing
- * dependency" decision. If Wave 2's cron hour ever changes, this constant
- * must be updated to match.
- */
 const CRON_HOUR_UTC = 21;
 
 /** Cron-automation vocabulary only — matches `CrawlSchedulePriority` and the

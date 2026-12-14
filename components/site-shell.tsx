@@ -1,5 +1,6 @@
 "use client";
 
+import { resumeAreaList } from '@/lib/use-list-history';
 import Link from 'next/link';
 import { Compass, CalendarDays, Heart, Users } from 'lucide-react';
 import { useCompare, CompareProvider } from "@/lib/compare-context";
@@ -42,13 +43,13 @@ function FamilyNav({path,area}:{path:string;area:string}) {
   if(compareList.length && path.startsWith('/c/') && !path.endsWith('/compare')) return null;
   const local=path.startsWith('/c/');
   const links=[
-    {name:'Explore',href:'/',icon:Compass},
+    {name:'Explore',href:local?'/c/'+area:'/',icon:Compass},
     ...(local?[{name:'Calendar',href:'/c/'+area+'/calendar',icon:CalendarDays}]:[]),
     {name:'Saved',href:'/dashboard',icon:Heart},
     {name:'Together',href:'/plan',icon:Users},
   ];
   return <nav aria-label="Family shortcuts" className="family-nav sm:hidden">
-    {links.map(({icon:Icon,name,href})=><Link key={name} prefetch={false} href={href}
+    {links.map(({icon:Icon,name,href})=><Link key={name} prefetch={false} href={href} onNavigate={()=>resumeAreaList(href)}
       aria-current={path===href?'page':undefined}>
       <Icon aria-hidden size={20}/>{name}
     </Link>)}

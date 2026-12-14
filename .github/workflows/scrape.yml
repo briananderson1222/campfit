@@ -1,7 +1,9 @@
-name: Weekly Camp Scraper
+name: Camp directory refresh and weekly sources
 
 on:
   schedule:
+    # Single daily runner with Chromium and durable snapshots
+    - cron: "0 21 * * *"
     # Every Monday at 6am UTC (midnight MT)
     - cron: "0 6 * * 1"
   workflow_dispatch:
@@ -10,7 +12,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, report, refresh, evidence, stale-reviews, retry-extraction, retry-empty, retry-match]
+        options: [sources, report, enable-daily, refresh, evidence, stale-reviews, retry-extraction, retry-empty, retry-match]
       limit:
         description: "Maximum existing listings to refresh (1–300)"
         type: number
@@ -34,9 +36,10 @@ permissions:
 jobs:
   scrape:
     name: Scrape camp sites
+    if: github.ref == 'refs/heads/main' || (inputs.dry_run && inputs.operation != 'enable-daily')
     # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match') && 330 || 30 }}
+    timeout-minutes: ${{ (github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match') && 330 || 30 }}
     concurrency:
       group: campfit-scraper-${{ (inputs.operation == 'report' || inputs.operation == 'evidence' || inputs.dry_run) && github.run_id || 'live' }}
       cancel-in-progress: false
@@ -66,8 +69,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Activate daily refresh on untouched initial settings
+        if: inputs.operation == 'enable-daily'
+        run: pnpm exec tsx scripts/enable-daily.ts
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+
       - name: Report crawl queue
-        if: inputs.operation == 'report' || inputs.operation == 'evidence'
+        if: inputs.operation == 'report' || inputs.operation == 'evidence' || inputs.operation == 'enable-daily'
         run: |
           if [[ "$OPERATION" == evidence ]]; then
             pnpm exec tsx scripts/audit-crawl-evidence.ts
@@ -89,7 +103,7 @@ jobs:
         run: pnpm exec playwright install chromium
 
       - name: Refresh existing listings
-        if: inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match'
+        if: github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match'
         run: |
           # Keep the queue diagnostic even when all selected pages failed.
           refresh_status=0
@@ -97,9 +111,9 @@ jobs:
           pnpm exec tsx scripts/crawl-queue-report.ts
           exit "$refresh_status"
         env:
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
           REFRESH_CAMP_SLUGS: ${{ inputs.camp_slugs }}
-          REFRESH_SCOPE: ${{ inputs.operation }}
+          REFRESH_SCOPE: ${{ github.event_name == 'schedule' && 'daily' || inputs.operation }}
           REFRESH_LIMIT: ${{ inputs.limit }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -111,7 +125,7 @@ jobs:
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
       - name: Run traverse ingestion pipeline
-        if: (inputs.operation == 'sources' || github.event_name == 'schedule')
+        if: (inputs.operation == 'sources' || github.event.schedule == '0 6 * * 1')
         run: |
           args=()
           if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
@@ -135,7 +149,7 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
 
       - name: Trigger Vercel revalidation
-        if: (inputs.operation == 'sources' || github.event_name == 'schedule') && !inputs.dry_run
+        if: (inputs.operation == 'sources' || github.event.schedule == '0 6 * * 1') && !inputs.dry_run
         env:
           REVALIDATE_URL: ${{ secrets.VERCEL_REVALIDATE_URL }}
         run: |

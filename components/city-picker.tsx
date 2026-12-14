@@ -1,4 +1,5 @@
 "use client";
+import { useListHistory } from "@/lib/use-list-history";
 import { useSearchInput } from "@/lib/use-search-input";
 import Link from "next/link";
 import { MapPin, Search, ArrowRight } from "lucide-react";
@@ -10,6 +11,7 @@ import { routes } from "@/lib/routes";
 export function CityPicker({ communities }: { communities: Community[] }) {
   const { query, setQuery, inputRef } = useSearchInput();
 
+  useListHistory("cities", {query}, saved => setQuery(saved.query));
   const filtered = areaCards(communities, query);
 
   return (

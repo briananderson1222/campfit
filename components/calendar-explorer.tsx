@@ -1,5 +1,6 @@
 "use client";
 
+import { useListHistory } from "@/lib/use-list-history";
 import { useSearchOutcome } from "./site-metrics";
 import Link from "next/link";
 import type { CalendarCamp } from "@/lib/browse-camp";
@@ -34,6 +35,8 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
   const [query,setQuery] = useState("");
+  const [expanded,setExpanded] = useState({ key:"",limit:20 });
+  const [restoredSearch,setRestoredSearch] = useState("");
   const search = useDeferredValue(query.trim().toLowerCase());
   const filteredCamps = useMemo(() => {
     const filters = {
@@ -45,9 +48,23 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       matchesProgram(camp, filters) && camp.name.toLowerCase().includes(search));
   }, [camps, selectedCategory, selectedAge, selectedType, index, search]);
   const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search]);
+  const limit = expanded.key === resultKey ? expanded.limit : 20;
+  useListHistory("calendar:"+slug+":"+SUMMER_YEAR,
+    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit}, saved => {
+      const age = AGE_FILTERS.find(a => a.label === saved.selectedAge.label) ?? AGE_FILTERS[0];
+      const key = JSON.stringify([saved.selectedCategory,saved.selectedType,age.label,
+        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase()]);
+      setSelectedCategory(saved.selectedCategory);
+      setSelectedType(saved.selectedType);
+      setSelectedAge(age);
+      setSelectedWeek(saved.selectedWeek);
+      setQuery(saved.query);
+      setExpanded({key,limit:saved.limit});
+      setRestoredSearch(key);
+    });
   const pending = search !== query.trim().toLowerCase();
   useSearchOutcome(!!search || selectedCategory !== "ALL" || selectedType !== "ALL" ||
-    selectedAge !== AGE_FILTERS[0] || index >= 0, pending, resultKey, filteredCamps.length > 0);
+    selectedAge !== AGE_FILTERS[0] || index >= 0, pending, resultKey, filteredCamps.length > 0, restoredSearch);
   const options = useMemo(() => classifications(camps), [camps]);
   const categories = [["ALL", "All Categories"], ...options.categories];
   const campTypes = [["ALL", "All Types"], ...options.campTypes];
@@ -82,6 +99,11 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         <div className="flex items-center gap-2 mb-4 text-bark-400">
           <Filter className="w-4 h-4" />
           <span className="text-sm font-medium">Filter camps</span>
+          {(query || selectedCategory !== "ALL" || selectedType !== "ALL" || selectedAge !== AGE_FILTERS[0] || selectedWeek) &&
+            <button className="ml-auto underline min-h-11 text-sm" onClick={() => {
+              setQuery(""); setSelectedCategory("ALL"); setSelectedType("ALL"); setSelectedAge(AGE_FILTERS[0]);
+              setSelectedWeek(""); setExpanded({key:"",limit:20});
+            }}>Clear all filters</button>}
         </div>
 
         <div className="space-y-4">
@@ -195,7 +217,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             <p className="text-sm mt-1">Try broadening your search</p>
           </div>
         ) : (
-          <CalendarRows key={resultKey}
+          <CalendarRows limit={limit} onMore={() => setExpanded({key:resultKey,limit:limit+20})}
             camps={filteredCamps} week={selectedWeek} />
         )}
       </div>
@@ -209,12 +231,11 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   );
 }
 
-const CalendarRows = memo(function CalendarRows({camps,week}: {camps: CalendarCamp[]; week:string}) {
-  const [limit,setLimit] = useState(20);
+const CalendarRows = memo(function CalendarRows({camps,week,limit,onMore}: {camps: CalendarCamp[]; week:string; limit:number; onMore:()=>void}) {
   return <>
     <WeekCalendar camps={camps.slice(0,limit)} selectedWeek={week} />
     {limit < camps.length && <div className="mt-5 text-center">
-      <button className="btn-secondary" onClick={() => setLimit(limit+20)}>
+      <button className="btn-secondary" onClick={onMore}>
         Show {Math.min(20,camps.length-limit)} more camps
       </button>
     </div>}

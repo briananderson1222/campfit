@@ -21,7 +21,8 @@ function registrationStatus(camp: Registration, today: string, now: Date): Regis
       if (hour * 60 + minute < start) return 'COMING_SOON';
     }
   }
-  return status === 'COMING_SOON' ? 'OPEN' : status;
+  // A scheduled opening is not a live inventory check.
+  return status === 'COMING_SOON' ? 'UNKNOWN' : status;
 }
 
 // Resolve a future opening the same way on saved cards and in calendar exports.
@@ -63,6 +64,7 @@ export function publicAvailability(camp: Camp, now = new Date()): Camp {
       (camp.dataConfidence !== 'VERIFIED' || camp.schedules.length || opening)) {
     status = 'UNKNOWN';
   }
+  if (!schedules.length && status === 'OPEN') status = 'UNKNOWN';
   const showOpening = upcomingOpening(camp, now);
   return {
     ...camp,

@@ -20,7 +20,8 @@ import {
 } from "@/lib/types";
 import { cn, priceUnit, formatCurrency, lowestRate, getAgeRangeSummary } from "@/lib/utils";
 import { CompareButton } from "@/components/compare-button";
-import { TrustBadge } from "@/components/trust-badge";
+import { DateEvidence } from "./date-evidence";
+import { seasonSessions } from "@/lib/season-coverage";
 import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
 import { routes } from "@/lib/routes";
@@ -31,6 +32,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
   const { slug: communitySlug } = useCommunity();
   const lowestPrice = lowestRate(camp.pricing, weeklyOnly ? "PER_WEEK" : undefined);
   const ageRange = getAgeRangeSummary(camp.ageGroups);
+  const pending = !seasonSessions(camp).length;
   const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
   const campCategory = primaryCategory(camp);
@@ -65,7 +67,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
                 ? `Opens ${formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}`
                 : status.label}
             </span>
-            <TrustBadge camp={camp} className="badge-contrast" />
+            <DateEvidence camp={camp} dates={dates} />
           </div>
 
           <SaveButton campId={camp.id} size="sm" />
@@ -105,6 +107,11 @@ export function CampCard({ camp, dates, weeklyOnly }: {
           </div>
         </Link>
 
+        {pending && <Link href={detail+'#watch-dates'} prefetch={false}
+          className="mb-3 rounded-xl bg-cream-100 dark:bg-pine-500/10 p-3 text-sm">
+          <span className="block font-semibold">{SUMMER_YEAR} schedule pending</span>
+          <span className="underline">Follow for dates</span>
+        </Link>}
         {next && (
           <Link data-metric="open_session" prefetch={false} href={detail + "#session-" + encodeURIComponent(next.id)}
             className="mb-4 block rounded-xl bg-pine-50 p-3 text-sm text-pine-800 dark:bg-pine-500/15 dark:text-pine-100 hover:underline">
@@ -122,7 +129,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
             <span className="text-xs text-bark-300 dark:text-cream-400 uppercase tracking-wide font-semibold">
               {ageRange}
             </span>
-            {campTypeVal === "SUMMER_DAY" && (weeksAvailable > 0 || !next) && (
+            {campTypeVal === "SUMMER_DAY" && (weeksAvailable > 0 || (!next && !pending)) && (
               <span className="text-xs text-bark-300 dark:text-cream-400">
                 {weeksAvailable > 0
                   ? `${weeksAvailable} week${weeksAvailable !== 1 ? "s" : ""} in summer ${SUMMER_YEAR}`
@@ -136,6 +143,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
           <div className="text-right shrink-0">
             {lowestPrice !== null ? (
               <>
+                {pending && <span className="block text-xs">Listed rate</span>}
                 <span className="font-display font-bold text-xl text-bark-700 dark:text-cream-200">
                   {formatCurrency(lowestPrice.amount)}
                 </span>

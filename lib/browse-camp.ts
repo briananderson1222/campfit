@@ -18,7 +18,7 @@ export function browseCamp(camp: Camp) {
   };
 }
 
-export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName'> & Pick<Camp, 'organizationName'>;
+export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName'> & Pick<Camp, 'organizationName'> & { dateChecks?: Record<string,string> };
 
 // Only the first linked session in each week is rendered in the calendar.
 // Resolve the anchors once on the server instead of shipping every schedule.

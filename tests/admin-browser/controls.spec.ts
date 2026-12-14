@@ -2029,6 +2029,14 @@ test('a large directory searches every card and opens the right session on a pho
     await expect(page.getByLabel('Sort camps')).toBeEnabled();
     await page.getByRole('button', {name:'Show 18 more camps'}).click();
     await expect(cards).toHaveCount(36);
+    const deep = cards.nth(30).getByRole('heading');
+    await deep.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(()=>scrollY);
+    await deep.click();
+    await expect(page).toHaveURL(/durango\/camps\/browse-test-/);
+    await page.goBack();
+    await expect(cards).toHaveCount(36);
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(y-250);
     await page.getByLabel('Sort camps').selectOption('price');
     await expect(cards).toHaveCount(18);
     await expect(cards.first()).toContainText('River Studio 9');
@@ -2055,6 +2063,9 @@ test('a large directory searches every card and opens the right session on a pho
     expect(await page.locator('main *').count()).toBeLessThan(1400);
     await expect(page.locator('.calendar-row')).toHaveCount(20);
     await page.getByRole('button',{name:'Show 12 more camps'}).click();
+    await expect(page.locator('.calendar-row')).toHaveCount(32);
+    await page.locator('.calendar-row').last().getByRole('link').first().click();
+    await page.getByRole('link',{name:'Back to calendar'}).click();
     await expect(page.locator('.calendar-row')).toHaveCount(32);
     await page.getByLabel('Find a camp on the calendar').fill('River Studio 9');
     await expect(page.locator('.calendar-row')).toHaveCount(1);
@@ -2306,4 +2317,142 @@ test('the monitor separates protected legacy reviews from retryable failures on 
   } finally {
     await db.query(`DELETE FROM "CrawlRun" WHERE id='protected-history'`);
   }
+});
+
+test('a family can watch an undated camp on a phone without saving it', async ({ page }) => {
+  await page.setViewportSize({width:375,height:800});
+  const db = getTestPool();
+  try {
+    await login(page,'parent','/c/denver');
+    const dates = page.getByRole('combobox',{name:'Session dates'});
+    await dates.selectOption('summer');
+    await expect(page.locator('.camp-card').filter({hasText:'Clay Explorers'})).toHaveCount(0);
+    await dates.selectOption('pending');
+    await expect(page.getByRole('combobox',{name:'Summer week'})).toBeDisabled();
+    await page.locator('.camp-card').filter({hasText:'Clay Explorers'}).getByRole('link',{name:/Follow for dates/}).click();
+    await page.getByRole('button',{name:'Notify me when dates are published'}).click();
+    await page.getByRole('link',{name:/Following dates/}).click();
+    await expect(page.getByRole('region',{name:'Following',exact:true})).toContainText('Clay Explorers · 2027 dates');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await db.query(`DELETE FROM "DirectoryFollow" WHERE "userId"='parent' AND filters->>'campId'='clay'`);
+  }
+});
+
+test('refresh queue separates daily admin settings and local moderation', async ({ page }) => {
+  await login(page,'moderator','/admin/crawls');
+  await page.getByRole('link',{name:'Review refresh queue'}).click();
+  await page.getByRole('link',{name:/All active/}).click();
+  await expect(page.locator('main')).toContainText('Clay Explorers');
+  await expect(page.locator('main')).not.toContainText('Forest School');
+  await expect(page.getByRole('link',{name:'Manage schedule'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:/Daily preview/})).toHaveCount(0);
+});
+
+test('local search and provider clicks count once per milestone and send no search text', async ({ page }) => {
+  // Exercise the ordinary browser branch only on the isolated fixture origin.
+  // Intercept every metric before it reaches a database or a third party.
+  await page.addInitScript(() => {
+    if (location.origin === 'http://127.0.0.1:3198') {
+      Object.defineProperty(navigator, 'webdriver', {value:false});
+    }
+  });
+  const events: string[] = [];
+  const unexpected: string[] = [];
+  await page.route('**/_vercel/**', route => route.fulfill({status:204}));
+  await page.route('**/api/activity**', async route => {
+    const request = route.request();
+    const headers = await request.allHeaders();
+    const event = headers['x-campfit-action'];
+    if (request.postData() || headers.cookie || headers.referer || new URL(request.url()).search) unexpected.push(event);
+    events.push(event);
+    await route.fulfill({status:204});
+  });
+  await page.goto('/c/denver');
+  await expect.poll(() => events).toContain('directory');
+  const search = page.getByLabel('Search camps', {exact:true});
+  await search.fill('no such program');
+  await expect.poll(() => events).toContain('search_empty');
+  await search.fill('Printmaking');
+  await expect.poll(() => events).toContain('search_results');
+  await page.getByRole('heading',{name:'Printmaking',exact:true}).click();
+  await expect.poll(() => events).toContain('detail');
+  const provider = page.locator('[data-metric="provider_visit"]').first();
+  await provider.evaluate(node => node.addEventListener('click', event => event.preventDefault()));
+  await provider.click();
+  await provider.click();
+  await expect.poll(() => events.filter(e => e === 'provider_visit')).toHaveLength(2);
+  expect(events.filter(e => e === 'search_provider')).toHaveLength(1);
+  expect(events.filter(e => e === 'search_empty')).toHaveLength(1);
+  expect(events.filter(e => e === 'search_results')).toHaveLength(1);
+  await page.goBack();
+  await expect(search).toHaveValue('Printmaking');
+  await page.waitForTimeout(1150);
+  expect(events.filter(e=>e==='search_results')).toHaveLength(1);
+  expect(unexpected).toEqual([]);
+});
+
+test('history restores each list, keeps filters on reload and never puts the query in a link', async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  await page.goto('/c/denver');
+  const search = page.getByLabel('Search camps',{exact:true});
+  await page.getByLabel('Sort camps').selectOption('price');
+  await search.fill('Clay Explorers');
+  await page.getByLabel('Session dates').selectOption('pending');
+  await page.getByTitle('Toggle filters').click();
+  await page.getByRole('heading',{name:'Clay Explorers',exact:true}).click();
+  await expect(page).toHaveURL(/\/c\/denver\/camps\/clay$/);
+  await page.getByRole('link',{name:'Back to camps',exact:true}).click();
+  await expect(page).toHaveURL(/\/c\/denver$/);
+  await expect(search).toHaveValue('Clay Explorers');
+  await expect(page.getByLabel('Sort camps')).toHaveValue('price');
+  await expect(page.getByLabel('Session dates')).toHaveValue('pending');
+  await expect(page.getByTitle('Toggle filters')).toHaveAttribute('aria-expanded','true');
+  await page.goForward();
+  await expect(page).toHaveURL(/\/c\/denver\/camps\/clay$/);
+  await page.goBack();
+  await expect(search).toHaveValue('Clay Explorers');
+  await page.reload();
+  await expect(page.getByLabel('Sort camps')).toHaveValue('price');
+  await expect(page.getByLabel('Session dates')).toHaveValue('pending');
+  await page.goto('/c/boulder');
+  await expect(search).toHaveValue('');
+  await expect(page.getByLabel('Sort camps')).toHaveValue('default');
+  await expect(page.getByLabel('Session dates')).toHaveValue('');
+});
+
+test('a moderator returns to the filtered camp list without persisting their search in the URL', async ({page}) => {
+  await login(page,'moderator','/admin/camps');
+  const search = page.getByPlaceholder('Name, URL, slug or community');
+  await search.fill('clay');
+  await page.getByRole('link',{name:'Clay Explorers',exact:true}).first().click();
+  await expect(page).toHaveURL(/\/admin\/camps\/clay$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin\/camps$/);
+  await expect(search).toHaveValue('clay');
+});
+
+test('mobile shortcuts keep separate searches for Camps and Calendar in the current community', async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  await page.goto('/c/denver');
+  const shortcuts = page.getByRole('navigation',{name:'Family shortcuts'});
+  const camps = page.getByLabel('Search camps',{exact:true});
+  const calendar = page.getByLabel('Find a camp on the calendar');
+  await camps.fill('clay');
+  await page.getByLabel('Sort camps').selectOption('price');
+  await shortcuts.getByRole('link',{name:'Calendar'}).click();
+  await expect(calendar).toHaveValue('');
+  await calendar.fill('art');
+  await shortcuts.getByRole('link',{name:'Explore'}).click();
+  await expect(camps).toHaveValue('clay');
+  await expect(page.getByLabel('Sort camps')).toHaveValue('price');
+  await camps.fill('soccer');
+  await shortcuts.getByRole('link',{name:'Calendar'}).click();
+  await expect(calendar).toHaveValue('art');
+  await page.goBack();
+  await expect(camps).toHaveValue('soccer');
+  await page.goBack();
+  await expect(calendar).toHaveValue('art');
+  await page.goBack();
+  await expect(camps).toHaveValue('clay');
 });

@@ -75,3 +75,17 @@ it('keeps the fields used to find camps and omits details from the search payloa
   expect(projected).not.toHaveProperty('notes');
   expect(filterCamps([projected], { query:'climbing' })).toEqual([projected]);
 });
+
+it('separates pending, upcoming and summer and ranks evidence only for this year', async () => {
+  const { listingRank, dateEvidence } = await import('@/lib/listing-evidence');
+  const winter = { ...camp, schedules:[{...camp.schedules[0], startDate:'2099-01-01', endDate:'2099-01-01'}] };
+  const pending = { ...camp, schedules:[], dataConfidence:'VERIFIED' as const, lastVerifiedAt:'2026-12-01' };
+  const checked = { ...camp, dateChecks:{river:'2026-12-12',rock:'2026-12-12'} };
+  const partial = { ...camp, dateChecks:{river:'2026-12-12'} };
+  expect(filterCamps([camp,winter,pending],{dateView:'summer'})).toEqual([camp]);
+  expect(filterCamps([camp,winter,pending],{dateView:'upcoming'})).toEqual([camp,winter]);
+  expect(filterCamps([camp,winter,pending],{dateView:'pending'})).toEqual([winter,pending]);
+  expect(filterCamps([pending],{dateView:'pending',week:first.start})).toEqual([]);
+  expect([checked,partial,camp,pending].map(listingRank)).toEqual([1,2,3,4]);
+  expect(dateEvidence(partial,[camp.schedules[1]])).toMatchObject({status:'unconfirmed',covered:0});
+});

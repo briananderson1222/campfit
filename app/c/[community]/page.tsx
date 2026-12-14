@@ -5,17 +5,22 @@ import { cache } from 'react';
 import { getAllCamps } from '@/lib/camp-repository';
 import { CampExplorer } from '@/components/camp-explorer';
 import { publicDateChecks } from '@/lib/session-date-checks';
-import { coverageText, seasonCoverage } from '@/lib/season-coverage';
+import { seasonSessions, coverageText, seasonCoverage } from '@/lib/season-coverage';
 import { publicMetadata } from '@/lib/seo/public-metadata';
 import { routes } from '@/lib/routes';
-import { applyDefaultRanking } from '@/lib/trust';
+import { checkedDays, listingRank } from '@/lib/listing-evidence';
+import { isVerifiedRankingEnabled } from '@/lib/trust';
 
 export const dynamic = 'force-dynamic';
 
 const directory = cache(async (slug: string) => {
   const camps = await getAllCamps(slug);
-  const coverage = seasonCoverage(camps, await publicDateChecks(camps));
-  return { camps, coverage };
+  const checks = await publicDateChecks(camps);
+  const coverage = seasonCoverage(camps, checks);
+  const listings = camps.map(c => ({...browseCamp(c), dateChecks:checkedDays(c, checks)}));
+  const rank = isVerifiedRankingEnabled() ? listingRank : (c: typeof listings[number]) => seasonSessions(c).length ? 0 : 1;
+  listings.sort((a,b) => rank(a) - rank(b));
+  return { camps, listings, coverage };
 });
 
 type Props = { params: Promise<{ community: string }> };
@@ -33,14 +38,14 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function CommunityPage({ params, searchParams }: Props & { searchParams: Promise<{week?: string}> }) {
   const { community } = await params;
-  const { camps, coverage } = await directory(community);
+  const { listings, coverage } = await directory(community);
   const requested = (await searchParams).week;
   const week = SUMMER_WEEKS.find(w => w.start === requested)?.start;
-  const listing = site.itemList(applyDefaultRanking(camps).map(camp => ({
+  const listing = site.itemList(listings.map(camp => ({
     name: camp.name, path: routes.campDetail(community, camp.slug),
   })));
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listing).replace(/</g, '\\u003c') }} />
-    <CampExplorer key={week ?? "all"} initialWeek={week} camps={camps.map(browseCamp)} coverage={coverage} />
+    <CampExplorer key={week ?? "all"} initialWeek={week} camps={listings} coverage={coverage} />
   </>;
 }

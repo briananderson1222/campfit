@@ -2,13 +2,13 @@
 
 import { InviteParents } from "@/components/invite-parents";
 import { useState, useCallback, useEffect } from "react";
+import { BackToResults } from "@/components/back-to-results";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary } from "@/lib/public-availability";
 import { useRouter } from "next/navigation";
 import {
   X,
   Plus,
-  ArrowLeft,
   MapPin,
   Clock,
   DollarSign,
@@ -93,13 +93,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 mb-8 animate-fade-up">
         <div>
-          <Link
-            href={routes.community(communitySlug)}
-            className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500 transition-colors mb-3"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to camps
-          </Link>
+          <BackToResults area={communitySlug} />
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 tracking-tight">
             Compare Camps
           </h1>

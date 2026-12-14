@@ -98,7 +98,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Followed searches. We store the area, the filters you choose (including age band, neighborhood, week, activity and budget) and which matches you have seen. If you start following while signed out, we temporarily keep the filters in your browser tab to restore them after sign-in for up to 15 minutes. We exclude free-text searches. Unfollow in Saved to remove a search. Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
+          "Followed searches and date watches. We store the camp and year for a date watch. For searches we store the area, the filters you choose (including age band, neighborhood, week, activity and budget) and which matches you have seen. If you start following while signed out, we temporarily keep the filters in your browser tab to restore them after sign-in for up to 15 minutes. We exclude free-text searches. Unfollow in Saved to remove a search or date watch. Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
       },
       {
         kind: "p",

@@ -1,3 +1,5 @@
+import { scheduledTargets } from '@/lib/admin/refresh-plan';
+import { getSchedule } from '@/lib/admin/schedule-repository';
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
 import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getPool } from '@/lib/db';
@@ -12,7 +14,12 @@ import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-pr
 // Never print site content, model output, or account information to public CI.
 const log = console.log.bind(console);
 async function refresh() {
-  const limit = Number(process.env.REFRESH_LIMIT);
+  const scheduled = process.env.REFRESH_SCOPE === 'daily' ? await getSchedule() : null;
+  if (scheduled && !scheduled.enabled) {
+    log('Daily refresh disabled');
+    return;
+  }
+  const limit = scheduled?.batchSize ?? Number(process.env.REFRESH_LIMIT);
   if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
   const campSlugs = parseRefreshSlugs(process.env.REFRESH_CAMP_SLUGS, process.env.REFRESH_SCOPE, limit);
   const dry = process.env.DRY_RUN !== 'false';
@@ -34,7 +41,8 @@ async function refresh() {
     }
     log('Skipped retry targets', JSON.stringify(skipped));
   }
-  const targets = failuresToCheck
+  const targets = scheduled ? await scheduledTargets(scheduled)
+    : failuresToCheck
     ? failuresToCheck
         .filter(row => !crawlRetryBlocker(row, expected))
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
@@ -60,7 +68,7 @@ async function refresh() {
     const ids = targets.slice(i, i + 10).map(c => c.id);
     const result = await runCrawlPipeline({
       campIds: ids, ...scope, retryUrls: retry ? selectedUrls : undefined,
-      pageCache, trigger: 'MANUAL', triggeredBy: 'directory-refresh',
+      pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {

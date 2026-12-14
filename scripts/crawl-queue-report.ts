@@ -1,7 +1,8 @@
+import { coverageSummary, dailyBatch, refreshPlan } from '@/lib/admin/refresh-plan';
 import { CONTEXT_FIELDS_SQL, NEWER_FIELDS_SQL, PAST_REGISTRATION_SQL } from '@/lib/admin/review-conflicts';
 import { registrationDateInQuote } from '@/lib/ingestion/session-year';
 import { validRegistrationDay } from '@/lib/admin/proposal-classification';
-import { classifyError } from '@/lib/admin/crawl-error-kind';
+import { classifyError, failureReason } from '@/lib/admin/crawl-error-kind';
 import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
 import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
@@ -64,12 +65,16 @@ async function report() {
       WHERE ${ACTIVE_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR issue.camp_id IS NOT NULL)`);
     // Match public directory slugs offline without logging input text or URLs.
     const groups = new Map<string, string[]>();
+    const reasons: Record<string, number> = {};
     for (const row of problems) {
+      const reason = row.issue && failureReason(row.issue);
+      if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
       const kind = row.issue ? classifyError(row.issue) : 'INVALID_URL';
       const hashes = groups.get(kind) ?? [];
       hashes.push(createHash('sha256').update(row.slug).digest('hex').slice(0, 10));
       groups.set(kind, hashes);
     }
+    console.log('Extraction and matching issues', JSON.stringify(reasons));
     for (const [kind, hashes] of groups) console.log('Queue issue', kind, hashes.length, hashes.join(','));
     const { rows: [sources] } = await client.query(`
       WITH sites AS (
@@ -90,9 +95,16 @@ async function report() {
       FROM "CampChangeProposal" cp WHERE cp."createdAt" >= now() - interval '24 hours'`);
     console.log('Queue last day', JSON.stringify(changes));
     const { rows: [schedule] } = await client.query(`
-      SELECT enabled, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
+      SELECT enabled, "updatedBy" IS NULL AS untouched, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
         "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);
     console.log('Daily schedule', JSON.stringify(schedule));
+    if (schema.crawl) {
+      const plan = await refreshPlan(undefined, client);
+      console.log('Public coverage', JSON.stringify(coverageSummary(plan)));
+      if (schedule?.valid) console.log('Daily eligible batch', dailyBatch(plan, {
+        priority: schedule.never_only ? 'never_crawled' : 'stale', batchSize: schedule.batchSize,
+      }).length);
+    }
     const { rows } = await client.query(`
       SELECT "startedAt", "completedAt", "processedCamps", "errorCount", "newProposals",
         status = 'FAILED' AS failed, status = 'RUNNING' AS running, trigger = 'SCHEDULED' AS scheduled

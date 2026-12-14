@@ -19,7 +19,7 @@ import { lunchSummary, sessionHours, sessionRateLabel } from "@/lib/public-avail
 import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
-  CAMP_TYPE_LABELS, denverDate,
+  CAMP_TYPE_LABELS, denverDate, SUMMER_YEAR,
   Camp,
 } from "@/lib/types";
 import { formatAgeBand, formatCurrency, priceUnit } from "@/lib/utils";
@@ -39,6 +39,9 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
     `**Type:** ${CAMP_TYPE_LABELS[camp.campType]}`,
   ];
   meta.push(`**Listing review:** ${trustStatus(camp).label}`);
+  if (!camp.schedules.some(s=>s.startDate.startsWith(SUMMER_YEAR+'-'))) {
+    meta.push(`**${SUMMER_YEAR} schedule:** Pending. Do not infer dates, hours or rates from other seasons.`);
+  }
   if (camp.address) meta.push(`**Listed address:** ${camp.address}`);
   if (camp.neighborhood) meta.push(`**Neighborhood:** ${camp.neighborhood}`);
   if (camp.registrationStatus) meta.push(`**Registration:** ${camp.registrationStatus}`);

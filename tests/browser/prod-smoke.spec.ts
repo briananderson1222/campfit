@@ -73,8 +73,10 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/admin/directory?community=boulder');
   await expect(page.locator('select[name=community]')).toHaveValue('boulder');
   await expectOkNavigation(page, '/admin/crawls');
-  await expect(page.getByRole('region', { name: 'Directory coverage' })).toContainText(/\d+ ready to crawl/, { timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Directory coverage' })).toContainText(/\d+ eligible for manual refresh/, { timeout: 15_000 });
 
+  await expectOkNavigation(page, '/admin/crawls/coverage');
+  await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectOkNavigation(page, adminReviewPath);
 
   await expect(page.getByRole('heading', { name: 'Survey review workbench' })).toBeVisible();

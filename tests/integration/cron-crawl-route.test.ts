@@ -5,10 +5,10 @@
  * Per `admin-scrape-route.test.ts`'s established pattern: import the route's
  * exported `GET` directly, call it with a real `Request`, and `vi.mock` only
  * import boundaries (`route.ts` source itself is never modified) —
- * `getSchedule`/`resolveCrawlCandidates`/`runCrawlPipeline` are all stubbed
+ * `getSchedule`/`scheduledTargets`/`runCrawlPipeline` are all stubbed
  * so this file proves the ROUTE's own auth/no-op/wiring behavior, not the
  * real DB-backed schedule row (that's `crawl-schedule-repository.test.ts`'s
- * job) or the real priority SQL (that's `crawl-priority-resolver.test.ts`'s
+ * job) or the real priority SQL (that's `refresh-plan.test.ts`'s
  * job) or the real pipeline (already covered by the #85 seam's own tests).
  *
  * Also covers campfit#92 code review's two MEDIUM findings against this
@@ -29,9 +29,9 @@ vi.mock('@/lib/admin/schedule-repository', () => ({
   getSchedule: (...args: unknown[]) => getSchedule(...args),
 }));
 
-const resolveCrawlCandidates = vi.fn();
-vi.mock('@/lib/admin/crawl-priority', () => ({
-  resolveCrawlCandidates: (...args: unknown[]) => resolveCrawlCandidates(...args),
+const scheduledTargets = vi.fn();
+vi.mock('@/lib/admin/refresh-plan', () => ({
+  scheduledTargets: (...args: unknown[]) => scheduledTargets(...args),
 }));
 
 const runCrawlPipeline = vi.fn();
@@ -91,7 +91,7 @@ describe('GET /api/cron/crawl', () => {
     const data = await res.json();
     expect(data).toEqual({ ran: false, reason: 'disabled' });
 
-    expect(resolveCrawlCandidates).not.toHaveBeenCalled();
+    expect(scheduledTargets).not.toHaveBeenCalled();
     expect(runCrawlPipeline).not.toHaveBeenCalled();
   });
 
@@ -115,7 +115,7 @@ describe('GET /api/cron/crawl', () => {
       missingFieldCount: 1,
       priorityScore: 100,
     }));
-    resolveCrawlCandidates.mockResolvedValue(candidates);
+    scheduledTargets.mockResolvedValue(candidates);
     runCrawlPipeline.mockResolvedValue({
       id: 'run-scheduled-1',
       startedAt: '2026-07-06T09:00:00.000Z',
@@ -136,8 +136,8 @@ describe('GET /api/cron/crawl', () => {
     expect(res.status).toBe(200);
     const data = await res.json();
 
-    expect(resolveCrawlCandidates).toHaveBeenCalledTimes(1);
-    expect(resolveCrawlCandidates).toHaveBeenCalledWith({ priority: 'stale', limit: 5, dueOnly: true });
+    expect(scheduledTargets).toHaveBeenCalledTimes(1);
+    expect(scheduledTargets).toHaveBeenCalledWith({ priority: 'stale', batchSize: 5 });
 
     expect(runCrawlPipeline).toHaveBeenCalledTimes(1);
     const [opts] = runCrawlPipeline.mock.calls[0];
@@ -166,9 +166,9 @@ describe('GET /api/cron/crawl', () => {
       updatedAt: '2026-07-06T00:00:00.000Z',
       updatedBy: 'admin@example.test',
     });
-    resolveCrawlCandidates.mockResolvedValue([]);
+    scheduledTargets.mockResolvedValue([]);
     const res = await GET(cronRequest());
-    expect(resolveCrawlCandidates).toHaveBeenCalledWith({ priority: 'never_crawled', limit: 10, dueOnly: true });
+    expect(scheduledTargets).toHaveBeenCalledWith({ priority: 'never_crawled', batchSize: 10 });
     expect(await res.json()).toEqual({ ran: false, reason: 'nothing_due' });
     expect(runCrawlPipeline).not.toHaveBeenCalled();
   });
@@ -182,7 +182,7 @@ describe('GET /api/cron/crawl', () => {
       updatedAt: '2026-07-06T00:00:00.000Z',
       updatedBy: null,
     });
-    resolveCrawlCandidates.mockResolvedValue([
+    scheduledTargets.mockResolvedValue([
       { id: 'camp-1', name: 'Camp 1', communitySlug: 'denver', websiteUrl: 'https://camp-1.example.com', dataConfidence: 'STALE', registrationStatus: 'UNKNOWN', lastVerifiedAt: null, missingFieldCount: 1, priorityScore: 100 },
     ]);
     runCrawlPipeline.mockRejectedValue(new Error('provider unavailable'));
@@ -193,7 +193,7 @@ describe('GET /api/cron/crawl', () => {
     expect(data.error).toBe('provider unavailable');
   });
 
-  it('degrades to an explicit 500 when resolveCrawlCandidates itself rejects, never calling runCrawlPipeline with stale data', async () => {
+  it('degrades to an explicit 500 when scheduledTargets itself rejects, never calling runCrawlPipeline with stale data', async () => {
     getSchedule.mockResolvedValue({
       id: 'default',
       enabled: true,
@@ -202,7 +202,7 @@ describe('GET /api/cron/crawl', () => {
       updatedAt: '2026-07-06T00:00:00.000Z',
       updatedBy: null,
     });
-    resolveCrawlCandidates.mockRejectedValue(new Error('db unreachable'));
+    scheduledTargets.mockRejectedValue(new Error('db unreachable'));
 
     const res = await GET(cronRequest());
     expect(res.status).toBe(500);

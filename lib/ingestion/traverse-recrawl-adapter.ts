@@ -676,7 +676,7 @@ export async function runTraverseRecrawlForCamp(
     for (const field of ['registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'registrationOpenTime', 'schedules', 'pricing']) {
       const diff = proposedChanges[field];
       if (!diff) continue;
-      if (heading && !diff.excerpt?.match(/\b20\d{2}\b/g)?.includes(String(season))) {
+      if (fetchResult.pastSeasonOnly || heading && !diff.excerpt?.match(/\b20\d{2}\b/g)?.includes(String(season))) {
         held.push(field);
         delete proposedChanges[field];
       } else {
@@ -687,7 +687,7 @@ export async function runTraverseRecrawlForCamp(
   const operatorWarnings = [
     ...(agesOnly ? ["Only program headings and ages were checked. The city still advertises an earlier summer. Check again when it posts the new guide."] : []),
     ...(preserveEligibility ? ["Kept the existing eligibility rules. Compare all grade and age groups in the editor."] : []),
-    ...(held.length ? ['Kept existing season details. The linked guide is old and the source does not confirm the upcoming season for ' + held.join(', ') + '.'] : []),
+    ...(held.length ? ['Kept existing season details. The source does not confirm the upcoming season for ' + held.join(', ') + '.'] : []),
     ...(heading ? [`Matched the provider heading “${heading}” and kept the listing name.`] : []),
     ...(keptName && !heading ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),

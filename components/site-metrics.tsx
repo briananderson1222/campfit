@@ -53,12 +53,20 @@ function send(event:Activity) {
 }
 
 // A settled change counts once. Never send the search, filters or member ID.
-export function useSearchOutcome(active: boolean, pending: boolean, key: string, matches: boolean) {
+export function useSearchOutcome(active: boolean, pending: boolean, key: string, matches: boolean, restored = '') {
+  const lastRestore = useRef('');
+  const suppress = useRef('');
   useEffect(() => {
-    if (!active || pending) return;
+    if (lastRestore.current !== restored) {
+      lastRestore.current = restored;
+      suppress.current = restored;
+    }
+    if (pending || key === suppress.current) return;
+    suppress.current = '';
+    if (!active) return;
     const timer = window.setTimeout(() => count(matches ? 'search_results' : 'search_empty'), 900);
     return () => window.clearTimeout(timer);
-  }, [active, pending, key, matches]);
+  }, [active, pending, key, matches, restored]);
 }
 
 export function SiteMetrics() {

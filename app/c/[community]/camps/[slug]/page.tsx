@@ -7,11 +7,11 @@ import { cache } from "react";
 import { publicMetadata } from "@/lib/seo/public-metadata";
 import { publicDateChecks } from "@/lib/session-date-checks";
 import { seasonSessions } from "@/lib/season-coverage";
+import { BackToResults } from "@/components/back-to-results";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
 import { notFound, redirect } from "next/navigation";
 import {
-  ArrowLeft,
   MapPin,
   Clock,
   UtensilsCrossed,
@@ -39,7 +39,9 @@ import { cn, formatAgeBand, getAgeRangeSummary, lowestRate, priceUnit, formatCur
 import { SaveButton } from "@/components/save-button";
 import { CompareButton } from "@/components/compare-button";
 import { LinkifiedText } from "@/components/linkified-text";
-import { TrustBadge } from "@/components/trust-badge";
+import { DateEvidence } from "@/components/date-evidence";
+import { checkedDays } from "@/lib/listing-evidence";
+import { WatchDates } from "@/components/follows";
 import { ReportButton } from "@/components/report-button";
 import { AdminCampBar } from "@/components/admin-camp-bar";
 import { routes } from "@/lib/routes";
@@ -100,6 +102,7 @@ export default async function CommunityDetailPage(
   const trust = trustStatus(camp);
   const checks = await publicDateChecks([camp]);
 
+  const pendingDates = !camp.schedules.some(s => s.startDate.startsWith(SUMMER_YEAR+'-'));
   const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
   const website = safeExternalHref(camp.websiteUrl);
@@ -160,13 +163,7 @@ export default async function CommunityDetailPage(
       )}
       <AdminCampBar campId={camp.id} campName={camp.name} />
       {/* Breadcrumb */}
-      <Link
-        href={routes.community(params.community)}
-        className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500 transition-colors mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to camps
-      </Link>
+      <BackToResults area={params.community} />
       {/* Header */}
       <div className="mb-8 animate-fade-up">
         <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -180,7 +177,7 @@ export default async function CommunityDetailPage(
             {CAMP_TYPE_LABELS[campTypeVal]}
           </span>
           <span className={cn("badge", status.color)}>{status.label}</span>
-          <TrustBadge camp={camp} />
+          <DateEvidence camp={{...camp, dateChecks:checkedDays(camp, checks)}} dates={camp.schedules} />
         </div>
 
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -207,6 +204,7 @@ export default async function CommunityDetailPage(
           </div>
         </div>
 
+        {pendingDates && <WatchDates area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-bark-400 dark:text-cream-400">
           {camp.address && (
             <span className="flex items-center gap-1.5">
@@ -250,7 +248,7 @@ export default async function CommunityDetailPage(
           </section>
 
           {/* Summer {SUMMER_YEAR} schedule (summer camps only) */}
-          {campTypeVal === "SUMMER_DAY" && (
+          {campTypeVal === "SUMMER_DAY" && !pendingDates && (
             <section className="glass-panel p-6 animate-fade-up stagger-2">
               <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-pine-400" />
@@ -463,7 +461,7 @@ export default async function CommunityDetailPage(
               )}
               <DetailRow
                 icon={<ShieldCheck className="w-4 h-4 text-pine-400" />}
-                label="Data Status"
+                label="Full listing verification"
                 value={trust.label}
               />
             </div>

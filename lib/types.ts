@@ -308,6 +308,7 @@ export interface SavedCamp {
 export interface CampFilters {
   dayHours?: '09-16';
   sessionYear?: number;
+  dateView?: 'summer' | 'upcoming' | 'pending';
   query?: string;
   category?: CampCategory;
   campType?: CampType;

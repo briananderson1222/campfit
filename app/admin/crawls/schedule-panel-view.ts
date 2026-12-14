@@ -5,7 +5,7 @@ export const BATCH_SIZE_OPTIONS = [5, 10] as const;
 export const PRIORITY_COPY: Record<CrawlSchedulePriority, { label: string; description: string }> = {
   stale: {
     label: 'Highest priority',
-    description: 'Balances time since last attempt, missing details, and upcoming registration',
+    description: 'Prioritizes opening dates, then overdue checks. Pending reviews stay protected.',
   },
   never_crawled: {
     label: 'Never Crawled',

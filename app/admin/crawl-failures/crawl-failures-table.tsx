@@ -6,6 +6,7 @@ import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { useHydrated } from '@/lib/use-hydrated';
+import { useListHistory } from '@/lib/use-list-history';
 import { useMemo, useState } from 'react';
 import { ExternalLink, Loader2, RefreshCw, Save, Lightbulb } from 'lucide-react';
 
@@ -72,6 +73,15 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
   const [reason, setReason] = useState(initialView === 'preserved' ? 'REVIEW_PRESERVED' : initialView === 'failed' ? 'FAILED' : 'ALL');
   const [website, setWebsite] = useState('');
   const [visible, setVisible] = useState(20);
+  useListHistory(`admin:failures:${initialView ?? ''}`, { query: search, listing, review, community, reason, website, visible }, saved => {
+    setSearch(saved.query);
+    setListing(saved.listing);
+    setReview(saved.review);
+    setCommunity(saved.community);
+    setReason(saved.reason);
+    setWebsite(saved.website);
+    setVisible(saved.visible);
+  });
   const websites = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of rows) {

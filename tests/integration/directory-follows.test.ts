@@ -82,3 +82,31 @@ it('alerts followers when an incomplete session gains qualifying hours', async (
   await db.query(`UPDATE "CampSchedule" SET "endTime"='4:30 PM' WHERE "campId"='river'`);
   expect((await getFollows(user.id))[0]).toMatchObject({count:1,items:[{id:'river'}]});
 });
+
+it('a date watch only reacts to a published, in-area season match and does not consume a save', async () => {
+  const db = getTestPool();
+  const { SUMMER_YEAR: year } = await import('@/lib/types');
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"directoryStatus") VALUES
+    ('idea','idea','River','boulder','SUMMER_DAY','NATURE','PUBLISHED'),
+    ('other','other','Other','boulder','SUMMER_DAY','NATURE','PUBLISHED'),
+    ('draft','draft','Draft','boulder','SUMMER_DAY','NATURE','DRAFT')`);
+  const watch = { campId:'idea',sessionYear:year };
+  for (const invalid of [{...watch, campId:'draft'}, {...watch,sessionYear:year+1}, {...watch,query:'x'}, {campId:'idea'}, {dateView:'pending'}]) {
+    expect(await follow(user,'boulder',invalid)).toBe(false);
+  }
+  expect(await follow(user,'denver',watch)).toBe(false);
+  expect(await follow(user,'boulder',watch)).toBe(true);
+  await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate") VALUES
+    ('idea','Later',make_date($1+1,6,1),make_date($1+1,6,2)),
+    ('other','Other',make_date($1,6,1),make_date($1,6,2))`, [year]);
+  expect(await getFollows(user.id)).toMatchObject([{label:'River · '+year+' dates',items:[],count:0}]);
+  await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate")
+    VALUES ('idea','Now',make_date($1,12,1),make_date($1,12,2))`, [year]);
+  expect(await follow(user,'boulder',watch)).toBe(true);
+  expect(await getParentActivity()).toMatchObject({followers:1,follows:0,watches:1,savers:0});
+  const [update] = await getFollows(user.id);
+  expect(update).toMatchObject({count:1,items:[{id:'idea'}]});
+  expect(await acknowledge(user.id,update.id,['idea'])).toMatchObject({count:0});
+  expect((await db.query('SELECT * FROM "SavedCamp"')).rowCount).toBe(0);
+  expect((await db.query('SELECT * FROM "WeeklyDigest"')).rowCount).toBe(0);
+});

@@ -83,3 +83,22 @@ export const crawlResultLabels: Record<ReturnType<typeof classifyError>, string>
   FETCH_FAILURE: 'Fetch failure',
   OTHER: 'Other',
 };
+
+// Use a finite vocabulary in reports. Historic errors can include camp
+// names, external links or text supplied by a provider.
+export function failureReason(error: string) {
+  switch (classifyError(error)) {
+    case 'EXTRACTION_FAILED':
+      if (/ran out of time/i.test(error)) return 'Model timed out';
+      if (/reached its length limit/i.test(error)) return 'Model output cut short';
+      if (/did not submit the requested fields/i.test(error)) return 'Missing model fields';
+      return 'Other extraction failure';
+    case 'AMBIGUOUS_MATCH':
+      if (/crawler combined \d+ programs/i.test(error)) return 'Combined programs';
+      if (/and 0 name-matched/i.test(error)) return 'No matching program name';
+      if (/and (?:[2-9]|\d{2,}) name-matched/i.test(error)) return 'Repeated program name';
+      return 'Unclear program heading';
+    default:
+      return null;
+  }
+}
