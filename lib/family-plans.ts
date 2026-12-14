@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { selectedValues, sharedSlots } from '@kontourai/directory';
+import { explainFit, planOverview, selectedValues, sharedSlots } from '@kontourai/directory';
 import { getPool } from './db';
 import { upsertSaveUser } from './save-repository';
 import { PUBLIC_CAMP_SQL } from './public-camp';
@@ -8,7 +8,7 @@ import { CATEGORY_LABELS, SUMMER_WEEKS, SUMMER_YEAR, denverDate, type Camp } fro
 import { venueCity, venueCities } from './venue';
 import { areas, statewide } from './communities';
 import { regularHours } from './public-availability';
-import { mayConflict } from './summer-plan';
+import { mayConflict, sessionEstimate } from './summer-plan';
 
 export type Parent = { id: string; email: string; name: string };
 export type Choice = { cities?:string[]; weeks: string[]; activities: string[]; dropOff: string | null; pickUp: string | null };
@@ -142,45 +142,64 @@ export async function boardFor(user: string, id: string) {
   const others = choices.rows.filter(c=>!c.mine);
   const shared = plan.joined && choices.rows.length === (plan.trio?3:2)
     ? sharedSlots(calendar,choices.rows.map(c=>c.weeks)) : [];
-  return { plan, cities:venueCities(camps), mine, other, others, shared, sessions: matchSessions(camps, choices.rows, picks.rows, shared) };
+  const sessions = matchSessions(camps, choices.rows, picks.rows, shared);
+  const attendance = planOverview(mine?.weeks ?? [], sessions.filter(item => item.mine === 'attending'), {
+    id: item => item.s.id,
+    cost: item => item.estimate === null ? null : Math.round(item.estimate * 100),
+    covers: (item, start) => item.weeks.includes(start),
+    conflicts: (a,b) => mayConflict(a.s,b.s),
+  });
+  return { plan, cities:venueCities(camps), mine, other, others, shared, sessions, attendance };
 }
 
 export function matchSessions(camps: Camp[], choices: Choice[], picks: Pick[], shared: string[]) {
   const today = denverDate();
   const time = (t: string) => Number(t.slice(0,2))*60 + Number(t.slice(3));
   const attending = new Set(picks.filter(p => p.mine && p.status === 'attending').map(p => p.session));
+  const bySession = new Map<string, Pick[]>();
+  for (const pick of picks) {
+    const group = bySession.get(pick.session) ?? [];
+    group.push(pick);
+    bySession.set(pick.session, group);
+  }
   const booked = camps.flatMap(c => c.schedules.filter(s => attending.has(s.id)));
   return camps.flatMap(c => c.schedules.flatMap(s => {
     const end = s.endDate || s.startDate;
     if (end < today || !s.startDate) return [];
     const weeks = SUMMER_WEEKS.filter(w => w.start <= end && w.end >= s.startDate);
     if (!weeks.length) return [];
+    const group = bySession.get(s.id) ?? [];
+    const selected = weeks.some(w => choices.some(p => p.weeks.includes(w.start)));
+    if (!group.length && !selected) return [];
     const common = weeks.some(w => shared.includes(w.start));
     const { start:startTime, end:endTime } = regularHours(s);
     const tags = c.categories?.length ? c.categories : [c.category];
     const activities = choices.every(p => !p.activities.length || tags.some(t => p.activities.includes(t)));
     const hours = choices.every(p => (!p.dropOff || (startTime !== null && startTime <= time(p.dropOff)))
       && (!p.pickUp || (endTime !== null && endTime >= time(p.pickUp))));
-    const mine = picks.find(p => p.session === s.id && p.mine)?.status;
-    const other = picks.find(p => p.session === s.id && !p.mine)?.status;
+    const mine = group.find(p => p.mine)?.status;
+    const other = group.find(p => !p.mine)?.status;
     const allWeeks = weeks.every(w => shared.includes(w.start));
     const unavailable = ['CLOSED','FULL','WAITLIST'].includes(c.registrationStatus);
     const conflict = booked.some(b => mayConflict(b,s));
     const city = venueCity(c);
     const location = choices.every(p => !p.cities?.length || p.cities.includes(city));
-    const fits = location && allWeeks && hours && activities && !unavailable && !conflict;
+    const { fits, missing } = explainFit({
+      city: !location && !city ? null : location,
+      hours: !hours && (startTime === null || endTime === null) ? null : hours,
+      weeks: allWeeks, activities, available: !unavailable, schedule: !conflict,
+    });
     const reasons = [
-      choices.some(p => p.cities?.length) && (location ? 'Matches city choices' : city ? 'Outside selected cities' : 'Venue unconfirmed'),
+      choices.some(p => p.cities?.length) && (location ? 'Matches city choices' : missing.includes('city') ? 'Venue unconfirmed' : 'Outside selected cities'),
       allWeeks ? 'All weeks in common' : common ? 'Some weeks outside shared dates' : 'No shared week',
       choices.some(p => p.activities.length) && (activities ? 'Matches activity choices' : 'Different activity'),
       choices.some(p => p.pickUp || p.dropOff) && (hours ? 'Covers requested hours'
-        : startTime === null || endTime === null ? 'Hours unconfirmed' : 'Outside requested hours'),
+        : missing.includes('hours') ? 'Hours unconfirmed' : 'Outside requested hours'),
       conflict && 'Possible overlap with your attendance',
       unavailable && 'Check registration with the provider',
     ].filter(Boolean).join(' · ');
-    const selected = weeks.some(w => choices.some(p => p.weeks.includes(w.start)));
-    if (!(mine || other || selected)) return [];
-    return [{ marks:picks.filter(p=>p.session===s.id && !p.mine).map(p=>p.status), name: c.name, slug: c.slug, communitySlug:c.communitySlug, city, age: c.ageGroups.map(a => a.label).join(', '), s, mine, other,
+    const estimate = sessionEstimate({ session: s, pricing: c.pricing ?? [] });
+    return [{ estimate, weeks: weeks.map(w => w.start), marks:group.filter(p=>!p.mine).map(p=>p.status), name: c.name, slug: c.slug, communitySlug:c.communitySlug, city, age: c.ageGroups.map(a => a.label).join(', '), s, mine, other,
       fits, common, reasons, status: c.registrationStatus, rank: mine || other ? 10 : fits ? 9 : (common ? 4 : 0) + Number(location) + Number(activities) + Number(hours) - Number(conflict || unavailable) }];
   })).sort((a,b) => b.rank-a.rank || a.s.startDate.localeCompare(b.s.startDate) || a.name.localeCompare(b.name));
 }

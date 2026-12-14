@@ -98,15 +98,17 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
 }
 
 export async function sendNewCampDigest(alert: {
-  to:string; token:string; count:number; idempotencyKey:string;
+  to:string; token:string; count:number; idempotencyKey:string; includesUpdates?:boolean;
 }) {
   if (alert.count < 1) return;
   const stop = 'https://camp.fit/api/digest/unsubscribe?token=' + encodeURIComponent(alert.token);
   const { data,error } = await getResend().emails.send({
     from:notificationSender(), to:alert.to,
-    subject:'New matches in CampFit',
+    subject:alert.includesUpdates ? 'CampFit weekly updates' : 'New matches in CampFit',
     text:[
-      `You have ${alert.count} new camp ${alert.count === 1 ? 'match' : 'matches'} across your followed searches.`,
+      alert.includesUpdates
+        ? `You have new matches or updates for ${alert.count} ${alert.count === 1 ? 'camp' : 'camps'} you follow.`
+        : `You have ${alert.count} new camp ${alert.count === 1 ? 'match' : 'matches'} across your followed searches.`,
       'Review dates, prices and availability in Saved. https://camp.fit/dashboard',
       'You signed up for weekly matches in CampFit. Stop weekly emails at ' + stop,
     ].join('\n\n'),

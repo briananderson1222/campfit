@@ -78,6 +78,9 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   }, [camps, effective, search, sort]);
 
   const filtered = !!query.trim() || Object.values(filters).some(v => v !== undefined);
+  const calendarRows = useMemo(() => calendar
+    ? results.slice(0, limit).map(({camp, dates}) => calendarCamp({...camp,schedules:dates})) : [],
+    [calendar, results, limit]);
   const widenCity = !results.length && !!(filters.city || filters.cities || filters.areas) &&
     filterCamps(camps,{...effective,city:undefined,cities:undefined,areas:undefined,query:search}).length > 0;
   const widenWeek = !results.length && !!filters.week &&
@@ -221,7 +224,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
         ) : calendar ? <>
-          <WeekCalendar camps={results.slice(0,limit).map(({camp,dates})=>calendarCamp({...camp,schedules:dates}))} selectedWeek={filters.week}/>
+          <WeekCalendar camps={calendarRows} selectedWeek={filters.week}/>
           {limit < results.length && <button className="btn-secondary mt-5" onClick={()=>setExpanded({key:resultKey,limit:limit+batch})}>Show more camps</button>}
         </> : <CampResults limit={limit} onMore={() => setExpanded({key:resultKey, limit:limit+batch})} rows={results} groupPending={sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
       </section>

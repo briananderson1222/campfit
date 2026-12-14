@@ -137,3 +137,31 @@ it('deduplicates venue follows and alerts on a new matching week at an existing 
   await db.query(`UPDATE "CampSchedule" SET "archivedAt"=now() WHERE "campId"='east'`);
   expect((await getFollows(user.id))[0].count).toBe(0);
 });
+
+it('follows published revisions without silent email, stale acknowledgements or leaking hidden camps', async () => {
+  const db = getTestPool();
+  const { SUMMER_YEAR:year } = await import('@/lib/types');
+  await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"registrationStatus")
+    VALUES ('tree','tree','Tree','boulder','SUMMER_DAY','NATURE','COMING_SOON')`);
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
+    VALUES('week','tree','Week',make_date($1,12,30),make_date($1,12,31))`,[year]);
+  const watch = {campId:'tree',sessionYear:year,updates:true};
+  expect(await follow(user,'boulder',{...watch,updates:false})).toBe(false);
+  expect(await follow(user,'boulder',watch)).toBe(true);
+  const [initial] = await getFollows(user.id);
+  expect(initial.count).toBe(0);
+  await db.query(`UPDATE "Camp" SET "registrationStatus"='OPEN' WHERE id='tree'`);
+  const [opened] = await getFollows(user.id);
+  expect(opened.items[0].updates).toEqual(['Registration details changed']);
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
+    VALUES('trip','tree','Trip',make_date($1,12,25),make_date($1,12,28))`,[year]);
+  expect(await follow(user,'boulder',watch)).toBe(true);
+  const changed = await acknowledge(user.id,initial.id,opened.items[0].newIds!);
+  expect(changed?.items[0].updates).toEqual(['Schedule changed','Registration details changed']);
+  expect(await acknowledge(user.id,initial.id,changed!.items[0].newIds!)).toMatchObject({count:0});
+  await db.query(`UPDATE "CampSchedule" SET "archivedAt"=now() WHERE id='trip'`);
+  expect((await getFollows(user.id))[0].items[0].updates).toEqual(['Schedule changed']);
+  await db.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE id='tree'`);
+  expect(await getFollows(user.id)).toMatchObject([{items:[],count:0}]);
+  expect((await db.query('SELECT * FROM "WeeklyDigest"')).rowCount).toBe(0);
+});

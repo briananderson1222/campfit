@@ -560,6 +560,11 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
     await expect(page.getByRole('main').getByText(/Registration emails may not arrive/)).toBeVisible();
     const email = page.getByRole('checkbox', { name: 'Registration email alerts' });
     const previous = await email.isChecked();
+    await page.getByRole('button',{name:'Follow schedule and registration'}).click();
+    await expect(page.getByRole('link',{name:'Following updates · Manage'})).toBeVisible();
+    await expect(email).toBeChecked({checked:previous});
+    await page.getByRole('button',{name:'Unfollow',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Follow schedule and registration'})).toBeVisible();
     const patched = page.waitForResponse(
       (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/saves'),
     );
@@ -1999,6 +2004,8 @@ test('two verified families can share a week and revoke access on mobile', async
     await expect(otherCard).toContainText('Friend · interested');
     await otherCard.getByRole('button',{name:'Attending'}).click();
     await expect(otherCard).toContainText('You · attending');
+    await expect(friend.getByText(/1 marked attending/)).toBeVisible();
+    await expect(friend.getByText(/Weeks you chose with no attendance/)).toHaveCount(0);
     expect(await friend.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.reload();
     await expect(card).toContainText('Friend · attending');
@@ -2528,6 +2535,10 @@ test('Colorado keeps matching cities and weeks across directories, calendars and
       SELECT id,name,$1,$2 FROM "Camp" WHERE id LIKE 'co-place-%'`,[SUMMER_WEEKS[2].start,SUMMER_WEEKS[2].end]);
     await page.setViewportSize({width:375,height:812});
     await page.goto('/c/colorado?city=Superior');
+    const list = await page.locator('script[type="application/ld+json"]').evaluateAll(scripts =>
+      scripts.map(s=>JSON.parse(s.textContent!)).find(item=>item['@type']==='ItemList'));
+    expect(list.itemListElement.map((item:{name:string})=>item.name)).toContain('Pine Owls');
+    expect(list.itemListElement.map((item:{name:string})=>item.name)).not.toContain('Pine Hikes');
     await page.getByLabel('Add city',{exact:true}).selectOption('Boulder');
     await page.getByLabel('Add area',{exact:true}).selectOption('boulder');
     await page.getByLabel('Search camps',{exact:true}).fill('Pine');

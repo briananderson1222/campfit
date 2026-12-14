@@ -1,5 +1,5 @@
 import { venueCity } from './venue';
-import { type Camp, scheduledInWeek, SUMMER_WEEKS } from './types';
+import { type Camp, SUMMER_WEEKS } from './types';
 
 // Only send fields used by search, the directory cards and the weekly calendar.
 // Contact, source, address and application details stay on the detail page.
@@ -28,7 +28,8 @@ export function calendarCamp(camp: BrowseCamp) {
   return {
     id, slug, name, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
     ageGroups: camp.ageGroups.map(({minAge,maxAge,minGrade,maxGrade}) => ({minAge,maxAge,minGrade,maxGrade})),
-    anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s => scheduledInWeek({schedules:[s]},week))?.id ?? null),
+    anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s =>
+      s.startDate && s.startDate <= week.end && (s.endDate || s.startDate) >= week.start)?.id ?? null),
   };
 }
 export type CalendarCamp = ReturnType<typeof calendarCamp>;

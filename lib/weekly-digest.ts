@@ -62,6 +62,7 @@ export async function runDigests() {
       if (!claim) continue;
       await sendNewCampDigest({
         to: claim.email, token:row.token, count,
+        includesUpdates: matches.some(c=>c.updates?.length && c.newIds?.some(id=>!previous.has(id))),
         idempotencyKey: createHash('sha256').update(row.token+claim.week).digest('hex'),
       });
       await db.query(`UPDATE "WeeklyDigest" SET accepted=now(),sent=sent || $2::text[] WHERE token=$1`,[row.token,ids]);

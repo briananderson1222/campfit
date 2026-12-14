@@ -61,7 +61,8 @@ async function Plans({ userId }: { userId: string }) {
 }
 
 function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<typeof boardFor>>>; page: number; saved: boolean }) {
-  const { plan, mine, other, others, sessions, shared } = board;
+  const dollars = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', minimumFractionDigits:0 });
+  const { plan, mine, other, others, sessions, shared, attendance } = board;
   const pages = Math.ceil(sessions.length / 12);
   const current = Number.isInteger(page) && page > 0 && page <= pages ? page : 1;
   const shortlist = sessions.slice(12*(current-1),12*current);
@@ -113,16 +114,33 @@ function Board({ board, page, saved }: { board: NonNullable<Awaited<ReturnType<t
       <button name="action" value="preferences" className="btn-primary">Share my choices</button>
       {saved && <p role="status">Plan updated.</p>}
     </form>
+    {(attendance.count > 0 || attendance.gaps.length > 0) && <section className={panel}>
+      <h2 className={heading}>Your summer coverage</h2>
+      {attendance.count > 0 && <p>{attendance.count} marked attending
+        {attendance.count > attendance.unpriced && ' · '+dollars.format(attendance.subtotal / 100)+' estimated tuition'}
+        {attendance.unpriced > 0 && ' · '+attendance.unpriced+' without a price estimate'}
+      </p>}
+      {attendance.conflicts.size > 0 && <p role="status">Check dates and hours for {attendance.conflicts.size} sessions that may overlap.</p>}
+      {attendance.gaps.length > 0 && <div>
+        <p>Weeks you chose with no attendance marked</p>
+        <div className="flex flex-wrap gap-2">{attendance.gaps.map(week =>
+          <Link className="btn-secondary" key={week} prefetch={false} href={routes.community(plan.area)+'?week='+week}>
+            Find camps · {SUMMER_WEEKS.find(w => w.start === week)?.label ?? week}
+          </Link>)}</div>
+      </div>}
+      <p className="text-sm">One session can cover part of a week. Check individual days, hours and fees before booking.</p>
+    </section>}
     <section id="choices" className={panel+' scroll-mt-24'}>
       <h2 className={heading}>Session ideas · {sessions.filter(s => s.fits).length} matching {plan.trio?"all three":"both"}</h2>
       <p className="text-sm">Marked sessions come first, then camps covering your shared weeks, cities, activities and hours.
         Check age limits, exact dates and availability with the provider. Marking attendance does not make a booking.</p>
       {!sessions.length && <p>Try another week or <Link className="underline" href={routes.community(plan.area)}>browse all area camps</Link>. Only published summer dates appear here.</p>}
-      {shortlist.map(({s,name,slug,communitySlug,city,age,mine,other,marks,fits,common,status,reasons}) => <article className="border-t pt-4 space-y-2 wrap-anywhere" key={s.id}>
+      {shortlist.map(({s,name,slug,communitySlug,city,age,mine,other,marks,fits,common,status,reasons,estimate}) => <article className="border-t pt-4 space-y-2 wrap-anywhere" key={s.id}>
         <p className="font-semibold text-sm">{fits ? (plan.trio?'Matches all three families':'Matches both families') : common ? 'Shared week · check details' : 'Other option'} · {status.replaceAll('_',' ').toLowerCase()}</p>
         <p className="text-sm text-bark-500 dark:text-cream-300">{reasons}</p>
         <Link className="underline font-bold" prefetch={false} href={routes.campDetail(communitySlug,slug)+'#session-'+s.id}>{name}</Link>{city && ' · '+city}
         <p>{s.label} · {s.startDate}{s.endDate && s.startDate !== s.endDate && ' – '+s.endDate}{sessionHours(s) && ' · '+sessionHours(s)}</p>
+        <p className="text-sm">{estimate === null ? 'Ask the provider for tuition' : dollars.format(estimate)+' estimated tuition'}</p>
         {age && <p className="text-sm">{age}</p>}
         <p>You · {mine || 'No mark'} &nbsp; {plan.trio ? 'Friends · '+(marks.join(' · ') || 'No marks') : 'Friend · '+(other || 'No mark')}</p>
         <form className="flex flex-wrap gap-2" action={editPlan}>

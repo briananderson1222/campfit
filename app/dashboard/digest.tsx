@@ -18,7 +18,7 @@ export async function Digest({ member, confirmed, status }: {member:string; conf
   const ready = digestReady();
   return <form action={changeDigest} id="weekly" className="scroll-mt-24 text-sm border-t py-3 space-y-2">
     <h3 className="font-semibold">Weekly email · {enabled ? ready ? 'On' : 'Paused' : 'Off'}</h3>
-    <p>Get a count of new matches from all your follows, at most once a week. No email when there’s nothing new.
+    <p>Get a count of new matches and listing updates from all your follows, at most once a week. No email when there’s nothing new.
       Registration reminders are separate.</p>
     {!ready && <p>Weekly delivery is waiting for sender verification. New matches still appear here.</p>}
     {!confirmed && <p>Confirm your email to subscribe.</p>}

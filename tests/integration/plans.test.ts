@@ -51,6 +51,8 @@ it('requires the invited email, consumes a link once and removes both halves of 
   expect(await changePlan(other.id,id,form('attending',{session:'park'}))).toBe(false);
   expect(await changePlan(owner.id,id,form('attending',{session:'park'}))).toBe(true);
   expect((await boardFor(friend.id,id))?.sessions[0].other).toBe('attending');
+  expect((await boardFor(owner.id,id))?.attendance).toMatchObject({count:1,unpriced:1,gaps:[]});
+  expect((await boardFor(friend.id,id))?.attendance).toMatchObject({count:0,unpriced:0,gaps:[week.start]});
   await db.query(`UPDATE "CampSchedule" SET "archivedAt"=now() WHERE id='park'`);
   expect((await boardFor(friend.id,id))?.sessions).toEqual([]);
   expect(await changePlan(owner.id,id,form('end'))).toBe(false);

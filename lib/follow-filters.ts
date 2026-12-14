@@ -3,7 +3,7 @@ import { selectedValues, parseSelection } from '@kontourai/directory';
 import { AGE_RANGES, CATEGORY_LABELS, CAMP_TYPE_LABELS, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks, type CampFilters } from './types';
 import type { browseOptions } from './camp-search';
 
-export type Preferences = Pick<CampFilters, 'category' | 'campType' | 'areas' | 'cities' | 'city' | 'neighborhood' | 'week' | 'dayHours' | 'sessionYear' | 'dateView' | 'maxCost'> & { grade?: number; campId?: string };
+export type Preferences = Pick<CampFilters, 'category' | 'campType' | 'areas' | 'cities' | 'city' | 'neighborhood' | 'week' | 'dayHours' | 'sessionYear' | 'dateView' | 'maxCost'> & { grade?: number; campId?: string; updates?: true };
 
 export function preferences(f: CampFilters): Preferences {
   return { areas:f.areas, cities:f.cities, dateView: f.dateView, category: f.category, campType: f.campType, city: f.city, neighborhood: f.neighborhood,
