@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Camp, SUMMER_WEEKS, scheduledInWeek, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
+import type { BrowseCamp } from "@/lib/browse-camp";
+import { SUMMER_WEEKS, scheduledInWeek, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
 import { routes } from "@/lib/routes";
 
 interface WeekCalendarProps {
-  camps: Camp[];
+  camps: BrowseCamp[];
   selectedWeek?: string;
 }
 

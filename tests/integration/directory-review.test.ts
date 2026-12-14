@@ -208,3 +208,18 @@ it('queues unknown organizations once, respects rejection and matches only a uni
   expect(await matchCampProvider(db, camp)).toContain('matched');
   expect((await getCampBySlug('one'))?.providerId).toBe('a');
 });
+
+it('keeps archived, out-of-season and overnight sessions out of the missing hours queue', async () => {
+  await setup();
+  const db = getTestPool();
+  await db.query(`UPDATE "Camp" SET "campType"='SLEEPAWAY' WHERE id='two';
+    INSERT INTO "CampSchedule" ("campId", label, "startDate","endDate","startTime","endTime","archivedAt") VALUES
+      ('one','Half day','2027-07-01','2027-07-01','9:00 AM',null,null),
+      ('one','Full day','2027-07-02','2027-07-02','8:00 AM','4:00 PM',null),
+      ('one','Past','2025-07-01','2025-07-01',null,null,null),
+      ('one','Archived','2027-07-03','2027-07-03',null,null,now())`);
+  const { rows: [halfDay] } = await db.query(`SELECT id FROM "CampSchedule" WHERE label='Half day' AND "campId"='one'`);
+  const { records } = await getDirectory(scoped, 2027);
+  expect(records.find(r => r.id === 'one')).toMatchObject({ upcoming: 2, missingHours: 1, firstMissingHours: halfDay.id });
+  expect(records.find(r => r.id === 'two')).toMatchObject({ upcoming: 1, missingHours: 0, firstMissingHours: null });
+});

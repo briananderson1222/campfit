@@ -12,9 +12,11 @@ import { CrawlModal } from './crawl-modal';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminDashboard() {
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
+  const { period } = await searchParams;
+  const days = period === '1' ? 1 : period === '7' ? 7 : 30;
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
   const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity, traffic] = await Promise.all([
     getPendingCount(scope),
@@ -26,7 +28,7 @@ export default async function AdminDashboard() {
     auth.access.isAdmin ? getDashboardMetrics() : null,
     auth.access.isAdmin ? registrationAlertSummary() : null,
     auth.access.isAdmin ? getParentActivity() : null,
-    auth.access.isAdmin ? publicActivity() : null,
+    auth.access.isAdmin ? publicActivity(days) : null,
   ]);
 
   const queues = [
@@ -75,6 +77,7 @@ export default async function AdminDashboard() {
           </div>
           <div className="flex flex-wrap gap-3 text-sm">
             <Link className="btn-secondary" href="/admin/directory?filter=verification">Check missing details</Link>
+            <Link className="btn-secondary" href="/admin/directory?filter=hours">Check session hours</Link>
             <Link className="btn-secondary" href="/admin/camps/new">Add camp</Link>
             <Link className="btn-secondary" href="/admin/providers/new">Add provider</Link>
           </div>
@@ -102,13 +105,24 @@ export default async function AdminDashboard() {
           ))}
         </div>
       </section>
-      {traffic && <section className="glass-panel p-5 text-sm" aria-label="Public activity">
-        <h2 className="font-display text-lg font-bold">Public activity · Last 30 days</h2>
+      {traffic && <section id="activity" className="glass-panel p-5 text-sm scroll-mt-24" aria-label="Public activity">
+        <div className="flex flex-wrap gap-3 justify-between items-center">
+          <h2 className="font-display text-lg font-bold">Public activity</h2>
+          <nav className="flex flex-wrap gap-2" aria-label="Activity period">
+            {[1, 7, 30].map(period => (
+              <Link key={period} href={'/admin?period=' + period + '#activity'} prefetch={false}
+                aria-current={days === period ? 'page' : undefined}
+                className={days === period ? 'btn-primary text-sm' : 'btn-secondary text-sm'}>
+                {period === 1 ? 'Today' : 'Last ' + period + ' days'}
+              </Link>
+            ))}
+          </nav>
+        </div>
         <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {Object.entries(activityLabels).map(([key,label]) => <div key={key}><dt>{label}</dt>
             <dd className="text-xl font-bold tabular-nums">{traffic[key] ?? 0}</dd></div>)}
         </dl>
-        <p>Counts include guests and signed-in families from December 13, 2026. Repeat views count again.
+        <p>Denver time, including today. Counting started late on December 13, 2026. Repeat views count again.
           Provider clicks don’t confirm bookings. Browsers with tracking disabled may be missing.</p>
       </section>}
       {activity && <section className="glass-panel p-5 text-sm" aria-label="Parent activity">

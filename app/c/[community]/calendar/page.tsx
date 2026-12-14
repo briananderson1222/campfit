@@ -1,3 +1,4 @@
+import { browseCamp } from '@/lib/browse-camp';
 import { publicMetadata } from '@/lib/seo/public-metadata';
 import { cache } from 'react';
 import { getAllCamps } from "@/lib/camp-repository";
@@ -25,5 +26,5 @@ export default async function CommunityCalendarPage(
   const camps = await loadCamps(params.community);
   const summerCamps = camps.filter(camp => SUMMER_WEEKS.some(week => scheduledInWeek(camp, week)));
 
-  return <CalendarExplorer camps={summerCamps} />;
+  return <CalendarExplorer camps={summerCamps.map(browseCamp)} />;
 }

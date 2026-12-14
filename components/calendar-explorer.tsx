@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import type { BrowseCamp } from "@/lib/browse-camp";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 import { useState, useMemo } from "react";
 import { CalendarDays, Filter } from "lucide-react";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
-  Camp,
   SUMMER_YEAR, SUMMER_WEEKS, scheduledInWeek,
   AGE_RANGES,
   CampCategory,
@@ -20,7 +20,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 const AGE_FILTERS = [{ label: "All Ages", minAge: 0, maxAge: 99, minGrade: -1, maxGrade: 12 }, ...AGE_RANGES];
 
 interface CalendarExplorerProps {
-  camps: Camp[];
+  camps: BrowseCamp[];
 }
 
 export function CalendarExplorer({ camps }: CalendarExplorerProps) {

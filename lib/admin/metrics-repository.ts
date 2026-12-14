@@ -327,10 +327,10 @@ export async function getParentActivity() {
   return activity;
 }
 
-export async function publicActivity() {
+export async function publicActivity(days: 1 | 7 | 30 = 30) {
   const { rows } = await getPool().query<{ event: string; total: number }>(`
     SELECT event,sum(total)::int AS total FROM "PublicActivity"
-    WHERE day BETWEEN (now() AT TIME ZONE 'America/Denver')::date - 29 AND (now() AT TIME ZONE 'America/Denver')::date
-    GROUP BY event`);
+    WHERE day BETWEEN (now() AT TIME ZONE 'America/Denver')::date - $1::int AND (now() AT TIME ZONE 'America/Denver')::date
+    GROUP BY event`, [days - 1]);
   return Object.fromEntries(rows.map(row => [row.event,row.total]));
 }

@@ -103,6 +103,12 @@ it('counts only allowlisted actions without account, page or query fields', asyn
   expect(await publicActivity()).toEqual({});
   await Promise.all([send('detail'),send('detail'),send('provider_visit')]);
   expect(await publicActivity()).toEqual({detail:2,provider_visit:1});
+  await getTestPool().query(`INSERT INTO "PublicActivity"(event, day, total)
+    SELECT 'detail', (now() AT TIME ZONE 'America/Denver')::date - age, 1
+    FROM unnest(ARRAY[1,6,7,29,30]) AS age`);
+  expect((await publicActivity(1)).detail).toBe(2);
+  expect((await publicActivity(7)).detail).toBe(4);
+  expect((await publicActivity(30)).detail).toBe(6);
 });
 
 it('limits simultaneous invitations and accepts the same invitation only once', async () => {

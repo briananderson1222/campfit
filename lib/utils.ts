@@ -19,8 +19,8 @@ export const priceUnit: Record<PricingUnit, string> = {
   PER_WEEK: "/week", PER_DAY: "/day", PER_SESSION: "/session", PER_CAMP: "/camp", FLAT: " total",
 };
 
-export function lowestRate(pricing: CampPricing[], unit?: PricingUnit): CampPricing | null {
-  return pricing.reduce<CampPricing | null>((lowest, rate) => {
+export function lowestRate<T extends Pick<CampPricing, "amount" | "unit">>(pricing: T[], unit?: PricingUnit): T | null {
+  return pricing.reduce<T | null>((lowest, rate) => {
     if (!Number.isFinite(rate.amount) || (unit && rate.unit !== unit)) return lowest;
     return !lowest || rate.amount < lowest.amount ? rate : lowest;
   }, null);

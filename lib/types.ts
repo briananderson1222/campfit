@@ -296,6 +296,7 @@ export interface SavedCamp {
 }
 
 export interface CampFilters {
+  dayHours?: '09-16';
   sessionYear?: number;
   query?: string;
   category?: CampCategory;
@@ -376,12 +377,12 @@ export const STATUS_CONFIG: Record<
 };
 
 /** Primary category for display (first element or fall back to singular). */
-export function primaryCategory(camp: Camp): CampCategory {
+export function primaryCategory(camp: Pick<Camp, 'category' | 'categories'>): CampCategory {
   return camp.categories?.[0] ?? camp.category;
 }
 
 /** Primary campType for display (first element or fall back to singular). */
-export function primaryCampType(camp: Camp): CampType {
+export function primaryCampType(camp: Pick<Camp, 'campType' | 'campTypes'>): CampType {
   return camp.campTypes?.[0] ?? camp.campType;
 }
 

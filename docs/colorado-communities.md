@@ -25,13 +25,25 @@ The area configuration is in `lib/communities.ts`. Empty areas can receive moder
 4. Publish independently of verification. An automated source observation is evidence for the date review. Only record a human attestation after a staff member checks the corresponding claim.
 5. Check the public listing, calendar, invites and machine-readable feed. For an overnight program, preserve the actual venue and travel requirements. A future statewide overnight search can reference the same listing without creating another owner or duplicate sessions.
 
-## Measure return visits
+## Find and fix gaps
+
+Open **Directory review → Season readiness** and choose the year. With multiple assigned areas, expand **Compare community coverage** to see how many published camps have dates in each area. Select a gap to open its queue. For an empty area, start with provider leads.
+
+**Missing hours** lists public camps with at least one active session overlapping the year that lacks a start or end time. It excludes sleepaway camps. The area counts show camps, while the queue also totals the affected sessions. Start with **Review missing hours** to jump to the first incomplete row. Check the original program and session before editing. Keep optional care separate and leave a time blank if the provider offers multiple schedules without identifying which one applies.
+
+## Search as a family
+
+Select a summer week to see sessions that overlap it. **Covers 9 AM–4 PM** requires one session with regular hours spanning that window. Two half days cannot qualify together. Check which days actually meet, especially in holiday weeks. A matching card links to the specific session. The search, sorting and followed searches use the whole area even when the page initially shows only 18 cards.
+
+Age, grade and pricing records apply to the camp and can vary by session. **Lowest weekly price** sorts by the lowest listed weekly rate and puts camps without a weekly rate last. A weekly price limit excludes those camps. CampFit does not convert day rates into weekly estimates.
+
+## Measure activity
 
 Parents can follow a community or a filtered search from the directory. Each account can follow 20 searches for free. Follows do not spend a camp save or earn referral credit. The initial matching IDs establish a baseline. A newly published camp or a previously unmatched listing that gains matching dates can appear as new. A change to a listing that already matched does not qualify. The current release shows results in Saved. Registration email preferences remain separate.
 
 Use **Admin → Parent activity** to count accounts with saves, recent retained saves, follows, invitation links, qualified referrals and plans with two participating families. The dashboard does not measure deleted saves or bookings.
 
-**Public activity** shows the last 30 days of page views, filter opens, calendar download clicks and provider clicks. Repeated views count again. These daily totals use Denver dates, expire after 90 days and do not depend on Vercel custom event support. They exclude private pages, automated browser tests and browsers that send Global Privacy Control or Do Not Track. They cannot tell you how many different people visited or returned. Keep raw searches, referral codes, emails and family attributes out of analytics.
+In **Public activity**, choose today, the last 7 days or the last 30 days. Each period includes today in Denver. The counts cover page views, filter opens, calendar download clicks and provider clicks. Repeated views count again. These daily totals expire after 90 days and do not depend on Vercel custom event support. They exclude private pages, automated browser tests and browsers that send Global Privacy Control or Do Not Track. They cannot tell you how many different people visited or returned. Keep raw searches, referral codes, emails and family attributes out of analytics.
 
 Measure the next improvement by whether families return to review new results. Consider an optional weekly email only after verifying the sender, consent and unsubscribe flow. Deduplicate overlapping searches by stable camp ID, send nothing for an empty week and avoid child details in messages.
 
