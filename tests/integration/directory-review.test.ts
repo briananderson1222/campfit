@@ -5,7 +5,8 @@ import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { changeArchive, directoryDecision } from '@/lib/admin/directory-actions';
 import { getDirectory, getDirectoryHistory, getDraftStatus } from '@/lib/admin/directory-repository';
-import { getCampBySlug, getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
+import { GET as exportDirectory } from '@/app/llms-full.txt/route';
+import { getCampsByType, getCampBySlug, getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
 import { saveCamp, getSavedCampIds, getSavedCamps } from '@/lib/save-repository';
 import { getSavedCampCalendarRows } from '@/lib/calendar-repository';
 import { getUpcomingRegistrationCamps } from '@/lib/notification-repository';
@@ -35,6 +36,25 @@ async function setup() {
   `);
   return (await getDirectory(scoped, 2027)).records;
 }
+it('uses the directory classifications in the public export, saved list and typed queries', async () => {
+  await setup();
+  await getTestPool().query(`UPDATE "Camp" SET categories='{MULTI_ACTIVITY,STEM}', "campTypes"='{SLEEPAWAY,FAMILY}',
+    city=' Denver ', neighborhood=' Highlands ' WHERE id='two'`);
+  await saveCamp('u', 'two');
+  const expected = { category: 'MULTI_ACTIVITY', campType: 'SLEEPAWAY', city: 'Denver', neighborhood: 'Highlands' };
+  expect(await getCampBySlug('two')).toMatchObject(expected);
+  expect((await getSavedCamps('u'))[0].camp).toMatchObject(expected);
+  expect((await getCampsByType('denver', 'FAMILY', 'STEM')).map(c => c.id)).toEqual(['two']);
+  expect((await getCampsByType('denver', 'SUMMER_DAY', 'ARTS')).map(c => c.id)).toEqual(['one']);
+  const feed = await (await exportDirectory()).text();
+  const group = feed.split('## Multi-Activity (1 camp)')[1]?.split('\n## ')[0];
+  expect(group).toContain('/c/denver/camps/two)');
+  expect(group).toContain('**Category:** Multi-Activity · **Type:** Sleepaway');
+  expect(group).toContain('**Neighborhood:** Highlands ·');
+  expect((await getTestPool().query(`SELECT category, "campType" FROM "Camp" WHERE id='two'`)).rows[0])
+    .toEqual({ category: 'ARTS', campType: 'SUMMER_DAY' });
+});
+
 it.each(['Various, see column T', ' TBD '])('keeps the address placeholder %s only in staff review', async (note) => {
   await setup();
   await getTestPool().query('UPDATE "Camp" SET address=$1 WHERE id=$2', [note, 'two']);

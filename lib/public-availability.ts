@@ -1,4 +1,4 @@
-import { denverDate, type Camp, type RegistrationStatus } from './types';
+import { denverDate, primaryCategory, primaryCampType, type Camp, type RegistrationStatus } from './types';
 import { CAMPFIT_TIME_ZONE } from './date-format';
 import { clockMinutes } from './ingestion/session-time';
 
@@ -66,6 +66,12 @@ export function publicAvailability(camp: Camp, now = new Date()): Camp {
   const showOpening = upcomingOpening(camp, now);
   return {
     ...camp,
+    // Imported rows can retain an older singular value. Use the same
+    // primary selections as the cards on every public surface.
+    category: primaryCategory(camp),
+    campType: primaryCampType(camp),
+    city: camp.city?.trim() ?? '',
+    neighborhood: camp.neighborhood?.trim() ?? '',
     address: publicAddress(camp.address),
     // Old spreadsheet imports put bare flags in the family-facing notes.
     interestingDetails: /^(?:y|n|yes|no|tbd|n\/a)?$/i.test(camp.interestingDetails?.trim() ?? '')
