@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, ExternalLink, Loader2, Pencil, Quote, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -35,7 +34,6 @@ export function ProviderReviewPanel({
   proposal: ProviderChangeProposal;
   queueContext: {
     backHref: string;
-    providerHref: string;
     nextHref: string | null;
   };
 }) {
@@ -112,7 +110,8 @@ export function ProviderReviewPanel({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 space-y-3">
+      <div className="lg:col-span-2 space-y-3 min-w-0 [overflow-wrap:anywhere]">
+        <h2 className="font-display text-lg font-bold text-bark-700">Select changes to apply</h2>
         {fields.map(([field, diff]) => {
           // A field's own reported confidence only: the proposal's overall value
           // is not this field's, and an unreported one is not 0.
@@ -132,47 +131,46 @@ export function ProviderReviewPanel({
                   aria-label={`Apply ${FIELD_LABELS[field] ?? field}`} disabled={loading !== null || isEditing}
                   checked={selected.has(field)}
                   onChange={() => toggleField(field)}
-                  className="mt-1 w-4 h-4 accent-pine-600 shrink-0"
+                  className="w-6 h-6 accent-pine-600 shrink-0"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2 flex-wrap">
                     <span className="font-semibold text-bark-600 text-sm">{FIELD_LABELS[field] ?? field}</span>
-                    <span className={cn(
+                    {conf !== null && <span className={cn(
                       'text-xs px-1.5 py-0.5 rounded-full font-medium',
-                      conf === null ? 'bg-cream-200 text-bark-500' :
                       conf >= 80 ? 'bg-pine-100 text-pine-600' :
                       conf >= 50 ? 'bg-amber-100 text-amber-600' :
                       'bg-red-100 text-red-500'
                     )}>
-                      {conf === null ? 'confidence not reported' : `${conf}%`}
-                    </span>
+                      {conf}% confidence
+                    </span>}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div>
-                      <p className="text-xs text-bark-300 mb-1 uppercase tracking-wide">Current</p>
+                      <p className="min-h-8 flex items-center text-xs text-bark-300 mb-1 uppercase tracking-wide">Current</p>
                       <p className="text-bark-500 break-words">{formatValue(diff.old)}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-pine-400 mb-1 uppercase tracking-wide flex items-center gap-1">
+                      <p className="min-h-8 text-xs text-pine-400 mb-1 uppercase tracking-wide flex items-center gap-1">
                         Proposed
                         {INLINE_EDITABLE.has(field) && !isEditing && (
-                          <button aria-label={`Edit ${FIELD_LABELS[field] ?? field}`} disabled={loading !== null} onClick={() => startEdit(field, diff.new)} className="text-bark-300 hover:text-pine-500">
-                            <Pencil className="w-3 h-3" />
+                          <button aria-label={`Edit ${FIELD_LABELS[field] ?? field}`} disabled={loading !== null} onClick={() => startEdit(field, diff.new)} className="inline-flex items-center gap-1 px-2 min-h-8 text-sm font-semibold text-pine-700">
+                            <Pencil className="w-3.5 h-3.5" aria-hidden /> Edit
                           </button>
                         )}
                       </p>
                       {isEditing ? (
-                        <div className="flex items-start gap-1">
+                        <div className="flex flex-wrap items-start gap-1">
                           <input
                             aria-label={`Proposed ${FIELD_LABELS[field] ?? field}`}
                             autoFocus
                             value={editing[field] ?? ''}
                             onChange={(event) => setEditing((prev) => ({ ...prev, [field]: event.target.value }))}
-                            className="flex-1 rounded-lg border border-cream-300 bg-cream-50 px-2.5 py-1.5 text-sm"
+                            className="min-w-0 w-full min-h-11 rounded-lg border border-cream-300 bg-cream-50 px-2.5 py-1.5 text-base"
                           />
-                          <button aria-label="Save edit" onClick={() => commitEdit(field)} className="text-pine-500 hover:text-pine-700 p-1 shrink-0">
-                            <Check className="w-3.5 h-3.5" />
+                          <button aria-label="Save edit" onClick={() => commitEdit(field)} className="btn-secondary min-h-11 px-2 text-sm">
+                            <Check className="w-4 h-4" aria-hidden /> Save
                           </button>
                           <button
                             aria-label="Cancel edit"
@@ -181,9 +179,9 @@ export function ProviderReviewPanel({
                               delete next[field];
                               return next;
                             })}
-                            className="text-bark-300 hover:text-red-400 p-1 shrink-0"
+                            className="min-h-11 px-2 text-bark-500 underline"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            Cancel
                           </button>
                         </div>
                       ) : (
@@ -193,11 +191,11 @@ export function ProviderReviewPanel({
                   </div>
 
                   {(diff.excerpt || diff.sourceUrl) && (
-                    <div className="mt-3 flex items-start gap-2 bg-amber-50/60 border border-amber-200/60 rounded-lg px-3 py-2">
-                      <Quote className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                    <div className="mt-3 flex items-start gap-2 bg-cream-50 border border-cream-300 rounded-lg px-3 py-2">
+                      <Quote className="w-3.5 h-3.5 text-bark-500 shrink-0 mt-0.5" />
                       <div className="flex-1 min-w-0">
                         {diff.excerpt && (
-                          <p className="text-xs text-amber-800 italic leading-relaxed">&quot;{diff.excerpt}&quot;</p>
+                          <p className="text-sm text-bark-600 leading-relaxed">&quot;{diff.excerpt}&quot;</p>
                         )}
                         {diff.sourceUrl && <ExternalSourceLink url={diff.sourceUrl} />}
                       </div>
@@ -212,24 +210,20 @@ export function ProviderReviewPanel({
 
       <div className="space-y-4">
         <div className="glass-panel p-5">
-          <h3 className="font-semibold text-bark-600 mb-3">Reviewer Notes</h3>
+          <h2 className="font-display text-lg font-bold text-bark-700 mb-3">Review decision</h2>
+          <label htmlFor="provider-notes" className="text-sm text-bark-500">Reviewer notes (optional)</label>
           <textarea
-            aria-label="Reviewer notes" disabled={loading !== null}
+            id="provider-notes" aria-label="Reviewer notes" disabled={loading !== null}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="Optional notes about this review..."
-            rows={4}
-            className="w-full text-sm border border-cream-400/60 rounded-xl p-3 focus:outline-none focus:border-pine-400 resize-none bg-cream-50"
+            rows={2}
+            className="w-full mt-1 text-base border border-cream-400/60 rounded-xl p-3 focus:outline-none focus:border-pine-400 resize-none bg-cream-50"
           />
 
           <p className="text-sm mt-2" role="status">
             {editingFields ? 'Save or cancel your edits before continuing.' : `${selected.size} of ${fields.length} selected. Unchecked fields stay unchanged.`}
           </p>
           <div className="space-y-2 mt-4">
-            <Link href={queueContext.providerHref} className="btn-secondary w-full gap-2">
-              <ExternalLink className="w-4 h-4" />
-              Open Provider Data
-            </Link>
             <button
               onClick={() => submit('approve')}
               disabled={editingFields || loading !== null || selected.size === 0}
@@ -238,14 +232,14 @@ export function ProviderReviewPanel({
               {loading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               Apply & Resolve
             </button>
-            <button
+            {queueContext.nextHref && <button
               onClick={() => submit('approve', true)}
-              disabled={editingFields || loading !== null || selected.size === 0 || !queueContext.nextHref}
+              disabled={editingFields || loading !== null || selected.size === 0}
               className="btn-secondary w-full gap-2 disabled:opacity-50"
             >
               {loading === 'approve' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
               Apply & Next
-            </button>
+            </button>}
             <button
               onClick={() => submit('reject')}
               disabled={editingFields || loading !== null}
@@ -260,10 +254,8 @@ export function ProviderReviewPanel({
           )}
         </div>
 
-        <div className="glass-panel p-5 space-y-2 text-sm text-bark-500">
-          <div>
-            <span className="text-xs uppercase tracking-wide text-bark-300">Current provider snapshot</span>
-          </div>
+        <details className="glass-panel px-5 py-2 space-y-2 text-sm text-bark-500 [overflow-wrap:anywhere]">
+          <summary className="cursor-pointer py-3 font-semibold">Current provider details</summary>
           {Object.entries(providerData)
             .filter(([field]) => !['id', 'slug', 'createdAt', 'updatedAt'].includes(field))
             .filter(([, value]) => value !== null && value !== '')
@@ -274,7 +266,7 @@ export function ProviderReviewPanel({
                 <div className="break-words">{formatValue(value)}</div>
               </div>
             ))}
-        </div>
+        </details>
       </div>
     </div>
   );

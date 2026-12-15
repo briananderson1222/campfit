@@ -3,7 +3,7 @@
 import { budgets } from '@/lib/ingestion/response-budget';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Clock, AlertTriangle, ToggleLeft, ToggleRight, Loader2, XCircle } from 'lucide-react';
+import { ChevronDown, Settings, Clock, AlertTriangle, ToggleLeft, ToggleRight, Loader2, XCircle } from 'lucide-react';
 import type { CrawlSchedule, CrawlSchedulePriority } from '@/lib/admin/schedule-repository';
 import {
   BATCH_SIZE_OPTIONS,
@@ -57,6 +57,13 @@ export function SchedulePanel() {
   }, []);
 
   useEffect(() => loadSchedule(), [loadSchedule]);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const openSchedule = () => { if (location.hash === '#schedule') setExpanded(true); };
+    openSchedule();
+    window.addEventListener('hashchange',openSchedule);
+    return () => window.removeEventListener('hashchange',openSchedule);
+  }, []);
 
   async function patch(body: SchedulePatch) {
     setSaving(true);
@@ -107,11 +114,21 @@ export function SchedulePanel() {
   const { schedule, lastRun, nextRun } = panelState.data;
 
   return (
-    <div className="glass-panel p-4 sm:p-5 mb-4 space-y-3">
+    <div className="glass-panel mb-4 px-4 py-2">
+      <button className="flex w-full min-h-11 items-center gap-3 text-left text-sm" aria-expanded={expanded}
+        aria-controls="crawl-settings" onClick={()=>setExpanded(!expanded)}>
+        <Settings aria-hidden size={18} className="shrink-0"/>
+        <span className="flex flex-1 flex-wrap items-center justify-between gap-x-4">
+          <span className="font-semibold">Schedule and AI settings</span>
+          <span className="text-bark-400">{schedule.enabled ? describeNextRun(nextRun,true) : 'Daily crawl off'}</span>
+        </span>
+        <ChevronDown aria-hidden size={16} className={expanded ? 'rotate-180' : ''}/>
+      </button>
+      <div hidden={!expanded} id="crawl-settings" className="space-y-3 py-3 border-t border-cream-300">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h2 className="text-sm font-semibold text-bark-700">Scheduled Crawl</h2>
-          <p className="text-xs text-bark-300 mt-0.5">Runs a bounded batch automatically once a day</p>
+          <p className="text-xs text-bark-300 mt-0.5">Checks up to {schedule.batchSize} camps each day</p>
         </div>
         <button
           aria-pressed={schedule.enabled}
@@ -119,7 +136,7 @@ export function SchedulePanel() {
           onClick={() => patch({ enabled: !schedule.enabled })}
           disabled={saving}
           title={schedule.enabled ? 'Disable scheduled crawl' : 'Enable scheduled crawl'}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-bark-600 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-bark-600 disabled:opacity-50"
         >
           {schedule.enabled
             ? <ToggleRight className="w-5 h-5 text-pine-500" />
@@ -216,6 +233,7 @@ export function SchedulePanel() {
             {sample.reported>0 && <> · {sample.tokens.toLocaleString('en-US')} output tokens · {sample.peak.toLocaleString('en-US')} peak</>}
           </p>)}
         </details>
+      </div>
       </div>
       {patchError && (
         <p role="alert" className="text-xs text-red-500 bg-red-50 border border-red-100 rounded px-2 py-1">{patchError}</p>

@@ -9,7 +9,8 @@ import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { getCrawlRun } from '@/lib/admin/crawl-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
-import { dateProgram, programReader } from '@/lib/ingestion/date-programs';
+import { dateRetryProgram } from '@/lib/admin/date-retry';
+import { programReader } from '@/lib/ingestion/date-programs';
 import { summerYear } from '@/lib/types';
 import { sectionReader } from '@/lib/ingestion/program-headings';
 import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
@@ -35,12 +36,15 @@ async function refresh() {
   const expected = retryMatch ? 'AMBIGUOUS_MATCH' : retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retry };
   const failuresToCheck = retry ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
+  const year = summerYear(new Date());
+  const blocker = (row: NonNullable<typeof failuresToCheck>[number]) =>
+    strictDates ? (dateRetryProgram(row, year) ? null : 'ineligibleDateCheck') : crawlRetryBlocker(row, expected);
   if (failuresToCheck && campSlugs) {
     const bySlug = new Map(failuresToCheck.map(row => [row.campSlug, row]));
     const skipped: Record<string, number> = {};
     for (const slug of campSlugs) {
       const row = bySlug.get(slug);
-      const reason = row ? crawlRetryBlocker(row, expected) : 'noUnresolvedFailureIn45Days';
+      const reason = row ? blocker(row) : 'noUnresolvedFailureIn45Days';
       if (reason) skipped[reason] = (skipped[reason] ?? 0) + 1;
     }
     log('Skipped retry targets', JSON.stringify(skipped));
@@ -48,14 +52,14 @@ async function refresh() {
   const targets = scheduled ? await scheduledTargets(scheduled)
     : failuresToCheck
     ? failuresToCheck
-        .filter(row => !crawlRetryBlocker(row, expected))
+        .filter(row => !blocker(row))
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
   const pageCache = new Map();
   const dateTargets = new Map<string, string>();
-  if (retryMatch && summerYear(new Date()) === 2027) {
+  if (retryMatch) {
     for (const row of failuresToCheck ?? []) {
-      if (!row.requiresRender && dateProgram(row.websiteUrl ?? '', row.communitySlug, row.campSlug, row.campName)) {
+      if (dateRetryProgram(row, year)) {
         dateTargets.set(row.campId, row.campSlug);
       }
     }

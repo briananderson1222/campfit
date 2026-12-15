@@ -7,6 +7,7 @@ import {
   ChevronDown, ClipboardList, Database, ExternalLink, LayoutDashboard, LogOut,
   Menu, RefreshCw, Settings, X, type LucideIcon,
 } from "lucide-react";
+import { areaName } from "@/lib/communities";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createClient } from "@/lib/supabase/client";
@@ -96,7 +97,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
           Camp<span className="text-terracotta-300">Fit</span>
         </Link>
         <p className="mt-1 text-xs text-pine-200 [overflow-wrap:anywhere]">
-          {isAdmin ? 'Site admin' : 'Moderator · ' + moderatorCommunities.join(', ')}
+          {isAdmin ? 'Site admin' : 'Moderator · ' + moderatorCommunities.map(areaName).join(', ')}
         </p>
       </div>
       {close && <button aria-label="Close admin menu" className="rounded-xl p-3 hover:bg-pine-600" onClick={close}><X size={20}/></button>}

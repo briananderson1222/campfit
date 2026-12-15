@@ -14,6 +14,13 @@ export async function expectRefreshFilters(page: Page) {
 export async function expectCrawlFollowUp(page: Page) {
   const filters = page.getByRole('group', { name: 'Filter crawl results' });
   await expect(filters.getByRole('combobox', { name: 'Crawl result' })).toBeEnabled();
+  const results = filters.getByRole('combobox', { name: 'Crawl result' });
+  if (await results.locator('option[value="DATES"]').count()) {
+    const original = await results.inputValue();
+    await results.selectOption('DATES');
+    await expect(page.getByRole('button', { name: 'Retry', exact:true })).toHaveCount(0);
+    await results.selectOption(original);
+  }
   const shared = page.getByRole('button', { name: 'Show only this page' });
   if (await shared.count()) {
     await shared.first().click();

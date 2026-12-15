@@ -1,6 +1,5 @@
-import { dateProgram } from '@/lib/ingestion/date-programs';
+import { dateRetryProgram } from '@/lib/admin/date-retry';
 import { summerYear } from '@/lib/types';
-import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
@@ -45,9 +44,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
       return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
     }
     retryExtraction = canRetryExtraction(failure);
-    match = summerYear(new Date()) === 2027 && failure.latestUrl === camp.websiteUrl &&
-      classifyError(failure.latestError) === 'AMBIGUOUS_MATCH' &&
-      !!dateProgram(camp.websiteUrl, failure.communitySlug, failure.campSlug, failure.campName);
+    match = !!dateRetryProgram(failure, summerYear(new Date()));
   }
   if (body.datesOnly && !match) {
     return NextResponse.json({ error: 'Program changed. Reload the failure queue.' }, { status: 409 });

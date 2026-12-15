@@ -1,5 +1,6 @@
 'use client';
 
+import { QueueStatus, RunStatus } from '@/components/admin/queue-status';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -25,24 +26,6 @@ function durationLabel(startedAt: string, completedAt: string | null, isRunning 
   const mins = Math.floor(secs / 60);
   const rem = secs % 60;
   return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    COMPLETED: 'bg-pine-100 text-pine-700',
-    Preserved: 'bg-amber-100 text-amber-800',
-    FAILED:    'bg-red-100 text-red-600',
-    RUNNING:   'bg-amber-100 text-amber-700',
-  };
-  return (
-    <span className={cn(
-      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold',
-      styles[status] ?? 'bg-cream-200 text-bark-400'
-    )}>
-      {status === 'RUNNING' && <Loader2 className="w-2.5 h-2.5 animate-spin" />}
-      {status}
-    </span>
-  );
 }
 
 function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
@@ -213,9 +196,9 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
           <button
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
-            className="flex-1 basis-56 flex items-start gap-3 text-left min-w-0"
+            className="flex-1 basis-56 flex flex-col sm:flex-row items-start gap-3 text-left min-w-0"
           >
-            <StatusBadge status={outcome.status} />
+            <RunStatus {...outcome} />
 
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-bark-700">
@@ -469,14 +452,19 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
               Review upcoming sessions for {queue.upcomingReviews} {queue.upcomingReviews === 1 ? 'camp' : 'camps'}
             </Link>
           )}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-pine-700 underline">
-            <Link href="/admin/review">{queue.pending} awaiting review</Link>
-            <Link href="/admin/camps?focus=name">{queue.needsName} hidden until named</Link>
-            <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
-            <Link href="/admin/camps?focus=shared">Check shared program pages</Link>
-            <Link href="/admin/crawl-failures?show=failed">{queue.failed} {queue.failed === 1 ? 'failed crawl' : 'failed crawls'}</Link>
-            <Link href="/admin/crawl-failures?show=preserved">{queue.preserved} {queue.preserved === 1 ? 'preserved review' : 'preserved reviews'}</Link>
-          </div>
+          <nav aria-label="Crawl follow-up" className="flex flex-wrap items-center gap-2">
+            <Link className="flex min-h-11 items-center hover:underline" href="/admin/review"><QueueStatus state="review">{queue.pending} awaiting review</QueueStatus></Link>
+            <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawl-failures?show=failed"><QueueStatus state={queue.failed ? 'attention' : 'done'}>{queue.failed} {queue.failed === 1 ? 'failed crawl' : 'failed crawls'}</QueueStatus></Link>
+            <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawl-failures?show=preserved"><QueueStatus state="review">{queue.preserved} {queue.preserved === 1 ? 'preserved review' : 'preserved reviews'}</QueueStatus></Link>
+          </nav>
+          <details className="border-t border-cream-300">
+            <summary className="cursor-pointer py-3 font-semibold">Listing setup{queue.needsName > 0 && ` · ${queue.needsName} missing names`}{queue.needsUrl > 0 && ` · ${queue.needsUrl} missing links`}</summary>
+            <div className="flex flex-wrap gap-x-5 text-pine-700 underline underline-offset-4 [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11">
+              <Link href="/admin/camps?focus=name">{queue.needsName} hidden until named</Link>
+              <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
+              <Link href="/admin/camps?focus=shared">Check shared program pages</Link>
+            </div>
+          </details>
           <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.upcoming} with current or upcoming dates on file</p>
         </section>
       ) : !loading && !loadError && <p role="alert">Directory counts unavailable. Refresh to try again.</p>}
@@ -486,6 +474,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
         <p role="status" className="mb-4">This crawl is unavailable in your communities.</p>
       )}
 
+      <h2 className="font-display text-xl font-bold mt-6 mb-3">Recent runs</h2>
       {loading ? (
         <div className="flex items-center justify-center gap-2 text-bark-300 py-16">
           <Loader2 className="w-5 h-5 animate-spin" /> Loading…

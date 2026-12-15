@@ -46,15 +46,14 @@ async function Plans({ userId }: { userId: string }) {
       </Link>)}</section>}
     <form action={editPlan} className={panel}>
       <h2 className={heading}>Find a week with a friend</h2>
-      <p>Choose an area, then share a private link yourself. Only the confirmed email you enter can join.
-        We don’t send an email. No child names or details are needed.</p>
+      <p>You’ll get a private link to share. Only friends with the verified emails below can join. No child details needed.</p>
       <label className="block">Camp area<select name="area" className="input-field block w-full mt-1" required>
         <option value="colorado">Colorado · choose cities together</option>
         {areas.map(a => <option key={a.communitySlug} value={a.communitySlug}>{a.displayName}</option>)}
       </select></label>
       <label className="block">Friend’s account email<input className="input-field block w-full mt-1" type="email" name="email" required autoComplete="off" maxLength={254} /></label>
       <label className="block">Second friend’s email (optional)<input type="email" autoComplete="off" name="extra" maxLength={254} className="input-field block w-full mt-1"/></label>
-      <p className="text-sm">Add a second friend for a three-family plan. Everyone invited can see the choices shared here once they join. Everyone must join within seven days. You can’t add families later.</p>
+      <p className="text-sm">Invite everyone now. Friends have seven days to join and can see shared choices once they do. You can’t add families later.</p>
       <button name="action" value="invite" className="btn-primary">Create private plan</button>
     </form>
   </>;

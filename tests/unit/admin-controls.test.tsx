@@ -117,6 +117,7 @@ it('shows the last confirmed schedule after an invalid save response and can ret
   vi.stubGlobal('fetch', fetch);
   render(<SchedulePanel />);
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Schedule and AI settings/ }));
   const toggle = await screen.findByRole('button', { name: 'Scheduled crawl' });
   fireEvent.click(toggle);
   await screen.findByRole('alert');

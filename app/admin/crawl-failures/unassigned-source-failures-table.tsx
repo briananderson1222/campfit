@@ -1,3 +1,4 @@
+import { safeExternalHref } from '@/lib/admin/safe-url';
 import type { UnassignedSourceFailureRow } from '@/lib/admin/crawl-failure-repository';
 
 /**
@@ -22,8 +23,7 @@ export function UnassignedSourceFailuresTable({ rows }: { rows: UnassignedSource
       <div>
         <h2 className="font-display text-xl font-bold text-bark-700">Unassigned Source Failures</h2>
         <p className="mt-1 text-sm text-bark-400">
-          Sweep-source failures recorded before any camp could be anchored — no camp record exists yet
-          for these, so no per-row actions apply here.
+          These pages failed before the crawler could identify a camp. Check the source in Discovery sources.
         </p>
         <p className="mt-1 text-xs text-bark-400">
           {rows.length} unassigned source failure{rows.length === 1 ? '' : 's'} in the last 45 days
@@ -32,7 +32,7 @@ export function UnassignedSourceFailuresTable({ rows }: { rows: UnassignedSource
 
       <div className="space-y-3">
         {rows.map((row) => (
-          <div key={row.sourceKey} className="glass-panel p-5 space-y-2">
+          <div key={row.sourceKey} className="glass-panel p-5 space-y-2 [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-bark-700">{row.sourceKey}</span>
               <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-bark-500">
@@ -46,7 +46,7 @@ export function UnassignedSourceFailuresTable({ rows }: { rows: UnassignedSource
             <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {row.latestError}
             </div>
-            {row.latestUrl && (
+            {row.latestUrl && safeExternalHref(row.latestUrl) && (
               <a href={row.latestUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-pine-600 underline">
                 {row.latestUrl}
               </a>

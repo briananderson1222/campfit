@@ -1,12 +1,56 @@
 // Explicitly reviewed identities. A change to a listing or source requires a new comparison.
 export const programReader = 'program-dates-2027-v1';
 const sources = {
+  'Steamboat Springs': 'https://yampatika.org/camp-groups-session-information/',
+  Littleton: 'https://www.denveraudubon.org/summer-camp',
+  Granby: 'https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration',
   'Wheat Ridge': 'https://avid4.com/expedition-camps',
   Golden: 'https://www.cmc.org/youth/adventure-camps/summer-adventure-camps-and-courses',
   Denver: 'https://www.denverartmuseum.org/en/summer-camps',
   'Woodland Park': 'https://www.campelim.com/winter',
 };
 const programs: [string, string, string, keyof typeof sources, string][] = [
+  ['yampatika-yampatykes', 'Yampatika · Yampatykes', 'Yampatykes', 'Steamboat Springs', ''],
+  ['yampatika-nature-explorers', 'Yampatika · Nature Explorers', 'Nature Explorers', 'Steamboat Springs', ''],
+  ['yampatika-routt-finders', 'Yampatika · Routt Finders', 'Routt Finders', 'Steamboat Springs', ''],
+  [
+    'yampatika-wilderness-rangers',
+    'Yampatika · Wilderness Rangers',
+    'Wilderness Rangers',
+    'Steamboat Springs',
+    '',
+  ],
+  [
+    'denver-audubon-full-day-nature-camp',
+    'Denver Audubon – Full-day Nature Camp',
+    'Full-day Nature Camp',
+    'Littleton',
+    '',
+  ],
+  [
+    'denver-audubon-half-day-nature-camp',
+    'Denver Audubon – Half-day Nature Camp',
+    'Half-day Nature Camp',
+    'Littleton',
+    '',
+  ],
+  [
+    'camp-chief-ouray-adventure-and-trekker',
+    'Camp Chief Ouray • Adventure and Trekker',
+    'Adventure and Trekker',
+    'Granby',
+    '',
+  ],
+  ['camp-chief-ouray-challenger', 'Camp Chief Ouray • Challenger', 'Challenger', 'Granby', ''],
+  ['camp-chief-ouray-day-camp', 'Camp Chief Ouray • Day Camp', 'Day Camp', 'Granby', ''],
+  [
+    'camp-chief-ouray-leadership-training',
+    'Camp Chief Ouray • Leadership Training',
+    'Leadership Training',
+    'Granby',
+    '',
+  ],
+  ['ymca-camp-chief-ouray-granby', 'Camp Chief Ouray • Traditional', 'Traditional', 'Granby', ''],
   ['expedition-backpacking', 'Avid4 Expeditions • Backpacking', 'Backpacking', 'Wheat Ridge', ''],
   ['expedition-mountain-biking', 'Avid4 Expeditions • Mountain Biking', 'Mountain Biking', 'Wheat Ridge', ''],
   ['expedition-multi-sport', 'Avid4 Expeditions • Multi-Sport', 'Multi-Sport', 'Wheat Ridge', ''],
@@ -144,7 +188,8 @@ export function dateProgram(url: string, area: string, slug: string, name: strin
       slug === id &&
       name === listing &&
       sources[city] === url &&
-      area === (city === 'Woodland Park' ? 'pikes-peak' : 'denver'),
+      area ===
+        (city === 'Woodland Park' ? 'pikes-peak' : city === 'Steamboat Springs' ? 'yampa-valley' : 'denver'),
   );
   if (row) return { heading: row[2], city: row[3], ages: row[4] };
 }

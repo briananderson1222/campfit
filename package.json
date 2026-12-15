@@ -91,7 +91,7 @@
     "@kontourai/relay": "^0.9.0",
     "@kontourai/surface": "^4.4.1",
     "@kontourai/survey": "^9.1.0",
-    "@kontourai/traverse": "^5.1.0",
+    "@kontourai/traverse": "^5.1.1",
     "@kontourai/ui": "1.20.1",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.108.0",

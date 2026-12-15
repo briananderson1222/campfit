@@ -1,3 +1,5 @@
+import { compareWeeks, audubonWeeks, yampatikaWeeks } from './shared-week-dates';
+import { compareOurayDates } from './ouray-dates';
 import { prepareAndChunk, uniqueSection } from '@kontourai/traverse';
 import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
 import { summerYear, type Camp } from '../types';
@@ -144,8 +146,17 @@ function compareExpeditions(text: string, activity: string, schedules: Camp['sch
   return expected.length;
 }
 
-export function compareProgramDates(text: string, program: Program, camp: Pick<Camp, 'city' | 'schedules'>) {
+export function compareProgramDates(
+  text: string,
+  program: Program,
+  camp: Pick<Camp, 'city' | 'schedules'>,
+  html?: string,
+) {
   if (camp.city !== program.city) return;
+  if (program.city === 'Steamboat Springs')
+    return html ? compareWeeks(yampatikaWeeks(html, program.heading), camp.schedules) : undefined;
+  if (program.city === 'Littleton') return compareWeeks(audubonWeeks(text), camp.schedules);
+  if (program.city === 'Granby') return compareOurayDates(text, program.heading, camp.schedules);
   if (program.city === 'Wheat Ridge') return compareExpeditions(text, program.heading, camp.schedules);
   const dates = readDates(text, program);
   const expected = camp.schedules
@@ -180,6 +191,7 @@ async function capture(opts: DateRequest) {
   await opts.store.put(snapshot);
   return {
     text: prepareAndChunk(snapshot.body, 'html').fullText,
+    html: snapshot.body,
     ref: buildSnapshotSourceRef(snapshot),
     hash: snapshot.bodyHash,
   };
@@ -199,7 +211,7 @@ export async function checkProgram(
   const data = await page;
   const count =
     data.text && summerYear(new Date()) === 2027
-      ? compareProgramDates(data.text, program, opts.current)
+      ? compareProgramDates(data.text, program, opts.current, data.html)
       : undefined;
   const error = count
     ? null

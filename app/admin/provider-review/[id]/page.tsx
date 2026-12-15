@@ -52,25 +52,20 @@ export default async function ProviderReviewDetailPage(
         <ArrowLeft className="w-4 h-4" />
         Back to provider queue
       </Link>
-      <div className="flex items-start justify-between mb-6 gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-bark-700">{proposal.providerName}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
-            <ExternalSourceLink url={proposal.sourceUrl} />
-            <Link href={providerHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
-              View provider data
-            </Link>
-          </div>
+      <header className="mb-5 [overflow-wrap:anywhere]">
+        <h1 className="font-display text-2xl font-extrabold text-bark-700">{proposal.providerName}</h1>
+        <p className="mt-1 text-sm text-bark-400">
+          Proposed {new Date(proposal.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Denver' })}
+          {' · '}<span>Confidence {formatReportedConfidence(reportedOverallConfidence(proposal)).toLowerCase()}</span>
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 text-sm [&_a]:min-h-11 [&_a]:underline">
+          <ExternalSourceLink url={proposal.sourceUrl} />
+          <Link href={providerHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-pine-700">
+            View provider data <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+          </Link>
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-sm text-bark-400">Overall confidence</p>
-          <p className="font-display text-3xl font-bold text-bark-700">{formatReportedConfidence(reportedOverallConfidence(proposal))}</p>
-          <p className="mt-1 text-xs text-bark-400">
-            Proposed {new Date(proposal.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-          </p>
-        </div>
-      </div>
-      <div className="mb-4 flex items-center justify-end gap-2">
+      </header>
+      {(queue.previousId || queue.nextId) && <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
         {queue.previousId && (
           <Link href={buildDetailHref(queue.previousId, searchParams)} className="btn-secondary gap-1.5 text-sm">
             <ChevronLeft className="w-4 h-4" />
@@ -83,16 +78,15 @@ export default async function ProviderReviewDetailPage(
             <ChevronRight className="w-4 h-4" />
           </Link>
         )}
-      </div>
+      </div>}
       <ProviderReviewPanel
         proposal={proposal}
         queueContext={{
           backHref,
-          providerHref,
           nextHref: queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null,
         }}
       />
-      <AdminCopilot entityType="PROVIDER" entityId={proposal.providerId} />
+      <AdminCopilot inline entityType="PROVIDER" entityId={proposal.providerId} />
     </div>
   );
 }
@@ -101,8 +95,8 @@ function ExternalSourceLink({ url }: { url: string }) {
   const safeHref = safeExternalHref(url);
   const content = (
     <>
-      {displayExternalUrl(url)}
-      <ExternalLink className="w-3.5 h-3.5" />
+      <span>{displayExternalUrl(url)}</span>
+      <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden />
     </>
   );
 
