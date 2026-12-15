@@ -18,7 +18,14 @@
     scroll-padding-top: var(--safe-top);
   }
 
-  html.dark { color-scheme: dark; }
+  html.dark {
+    color-scheme: dark;
+    --night-canvas: #192722;
+    --night-panel: #283a33;
+    --night-raised: #32473e;
+    --night-line: #526b60;
+    --night-input: #20302b;
+  }
 
   body {
     @apply font-body text-bark-600 leading-relaxed;
@@ -40,7 +47,7 @@
   /* Dark mode body */
   .dark body {
     @apply text-cream-200;
-    background-color: #0f1a14;
+    background-color: var(--night-canvas);
     background-image: radial-gradient(
         ellipse at 20% 0%,
         rgba(27, 67, 50, 0.25) 0%,
@@ -79,7 +86,7 @@
   }
 
   .filter-chip {
-    @apply inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium
+    @apply min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium
       font-body cursor-pointer select-none transition-all duration-200;
   }
 
@@ -89,6 +96,12 @@
 
   .filter-chip-active {
     @apply bg-pine-600 text-white shadow-sm;
+  }
+
+  .filter-chip[aria-pressed="true"] {
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .badge {
@@ -174,7 +187,7 @@
   }
 
   .auth-link {
-    @apply text-pine-500 hover:text-pine-600;
+    @apply text-pine-500 hover:text-pine-600 underline underline-offset-4;
   }
 
   .auth-divider {
@@ -244,12 +257,11 @@
 
   /* ── Dark mode component overrides ─────────────────────────────── */
 
-  .dark .camp-card {
-    @apply bg-bark-700/60 border-bark-600/40;
-  }
-
-  .dark .glass-panel {
-    @apply bg-bark-800/80 border-bark-600/30;
+  .dark .camp-card,
+  .dark .glass-panel,
+  .dark .auth-card {
+    background-color: var(--night-panel);
+    border-color: var(--night-line);
   }
 
 }
@@ -372,7 +384,7 @@
   }
 
   .dark .city-picker-input {
-    @apply border-pine-200/35 bg-bark-700/90 text-cream-100 placeholder:text-cream-300
+    @apply border-pine-200/60 bg-[var(--night-input)] text-cream-100 placeholder:text-cream-300
       shadow-[0_18px_50px_-30px_rgba(0,0,0,0.85)]
       focus:border-pine-200/70 focus:ring-pine-200/25;
   }
@@ -382,8 +394,8 @@
   }
 
   .dark .city-picker-card {
-    @apply border-pine-200/25 bg-bark-700/90 shadow-[0_24px_60px_-36px_rgba(0,0,0,0.95)]
-      hover:border-pine-200/60 hover:bg-bark-600/85;
+    @apply border-pine-200/25 bg-[var(--night-panel)] shadow-camp
+      hover:border-pine-200/60 hover:bg-[var(--night-raised)];
   }
 
   .dark .city-picker-card-icon {
@@ -427,20 +439,16 @@
     @apply bg-bark-500/70;
   }
 
-  .dark .auth-card {
-    @apply bg-bark-800/90 border-bark-500/60;
-  }
-
   .dark .auth-oauth-button {
-    @apply border-bark-500/70 bg-bark-700/70 text-cream-200 hover:bg-bark-600/70 hover:border-pine-500/60;
+    @apply border-pine-200/60 bg-[var(--night-input)] text-cream-200 hover:bg-[var(--night-raised)] hover:border-pine-200;
   }
 
   .dark .filter-chip-inactive {
-    @apply bg-bark-600/60 text-cream-300 hover:bg-bark-500/60 hover:text-cream-200;
+    @apply bg-[var(--night-raised)] text-cream-300 hover:bg-pine-600 hover:text-cream-100;
   }
 
   .dark .filter-chip-active {
-    @apply bg-pine-500 text-white;
+    @apply bg-pine-200 text-pine-900;
   }
 
   .dark .compare-chip-active {
@@ -452,12 +460,12 @@
   }
 
   .dark .input-field {
-    @apply border-bark-500/60 bg-bark-700/60 text-cream-200 placeholder:text-cream-400
-      focus:ring-pine-500/40 focus:border-pine-500;
+    @apply border-pine-200/60 bg-[var(--night-input)] text-cream-200 placeholder:text-cream-400
+      focus:ring-pine-200/40 focus:border-pine-200;
   }
 
   .dark .btn-secondary {
-    @apply bg-bark-600/60 text-cream-300 hover:bg-bark-500/60 border-bark-500/50;
+    @apply bg-[var(--night-input)] text-cream-200 hover:bg-[var(--night-raised)] border-pine-200/65;
   }
 
   .dark .section-heading {
@@ -571,6 +579,11 @@
     box-shadow: 0 -2px 15px #1b43321c;
     @apply bg-cream-50 dark:bg-bark-700;
   }
+  .dark .family-nav {
+    background-color: var(--night-panel);
+    border-top: 1px solid var(--night-line);
+  }
+  .dark .family-nav a[aria-current] { @apply bg-pine-200 text-pine-900; }
   .family-nav a {
     display: grid;
     justify-items: center;

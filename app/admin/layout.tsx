@@ -19,7 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ]);
 
   return (
-    <div className="min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] flex bg-cream-100 dark:bg-[#0f1a14] dark:text-cream-200">
+    <div className="min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] flex bg-cream-100 dark:bg-[var(--night-canvas)] dark:text-cream-200">
       <AdminSidebar
         userEmail={auth.access.email}
         pendingCount={pendingCount}

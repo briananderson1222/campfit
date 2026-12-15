@@ -33,8 +33,8 @@ export function SaveButton({
         "rounded-full flex items-center justify-center gap-2 transition-all duration-300",
         "border shadow-sm hover:shadow-md active:scale-95",
         saved
-          ? "bg-terracotta-50 border-terracotta-200 text-terracotta-600 dark:bg-bark-700 dark:text-terracotta-200 dark:border-terracotta-300"
-          : "bg-cream-50 border-cream-400/50 text-bark-400 hover:text-terracotta-600 dark:bg-bark-700 dark:text-cream-200 dark:hover:text-terracotta-200 hover:border-terracotta-200",
+          ? "bg-terracotta-50 border-terracotta-200 text-terracotta-600 dark:bg-[var(--night-input)] dark:text-terracotta-200 dark:border-terracotta-300"
+          : "bg-cream-50 border-cream-400/50 text-bark-400 hover:text-terracotta-600 dark:bg-[var(--night-input)] dark:border-pine-200/65 dark:text-cream-200 dark:hover:text-terracotta-200 hover:border-terracotta-200",
         !showLabel && sizeClasses[size],
         showLabel && "px-5 py-2.5",
         loading && "opacity-60 cursor-not-allowed"

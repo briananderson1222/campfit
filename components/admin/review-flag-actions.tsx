@@ -25,16 +25,16 @@ export function ReviewFlagActions({
 
   if (status === 'OPEN') {
     return (
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-2">
         {error && (
-          <p role="alert" className="text-xs text-red-600">
+          <p role="alert" className="w-full text-xs text-red-600">
             {error}
           </p>
         )}
         <button
           onClick={() => submit('resolve')}
           disabled={busy !== null}
-          className="btn-secondary text-xs gap-1.5"
+          className="btn-secondary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none"
         >
           {busy === 'resolve' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -46,7 +46,7 @@ export function ReviewFlagActions({
         <button
           onClick={() => submit('dismiss')}
           disabled={busy !== null}
-          className="btn-secondary text-xs gap-1.5 text-red-600"
+          className="btn-secondary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none text-red-600"
         >
           {busy === 'dismiss' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -62,14 +62,14 @@ export function ReviewFlagActions({
   return (
     <>
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="w-full text-xs text-red-600">
           {error}
         </p>
       )}
       <button
         onClick={() => submit('reopen')}
         disabled={busy !== null}
-        className="btn-secondary text-xs gap-1.5"
+        className="btn-secondary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none"
       >
         {busy === 'reopen' ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />

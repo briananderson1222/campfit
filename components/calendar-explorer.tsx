@@ -111,21 +111,29 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         </div>
 
         <div className="space-y-4">
-          {cities.length > 1 && <select aria-label="Calendar city" disabled={!ready}
-            className="input-field max-w-xs sm:mr-3" value={city} onChange={event => setCity(event.target.value)}>
-            <option value="">All cities</option>
-            {cities.map(name => <option key={name}>{name}</option>)}
-          </select>}
-          <input className="input-field max-w-md" type="search" aria-label="Find a camp on the calendar"
-            placeholder="Find a camp by name" value={query} disabled={!ready} onChange={e => setQuery(e.target.value)} />
-          <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-            Summer week
-            <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
-              className="min-h-11 max-w-full rounded-xl border border-pine-300 bg-cream-50 px-3 dark:bg-bark-700">
-              <option value="">All weeks</option>
-              {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
-            </select>
-          </label>
+          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
+            <label className="grid min-w-0 gap-1 text-sm font-semibold">
+              Camp name
+              <input className="input-field h-12 min-w-0 text-base font-normal" type="search" aria-label="Find a camp on the calendar"
+                placeholder="Find a camp by name" value={query} disabled={!ready} onChange={e => setQuery(e.target.value)} />
+            </label>
+            {cities.length > 1 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
+              City
+              <select aria-label="Calendar city" disabled={!ready} className="input-field h-12 min-w-0 text-base font-normal"
+                value={city} onChange={event => setCity(event.target.value)}>
+                <option value="">All cities</option>
+                {cities.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>}
+            <label className="grid min-w-0 gap-1 text-sm font-semibold">
+              Summer week
+              <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
+                className="input-field h-12 min-w-0 text-base font-normal">
+                <option value="">All weeks</option>
+                {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
+              </select>
+            </label>
+          </div>
           <div>
             <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
               Category

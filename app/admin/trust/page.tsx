@@ -30,7 +30,7 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">Trust Ops</h1>
         <p className="text-bark-400 text-sm mt-1">
-          Open flags appear first. Check the linked record before resolving or dismissing a flag.
+          Review the linked record. Resolve a flag after fixing the issue, or dismiss it if no change is needed.
         </p>
       </div>
 
@@ -76,36 +76,34 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
         </section>
 
         <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
-          <section className="glass-panel p-5">
-            <h2 className="font-display font-bold text-bark-700 mb-3">Legacy attestations</h2>
+          <section className="glass-panel p-4 sm:p-5">
+            <h2 className="mb-3 font-display text-lg font-bold text-bark-700">Legacy attestations</h2>
             <p className="mb-3 text-sm text-bark-500">
-              These controls update older attestations only. To verify a current camp field, open the camp editor.
+              These checks cover older records. Verify current camp details in the camp editor.
             </p>
             <div className="space-y-2">
               {attestations.length === 0 ? (
                 <p className="text-sm text-bark-300">No attestations yet.</p>
-              ) : attestations.map((att) => (
-                <div key={att.id} className="rounded-lg border border-pine-200 bg-pine-50 px-3 py-2 text-sm text-pine-900">
-                  <div className="font-semibold flex flex-wrap items-center justify-between gap-2">
-                    <span>{att.entityType} · {att.fieldKey}</span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {entityHref(att.entityType, att.entityId) && (
-                        <Link href={entityHref(att.entityType, att.entityId)!} className="text-xs text-pine-700 hover:text-pine-800">
-                          Open
-                        </Link>
-                      )}
-                      <AttestationActions attestationId={att.id} status={att.status} />
-                    </div>
-                  </div>
-                  <div className="text-xs text-bark-400">{att.status} · {att.approvedBy ?? 'unapproved'}</div>
-                  {att.invalidationReason && <div className="text-xs mt-1 text-red-700">{att.invalidationReason}</div>}
-                </div>
-              ))}
+              ) : attestations.map(att => {
+                const href = att.name && entityHref(att.entityType, att.entityId);
+                return (
+                  <article key={att.id} className="space-y-2 rounded-xl border border-pine-200 bg-pine-50 p-4 text-sm">
+                    <h3 className="font-bold text-bark-700">
+                      {href ? <Link href={href} className="underline underline-offset-4">{att.name}</Link>
+                        : att.name ?? 'Record unavailable'}
+                    </h3>
+                    <p className="text-pine-900">{att.entityType} · {att.fieldKey}</p>
+                    <p className="text-xs text-bark-400">{att.status} · {att.approvedBy ?? 'unapproved'}</p>
+                    {att.invalidationReason && <p className="text-xs text-red-700">{att.invalidationReason}</p>}
+                    <AttestationActions attestationId={att.id} status={att.status} />
+                  </article>
+                );
+              })}
             </div>
           </section>
 
-          <section className="glass-panel p-5">
-            <h2 className="font-display font-bold text-bark-700 mb-3">Recent tool activity</h2>
+          <section className="glass-panel p-4 sm:p-5">
+            <h2 className="mb-3 font-display text-lg font-bold text-bark-700">Recent tool activity</h2>
             <div className="space-y-2">
               {aiActions.length === 0 ? (
                 <p className="text-sm text-bark-300">No recorded actions yet.</p>

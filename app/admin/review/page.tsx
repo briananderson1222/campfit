@@ -191,13 +191,13 @@ export default async function ReviewQueuePage(
       </div>
 
       {tab === 'proposals' && (
-        <nav aria-label="Filter proposals" className="mb-4 flex flex-wrap gap-1 text-sm">
-          <p className="w-full text-sm mb-1">Check crawl suggestions against the listing. Only applied changes update camp data.</p>
+        <nav aria-label="Filter proposals" className="mb-4 grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap">
+          <p className="col-span-full mb-1 w-full text-sm">Check crawl suggestions against the listing. Only applied changes update camp data.</p>
           {Object.entries({ '': 'All changes', changed: 'Edited since crawl', 'past-registration': 'Past registration dates', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
             incomplete: 'Partial reads', missing: 'No saved page', older: 'Over 30 days old' }).map(([value, label]) => (
             <Link key={value} prefetch={false} href={buildReviewHref({ ...filters, focus: value })}
               aria-current={(focus ?? '') === value ? 'page' : undefined}
-              className={cn('rounded-full px-3 py-2 border border-cream-300', (focus ?? '') === value ? 'bg-pine-700 text-white' : 'bg-cream-100 text-bark-600 hover:bg-cream-200')}>
+              className={cn('filter-chip justify-center text-center max-sm:px-2', (focus ?? '') === value ? 'filter-chip-active font-bold underline underline-offset-4' : 'filter-chip-inactive')}>
               {label}
             </Link>
           ))}

@@ -198,10 +198,10 @@ export default async function CommunityDetailPage(
               </a>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
-            <CompareButton slug={camp.slug} />
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>button:last-of-type]:col-span-2 [&>button]:min-h-11 [&>button]:rounded-2xl">
             <SaveButton campId={camp.id} size="lg" showLabel />
+            <CompareButton slug={camp.slug} className="justify-center text-sm" />
+            <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
           </div>
         </div>
 
