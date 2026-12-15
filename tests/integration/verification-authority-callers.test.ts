@@ -88,6 +88,8 @@ const ALLOWED_CALLER_FILES = new Set([
   'lib/admin/camp-repository.ts',
   // A manual session or price edit can invalidate existing evidence. Refresh only.
   'lib/admin/season-editor.ts',
+  // Date checks append proposed observations and refresh the cache on add/undo.
+  'lib/admin/date-watch.ts',
   // The standalone refresh, which runs the in-transaction writer under its own lock.
   'lib/admin/verification-authority.ts',
   // A steward's entry of a missing value, recorded as their attestation in its transaction.
@@ -218,6 +220,7 @@ describe('recordEvidence/refreshCampVerificationCache caller-set tripwire (R4/AC
     ['lib/admin/entity-admin-repository.ts', ['updateAssistantEntityFields', 'recordCampAttestationEvidence']],
     ['lib/admin/bulk-attestation.ts', ['bulkAttestCamp']],
     ['lib/admin/provider-review.ts', ['confirmProviderReview']],
+    ['lib/admin/date-watch.ts', ['recordScheduleChange','recordDateCheck']],
     ['lib/admin/camp-repository.ts', ['updateLockedCampFields', 'replaceAdminCampAgeGroups']],
     ['lib/admin/verification-authority.ts', ['refreshCampVerificationCache']],
     ['lib/admin/steward-entry.ts', ['recordStewardEntry']],

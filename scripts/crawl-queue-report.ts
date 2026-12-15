@@ -95,12 +95,18 @@ async function report() {
       FROM "CampChangeProposal" cp WHERE cp."createdAt" >= now() - interval '24 hours'`);
     console.log('Queue last day', JSON.stringify(changes));
     const { rows: [schedule] } = await client.query(`
-      SELECT enabled, "updatedBy" IS NULL AS untouched, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
+      SELECT enabled, "responseBudget"=0 AS adaptive, "updatedBy" IS NULL AS untouched, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
         "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);
     console.log('Daily schedule', JSON.stringify(schedule));
     if (schema.crawl) {
       const plan = await refreshPlan(undefined, client);
       console.log('Public coverage', JSON.stringify(coverageSummary(plan)));
+      console.log('Date discovery',JSON.stringify({
+        due:plan.filter(r=>r.watch.due).length, alongsideReview:plan.filter(r=>r.pending&&r.watch.due).length,
+        reminders:plan.filter(r=>r.watch.revisit).length, observed:plan.filter(r=>r.watch.checked).length,
+        leads:plan.filter(r=>r.watch.proof.some(p=>p.hints?.length||p.dates?.length)).length,
+        published:plan.filter(r=>r.watch.outcome==='publish').length,
+      }));
       if (schedule?.valid) console.log('Daily eligible batch', dailyBatch(plan, {
         priority: schedule.never_only ? 'never_crawled' : 'stale', batchSize: schedule.batchSize,
       }).length);

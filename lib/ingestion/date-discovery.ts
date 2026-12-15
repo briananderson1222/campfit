@@ -1,0 +1,237 @@
+import { load } from 'cheerio';
+import { corroborate, discoveryLinks } from '@kontourai/directory';
+import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
+import { createGuardedFetch } from '@/lib/security/egress-url-policy';
+import { denverDate, summerYear } from '@/lib/types';
+import { snapshotIntegrityProblem } from './snapshot-integrity';
+import { CAMPFIT_FETCH_USER_AGENT, createCampfitSnapshotStore } from './traverse-snapshot-store';
+
+import { portals, ultra, privatePath, bookingPage, discoveryRoot } from './date-links';
+export { discoveryRoot, bookingPage } from './date-links';
+
+export function dateLinks(html: string, root: string, approved: string | null) {
+  const $ = load(html);
+  const candidates: { href: string; rank: number }[] = [];
+  const calendars = new Set<string>();
+  $('a[href],iframe[src]').each((_, element) => {
+    const node = $(element),
+      frame = node.is('iframe');
+    const url = URL.parse(node.attr(frame ? 'src' : 'href')!, root);
+    if (!url) return;
+    url.hash = '';
+    if (ultra.test(url.href)) {
+      calendars.add(url.href);
+      return;
+    }
+    if (!/^\/[a-z0-9/_-]{1,200}$/i.test(url.pathname) || privatePath.test(url.pathname)) return;
+    const booking = bookingPage(url.href);
+    const label = [node.text(), node.attr('aria-label'), node.attr('title'), url.pathname].join(' ');
+    if (/daily-schedule|events-calendar|donat|volunteer|birthday|field-trip/i.test(url.pathname)) return;
+    const calendar = /calendar|dates|sessions?|schedule/i.test(label);
+    if (
+      !calendar &&
+      !/register|registration|enroll|book|summer[-_ ]?camp/i.test(label) &&
+      !(frame && booking)
+    )
+      return;
+    candidates.push({
+      href: url.href,
+      rank: approved === url.href ? 10 : booking ? 8 : frame ? 6 : calendar ? 5 : 2,
+    });
+  });
+  // The only permitted query is UltraCamp's exact public session-list shape.
+  const links = discoveryLinks(root, candidates, { limit: 3, externalHosts: portals });
+  return [...calendars, ...links]
+    .filter((s) => s !== root)
+    .sort((a, b) => Number(b === approved) - Number(a === approved))
+    .slice(0, 3);
+}
+
+export type Subject = { name: string; city: string; address: string };
+export type DatePage = {
+  url: string;
+  final?: string;
+  error?: string;
+  ref?: string;
+  hash?: string;
+  at?: string;
+  dates?: string[];
+  season?: boolean;
+  hints?: string[];
+  conflict?: boolean;
+};
+function same(a: unknown, b: string) {
+  return !!b.trim() && typeof a === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+function validDay(day: unknown, year: number, today: string): day is string {
+  return (
+    typeof day === 'string' &&
+    /^\d{4}-0[5-8]-\d\d$/.test(day) &&
+    day.startsWith(year + '-') &&
+    day >= today &&
+    Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().slice(0, 10) === day
+  );
+}
+
+// Never execute embedded code. Only explicit, scheduled, date-only events
+// can qualify. Text and calendar widget dates are reviewer leads only.
+export function readDatePage(html: string, subject: Subject, now: Date) {
+  const $ = load(html),
+    year = summerYear(now),
+    today = denverDate(now);
+  const dates = new Set<string>();
+  let conflict = false;
+  $('script[type="application/ld+json"]').each((_, element) => {
+    try {
+      const data = JSON.parse($(element).text());
+      const nodes = Array.isArray(data) ? data : (data?.['@graph'] ?? [data]);
+      for (const e of nodes) {
+        if (!String(e?.['@type']).includes('Event')) continue;
+        const address = e.location?.address;
+        const start = e.startDate,
+          end = e.endDate;
+        if (
+          e['@type'] !== 'Event' ||
+          !same(e.name, subject.name) ||
+          !same(address?.streetAddress, subject.address) ||
+          !same(address?.addressLocality, subject.city) ||
+          !['CO', 'Colorado'].includes(address?.addressRegion) ||
+          e.eventStatus !== 'https://schema.org/EventScheduled' ||
+          e.eventSchedule ||
+          e.subEvent ||
+          e.previousStartDate ||
+          !validDay(start, year, today) ||
+          !validDay(end, year, today) ||
+          end < start ||
+          Date.parse(end) - Date.parse(start) > 13 * 86400000 ||
+          dates.has(start + '/' + end)
+        )
+          conflict = true;
+        else dates.add(start + '/' + end);
+      }
+    } catch {
+      conflict = true;
+    }
+  });
+  const widget = $('script')
+    .toArray()
+    .map((n) => $(n).text())
+    .filter((t) => /HOLIDAY_CAMP_DAYS/.test(t))
+    .join(' ');
+  $('script,style,noscript,footer').remove();
+  const text = $('body').text().replace(/\s+/g, ' ') + ' ' + widget;
+  const visibleDates = [
+    ...new Set(
+      text.match(
+        /\b(?:20\d\d-\d\d-\d\d|(?:May|June|July|August) +\d{1,2}(?: *[-–] *(?:(?:May|June|July|August) +)?\d{1,2})?,? +20\d\d)\b/gi,
+      ) ?? [],
+    ),
+  ].filter((t) => t.includes(String(year)));
+  const hints = visibleDates.slice(0, 6);
+  const endpoints = new Set([...dates].flatMap((pair) => pair.split('/')));
+  if (
+    /cancelled|canceled|postponed|rescheduled|no longer offered|registration closed/i.test(text) ||
+    (dates.size > 0 && visibleDates.some((d) => !endpoints.has(d))) ||
+    dates.size > 16
+  )
+    conflict = true;
+  return { dates: [...dates].sort().slice(0, 16), conflict, season: text.includes(String(year)), hints };
+}
+
+export function agreedDates(root: string, booking: string | null, pages: DatePage[], now: number) {
+  if (
+    !booking ||
+    !bookingPage(booking) ||
+    pages[0]?.url !== root ||
+    bookingPage(root) ||
+    [...portals, 'www.ultracamp.com'].some(
+      (host) => new URL(root).hostname.replace(/^www\./, '') === host.replace(/^www\./, ''),
+    ) ||
+    new URL(root).hostname === new URL(booking).hostname ||
+    !pages.some((p) => p.url === booking) ||
+    pages.some((p) => (p.final && p.final !== p.url) || p.error || p.conflict || !p.ref || !p.hash || !p.at)
+  )
+    return [];
+  const evidence = pages.filter((p) => p.url === root || p.url === booking || p.dates?.length);
+  if (
+    evidence.some(
+      (p) => !p.dates?.length || (p.url !== booking && new URL(p.url).origin !== new URL(root).origin),
+    )
+  )
+    return [];
+  const value = corroborate(
+    root,
+    evidence.map((p) => ({
+      authority: p.url === booking ? 'booking' : 'provider',
+      subject: root,
+      value: JSON.stringify(p.dates),
+      capture: p.hash!,
+      observed: Date.parse(p.at!),
+    })),
+    { authorities: ['provider', 'booking'], now, maxAge: 3600000 },
+  );
+  return value ? pages[0].dates! : [];
+}
+
+const fetchPublic = createGuardedFetch({
+  profile: 'discoveredLink',
+  manualRedirects: true,
+  maxBytes: 4000000,
+});
+async function capture(id: string, url: string) {
+  const { snapshot, error } = await fetchSource(
+    { id, url, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
+    {
+      fetch: async (input, init) => {
+        const target = new URL(input);
+        const site = (u: URL) => u.hostname.replace(/^www\./, '');
+        if (
+          input !== url &&
+          (site(target) !== site(new URL(url)) ||
+            discoveryRoot(input) !== input ||
+            (bookingPage(url) && target.pathname !== '/robots.txt'))
+        )
+          throw new Error('Unexpected destination');
+        return fetchPublic(input, init);
+      },
+    },
+  );
+  if (
+    !snapshot ||
+    error ||
+    snapshot.status !== 200 ||
+    snapshot.contentType !== 'html' ||
+    snapshotIntegrityProblem(snapshot)
+  )
+    return { error: error?.kind ?? 'unreadable' };
+  await createCampfitSnapshotStore().put(snapshot);
+  return {
+    final: snapshot.url,
+    html: snapshot.body,
+    ref: buildSnapshotSourceRef(snapshot),
+    hash: snapshot.bodyHash,
+    at: snapshot.fetchedAt,
+  };
+}
+export function dateReader() {
+  const cache = new Map<string, ReturnType<typeof capture>>();
+  return async (id: string, root: string, booking: string | null, subject: Subject) => {
+    const urls = [root],
+      pages: DatePage[] = [];
+    for (const url of urls) {
+      const pending = cache.get(url) ?? capture('dates-' + id + '-' + pages.length, url);
+      cache.set(url, pending);
+      const { html, ...meta } = await pending;
+      if (cache.size > 12) cache.delete(cache.keys().next().value!);
+      pages.push({ url, ...meta, ...(html ? readDatePage(html, subject, new Date()) : {}) });
+      if (html && urls.length < 4 && new URL(url).origin === new URL(root).origin) {
+        for (const link of dateLinks(html, meta.final ?? url, booking)) {
+          if (link !== meta.final && !urls.includes(link)) urls.push(link);
+          if (urls.length === 4) break;
+        }
+      }
+    }
+    return pages;
+  };
+}

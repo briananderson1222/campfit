@@ -10,7 +10,7 @@ export const EGRESS_POLICY_PROFILES = [
 export type EgressPolicyProfile = (typeof EGRESS_POLICY_PROFILES)[number];
 export type EgressAddress = { address: string; family: 4 | 6 };
 export type EgressResolver = (hostname: string) => Promise<Array<{ address: string; family?: number }>>;
-type EgressConnector = (request: { request: Request; url: URL; address: EgressAddress }) => Promise<Response>;
+type EgressConnector = (request: { request: Request; url: URL; address: EgressAddress; maxBytes?: number }) => Promise<Response>;
 export interface EgressResponseOracle {
   responses: Array<{
     status?: number; headers?: HeadersInit; body?: string; error?: true;
@@ -193,7 +193,7 @@ export function buildEgressResponse(status: number, headers: HeadersInit | undef
   return new Response(NULL_BODY_STATUSES.has(status) ? null : body, { status, headers });
 }
 
-const defaultConnector: EgressConnector = async ({ request, url, address }) => {
+const defaultConnector: EgressConnector = async ({ request, url, address, maxBytes }) => {
   const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
   return new Promise((resolve, reject) => {
     const transport = url.protocol === "https:" ? https : http;
@@ -217,7 +217,16 @@ const defaultConnector: EgressConnector = async ({ request, url, address }) => {
       ...(url.protocol === "https:" ? { servername: url.hostname } : {}),
     }, (incoming) => {
       const chunks: Buffer[] = [];
-      incoming.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+      let received = 0;
+      incoming.on("data", (chunk) => {
+        received += chunk.length;
+        if (maxBytes !== undefined && received > maxBytes) {
+          incoming.destroy();
+          rejectOnce(new Error("Response exceeds byte limit"));
+          return;
+        }
+        chunks.push(Buffer.from(chunk));
+      });
       incoming.once("error", rejectOnce);
       // A connection closed before the body ended emits "aborted"/"close" and
       // never "end"; without this the caller would wait forever.
@@ -270,6 +279,9 @@ export function createGuardedFetch(options: {
   profile?: EgressPolicyProfile; resolver?: EgressResolver; responseOracle?: EgressResponseOracle;
   testOnlyAllowedLoopbackOrigins?: readonly string[];
   maxRedirects?: number;
+  maxBytes?: number;
+  /** Traverse validates each hop and its robots policy when given the raw 3xx. */
+  manualRedirects?: boolean;
 } = {}): typeof fetch {
   const profile = options.profile ?? "operatorDiscovery";
   const inertOracle = options.responseOracle ? validateResponseOracle(options.responseOracle) : undefined;
@@ -315,9 +327,9 @@ export function createGuardedFetch(options: {
       if (seen.has(evaluated.url.href)) fail("REDIRECT_LOOP", profile, evaluated.url.hostname);
       seen.add(evaluated.url.href);
       let response: Response;
-      try { response = await connector({ request, url: evaluated.url, address: evaluated.addresses[0] }); }
+      try { response = await connector({ request, url: evaluated.url, address: evaluated.addresses[0], maxBytes: options.maxBytes }); }
       catch { fail("CONNECT_FAILED", profile, evaluated.url.hostname); }
-      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      if (options.manualRedirects || ![301, 302, 303, 307, 308].includes(response.status)) return response;
       if (hop >= maxRedirects) fail("REDIRECT_LIMIT", profile, evaluated.url.hostname);
       const location = response.headers.get("location");
       if (!location) return response;

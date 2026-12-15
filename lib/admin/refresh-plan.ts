@@ -1,7 +1,9 @@
+import { discoveryRoot } from '@/lib/ingestion/date-links';
 import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader } from '@/lib/ingestion/program-headings';
 import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
-import { refreshWindow } from '@kontourai/directory';
+import type { DatePage } from '@/lib/ingestion/date-discovery';
+import { announcedRefresh, canObserveFields, refreshWindow } from '@kontourai/directory';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
@@ -21,6 +23,19 @@ import type { CrawlSchedule } from './schedule-repository';
 
 const day = 86400000;
 interface Source {
+  slug?: string;
+  city?: string;
+  address?: string;
+  binding?: string;
+  version?: string;
+  fields?: string[][] | null;
+  policy?: string | null;
+  booking?: string | null;
+  revisit?: Date | null;
+  checked?: Date | null;
+  checkId?: string | null;
+  outcome?: 'check' | 'publish' | 'undo' | null;
+  proof?: DatePage[] | null;
   id: string;
   name: string;
   area: string;
@@ -68,7 +83,9 @@ export function planSource(row: Source, now: number) {
     (['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
       (trend.outcome === 'error' &&
         trend.repeated &&
-        ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'BROWSER_REQUIRED'].includes(problem)));
+        ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'BROWSER_REQUIRED'].includes(
+          problem,
+        )));
   const hold = row.conflict
     ? 'Recheck changed or past evidence'
     : row.pending
@@ -99,22 +116,69 @@ export function planSource(row: Source, now: number) {
     cooldown: 2 * 3600000,
     hold: !!hold,
   });
-  const due = row.eligible && timing.due;
+  // Discovery never goes through createProposal, which replaces pending work.
+  // Date holds and the last attempt are independent of a full page extraction.
+  const overlap =
+    row.pending &&
+    (!row.fields?.length ||
+      !canObserveFields(['schedules', 'sessionHours'], row.fields, [
+        'name',
+        'organizationName',
+        'providerId',
+        'websiteUrl',
+        'applicationUrl',
+        'address',
+        'city',
+        'state',
+        'zip',
+        'communitySlug',
+        'campType',
+        'campTypes',
+      ]));
+  const blocked =
+    !row.changed &&
+    problem &&
+    ['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS', 'BLOCKED'].includes(problem);
+  const dateHold =
+    !row.visible || row.dates || !row.named || !row.valid
+      ? 'Unavailable'
+      : row.conflict
+        ? 'Evidence changed'
+        : overlap
+          ? 'Review program or dates first'
+          : !discoveryRoot(row.websiteUrl)
+            ? 'Check provider link'
+            : blocked
+              ? 'Source blocked'
+              : null;
+  const dateTiming = announcedRefresh({
+    now,
+    lastAttempt: row.checked?.getTime() ?? null,
+    interval: interval * day,
+    opening: urgent ? opens : undefined,
+    cooldown: 7200000,
+    hold: !!dateHold,
+    revisit: row.revisit?.getTime(),
+  });
+  const waiting = dateTiming.announced && !dateTiming.due && !urgent;
+  const due = row.eligible && timing.due && !waiting;
   const reason =
     hold ??
-    (row.changed
-      ? 'Updated source'
-      : urgent
-        ? 'Registration opening'
-        : !row.tried
-          ? 'First attempt'
-          : !row.visible
-            ? 'Unpublished'
-            : !row.dates
-              ? 'Waiting for dates'
-              : quiet && !row.interest
-                ? 'Three unchanged reads'
-                : 'Routine check');
+    (waiting
+      ? 'Waiting for schedule release'
+      : row.changed
+        ? 'Updated source'
+        : urgent
+          ? 'Registration opening'
+          : !row.tried
+            ? 'First attempt'
+            : !row.visible
+              ? 'Unpublished'
+              : !row.dates
+                ? 'Waiting for dates'
+                : quiet && !row.interest
+                  ? 'Three unchanged reads'
+                  : 'Routine check');
   return {
     id: row.id,
     name: row.name,
@@ -133,7 +197,21 @@ export function planSource(row: Source, now: number) {
     due,
     hold,
     reason,
-    next: timing.next,
+    next: waiting && !hold ? dateTiming.next : timing.next,
+    watch: {
+      slug: row.slug,
+      city: row.city,
+      address: row.address,
+      binding: row.binding,
+      token: [row.binding, row.version, row.policy, row.checkId].join(':'),
+      booking: row.booking ?? null,
+      checked: row.checked,
+      outcome: row.outcome,
+      proof: row.proof ?? [],
+      hold: dateHold,
+      ...dateTiming,
+      revisit: row.revisit && (!row.checked || row.checked < row.revisit) && !row.dates ? row.revisit : null,
+    },
     urgent,
     openingDate: row.opens ? row.openingDate : null,
     openingTime: row.openingTime,
@@ -144,7 +222,11 @@ export function planSource(row: Source, now: number) {
 
 export type RefreshRow = ReturnType<typeof planSource>;
 
-export async function refreshPlan(areas?: string[], db: Pick<PoolClient, 'query'> = getPool()) {
+export async function refreshPlan(
+  areas?: string[],
+  db: Pick<PoolClient, 'query'> = getPool(),
+  only?: string,
+) {
   const now = new Date();
   const { rows } = await db
     .query<Source>(
@@ -161,7 +243,9 @@ export async function refreshPlan(areas?: string[], db: Pick<PoolClient, 'query'
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read
       FROM attempts GROUP BY camp
     )
-    SELECT c.id, c.name, c."communitySlug" AS area, c."websiteUrl",
+    SELECT c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl",
+      subject.binding, rules.id::text AS policy, rules.booking,rules.revisit,
+      obs.happened AS checked, obs.kind AS outcome, obs.proof,obs.id::text AS "checkId",reviews.fields,
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
       (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
@@ -178,11 +262,16 @@ export async function refreshPlan(areas?: string[], db: Pick<PoolClient, 'query'
       reviews.pending, coalesce(reviews.conflict,false) AS conflict
     FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
     LEFT JOIN history ON history.camp = c.id
+    CROSS JOIN LATERAL (SELECT md5(jsonb_build_array(c."communitySlug",c."providerId",c.name,c.city,c.address,c."websiteUrl")::text) binding) subject
+    LEFT JOIN LATERAL (SELECT * FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind='policy' ORDER BY w.id DESC LIMIT 1) rules ON true
+    LEFT JOIN LATERAL (SELECT * FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind<>'policy' ORDER BY w.id DESC LIMIT 1) obs ON true
     CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,
+      json_agg(ARRAY(SELECT k FROM jsonb_object_keys(p."proposedChanges") AS keys(k)
+        WHERE NOT k=ANY(coalesce(p."appliedFields",'{}')))) AS fields,
       bool_or(cardinality(${SUPERSEDED_FIELDS_SQL})>0 OR ${PAST_REGISTRATION_SQL}) AS conflict
       FROM "CampChangeProposal" p WHERE p."campId"=c.id AND p.status='PENDING') reviews
-    WHERE ${ACTIVE_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))`,
-      [areas ?? null, summerYear(now)],
+    WHERE ${ACTIVE_CAMP_SQL} AND ($3::text IS NULL OR c.id=$3) AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))`,
+      [areas ?? null, summerYear(now), only ?? null],
     )
     .catch((error: unknown) => {
       throw asCrawlSchemaError(error);
@@ -203,7 +292,9 @@ export function dailyBatch(plan: RefreshRow[], schedule: Pick<CrawlSchedule, 'pr
   if (![5, 10].includes(schedule.batchSize) || !['stale', 'never_crawled'].includes(schedule.priority)) {
     throw new Error('Invalid daily crawl settings');
   }
-  return plan.filter((r) => r.due && (schedule.priority === 'stale' || !r.completed)).slice(0, schedule.batchSize);
+  return plan
+    .filter((r) => r.due && (schedule.priority === 'stale' || !r.completed))
+    .slice(0, schedule.batchSize);
 }
 
 export function coverageSummary(plan: RefreshRow[]) {
@@ -222,5 +313,22 @@ export function coverageSummary(plan: RefreshRow[]) {
 }
 
 export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
-  return dailyBatch(await refreshPlan(), settings).map((row) => ({ id: row.id, websiteUrl: row.websiteUrl! }));
+  return dailyBatch(await refreshPlan(), settings).map((row) => ({
+    id: row.id,
+    websiteUrl: row.websiteUrl!,
+  }));
+}
+
+export function dateBatch(plan: RefreshRow[], limit: number) {
+  return plan
+    .filter((r) => r.watch.due)
+    .sort(
+      (a, b) =>
+        Number(b.watch.announced) - Number(a.watch.announced) ||
+        Number(b.urgent) - Number(a.urgent) ||
+        Number(!!a.watch.checked) - Number(!!b.watch.checked) ||
+        (a.watch.next ?? 0) - (b.watch.next ?? 0) ||
+        a.id.localeCompare(b.id),
+    )
+    .slice(0, limit);
 }

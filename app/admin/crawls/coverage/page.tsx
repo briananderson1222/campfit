@@ -3,9 +3,17 @@ import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
-import { coverageSummary, dailyBatch, refreshPlan, type RefreshRow } from '@/lib/admin/refresh-plan';
+import {
+  coverageSummary,
+  dailyBatch,
+  dateBatch,
+  refreshPlan,
+  type RefreshRow,
+} from '@/lib/admin/refresh-plan';
 import { formatRegistrationDate } from '@/lib/date-format';
-import { summerYear } from '@/lib/types';
+import { DateControls } from './date-controls';
+import { bookingPage } from '@/lib/ingestion/date-links';
+import { denverDate, summerYear } from '@/lib/types';
 
 const stamp = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Denver',
@@ -43,11 +51,30 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
     ['manual', 'Source or name', plan.filter((r) => r.hold && !r.pending)],
     ['failed', 'Failed', plan.filter((r) => r.problem)],
     ['missing', 'Public without dates', plan.filter((r) => r.visible && !r.dates)],
+    [
+      'leads',
+      'Date leads',
+      plan.filter(
+        (r) => !r.dates && r.visible && r.watch.proof.some((p) => p.dates?.length || p.hints?.length),
+      ),
+    ],
+    [
+      'reminders',
+      'Rechecks',
+      plan
+        .filter((r) => r.watch.revisit)
+        .sort((a, b) => a.watch.revisit!.getTime() - b.watch.revisit!.getTime()),
+    ],
+    ['added', 'Auto-added dates', plan.filter((r) => r.watch.outcome === 'publish')],
     ['limited', 'Limited checks', plan.filter((r) => r.visible && r.recent && r.limited)],
     ['overdue', 'Public without recent success', plan.filter((r) => r.visible && !r.recent)],
     ['all', 'All active', plan],
   ];
-  if (settings) filters.unshift(['batch', 'Daily preview', batch]);
+  if (settings)
+    filters.unshift(
+      ['batch', 'Full crawls', batch],
+      ['discovery', 'Date checks', dateBatch(plan, settings.batchSize)],
+    );
   const [selected, label, rows] = filters.find(([key]) => key === view) ?? filters[0];
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -67,14 +94,14 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
               {summary.limited} of those checked selected fields or read only part of the page.
             </Link>
           )}{' '}
-          A completed crawl does not verify a listing. Review changes before publishing. If a listing is
-          misleading, use Visibility to hold it while you check.
+          Only matching dates from a provider and an approved booking page can be added automatically. Staff
+          verification is separate.
         </p>
       </section>
       {settings && (
         <p className="text-sm">
-          Daily refresh is {settings.enabled ? 'on' : 'off'}. The preview shows up to {settings.batchSize} eligible
-          listings as of now. Selection runs at 21:00 UTC and can change before then.{' '}
+          Daily refresh is {settings.enabled ? 'on' : 'off'}. At 21:00 UTC the runner selects up to{' '}
+          {settings.batchSize} full crawls and {settings.batchSize} date checks.{' '}
           <Link className="underline" href="/admin/crawls#schedule">
             Manage schedule
           </Link>
@@ -100,8 +127,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       </p>
       {selected === 'openings' && (
         <p className="text-sm">
-          Includes the past 36 hours and next seven days. Check the provider’s public opening, session dates and
-          availability. A listed date alone does not confirm a place is available.
+          Includes the past 36 hours and next seven days. Check the provider’s public opening, session dates
+          and availability. A listed date alone does not confirm a place is available.
         </p>
       )}
       {!rows.length && <p>No listings in this group.</p>}
@@ -131,12 +158,15 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
             </p>
             <p className="font-semibold">
               {r.hold
-                ? 'Automatic checks paused'
+                ? 'Full crawl paused'
                 : r.due
-                  ? 'Eligible now'
-                  : r.next && 'Eligible ' + stamp.format(r.next)}
+                  ? 'Full crawl due'
+                  : r.next && 'Full crawl eligible ' + stamp.format(r.next)}
               {!r.hold && ' · Check every ' + r.interval + (r.interval === 1 ? ' day' : ' days')}
             </p>
+            {r.visible && (!r.dates || r.watch.outcome === 'publish') && (
+              <DateDetails row={r} admin={admin} year={year} />
+            )}
             <div className="flex gap-x-5 flex-wrap">
               {r.pending && (
                 <Link
@@ -147,7 +177,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                   Review evidence
                 </Link>
               )}
-              <Link prefetch={false} className="underline py-3" href={'/admin/camps/' + encodeURIComponent(r.id)}>
+              <Link
+                prefetch={false}
+                className="underline py-3"
+                href={'/admin/camps/' + encodeURIComponent(r.id)}
+              >
                 Edit listing
               </Link>
               {(r.draft || r.visible) && (
@@ -163,18 +197,100 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                 </Link>
               )}
               {checks.has(r.id) ? (
-                <Link prefetch={false} className="underline py-3" href={'/admin/crawl-failures?campId=' + encodeURIComponent(r.id)}>
+                <Link
+                  prefetch={false}
+                  className="underline py-3"
+                  href={'/admin/crawl-failures?campId=' + encodeURIComponent(r.id)}
+                >
                   Check this listing
                 </Link>
-              ) : r.problem && (
-                <Link prefetch={false} className="underline py-3" href={'/admin/crawl-failures?show=diagnostics&campId=' + encodeURIComponent(r.id)}>
-                  View diagnostics
-                </Link>
+              ) : (
+                r.problem && (
+                  <Link
+                    prefetch={false}
+                    className="underline py-3"
+                    href={'/admin/crawl-failures?show=diagnostics&campId=' + encodeURIComponent(r.id)}
+                  >
+                    View diagnostics
+                  </Link>
+                )
               )}
             </div>
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; year: number }) {
+  const w = row.watch;
+  const published = w.outcome === 'publish';
+  const leads = w.proof.filter((p) => p.dates?.length || p.hints?.length);
+  const state = published
+    ? 'Automatically added'
+    : w.hold
+      ? 'Paused · ' + w.hold
+      : w.due
+        ? 'Due now'
+        : w.next
+          ? stamp.format(w.next)
+          : 'Pending';
+  return (
+    <details className="rounded-xl border border-current/20 px-3 my-2">
+      <summary className="cursor-pointer py-3 font-semibold">
+        Dates · {state}
+        {w.revisit && w.hold && ' · Recheck requested ' + stamp.format(w.revisit)}
+        {!published && leads.length > 0 && ' · ' + leads.length + (leads.length === 1 ? ' lead' : ' leads')}
+      </summary>
+      <div className="pb-3 space-y-3">
+        {w.checked && (
+          <p>
+            Last date check · {stamp.format(w.checked)}
+            {w.outcome === 'undo' && ' · Additions undone'}
+          </p>
+        )}
+        {w.proof.length > 0 && (
+          <ul className="space-y-2">
+            {w.proof.map((p, i) => (
+              <li key={p.url}>
+                <a href={p.final ?? p.url} className="underline" target="_blank" rel="noopener noreferrer">
+                  {i === 0 ? 'Provider' : bookingPage(p.url) ? 'Booking page' : 'Linked page'} ↗ ·{' '}
+                  {new URL(p.final ?? p.url).pathname}
+                </a>
+                <p>
+                  {p.error
+                    ? 'Could not read · ' + p.error
+                    : p.dates?.length
+                      ? p.dates.join(' · ')
+                      : p.hints?.length
+                        ? 'Possible dates · ' + p.hints.join(' · ')
+                        : p.season
+                          ? year + ' mentioned · Check program dates'
+                          : 'No ' + year + ' dates found'}
+                </p>
+                {p.conflict && <p>Check the program, location and dates manually.</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!published && leads.length > 0 && (
+          <p>Check the exact program and venue before adding sessions in Edit listing.</p>
+        )}
+        <DateControls
+          key={w.token}
+          id={row.id}
+          token={w.token}
+          admin={admin}
+          published={published}
+          revisit={w.revisit ? denverDate(w.revisit) : null}
+          booking={w.booking}
+          options={w.proof
+            .slice(1)
+            .filter((p) => p.ref && bookingPage(p.url))
+            .map((p) => p.url)}
+        />
+      </div>
+    </details>
   );
 }
