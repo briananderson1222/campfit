@@ -37,21 +37,50 @@ export function RecordsHeading({
   count: number;
 }) {
   const base = '/admin/' + kind.toLowerCase() + 's';
-  const Icon = archived ? List : Archive;
   return (
-    <AdminHeading
-      title={kind + 's'}
-      description={archived ? count + ' archived · Open a record to restore it.' : count + ' active'}
-    >
-      <Link href={base + '/new'} className="btn-primary">
-        <Plus size={17} aria-hidden />
-        New {kind}
-      </Link>
-      <Link href={archived ? base : base + '?archived=1'} className="btn-secondary">
-        <Icon size={16} aria-hidden />
-        {archived ? 'View Active' : 'View Archived'}
-      </Link>
-    </AdminHeading>
+    <header className={styles.heading + ' ' + styles.landscape + ' ' + styles.records}>
+      <div className={styles.banner}>
+        <Foothills />
+      </div>
+      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-bark-700">{kind}s</h1>
+        <p className={styles.recordCount}>
+          {count} {archived ? 'archived' : 'active'}
+        </p>
+        <Link
+          href={base + '/new'}
+          aria-label={'New ' + kind}
+          title={'New ' + kind.toLowerCase()}
+          className={styles.create + ' btn-primary'}
+        >
+          <Plus aria-hidden />
+          <span>New {kind.toLowerCase()}</span>
+        </Link>
+      </div>
+      <nav aria-label={kind + ' records'} className={styles.recordViews}>
+        {[false, true].map((isArchive) => (
+          <Link
+            key={String(isArchive)}
+            href={isArchive ? base + '?archived=1' : base}
+            aria-current={archived === isArchive ? 'page' : undefined}
+            className="inline-flex min-h-11 items-center gap-1.5 border-b-[3px] border-transparent text-sm font-semibold text-bark-600 hover:underline aria-[current=page]:border-current aria-[current=page]:text-pine-700"
+          >
+            {isArchive ? <Archive aria-hidden size={16} /> : <List aria-hidden size={16} />}
+            {isArchive ? 'Archived' : 'Active'}
+            {archived === isArchive && (
+              <span
+                className={
+                  styles.viewCount +
+                  ' rounded-full bg-pine-100 px-2 text-xs leading-5 tabular-nums text-pine-700'
+                }
+              >
+                {count}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+    </header>
   );
 }
 

@@ -67,26 +67,20 @@ export function ProvidersTable({
     });
   }, [communityFilter, crawlFilter, pendingFilter, providers, search]);
 
+  const activeFilters = [communityFilter, pendingFilter, crawlFilter].filter(value => value !== 'ALL').length;
   const totalPending = filteredProviders.reduce((sum, provider) => sum + (provider.pendingProposals ?? 0), 0);
 
   return (
     <div className="space-y-4">
       <RecordFilters
-        active={[communityFilter, pendingFilter, crawlFilter].filter(value => value !== 'ALL').length}
+        active={activeFilters}
         reset={() => { setCommunityFilter('ALL'); setPendingFilter('ALL'); setCrawlFilter('ALL'); }}
-        summary={<>Showing {filteredProviders.length} of {providers.length} {archived} providers · {totalPending} pending camp reviews</>}
-        search={
-          <>
-            <label htmlFor="providers-search" className="mb-1 block text-sm font-semibold text-bark-500">Search</label>
-            <input
-              id="providers-search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Provider or city"
-              className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
-            />
-          </>
-        }
+        summary={search || activeFilters
+          ? <>Showing {filteredProviders.length} of {providers.length} {archived} providers</>
+          : totalPending ? <>{totalPending} pending camp {totalPending === 1 ? 'review' : 'reviews'}</> : null}
+        search={search}
+        onSearch={setSearch}
+        placeholder="Provider or city"
       >
         <div className="min-w-0">
           <label htmlFor="providers-communityFilter" className="mb-1 block text-sm font-semibold text-bark-500">Community</label>
@@ -133,7 +127,7 @@ export function ProvidersTable({
 
       {filteredProviders.length === 0 ? (
         <div className="glass-panel p-16 text-center">
-          <p className="text-lg text-bark-300">No providers match the current filters</p>
+          <p className="text-lg text-bark-300">{providers.length ? 'No providers match the current filters' : 'No ' + archived + ' providers'}</p>
         </div>
       ) : (
         <div className="glass-panel overflow-x-auto">

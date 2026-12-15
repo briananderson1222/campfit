@@ -12,7 +12,6 @@ import {
   ClipboardCheck,
   ExternalLink,
   Pencil,
-  Search,
   ShieldCheck,
 } from 'lucide-react';
 import { RecrawlButton } from './recrawl-button';
@@ -322,29 +321,9 @@ export function CampsTable({
             </>
           ) : null
         }
-        search={
-          <div className="relative">
-            <label
-              htmlFor="camps-search"
-              className="sr-only xl:not-sr-only xl:mb-1 xl:block xl:text-sm xl:font-semibold text-bark-500"
-            >
-              Search
-            </label>
-            <Search
-              size={16}
-              aria-hidden
-              className="absolute left-3 bottom-3.5 text-bark-500 pointer-events-none"
-            />
-            <input
-              id="camps-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Camp or URL"
-              className="input-field min-h-11 min-w-0 pl-9 pr-2 py-2 text-base sm:text-sm"
-            />
-          </div>
-        }
+        search={search}
+        onSearch={setSearch}
+        placeholder="Camp or URL"
       >
         <div className="min-w-0">
           <label htmlFor="camps-community" className="mb-1 block text-sm font-semibold text-bark-500">
@@ -410,7 +389,7 @@ export function CampsTable({
       )}
 
       {filteredCamps.length === 0 ? (
-        <p className="py-8 text-center text-sm text-bark-500">No camps match the current filters</p>
+        <p className="py-8 text-center text-sm text-bark-500">{camps.length ? 'No camps match the current filters' : 'No ' + archived + ' camps'}</p>
       ) : (
         <ul aria-label="Camp records" className="glass-panel divide-y divide-current/15">
           {filteredCamps.map((camp) => (

@@ -1177,6 +1177,36 @@ test('accept matching fields in bulk and open an earlier season directly for ind
   ).toEqual([{ fieldName: 'city' }, { fieldName: 'description' }]);
 });
 
+test('mobile camp actions stay clear of the last row and respect safe areas', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await login(page, 'moderator', '/admin/camps');
+  await page.addStyleTag({ content: ':root { --safe-bottom: 24px; --safe-right: 8px; }' });
+  const create = page.getByRole('link', { name: 'New Camp', exact: true });
+  const views = page.getByRole('navigation', { name: 'Camp records' });
+  const last = page.getByRole('list', { name: 'Camp records' }).getByRole('listitem').last();
+  await expect(views.getByRole('link', { name: 'Active' })).toHaveAttribute('aria-current', 'page');
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  const dock = await views.boundingBox();
+  const add = await create.boundingBox();
+  const row = await last.boundingBox();
+  expect(row!.y + row!.height).toBeLessThanOrEqual(dock!.y);
+  expect(add!.y).toBeGreaterThanOrEqual(dock!.y);
+  expect(add!.y + add!.height).toBeLessThanOrEqual(568 - 24);
+  expect(add!.x + add!.width).toBeLessThanOrEqual(320 - 8);
+  expect(add!.width).toBeGreaterThanOrEqual(44);
+  await page.getByPlaceholder('Camp or URL').fill('Clay Explorers');
+  await views.getByRole('link', { name: 'Archived' }).click();
+  await expect(page).toHaveURL(/camps\?archived=1$/);
+  await expect(page.getByPlaceholder('Camp or URL')).toHaveValue('');
+  await page.goBack();
+  await expect(page.getByPlaceholder('Camp or URL')).toHaveValue('Clay Explorers');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(create).toHaveText('New camp');
+  await expect(create).toHaveCSS('position', 'static');
+  await create.click();
+  await expect(page).toHaveURL(/admin\/camps\/new$/);
+});
+
 test('provider controls fit narrow phones and switch between active and archived records', async ({
   page,
 }) => {
@@ -1184,7 +1214,8 @@ test('provider controls fit narrow phones and switch between active and archived
   await login(page, 'admin', '/admin/providers');
   const main = page.getByRole('main');
   const create = main.getByRole('link', { name: /New Provider/ });
-  const archive = main.getByRole('link', { name: 'View Archived' });
+  const views = main.getByRole('navigation', { name: 'Provider records' });
+  const archive = views.getByRole('link', { name: 'Archived' });
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await expect.soft(create).toBeInViewport({ ratio: 1 });
@@ -1220,7 +1251,8 @@ test('provider controls fit narrow phones and switch between active and archived
   await archive.click();
   await expect(page).toHaveURL(/\/admin\/providers\?archived=1$/);
   await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toHaveCount(0);
-  await main.getByRole('link', { name: 'View Active' }).click();
+  await expect(archive).toHaveAttribute('aria-current', 'page');
+  await views.getByRole('link', { name: 'Active' }).click();
   await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
   await create.click();
   await expect(page).toHaveURL(/\/admin\/providers\/new$/);

@@ -22,7 +22,7 @@ export default async function AdminCampsPage(
   return (
     <div>
       <RecordsHeading kind="Camp" count={camps.length} archived={archived === 'archived'} />
-      <CampsTable key={searchParams.focus ?? 'all'} focus={searchParams.focus} camps={camps} archived={archived} />
+      <CampsTable key={archived + ':' + (searchParams.focus ?? 'all')} focus={searchParams.focus} camps={camps} archived={archived} />
     </div>
   );
 }

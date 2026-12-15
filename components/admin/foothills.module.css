@@ -223,3 +223,91 @@
     padding-inline: 0.5rem;
   }
 }
+
+.heading.records {
+  padding-block: 0.75rem 0;
+  margin-bottom: 1rem;
+}
+.records .scene {
+  mask-image: linear-gradient(90deg, transparent max(44%, 12rem), #000 max(78%, 16rem));
+}
+
+.records .create {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  gap: 0.375rem;
+}
+.create svg {
+  width: 1rem;
+  height: 1rem;
+}
+.recordCount {
+  display: none;
+}
+.recordViews {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+}
+@media (max-width: 39.999rem) and (min-height: 30rem) {
+  .heading.records {
+    padding-block: 1rem;
+  }
+  .records .scene .lodge {
+    max-width: 10rem;
+  }
+  .recordCount {
+    display: block;
+    flex-basis: 100%;
+    font-size: 0.875rem;
+  }
+  /* Keep the entire add target over the dock so it cannot overlap a row action. */
+  .recordViews {
+    position: fixed;
+    z-index: 29;
+    inset: auto 0 0;
+    align-items: center;
+    padding: 0.625rem calc(5rem + var(--safe-right)) calc(0.625rem + var(--safe-bottom)) calc(1rem + var(--safe-left));
+    background: var(--paper);
+    box-shadow: 0 -1px 0 #748ba155, 0 -4px 18px #07171f0d;
+    gap: 0.25rem;
+  }
+  .recordViews a {
+    border: none;
+    border-radius: 0.875rem;
+    padding-inline: 0.75rem;
+    justify-content: center;
+  }
+  .recordViews a[aria-current] {
+    background-color: var(--color-pine-100);
+    color: var(--color-pine-800);
+  }
+  :global(.dark) .recordViews a[aria-current] {
+    background-color: var(--admin-surface-selected);
+    color: var(--admin-link);
+  }
+  .records .create {
+    position: fixed;
+    bottom: calc(0.5rem + var(--safe-bottom));
+    right: calc(1rem + var(--safe-right));
+    z-index: 30;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    padding: 0;
+    box-shadow: 0 3px 8px #07171f30;
+  }
+  .create svg {
+    width: 1.625rem;
+    height: 1.625rem;
+  }
+  .create span, .viewCount {
+    display: none;
+  }
+  :global(.admin-workspace) > :has(> .records) {
+    padding-bottom: 3.5rem;
+  }
+  :global(html):has(.records) {
+    scroll-padding-bottom: calc(5.5rem + var(--safe-bottom));
+  }
+}

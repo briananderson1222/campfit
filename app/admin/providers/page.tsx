@@ -22,7 +22,7 @@ export default async function AdminProvidersPage(
   return (
     <div>
       <RecordsHeading kind="Provider" count={providers.length} archived={archived === 'archived'} />
-      <ProvidersTable providers={providers} archived={archived} />
+      <ProvidersTable key={archived} providers={providers} archived={archived} />
     </div>
   );
 }
