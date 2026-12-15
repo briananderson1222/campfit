@@ -78,3 +78,56 @@ it('requires exact, current, distinct provider and approved booking captures', (
     expect(parse(change).conflict).toBe(true);
   }
 });
+
+it('skips gift cards, general operations and duplicate page aliases before ranking', async () => {
+  const { scheduleDocuments } = await import('@/lib/ingestion/schedule-documents');
+  const gift = 'https://www.hisawyer.com/kids/schedules/gift_cards';
+  const html = `<iframe src="${gift}"></iframe><a href="/trash-schedules">Trash schedules</a>
+    <a href="/salary-schedules-policies">Salary schedules</a>
+    <a href="/schedule-a-tour">Schedule a tour</a>
+    <a href="/products/maker-camp-book">Buy our camp book</a>
+    <a href="/camps/">Summer camps</a><a href="/registration">Register</a>
+    <a href="/summer-camp-dates">2027 camp dates</a>`;
+  expect(dateLinks(html, root, null)).toEqual([
+    'https://river.example/summer-camp-dates',
+    'https://river.example/registration',
+  ]);
+  expect(bookingPage(gift)).toBe(false);
+  expect(scheduleDocuments(html, root)).not.toContain(gift);
+});
+it('keeps incidental events and season boundaries out of the session queue even on earlier captures', async () => {
+  const { dateLeads, sessionHints } = await import('@/lib/ingestion/date-links');
+  const older = {
+    url: root,
+    hints: ['June 29, 2027', 'June 2–August 13, 2027', 'June 31–July 2, 2027', '2027-06-01'],
+  };
+  expect(dateLeads([older], 2027)).toEqual([]);
+  const page = {
+    url: root,
+    ...readDatePage(
+      '<p>Summer · June 28–July 2, 2027</p><script>HOLIDAY_CAMP_DAYS=["2027-01-18"]</script>',
+      subject,
+      now,
+    ),
+  };
+  expect(sessionHints(page, 2027)).toEqual(['June 28–July 2, 2027', '2027-01-18']);
+  expect(dateLeads([page], 2028)).toEqual([]);
+  expect(
+    agreedDates(
+      root,
+      booking,
+      [...pages, { ...pages[0], url: root + '/dates', dates: [], hints: ['June 29, 2027'] }],
+      +now,
+    ),
+  ).toEqual([]);
+});
+
+it('retains public session lists and registration calendars without a camp keyword', () => {
+  const html =
+    '<a href="/session-list">Sessions</a><a href="/registration-and-scheduling/">Register</a><a href="/en/registration-dates">Dates</a>';
+  expect(dateLinks(html, root, null)).toEqual([
+    'https://river.example/session-list',
+    'https://river.example/registration-and-scheduling/',
+    'https://river.example/en/registration-dates',
+  ]);
+});

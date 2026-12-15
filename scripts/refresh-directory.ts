@@ -1,3 +1,4 @@
+import { dateLeads } from '@/lib/ingestion/date-links';
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { dateReader, discoveryRoot } from '@/lib/ingestion/date-discovery';
 import { recordDateCheck, WatchConflict } from '@/lib/admin/date-watch';
@@ -49,7 +50,7 @@ async function refresh() {
           counts.checked++;
           counts.links+=pages.length-1;
           if(pages[0].ref)counts.readable++;
-          if(pages.some(p=>p.dates?.length||p.hints?.length))counts.leads++;
+          if(dateLeads(pages,summerYear(new Date())).length)counts.leads++;
         }catch(e){
           if(e instanceof WatchConflict)counts.changed++;
           else counts.failed++;

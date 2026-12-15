@@ -1,10 +1,9 @@
+import { portals, unrelatedSchedule } from './date-links';
 import { reviewLink } from '@kontourai/directory';
 import { load } from 'cheerio';
 
 const campGuide = /(?:^|[^a-z])camps?[\s_-]+guide(?:[^a-z]|$)/i;
 
-const portals = ['www.hisawyer.com', 'www.activityhero.com', 'anc.apm.activecommunities.com',
-  'app.iclasspro.com', 'registration.campbrainregistration.com'];
 const privatePath = /(?:^|[\/_-])(?:archive\w*|login|sign-?in|account|signup|checkout|cart|logout|admin|payment|password|invite|token|reset|auth)(?:[\/_-]|$)/i;
 
 // A provider can change a linked calendar without changing the page text.
@@ -27,7 +26,7 @@ export function scheduleDocuments(body: string, pageUrl: string, includePrograms
       if (!/^https?:$/.test(url.protocol) || url.username || url.password ||
           url.search || url.href.length > 1500) return;
       url.hash = '';
-      if (url.port || privatePath.test(decodeURIComponent(url.pathname))) return;
+      if (url.port || unrelatedSchedule(url.pathname) || privatePath.test(decodeURIComponent(url.pathname))) return;
       const lead = reviewLink(pageUrl, href, portals);
       if (lead && booking.size < 5 && /^\/[a-z0-9_/-]+$/i.test(url.pathname)
           && !/[a-z0-9]{32}/i.test(url.pathname)

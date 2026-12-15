@@ -6,10 +6,10 @@ import { denverDate, summerYear } from '@/lib/types';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
 import { CAMPFIT_FETCH_USER_AGENT, createCampfitSnapshotStore } from './traverse-snapshot-store';
 
-import { portals, ultra, privatePath, bookingPage, discoveryRoot } from './date-links';
+import { portals, ultra, privatePath, bookingPage, discoveryRoot, unrelatedSchedule } from './date-links';
 export { discoveryRoot, bookingPage } from './date-links';
 
-export function dateLinks(html: string, root: string, approved: string | null) {
+export function dateLinks(html: string, root: string, approved: string | null, visited: string[] = []) {
   const $ = load(html);
   const candidates: { href: string; rank: number }[] = [];
   const calendars = new Set<string>();
@@ -26,23 +26,36 @@ export function dateLinks(html: string, root: string, approved: string | null) {
     if (!/^\/[a-z0-9/_-]{1,200}$/i.test(url.pathname) || privatePath.test(url.pathname)) return;
     const booking = bookingPage(url.href);
     const label = [node.text(), node.attr('aria-label'), node.attr('title'), url.pathname].join(' ');
-    if (/daily-schedule|events-calendar|donat|volunteer|birthday|field-trip/i.test(url.pathname)) return;
-    const calendar = /calendar|dates|sessions?|schedule/i.test(label);
+    if (
+      unrelatedSchedule(url.pathname) ||
+      /(?:^|\W)(?:gift[ _-]?cards?|gift certificates?|book a tour|buy (?:the |our )?book)\b/i.test(label)
+    )
+      return;
+    const calendar = /(?:^|[^a-z])(?:calendars?|dates|sessions?|schedules?)(?:[^a-z]|$)/i.test(label);
+    const specific = /(?:^|[^a-z])(?:camps?|summer|school[-_ ]?break|winter[-_ ]?break)(?:[^a-z]|$)/i.test(
+      label,
+    );
+    const schedulePath =
+      /(?:^|[\/_-])(?:calendar|dates|sessions?|schedules?|registration|register|enroll)(?:[\/_-]|$)/i.test(
+        url.pathname,
+      );
+    if (!specific && !booking && !frame && !schedulePath) return;
     if (
       !calendar &&
-      !/register|registration|enroll|book|summer[-_ ]?camp/i.test(label) &&
+      !/register|registration|enroll|\bbook\b|summer[-_ ]?camps?/i.test(label) &&
       !(frame && booking)
     )
       return;
     candidates.push({
       href: url.href,
-      rank: approved === url.href ? 10 : booking ? 8 : frame ? 6 : calendar ? 5 : 2,
+      rank:
+        approved === url.href ? 10 : booking ? 8 : specific && calendar ? 7 : frame ? 6 : specific ? 5 : 2,
     });
   });
   // The only permitted query is UltraCamp's exact public session-list shape.
-  const links = discoveryLinks(root, candidates, { limit: 3, externalHosts: portals });
+  const links = discoveryLinks(root, candidates, { limit: 3, externalHosts: portals, visited });
   return [...calendars, ...links]
-    .filter((s) => s !== root)
+    .filter((s) => s !== root && !visited.includes(s))
     .sort((a, b) => Number(b === approved) - Number(a === approved))
     .slice(0, 3);
 }
@@ -58,6 +71,7 @@ export type DatePage = {
   dates?: string[];
   season?: boolean;
   hints?: string[];
+  widgetDays?: string[];
   conflict?: boolean;
 };
 function same(a: unknown, b: string) {
@@ -129,6 +143,7 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
     ),
   ].filter((t) => t.includes(String(year)));
   const hints = visibleDates.slice(0, 6);
+  const widgetDays = hints.filter((h) => widget.includes(h));
   const endpoints = new Set([...dates].flatMap((pair) => pair.split('/')));
   if (
     /cancelled|canceled|postponed|rescheduled|no longer offered|registration closed/i.test(text) ||
@@ -136,7 +151,13 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
     dates.size > 16
   )
     conflict = true;
-  return { dates: [...dates].sort().slice(0, 16), conflict, season: text.includes(String(year)), hints };
+  return {
+    dates: [...dates].sort().slice(0, 16),
+    conflict,
+    season: text.includes(String(year)),
+    hints,
+    widgetDays,
+  };
 }
 
 export function agreedDates(root: string, booking: string | null, pages: DatePage[], now: number) {
@@ -153,6 +174,8 @@ export function agreedDates(root: string, booking: string | null, pages: DatePag
     pages.some((p) => (p.final && p.final !== p.url) || p.error || p.conflict || !p.ref || !p.hash || !p.at)
   )
     return [];
+  const endpoints = new Set(pages[0].dates?.flatMap((d) => d.split('/')));
+  if (pages.some((p) => p.hints?.some((d) => !endpoints.has(d)))) return [];
   const evidence = pages.filter((p) => p.url === root || p.url === booking || p.dates?.length);
   if (
     evidence.some(
@@ -226,7 +249,7 @@ export function dateReader() {
       if (cache.size > 12) cache.delete(cache.keys().next().value!);
       pages.push({ url, ...meta, ...(html ? readDatePage(html, subject, new Date()) : {}) });
       if (html && urls.length < 4 && new URL(url).origin === new URL(root).origin) {
-        for (const link of dateLinks(html, meta.final ?? url, booking)) {
+        for (const link of dateLinks(html, meta.final ?? url, booking, urls)) {
           if (link !== meta.final && !urls.includes(link)) urls.push(link);
           if (urls.length === 4) break;
         }

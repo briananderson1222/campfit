@@ -2663,8 +2663,17 @@ test('a family can watch an undated camp on a phone without saving it', async ({
 
 test('refresh queue separates daily admin settings and local moderation', async ({ page }) => {
   await login(page,'moderator','/admin/crawls');
-  await page.getByRole('link',{name:'Review refresh queue'}).click();
-  await expectRefreshFilters(page);
+  const fixture = await getTestPool().query(`
+    INSERT INTO "DateWatch"(camp,binding,kind,actor,proof)
+    SELECT c.id,md5(jsonb_build_array(c."communitySlug",c."providerId",c.name,c.city,c.address,c."websiteUrl")::text),
+      'check','fixture',jsonb_build_array(jsonb_build_object('url',c."websiteUrl",'error','network'))
+    FROM "Camp" c WHERE c.id='clay' RETURNING id`);
+  try {
+    await page.getByRole('link',{name:'Review refresh queue'}).click();
+    await expectRefreshFilters(page, true);
+  } finally {
+    await getTestPool().query('DELETE FROM "DateWatch" WHERE id=$1',[fixture.rows[0].id]);
+  }
   await page.getByRole('link',{name:/All active/}).click();
   await expect(page.locator('main')).toContainText('Clay Explorers');
   await expect(page.locator('main')).not.toContainText('Forest School');

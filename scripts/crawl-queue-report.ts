@@ -1,3 +1,5 @@
+import { dateLeads } from '@/lib/ingestion/date-links';
+import { summerYear } from '@/lib/types';
 import { coverageSummary, dailyBatch, refreshPlan } from '@/lib/admin/refresh-plan';
 import { CONTEXT_FIELDS_SQL, NEWER_FIELDS_SQL, PAST_REGISTRATION_SQL } from '@/lib/admin/review-conflicts';
 import { registrationDateInQuote } from '@/lib/ingestion/session-year';
@@ -101,10 +103,18 @@ async function report() {
     if (schema.crawl) {
       const plan = await refreshPlan(undefined, client);
       console.log('Public coverage', JSON.stringify(coverageSummary(plan)));
+      const missing=plan.filter(r=>r.visible&&!r.dates);
+      const groupCounts=(values:(string|null|undefined)[])=>{
+        const counts:Record<string,number>={};
+        for(const value of values) if(value)counts[value]=(counts[value]??0)+1;
+        return counts;
+      };
       console.log('Date discovery',JSON.stringify({
+        missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),
+        unreadable:groupCounts(missing.map(r=>r.watch.proof[0]?.error)),
         due:plan.filter(r=>r.watch.due).length, alongsideReview:plan.filter(r=>r.pending&&r.watch.due).length,
         reminders:plan.filter(r=>r.watch.revisit).length, observed:plan.filter(r=>r.watch.checked).length,
-        leads:plan.filter(r=>r.watch.proof.some(p=>p.hints?.length||p.dates?.length)).length,
+        leads:plan.filter(r=>!r.dates && r.visible && dateLeads(r.watch.proof,summerYear(new Date())).length).length,
         published:plan.filter(r=>r.watch.outcome==='publish').length,
       }));
       if (schedule?.valid) console.log('Daily eligible batch', dailyBatch(plan, {

@@ -1,4 +1,4 @@
-import { discoveryRoot } from '@/lib/ingestion/date-links';
+import { discoveryRoot, unrelatedSchedule } from '@/lib/ingestion/date-links';
 import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader } from '@/lib/ingestion/program-headings';
 import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
@@ -207,7 +207,9 @@ export function planSource(row: Source, now: number) {
       booking: row.booking ?? null,
       checked: row.checked,
       outcome: row.outcome,
-      proof: row.proof ?? [],
+      proof: (row.proof ?? []).filter(
+        (p, i) => i === 0 || !unrelatedSchedule(new URL(p.final ?? p.url).pathname),
+      ),
       hold: dateHold,
       ...dateTiming,
       revisit: row.revisit && (!row.checked || row.checked < row.revisit) && !row.dates ? row.revisit : null,
