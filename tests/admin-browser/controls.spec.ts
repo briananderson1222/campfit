@@ -1279,7 +1279,27 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await login(page, 'moderator', '/admin/crawl-failures');
   const main = page.locator('main').last();
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('AMBIGUOUS_MATCH');
-  await expect(main.getByRole('link', { name: 'Check program' })).toBeVisible();
+  await page.setViewportSize({width:320, height:720});
+  await page.context().route('https://arts.example/**', route => route.fulfill({body:'Provider page'}));
+  const provider = main.getByRole('link', { name: 'Provider page', exact: true });
+  await expect(main.getByText('Unassigned fields',{exact:true})).toBeVisible();
+  await expect(main.getByRole('link',{name:'Edit camp',exact:true})).toHaveAttribute('href','/admin/camps/paint');
+  await expect(button(page, 'Recrawl')).toBeEnabled();
+  await expect(provider).toHaveAttribute('href','https://arts.example/paint');
+  const [tab] = await Promise.all([page.waitForEvent('popup'), provider.click()]);
+  await tab.close();
+  const next = main.getByRole('article').filter({hasText:'Watercolor Workshop'});
+  await expect(next.getByRole('link', {name:'Add dates'})).toHaveAttribute('href','/admin/camps/paint#schedules');
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await next.getByRole('link', {name:'Add dates'}).click();
+  await expect(page.locator('#schedules')).toBeInViewport();
+  await page.goBack();
+  await expect(next).toBeVisible();
+  await page.route('**/api/admin/camps/paint/crawl', route => route.fulfill({ json: { runId: 'full-retry' } }));
+  const [request] = await Promise.all([page.waitForRequest('**/api/admin/camps/paint/crawl'),button(page,'Recrawl').click()]);
+  expect(request.postDataJSON()).toEqual({failedRunId:'failed',websiteUrl:'https://arts.example/paint',fullRecrawl:true});
+  await expect(main.getByRole('link',{name:'Follow retry'})).toHaveAttribute('href','/admin/crawls?runId=full-retry');
   await main.getByText('Source & details', {exact:true}).click();
   await expect(main.getByText(/compare all age ranges, dates and prices/)).toBeVisible();
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption({ label: 'Wrong program or season' });
@@ -1336,7 +1356,8 @@ test('repair a broken link, correct a rejected edit and follow the retry without
   await expect(main.locator('span').filter({ hasText: /^Missing page$/ })).toBeVisible();
   await expect(main.getByText('http-error: HTTP 404', { exact: true })).toBeHidden();
   await expect(main.getByLabel('Fix website URL')).toBeHidden();
-  await main.getByText('Source & details', {exact:true}).click();
+  await button(page,'Fix website').click();
+  await expect(main.getByLabel('Fix website URL')).toBeFocused();
   await main.getByText('Technical details', { exact: true }).click();
   await expect(main.getByText('http-error: HTTP 404', { exact: true })).toBeVisible();
   const input = main.getByLabel('Fix website URL');
@@ -1734,7 +1755,11 @@ test('moderators can isolate public camps missing season dates and see when an e
   await expect(main.getByText('Art Studio',{exact:true})).toBeVisible();
   await expect(main.getByText('Art Club',{exact:true})).toHaveCount(0);
   await main.getByRole('button',{name:'Clear shared page filter'}).click();
-  await main.getByLabel('Listing', { exact: true }).selectOption('MISSING');
+  await expect(main.getByRole('article').first()).toContainText('Art Club');
+  await main.getByText('When am I done?').click();
+  await expect(main.getByText(/A manual edit updates/)).toBeVisible();
+  await main.getByRole('button', {name:`Show 1 public camp missing ${year} dates`}).click();
+  await expect(main.getByLabel('Listing', { exact: true })).toHaveValue('MISSING');
   await expect(main.getByText('Art Club', { exact: true })).toBeVisible();
   await expect(main.getByText(/The earlier review is closed/)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
@@ -1755,6 +1780,18 @@ test('moderators can isolate public camps missing season dates and see when an e
   await main.getByLabel('Review status').selectOption('CLEAR');
   await main.getByLabel('Listing', { exact: true }).selectOption('HIDDEN');
   await expect(main.getByText('Art Draft', { exact: true })).toBeVisible();
+  await expect(button(page,'Return to drafts')).toHaveCount(0);
+  await main.getByRole('button', { name: 'Clear all filters' }).click();
+  const club = main.getByRole('article', {name:'Art Club'});
+  await club.getByText('Source & details').click();
+  await club.getByRole('button',{name:'Return to drafts'}).click();
+  const confirm = club.getByRole('button',{name:'Confirm return to drafts'});
+  await expect(confirm).toBeDisabled();
+  await club.getByLabel('Decision note').fill('Provider confirms this program closed.');
+  await confirm.click();
+  await expect(club).toContainText('Draft or hidden');
+  expect((await db.query(`SELECT "directoryStatus", "archivedAt" FROM "Camp" WHERE id='open-art'`)).rows[0])
+    .toEqual({directoryStatus:'DRAFT',archivedAt:null});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
