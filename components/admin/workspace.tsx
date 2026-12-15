@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Archive, ArrowLeft, ChevronLeft, ChevronRight, List, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Foothills } from './foothills';
 import styles from './foothills.module.css';
 
@@ -42,22 +42,8 @@ export function RecordsHeading({
       <div className={styles.banner}>
         <Foothills />
       </div>
-      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-bark-700">{kind}s</h1>
-        <p className={styles.recordCount}>
-          {count} {archived ? 'archived' : 'active'}
-        </p>
-        <Link
-          href={base + '/new'}
-          aria-label={'New ' + kind}
-          title={'New ' + kind.toLowerCase()}
-          className={styles.create + ' btn-primary'}
-        >
-          <Plus aria-hidden />
-          <span>New {kind.toLowerCase()}</span>
-        </Link>
-      </div>
-      <nav aria-label={kind + ' records'} className={styles.recordViews}>
+      <h1 className="relative font-display font-extrabold text-2xl sm:text-3xl text-bark-700">{kind}s</h1>
+      <nav aria-label={kind + ' records'} className="relative mt-1 flex flex-wrap gap-5">
         {[false, true].map((isArchive) => (
           <Link
             key={String(isArchive)}
@@ -65,15 +51,9 @@ export function RecordsHeading({
             aria-current={archived === isArchive ? 'page' : undefined}
             className="inline-flex min-h-11 items-center gap-1.5 border-b-[3px] border-transparent text-sm font-semibold text-bark-600 hover:underline aria-[current=page]:border-current aria-[current=page]:text-pine-700"
           >
-            {isArchive ? <Archive aria-hidden size={16} /> : <List aria-hidden size={16} />}
             {isArchive ? 'Archived' : 'Active'}
             {archived === isArchive && (
-              <span
-                className={
-                  styles.viewCount +
-                  ' rounded-full bg-pine-100 px-2 text-xs leading-5 tabular-nums text-pine-700'
-                }
-              >
+              <span className="rounded-full bg-pine-100 px-2 text-xs leading-5 tabular-nums text-pine-700">
                 {count}
               </span>
             )}

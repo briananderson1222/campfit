@@ -1177,7 +1177,7 @@ test('accept matching fields in bulk and open an earlier season directly for ind
   ).toEqual([{ fieldName: 'city' }, { fieldName: 'description' }]);
 });
 
-test('mobile camp actions stay clear of the last row and respect safe areas', async ({ page }) => {
+test('mobile camp tools stay together while scrolling and leave the last row clear', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await login(page, 'moderator', '/admin/camps');
   await page.addStyleTag({ content: ':root { --safe-bottom: 24px; --safe-right: 8px; }' });
@@ -1186,14 +1186,21 @@ test('mobile camp actions stay clear of the last row and respect safe areas', as
   const last = page.getByRole('list', { name: 'Camp records' }).getByRole('listitem').last();
   await expect(views.getByRole('link', { name: 'Active' })).toHaveAttribute('aria-current', 'page');
   await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
-  const dock = await views.boundingBox();
+  const filters = page.getByRole('button', { name: 'Filters', exact: true });
+  const search = page.getByPlaceholder('Camp or URL');
+  await expect(create).toBeInViewport({ ratio: 1 });
+  await expect(last).toBeInViewport({ ratio: 1 });
   const add = await create.boundingBox();
-  const row = await last.boundingBox();
-  expect(row!.y + row!.height).toBeLessThanOrEqual(dock!.y);
-  expect(add!.y).toBeGreaterThanOrEqual(dock!.y);
-  expect(add!.y + add!.height).toBeLessThanOrEqual(568 - 24);
+  expect(add!.y).toBeGreaterThanOrEqual(56);
+  expect(add!.y).toBe((await filters.boundingBox())!.y);
+  expect(add!.y).toBe((await search.boundingBox())!.y);
   expect(add!.x + add!.width).toBeLessThanOrEqual(320 - 8);
-  expect(add!.width).toBeGreaterThanOrEqual(44);
+  expect(add!.height).toBeGreaterThanOrEqual(44);
+  expect(add!.y + add!.height).toBeLessThan((await last.boundingBox())!.y);
+  await filters.click();
+  await expect(page.getByLabel('Focus', { exact: true })).toBeInViewport();
+  await filters.click();
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
   await page.getByPlaceholder('Camp or URL').fill('Clay Explorers');
   await views.getByRole('link', { name: 'Archived' }).click();
   await expect(page).toHaveURL(/camps\?archived=1$/);

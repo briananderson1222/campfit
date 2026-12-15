@@ -71,8 +71,9 @@ export function ProvidersTable({
   const totalPending = filteredProviders.reduce((sum, provider) => sum + (provider.pendingProposals ?? 0), 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-1.5 lg:space-y-4">
       <RecordFilters
+        kind="Provider"
         active={activeFilters}
         reset={() => { setCommunityFilter('ALL'); setPendingFilter('ALL'); setCrawlFilter('ALL'); }}
         summary={search || activeFilters
@@ -80,7 +81,7 @@ export function ProvidersTable({
           : totalPending ? <>{totalPending} pending camp {totalPending === 1 ? 'review' : 'reviews'}</> : null}
         search={search}
         onSearch={setSearch}
-        placeholder="Provider or city"
+        placeholder="Name or city"
       >
         <div className="min-w-0">
           <label htmlFor="providers-communityFilter" className="mb-1 block text-sm font-semibold text-bark-500">Community</label>

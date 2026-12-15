@@ -306,8 +306,9 @@ export function CampsTable({
   }, [camps, communityFilter, pageCounts, qualityFilter, search, statusFilter]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-1.5 lg:space-y-4">
       <RecordFilters
+        kind="Camp"
         active={activeFilters}
         reset={() => {
           setCommunityFilter('ALL');
