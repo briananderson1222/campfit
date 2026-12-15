@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, ClipboardList, History, Database,
-  ExternalLink, Menu, X, Users, LogOut, Building2, ShieldCheck, GitBranch,
-  AlertTriangle, Globe2, Mail,
+  ChevronDown, ClipboardList, Database, ExternalLink, LayoutDashboard, LogOut,
+  Menu, RefreshCw, Settings, X, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -20,149 +19,159 @@ interface AdminSidebarProps {
   moderatorCommunities: string[];
 }
 
-export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, isAdmin, moderatorCommunities }: AdminSidebarProps) {
-  const [open, setOpen] = useState(false);
+interface Destination {
+  href: string;
+  label: string;
+  count?: number;
+  adminOnly?: boolean;
+}
+
+interface Group {
+  name: string;
+  icon: LucideIcon;
+  links: Destination[];
+}
+
+function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmin, moderatorCommunities, close }:
+  AdminSidebarProps & { close?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
-
-  async function handleLogout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push('/auth/login');
-    router.refresh();
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const groups: Group[] = [
+    { name: "Reviews", icon: ClipboardList, links: [
+      { href: "/admin/review", label: "Camp changes", count: pendingCount },
+      { href: "/admin/provider-review", label: "Provider changes", count: pendingProviderCount },
+      { href: "/admin/directory", label: "Directory review" },
+    ] },
+    { name: "Directory records", icon: Database, links: [
+      { href: "/admin/camps", label: "Camps" },
+      { href: "/admin/providers", label: "Providers" },
+      { href: "/admin/people", label: "Camp staff", adminOnly: true },
+    ] },
+    { name: "Crawling", icon: RefreshCw, links: [
+      { href: "/admin/crawls", label: "Crawl monitor" },
+      { href: "/admin/crawl-failures", label: "Crawl follow-up" },
+      { href: "/admin/aggregators", label: "Discovery sources" },
+    ] },
+    { name: "Site administration", icon: Settings, links: [
+      { href: "/admin/trust", label: "Trust Ops", adminOnly: true },
+      { href: "/admin/inbox", label: "Private requests", adminOnly: true },
+      { href: "/admin/users", label: "User accounts", adminOnly: true },
+    ] },
+  ];
+  const active = (href: string) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/'));
+  function link({ href, label, count }: Destination) {
+    const current = active(href);
+    return (
+      <Link key={href} href={href} onClick={close} aria-current={current ? "page" : undefined}
+        className={cn("flex items-center gap-2 rounded-xl px-3 text-sm min-h-11",
+          current ? "bg-pine-100 text-pine-900 font-bold" : "text-pine-100 hover:bg-pine-600 hover:text-white")}>
+        {href === '/admin' && <LayoutDashboard size={17} aria-hidden />}
+        {label}
+        {!!count && <span className={cn("ml-auto rounded-full min-w-6 px-1.5 py-0.5 text-center text-xs font-bold",
+          current ? "bg-pine-700 text-white" : "bg-pine-100 text-pine-900")}>
+          {count > 99 ? "99+" : count}<span className="sr-only"> pending</span>
+        </span>}
+      </Link>
+    );
   }
 
-  const navLinks = [
-    { href: "/admin", icon: <LayoutDashboard className="w-4 h-4" />, label: "Dashboard", exact: true },
-    { href: "/admin/directory", icon: <Globe2 className="w-4 h-4" />, label: "Directory review" },
-    { href: "/admin/review", icon: <ClipboardList className="w-4 h-4" />, label: "Review Queue", badge: pendingCount },
-    { href: "/admin/provider-review", icon: <GitBranch className="w-4 h-4" />, label: "Provider Review", badge: pendingProviderCount },
-    { href: "/admin/crawls", icon: <History className="w-4 h-4" />, label: "Crawl Monitor" },
-    { href: "/admin/crawl-failures", icon: <AlertTriangle className="w-4 h-4" />, label: "Crawl follow-up" },
-    { href: "/admin/providers", icon: <Building2 className="w-4 h-4" />, label: "Providers" },
-    { href: "/admin/aggregators", icon: <Globe2 className="w-4 h-4" />, label: "Aggregators" },
-    { href: "/admin/camps", icon: <Database className="w-4 h-4" />, label: "Camp Data" },
-    { href: "/admin/people", icon: <Users className="w-4 h-4" />, label: "People" },
-    { href: "/admin/trust", icon: <ShieldCheck className="w-4 h-4" />, label: "Trust Ops" },
-    { href: "/admin/inbox", icon: <Mail className="w-4 h-4" />, label: "Private requests" },
-    { href: "/admin/users", icon: <Users className="w-4 h-4" />, label: "Users" },
-  ].filter((link) => isAdmin || !['/admin/inbox', '/admin/trust', '/admin/users', '/admin/people'].includes(link.href));
+  async function signOut() {
+    setSignOutFailed(false);
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+      close?.();
+      router.replace('/auth/login');
+      router.refresh();
+    } catch {
+      setSignOutFailed(true);
+    }
+  }
 
-  const isActive = (href: string, exact = false) =>
-    exact ? pathname === href : pathname === href || pathname.startsWith(href + "/");
-
-  const SidebarContent = () => (
-    <>
-      <div className="px-4 py-5 border-b border-pine-600 flex items-center justify-between">
-        <div>
-          <Link href="/admin" onClick={() => setOpen(false)} className="font-display font-bold text-lg text-cream-100 tracking-tight">
-            Camp<span className="text-terracotta-300">Fit</span>{" "}
-            <span className="text-pine-300 font-normal text-sm">Admin</span>
-          </Link>
-          <p className="text-xs text-pine-200 mt-0.5 truncate max-w-[160px]" title={userEmail}>{userEmail}</p>
-          <p className="text-[11px] text-pine-300 mt-1">
-            {isAdmin ? 'Global admin' : `Moderator · ${moderatorCommunities.join(', ') || 'scoped'}`}
-          </p>
-        </div>
-        <button
-          aria-label="Close admin menu"
-          className="lg:hidden p-3 rounded-lg hover:bg-pine-600 text-pine-300"
-          onClick={() => setOpen(false)}
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      <nav className="flex-1 px-2 py-4 space-y-1">
-        {navLinks.map(({ href, icon, label, exact, badge }) => (
-          <Link
-            key={href}
-            aria-current={isActive(href, exact) ? "page" : undefined}
-            href={href}
-            onClick={() => setOpen(false)}
-            className={cn(
-              "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
-              isActive(href, exact)
-                ? "bg-pine-600 text-cream-100 font-medium"
-                : "text-pine-200 hover:bg-pine-600 hover:text-cream-100"
-            )}
-          >
-            {icon}
-            {label}
-            {badge != null && badge > 0 && (
-              <span className="ml-auto bg-terracotta-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-5 text-center">
-                {badge > 99 ? "99+" : badge}
-              </span>
-            )}
-          </Link>
-        ))}
-      </nav>
-
-      <div className="px-3 py-4 border-t border-pine-600 space-y-2">
-        <Link
-          href="/"
-          className="flex items-center gap-2 text-xs text-pine-200 hover:text-cream-100 transition-colors"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-          View site
+  return <>
+    <div className="flex items-center justify-between gap-2 border-b border-pine-200/25 px-5 py-4">
+      <div className="min-w-0">
+        <Link href="/admin" onClick={close} className="font-display text-xl font-bold text-cream-100">
+          Camp<span className="text-terracotta-300">Fit</span>
         </Link>
-        <div className="flex items-center justify-between pt-1">
-          <ThemeToggle className="text-pine-200 hover:text-cream-100 hover:bg-pine-600 dark:text-pine-300 dark:hover:text-pine-100 dark:hover:bg-pine-600" />
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 text-xs text-pine-200 hover:text-red-300 transition-colors px-2 py-1.5 rounded-lg hover:bg-pine-600"
-            title="Sign out"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign out
-          </button>
-        </div>
+        <p className="mt-1 text-xs text-pine-200 [overflow-wrap:anywhere]">
+          {isAdmin ? 'Site admin' : 'Moderator · ' + moderatorCommunities.join(', ')}
+        </p>
       </div>
-    </>
-  );
-
-  return (
-    <>
-      {/* Mobile top bar */}
-      <div className="lg:hidden fixed top-[var(--safe-top)] left-[var(--safe-left)] right-[var(--safe-right)] z-40 flex items-center justify-between px-4 h-14 bg-pine-700 border-b border-pine-600">
-        <Link href="/admin" className="font-display font-bold text-cream-100">
-          Camp<span className="text-terracotta-300">Fit</span>{" "}
-          <span className="text-pine-300 font-normal text-sm">Admin</span>
+      {close && <button aria-label="Close admin menu" className="rounded-xl p-3 hover:bg-pine-600" onClick={close}><X size={20}/></button>}
+    </div>
+    <nav key={pathname} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
+      {link({ href: '/admin', label: 'Dashboard' })}
+      {groups.map(({name, icon: Icon, links}) => {
+        const items = links.filter(item => isAdmin || !item.adminOnly);
+        if (!items.length) return null;
+        const selected = items.some(item => active(item.href));
+        const total = items.reduce((n, item) => n + (item.count ?? 0), 0);
+        return <details key={name} open={selected || (pathname === '/admin' && name === 'Reviews')} className="group">
+          <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm font-semibold hover:bg-pine-600 [&::-webkit-details-marker]:hidden",
+            selected && "text-white")}>
+            <Icon size={17} aria-hidden />{name}
+            {!!total && <span className="rounded-full bg-pine-100 px-2 py-0.5 text-xs font-bold text-pine-900 group-open:hidden">
+              {total > 99 ? "99+" : total}<span className="sr-only"> pending changes</span>
+            </span>}
+            <ChevronDown size={16} aria-hidden className="ml-auto transition-transform group-open:rotate-180"/>
+          </summary>
+          <div className="mb-2 ml-5 space-y-1 border-l border-pine-200/30 pl-2">
+            {items.map(link)}
+          </div>
+        </details>;
+      })}
+    </nav>
+    <div className="border-t border-pine-200/25 px-4 py-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <Link href="/" onClick={close} className="flex min-h-11 items-center gap-2 rounded-xl px-2 hover:bg-pine-600">
+          <ExternalLink size={16} aria-hidden /> View site
         </Link>
-        <button
-          aria-expanded={open}
-          aria-label="Open admin menu"
-          onClick={() => setOpen(true)}
-          className="p-3 rounded-lg hover:bg-pine-600 text-pine-200"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
+        <ThemeToggle className="p-3.5 text-pine-100 hover:text-white hover:bg-pine-600 dark:text-pine-100 dark:hover:bg-pine-600"/>
       </div>
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-2 text-xs text-pine-200 hover:bg-pine-600 [&::-webkit-details-marker]:hidden">
+          <span className="truncate" title={userEmail}>{userEmail}</span>
+          <ChevronDown size={16} aria-hidden className="ml-auto shrink-0 group-open:rotate-180"/>
+        </summary>
+        <button className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 hover:bg-pine-600" onClick={signOut}>
+          <LogOut size={16} aria-hidden/> Sign out
+        </button>
+        {signOutFailed && <p role="alert" className="text-sm text-cream-100">Could not sign out. Try again.</p>}
+      </details>
+    </div>
+  </>;
+}
 
-      {/* Mobile overlay */}
-      {open && (
-        <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/50"
-          onClick={() => setOpen(false)}
-        />
-      )}
+export function AdminSidebar(props: AdminSidebarProps) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const close = () => { if (desktop.matches) drawer.current?.close(); };
+    desktop.addEventListener('change', close);
+    return () => desktop.removeEventListener('change', close);
+  }, []);
 
-      {/* Mobile drawer */}
-      <aside
-        inert={!open}
-        onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
-        className={cn(
-          "lg:hidden fixed inset-y-0 left-0 z-50 pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] overflow-y-auto w-[calc(16rem+var(--safe-left))] bg-pine-700 text-pine-100 flex flex-col transition-transform duration-200",
-          open ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        <SidebarContent />
-      </aside>
-
-      {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-56 shrink-0 bg-pine-700 text-pine-100 flex-col">
-        <SidebarContent />
-      </aside>
-    </>
-  );
+  return <>
+    <div className="fixed top-[var(--safe-top)] left-[var(--safe-left)] right-[var(--safe-right)] z-40 flex h-14 items-center justify-between border-b border-pine-600 bg-pine-700 px-4 lg:hidden">
+      <Link href="/admin" className="font-display font-bold text-cream-100">
+        Camp<span className="text-terracotta-300">Fit</span> <span className="font-normal text-pine-200">Admin</span>
+      </Link>
+      <button aria-expanded={open} aria-controls="admin-menu" aria-label="Open admin menu"
+        onClick={() => { drawer.current?.showModal(); setOpen(true); }}
+        className="rounded-lg p-3 text-pine-100 hover:bg-pine-600"><Menu size={20}/></button>
+    </div>
+    <dialog id="admin-menu" ref={drawer} aria-label="Admin menu" onClose={() => setOpen(false)}
+      onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}
+      className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[min(19rem,93vw)] max-w-none bg-pine-700 text-pine-100 backdrop:bg-black/50">
+      <div className="flex min-h-full flex-col pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)]">
+        <AdminNavigation {...props} close={() => drawer.current?.close()} />
+      </div>
+    </dialog>
+    <aside className="sticky top-[var(--safe-top)] hidden h-[calc(100dvh-var(--safe-top)-var(--safe-bottom))] w-64 shrink-0 flex-col overflow-y-auto bg-pine-700 text-pine-100 lg:flex">
+      <AdminNavigation {...props} />
+    </aside>
+  </>;
 }

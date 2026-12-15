@@ -21,7 +21,7 @@ export function SaveButton({
   const saved = isSaved(campId);
   const loading = isSaving(campId);
 
-  const sizeClasses = { sm: "w-8 h-8", md: "w-10 h-10", lg: "w-12 h-12" };
+  const sizeClasses = { sm: "w-8 h-8", md: "w-11 h-11", lg: "w-12 h-12" };
   const iconSizes = { sm: "w-4 h-4", md: "w-5 h-5", lg: "w-6 h-6" };
 
   return (
@@ -30,7 +30,7 @@ export function SaveButton({
       onClick={() => setSaved(campId, !saved)}
       disabled={!ready || loading}
       className={cn(
-        "rounded-full flex items-center justify-center gap-2 transition-all duration-300",
+        "shrink-0 rounded-full flex items-center justify-center gap-2 transition-all duration-300",
         "border shadow-sm hover:shadow-md active:scale-95",
         saved
           ? "bg-terracotta-50 border-terracotta-200 text-terracotta-600 dark:bg-[var(--night-input)] dark:text-terracotta-200 dark:border-terracotta-300"

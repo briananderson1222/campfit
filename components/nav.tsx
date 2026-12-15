@@ -10,6 +10,7 @@ import {
   Compass,
   CalendarDays,
   Heart,
+  Users,
   GitCompareArrows,
   Menu,
   X,
@@ -30,6 +31,8 @@ import { useLang } from "@/lib/i18n/lang-context";
 
 export function Nav({ install }: { install: InstallOptions }) {
   const toggle = useRef<HTMLButtonElement>(null);
+  const accountToggle = useRef<HTMLButtonElement>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const ready = useHydrated();
@@ -84,12 +87,17 @@ export function Nav({ install }: { install: InstallOptions }) {
   }, []);
 
   const handleSignOut = async () => {
-    setMobileOpen(false);
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    setUserMenuOpen(false);
-    router.push("/");
-    router.refresh();
+    setSignOutFailed(false);
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+      setMobileOpen(false);
+      setUserMenuOpen(false);
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setSignOutFailed(true);
+    }
   };
 
   const userInitial = user?.user_metadata?.name?.[0]?.toUpperCase()
@@ -98,7 +106,11 @@ export function Nav({ install }: { install: InstallOptions }) {
 
   return (
     <nav onKeyDown={event => {
-      if (event.key === "Escape" && mobileOpen) {
+      if (event.key !== "Escape") return;
+      if (userMenuOpen) {
+        setUserMenuOpen(false);
+        accountToggle.current?.focus();
+      } else if (mobileOpen) {
         setMobileOpen(false);
         toggle.current?.focus();
       }
@@ -130,13 +142,21 @@ export function Nav({ install }: { install: InstallOptions }) {
           <NavLink href="/dashboard" icon={<Heart className="w-4 h-4" />}>
             {t("nav.saved")}
           </NavLink>
+          <NavLink href="/plan" icon={<Users className="w-4 h-4" />}>
+            {t("nav.together")}
+          </NavLink>
           <div className="w-px h-6 bg-cream-400/60 mx-2" />
           <ThemeToggle />
           <LangToggle />
 
           {user ? (
-            <div className="relative">
+            <div className="relative" onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setUserMenuOpen(false);
+            }}>
               <button
+                ref={accountToggle}
+                aria-label={t("nav.account")}
+                aria-expanded={userMenuOpen}
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-cream-200/60 dark:hover:bg-bark-600/60 transition-colors"
               >
@@ -183,6 +203,7 @@ export function Nav({ install }: { install: InstallOptions }) {
                       <LogOut className="w-4 h-4" />
                       {t("nav.signOut")}
                     </button>
+                    {signOutFailed && <p role="alert" className="px-4 pb-3 text-sm">{t("nav.signOutFailed")}</p>}
                   </div>
                 </>
               )}
@@ -246,6 +267,9 @@ export function Nav({ install }: { install: InstallOptions }) {
             >
               {t("nav.savedCamps")}
             </MobileNavLink>
+            <MobileNavLink href="/plan" icon={<Users className="w-5 h-5" />} onClick={() => setMobileOpen(false)}>
+              {t("nav.together")}
+            </MobileNavLink>
             <div className="mt-2 px-2 space-y-2">
               <div className="flex items-center justify-between px-1 py-1">
                 <span className="text-sm text-bark-400 dark:text-cream-400 font-medium">{t("nav.theme")}</span>
@@ -265,6 +289,7 @@ export function Nav({ install }: { install: InstallOptions }) {
                   {t("nav.adminPortal")}
                 </Link>
               )}
+              {user && signOutFailed && <p role="alert" className="text-sm">{t("nav.signOutFailed")}</p>}
               {user ? (
                 <button
                   onClick={handleSignOut}
@@ -300,13 +325,15 @@ function NavLink({
   icon: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const current = usePathname() === href.split('?')[0];
   return (
     <Link
+      aria-current={current ? "page" : undefined}
       prefetch={false}
       href={href}
       onNavigate={() => resumeAreaList(href)}
       className={cn(
-        "flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium font-body",
+        "flex items-center gap-1.5 px-2 py-3 rounded-xl text-sm font-medium font-body aria-[current=page]:underline underline-offset-4",
         "text-bark-400 hover:text-bark-600 hover:bg-cream-200/60",
         "dark:text-cream-400 dark:hover:text-cream-200 dark:hover:bg-bark-600/60",
         "transition-all duration-200"
@@ -329,13 +356,15 @@ function MobileNavLink({
   children: React.ReactNode;
   onClick: () => void;
 }) {
+  const current = usePathname() === href.split('?')[0];
   return (
     <Link
+      aria-current={current ? "page" : undefined}
       prefetch={false}
       href={href}
       onNavigate={() => resumeAreaList(href)}
       onClick={onClick}
-      className="flex items-center gap-3 px-3 py-3 rounded-xl text-bark-500 dark:text-cream-300 hover:bg-cream-200/60 dark:hover:bg-bark-600/60 font-medium transition-colors"
+      className="flex items-center gap-3 px-3 py-3 rounded-xl aria-[current=page]:underline underline-offset-4 text-bark-500 dark:text-cream-300 hover:bg-cream-200/60 dark:hover:bg-bark-600/60 font-medium transition-colors"
     >
       {icon}
       {children}

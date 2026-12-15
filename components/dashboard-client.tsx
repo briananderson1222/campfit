@@ -128,7 +128,7 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
         <a className="underline py-3" href="#following">Following</a>
       </nav>}
       {/* Save limit bar */}
-      {!isPremium && <div className="mb-8 animate-fade-up stagger-1">
+      {!isPremium && savedCamps.length > 0 && <div className="mb-5 animate-fade-up stagger-1">
         <div className="h-2 rounded-full bg-cream-300/60 overflow-hidden">
           <div
             className="h-full rounded-full bg-gradient-to-r from-pine-400 to-pine-500 transition-all duration-500"
@@ -143,34 +143,16 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
         )}
       </div>}
 
-      <section className="glass-panel p-4 mb-6 flex flex-wrap gap-4 items-center justify-between">
-        <div className="flex-1 basis-56">
-          <h2 className="font-display font-bold text-lg">{!isPremium && freeSaveLimit === 5 ? "Double your free saves" : "Plan with a friend"}</h2>
-          <p className="text-sm mt-1">{!isPremium && freeSaveLimit === 5
-            ? "You both get 10 saves when a new parent joins, verifies their email and saves a camp."
-            : "Send a link with up to three camps. Your list stays private."}</p>
-        </div>
-        <InviteParents fromSaved camps={savedCamps.map(({ camp }) => ({ name: camp.name, slug: camp.slug }))} />
-      </section>
-
       {savedCamps.length > 0 && (
         <p className="mb-4 text-sm text-bark-500 dark:text-cream-300">
           Registration emails may not arrive. Check opening dates on each camp’s website.
         </p>
       )}
-      <section className="glass-panel p-4 mb-6 flex flex-wrap gap-4 items-center justify-between">
-        <div className="flex-1 basis-56">
-          <h2 className="font-display font-bold text-lg">Find a week together</h2>
-          <p className="text-sm mt-1">Compare summer weeks and mark sessions privately with another family.</p>
-        </div>
-        <Link href="/plan" className="btn-secondary">Plan together</Link>
-      </section>
-      {following}
       <SavedWeeks saves={savedCamps} />
       {/* Saved camps list */}
-      <div id="saved-list" className="scroll-mt-24 space-y-4 mb-12">
+      <div id="saved-list" className="scroll-mt-24 space-y-4 mb-6">
         {savedCamps.length === 0 ? (
-          <div className="text-center py-16 glass-panel">
+          <div className="text-center p-6 glass-panel">
             <Heart className="w-10 h-10 mx-auto mb-3 text-bark-300 opacity-40" />
             <h3 className="font-display font-bold text-bark-500 text-lg mb-2">
               No saved camps yet
@@ -272,7 +254,26 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
           })
         )}
       </div>
+      {following}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <section className="glass-panel p-4 flex flex-col items-start gap-4 justify-between">
+          <div className="min-w-0">
+            <h2 className="font-display font-bold text-lg">{!isPremium && freeSaveLimit === 5 ? "Double your free saves" : "Invite a friend"}</h2>
+            <p className="text-sm mt-1">{!isPremium && freeSaveLimit === 5
+              ? "You both get 10 saves when a new parent joins, verifies their email and saves a camp."
+              : "Send a link with up to three camps. Your list stays private."}</p>
+          </div>
+          <InviteParents fromSaved camps={savedCamps.map(({ camp }) => ({ name: camp.name, slug: camp.slug }))} />
+        </section>
 
+        <section className="glass-panel p-4 flex flex-col items-start gap-4 justify-between">
+          <div className="min-w-0">
+            <h2 className="font-display font-bold text-lg">Plan a week together</h2>
+            <p className="text-sm mt-1">Compare summer weeks and mark sessions privately with another family.</p>
+          </div>
+          <Link href="/plan" className="btn-secondary">Plan together</Link>
+        </section>
+      </div>
     </div>
   );
 }

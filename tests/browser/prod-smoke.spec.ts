@@ -61,6 +61,10 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await expectOkNavigation(page, '/admin');
   await expectMailPanel(page);
+  await expectOkNavigation(page, '/admin/trust');
+  await expect(page.getByRole('region', { name: 'Review flags' })).toBeVisible();
+  const adminMenu = page.getByRole('navigation', { name: 'Admin navigation' });
+  await expect(adminMenu.getByRole('link', { name: 'Trust Ops' })).toHaveAttribute('aria-current', 'page');
 
   // Check queue availability without opening a live report or starting a crawl.
   await expectOkNavigation(page, '/admin/review?tab=reports');

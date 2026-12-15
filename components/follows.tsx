@@ -85,13 +85,13 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
     } finally { setPending(false); }
   }
 
-  return <div id="follow" className="mt-4 grid scroll-mt-28 items-center gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+  return <div id="follow" className="mt-3 flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
     {saved === key ? <a className="btn-secondary" href="/dashboard">Following · View in Saved</a> :
-      <button type="button" className="btn-secondary" onClick={save} disabled={!hydrated || pending}>
+      <button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={save} disabled={!hydrated || pending}>
         {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
       </button>}
     <div>
-      <p>{label} · New matches appear privately in <Link className="underline" href="/dashboard">Saved</Link>.</p>
+      <p>{label !== 'All camps' && <span className="font-semibold">{label} · </span>}New matches in <Link className="underline" href="/dashboard">Saved</Link>.</p>
       {hasQuery && <p>Search text is excluded.</p>}
       {error && <p role="alert">{error}</p>}
     </div>
@@ -128,8 +128,8 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 
   return <section id="following" aria-label="Following" className="scroll-mt-24 glass-panel mb-6 p-5 text-sm">
     <h2 className="font-display text-xl font-bold">Following</h2>
-    <p className="my-2">Follow <Link className="underline" href="/c/colorado">cities, areas or a filtered search</Link>, or follow schedule and registration updates on a camp page. New matches appear here. Weekly email is opt-in.</p>
-    {rows.length ? digest : <p id="weekly">Weekly email is off. Follow a search first to get updates here.</p>}
+    <p className="my-2">Follow <Link className="underline" href="/c/colorado">a place or search</Link> for new matches. Follow a camp for schedule and registration updates.</p>
+    {rows.length ? digest : <p id="weekly">Weekly email is optional once you follow a search.</p>}
     {error && <p role="alert">{error}</p>}
     {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">
       <div className="flex flex-wrap justify-between items-center gap-2">

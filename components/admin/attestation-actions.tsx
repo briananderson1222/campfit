@@ -49,7 +49,7 @@ export function AttestationActions({
         ) : (
           <Check className="h-3.5 w-3.5" />
         )}
-        {status === 'INVALIDATED' ? 'Reactivate' : 'Mark rechecked'}
+        {status === 'INVALIDATED' ? 'Reactivate' : 'Rechecked'}
       </button>
       {status === 'ACTIVE' && (
         <button

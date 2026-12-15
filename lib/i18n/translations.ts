@@ -5,9 +5,12 @@ export type TranslationKey =
   | "nav.explore"
   | "nav.calendar"
   | "nav.compare"
+  | "nav.together"
+  | "nav.account"
   | "nav.saved"
   | "nav.signIn"
   | "nav.signOut"
+  | "nav.signOutFailed"
   | "nav.myDashboard"
   | "nav.adminPortal"
   | "nav.exploreCamps"
@@ -97,8 +100,11 @@ const en: Record<TranslationKey, string> = {
   "nav.calendar": "Calendar",
   "nav.compare": "Compare",
   "nav.saved": "Saved",
+  "nav.together": "Together",
+  "nav.account": "Account menu",
   "nav.signIn": "Sign In",
   "nav.signOut": "Sign Out",
+  "nav.signOutFailed": "Could not sign out. Try again.",
   "nav.myDashboard": "My Dashboard",
   "nav.adminPortal": "Admin Portal",
   "nav.exploreCamps": "Explore Camps",
@@ -189,8 +195,11 @@ const es: Record<TranslationKey, string> = {
   "nav.calendar": "Calendario",
   "nav.compare": "Comparar",
   "nav.saved": "Guardados",
+  "nav.together": "Juntos",
+  "nav.account": "Menú de cuenta",
   "nav.signIn": "Iniciar sesión",
   "nav.signOut": "Cerrar sesión",
+  "nav.signOutFailed": "No se pudo cerrar la sesión. Inténtalo de nuevo.",
   "nav.myDashboard": "Mi panel",
   "nav.adminPortal": "Portal de administración",
   "nav.exploreCamps": "Explorar campamentos",
