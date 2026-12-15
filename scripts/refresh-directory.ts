@@ -1,5 +1,7 @@
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
-import { scheduledTargets } from '@/lib/admin/refresh-plan';
+import { dateReader, discoveryRoot } from '@/lib/ingestion/date-discovery';
+import { recordDateCheck, WatchConflict } from '@/lib/admin/date-watch';
+import { dateBatch, refreshPlan, scheduledTargets } from '@/lib/admin/refresh-plan';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
 import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
@@ -27,6 +29,37 @@ async function refresh() {
   if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
   const campSlugs = parseRefreshSlugs(process.env.REFRESH_CAMP_SLUGS, process.env.REFRESH_SCOPE, limit);
   const dry = process.env.DRY_RUN !== 'false';
+  if (scheduled || process.env.REFRESH_SCOPE === 'discover-dates') {
+    const plan = await refreshPlan();
+    const requested = campSlugs ? plan.filter(row => campSlugs.includes(row.watch.slug!)) : plan;
+    if (campSlugs && (!exactDateSelection(campSlugs, requested, new Map(requested.map(r=>[r.id,r.watch.slug!]))) || limit>30))
+      throw Object.assign(new Error('Check targets'),{code:'INVALID_DISCOVERY_TARGETS'});
+    const batch = dateBatch(requested,limit);
+    log('Date discovery',JSON.stringify({dry,requested:campSlugs?.length,selected:batch.length,alongsideReview:batch.filter(r=>r.pending).length}));
+    if (!dry && batch.length) {
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
+      const read=dateReader();
+      const counts={checked:0,changed:0,failed:0,links:0,readable:0,leads:0,added:0};
+      for (const row of batch) {
+        try {
+          const pages=await read(row.id,discoveryRoot(row.websiteUrl)!,row.watch.booking,{
+            name:row.name,city:row.watch.city!,address:row.watch.address!
+          });
+          counts.added+=await recordDateCheck(row,pages);
+          counts.checked++;
+          counts.links+=pages.length-1;
+          if(pages[0].ref)counts.readable++;
+          if(pages.some(p=>p.dates?.length||p.hints?.length))counts.leads++;
+        }catch(e){
+          if(e instanceof WatchConflict)counts.changed++;
+          else counts.failed++;
+        }
+      }
+      log('Date observations',JSON.stringify(counts));
+      if(counts.failed || (counts.checked && !counts.readable)) process.exitCode=1;
+    }
+    if(!scheduled)return;
+  }
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';

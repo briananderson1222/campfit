@@ -2669,7 +2669,18 @@ test('refresh queue separates daily admin settings and local moderation', async 
   await expect(page.locator('main')).toContainText('Clay Explorers');
   await expect(page.locator('main')).not.toContainText('Forest School');
   await expect(page.getByRole('link',{name:'Manage schedule'})).toHaveCount(0);
-  await expect(page.getByRole('link',{name:/Daily preview/})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:/^Full crawls|^Date checks/})).toHaveCount(0);
+  await page.setViewportSize({width:320,height:800});
+  const row=page.getByRole('listitem').filter({has:page.getByRole('heading',{name:/Clay Explorers/})}).last();
+  await row.locator('summary').click();
+  await row.getByLabel('Schedule release').fill('2029-01-19');
+  await row.getByRole('button',{name:'Set recheck'}).click();
+  await expect(row.getByText(/Jan 19, 2029/).first()).toBeVisible();
+  await expect(row.getByRole('button',{name:'Approve booking page'})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if(!(await row.getByRole('button',{name:'Clear date'}).isVisible()))await row.locator('summary').click();
+  await row.getByRole('button',{name:'Clear date'}).click();
+  await expect(row.getByText(/Jan 19, 2029/)).toHaveCount(0);
 });
 
 test('local search and provider clicks count once per milestone and send no search text', async ({ page }) => {
