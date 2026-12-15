@@ -64,6 +64,8 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
     week.start === initialWeek || camps.some(camp => scheduledInWeek(camp, week))), [camps, initialWeek]);
 
   const pending = effective.dateView === "pending";
+  const moreFilters = [filters.ageGroup, filters.campType, filters.maxCost, filters.category,
+    filters.dayHours, filters.dateView || filters.sessionYear].filter(Boolean).length;
   const results = useMemo(() => {
     const rows = searchCamps(camps, { ...effective, query: search });
     if (sort === "name") rows.sort((a, b) => a.camp.name.localeCompare(b.camp.name, 'en'));
@@ -93,8 +95,8 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   const clear = () => { setQuery(""); setFilters({}); setExpanded({key:"",limit:batch}); };
   const chip = (active: boolean) => cn("filter-chip", active ? "filter-chip-active" : "filter-chip-inactive");
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-10">
-      <header className="space-y-3">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 sm:py-8">
+      <header className="space-y-2">
         <div className="flex items-center justify-between gap-3 text-sm font-semibold">
           <Link href="/" className="underline underline-offset-4">Change area</Link>
           {initialPlaces ? <Link href={placesPath(filters,!calendar)} onNavigate={()=>resumeAreaList(placesPath(filters,!calendar))} className="inline-flex gap-2 items-center py-2 underline underline-offset-4">
@@ -106,7 +108,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
         <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-bark-700 dark:text-cream-100">
           {calendar ? 'Summer '+SUMMER_YEAR+' calendar in ' : 'Find camps in '}{slug === "denver" ? "the Denver area" : displayName}
         </h1>
-        {slug === 'denver' && <p className="text-sm">Includes nearby towns and overnight camps farther away. Choose a city to narrow the list.</p>}
+        {slug === 'denver' && <p className="text-sm">Includes nearby towns and overnight camps farther away.</p>}
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-bark-500 dark:text-cream-300">
           <p>{coverageText(coverage)}</p>
           {reviews && <details className="max-w-xl">
@@ -116,9 +118,9 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
         </div>
       </header>
       {initialPlaces ? <PlacesPicker cities={options.cities} filters={filters} onChange={setFilters} ready={ready}/> :
-        <Link className="inline-block mt-3 py-2 text-sm font-semibold underline" href={placesPath({cities:filters.city?[filters.city]:undefined})}>Search across Colorado cities</Link>}
-      <div className="mt-3 min-w-0">
-        <SearchBar inputRef={inputRef} filtersOpen={showFilters} ready={ready} value={query}
+        <Link className="inline-block mt-1 py-2 text-sm font-semibold underline" href={placesPath({cities:filters.city?[filters.city]:undefined})}>Search across Colorado cities</Link>}
+      <div className="mt-2 min-w-0">
+        <SearchBar activeFilters={moreFilters} inputRef={inputRef} filtersOpen={showFilters} ready={ready} value={query}
           onChange={setQuery} onFilterToggle={() => setShowFilters(!showFilters)} size="lg" />
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
@@ -149,7 +151,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
             </select>
           </label>
         )}
-        {!calendar && <label className="grid min-w-0 gap-1 text-sm font-semibold">
+        {!calendar && <label className={cn("grid min-w-0 gap-1 text-sm font-semibold", !showFilters && !filters.dateView && !filters.sessionYear && "max-sm:hidden")}>
           Session dates
           <select className="input-field h-12 min-w-0 text-base font-normal" aria-label="Session dates"
             disabled={!ready} value={filters.dateView ?? (filters.sessionYear ? "year" : "")}
@@ -167,7 +169,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
           </select>
         </label>}
       </div>
-      <div className="my-4 flex flex-wrap items-center gap-2">
+      <div className={cn("my-4 flex flex-wrap items-center gap-2", !showFilters && !filters.category && !filters.dayHours && "max-sm:hidden")}>
         {camps.some(c => c.schedules.length > 0) && <button disabled={!ready || pending} aria-pressed={!!filters.dayHours}
           onClick={() => setFilters(f => ({ ...f, dayHours: f.dayHours ? undefined : '09-16' }))}
           className={chip(!!filters.dayHours)}>Covers 9 AM–4 PM</button>}
@@ -188,16 +190,16 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
         onFiltersChange={setFilters} onClose={() => setShowFilters(false)} show={showFilters}/>
       {pending ? <p className="text-sm">Choose a camp to follow its dates. Week and hour filters need a published schedule.</p> :
         <FollowButton area={slug} name={displayName} filters={effective} options={options} restore={setFilters} hasQuery={!!query.trim()}/>}
-      <section aria-busy={query !== search} className="mt-6 pb-12">
+      <section aria-busy={query !== search} className="mt-4 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 aria-live="polite" className="section-heading">
             {results.length} {results.length === 1 ? 'camp' : 'camps'}{filtered ? ' found' : ''}
           </h2>
           {filtered && results.length > 0 && <button className="text-sm underline py-2" onClick={clear}>Clear all filters</button>}
-          <label className="flex w-full items-center gap-3 text-sm font-semibold sm:w-auto">
+          <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold">
             Sort
             <select disabled={!ready} value={sort} onChange={e => setSort(e.target.value)}
-              className="input-field h-12 min-w-0 flex-1 text-base font-normal sm:w-auto" aria-label="Sort camps">
+              className="input-field h-11 min-w-0 flex-1 px-2 py-2 text-sm font-normal sm:w-auto" aria-label="Sort camps">
               <option value="default">Recommended</option>
               <option value="date">Next session</option>
               <option value="opening">Registration opens</option>
@@ -211,7 +213,6 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
           {' '}opens {formatRegistrationDate(opening.registrationOpenDate!, opening.registrationOpenTime)}.{' '}
           <button disabled={!ready} className="underline" onClick={() => setSort('opening')}>Sort by registration</button>
         </p>}
-        {results.length > 0 && <p className="mb-3 text-sm">Ages and prices can vary by session. Check the camp’s details before registering.</p>}
         {sort === "price" && <p className="text-sm mb-4">Camps without a weekly rate appear last. Check which sessions the rate covers.</p>}
         {sort === "opening" && <p className="text-sm mb-4">Upcoming openings appear first. Times are Mountain time. Check availability with the provider.</p>}
         {!results.length ? (

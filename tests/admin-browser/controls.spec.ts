@@ -713,12 +713,49 @@ test('parents can compare saved sessions by week privately on a phone', async ({
   }
 });
 
+test('parents can close the account menu and return to its button with Escape', async ({ page }) => {
+  await login(page, 'parent', '/dashboard');
+  const account = button(page, 'Account menu');
+  await account.click();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Sign Out')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(account).toBeFocused();
+  await expect(account).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('admin navigation opens the active section and works across phone and desktop', async ({ page }) => {
+  await login(page, 'admin', '/admin/trust');
+  const navigation = page.getByRole('navigation', { name: 'Admin navigation' });
+  await expect(navigation.getByRole('link', { name: 'Trust Ops' })).toHaveAttribute('aria-current', 'page');
+  await navigation.getByText('Crawling', { exact: true }).click();
+  await navigation.getByRole('link', { name: 'Crawl follow-up' }).click();
+  await expect(page).toHaveURL(/crawl-failures$/);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await button(page, 'Open admin menu').click();
+  await expect(navigation.getByRole('link', { name: 'Crawl follow-up' })).toHaveAttribute('aria-current', 'page');
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expect(page.getByRole('dialog', { name: 'Admin menu' })).toHaveCount(0);
+  await expect(navigation).toHaveCount(1);
+  await expect(navigation.getByRole('link', { name: 'Crawl follow-up' })).toBeVisible();
+});
+
 test('phone navigation respects moderator scope and reject needs confirmation', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await login(page, 'moderator');
   await button(page, 'Open admin menu').click();
-  await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0);
-  await page.getByRole('link', { name: /Review Queue/ }).click();
+  const drawer = page.getByRole('dialog', { name: 'Admin menu' });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText('Site administration')).toHaveCount(0);
+  await expect(drawer).not.toContainText('User accounts');
+  await drawer.getByText('Directory records').click();
+  await expect(drawer.getByRole('link', { name: 'Camps', exact: true })).toBeVisible();
+  await expect(drawer).not.toContainText('Camp staff');
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();
+  await expect(button(page, 'Open admin menu')).toBeFocused();
+  await button(page, 'Open admin menu').click();
+  await page.getByRole('link', { name: /Camp changes/ }).click();
   await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
   await expect(page.getByText('Forest School')).toHaveCount(0);
   await page.locator('a[href^="/admin/review/paint-review"]:visible').first().click();
@@ -866,7 +903,7 @@ test('Trust Ops records legacy attestation changes and confirms reactivation', a
   await expect(page.getByText('Could not save changes. Try again.')).toBeVisible();
   await button(page, 'Mark stale').click();
   await expect(page.getByText('STALE · admin')).toBeVisible();
-  await button(page, 'Mark rechecked').click();
+  await button(page, 'Rechecked').click();
   await expect(page.getByText('ACTIVE · admin')).toBeVisible();
   page.once('dialog', (d) => d.accept());
   await button(page, 'Invalidate').click();
@@ -995,6 +1032,7 @@ test('public and account routes load on mobile with working metadata and assets'
         expect(listing.itemListElement).toContainEqual(expect.objectContaining({ url: 'https://camp.fit/c/denver/camps/print' }));
         expect(listing.numberOfItems).toBe(listing.itemListElement.length);
         await expect(page.getByText(/sessions? in 2027 across/)).toBeVisible();
+        await page.getByTitle('Toggle filters').click();
         const dated = page.getByRole('combobox', { name: 'Session dates' });
         await dated.selectOption('year');
         await expect(dated).toHaveValue('year');
@@ -1445,6 +1483,7 @@ test('empty calendars lead back to the local directory and weekly budgets compar
   await getTestPool().query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
     SELECT 's-' || id, id, 'Summer studio', $1::date, $1::date+6 FROM "Camp" WHERE id IN ('rates','daily','limit')`, [start]);
   await page.goto('/c/boulder/calendar');
+  await page.getByRole('button', { name: 'More filters' }).click();
   await page.getByRole('button', { name: 'K-2nd (5-8)' }).click();
   await expect(page.getByText('Showing 1 of 3 scheduled camps')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Studio rates', exact: true })).toBeVisible();
@@ -2129,6 +2168,7 @@ test('a large directory searches every card and opens the right session on a pho
     await expect(cards.getByRole('link', {name:/Print studio/})).toHaveAttribute('href','/c/durango/camps/browse-test-9#session-river-all');
     await page.getByLabel('Search camps',{exact:true}).clear();
     await page.getByLabel('Summer week').selectOption(week.start);
+    await page.getByTitle('Toggle filters').click();
     await page.getByRole('button',{name:'Covers 9 AM–4 PM'}).click();
     await expect(page.getByText('No camps found')).toBeVisible();
     await page.getByRole('button',{name:'Try any week'}).click();
@@ -2407,6 +2447,7 @@ test('a family can watch an undated camp on a phone without saving it', async ({
   const db = getTestPool();
   try {
     await login(page,'parent','/c/denver');
+    await page.getByTitle('Toggle filters').click();
     const dates = page.getByRole('combobox',{name:'Session dates'});
     await dates.selectOption('summer');
     await expect(page.locator('.camp-card').filter({hasText:'Clay Explorers'})).toHaveCount(0);
@@ -2483,8 +2524,8 @@ test('history restores each list, keeps filters on reload and never puts the que
   const search = page.getByLabel('Search camps',{exact:true});
   await page.getByLabel('Sort camps').selectOption('price');
   await search.fill('Clay Explorers');
-  await page.getByLabel('Session dates').selectOption('pending');
   await page.getByTitle('Toggle filters').click();
+  await page.getByLabel('Session dates').selectOption('pending');
   await page.getByRole('heading',{name:'Clay Explorers',exact:true}).click();
   await expect(page).toHaveURL(/\/c\/denver\/camps\/clay$/);
   await page.getByRole('link',{name:'Back to camps',exact:true}).click();

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 interface SearchBarProps {
   inputRef: Ref<HTMLInputElement>;
   ready: boolean;
+  activeFilters: number;
   filtersOpen: boolean;
   value: string;
   onChange: (value: string) => void;
@@ -18,6 +19,7 @@ interface SearchBarProps {
 export function SearchBar({
   inputRef,
   ready,
+  activeFilters,
   filtersOpen,
   value,
   onChange,
@@ -68,7 +70,7 @@ export function SearchBar({
             )}
             title="Toggle filters"
           >
-            <SlidersHorizontal className="w-4 h-4" /> Filters
+            <SlidersHorizontal className="w-4 h-4" /> Filters{activeFilters ? ` (${activeFilters})` : ""}
           </button>
         )}
       </div>

@@ -48,13 +48,15 @@ export function CampCard({ camp, dates, weeklyOnly }: {
 
   return (
     <div className="camp-card group flex flex-col min-w-0 wrap-anywhere">
-      {/* Header stripe */}
-      <div className="h-2 bg-gradient-to-r from-pine-500 via-pine-400 to-pine-300 opacity-80 group-hover:opacity-100 transition-opacity" />
-
       <div className="p-4 sm:p-5 flex flex-col flex-1">
-        {/* Top row: badges + save button */}
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+        <div className="absolute right-3 top-3">
+          <SaveButton campId={camp.id} size="md" />
+        </div>
+        <Link prefetch={false} href={detail} className="block">
+          <h3 className="mb-2 min-h-10 pr-12 font-display font-bold text-xl text-bark-700 dark:text-cream-200 leading-snug group-hover:text-pine-600 dark:group-hover:text-pine-200 transition-colors">
+            {camp.name}
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 min-w-0 mb-3">
             <span className={cn("badge badge-contrast", categoryColor)}>
               {CATEGORY_LABELS[campCategory]}
             </span>
@@ -70,15 +72,6 @@ export function CampCard({ camp, dates, weeklyOnly }: {
             </span>
             <DateEvidence camp={camp} dates={dates} />
           </div>
-
-          <SaveButton campId={camp.id} size="sm" />
-        </div>
-
-        {/* Name — full-width link */}
-        <Link prefetch={false} href={detail} className="block">
-          <h3 className="font-display font-bold text-lg text-bark-700 dark:text-cream-200 leading-snug mb-2 group-hover:text-pine-600 transition-colors">
-            {camp.name}
-          </h3>
 
           {/* Description snippet */}
           <p className="text-sm text-bark-400 dark:text-cream-400 leading-relaxed line-clamp-2 mb-4">
