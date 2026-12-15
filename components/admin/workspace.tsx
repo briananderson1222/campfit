@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Foothills } from './foothills';
-import styles from './foothills.module.css';
+import { Foothills } from '../foothills';
+import styles from '../foothills.module.css';
 
 export function AdminHeading({
   title,

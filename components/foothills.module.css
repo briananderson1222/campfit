@@ -3,6 +3,7 @@
   max-width: none;
   padding: 0;
 }
+.discovery,
 .heading,
 .workspace {
   --sky: #dfefed;
@@ -263,4 +264,22 @@
   .heading.records {
     margin-bottom: 0.25rem;
   }
+}
+
+/* Keep the search entry above the tree line, with room for a thumb. */
+.discovery {
+  --gutter: max(1rem, (100% - 52rem) / 2);
+}
+.discovery .banner {
+  padding: clamp(1.75rem, 5vw, 4rem) var(--gutter) clamp(4.5rem, 10vw, 7rem);
+}
+.discovery .scene {
+  mask-image: linear-gradient(0deg, black 65%, transparent);
+}
+.discovery .scene .lodge {
+  width: min(47%, 22rem);
+}
+.discovery .body {
+  width: auto;
+  margin: clamp(-1.75rem, -3vw, -0.625rem) var(--gutter) 2rem;
 }

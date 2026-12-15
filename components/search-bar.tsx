@@ -13,6 +13,7 @@ interface SearchBarProps {
   onChange: (value: string) => void;
   onFilterToggle?: () => void;
   placeholder?: string;
+  calendar?: boolean;
   size?: "lg" | "md";
 }
 
@@ -24,6 +25,7 @@ export function SearchBar({
   value,
   onChange,
   onFilterToggle,
+  calendar,
   placeholder = "Search camps",
   size = "md",
 }: SearchBarProps) {
@@ -38,15 +40,15 @@ export function SearchBar({
       <div className="relative flex items-center gap-2">
         <Search
           className={cn(
-            "absolute left-4 text-bark-300 group-focus-within:text-pine-500 transition-colors",
+            "absolute pointer-events-none left-4 text-bark-300 group-focus-within:text-pine-500 transition-colors",
             size === "lg" ? "w-5 h-5" : "w-4 h-4"
           )}
         />
         <input
           ref={inputRef}
-          type="text"
-          aria-label="Search camps"
-          title="Search by camp, session or city"
+          type="search"
+          aria-label={calendar ? "Find a camp on the calendar" : "Search camps"}
+          title={calendar ? "Search by camp, provider or city" : "Search by camp, provider, session or city"}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
@@ -62,7 +64,8 @@ export function SearchBar({
             disabled={!ready}
             data-metric={filtersOpen ? undefined : "open_filters"}
             aria-expanded={filtersOpen}
-            aria-label="Toggle filters"
+            aria-controls={calendar ? "calendar-options" : undefined}
+            aria-label={calendar ? (filtersOpen ? "Hide filters" : "More filters") : "Toggle filters"}
             onClick={onFilterToggle}
             className={cn(
               "btn-secondary h-12 px-3 sm:px-5 shrink-0 inline-flex gap-2 items-center text-sm",

@@ -967,6 +967,8 @@ test('city and camp searches keep text entered before JavaScript arrives', async
   for (const [path, label, value] of [
     ['/', 'Search your city', ' Boul '],
     ['/c/denver', 'Search camps', 'impossible-match'],
+    ['/c/colorado', 'Search camps', 'impossible-match'],
+    ['/c/denver/calendar', 'Find a camp on the calendar', 'impossible-match'],
   ]) {
     let resume!: () => void;
     const gate = new Promise<void>(resolve => { resume = resolve; });
@@ -980,7 +982,7 @@ test('city and camp searches keep text entered before JavaScript arrives', async
       await page.goto(path, { waitUntil: 'commit' });
       await search.fill(value);
       if (path === '/') await expect(page.locator('a.city-picker-card').filter({ hasText: 'Denver' })).toHaveAttribute('href', '/c/denver');
-      else await expect(button(page, 'Toggle filters')).toBeDisabled();
+      else await expect(page.getByTitle('Toggle filters')).toBeDisabled();
     } finally {
       resume();
       await page.waitForLoadState('load');
@@ -990,8 +992,8 @@ test('city and camp searches keep text entered before JavaScript arrives', async
       await expect(page.locator('a.city-picker-card').filter({ hasText: 'Boulder' })).toHaveAttribute('href', '/c/boulder');
       await expect(page.locator('a.city-picker-card').filter({ hasText: 'Denver' })).toHaveCount(0);
     } else {
-      await expect(page.getByText('No camps found')).toBeVisible();
-      await expect(button(page, 'Toggle filters')).toBeEnabled();
+      await expect(page.getByText(path.endsWith('/calendar') ? 'No camps match your filters' : 'No camps found')).toBeVisible();
+      await expect(page.getByTitle('Toggle filters')).toBeEnabled();
     }
     await expect(search).toHaveValue(value);
   }
@@ -1001,7 +1003,7 @@ test('families can search, compare and remove camps without crossing communities
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.locator('a.city-picker-card').filter({ hasText: 'Boulder' }).click();
-  await expect(page.getByRole('heading', { name: 'Find camps in Boulder' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Boulder camps', exact: true })).toBeVisible();
   await expect(page.locator('footer').getByText('Weekly Calendar')).toHaveAttribute(
     'href',
     '/c/boulder/calendar',
@@ -1074,9 +1076,15 @@ test('public and account routes load on mobile with working metadata and assets'
         expect(listing['@type']).toBe('ItemList');
         expect(listing.itemListElement).toContainEqual(expect.objectContaining({ url: 'https://camp.fit/c/denver/camps/print' }));
         expect(listing.numberOfItems).toBe(listing.itemListElement.length);
+        const coverage = page.locator('summary').filter({hasText: 'How we check dates'});
+        await expect(coverage).toContainText(/\d+ with 2027 dates · \d+ pending/);
+        await coverage.click();
         await expect(page.getByText(/sessions? in 2027 across/)).toBeVisible();
         await page.getByTitle('Toggle filters').click();
         const dated = page.getByRole('combobox', { name: 'Session dates' });
+        await dated.selectOption('summer');
+        await expect(page.getByTitle('Toggle filters')).toHaveText('Filters (1)');
+        await expect(page.getByText('(1 active)')).toBeVisible();
         await dated.selectOption('year');
         await expect(dated).toHaveValue('year');
         await expect(page.getByRole('heading', { name: 'Printmaking', exact: true })).toBeVisible();
@@ -2112,6 +2120,7 @@ test('followed filters keep new public matches private and never reset on duplic
   await cleanup();
   try {
     await login(page, 'parent', '/c/denver');
+    await page.getByTitle('Toggle filters').click();
     await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
     const followed = page.waitForResponse(r => r.url().endsWith('/api/follows') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Follow these filters' }).click();
@@ -2223,6 +2232,7 @@ test('guest filters survive login privately and require confirmation', async ({ 
     `SELECT id, filters, seen FROM "DirectoryFollow" WHERE "userId"='parent' ORDER BY id`)).rows;
   const before = await follows();
   await page.goto('/c/denver');
+  await page.getByTitle('Toggle filters').click();
   await page.getByRole('button', { name: 'Arts & Crafts', exact: true }).first().click();
   await page.getByLabel('Search camps', { exact: true }).fill('private term');
   await page.getByRole('button', { name: 'Follow these filters' }).click();
@@ -2368,6 +2378,7 @@ test('a large directory searches every card and opens the right session on a pho
     expect(gzipSync(await calendar!.body()).length).toBeLessThan(80000);
     expect(await page.locator('main *').count()).toBeLessThan(1400);
     await expect(page.locator('.calendar-row')).toHaveCount(20);
+    await expect(page.getByText('Showing 20 of 32 scheduled camps')).toBeVisible();
     await page.getByRole('button',{name:'Show 12 more camps'}).click();
     await expect(page.locator('.calendar-row')).toHaveCount(32);
     await page.locator('.calendar-row').last().getByRole('link').first().click();
@@ -2833,10 +2844,14 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
       ('venue-test-west','Birds',$1,$2),('venue-test-east','Hike',$1,$2)`,[SUMMER_WEEKS[2].start,SUMMER_WEEKS[2].end]);
     await page.setViewportSize({width:375,height:812});
     await page.goto('/');
+    const citySearch = page.getByLabel('Search your city');
+    await citySearch.fill('Brigh');
+    await expect(page.getByRole('link',{name:'All camps in Brighton'})).toHaveAttribute('href','/c/colorado?city=Brighton');
     await page.getByLabel('Search your city').fill('  brighton ');
     await page.getByRole('link',{name:'All camps in Brighton'}).click();
     await expect(page).toHaveURL(/\/c\/colorado\?city=Brighton$/);
     await expect(page.locator('.camp-card')).toHaveCount(1);
+    await expect(page.getByRole('heading',{name:'Bird Camp'})).toBeInViewport();
     await page.goto('/c/denver?city=Brighton');
     await expect(page).toHaveURL(/\/c\/denver\?city=Brighton$/);
     const place=page.getByLabel('City or neighborhood');
@@ -2860,6 +2875,38 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
     await expect(page.getByRole('link',{name:'Mountain Camp',exact:true})).toBeVisible();
     await expect(page.getByText(/Outside the usual area · Denver list/).first()).toBeVisible();
     await expect(page.getByRole('link',{name:'Bird Camp',exact:true})).toHaveCount(0);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('a venue outside the area stays searchable by city and provider without misleading area examples', async ({page}) => {
+  const db = getTestPool();
+  const cleanup = () => db.query(`DELETE FROM "Camp" WHERE id LIKE 'provider-search-%'`);
+  await cleanup();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"organizationName","communitySlug",city,neighborhood,"campType",category)
+      VALUES ('provider-search-away','provider-search-away','Forest Week','Longs Peak Club','denver','Estes Park','','SUMMER_DAY','NATURE'),
+             ('provider-search-old','provider-search-old','Trail Week',NULL,'denver','Oldtown','Outside of Oldtown','SUMMER_DAY','NATURE')`);
+    await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate")
+      VALUES ('provider-search-away','Forest Week',$1,$2)`,[SUMMER_WEEKS[2].start,SUMMER_WEEKS[2].end]);
+    await page.setViewportSize({width:375,height:812});
+    await page.goto('/');
+    await expect(page.locator('a.city-picker-card[href="/c/denver"]')).not.toContainText('Estes Park');
+    const citySearch = page.getByLabel('Search your city');
+    await citySearch.fill('Oldtown');
+    await expect(page.getByText(/No camps found for/)).toBeVisible();
+    await citySearch.fill('Estes');
+    await page.getByRole('link',{name:'All camps in Estes Park'}).click();
+    await expect(page.locator('.camp-card')).toHaveCount(1);
+    await expect(page.locator('.camp-card')).toContainText('Longs Peak Club');
+    await page.getByRole('heading',{name:'Forest Week'}).click();
+    await expect(page.getByText('Longs Peak Club',{exact:true}).first()).toBeInViewport();
+    await page.goto('/c/denver/calendar');
+    await page.getByLabel('Find a camp on the calendar').fill('longs peak club');
+    await expect(page.locator('.calendar-row')).toHaveCount(1);
+    await expect(page.locator('.calendar-row')).toContainText('Longs Peak Club');
+    await expect(page.getByRole('link',{name:'Forest Week',exact:true})).toBeInViewport();
   } finally {
     await cleanup();
   }

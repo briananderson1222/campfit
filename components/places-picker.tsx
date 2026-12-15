@@ -49,7 +49,13 @@ export function PlacesPicker({
   }
   function apply(places: Places) {
     setMessage('');
-    onChange({ ...filters, cities: places.cities, areas: places.areas, city: undefined, neighborhood: undefined });
+    onChange({
+      ...filters,
+      cities: places.cities,
+      areas: places.areas,
+      city: undefined,
+      neighborhood: undefined,
+    });
   }
   function toggle(field: keyof Places, value: string) {
     const selected = new Set(filters[field]);
@@ -67,37 +73,9 @@ export function PlacesPicker({
     ['SLEEPAWAY', 'Overnight'],
   ] as const;
   return (
-    <fieldset className="glass-panel my-5 p-4 sm:p-5 space-y-3" disabled={!ready}>
-      <div className="flex flex-wrap justify-between items-center gap-2">
-        <h2 className="font-display font-bold text-lg">
-          {filters.campType === 'SUMMER_DAY'
-            ? 'Where can you do daily drop-off?'
-            : filters.campType === 'SLEEPAWAY'
-              ? 'Where would you travel for camp?'
-              : 'Where could camp work?'}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          {formats.map(([type, label]) => (
-            <button
-              type="button"
-              key={type}
-              aria-pressed={filters.campType === type}
-              className={
-                'filter-chip min-h-11 ' +
-                (filters.campType === type ? 'filter-chip-active' : 'filter-chip-inactive')
-              }
-              onClick={() => onChange({ ...filters, campType: filters.campType === type ? undefined : type })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="text-sm">
-        Choose any combination. Camps in any selected city or area appear once. Check the drop-off address with the
-        provider.
-      </p>
-      <div className="flex flex-wrap gap-2">
+    <fieldset className="mt-2 min-w-0 grid gap-2 md:grid-cols-2" disabled={!ready}>
+      <legend className="sr-only">Include camps in any selected city or area</legend>
+      <div className="grid grid-cols-2 gap-2">
         {(['cities', 'areas'] as const).map((field) => {
           const names = field === 'cities' ? cities : areas.map((area) => area.slug);
           const label = field === 'cities' ? 'Add city' : 'Add area';
@@ -106,7 +84,7 @@ export function PlacesPicker({
               key={field}
               aria-label={label}
               value=""
-              className="input-field min-h-11 w-auto max-w-full flex-1 min-w-36"
+              className="input-field h-12 min-w-0 px-2 sm:px-4"
               onChange={(event) => toggle(field, event.target.value)}
             >
               <option value="" disabled>
@@ -121,49 +99,65 @@ export function PlacesPicker({
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-        {(['areas', 'cities'] as const).map((field) =>
-          filters[field]?.map((value) => {
-            const label = field === 'cities' ? value : areaLabel(value);
-            return (
-              <button
-                key={field + value}
-                className="filter-chip filter-chip-active min-h-11"
-                onClick={() => toggle(field, value)}
-                aria-label={'Remove ' + label}
-              >
-                {label} ×
-              </button>
-            );
-          }),
-        )}
-        {active ? (
-          <button className="underline min-h-11" onClick={() => apply({})}>
-            All Colorado
-          </button>
-        ) : (
-          <strong>All Colorado</strong>
-        )}
-        {active && !same && (
+      <div className="flex gap-2">
+        {formats.map(([type, label]) => (
           <button
-            className="underline min-h-11"
-            onClick={() => save({ cities: filters.cities, areas: filters.areas })}
+            type="button"
+            key={type}
+            aria-pressed={filters.campType === type}
+            className={
+              'filter-chip min-h-11 ' +
+              (filters.campType === type ? 'filter-chip-active' : 'filter-chip-inactive')
+            }
+            onClick={() => onChange({ ...filters, campType: filters.campType === type ? undefined : type })}
           >
-            {saved ? 'Replace my areas' : 'Remember on this device'}
+            {label}
           </button>
-        )}
-        {saved && !same && (
-          <button className="btn-secondary" onClick={() => apply(saved)}>
-            Use my areas
-          </button>
-        )}
-        {saved && (
-          <button className="underline min-h-11" onClick={() => save()}>
-            Forget my areas
-          </button>
-        )}
+        ))}
       </div>
-      <span role="status" className="text-sm">
+      {(active || saved) && (
+        <div className="md:col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          {(['areas', 'cities'] as const).map((field) =>
+            filters[field]?.map((value) => {
+              const label = field === 'cities' ? value : areaLabel(value);
+              return (
+                <button
+                  key={field + value}
+                  className="filter-chip filter-chip-active min-h-11"
+                  onClick={() => toggle(field, value)}
+                  aria-label={'Remove ' + label}
+                >
+                  {label} ×
+                </button>
+              );
+            }),
+          )}
+          {active && (
+            <button className="underline min-h-11" onClick={() => apply({})}>
+              All Colorado
+            </button>
+          )}
+          {active && !same && (
+            <button
+              className="underline min-h-11"
+              onClick={() => save({ cities: filters.cities, areas: filters.areas })}
+            >
+              {saved ? 'Replace my areas' : 'Remember on this device'}
+            </button>
+          )}
+          {saved && !same && (
+            <button className="btn-secondary" onClick={() => apply(saved)}>
+              Use my areas
+            </button>
+          )}
+          {saved && (
+            <button className="underline min-h-11" onClick={() => save()}>
+              Forget my areas
+            </button>
+          )}
+        </div>
+      )}
+      <span role="status" className="text-sm empty:hidden">
         {message}
       </span>
     </fieldset>

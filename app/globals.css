@@ -214,10 +214,6 @@
     @apply text-pine-500;
   }
 
-  .city-picker-copy {
-    @apply text-bark-400;
-  }
-
   .city-picker-input {
     @apply rounded-2xl border border-cream-400/60 bg-white/80 backdrop-blur-sm
       text-bark-600 placeholder:text-bark-300 shadow-sm
@@ -232,11 +228,7 @@
   .city-picker-card {
     @apply rounded-2xl border border-cream-400/40 bg-white/80 backdrop-blur-sm
       shadow-sm transition-all hover:border-pine-300 hover:bg-pine-50/50;
-    min-height: 82px;
-  }
-
-  .city-picker-card-icon {
-    @apply bg-pine-100 text-pine-500;
+    min-height: 68px;
   }
 
   .city-picker-card-title {
@@ -379,10 +371,6 @@
     @apply text-pine-200;
   }
 
-  .dark .city-picker-copy {
-    @apply text-cream-300;
-  }
-
   .dark .city-picker-input {
     @apply border-pine-200/60 bg-[var(--night-input)] text-cream-100 placeholder:text-cream-300
       shadow-[0_18px_50px_-30px_rgba(0,0,0,0.85)]
@@ -396,10 +384,6 @@
   .dark .city-picker-card {
     @apply border-pine-200/25 bg-[var(--night-panel)] shadow-camp
       hover:border-pine-200/60 hover:bg-[var(--night-raised)];
-  }
-
-  .dark .city-picker-card-icon {
-    @apply bg-pine-200/20 text-pine-100;
   }
 
   .dark .city-picker-card-title {

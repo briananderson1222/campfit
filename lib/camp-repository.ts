@@ -153,7 +153,8 @@ export async function getDistinctCommunities(): Promise<Community[]> {
   const result = await pool.query<Community>(
     // Camp.displayName defaults to Denver even when staff add camps elsewhere.
     `SELECT "communitySlug", COUNT(*)::int AS count,
-       array_remove(array_agg(DISTINCT NULLIF(trim(city), '') ORDER BY NULLIF(trim(city), '')), NULL) AS cities,
+       array_remove(array_agg(DISTINCT NULLIF(trim(city), '') ORDER BY NULLIF(trim(city), ''))
+         FILTER (WHERE strpos(lower(coalesce(neighborhood, '')), 'outside of ' || lower(trim(city))) = 0), NULL) AS cities,
        COALESCE(mode() WITHIN GROUP (ORDER BY NULLIF(trim("displayName"), ''))
          FILTER (WHERE "communitySlug" = 'denver' OR "displayName" <> 'Denver'),
          initcap(replace("communitySlug", '-', ' '))) AS "displayName"
