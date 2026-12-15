@@ -2,10 +2,21 @@ import { expect, type Page } from '@playwright/test';
 
 // Queue contents change throughout the day. Exercise the controls even
 // when there are no imminent openings or shared pages left to review.
-export async function expectRefreshFilters(page: Page) {
+export async function expectRefreshFilters(page: Page, expectUnreadable = false) {
   const filters = page.getByRole('navigation', { name: 'Refresh filters' });
   await expect(filters.getByRole('link', { name: /^Registration this week \(\d+\)$/ }))
     .toHaveAttribute('href', '/admin/crawls/coverage?view=openings');
+  await filters.getByRole('link', { name: /^Public without dates/ }).click();
+  await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
+  const sources=page.getByRole('link',{name:/^Review \d+ unreadable date sources?$/});
+  if (expectUnreadable) await expect(sources).toBeVisible();
+  if (await sources.count()) {
+    await sources.click();
+    await expect(page.getByRole('heading',{name:'Unreadable date sources',exact:true})).toBeVisible();
+    await expect(page.locator('summary').filter({hasText:'Source unreadable'}).first()).toBeVisible();
+  }
+  await filters.getByRole('link',{name:/^Date leads/}).click();
+  await expect(page.getByRole('heading',{name:'Date leads',exact:true})).toBeVisible();
   await filters.getByRole('link', { name: /^Limited checks \(\d+\)$/ }).click();
   await expect(page.getByRole('heading', { name: 'Limited checks', exact: true })).toBeVisible();
   await expect(filters.getByRole('link', { name: /^Limited checks/ })).toHaveAttribute('aria-current', 'page');

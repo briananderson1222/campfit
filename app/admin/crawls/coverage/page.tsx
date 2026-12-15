@@ -12,7 +12,7 @@ import {
 } from '@/lib/admin/refresh-plan';
 import { formatRegistrationDate } from '@/lib/date-format';
 import { DateControls } from './date-controls';
-import { bookingPage } from '@/lib/ingestion/date-links';
+import { bookingPage, dateLeads, sessionHints } from '@/lib/ingestion/date-links';
 import { denverDate, summerYear } from '@/lib/types';
 
 const stamp = new Intl.DateTimeFormat('en-US', {
@@ -38,6 +38,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const summary = coverageSummary(plan);
   const batch = settings ? dailyBatch(plan, settings) : [];
   const year = summerYear(new Date());
+  const missing = plan.filter((r) => r.visible && !r.dates);
+  const unreadable = missing.filter((r) => r.watch.proof[0]?.error);
   const filters: [string, string, RefreshRow[]][] = [
     ['due', 'Due', plan.filter((r) => r.due)],
     [
@@ -50,13 +52,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
     ['review', 'In review', plan.filter((r) => r.pending)],
     ['manual', 'Source or name', plan.filter((r) => r.hold && !r.pending)],
     ['failed', 'Failed', plan.filter((r) => r.problem)],
-    ['missing', 'Public without dates', plan.filter((r) => r.visible && !r.dates)],
+    ['missing', 'Public without dates', missing],
     [
       'leads',
       'Date leads',
-      plan.filter(
-        (r) => !r.dates && r.visible && r.watch.proof.some((p) => p.dates?.length || p.hints?.length),
-      ),
+      plan.filter((r) => !r.dates && r.visible && dateLeads(r.watch.proof, year).length),
     ],
     [
       'reminders',
@@ -75,6 +75,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       ['batch', 'Full crawls', batch],
       ['discovery', 'Date checks', dateBatch(plan, settings.batchSize)],
     );
+  if (view === 'unreadable') filters.push(['unreadable', 'Unreadable date sources', unreadable]);
   const [selected, label, rows] = filters.find(([key]) => key === view) ?? filters[0];
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -125,6 +126,17 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
         Times are Mountain time. Eligibility is the earliest check, subject to the daily limit. Filters can
         overlap.
       </p>
+      {selected === 'missing' && unreadable.length > 0 && (
+        <Link className="inline-block underline py-2" href="/admin/crawls/coverage?view=unreadable">
+          Review {unreadable.length} unreadable date {unreadable.length === 1 ? 'source' : 'sources'}
+        </Link>
+      )}
+      {selected === 'unreadable' && (
+        <p>
+          Check the provider link. Update it in Edit listing if the schedule moved. A failed read gives no
+          evidence that a camp closed.
+        </p>
+      )}
       {selected === 'openings' && (
         <p className="text-sm">
           Includes the past 36 hours and next seven days. Check the provider’s public opening, session dates
@@ -226,7 +238,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
 function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; year: number }) {
   const w = row.watch;
   const published = w.outcome === 'publish';
-  const leads = w.proof.filter((p) => p.dates?.length || p.hints?.length);
+  const leads = dateLeads(w.proof, year);
   const state = published
     ? 'Automatically added'
     : w.hold
@@ -239,14 +251,15 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
   return (
     <details className="rounded-xl border border-current/20 px-3 my-2">
       <summary className="cursor-pointer py-3 font-semibold">
-        Dates · {state}
+        {w.proof[0]?.error ? 'Source unreadable · ' : 'Dates · '}
+        {state}
         {w.revisit && w.hold && ' · Recheck requested ' + stamp.format(w.revisit)}
         {!published && leads.length > 0 && ' · ' + leads.length + (leads.length === 1 ? ' lead' : ' leads')}
       </summary>
       <div className="pb-3 space-y-3">
         {w.checked && (
           <p>
-            Last date check · {stamp.format(w.checked)}
+            {w.proof[0]?.error ? 'Last attempt' : 'Last date check'} · {stamp.format(w.checked)}
             {w.outcome === 'undo' && ' · Additions undone'}
           </p>
         )}
@@ -256,6 +269,7 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
               <li key={p.url}>
                 <a href={p.final ?? p.url} className="underline" target="_blank" rel="noopener noreferrer">
                   {i === 0 ? 'Provider' : bookingPage(p.url) ? 'Booking page' : 'Linked page'} ↗ ·{' '}
+                  {new URL(p.final ?? p.url).hostname}
                   {new URL(p.final ?? p.url).pathname}
                 </a>
                 <p>
@@ -263,11 +277,13 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
                     ? 'Could not read · ' + p.error
                     : p.dates?.length
                       ? p.dates.join(' · ')
-                      : p.hints?.length
-                        ? 'Possible dates · ' + p.hints.join(' · ')
-                        : p.season
-                          ? year + ' mentioned · Check program dates'
-                          : 'No ' + year + ' dates found'}
+                      : sessionHints(p, year).length
+                        ? 'Possible session · ' + sessionHints(p, year).join(' · ')
+                        : p.hints?.length
+                          ? 'Other dates on page · ' + p.hints.join(' · ')
+                          : p.season
+                            ? year + ' mentioned · Check program dates'
+                            : 'No ' + year + ' dates found'}
                 </p>
                 {p.conflict && <p>Check the program, location and dates manually.</p>}
               </li>
