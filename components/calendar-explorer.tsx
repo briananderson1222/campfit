@@ -10,7 +10,7 @@ import { routes } from "@/lib/routes";
 import { memo, useDeferredValue, useState, useMemo } from "react";
 import { DirectoryHeading } from "./directory-heading";
 import { CalendarDays } from "lucide-react";
-import { SearchBar } from "./search-bar";
+import { SearchBar, type SearchMode } from "./search-bar";
 import { useSearchInput } from "@/lib/use-search-input";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
@@ -37,7 +37,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
 
   const cities = useMemo(() => venueCities(camps), [camps]);
   const [city,setCity] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
+  const [mode, setMode] = useState<SearchMode>("search");
   const [selectedWeek, setSelectedWeek] = useState("");
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
@@ -57,11 +57,11 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city]);
   const limit = expanded.key === resultKey ? expanded.limit : 20;
   useListHistory("calendar:"+slug+":"+SUMMER_YEAR,
-    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city,showFilters}, saved => {
+    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city,mode}, saved => {
       const age = AGE_FILTERS.find(a => a.label === saved.selectedAge.label) ?? AGE_FILTERS[0];
       const key = JSON.stringify([saved.selectedCategory,saved.selectedType,age.label,
         SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase(),saved.city]);
-      setShowFilters(saved.showFilters ?? false);
+      setMode(saved.mode ?? "search");
       setCity(saved.city);
       setSelectedCategory(saved.selectedCategory);
       setSelectedType(saved.selectedType);
@@ -79,10 +79,20 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const campTypes = [["ALL", "All Types"], ...options.campTypes];
 
   const activeFilters = [
+    city, SUMMER_WEEKS[index]?.label,
     selectedCategory !== "ALL" && categories.find(([key]) => key === selectedCategory)?.[1],
     selectedType !== "ALL" && campTypes.find(([key]) => key === selectedType)?.[1],
     selectedAge !== AGE_FILTERS[0] && selectedAge.label,
   ].filter(Boolean);
+
+  function resetFilters() {
+    setCity("");
+    setSelectedCategory("ALL");
+    setSelectedType("ALL");
+    setSelectedAge(AGE_FILTERS[0]);
+    setSelectedWeek("");
+    setExpanded({key:"",limit:20});
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-1 sm:pt-4 pb-12">
@@ -98,56 +108,62 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         </div>
       ) : (
       <>
-      {/* Filters */}
-      <div className="mb-3">
-        <div className="space-y-2">
-          <div className="grid gap-2 md:grid-cols-2">
-            <SearchBar size="lg" ready={ready} inputRef={inputRef} activeFilters={activeFilters.length}
-              filtersOpen={showFilters} value={query} onChange={setQuery} onFilterToggle={() => setShowFilters(open => !open)}
-              calendar />
-            <div className="grid gap-2 grid-flow-col auto-cols-fr">
-              <label className="grid min-w-0">
-                <span className="sr-only">Summer week</span>
-                <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
-                  className="input-field h-12 min-w-0 px-2 sm:px-4 text-base font-normal">
-                  <option value="">Any week</option>
-                  {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
-                </select>
-              </label>
-              {cities.length > 1 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
-                <select aria-label="Calendar city" disabled={!ready} className="input-field h-12 min-w-0 px-2 sm:px-4 text-base font-normal"
-                  value={city} onChange={event => setCity(event.target.value)}>
-                  <option value="">Any city</option>
-                  {cities.map(name => <option key={name}>{name}</option>)}
-                </select>
-              </label>}
+      <SearchBar ready={ready} inputRef={inputRef} activeFilters={activeFilters.length}
+        mode={mode} setMode={setMode} value={query} onChange={setQuery}
+        onReset={resetFilters} count={filteredCamps.length} summary={activeFilters.join(' · ')} calendar>
+        <div className="grid gap-2 grid-flow-col auto-cols-fr">
+          <label className="grid min-w-0">
+            <select aria-label="Summer week" disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
+              className="input-field h-12 min-w-0 px-2 sm:px-4 text-base font-normal">
+              <option value="">Any week</option>
+              {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
+            </select>
+          </label>
+          {cities.length > 1 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
+            <select aria-label="Calendar city" disabled={!ready} className="input-field h-12 min-w-0 px-2 sm:px-4 text-base font-normal"
+              value={city} onChange={event => setCity(event.target.value)}>
+              <option value="">Any city</option>
+              {cities.map(name => <option key={name}>{name}</option>)}
+            </select>
+          </label>}
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
+              Category
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {categories.map(([key, label]) => (
+                <button
+                  key={key}
+                  disabled={!ready}
+                  aria-pressed={selectedCategory === key}
+                  onClick={() => setSelectedCategory(key as CampCategory | "ALL")}
+                  className={cn(
+                    "filter-chip text-xs",
+                    selectedCategory === key ? "filter-chip-active" : "filter-chip-inactive"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-bark-400 empty:hidden">
-            {(query || city || selectedCategory !== "ALL" || selectedType !== "ALL" || selectedAge !== AGE_FILTERS[0] || selectedWeek) &&
-              <button className="ml-auto underline min-h-11 text-sm" onClick={() => {
-                setCity(""); setQuery(""); setSelectedCategory("ALL"); setSelectedType("ALL"); setSelectedAge(AGE_FILTERS[0]);
-                setSelectedWeek(""); setExpanded({key:"",limit:20});
-              }}>Clear all filters</button>}
-          </div>
-          {!showFilters && activeFilters.length > 0 && <p className="text-sm font-semibold">
-            {activeFilters.join(' · ')}
-          </p>}
-          <div id="calendar-options" hidden={!showFilters} className="space-y-4">
+          <div className="flex flex-wrap gap-6">
             <div>
               <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
-                Category
+                Camp Type
               </label>
               <div className="flex flex-wrap gap-2">
-                {categories.map(([key, label]) => (
+                {campTypes.map(([key, label]) => (
                   <button
                     key={key}
                     disabled={!ready}
-                    aria-pressed={selectedCategory === key}
-                    onClick={() => setSelectedCategory(key as CampCategory | "ALL")}
+                    aria-pressed={selectedType === key}
+                    onClick={() => setSelectedType(key as CampType | "ALL")}
                     className={cn(
                       "filter-chip text-xs",
-                      selectedCategory === key ? "filter-chip-active" : "filter-chip-inactive"
+                      selectedType === key ? "filter-chip-active" : "filter-chip-inactive"
                     )}
                   >
                     {label}
@@ -155,60 +171,40 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
                 ))}
               </div>
             </div>
-
-            <div className="flex flex-wrap gap-6">
-              <div>
-                <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
-                  Camp Type
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {campTypes.map(([key, label]) => (
-                    <button
-                      key={key}
-                      disabled={!ready}
-                      aria-pressed={selectedType === key}
-                      onClick={() => setSelectedType(key as CampType | "ALL")}
-                      className={cn(
-                        "filter-chip text-xs",
-                        selectedType === key ? "filter-chip-active" : "filter-chip-inactive"
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
-                  Age Group
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {AGE_FILTERS.map((age) => (
-                    <button
-                      key={age.label}
-                      disabled={!ready}
-                      aria-pressed={selectedAge === age}
-                      onClick={() => setSelectedAge(age)}
-                      className={cn(
-                        "filter-chip text-xs",
-                        selectedAge.label === age.label ? "filter-chip-active" : "filter-chip-inactive"
-                      )}
-                    >
-                      {age.label}
-                    </button>
-                  ))}
-                </div>
+            <div>
+              <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
+                Age Group
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {AGE_FILTERS.map((age) => (
+                  <button
+                    key={age.label}
+                    disabled={!ready}
+                    aria-pressed={selectedAge === age}
+                    onClick={() => setSelectedAge(age)}
+                    className={cn(
+                      "filter-chip text-xs",
+                      selectedAge.label === age.label ? "filter-chip-active" : "filter-chip-inactive"
+                    )}
+                  >
+                    {age.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
         </div>
+      </SearchBar>
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+        <p role="status" className="text-sm font-semibold text-bark-400 py-2">
+          Showing {Math.min(limit, filteredCamps.length)} of {filteredCamps.length > limit ? filteredCamps.length : camps.length}
+          {filteredCamps.length > limit && filteredCamps.length !== camps.length ? ' matching' : ' scheduled'} {camps.length === 1 ? "camp" : "camps"}
+        </p>
+        {(query || activeFilters.length > 0) &&
+          <button className="underline min-h-11 text-sm" onClick={() => {
+            setMode("search"); setQuery(""); resetFilters();
+          }}>Clear all filters</button>}
       </div>
-
-      <p role="status" className="mb-3 text-sm font-semibold text-bark-400">
-        Showing {Math.min(limit, filteredCamps.length)} of {filteredCamps.length > limit ? filteredCamps.length : camps.length}
-        {filteredCamps.length > limit && filteredCamps.length !== camps.length ? ' matching' : ' scheduled'} {camps.length === 1 ? "camp" : "camps"}
-      </p>
       {/* Legend */}
       <div className="hidden lg:flex flex-wrap items-center gap-4 mb-4 text-xs text-bark-300 animate-fade-up stagger-2">
         <span className="font-semibold uppercase tracking-wider">Legend:</span>

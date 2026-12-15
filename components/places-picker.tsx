@@ -68,12 +68,8 @@ export function PlacesPicker({
       [field]: selected.size ? options.filter((name) => selected.has(name)) : undefined,
     });
   }
-  const formats = [
-    ['SUMMER_DAY', 'Day camps'],
-    ['SLEEPAWAY', 'Overnight'],
-  ] as const;
   return (
-    <fieldset className="mt-2 min-w-0 grid gap-2 md:grid-cols-2" disabled={!ready}>
+    <fieldset className="min-w-0 grid gap-2" disabled={!ready}>
       <legend className="sr-only">Include camps in any selected city or area</legend>
       <div className="grid grid-cols-2 gap-2">
         {(['cities', 'areas'] as const).map((field) => {
@@ -99,24 +95,8 @@ export function PlacesPicker({
           );
         })}
       </div>
-      <div className="flex gap-2">
-        {formats.map(([type, label]) => (
-          <button
-            type="button"
-            key={type}
-            aria-pressed={filters.campType === type}
-            className={
-              'filter-chip min-h-11 ' +
-              (filters.campType === type ? 'filter-chip-active' : 'filter-chip-inactive')
-            }
-            onClick={() => onChange({ ...filters, campType: filters.campType === type ? undefined : type })}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       {(active || saved) && (
-        <div className="md:col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           {(['areas', 'cities'] as const).map((field) =>
             filters[field]?.map((value) => {
               const label = field === 'cities' ? value : areaLabel(value);

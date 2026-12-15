@@ -45,7 +45,7 @@ export function describePreferences(p: Preferences) {
   return [
     p.category && CATEGORY_LABELS[p.category], p.campType && CAMP_TYPE_LABELS[p.campType],
     p.areas?.map(slug => slug === 'denver' ? 'Denver metro' : areaName(slug) + ' area').join(', '), p.cities?.join(', '), p.city, p.neighborhood, AGE_RANGES.find(a => a.minGrade === p.grade)?.label,
-    p.dateView === 'summer' && 'Summer', p.dateView === 'upcoming' && 'Upcoming dates',
+    p.dateView === 'pending' && SUMMER_YEAR + ' dates pending', p.dateView === 'summer' && 'Summer', p.dateView === 'upcoming' && 'Upcoming dates',
     p.dayHours && '9 AM to 4 PM covered',
     p.maxCost && 'Under $' + p.maxCost + '/week',
     p.week ? summerWeeks(Number(p.week.slice(0, 4))).find(w => w.start === p.week)?.label + ', ' + p.week.slice(0,4) : p.sessionYear,

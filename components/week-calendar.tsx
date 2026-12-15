@@ -42,7 +42,8 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
               key={week.start}
               className={cn("flex-1 text-center px-0.5", week.start === selectedWeek && "bg-pine-100 dark:bg-pine-600 rounded-t-lg")}
             >
-              <span className="text-[10px] sm:text-xs font-semibold text-bark-300 uppercase tracking-wide leading-none">
+              <span className={cn("text-xs uppercase tracking-wide leading-none",
+                week.start === selectedWeek ? "font-bold text-pine-900 dark:text-cream-100" : "font-semibold text-bark-300")}>
                 {week.label.split("-")[0].trim()}
               </span>
             </div>

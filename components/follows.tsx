@@ -93,7 +93,8 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
         {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
       </button>}
     <div>
-      <p>{label !== 'All camps' && <span className="font-semibold">{label} </span>}<span className="max-md:hidden">New matches in <Link className="underline" href="/dashboard">Saved</Link>.</span></p>
+      {(returned || saved === key) && label !== 'All camps' && <span className="font-semibold">{label} </span>}
+      <span className="max-md:hidden">New matches in <Link className="underline" href="/dashboard">Saved</Link>.</span>
       {hasQuery && <p>Search text is excluded.</p>}
       {error && <p role="alert">{error}</p>}
     </div>

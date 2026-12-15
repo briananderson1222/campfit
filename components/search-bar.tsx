@@ -1,82 +1,163 @@
-"use client";
+'use client';
 
-import type { Ref } from "react";
-import { Search, SlidersHorizontal } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useId, useRef, type ReactNode, type Ref } from 'react';
+import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import styles from './search-bar.module.css';
+
+export type SearchMode = 'search' | 'open' | 'compact';
 
 interface SearchBarProps {
   inputRef: Ref<HTMLInputElement>;
   ready: boolean;
   activeFilters: number;
-  filtersOpen: boolean;
+  summary: string;
+  mode: SearchMode;
+  setMode: (mode: SearchMode) => void;
   value: string;
   onChange: (value: string) => void;
-  onFilterToggle?: () => void;
-  placeholder?: string;
   calendar?: boolean;
-  size?: "lg" | "md";
+  count: number;
+  onReset: () => void;
+  children: ReactNode;
 }
 
 export function SearchBar({
   inputRef,
   ready,
   activeFilters,
-  filtersOpen,
+  summary,
+  mode,
+  setMode,
   value,
   onChange,
-  onFilterToggle,
   calendar,
-  placeholder = "Search camps",
-  size = "md",
+  count,
+  onReset,
+  children,
 }: SearchBarProps) {
+  const id = useId();
+  const start = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const open = mode === 'open';
+  const compact = mode === 'compact';
+  const description = [value.trim(), summary].filter(Boolean).join(' · ');
+
+  function changeMode(next: SearchMode) {
+    setMode(next);
+    // The toolbar can be pinned many screens below its original position.
+    // Bring the fields or first match back into reach without moving the
+    // viewport when the controls already fit under the site navigation.
+    requestAnimationFrame(() => {
+      const anchor = start.current;
+      if (!anchor) return;
+      const offset = anchor.getBoundingClientRect().top - parseFloat(getComputedStyle(anchor).scrollMarginTop);
+      if (offset < 0) window.scrollBy({ top: offset, behavior: 'instant' });
+      toggle.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function escape(event: React.KeyboardEvent) {
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing || compact) return;
+    event.preventDefault();
+    changeMode('compact');
+  }
+
   return (
-    <div className="relative group min-w-0">
-      <div
-        className={cn(
-          "absolute inset-0 rounded-2xl bg-pine-400/10 blur-xl opacity-0 group-focus-within:opacity-100 transition-opacity duration-300",
-          size === "lg" && "rounded-3xl"
-        )}
-      />
-      <div className="relative flex items-center gap-2">
-        <Search
-          className={cn(
-            "absolute pointer-events-none left-4 text-bark-300 group-focus-within:text-pine-500 transition-colors",
-            size === "lg" ? "w-5 h-5" : "w-4 h-4"
-          )}
-        />
-        <input
-          ref={inputRef}
-          type="search"
-          aria-label={calendar ? "Find a camp on the calendar" : "Search camps"}
-          title={calendar ? "Search by camp, provider or city" : "Search by camp, provider, session or city"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className={cn(
-            "input-field min-w-0 pr-2",
-            size === "lg"
-              ? "pl-11 h-12 text-base shadow-camp"
-              : "pl-10 py-3 text-sm"
-          )}
-        />
-        {onFilterToggle && (
+    <>
+      <div ref={start} className={styles.anchor} />
+      <div className={styles.toolbar} onKeyDown={escape}>
+        <div className="relative flex gap-2 items-center">
+          {/* Keep the same input through hydration and every disclosure change. */}
+          <div hidden={compact} className="relative min-w-0 flex-1">
+            <Search
+              aria-hidden
+              className="absolute left-3 top-1/2 -translate-y-1/2 size-5 pointer-events-none text-bark-400"
+            />
+            <input
+              ref={inputRef}
+              type="search"
+              value={value}
+              placeholder="Search camps"
+              aria-label={calendar ? 'Find a camp on the calendar' : 'Search camps'}
+              title={
+                calendar ? 'Search by camp, provider or city' : 'Search by camp, provider, session or city'
+              }
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) changeMode('compact');
+              }}
+              className="input-field h-12 min-w-0 pl-10 pr-2 text-base"
+            />
+          </div>
           <button
+            ref={toggle}
+            type="button"
             disabled={!ready}
-            data-metric={filtersOpen ? undefined : "open_filters"}
-            aria-expanded={filtersOpen}
-            aria-controls={calendar ? "calendar-options" : undefined}
-            aria-label={calendar ? (filtersOpen ? "Hide filters" : "More filters") : "Toggle filters"}
-            onClick={onFilterToggle}
-            className={cn(
-              "btn-secondary h-12 px-3 sm:px-5 shrink-0 inline-flex gap-2 items-center text-sm",
-              filtersOpen && "ring-2 ring-pine-500 dark:ring-pine-200"
-            )}
+            data-metric={open ? undefined : 'open_filters'}
+            aria-expanded={open}
+            aria-controls={id}
+            aria-label={
+              compact
+                ? 'Edit search and filters'
+                : calendar
+                  ? open
+                    ? 'Hide filters'
+                    : 'More filters'
+                  : 'Toggle filters'
+            }
+            aria-describedby={compact ? id + '-selection' : undefined}
             title="Toggle filters"
+            onClick={() => changeMode(open ? 'compact' : 'open')}
+            className={cn(
+              'btn-secondary min-h-12 min-w-0 px-3 gap-2 text-sm',
+              compact ? 'w-full justify-start' : 'shrink-0',
+              open && 'ring-2 ring-pine-500 dark:ring-pine-200',
+            )}
           >
-            <SlidersHorizontal className="w-4 h-4" /> Filters{activeFilters ? ` (${activeFilters})` : ""}
+            {compact ? (
+              <>
+                <Search aria-hidden size={18} className="shrink-0" />
+                <span id={id + '-selection'} className="truncate mr-auto">
+                  {description || 'Search and filters'}
+                </span>
+              </>
+            ) : (
+              <SlidersHorizontal aria-hidden size={16} className="max-[360px]:hidden" />
+            )}
+            {(!compact || description) && (
+              <span className="shrink-0">Filters{activeFilters ? ' (' + activeFilters + ')' : ''}</span>
+            )}
+            <ChevronDown
+              aria-hidden
+              size={16}
+              className={cn('shrink-0 motion-safe:transition-transform', open && 'rotate-180')}
+            />
           </button>
-        )}
+        </div>
       </div>
-    </div>
+      <div id={id} hidden={!open} onKeyDown={escape} className="glass-panel p-3 sm:p-5 space-y-3 mb-3">
+        <div className="flex items-center justify-between gap-2 min-h-11">
+          <h2 className="font-bold">
+            {count} {count === 1 ? 'match' : 'matches'}{' '}
+            {activeFilters > 0 && <span className="text-sm font-normal">({activeFilters} active)</span>}
+          </h2>
+          {!!activeFilters && (
+            <button type="button" className="underline min-h-11 text-sm" onClick={onReset}>
+              Clear all
+            </button>
+          )}
+        </div>
+        {children}
+        <button
+          type="button"
+          className="btn-primary min-h-11 w-full sm:w-auto"
+          onClick={() => changeMode('compact')}
+        >
+          {count ? 'Show ' + count + (count === 1 ? ' camp' : ' camps') : 'See results'}
+        </button>
+      </div>
+      {mode === 'search' && summary && <p className="text-sm font-semibold wrap-anywhere">{summary}</p>}
+    </>
   );
 }
