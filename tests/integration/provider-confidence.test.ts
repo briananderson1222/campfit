@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { getPool as getProductionPool } from '@/lib/db';
-import { getProvider, getProviders, getProviderCrawlContext, getProviderCamps, getProviderPendingProposals } from '@/lib/admin/provider-repository';
+import { getPendingProviderProposalQueue, getPendingProviderProposals, getProvider, getProviders, getProviderCrawlContext, getProviderCamps, getProviderPendingProposals } from '@/lib/admin/provider-repository';
 import { formatReportedConfidence, reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
 
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
@@ -69,4 +69,21 @@ it('counts only active website targets in the provider community and shows crawl
   expect((await getProviderCrawlContext(provider)).campIds).toHaveLength(1);
   expect((await getProviderCamps(provider)).map(c => c.name)).toEqual(['Active', 'Offline']);
   expect(await getProviderPendingProposals(provider)).toEqual([]);
+});
+
+it('keeps provider queue positions and neighbors scoped and stable past 500 tied timestamps', async () => {
+  const providerId = await seedProvider([]);
+  const pool = getTestPool();
+  await pool.query(`INSERT INTO "ProviderChangeProposal" (id,"providerId","sourceUrl","proposedChanges","createdAt")
+    SELECT 'item-' || n, $1, 'https://example.test', '{}', now() FROM generate_series(1001, 1502) n`, [providerId]);
+  const scope = { providerId, communitySlugs: ['denver'] };
+  const result = await getPendingProviderProposals({ ...scope, limit: 2, offset: 500 });
+  expect(result.proposals.map(p => p.id)).toEqual(['item-1501', 'item-1502']);
+  const currentId = 'item-1501';
+  expect(await getPendingProviderProposalQueue({ ...scope, currentId })).toEqual({
+    position: 501, total: 502, previousId: 'item-1500', nextId: 'item-1502',
+  });
+  expect(await getPendingProviderProposalQueue({ currentId, communitySlugs: ['boulder'] })).toEqual({
+    position: 0, total: 0, previousId: null, nextId: null,
+  });
 });

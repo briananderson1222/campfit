@@ -34,26 +34,26 @@ export function ReviewFlagActions({
         <button
           onClick={() => submit('resolve')}
           disabled={busy !== null}
-          className="btn-secondary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none"
+          className="btn-primary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none"
         >
           {busy === 'resolve' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Check className="h-3.5 w-3.5" />
           )}
-          Resolve
+          Fixed
         </button>
         <button
           onClick={() => submit('dismiss')}
           disabled={busy !== null}
-          className="btn-secondary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none text-red-600"
+          className="btn-secondary min-h-11 flex-1 px-3 text-sm gap-1.5 sm:flex-none"
         >
           {busy === 'dismiss' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <X className="h-3.5 w-3.5" />
           )}
-          Dismiss
+          No change needed
         </button>
       </div>
     );

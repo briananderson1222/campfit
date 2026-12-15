@@ -1,5 +1,5 @@
+import { BackLink } from '@/components/admin/workspace';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getAggregatorSource } from '@/lib/ingestion/aggregator/aggregator-repository';
@@ -26,18 +26,14 @@ export default async function AggregatorDetailPage(props: { params: Promise<{ id
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2 text-xs text-bark-300 mb-1">
-          <Link href="/admin/aggregators" className="hover:text-pine-500 transition-colors">Aggregators</Link>
-          <span>/</span>
-          <span className="text-bark-400 truncate">{aggregator.name}</span>
-        </div>
-        <h1 className="font-display text-3xl font-extrabold text-bark-700 leading-tight">{aggregator.name}</h1>
+        <BackLink href="/admin/aggregators">Back to discovery sources</BackLink>
+        <h1 className="font-display text-2xl font-extrabold text-bark-700 [overflow-wrap:anywhere] leading-tight">{aggregator.name}</h1>
         <div className="flex flex-wrap items-center gap-3 mt-2">
           <a
             href={aggregator.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-bark-400 hover:text-pine-500 transition-colors"
+            className="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-1 text-sm text-bark-400 hover:text-pine-500 transition-colors"
           >
             {aggregator.url}
             <ExternalLink className="w-3 h-3" />

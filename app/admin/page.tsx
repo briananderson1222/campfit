@@ -1,9 +1,11 @@
+import { getOpenFlagCount } from '@/lib/admin/flag-repository';
+import { AdminHeading } from '@/components/admin/workspace';
 import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import { RunStatus } from '@/components/admin/queue-status';
 import { areaName } from '@/lib/communities';
 import { runOutcome } from './crawls/camp-log-view';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Flag, Building2, Inbox, ListChecks, MessageSquare, PencilLine, ShieldQuestion } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { getPendingCount, getPendingReports, getUnverifiedCamps } from '@/lib/admin/review-repository';
@@ -23,7 +25,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const { period } = await searchParams;
   const days = period === '1' ? 1 : period === '7' ? 7 : 30;
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity, traffic, reviews] = await Promise.all([
+  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity, traffic, reviews, flags] = await Promise.all([
     getPendingCount(scope),
     getPendingProviderProposalCount(scope),
     getPendingReports({ communitySlugs: scope, limit: 0 }),
@@ -35,39 +37,36 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     auth.access.isAdmin ? getParentActivity() : null,
     auth.access.isAdmin ? publicActivity(days) : null,
     sourceReviewIds(scope),
+    getOpenFlagCount(scope),
   ]);
 
   const searches = (traffic?.search_results ?? 0) + (traffic?.search_empty ?? 0);
   const queues = [
-    ...(activity ? [{ name: 'Private requests', count: activity.requests, href: '/admin/inbox' }] : []),
-    { name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
-    { name: 'Listing checks', count: reviews.length, href: '/admin/crawl-failures' },
-    { name: 'Camp proposals', count: proposals, href: '/admin/review' },
-    { name: 'Provider proposals', count: providers, href: '/admin/provider-review' },
-    { name: 'Camps without verification or a proposal', count: unverified.total, href: '/admin/review?tab=unverified' },
+    ...(activity ? [{ icon: Inbox, name: 'Private requests', count: activity.requests, href: '/admin/inbox' }] : []),
+    { icon: MessageSquare, name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
+    { icon: Flag, name: 'Staff flags', count: flags, href: '/admin/trust' },
+    { icon: ListChecks, name: 'Listing checks', count: reviews.length, href: '/admin/crawl-failures' },
+    { icon: PencilLine, name: 'Camp changes', count: proposals, href: '/admin/review' },
+    { icon: Building2, name: 'Provider changes', count: providers, href: '/admin/provider-review' },
+    { icon: ShieldQuestion, name: 'Unverified camps', count: unverified.total, href: '/admin/review?tab=unverified' },
   ];
 
   return (
     <div className="space-y-7">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold text-bark-700">Dashboard</h1>
-          <p className="mt-1 text-sm text-bark-500">{scope ? scope.map(areaName).join(', ') : 'All communities'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/admin/directory" className="btn-secondary">Directory review</Link>
-          <CrawlModal communities={scope} />
-        </div>
-      </header>
+      <AdminHeading title="Dashboard" description={scope ? scope.map(areaName).join(', ') : 'All communities'}>
+        <Link href="/admin/directory" className="btn-secondary">Directory review</Link>
+        <CrawlModal communities={scope} />
+      </AdminHeading>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="glass-panel p-5">
           <h2 className="font-display text-lg font-bold text-bark-700">Needs review</h2>
-          <div className="mt-3 divide-y divide-cream-300">
-            {queues.map(({ name, href, count }) => (
+          <div className="mt-3 divide-y divide-current/10">
+            {queues.map(({ name, href, count, icon: Icon }) => (
               <Link key={href} href={href} className="flex items-center gap-3 py-3 text-sm font-semibold hover:underline">
+                <Icon aria-hidden size={18} className={count ? 'text-pine-700' : 'text-bark-400'} />
                 <span className="flex-1">{name}</span>
-                <span className="font-display text-xl tabular-nums">{count}</span>
+                <span className={count ? 'rounded-full bg-pine-100 px-2.5 py-1 tabular-nums text-pine-800' : 'text-bark-400'}>{count || 'Clear'}</span>
                 <ChevronRight className="h-4 w-4 text-pine-600" />
               </Link>
             ))}
@@ -101,7 +100,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </div>
         </div>
         {!runs.length && <p className="mt-4 text-sm">No crawls recorded for these communities.</p>}
-        <div className="mt-2 divide-y divide-cream-300">
+        <div className="mt-2 divide-y divide-current/10">
           {runs.map(run => {
             const outcome = runOutcome(run);
             return (

@@ -215,8 +215,10 @@ export interface AdminCampRow {
   communitySlug: string;
   registrationStatus: string;
   upcomingCount: number;
+  missingFields: string[];
   missingFieldCount: number;
   pendingProposals: number;
+  singleProposalId: string | null;
   hasName: boolean;
   hasWebsite: boolean;
 }
@@ -275,17 +277,25 @@ export async function getAdminCampsWithQuality(
     : '';
   if (communityClause) values.push(communitySlugs);
   const { rows } = await db().query<AdminCampRow>(`
-    SELECT c."directoryStatus", ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite", c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
-      c."communitySlug", c."registrationStatus",
-      (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
-        AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE) AS "upcomingCount",
-      cardinality(${MISSING_FIELDS_SQL}) + CASE WHEN ${WEBSITE_SQL} THEN 0 ELSE 1 END AS "missingFieldCount",
-      (SELECT COUNT(*)::int FROM "CampChangeProposal"
-       WHERE "campId" = c.id AND status = 'PENDING') AS "pendingProposals"
-    FROM "Camp" c
-    WHERE ${archived === 'archived' ? 'c."archivedAt" IS NOT NULL' : ACTIVE_CAMP_SQL}
-      ${communityClause}
-    ORDER BY "missingFieldCount" DESC, "lastVerifiedAt" ASC NULLS FIRST
+    SELECT records.*, cardinality("missingFields") AS "missingFieldCount"
+    FROM (
+      SELECT c."directoryStatus", ${NAMED_CAMP_SQL} AS "hasName", ${WEBSITE_SQL} AS "hasWebsite",
+        c.id, c.name, c.slug, c."websiteUrl", c."dataConfidence", c."lastVerifiedAt",
+        c."communitySlug", c."registrationStatus",
+        (SELECT COUNT(*)::int FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+          AND COALESCE(s."endDate", s."startDate") >= CURRENT_DATE) AS "upcomingCount",
+        ${MISSING_FIELDS_SQL} || CASE WHEN ${WEBSITE_SQL} THEN ARRAY[]::text[] ELSE ARRAY['website'] END AS "missingFields",
+        pending.*
+      FROM "Camp" c
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*)::int AS "pendingProposals",
+          CASE WHEN COUNT(*) = 1 THEN MIN(id::text) END AS "singleProposalId"
+        FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING'
+      ) pending
+      WHERE ${archived === 'archived' ? 'c."archivedAt" IS NOT NULL' : ACTIVE_CAMP_SQL}
+        ${communityClause}
+    ) records
+    ORDER BY ("pendingProposals" > 0) DESC, "missingFieldCount" DESC, "lastVerifiedAt" ASC NULLS FIRST, name, id
   `, values);
   return rows;
 }

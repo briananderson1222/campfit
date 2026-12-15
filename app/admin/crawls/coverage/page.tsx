@@ -1,3 +1,4 @@
+import { BackLink } from '@/components/admin/workspace';
 import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -49,11 +50,9 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   if (settings) filters.unshift(['batch', 'Daily preview', batch]);
   const [selected, label, rows] = filters.find(([key]) => key === view) ?? filters[0];
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4">
-      <Link href="/admin/crawls" className="underline">
-        Back to Crawl Monitor
-      </Link>
-      <h1 className="text-2xl font-bold">Refresh queue</h1>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <BackLink href="/admin/crawls">Back to crawl monitor</BackLink>
+      <h1 className="font-display text-2xl font-extrabold">Refresh queue</h1>
       <section aria-label="Public listings" className="glass-panel space-y-2 p-4">
         <h2 className="text-lg font-semibold">
           {summary.recent} of {summary.public} public listings crawled successfully in 30 days

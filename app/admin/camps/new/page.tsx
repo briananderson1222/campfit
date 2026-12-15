@@ -1,6 +1,5 @@
+import { BackLink } from '@/components/admin/workspace';
 import { selectedScope } from '@kontourai/directory';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getProviders } from '@/lib/admin/provider-repository';
 import { NewCampForm } from './camp-new-form';
@@ -23,13 +22,9 @@ export default async function NewCampPage(
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/camps" className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500">
-        <ArrowLeft className="h-4 w-4" />
-        Back to camps
-      </Link>
-
+      <BackLink href="/admin/camps">Back to camps</BackLink>
       <div>
-        <h1 className="font-display text-3xl font-extrabold text-bark-700">New Camp</h1>
+        <h1 className="font-display text-2xl font-extrabold text-bark-700 [overflow-wrap:anywhere]">New Camp</h1>
         <p className="mt-1 text-sm text-bark-400">New camps start as private drafts in the provider’s community. Check the city, source and program before publishing.</p>
       </div>
 

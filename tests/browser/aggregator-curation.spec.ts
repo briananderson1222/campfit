@@ -9,12 +9,12 @@ test('register → ToS-approve → discover → curate → onboard → lands on 
   const aggregatorName = `Playwright Fixture Aggregator ${Date.now()}`;
 
   await page.goto('/admin/aggregators');
-  await expect(page.getByRole('heading', { name: 'Aggregators' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Discovery sources' })).toBeVisible();
 
-  await page.getByRole('button', { name: '+ Register aggregator' }).click();
+  await page.getByRole('button', { name: 'Add source' }).click();
   await page.getByPlaceholder('Aggregator site name').fill(aggregatorName);
   await page.getByPlaceholder('https://...').fill('https://fixture-aggregator.test/');
-  await page.getByRole('button', { name: 'Register aggregator' }).last().click();
+  await page.getByRole('button', { name: 'Add source' }).last().click();
 
   await expect(page.getByText('ToS review required before discovery can run')).toBeVisible();
   await page.getByLabel(/Approve/).check();

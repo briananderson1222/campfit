@@ -61,10 +61,32 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await expectOkNavigation(page, '/admin');
   await expectMailPanel(page);
+  await expectOkNavigation(page, '/admin/camps');
+  const records = page.getByRole('list', { name: 'Camp records' });
+  await expect(records).toBeVisible();
+  const details = records.getByRole('button', { name: /^Details for / }).first();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  console.log('Active camp records', await records.getByRole('listitem').count());
   await expectOkNavigation(page, '/admin/trust');
   await expect(page.getByRole('region', { name: 'Review flags' })).toBeVisible();
   const adminMenu = page.getByRole('navigation', { name: 'Admin navigation' });
-  await expect(adminMenu.getByRole('link', { name: 'Trust Ops' })).toHaveAttribute('aria-current', 'page');
+  await expect(adminMenu.getByRole('link', { name: 'Staff flags' })).toHaveAttribute('aria-current', 'page');
+
+  const flagStatus = page.getByRole('navigation', { name: 'Flag status' });
+  await expect(flagStatus).toBeVisible();
+  const open = flagStatus.getByRole('link', { name: /^Open · / });
+  await expect(open).toHaveAttribute('aria-current', 'page');
+  const openCount = Number((await open.innerText()).split('·')[1]);
+  expect(Number.isInteger(openCount)).toBe(true);
+  await expect(page.getByRole('region', { name: 'Review flags' }).getByRole('article')).toHaveCount(Math.min(openCount, 25));
+  console.log('Open staff flags', openCount);
+  await expect(page.getByRole('searchbox', { name: 'Search staff flags' })).toBeVisible();
+  await expectOkNavigation(page, '/admin/trust?view=history');
+  await expect(page.getByRole('heading', { name: 'Verification history' })).toBeVisible();
 
   // Check queue availability without opening a live report or starting a crawl.
   await expectOkNavigation(page, '/admin/review?tab=reports');

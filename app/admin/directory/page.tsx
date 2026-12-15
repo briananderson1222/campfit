@@ -1,18 +1,20 @@
-import { SlidersHorizontal, ChevronDown } from 'lucide-react';
+import { QueueStatus } from '@/components/admin/queue-status';
+import { AdminHeading } from '@/components/admin/workspace';
+import { SlidersHorizontal, ChevronDown, Plus, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { readiness, selectedScope } from '@kontourai/directory';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
 import { placesPath } from '@/lib/places';
 import { venueCity } from '@/lib/venue';
 import { directory, areaName, staffAreas } from '@/lib/communities';
-import Form from 'next/form';
+import { QueueFilters } from '@/components/admin/queue-filters';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
 import { pendingSessionSourceChecks, type SessionSourceCheck } from '@/lib/admin/session-source-checks';
 import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { CAMP_TYPE_LABELS, type CampType, summerYear } from '@/lib/types';
-import { ReviewFlagActions } from '@/components/admin/review-flag-actions';
+import { redirect } from 'next/navigation';
 import { DecisionForm } from './decision';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +23,6 @@ const tabs = {
   season: 'Season readiness',
   drafts: 'Camp drafts',
   providers: 'Provider leads',
-  flags: 'Maintenance',
   duplicates: 'Duplicates',
   history: 'Decision history',
 };
@@ -144,25 +145,29 @@ function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
           .filter(Boolean)
           .join(' · ')}
       </p>
-      <p>
-        {row.kind === 'camp'
-          ? [
-              row.draft ? 'Draft' : row.visible ? '' : 'Hidden',
-              row.upcoming
-                ? row.upcoming + (row.upcoming === 1 ? ' session in ' : ' sessions in ') + year
-                : 'No dates in ' + year,
+      {row.kind === 'camp' ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 py-1 text-xs font-semibold">
+            {!row.visible && <QueueStatus state="review">{row.draft ? 'Draft' : 'Hidden'}</QueueStatus>}
+            <QueueStatus state={row.upcoming ? 'dates' : 'attention'}>
+              {row.upcoming ? row.upcoming + (row.upcoming === 1 ? ' session in ' : ' sessions in ') + year : 'No dates in ' + year}
+            </QueueStatus>
+            <QueueStatus state={row.verified ? 'done' : 'attention'}>
+              {row.verified ? 'Verified' : 'Needs verification'}
+            </QueueStatus>
+          </div>
+          <p className="text-sm text-bark-500">
+            {[
               row.missingHours ? row.missingHours + ' with incomplete hours' : '',
-              row.verified ? 'Verified' : 'Needs verification',
               row.ages ? '' : 'Check ages',
-              row.missingRates ? row.missingRates+' sessions without a fee' : row.prices ? '' : 'No price',
-              row.registration?.toLowerCase().replace('_', ' '),
+              row.missingRates ? row.missingRates + (row.missingRates === 1 ? ' session' : ' sessions') + ' without a fee' : row.prices ? '' : 'No price',
+              row.registration ? 'Registration ' + row.registration.toLowerCase().replaceAll('_', ' ') : '',
               row.opens ? 'Opens ' + row.opens : '',
-              row.count ? row.count + ' saves' : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          : row.count + ' related camps'}
-      </p>
+              row.count ? row.count + (row.count === 1 ? ' save' : ' saves') : '',
+            ].filter(Boolean).join(' · ')}
+          </p>
+        </>
+      ) : <p>{row.count} related camps</p>}
       <div className="flex flex-wrap gap-3">
         <Source url={row.url} />
         {!!row.crawlHistory?.length && <details className="w-full text-sm">
@@ -216,8 +221,14 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   function href(next: string, changes: Record<string, string> = {}) {
     return '/admin/directory?' + new URLSearchParams({ tab: next, year: String(year), ...(community ? { community } : {}), ...changes });
   }
-  const { records, flags, candidates } =
-    tab === 'history' ? { records: [], flags: [], candidates: [] } : await getDirectory(scope, year);
+  const flagParams = new URLSearchParams();
+  if (community) flagParams.set('community', community);
+  if (params.tab === 'flags') {
+    if (q) flagParams.set('q', q);
+    redirect('/admin/trust?' + flagParams);
+  }
+  const { records, candidates } =
+    tab === 'history' ? { records: [], candidates: [] } : await getDirectory(scope, year);
   const history = tab === 'history' ? await getDirectoryHistory(scope, q, entity, page) : [];
   const matches = (...parts: (string | null)[]) => parts.join(' ').toLowerCase().includes(q.toLowerCase());
   const byId = new Map(records.map((row) => [row.kind + row.id, row]));
@@ -273,7 +284,6 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const counts: Record<string, number> = {
     drafts: drafts.length,
     providers: candidates.length,
-    flags: flags.length,
     duplicates: suggested.length,
   };
   const start = (page - 1) * 30;
@@ -311,19 +321,6 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             </div>
           </article>
         ))
-      : tab === 'flags'
-        ? flags
-            .filter((f) => matches(f.name, f.comment, f.community))
-            .map((f) => (
-              <article key={f.id} className="space-y-2">
-                <Link href={editor(f.entityType.toLowerCase(), f.entityId)} className="font-bold underline">
-                  {f.name}
-                </Link>
-                <p>{f.comment}</p>
-                <Source url={f.url} />
-                <ReviewFlagActions flagId={f.id} status={f.status} />
-              </article>
-            ))
         : tab === 'providers'
           ? candidates
               .filter((c) => matches(c.name, c.city, c.websiteUrl, c.sourceLabel))
@@ -415,62 +412,53 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const listed = tab === 'history' ? items : items.slice(start, start + 30);
   const context = { q, entity, filter };
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl font-extrabold">Directory review</h1>
-        <div className="flex flex-wrap gap-3 text-sm font-semibold">
-          <Link className="underline" href={community ? "/admin/camps/new?community=" + encodeURIComponent(community) : "/admin/camps/new"}>
-            Add camp
-          </Link>
-          <Link className="underline" href={community ? "/admin/providers/new?community=" + encodeURIComponent(community) : "/admin/providers/new"}>
-            Add provider
-          </Link>
-          <Link className="underline" href={community ? "/admin/review?tab=reports&community=" + encodeURIComponent(community) : "/admin/review?tab=reports"}>
-            Parent reports
-          </Link>
+    <div className="space-y-3">
+      <AdminHeading title="Directory review" description="Find missing details and check what families can see." />
+      <div className="glass-panel p-3 space-y-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-2">
+          <details name="directory-menu" key={tab} className="group min-w-0 flex-1">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 list-none font-display font-bold [&::-webkit-details-marker]:hidden">
+              <Layers size={16} aria-hidden className="shrink-0 text-pine-700"/>
+              {tabs[tab]} <ChevronDown size={16} className="shrink-0 group-open:rotate-180" aria-hidden/>
+              <span className="sr-only">Change section</span>
+            </summary>
+            <nav aria-label="Directory sections" className="grid gap-1 sm:grid-cols-2 xl:grid-cols-3">
+              {Object.entries(tabs).map(([key, label]) => (
+                <Link key={key} prefetch={false} href={href(key)} aria-current={tab === key ? 'page' : undefined}
+                  className={tab === key ? 'btn-primary text-sm' : 'btn-secondary text-sm'}>
+                  {label}{counts[key] ? ' (' + counts[key] + ')' : ''}
+                </Link>
+              ))}
+              <Link className="btn-secondary text-sm" href={community ? '/admin/trust?' + flagParams : '/admin/trust'}>Staff flags</Link>
+              <Link className="btn-secondary text-sm" href={community ? "/admin/review?tab=reports&community=" + encodeURIComponent(community) : "/admin/review?tab=reports"}>Parent reports</Link>
+            </nav>
+          </details>
+          <details name="directory-menu" className="group">
+            <summary className="btn-secondary min-h-11 cursor-pointer list-none px-3 text-sm [&::-webkit-details-marker]:hidden">
+              <Plus size={16} aria-hidden />Add
+            </summary>
+            <div className="flex flex-col text-sm font-semibold text-pine-700">
+              <Link className="py-3 hover:underline" href={community ? "/admin/camps/new?community=" + encodeURIComponent(community) : "/admin/camps/new"}>Add camp</Link>
+              <Link className="py-3 hover:underline" href={community ? "/admin/providers/new?community=" + encodeURIComponent(community) : "/admin/providers/new"}>Add provider</Link>
+            </div>
+          </details>
         </div>
-      </header>
-      <Form action="/admin/directory" className="flex flex-wrap items-end gap-2">
-        {q && <input type="hidden" name="q" value={q} />}
-        <input type="hidden" name="tab" value={tab} />
-        <input type="hidden" name="year" value={year} />
-        <input type="hidden" name="filter" value={filter} />
-        <label className="min-w-0 text-sm font-semibold">Community
-          <select className="input-field mt-1 min-h-11 py-2 font-normal text-base" key={community} name="community" defaultValue={community}>
-            <option value="">{auth.access.isAdmin ? 'All communities' : 'All assigned communities'}</option>
-            {options.map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
-          </select>
-        </label>
-        <button className="btn-secondary">View community</button>
-      </Form>
-      <details key={tab} className="group">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 list-none font-display text-xl font-bold [&::-webkit-details-marker]:hidden">
-          {tabs[tab]} <ChevronDown size={18} className="group-open:rotate-180" aria-hidden/>
-          <span className="font-body text-sm font-normal underline">Change section</span>
-        </summary>
-        <nav aria-label="Directory sections" className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {Object.entries(tabs).map(([key, label]) => (
-          <Link
-            key={key}
-            prefetch={false}
-            href={href(key)}
-            aria-current={tab === key ? 'page' : undefined}
-            className={tab === key ? 'btn-primary text-sm' : 'btn-secondary text-sm'}
-          >
-            {label}
-            {counts[key] ? ' (' + counts[key] + ')' : ''}
-          </Link>
-        ))}
-      </nav>
-      </details>
+        <QueueFilters key={tab} action="/admin/directory" communities={options} community={community} admin={auth.access.isAdmin}
+          query={q} year={tab === 'season' ? year : undefined}
+          label={tab === 'history' ? 'Search names, decisions, reviewers or notes' : 'Search ' + tabs[tab].toLowerCase()}
+          placeholder={tab === 'history' ? 'Name, decision or note' : 'Search ' + tabs[tab].toLowerCase()}
+          clearHref={q || community || (entity && tab === 'history') ? href(tab, { community: '', ...(tab === 'season' ? { filter } : anchor && q ? { entity } : {}) }) : undefined}>
+          <input type="hidden" name="tab" value={tab} />
+          <input type="hidden" name="filter" value={filter} />
+          {entity && <input type="hidden" name="entity" value={entity} />}
+          {tab !== 'season' && <input type="hidden" name="year" value={year} />}
+        </QueueFilters>
+      </div>
       {tab === 'season' && (
         <section className="space-y-3">
           <h2 className="font-display text-xl font-bold">
             {live.length - groups.dates.length} of {live.length} public camps have {year} dates
           </h2>
-          <p className="text-sm">
-            Sessions can span two years. Check prices and registration with the provider.
-          </p>
           {filter === 'venues' && <p className="text-sm">
             Check the program address and drop-off city against the provider page. An overnight camp can serve
             families from another area. Keep the venue city accurate even when the directory area differs.
@@ -570,48 +558,10 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           Manage discovery sources
         </Link>
       )}
-      <Form className="flex flex-wrap items-end gap-2" action="/admin/directory">
-        <input type="hidden" name="tab" value={tab} />
-        <input type="hidden" name="filter" value={filter} />
-        {community && <input type="hidden" name="community" value={community} />}
-        {entity && <input type="hidden" name="entity" value={entity} />}
-        <label className="min-w-0 flex-1 basis-48 text-sm font-semibold">
-          {tab === 'history'
-            ? 'Search names, decisions, reviewers or notes'
-            : 'Search ' + tabs[tab].toLowerCase()}
-          <input
-            className="mt-1 block w-full min-h-11 rounded-xl border border-cream-300 p-2 text-base font-normal"
-            name="q"
-            defaultValue={q}
-            maxLength={160}
-            type="search"
-          />
-        </label>
-        {tab !== 'season' && <input type="hidden" name="year" value={year} />}
-        {tab === 'season' && (
-          <label className="text-sm font-semibold">
-            Year
-            <input
-              type="number"
-              min="2000"
-              max="2099"
-              name="year"
-              defaultValue={year}
-              className="mt-1 block w-24 min-h-11 rounded-xl border border-cream-300 p-2 text-base font-normal"
-            />
-          </label>
-        )}
-        <button className="btn-secondary">Search</button>
-        {(q || (entity && tab === 'history')) && (
-          <Link className="btn-secondary" href={href(tab, tab === 'season' ? { filter } : anchor && q ? { entity } : {})}>
-            Clear
-          </Link>
-        )}
-      </Form>
       <p role="status" className="text-sm">
         {total} results{pages > 1 && ' · Page ' + page + ' of ' + pages}
       </p>
-      <div className="glass-panel divide-y divide-cream-300 text-sm [overflow-wrap:anywhere] [&>article]:p-5">
+      <div className="glass-panel divide-y divide-current/15 text-sm [overflow-wrap:anywhere] [&>article]:p-5">
         {listed.length ? (
           listed
         ) : (

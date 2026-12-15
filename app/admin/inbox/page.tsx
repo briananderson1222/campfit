@@ -1,3 +1,4 @@
+import { AdminHeading } from '@/components/admin/workspace';
 import { decideListing, listingRequests } from '@/lib/listing-access';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { redirect } from 'next/navigation';
@@ -30,10 +31,9 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
   const auth = await requireAdminAccess();
   if ('error' in auth || !auth.access.isAdmin) notFound();
   const [rows,access,{decision}]=await Promise.all([openRequests(),listingRequests(auth.access),searchParams]);
-  return <section className="space-y-5 max-w-3xl">
-    <h1 className="font-display text-3xl font-bold">Private requests</h1>
-    <p>Only site admins can read these messages. Reply from your mailbox, then remove the request.
-      The daily cleanup removes messages after 30 days. Showing the oldest 50 first.</p>
+  return <section className="space-y-5">
+    <AdminHeading title="Private requests" description="Admins only · Review access and reply to messages." />
+    <div className="max-w-3xl space-y-4">
     {decision==='error' && <p role="alert">Decision failed. Use a public HTTPS page on the listed host without query parameters. You cannot approve yourself.</p>}
     {decision==='saved' && <p role="status">Access updated.</p>}
     {access.map(a=><form key={a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere">
@@ -47,6 +47,10 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
       <button className="btn-secondary" name="action" value="close">{a.approved?'Revoke access':'Decline request'}</button>
     </form>)}
     {!rows.length && !access.length && <p>No open requests.</p>}
+    {rows.length > 0 && <div>
+      <h2 className="text-lg font-bold">Messages ({rows.length})</h2>
+      <p className="text-sm">Reply from your mailbox, then remove the request. Messages expire after 30 days. Oldest 50 first.</p>
+    </div>}
     {rows.map(row => <article key={row.id} className="glass-panel p-5 space-y-3 wrap-anywhere">
       <h2 className="font-bold">{row.topic} · {row.createdAt.toLocaleString('en-US', { timeZone: 'America/Denver' })} MT</h2>
       <a className="underline" href={'mailto:' + encodeURIComponent(row.email).replace('%40','@')}>Reply to {row.email}</a>
@@ -57,5 +61,6 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
         <button className="btn-secondary">Delete message</button>
       </form>
     </article>)}
+    </div>
   </section>;
 }

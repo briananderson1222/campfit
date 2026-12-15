@@ -90,7 +90,7 @@ describe('AdminAggregatorsPage — admin view', () => {
     const page = await AdminAggregatorsPage();
     const html = renderToStaticMarkup(page as ReactElement);
 
-    expect(html).toContain('2 aggregators');
+    expect(html).toContain('Sources · 2');
     expect(html).toContain('Camp Finder');
     expect(html).toContain('Rec Roundup');
     expect(html).toContain('Registered');
@@ -106,8 +106,8 @@ describe('AdminAggregatorsPage — admin view', () => {
 
     const page = await AdminAggregatorsPage();
     const html = renderToStaticMarkup(page as ReactElement);
-    expect(html).toContain('No aggregators registered yet');
-    expect(html).toContain('0 aggregators');
+    expect(html).toContain('No sources registered yet');
+    expect(html).toContain('Sources · 0');
   });
 
   it('lets the admin error boundary offer a retry when the list fails', async () => {

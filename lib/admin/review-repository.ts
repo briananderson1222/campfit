@@ -603,17 +603,18 @@ export async function getPendingProposalQueue(opts: {
   focus?: string;
   minConfidence?: number;
   communitySlugs?: string[];
-}): Promise<{ previousId: string | null; nextId: string | null }> {
+}) {
   const { whereClause, filterValues, communityScopeClause } = buildPendingProposalsBaseQuery(opts);
   // Locate neighbors without loading every extraction or truncating at 500.
-  const result = await getPool().query<{ previousId: string | null; nextId: string | null }>(`
-    SELECT "previousId", "nextId" FROM (
-      SELECT p.id, lag(p.id) OVER queue AS "previousId", lead(p.id) OVER queue AS "nextId"
+  const result = await getPool().query<{ previousId: string | null; nextId: string | null; position: number; total: number }>(`
+    SELECT "previousId", "nextId", position, total FROM (
+      SELECT p.id, lag(p.id) OVER queue AS "previousId", lead(p.id) OVER queue AS "nextId",
+        (row_number() OVER queue)::int AS position, (count(*) OVER ())::int AS total
       FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
       WHERE ${whereClause} AND ${ACTIVE_CAMP_SQL}${communityScopeClause}
       WINDOW queue AS (ORDER BY p.priority DESC, p."createdAt" DESC, p.id)
     ) neighbors WHERE id = $${filterValues.length + 1}`, [...filterValues, opts.currentId]);
-  return result.rows[0] ?? { previousId: null, nextId: null };
+  return result.rows[0] ?? { previousId: null, nextId: null, position: 0, total: 0 };
 }
 
 /** Reject only the version that was on the reviewer’s screen. Serialize

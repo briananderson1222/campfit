@@ -232,8 +232,8 @@ export function EntityOpsPanel({
               <div className="space-y-2">
                 {(context?.flags ?? []).map((flag) => (
                   <div key={flag.id} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="[overflow-wrap:anywhere]">
                         <div>{flag.comment}</div>
                         <div className="mt-1 text-xs text-amber-700">{flag.status}</div>
                       </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminHeading } from '@/components/admin/workspace';
 import { QueueStatus, RunStatus } from '@/components/admin/queue-status';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -425,21 +426,13 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold text-bark-700">Crawl Monitor</h1>
-          <p className="text-bark-400 text-sm mt-1">
-            Recent runs update automatically while a crawl is active. Select a run for details.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <AdminHeading title="Crawl monitor" description="Open a run for details. Active runs refresh automatically.">
           <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/coverage">Review refresh queue</Link>
           <button onClick={fetchRuns} className="btn-secondary text-sm gap-2">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
           <CrawlModal communities={communities} onClose={() => { void fetchRuns(); }} />
-        </div>
-      </div>
+      </AdminHeading>
 
       {queue ? (
         <section aria-label="Directory coverage" className="glass-panel mb-4 space-y-3 p-4 text-sm">
@@ -452,7 +445,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
               Review upcoming sessions for {queue.upcomingReviews} {queue.upcomingReviews === 1 ? 'camp' : 'camps'}
             </Link>
           )}
-          <nav aria-label="Crawl follow-up" className="flex flex-wrap items-center gap-2">
+          <nav aria-label="Crawl follow-up" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-1 sm:gap-x-2">
             <Link className="flex min-h-11 items-center hover:underline" href="/admin/review"><QueueStatus state="review">{queue.pending} awaiting review</QueueStatus></Link>
             <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawl-failures?show=failed"><QueueStatus state={queue.failed ? 'attention' : 'done'}>{queue.failed} {queue.failed === 1 ? 'failed crawl' : 'failed crawls'}</QueueStatus></Link>
             <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawl-failures?show=preserved"><QueueStatus state="review">{queue.preserved} {queue.preserved === 1 ? 'preserved review' : 'preserved reviews'}</QueueStatus></Link>
@@ -464,8 +457,8 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
               <Link href="/admin/camps?focus=website">{queue.needsUrl} need a website fix</Link>
               <Link href="/admin/camps?focus=shared">Check shared program pages</Link>
             </div>
+            <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.upcoming} with current or upcoming dates on file</p>
           </details>
-          <p className="text-bark-500">{queue.neverCompleted} without a completed crawl · {queue.upcoming} with current or upcoming dates on file</p>
         </section>
       ) : !loading && !loadError && <p role="alert">Directory counts unavailable. Refresh to try again.</p>}
       {!communities && <div id="schedule" className="scroll-mt-24"><SchedulePanel /></div>}

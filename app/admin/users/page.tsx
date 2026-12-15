@@ -1,6 +1,6 @@
+import { AdminHeading } from '@/components/admin/workspace';
 import { staffAreas } from '@/lib/communities';
 import { redirect } from 'next/navigation';
-import { Users } from "lucide-react";
 import { UsersTable } from "./users-table";
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
@@ -19,16 +19,7 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display font-bold text-2xl text-bark-700 flex items-center gap-2">
-            <Users className="w-6 h-6 text-pine-500" />
-            Users
-          </h1>
-          <p className="text-sm text-bark-400 mt-0.5">{users.length} registered accounts</p>
-        </div>
-      </div>
-
+      <AdminHeading title="User accounts" description={users.length + ' registered · Manage roles and community access.'} />
       <UsersTable initialUsers={users} communities={staffAreas(communities)} />
     </div>
   );
