@@ -5,7 +5,8 @@ import { sessionDigest } from '@/lib/session-date-checks';
 import { campfitSessionVocabulary as vocabulary } from '@/lib/trust-vocabulary';
 import { agreedDates, bookingPage, discoveryRoot, type DatePage } from '@/lib/ingestion/date-discovery';
 import { refreshPlan, type RefreshRow } from './refresh-plan';
-import { clearApprovedPageFingerprints } from './camp-repository';
+import { replacementUrl } from '@/lib/ingestion/date-recovery';
+import { updateLockedCampFields, clearApprovedPageFingerprints } from './camp-repository';
 import { writeChangeLogs } from './changelog-repository';
 import { recordEvidenceOnLockedClient } from './claim-store';
 import { lockCampForClaimWrites, nextClaimEventTime, withdrawEditedFields } from './unreviewed-change';
@@ -232,13 +233,67 @@ export function updateDateWatch(input: Record<string, unknown>, actor: string, a
     typeof token !== 'string' ||
     !token ||
     typeof action !== 'string' ||
-    !['undo', 'booking', 'revisit'].includes(action)
+    !['undo', 'booking', 'revisit', 'review', 'replace'].includes(action)
   )
     throw new WatchConflict('Select a listing and action.');
-  if (areas && action !== 'revisit') throw new WatchConflict('Only admins can change publication settings.');
+  if (areas && action !== 'revisit' && action !== 'review')
+    throw new WatchConflict('Only admins can change publication settings.');
   return locked(id, token, areas, async (db, row) => {
     if (action === 'undo') return undo(db, row, actor);
     if (row.dates) throw new WatchConflict('Dates are already listed.');
+    if (action === 'replace') {
+      const w = row.watch;
+      const root = discoveryRoot(row.websiteUrl);
+      if (
+        !root ||
+        typeof value !== 'string' ||
+        w.outcome !== 'check' ||
+        !w.proof[0]?.error ||
+        w.hold ||
+        w.booking ||
+        w.revisit ||
+        row.pending ||
+        !w.proof
+          .slice(1)
+          .some(
+            (page) =>
+              replacementUrl(root, w.providerSite, page) === value &&
+              Date.parse(page.at!) <= Date.now() &&
+              Date.now() - Date.parse(page.at!) < 7 * 86400000,
+          )
+      )
+        throw new WatchConflict(
+          'Check the current provider and any outstanding reviews before changing the link.',
+        );
+      await updateLockedCampFields(db, row.id, [['websiteUrl', value]], actor);
+      return;
+    }
+    if (action === 'review') {
+      const w = row.watch;
+      if (
+        w.outcome !== 'check' ||
+        !w.checkId ||
+        !w.proof[0]?.error ||
+        w.hold ||
+        (w.reviewed ? value !== 'undo' : value !== 'no-dates')
+      )
+        throw new WatchConflict('Check the current provider page before recording a review.');
+      // Bind a separate note to this failed observation. Never rewrite a
+      // capture, advance the retry clock or grant any publishing authority.
+      await db.query(
+        `INSERT INTO "DateWatch"(camp,binding,actor,kind,revisit,booking,proof)
+         VALUES ($1,$2,$3,'policy',$4,$5,$6)`,
+        [
+          id,
+          w.binding,
+          actor,
+          w.revisit,
+          w.booking,
+          JSON.stringify([{ observation: w.checkId, result: value }]),
+        ],
+      );
+      return;
+    }
     let when = row.watch.revisit ? denverDate(row.watch.revisit) : null;
     let booking = row.watch.booking;
     if (action === 'revisit') {
@@ -257,7 +312,7 @@ export function updateDateWatch(input: Record<string, unknown>, actor: string, a
         value !== null &&
         (typeof value !== 'string' ||
           !bookingPage(value) ||
-          !row.watch.proof.slice(1).some((p) => p.url === value && p.ref && !p.error))
+          !row.watch.proof.slice(1).some((p) => p.url === value && p.ref && !p.error && !p.replacement))
       )
         throw new WatchConflict('Select a booking page from the latest successful check.');
       booking = value;

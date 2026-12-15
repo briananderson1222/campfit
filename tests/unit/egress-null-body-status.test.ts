@@ -85,3 +85,9 @@ describe("guarded egress connector: null-body statuses and failures settle the r
     expect(Date.now() - started).toBeLessThan(2_000);
   }, 5_000);
 });
+
+it("distinguishes an oversized page from a failed connection", async () => {
+  const { origin } = await serve((_req, res) => res.end("too large"));
+  const read = createGuardedFetch({ maxBytes: 3, testOnlyAllowedLoopbackOrigins: [origin] });
+  await expect(read(origin)).rejects.toMatchObject({ code: "RESPONSE_TOO_LARGE" });
+});

@@ -21,7 +21,8 @@ import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-pr
 // Never print site content, model output, or account information to public CI.
 const log = console.log.bind(console);
 async function refresh() {
-  const scheduled = process.env.REFRESH_SCOPE === 'daily' ? await getSchedule() : null;
+  const retryDates = process.env.REFRESH_SCOPE === 'retry-dates';
+  const scheduled = retryDates || process.env.REFRESH_SCOPE === 'daily' ? await getSchedule() : null;
   if (scheduled && !scheduled.enabled) {
     log('Daily refresh disabled');
     return;
@@ -35,7 +36,7 @@ async function refresh() {
     const requested = campSlugs ? plan.filter(row => campSlugs.includes(row.watch.slug!)) : plan;
     if (campSlugs && (!exactDateSelection(campSlugs, requested, new Map(requested.map(r=>[r.id,r.watch.slug!]))) || limit>30))
       throw Object.assign(new Error('Check targets'),{code:'INVALID_DISCOVERY_TARGETS'});
-    const batch = dateBatch(requested,limit);
+    const batch = dateBatch(requested,limit,retryDates);
     log('Date discovery',JSON.stringify({dry,requested:campSlugs?.length,selected:batch.length,alongsideReview:batch.filter(r=>r.pending).length}));
     if (!dry && batch.length) {
       if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
@@ -44,7 +45,7 @@ async function refresh() {
       for (const row of batch) {
         try {
           const pages=await read(row.id,discoveryRoot(row.websiteUrl)!,row.watch.booking,{
-            name:row.name,city:row.watch.city!,address:row.watch.address!
+            provider:row.watch.providerSite,name:row.name,city:row.watch.city!,address:row.watch.address!
           });
           counts.added+=await recordDateCheck(row,pages);
           counts.checked++;
@@ -59,7 +60,7 @@ async function refresh() {
       log('Date observations',JSON.stringify(counts));
       if(counts.failed || (counts.checked && !counts.readable)) process.exitCode=1;
     }
-    if(!scheduled)return;
+    if(!scheduled || retryDates)return;
   }
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';

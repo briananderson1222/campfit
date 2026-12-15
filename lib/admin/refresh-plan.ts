@@ -24,6 +24,7 @@ import type { CrawlSchedule } from './schedule-repository';
 const day = 86400000;
 interface Source {
   slug?: string;
+  providerSite?: string | null;
   city?: string;
   address?: string;
   binding?: string;
@@ -34,8 +35,11 @@ interface Source {
   revisit?: Date | null;
   checked?: Date | null;
   checkId?: string | null;
+  reviewed?: Date | null;
+  reviewedByAI?: boolean;
   outcome?: 'check' | 'publish' | 'undo' | null;
   proof?: DatePage[] | null;
+  previousErrors?: (string | null)[];
   id: string;
   name: string;
   area: string;
@@ -138,7 +142,7 @@ export function planSource(row: Source, now: number) {
   const blocked =
     !row.changed &&
     problem &&
-    ['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS', 'BLOCKED'].includes(problem);
+    ['ROBOTS_BLOCKED', 'INVALID_URL', 'TOO_MANY_REDIRECTS', 'BLOCKED'].includes(problem);
   const dateHold =
     !row.visible || row.dates || !row.named || !row.valid
       ? 'Unavailable'
@@ -151,12 +155,18 @@ export function planSource(row: Source, now: number) {
             : blocked
               ? 'Source blocked'
               : null;
+  // Count only consecutive transient primary failures on the same listing
+  // and URL. A failed secondary link never accelerates the primary crawl.
+  const errors = [row.proof?.[0]?.error, ...(row.previousErrors ?? [])];
+  const end = errors.findIndex((e) => !e || !['network', 'timeout', 'temporary', 'unreadable'].includes(e));
+  const failures = end < 0 ? errors.length : end;
   const dateTiming = announcedRefresh({
     now,
     lastAttempt: row.checked?.getTime() ?? null,
     interval: interval * day,
     opening: urgent ? opens : undefined,
-    cooldown: 7200000,
+    cooldown: failures === 1 ? 15 * 60000 : 7200000,
+    retry: { failures, delays: [15 * 60000, day] },
     hold: !!dateHold,
     revisit: row.revisit?.getTime(),
   });
@@ -200,18 +210,23 @@ export function planSource(row: Source, now: number) {
     next: waiting && !hold ? dateTiming.next : timing.next,
     watch: {
       slug: row.slug,
+      providerSite: row.providerSite,
       city: row.city,
       address: row.address,
       binding: row.binding,
       token: [row.binding, row.version, row.policy, row.checkId].join(':'),
       booking: row.booking ?? null,
       checked: row.checked,
+      checkId: row.checkId,
+      reviewed: row.reviewed ?? null,
+      reviewedByAI: row.reviewedByAI === true,
       outcome: row.outcome,
       proof: (row.proof ?? []).filter(
         (p, i) => i === 0 || !unrelatedSchedule(new URL(p.final ?? p.url).pathname),
       ),
       hold: dateHold,
       ...dateTiming,
+      retry: failures > 0 && failures <= 2 && !dateTiming.announced && !dateHold,
       revisit: row.revisit && (!row.checked || row.checked < row.revisit) && !row.dates ? row.revisit : null,
     },
     urgent,
@@ -245,9 +260,15 @@ export async function refreshPlan(
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read
       FROM attempts GROUP BY camp
     )
-    SELECT c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl",
+    SELECT (SELECT p."websiteUrl" FROM "Provider" p WHERE p.id=c."providerId" AND p."communitySlug"=c."communitySlug") AS "providerSite",
+      c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl",
       subject.binding, rules.id::text AS policy, rules.booking,rules.revisit,
-      obs.happened AS checked, obs.kind AS outcome, obs.proof,obs.id::text AS "checkId",reviews.fields,
+      CASE WHEN review.proof->0->>'result'='no-dates' THEN review.happened END AS reviewed,
+      review.actor='campfit-ai-review-2027' AS "reviewedByAI",
+      obs.happened AS checked, obs.kind AS outcome, obs.proof,
+      ARRAY(SELECT w.proof->0->>'error' FROM "DateWatch" w
+        WHERE w.camp=c.id AND w.binding=subject.binding AND w.id<obs.id AND w.kind<>'policy'
+        ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
       (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
@@ -267,6 +288,9 @@ export async function refreshPlan(
     CROSS JOIN LATERAL (SELECT md5(jsonb_build_array(c."communitySlug",c."providerId",c.name,c.city,c.address,c."websiteUrl")::text) binding) subject
     LEFT JOIN LATERAL (SELECT * FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind='policy' ORDER BY w.id DESC LIMIT 1) rules ON true
     LEFT JOIN LATERAL (SELECT * FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind<>'policy' ORDER BY w.id DESC LIMIT 1) obs ON true
+    LEFT JOIN LATERAL (SELECT w.happened,w.actor,w.proof FROM "DateWatch" w
+      WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind='policy' AND w.id>obs.id
+        AND w.proof->0->>'observation'=obs.id::text ORDER BY w.id DESC LIMIT 1) review ON true
     CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,
       json_agg(ARRAY(SELECT k FROM jsonb_object_keys(p."proposedChanges") AS keys(k)
         WHERE NOT k=ANY(coalesce(p."appliedFields",'{}')))) AS fields,
@@ -321,9 +345,9 @@ export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' 
   }));
 }
 
-export function dateBatch(plan: RefreshRow[], limit: number) {
+export function dateBatch(plan: RefreshRow[], limit: number, retriesOnly = false) {
   return plan
-    .filter((r) => r.watch.due)
+    .filter((r) => r.watch.due && (!retriesOnly || r.watch.retry))
     .sort(
       (a, b) =>
         Number(b.watch.announced) - Number(a.watch.announced) ||

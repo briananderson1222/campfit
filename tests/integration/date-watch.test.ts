@@ -130,3 +130,90 @@ it('prioritizes an announced recheck once, then returns to its normal interval',
   await recordDateCheck(row, pages());
   expect((await current()).watch).toMatchObject({ announced: false, revisit: null, due: false });
 });
+
+it('retries transient primary failures twice, resets on success and never overrides a release', async () => {
+  const fail = async () => recordDateCheck(await current(), [{ url: root, error: 'network' }]);
+  const age = async (minutes: number) =>
+    getTestPool().query(
+      `UPDATE "DateWatch" SET happened=happened-$1*interval '1 minute' WHERE kind='check'`,
+      [minutes],
+    );
+  await fail();
+  expect((await current()).watch).toMatchObject({ retry: true, due: false });
+  expect(dateBatch([await current()], 5, true)).toHaveLength(0);
+  await age(16);
+  expect(dateBatch([await current()], 5, true)).toHaveLength(1);
+  expect((await current()).watch.due).toBe(true);
+  await act('revisit', day, ['denver']);
+  expect((await current()).watch).toMatchObject({ retry: false, due: false });
+  await act('revisit', null, ['denver']);
+  await fail();
+  await age(16);
+  expect((await current()).watch).toMatchObject({ retry: true, due: false });
+  await age(1440);
+  await fail();
+  await age(1500);
+  expect((await current()).watch).toMatchObject({ retry: false, due: false });
+  await age(11000);
+  expect(dateBatch([await current()], 5, true)).toHaveLength(0);
+  await recordDateCheck(await current(), [pages()[0], { url: booking, error: 'timeout' }]);
+  expect((await current()).watch.retry).toBe(false);
+  await age(11000);
+  await fail();
+  expect((await current()).watch.retry).toBe(true);
+  await age(16);
+  await recordDateCheck(await current(), [{ url: root, error: 'restricted' }]);
+  expect((await current()).watch.retry).toBe(false);
+});
+
+it('keeps a separate page check scoped to this failed read without changing retries, reminders or verification', async () => {
+  await expect(act('review', 'no-dates')).rejects.toThrow(WatchConflict);
+  await recordDateCheck(await current(), [{ url: root, error: 'temporary' }]);
+  const before = (await current()).watch;
+  await expect(act('review', 'no-dates', ['boulder'])).rejects.toThrow(WatchConflict);
+  await expect(act('review', 'approve')).rejects.toThrow(WatchConflict);
+  await act('review', 'no-dates', ['denver']);
+  const after = (await current()).watch;
+  expect(after.reviewed).toBeInstanceOf(Date);
+  expect(after).toMatchObject({
+    proof: before.proof,
+    checked: before.checked,
+    next: before.next,
+    retry: true,
+    booking: null,
+  });
+  await expect(
+    updateDateWatch({ action: 'review', id: 'test', token: before.token, value: 'undo' }, 'staff'),
+  ).rejects.toThrow(WatchConflict);
+  await act('revisit', day);
+  expect((await current()).watch.reviewed).toBeInstanceOf(Date);
+  await act('review', 'undo', ['denver']);
+  expect((await current()).watch).toMatchObject({ reviewed: null, announced: true });
+  await act('revisit', null);
+  await act('review', 'no-dates');
+  await query(`UPDATE "DateWatch" SET happened=now()-interval '1 hour' WHERE kind='check'`);
+  await recordDateCheck(await current(), [{ url: root, error: 'network' }]);
+  expect((await current()).watch.reviewed).toBeNull();
+  expect((await query('SELECT * FROM "SurfaceVerificationEvent"')).rows).toHaveLength(0);
+});
+
+it('requires a stored successful replacement, admin access and no pending work to change a link', async () => {
+  const replacement = {
+    ...pages()[0],
+    url: 'https://camp.example/camps/dates',
+    replacement: 'sitemap' as const,
+  };
+  const selected = await current();
+  await recordDateCheck(selected, [{ url: root, error: 'missing' }, replacement]);
+  await expect(act('replace', replacement.url, ['denver'])).rejects.toThrow(WatchConflict);
+  await expect(act('replace', 'https://camp.example/fake')).rejects.toThrow(WatchConflict);
+  await expect(act('booking', replacement.url)).rejects.toThrow(WatchConflict);
+  await proposal('description');
+  await expect(act('replace', replacement.url)).rejects.toThrow(WatchConflict);
+  await query('DELETE FROM "CampChangeProposal"');
+  await act('replace', replacement.url);
+  expect(await current()).toMatchObject({ websiteUrl: replacement.url, watch: { due: true, proof: [] } });
+  expect(
+    (await query('SELECT "oldValue","newValue" FROM "CampChangeLog" WHERE "fieldName"=\'websiteUrl\'')).rows,
+  ).toEqual([{ oldValue: JSON.stringify(root), newValue: JSON.stringify(replacement.url) }]);
+});

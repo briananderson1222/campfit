@@ -11,8 +11,9 @@ import {
   type RefreshRow,
 } from '@/lib/admin/refresh-plan';
 import { formatRegistrationDate } from '@/lib/date-format';
+import { replacementUrl } from '@/lib/ingestion/date-recovery';
 import { DateControls } from './date-controls';
-import { bookingPage, dateLeads, sessionHints } from '@/lib/ingestion/date-links';
+import { bookingPage, dateLeads, dateReadGuidance, sessionHints } from '@/lib/ingestion/date-links';
 import { denverDate, summerYear } from '@/lib/types';
 
 const stamp = new Intl.DateTimeFormat('en-US', {
@@ -40,6 +41,13 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const year = summerYear(new Date());
   const missing = plan.filter((r) => r.visible && !r.dates);
   const unreadable = missing.filter((r) => r.watch.proof[0]?.error);
+  const unresolved = unreadable.filter((r) => !r.watch.reviewed);
+  const replacements = unreadable.filter((r) =>
+    r.watch.proof.some((p) => p.replacement && p.ref && !p.error),
+  );
+  const partial = missing.filter(
+    (r) => !r.watch.proof[0]?.error && r.watch.proof.slice(1).some((p) => p.error),
+  );
   const filters: [string, string, RefreshRow[]][] = [
     ['due', 'Due', plan.filter((r) => r.due)],
     [
@@ -75,6 +83,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       ['batch', 'Full crawls', batch],
       ['discovery', 'Date checks', dateBatch(plan, settings.batchSize)],
     );
+  if (view === 'replacements') filters.push(['replacements', 'Possible replacements', replacements]);
+  if (view === 'links') filters.push(['links', 'Unreadable linked pages', partial]);
   if (view === 'unreadable') filters.push(['unreadable', 'Unreadable date sources', unreadable]);
   const [selected, label, rows] = filters.find(([key]) => key === view) ?? filters[0];
   return (
@@ -102,7 +112,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       {settings && (
         <p className="text-sm">
           Daily refresh is {settings.enabled ? 'on' : 'off'}. At 21:00 UTC the runner selects up to{' '}
-          {settings.batchSize} full crawls and {settings.batchSize} date checks.{' '}
+          {settings.batchSize} full crawls and {settings.batchSize} date checks. Temporary errors get a second
+          pass at 02:17 UTC.{' '}
           <Link className="underline" href="/admin/crawls#schedule">
             Manage schedule
           </Link>
@@ -131,10 +142,30 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           Review {unreadable.length} unreadable date {unreadable.length === 1 ? 'source' : 'sources'}
         </Link>
       )}
+      {replacements.length > 0 && selected !== 'replacements' && (
+        <Link className="block w-fit underline py-2" href="/admin/crawls/coverage?view=replacements">
+          Review possible replacements ({replacements.length})
+        </Link>
+      )}
+      {['missing', 'unreadable'].includes(selected) && partial.length > 0 && (
+        <Link className="block w-fit underline py-2" href="/admin/crawls/coverage?view=links">
+          {partial.length} {partial.length === 1 ? 'listing has' : 'listings have'} unreadable linked pages
+        </Link>
+      )}
+      {selected === 'links' && (
+        <p>The provider page opened. Check the failed links below for session dates.</p>
+      )}
+      {selected === 'reminders' && (
+        <p>
+          These are one-time schedule checks. The time shown is the earliest check. Registration may open
+          separately.
+        </p>
+      )}
       {selected === 'unreadable' && (
         <p>
-          Check the provider link. Update it in Edit listing if the schedule moved. A failed read gives no
-          evidence that a camp closed.
+          {unresolved.length} awaiting a page check · {unreadable.length - unresolved.length} checked
+          separately. Open the provider page. Edit the listing if it moved or record that no session dates
+          were found.
         </p>
       )}
       {selected === 'openings' && (
@@ -239,24 +270,36 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
   const w = row.watch;
   const published = w.outcome === 'publish';
   const leads = dateLeads(w.proof, year);
+  const failedLinks = w.proof.slice(1).filter((p) => p.error).length;
   const state = published
     ? 'Automatically added'
     : w.hold
       ? 'Paused · ' + w.hold
       : w.due
-        ? 'Due now'
+        ? w.retry
+          ? 'Retry due'
+          : 'Due now'
         : w.next
-          ? stamp.format(w.next)
+          ? (w.revisit ? 'Schedule recheck · ' : w.retry ? 'Retry eligible · ' : 'Next eligible · ') +
+            stamp.format(w.next)
           : 'Pending';
   return (
     <details className="rounded-xl border border-current/20 px-3 my-2">
       <summary className="cursor-pointer py-3 font-semibold">
         {w.proof[0]?.error ? 'Source unreadable · ' : 'Dates · '}
+        {w.reviewed && 'Checked separately · '}
         {state}
+        {failedLinks > 0 && ' · ' + failedLinks + (failedLinks === 1 ? ' link failed' : ' links failed')}
         {w.revisit && w.hold && ' · Recheck requested ' + stamp.format(w.revisit)}
         {!published && leads.length > 0 && ' · ' + leads.length + (leads.length === 1 ? ' lead' : ' leads')}
       </summary>
       <div className="pb-3 space-y-3">
+        {w.reviewed && (
+          <p>
+            {w.reviewedByAI ? 'AI' : 'Staff'} page check · {stamp.format(w.reviewed)} · No session dates
+            found. Automatic checks continue.
+          </p>
+        )}
         {w.checked && (
           <p>
             {w.proof[0]?.error ? 'Last attempt' : 'Last date check'} · {stamp.format(w.checked)}
@@ -268,13 +311,19 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
             {w.proof.map((p, i) => (
               <li key={p.url}>
                 <a href={p.final ?? p.url} className="underline" target="_blank" rel="noopener noreferrer">
-                  {i === 0 ? 'Provider' : bookingPage(p.url) ? 'Booking page' : 'Linked page'} ↗ ·{' '}
-                  {new URL(p.final ?? p.url).hostname}
+                  {i === 0
+                    ? 'Provider'
+                    : p.replacement
+                      ? 'Possible replacement'
+                      : bookingPage(p.url)
+                        ? 'Booking page'
+                        : 'Linked page'}{' '}
+                  ↗ · {new URL(p.final ?? p.url).hostname}
                   {new URL(p.final ?? p.url).pathname}
                 </a>
                 <p>
                   {p.error
-                    ? 'Could not read · ' + p.error
+                    ? dateReadGuidance(p.error)
                     : p.dates?.length
                       ? p.dates.join(' · ')
                       : sessionHints(p, year).length
@@ -285,7 +334,13 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
                             ? year + ' mentioned · Check program dates'
                             : 'No ' + year + ' dates found'}
                 </p>
-                {p.conflict && <p>Check the program, location and dates manually.</p>}
+                {p.movedHost && <p>Redirect to {p.movedHost}. Confirm the provider owns this domain.</p>}
+                {p.replacement && !p.error && <p>Check the program and venue before updating the listing.</p>}
+                {p.warnings?.length ? (
+                  <p className="font-semibold">{p.warnings.join(' · ')}. Check the booking calendar.</p>
+                ) : (
+                  p.conflict && <p>Check the program, location and dates manually.</p>
+                )}
               </li>
             ))}
           </ul>
@@ -294,16 +349,32 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
           <p>Check the exact program and venue before adding sessions in Edit listing.</p>
         )}
         <DateControls
+          choices={
+            admin && !row.pending && !w.hold && !w.booking && !w.revisit && w.proof[0]?.error
+              ? w.proof.slice(1).flatMap((p) => {
+                  const url = replacementUrl(w.proof[0].url, w.providerSite, p);
+                  return url &&
+                    p.at &&
+                    Date.parse(p.at) <= Date.now() &&
+                    Date.now() - Date.parse(p.at) < 7 * 86400000
+                    ? [url]
+                    : [];
+                })
+              : []
+          }
           key={w.token}
           id={row.id}
           token={w.token}
           admin={admin}
           published={published}
+          review={
+            w.outcome === 'check' && w.proof[0]?.error && !w.hold ? (w.reviewed ? 'checked' : 'open') : null
+          }
           revisit={w.revisit ? denverDate(w.revisit) : null}
           booking={w.booking}
           options={w.proof
             .slice(1)
-            .filter((p) => p.ref && bookingPage(p.url))
+            .filter((p) => !p.replacement && p.ref && bookingPage(p.url))
             .map((p) => p.url)}
         />
       </div>

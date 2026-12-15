@@ -112,6 +112,11 @@ async function report() {
       console.log('Date discovery',JSON.stringify({
         missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),
         unreadable:groupCounts(missing.map(r=>r.watch.proof[0]?.error)),
+        independentlyChecked:missing.filter(r=>r.watch.proof[0]?.error&&r.watch.reviewed).length,
+        replacementPages:missing.filter(r=>r.watch.proof.some(p=>p.replacement&&p.ref&&!p.error)).length,
+        moved:missing.filter(r=>r.watch.proof[0]?.movedHost).length,
+        secondary:groupCounts(missing.flatMap(r=>r.watch.proof.slice(1).map(p=>p.error))),
+        retry:missing.filter(r=>r.watch.retry).length,
         due:plan.filter(r=>r.watch.due).length, alongsideReview:plan.filter(r=>r.pending&&r.watch.due).length,
         reminders:plan.filter(r=>r.watch.revisit).length, observed:plan.filter(r=>r.watch.checked).length,
         leads:plan.filter(r=>!r.dates && r.visible && dateLeads(r.watch.proof,summerYear(new Date())).length).length,

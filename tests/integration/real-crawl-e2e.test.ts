@@ -156,7 +156,10 @@ async function seedRun(): Promise<string> {
 }
 
 async function crawl(campIds: string[], options: Partial<Parameters<typeof runCrawlPipeline>[0]> = {}) {
-  const run = await runCrawlPipeline({ triggeredBy: 'test:real-crawl', trigger: 'SCHEDULED', campIds, concurrency: 1, ...options });
+  const run = await runCrawlPipeline({
+    triggeredBy: 'test:real-crawl', trigger: 'SCHEDULED', campIds, concurrency: 1, ...options,
+    fetchOptions: { sleep: async () => {}, ...options.fetchOptions },
+  });
   const stored = (await getCrawlRun(run.id))!;
   return { run, stored, entry: (campId: string) => stored.campLog.find((e) => e.campId === campId)! };
 }
@@ -546,7 +549,9 @@ describe('program identity and citation checks before applying a proposal', () =
   it('reads the old Lakewood guide by section, keeps source citations and checks a new season again', async () => {
     const ids = await seedCityPrograms();
     fixture.html = cityGuide.replace('7-9', '7-10');
-    const result = await crawl(ids, { pageCache: new Map() });
+    const sleep = vi.fn(async (_ms: number) => {});
+    const result = await crawl(ids, { pageCache: new Map(), fetchOptions: { sleep } });
+    expect(sleep.mock.calls).toEqual([[2000], [2000]]);
     expect(modelRequests()).toBe(0);
     for (const id of ids) {
       const entry = result.entry(id);
