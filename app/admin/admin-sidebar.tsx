@@ -56,10 +56,10 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
       <div className="px-4 py-5 border-b border-pine-600 flex items-center justify-between">
         <div>
           <Link href="/admin" onClick={() => setOpen(false)} className="font-display font-bold text-lg text-cream-100 tracking-tight">
-            Camp<span className="text-terracotta-400">Fit</span>{" "}
+            Camp<span className="text-terracotta-300">Fit</span>{" "}
             <span className="text-pine-300 font-normal text-sm">Admin</span>
           </Link>
-          <p className="text-xs text-pine-400 mt-0.5 truncate max-w-[160px]">{userEmail}</p>
+          <p className="text-xs text-pine-200 mt-0.5 truncate max-w-[160px]" title={userEmail}>{userEmail}</p>
           <p className="text-[11px] text-pine-300 mt-1">
             {isAdmin ? 'Global admin' : `Moderator · ${moderatorCommunities.join(', ') || 'scoped'}`}
           </p>
@@ -90,7 +90,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
             {icon}
             {label}
             {badge != null && badge > 0 && (
-              <span className="ml-auto bg-terracotta-400 text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-5 text-center">
+              <span className="ml-auto bg-terracotta-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full min-w-5 text-center">
                 {badge > 99 ? "99+" : badge}
               </span>
             )}
@@ -101,16 +101,16 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
       <div className="px-3 py-4 border-t border-pine-600 space-y-2">
         <Link
           href="/"
-          className="flex items-center gap-2 text-xs text-pine-400 hover:text-pine-200 transition-colors"
+          className="flex items-center gap-2 text-xs text-pine-200 hover:text-cream-100 transition-colors"
         >
           <ExternalLink className="w-3.5 h-3.5" />
           View site
         </Link>
         <div className="flex items-center justify-between pt-1">
-          <ThemeToggle className="text-pine-400 hover:text-pine-200 hover:bg-pine-600 dark:text-pine-300 dark:hover:text-pine-100 dark:hover:bg-pine-600" />
+          <ThemeToggle className="text-pine-200 hover:text-cream-100 hover:bg-pine-600 dark:text-pine-300 dark:hover:text-pine-100 dark:hover:bg-pine-600" />
           <button
             onClick={handleLogout}
-            className="flex items-center gap-1.5 text-xs text-pine-400 hover:text-red-300 transition-colors px-2 py-1.5 rounded-lg hover:bg-pine-600"
+            className="flex items-center gap-1.5 text-xs text-pine-200 hover:text-red-300 transition-colors px-2 py-1.5 rounded-lg hover:bg-pine-600"
             title="Sign out"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -126,7 +126,7 @@ export function AdminSidebar({ userEmail, pendingCount, pendingProviderCount, is
       {/* Mobile top bar */}
       <div className="lg:hidden fixed top-[var(--safe-top)] left-[var(--safe-left)] right-[var(--safe-right)] z-40 flex items-center justify-between px-4 h-14 bg-pine-700 border-b border-pine-600">
         <Link href="/admin" className="font-display font-bold text-cream-100">
-          Camp<span className="text-terracotta-400">Fit</span>{" "}
+          Camp<span className="text-terracotta-300">Fit</span>{" "}
           <span className="text-pine-300 font-normal text-sm">Admin</span>
         </Link>
         <button

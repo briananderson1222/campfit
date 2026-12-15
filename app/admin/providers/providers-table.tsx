@@ -81,7 +81,7 @@ export function ProvidersTable({
             <span
               className={cn(
                 'flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold',
-                totalPending > 0 ? 'bg-amber-400 text-white' : 'bg-cream-300 text-bark-400',
+                totalPending > 0 ? 'bg-amber-800 text-white' : 'bg-cream-300 text-bark-400',
               )}
             >
               !

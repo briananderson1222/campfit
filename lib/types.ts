@@ -363,14 +363,14 @@ export const CATEGORY_LABELS: Record<CampCategory, string> = {
 };
 
 export const CATEGORY_COLORS: Record<CampCategory, string> = {
-  SPORTS: "bg-terracotta-400 text-white",
+  SPORTS: "bg-terracotta-600 text-white",
   ARTS: "bg-amber-300 text-bark-700",
   STEM: "bg-sky-300 text-bark-700",
   NATURE: "bg-pine-500 text-white",
   ACADEMIC: "bg-bark-400 text-white",
-  MUSIC: "bg-purple-500 text-white",
-  THEATER: "bg-rose-500 text-white",
-  COOKING: "bg-orange-400 text-white",
+  MUSIC: "bg-purple-700 text-white",
+  THEATER: "bg-rose-700 text-white",
+  COOKING: "bg-orange-800 text-white",
   MULTI_ACTIVITY: "bg-pine-200 text-pine-700",
   OTHER: "bg-clay-300 text-bark-700",
 };

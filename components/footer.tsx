@@ -19,10 +19,10 @@ export function Footer({ install }: { install: InstallOptions }) {
                 <Compass className="w-4 h-4 text-cream-100" />
               </div>
               <span className="font-display font-bold text-lg text-cream-100 tracking-tight">
-                Camp<span className="text-terracotta-400">Fit</span>
+                Camp<span className="text-terracotta-300">Fit</span>
               </span>
             </div>
-            <p className="text-sm text-pine-200/70 leading-relaxed max-w-xs">
+            <p className="text-sm text-pine-200 leading-relaxed max-w-xs">
               Find local camps, compare schedules and save your picks.
             </p>
             <InstallCampFit options={install} />
@@ -52,7 +52,7 @@ export function Footer({ install }: { install: InstallOptions }) {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-pine-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-pine-200/50">
+        <div className="mt-12 pt-6 border-t border-pine-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-pine-200">
           <p>© {new Date().getFullYear()} CampFit. Built in Denver, CO.</p>
         </div>
       </div>
@@ -71,7 +71,7 @@ function FooterLink({
     <Link
       prefetch={false}
       href={href}
-      className="text-sm text-pine-200/70 hover:text-cream-100 transition-colors duration-200"
+      className="text-sm text-pine-200 hover:text-cream-100 transition-colors duration-200"
     >
       {children}
     </Link>

@@ -167,7 +167,7 @@ export default async function ReviewQueuePage(
         <TabLink href={buildReviewHref({ tab: 'proposals', page: 1, ...filters })} active={tab === 'proposals'}>
           Pending Proposals
           {proposalTotal > 0 && (
-            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-amber-400 text-white text-[10px] font-bold leading-none">
+            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-amber-800 text-white text-[10px] font-bold leading-none">
               {proposalTotal}
             </span>
           )}
@@ -175,7 +175,7 @@ export default async function ReviewQueuePage(
         <TabLink href={buildReviewHref({ tab: 'unverified', community })} active={tab === 'unverified'}>
           Unverified Camps
           {unverifiedTotal > 0 && (
-            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-red-400 text-white text-[10px] font-bold leading-none">
+            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-red-700 text-white text-[10px] font-bold leading-none">
               {unverifiedTotal}
             </span>
           )}
@@ -183,7 +183,7 @@ export default async function ReviewQueuePage(
         <TabLink href={buildReviewHref({ tab: 'reports', community })} active={tab === 'reports'}>
           Listing corrections
           {reportTotal > 0 && (
-            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
+            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-rose-700 text-white text-[10px] font-bold leading-none">
               {reportTotal}
             </span>
           )}

@@ -200,7 +200,7 @@ export default async function ProviderDetailPage(
           <div className="px-5 py-4 border-b border-amber-200/60">
             <h2 className="font-display font-bold text-bark-700">
               Pending Reviews
-              <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-amber-400 text-white text-xs font-bold">
+              <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-amber-800 text-white text-xs font-bold">
                 {proposals.length}
               </span>
             </h2>

@@ -809,11 +809,11 @@ export function CampEditor({
           <EditableField campId={camp.id} field="state" label="State" value={camp.state} timeline={fieldTimeline.state} />
           <EditableField campId={camp.id} field="zip" label="ZIP Code" value={camp.zip} timeline={fieldTimeline.zip} />
           <NeighborhoodField campId={camp.id} value={camp.neighborhood} communitySlug={camp.communitySlug} />
-          <div className="sm:col-span-2">
-            <EditableField campId={camp.id} field="address" label="Street Address" value={camp.address} timeline={fieldTimeline.address} />
-            <p className="text-xs text-bark-200 mt-1">Street address only (e.g. &quot;4001 E Iliff Ave&quot;) — not the neighborhood name</p>
-          </div>
         </dl>
+        <dl className="mt-4">
+          <EditableField campId={camp.id} field="address" label="Street Address" value={camp.address} timeline={fieldTimeline.address} />
+        </dl>
+        <p className="mt-1 text-xs text-bark-400">Enter the street address only, such as 4001 E Iliff Ave. Use the neighborhood field above for the area.</p>
       </div>
 
       <div className="glass-panel p-5">
@@ -887,7 +887,7 @@ export function CampEditor({
           <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-2">Crawl Hints</h2>
           <p className="text-sm text-bark-400 dark:text-bark-300">
             Hints for <span className="font-mono text-xs">{domain}</span> are managed at the provider level.{' '}
-            <Link href={`/admin/providers/${provider.id}`} className="text-pine-600 hover:text-pine-700 dark:text-pine-400">
+            <Link href={`/admin/providers/${provider.id}`} className="underline underline-offset-2 text-pine-600 hover:text-pine-700 dark:text-pine-400">
               Manage via {provider.name} →
             </Link>
           </p>
