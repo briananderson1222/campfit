@@ -15,6 +15,15 @@ export async function expectRefreshFilters(page: Page, expectUnreadable = false)
     await expect(page.getByRole('heading',{name:'Unreadable date sources',exact:true})).toBeVisible();
     await expect(page.locator('summary').filter({hasText:'Source unreadable'}).first()).toBeVisible();
   }
+  const partial=page.getByRole('link',{name:/^\d+ listings? (?:has|have) unreadable linked pages$/});
+  if(await partial.count()) {
+    await partial.click();
+    await expect(page.getByRole('heading',{name:'Unreadable linked pages',exact:true})).toBeVisible();
+    await expect(page.locator('summary').filter({hasText:/links? failed/}).first()).toBeVisible();
+  }
+  await filters.getByRole('link',{name:/^Rechecks \(/}).click();
+  await expect(page.getByRole('heading',{name:'Rechecks',exact:true})).toBeVisible();
+  await expect(page.getByText(/one-time schedule checks/)).toBeVisible();
   await filters.getByRole('link',{name:/^Date leads/}).click();
   await expect(page.getByRole('heading',{name:'Date leads',exact:true})).toBeVisible();
   await filters.getByRole('link', { name: /^Limited checks \(\d+\)$/ }).click();

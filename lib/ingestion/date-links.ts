@@ -47,7 +47,7 @@ export function discoveryRoot(value: string | null) {
 export function unrelatedSchedule(pathname: string) {
   return (
     transactionPath(pathname) ||
-    /(?:^|[\/_-])(?:archive\w*|old|volunteer|birthday|field-trip|after-?school|private-lessons?|jobs?|careers?|salary|trash|recycle|retention|tickets-passes|lodging|preschool-calendar|adult-camp|league-standings|registration-for-private|(?:class|bell|fitness|studio|swim|daily)-schedule|events-calendar|calendar-and-events|schedule-(?:a-)?tour|book-intro-lesson|policies|merch|shop|products\/[^/]*-book)(?:[\/_-]|$)/i.test(
+    /(?:^|[\/_-])(?:archive\w*|old|volunteer|birthday|field-trip|after-?school|private-lessons?|jobs?|careers?|salary|trash|recycle|retention|tickets-passes|lodging|preschool[/-]calendar|register-to-vote|register-your-bike|recreation-holiday-schedule|athletics-calendar|adult-camp|league-standings|registration-for-private|(?:class|bell|fitness|studio|swim|daily)-schedule|events-calendar|calendar-and-events|schedule-(?:a-)?tour|book-intro-lesson|policies|merch|shop|products\/[^/]*-book)(?:[\/_-]|$)/i.test(
       pathname,
     )
   );
@@ -78,4 +78,62 @@ export function dateLeads(proof: DatePage[], year: number) {
   return proof.filter(
     (p) => p.dates?.some((range) => range.startsWith(year + '-')) || sessionHints(p, year).length,
   );
+}
+
+// Provider failures and linked-page failures have different consequences.
+// Older observations have only Traverse's broad failure kind.
+export function dateReadGuidance(error: string) {
+  switch (error) {
+    case 'redirect':
+    case 'too-many-redirects':
+      return 'The link redirects. Check the destination and save the official program page.';
+    case 'size':
+      return 'Page too large. Use a direct schedule link.';
+    case 'dns':
+      return 'Domain unavailable. Check the provider’s current website.';
+    case 'missing':
+      return 'Page missing. Look for a replacement on the provider’s site.';
+    case 'restricted':
+    case 'robots-denied':
+    case 'policy':
+      return 'Automated access restricted. Look for a public program page.';
+    case 'rate-limit':
+      return 'The site is limiting requests. Wait for the next check.';
+    case 'network':
+    case 'temporary':
+    case 'timeout':
+      return 'Connection failed. Check whether the page opens.';
+    default:
+      return 'Could not read this page. Check the provider link.';
+  }
+}
+
+// Some providers put the year above a numbered list, never beside each
+// week. These are review leads only. Stop on the first unrelated paragraph.
+export function numberedWeeks(text: string, year: number) {
+  const heading = new RegExp('\\b' + year + ' Summer Camp Dates\\s*:?', 'i').exec(text);
+  if (!heading) return;
+  const section = text.slice(heading.index + heading[0].length, heading.index + 1400);
+  const pattern =
+    /\s*Week\s+(\d{1,2})\s*[-–:]\s*(May|June|July|August)\s+(\d{1,2})\s*[-–]\s*(?:(May|June|July|August)\s+)?(\d{1,2})\b(?!,?\s*\d{4})/iy;
+  const ranges: string[] = [];
+  const flags = new Set<string>();
+  const weekdays = /Monday (?:through|to|[-–]) Friday/i.test(
+    text.slice(Math.max(0, heading.index - 3000), heading.index),
+  );
+  let previous = 0;
+  for (let i = 1; i <= 16; i++) {
+    const m = pattern.exec(section);
+    if (!m || Number(m[1]) !== i) break;
+    const range = m[2] + ' ' + m[3] + '–' + (m[4] ? m[4] + ' ' : '') + m[5] + ', ' + year;
+    if (!sessionHints({ url: '', hints: [range] }, year).length) break;
+    const start = Date.parse(m[2] + ' ' + m[3] + ', ' + year + ' UTC');
+    const end = Date.parse((m[4] ?? m[2]) + ' ' + m[5] + ', ' + year + ' UTC');
+    if (start <= previous) flags.add('Overlapping weeks');
+    if (weekdays && (new Date(start).getUTCDay() !== 1 || new Date(end).getUTCDay() !== 5))
+      flags.add('Dates disagree with Monday–Friday hours');
+    ranges.push(range);
+    previous = end;
+  }
+  if (ranges.length) return { ranges, flags: [...flags] };
 }

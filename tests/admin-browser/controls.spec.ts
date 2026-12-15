@@ -2671,8 +2671,22 @@ test('refresh queue separates daily admin settings and local moderation', async 
   try {
     await page.getByRole('link',{name:'Review refresh queue'}).click();
     await expectRefreshFilters(page, true);
+    await page.setViewportSize({width:320,height:800});
+    await page.getByRole('link',{name:/^Public without dates/}).click();
+    await page.getByRole('link',{name:/^Review \d+ unreadable date source/}).click();
+    const item=page.getByRole('listitem').filter({has:page.getByRole('heading',{name:/Clay Explorers/})}).last();
+    await item.locator('summary').click();
+    await expect(item).toContainText('Connection failed');
+    await item.getByRole('button',{name:/I checked the page/}).click();
+    await expect(item).toContainText('Staff page check');
+    if (!(await item.getByRole('button',{name:'Undo page check'}).isVisible())) await item.locator('summary').click();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await item.getByRole('button',{name:'Undo page check'}).click();
+    await expect(item).not.toContainText('Staff page check');
+    await page.getByRole('link',{name:/^Date leads/}).click();
+    await expect(page.getByRole('heading',{name:'Date leads',exact:true})).toBeVisible();
   } finally {
-    await getTestPool().query('DELETE FROM "DateWatch" WHERE id=$1',[fixture.rows[0].id]);
+    await getTestPool().query(`DELETE FROM "DateWatch" WHERE id=$1 OR (camp='clay' AND proof->0->>'observation'=$1::bigint::text)`,[fixture.rows[0].id]);
   }
   await page.getByRole('link',{name:/All active/}).click();
   await expect(page.locator('main')).toContainText('Clay Explorers');

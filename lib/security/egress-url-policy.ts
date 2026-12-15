@@ -24,7 +24,7 @@ export type EgressPolicyErrorCode =
   | "INVALID_URL" | "INVALID_SCHEME" | "CREDENTIALS" | "INVALID_HOST" | "DENIED_HOST"
   | "INVALID_PORT" | "DNS_FAILURE" | "DENIED_ADDRESS" | "REDIRECT_INVALID"
   | "REDIRECT_LIMIT" | "REDIRECT_LOOP" | "REDIRECT_DOWNGRADE" | "CONNECT_FAILED"
-  | "UNTRUSTED_TRANSPORT";
+  | "UNTRUSTED_TRANSPORT" | "RESPONSE_TOO_LARGE";
 
 export class EgressUrlPolicyError extends Error {
   readonly name = "EgressUrlPolicyError";
@@ -193,6 +193,8 @@ export function buildEgressResponse(status: number, headers: HeadersInit | undef
   return new Response(NULL_BODY_STATUSES.has(status) ? null : body, { status, headers });
 }
 
+class ResponseTooLarge extends Error {}
+
 const defaultConnector: EgressConnector = async ({ request, url, address, maxBytes }) => {
   const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
   return new Promise((resolve, reject) => {
@@ -222,7 +224,7 @@ const defaultConnector: EgressConnector = async ({ request, url, address, maxByt
         received += chunk.length;
         if (maxBytes !== undefined && received > maxBytes) {
           incoming.destroy();
-          rejectOnce(new Error("Response exceeds byte limit"));
+          rejectOnce(new ResponseTooLarge());
           return;
         }
         chunks.push(Buffer.from(chunk));
@@ -328,7 +330,9 @@ export function createGuardedFetch(options: {
       seen.add(evaluated.url.href);
       let response: Response;
       try { response = await connector({ request, url: evaluated.url, address: evaluated.addresses[0], maxBytes: options.maxBytes }); }
-      catch { fail("CONNECT_FAILED", profile, evaluated.url.hostname); }
+      catch (error) {
+        fail(error instanceof ResponseTooLarge ? "RESPONSE_TOO_LARGE" : "CONNECT_FAILED", profile, evaluated.url.hostname);
+      }
       if (options.manualRedirects || ![301, 302, 303, 307, 308].includes(response.status)) return response;
       if (hop >= maxRedirects) fail("REDIRECT_LIMIT", profile, evaluated.url.hostname);
       const location = response.headers.get("location");

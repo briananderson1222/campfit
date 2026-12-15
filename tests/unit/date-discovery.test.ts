@@ -131,3 +131,88 @@ it('retains public session lists and registration calendars without a camp keywo
     'https://river.example/en/registration-dates',
   ]);
 });
+
+it('distinguishes temporary errors from missing or restricted public pages', async () => {
+  const { dateReadError } = await import('@/lib/ingestion/date-discovery');
+  expect(dateReadError('http-error', 404)).toBe('missing');
+  expect(dateReadError('http-error', 403)).toBe('restricted');
+  expect(dateReadError('http-error', 503)).toBe('temporary');
+  expect(dateReadError('http-error', 429)).toBe('rate-limit');
+  expect(dateReadError('robots-denied')).toBe('robots-denied');
+  expect(dateReadError(undefined, 202)).toBe('temporary');
+  expect(dateReadError(undefined, 200)).toBe('unreadable');
+});
+
+it('does not spend city camp checks on elections, bicycle registration or school operations', () => {
+  const links = [
+    '/register-to-vote',
+    '/register-your-bike',
+    '/preschool/calendar/',
+    '/recreation-holiday-schedule',
+    '/athletics-calendar',
+    '/summer-camp-dates',
+  ];
+  expect(
+    dateLinks(links.map((href) => `<a href="${href}">Calendar and registration</a>`).join(''), root, null),
+  ).toEqual(['https://river.example/summer-camp-dates']);
+});
+
+it('uses only a matching stored provider for a domain move and never treats a replacement as approval', async () => {
+  const { movedPage } = await import('@/lib/ingestion/date-recovery');
+  const page = 'https://city.example/activities/camps';
+  expect(movedPage(root, page)).toEqual({ host: 'city.example' });
+  expect(movedPage(root, page, 'https://city.example/')).toMatchObject({ candidate: page });
+  expect(movedPage(root, page, 'https://city.example.evil.test/')).not.toHaveProperty('candidate', page);
+  for (const target of [
+    'http://city.example/camps',
+    page + '?user=sam',
+    page + '/account',
+    page + '/payments',
+    'https://127.0.0.1/',
+    'https://city.example/robots.txt',
+  ]) {
+    expect(movedPage(root, target, 'https://city.example/')).toBeUndefined();
+  }
+  expect(agreedDates(root, booking, [pages[0], { ...pages[1], replacement: 'sitemap' }], +now)).toEqual([]);
+});
+
+it('bounds sitemap recovery to same-origin public program pages and a single page index', async () => {
+  const { sitemapTargets } = await import('@/lib/ingestion/date-recovery');
+  const map = (paths: string[], index = false) => {
+    const [list, tag] = index ? ['sitemapindex', 'sitemap'] : ['urlset', 'url'];
+    return `<${list}>${paths.map((path) => `<${tag}><loc>${new URL(path, root).href}</loc></${tag}>`).join('')}</${list}>`;
+  };
+  expect(
+    sitemapTargets(map(['/page-sitemap.xml', '/page-sitemap2.xml', '/events.xml'], true), root, 2),
+  ).toEqual(['https://river.example/page-sitemap.xml']);
+  const links = map([
+    '/camps/',
+    '/photos',
+    '/summer-payments',
+    '/summer?user=1',
+    '/account/summer',
+    'https://bad.example/camps',
+    '/school-programs/way-back-weeks/',
+    '/summer-camp-dates',
+  ]);
+  expect(sitemapTargets(links, root, 2)).toEqual([
+    'https://river.example/summer-camp-dates',
+    'https://river.example/school-programs/way-back-weeks/',
+  ]);
+  expect(sitemapTargets(links, root, 1)).toHaveLength(1);
+  expect(sitemapTargets('<!DOCTYPE x>' + links, root, 2)).toEqual([]);
+});
+
+it('keeps a year-heading schedule for review and flags contradictory numbered weeks', () => {
+  const raw =
+    'Each camp runs Monday through Friday. 2027 Summer Camp Dates Week 1 - June 7-12 Week 2 - June 14-19 Week 3 - June 21-26 Week 4 - June 22-26. Other copy. Week 5 - July 1-5';
+  const parsed = readDatePage(raw, subject, now);
+  expect(parsed.hints).toHaveLength(4);
+  expect(parsed).toMatchObject({
+    dates: [],
+    conflict: true,
+    warnings: ['Dates disagree with Monday–Friday hours', 'Overlapping weeks'],
+  });
+  expect(readDatePage(raw.replace('2027', '2026'), subject, now).hints).toEqual([]);
+  expect(readDatePage('2027 Summer Camp Dates Week 1 - July 5-10, 2026', subject, now).hints).toEqual([]);
+});

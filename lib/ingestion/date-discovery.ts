@@ -1,12 +1,21 @@
+import { movedPage, sitemapTargets } from './date-recovery';
 import { load } from 'cheerio';
 import { corroborate, discoveryLinks } from '@kontourai/directory';
 import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
-import { createGuardedFetch } from '@/lib/security/egress-url-policy';
+import { createGuardedFetch, EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 import { denverDate, summerYear } from '@/lib/types';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
 import { CAMPFIT_FETCH_USER_AGENT, createCampfitSnapshotStore } from './traverse-snapshot-store';
 
-import { portals, ultra, privatePath, bookingPage, discoveryRoot, unrelatedSchedule } from './date-links';
+import {
+  numberedWeeks,
+  portals,
+  ultra,
+  privatePath,
+  bookingPage,
+  discoveryRoot,
+  unrelatedSchedule,
+} from './date-links';
 export { discoveryRoot, bookingPage } from './date-links';
 
 export function dateLinks(html: string, root: string, approved: string | null, visited: string[] = []) {
@@ -60,10 +69,13 @@ export function dateLinks(html: string, root: string, approved: string | null, v
     .slice(0, 3);
 }
 
-export type Subject = { name: string; city: string; address: string };
+export type Subject = { provider?: string | null; name: string; city: string; address: string };
 export type DatePage = {
   url: string;
   final?: string;
+  movedHost?: string;
+  warnings?: string[];
+  replacement?: 'provider' | 'sitemap';
   error?: string;
   ref?: string;
   hash?: string;
@@ -142,7 +154,9 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
       ) ?? [],
     ),
   ].filter((t) => t.includes(String(year)));
-  const hints = visibleDates.slice(0, 6);
+  const weeks = numberedWeeks(text, year);
+  if (weeks) conflict = true;
+  const hints = [...new Set([...(weeks?.ranges ?? []), ...visibleDates])].slice(0, weeks ? 16 : 6);
   const widgetDays = hints.filter((h) => widget.includes(h));
   const endpoints = new Set([...dates].flatMap((pair) => pair.split('/')));
   if (
@@ -154,6 +168,7 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
   return {
     dates: [...dates].sort().slice(0, 16),
     conflict,
+    ...(weeks?.flags.length ? { warnings: weeks.flags } : {}),
     season: text.includes(String(year)),
     hints,
     widgetDays,
@@ -171,7 +186,16 @@ export function agreedDates(root: string, booking: string | null, pages: DatePag
     ) ||
     new URL(root).hostname === new URL(booking).hostname ||
     !pages.some((p) => p.url === booking) ||
-    pages.some((p) => (p.final && p.final !== p.url) || p.error || p.conflict || !p.ref || !p.hash || !p.at)
+    pages.some(
+      (p) =>
+        p.replacement ||
+        (p.final && p.final !== p.url) ||
+        p.error ||
+        p.conflict ||
+        !p.ref ||
+        !p.hash ||
+        !p.at,
+    )
   )
     return [];
   const endpoints = new Set(pages[0].dates?.flatMap((d) => d.split('/')));
@@ -202,7 +226,17 @@ const fetchPublic = createGuardedFetch({
   manualRedirects: true,
   maxBytes: 4000000,
 });
-async function capture(id: string, url: string) {
+export function dateReadError(kind?: string, status?: number) {
+  if (status === 404 || status === 410) return 'missing';
+  if (status === 401 || status === 403) return 'restricted';
+  if (status === 429) return 'rate-limit';
+  if (status === 202 || (status && status >= 500)) return 'temporary';
+  return kind ?? 'unreadable';
+}
+
+async function capture(id: string, url: string, sitemap = false) {
+  let moved: string | undefined;
+  let failure: string | undefined;
   const { snapshot, error } = await fetchSource(
     { id, url, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
     {
@@ -214,9 +248,23 @@ async function capture(id: string, url: string) {
           (site(target) !== site(new URL(url)) ||
             discoveryRoot(input) !== input ||
             (bookingPage(url) && target.pathname !== '/robots.txt'))
-        )
+        ) {
+          if (target.pathname !== '/robots.txt' && movedPage(url, input)) moved = input;
+          failure = 'redirect';
           throw new Error('Unexpected destination');
-        return fetchPublic(input, init);
+        }
+        // A robots lookup may have failed before a separate page request.
+        failure = undefined;
+        try {
+          return await fetchPublic(input, init);
+        } catch (e) {
+          if (e instanceof EgressUrlPolicyError) {
+            if (e.code === 'DNS_FAILURE') failure = 'dns';
+            else if (e.code === 'RESPONSE_TOO_LARGE') failure = 'size';
+            else if (e.code !== 'CONNECT_FAILED') failure = 'policy';
+          }
+          throw e;
+        }
       },
     },
   );
@@ -224,10 +272,11 @@ async function capture(id: string, url: string) {
     !snapshot ||
     error ||
     snapshot.status !== 200 ||
-    snapshot.contentType !== 'html' ||
+    (!sitemap && snapshot.contentType !== 'html') ||
+    (sitemap && (new URL(snapshot.url).origin !== new URL(url).origin || !snapshot.body)) ||
     snapshotIntegrityProblem(snapshot)
   )
-    return { error: error?.kind ?? 'unreadable' };
+    return { moved, error: failure ?? dateReadError(error?.kind, error?.status ?? snapshot?.status) };
   await createCampfitSnapshotStore().put(snapshot);
   return {
     final: snapshot.url,
@@ -239,15 +288,50 @@ async function capture(id: string, url: string) {
 }
 export function dateReader() {
   const cache = new Map<string, ReturnType<typeof capture>>();
+  function read(id: string, url: string, sitemap = false) {
+    const key = (sitemap ? 'xml:' : 'page:') + url;
+    const pending = cache.get(key) ?? capture(id, url, sitemap);
+    cache.set(key, pending);
+    if (cache.size > 12) cache.delete(cache.keys().next().value!);
+    return pending;
+  }
   return async (id: string, root: string, booking: string | null, subject: Subject) => {
     const urls = [root],
       pages: DatePage[] = [];
+    let replacement: DatePage['replacement'];
     for (const url of urls) {
-      const pending = cache.get(url) ?? capture('dates-' + id + '-' + pages.length, url);
-      cache.set(url, pending);
-      const { html, ...meta } = await pending;
-      if (cache.size > 12) cache.delete(cache.keys().next().value!);
-      pages.push({ url, ...meta, ...(html ? readDatePage(html, subject, new Date()) : {}) });
+      const { html, moved, ...meta } = await read('dates-' + id + '-' + pages.length, url);
+      const redirect = moved && url === root ? movedPage(root, moved, subject.provider) : undefined;
+      pages.push({
+        url,
+        ...meta,
+        replacement,
+        movedHost: redirect?.host,
+        ...(html ? readDatePage(html, subject, new Date()) : {}),
+      });
+      if (replacement || bookingPage(root)) continue;
+      if (url === root && redirect?.candidate) {
+        replacement = 'provider';
+        urls.push(redirect.candidate);
+      }
+      if (url === root && (meta.error === 'size' || meta.error === 'missing')) {
+        // Keep the three-request budget, including sitemap requests. No
+        // recovery probes for robots, access denials or transaction pages.
+        replacement = 'sitemap';
+        let map = new URL('/sitemap.xml', root).href;
+        for (let i = 0; i < 2; i++) {
+          const index = await read('dates-' + id + '-map' + i, map, true);
+          if (!index.html) break;
+          const targets = sitemapTargets(index.html, root, 2 - i);
+          if (!targets.length) break;
+          if (targets[0].endsWith('.xml')) {
+            map = targets[0];
+            continue;
+          }
+          urls.push(...targets);
+          break;
+        }
+      }
       if (html && urls.length < 4 && new URL(url).origin === new URL(root).origin) {
         for (const link of dateLinks(html, meta.final ?? url, booking, urls)) {
           if (link !== meta.final && !urls.includes(link)) urls.push(link);

@@ -9,10 +9,22 @@ type Props = {
   revisit: string | null;
   booking: string | null;
   options: string[];
+  choices: string[];
   published: boolean;
+  review: 'checked' | 'open' | null;
   admin: boolean;
 };
-export function DateControls({ id, token, revisit, booking, options, published, admin }: Props) {
+export function DateControls({
+  id,
+  token,
+  revisit,
+  booking,
+  options,
+  published,
+  admin,
+  review,
+  choices,
+}: Props) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [message, setMessage] = useState('');
@@ -41,6 +53,33 @@ export function DateControls({ id, token, revisit, booking, options, published, 
   }
   return (
     <fieldset disabled={busy} className="min-w-0 space-y-3">
+      {choices.map((url) => (
+        <button
+          key={url}
+          type="button"
+          className="btn-secondary min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          onClick={() => {
+            if (
+              window.confirm(
+                'Have you checked that this is the same program and venue? Replace the public link and use this page for future checks?\n\n' +
+                  url,
+              )
+            )
+              save('replace', url);
+          }}
+        >
+          Use {new URL(url).pathname} as provider page
+        </button>
+      ))}
+      {review && (
+        <button
+          type="button"
+          className="btn-secondary min-h-11"
+          onClick={() => save('review', review === 'checked' ? 'undo' : 'no-dates')}
+        >
+          {review === 'checked' ? 'Undo page check' : 'I checked the page · No session dates found'}
+        </button>
+      )}
       {!published && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-0">
