@@ -1,3 +1,4 @@
+import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { validSlug } from '@kontourai/directory';
 import { after, NextResponse } from 'next/server';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!url) return NextResponse.json({ error: 'URL required' }, { status: 400 });
 
   const discovery = await discoverPrograms(url, communitySlug);
-  if (discovery.error) return NextResponse.json({ error: discovery.error }, { status: discovery.status });
+  if (discovery.error !== undefined) return NextResponse.json({ error: discovery.error }, { status: discovery.status });
   const { newCampIds, outcome } = discovery;
   if (!newCampIds.length) return NextResponse.json(outcome);
 
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
     ]);
     return NextResponse.json({ runId, ...outcome });
   } catch (err) {
+    if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
     console.error('[onboard-url] crawl start failed:', err);
     return NextResponse.json({ error: 'The crawl could not be started.' }, { status: 500 });
   }

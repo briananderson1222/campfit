@@ -1,5 +1,5 @@
 import { classifyError } from './crawl-error-kind';
-import { OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL } from './crawl-queue';
+import { PRIOR_HEADING_SQL, OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL } from './crawl-queue';
 import { summerYear } from '@/lib/types';
 import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
@@ -15,6 +15,7 @@ export interface UncrawlableCampRow {
   pendingReview: boolean;
   hasWebsite: boolean;
   requiresRender: boolean;
+  priorHeading?: string | null;
   communitySlug: string;
   websiteUrl: string | null;
   latestError: string;
@@ -79,7 +80,7 @@ export async function getUncrawlableCamps(opts?: {
         ${WEBSITE_SQL} AS "hasWebsite",
         c."communitySlug",
         c."websiteUrl",
-        COALESCE(provider."requiresRender", false) AS "requiresRender",
+        COALESCE(provider."requiresRender", false) AS "requiresRender", ${PRIOR_HEADING_SQL} AS "priorHeading",
         issue.error AS "latestError",
         issue.url AS "latestUrl",
         issue.run_id AS "latestRunId",
@@ -100,10 +101,13 @@ export async function getUncrawlableCamps(opts?: {
 }
 
 /** Retry only the selected failure type on the same site without an open review. */
-export function crawlRetryBlocker(row: UncrawlableCampRow, expected: 'NO_ITEMS' | 'AMBIGUOUS_MATCH' | 'EXTRACTION_FAILED') {
+export function crawlRetryBlocker(row: UncrawlableCampRow, expected: 'NO_ITEMS' | 'AMBIGUOUS_MATCH' | 'EXTRACTION_FAILED' | 'CONFIG_ERROR') {
   if (row.pendingReview) return 'pendingReview';
   if (!row.hasWebsite || !row.websiteUrl) return 'missingWebsite';
   if (row.websiteUrl !== row.latestUrl) return 'changedWebsite';
+  // Only recover a failed run setup. Invalid individual source configs
+  // and browser requirements need their own resolution.
+  if (expected === 'CONFIG_ERROR' && !row.latestError.startsWith('traverse-recrawl:provider-unavailable:')) return 'otherFailure';
   if (classifyError(row.latestError) !== expected) return 'otherFailure';
   return null;
 }

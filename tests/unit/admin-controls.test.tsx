@@ -84,15 +84,23 @@ it('preserves a correction note after a failed request and closes only after con
 
 it('loads retry targets across assigned communities and respects removals', async () => {
   const camps = ['Clay', 'Paint'].map(name => ({ name, id: name, communitySlug: 'boulder' }));
-  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ camps })).mockResolvedValueOnce(Response.json({ runId: 'r' }));
+  const fetch = vi.fn(async (url: string, _options?: RequestInit) => {
+    if (url === '/api/admin/crawl/models') return Response.json({ readiness: { ready: true } });
+    if (url.startsWith('/api/admin/crawl/preview?')) return Response.json({ camps });
+    if (url === '/api/admin/crawl/start') return Response.json({ runId: 'r' });
+    throw new Error('Unexpected request');
+  });
   vi.stubGlobal('fetch', fetch);
   render(<CrawlModal communities={['denver', 'boulder']} forceOpen retryWithCampIds={['Clay', 'Paint']} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Remove Paint' }));
-  expect(fetch.mock.calls[0][0]).not.toContain('community=denver');
+  const previewUrl = fetch.mock.calls.find(([url]) => url.includes('/preview?'))?.[0];
+  expect(previewUrl).toBeDefined();
+  expect(previewUrl).not.toContain('community=denver');
   expect((screen.getByLabelText('Community') as HTMLSelectElement).value).toBe('boulder');
   fireEvent.click(button('Crawl 1 camp'));
   await screen.findByText('Crawl in progress…');
-  expect(JSON.parse(fetch.mock.calls[1][1].body).campIds).toEqual(['Clay']);
+  const body = fetch.mock.calls.find(([url]) => url === '/api/admin/crawl/start')?.[1]?.body;
+  expect(JSON.parse(String(body)).campIds).toEqual(['Clay']);
 });
 
 it('keeps the crawl hint draft on failure and records its review source', async () => {

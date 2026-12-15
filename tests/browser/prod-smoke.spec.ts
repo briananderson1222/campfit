@@ -102,6 +102,12 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/admin/crawls');
   await expect(page.getByRole('region', { name: 'Directory coverage' })).toContainText(/\d+ eligible for manual refresh/, { timeout: 15_000 });
 
+  // Resolve the deployed role and private snapshot store without sending a prompt.
+  const setup = await page.request.get('/api/admin/crawl/models');
+  expect(setup.ok()).toBe(true);
+  const { readiness } = await setup.json();
+  expect(readiness?.ready, readiness?.reason ?? 'Missing crawl readiness').toBe(true);
+
   await expectOkNavigation(page, '/admin/crawls/coverage');
   await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectRefreshFilters(page);

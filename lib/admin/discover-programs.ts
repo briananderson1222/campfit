@@ -1,6 +1,5 @@
 import { discoverCampsFromUrl } from '@/lib/ingestion/llm-discovery';
-import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
-import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
+import { crawlModel, crawlStore, crawlSettings, CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { EgressUrlPolicyError, evaluateEgressUrl } from '@/lib/security/egress-url-policy';
 import { storeDiscoveredPrograms } from '@/lib/admin/crawl-onboarding-repository';
@@ -25,20 +24,17 @@ export async function discoverPrograms(url: string, communitySlug: string, exist
   const domain = parseDomain(url);
   if (!domain) return { error: 'Invalid URL', status: 400 } as const;
 
-  // Run discovery on the URL
-  let discoveryDeps: { provider: ReturnType<typeof resolveExtractionProvider>['provider']; store: ReturnType<typeof createCampfitSnapshotStore> };
+  let discoveryDeps;
   try {
-    discoveryDeps = { provider: resolveExtractionProvider().provider, store: createCampfitSnapshotStore() };
+    discoveryDeps = { provider: crawlModel().provider, store: crawlStore() };
+    await crawlSettings();
   } catch (error) {
-    console.error('[onboard-url] discovery provider unavailable:', error);
-    return { error: 'Discovery provider is unavailable.', status: 422 } as const;
+    if (error instanceof CrawlSetupError) return { error: error.message, status: 503 } as const;
+    throw error;
   }
   const discovery = await discoverCampsFromUrl(url, { ...discoveryDeps, egressProfile: 'operatorDiscovery' }).catch(() => null);
-  if (!discovery) {
-    return { error: 'No camps found on that page. Try the camp\'s programs or schedule page.', status: 422 } as const;
-  }
-  if (discovery.error) {
-    return { error: 'Discovery failed for that URL', status: 422 } as const;
+  if (!discovery || discovery.error) {
+    return { error: 'Could not read programs from this page. Retry or check the provider link.', status: 422 } as const;
   }
   if (!discovery.stubs.length) {
     return { error: 'No camps found on that page. Try the camp\'s programs or schedule page.', status: 422 } as const;

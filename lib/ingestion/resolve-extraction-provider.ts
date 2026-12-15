@@ -44,6 +44,7 @@ import { measured } from './meter-extraction';
 import { standardLimit, retryLimit } from './response-budget';
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
+import { crawlConfig } from './crawl-config';
 import { resolve } from "@kontourai/datum";
 import { createDispatchRuntime, type DispatchReceipt } from "@kontourai/dispatch";
 import type { ModelRuntime } from "@kontourai/relay";
@@ -115,7 +116,7 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   // It is resolved only when that profile is in use, so a run whose profiles
   // are all CLI runtimes needs no API key (and none is read).
   const usesApiKeyProvider = configuredSpecs.length === 0 || configuredSpecs.some((spec) => spec.profile === "anthropic");
-  const resolved = usesApiKeyProvider ? resolve(ref) : undefined;
+  const resolved = usesApiKeyProvider ? resolve(ref, crawlConfig()) : undefined;
 
   const selected = focusedRetry && !configuredSpecs.length && resolved?.provider === 'zai' && retryModel === 'glm-5.4' ? retryModel : undefined;
   const model = process.env.TRAVERSE_MODEL || selected || resolved?.model || configuredSpecs[0]!.model;

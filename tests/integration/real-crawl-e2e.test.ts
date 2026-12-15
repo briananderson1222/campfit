@@ -27,6 +27,7 @@ const fixture = vi.hoisted(() => ({
   runtimes: [] as { requests: unknown[] }[],
   cutoff: false,
   providerFails: false,
+  setupFails: false,
   /** Every provider call after the first fails: a multi-chunk page is read only in part. */
   failAfterFirstCall: false,
   /** Model the replay runtime reports; part of the provider's identity. */
@@ -44,6 +45,7 @@ vi.mock('next/server', async (importOriginal) => ({
 
 vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
   resolveExtractionProvider: (focused=false,maxTokens=focused ? 4096 : 2048) => {
+    if (fixture.setupFails) throw Object.assign(new Error('private fixture detail'), { code: 'MISSING_ENV' });
     const runtime = createReplayRuntime(fixture.proposals, fixture.model);
     const provider = createRelayExtractionProvider({maxTokens, runtime:measured({
       ...runtime, async invoke(request) {
@@ -212,6 +214,7 @@ afterEach(async () => {
   fixture.runtimes = [];
   fixture.cutoff = false;
   fixture.providerFails = false;
+  fixture.setupFails = false;
   fixture.failAfterFirstCall = false;
   fixture.model = 'gpt-6.1-sol';
   vi.useRealTimers();
@@ -280,6 +283,23 @@ describe('program identity and citation checks before applying a proposal', () =
       prices: [{ amount: 7400, unit: 'PER_SESSION' }],
       sessions: [{ start: '2027-06-06', end: '2027-07-06' }, { start: '2027-07-10', end: '2027-08-09' }],
     });
+  });
+
+  it('rejects missing model credentials before any run, listing or cooldown is written', async () => {
+    const ids = [await seedCamp(), await seedCamp('second')];
+    fixture.setupFails = true;
+    await expect(crawl(ids)).rejects.toThrow('No listings were attempted');
+    requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
+    const response = await recrawlRoute(new Request('https://camp.fit', { method: 'POST' }), {
+      params: Promise.resolve({ campId: ids[0] }),
+    });
+    expect(response.status).toBe(503);
+    const { error } = await response.json();
+    expect(error).toContain('credentials');
+    expect(error).not.toContain('private fixture detail');
+    for (const id of ids) expect((await campRow(id)).lastCrawlAttemptAt).toBeNull();
+    expect((await getTestPool().query('SELECT id FROM "CrawlRun"')).rowCount).toBe(0);
+    expect(modelRequests()).toBe(0);
   });
 
   it('renders a loader before extraction and skips a second model call on identical rendered content', async () => {

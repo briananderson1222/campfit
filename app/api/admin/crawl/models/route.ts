@@ -21,6 +21,8 @@
  * what this endpoint offers, so no option can silently no-op. Rationale
  * recorded here + in the durable migration doc (Task 3.3).
  */
+import { crawlConfig } from '@/lib/ingestion/crawl-config';
+import { crawlReadiness } from '@/lib/ingestion/crawl-setup';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { loadConfig, describeAuth, defaultSecretRunner } from '@kontourai/datum';
@@ -35,6 +37,7 @@ export interface LLMModel {
 }
 
 export interface ModelsResponse {
+  readiness: Awaited<ReturnType<typeof crawlReadiness>>;
   models: LLMModel[];
   default: string;
 }
@@ -43,7 +46,9 @@ export async function GET() {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-  const { config } = loadConfig();
+  const readiness = await crawlReadiness();
+  if (!readiness.ready && readiness.reason !== 'credentials') return NextResponse.json({ readiness, models: [], default: '' } satisfies ModelsResponse);
+  const { config } = loadConfig(crawlConfig());
   const providers = config.providers ?? {};
   const models: LLMModel[] = [];
 
@@ -69,5 +74,5 @@ export async function GET() {
     models[0]?.id ??
     '';
 
-  return NextResponse.json({ models, default: defaultModel } satisfies ModelsResponse);
+  return NextResponse.json({ readiness, models, default: defaultModel } satisfies ModelsResponse);
 }

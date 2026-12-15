@@ -65,11 +65,12 @@ async function refresh() {
   }
   const staleReviewsOnly = process.env.REFRESH_SCOPE === 'stale-reviews';
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
+  const retrySetup = process.env.REFRESH_SCOPE === 'retry-setup';
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
   const strictDates = process.env.REFRESH_SCOPE === 'check-dates';
   const retryMatch = strictDates || process.env.REFRESH_SCOPE === 'retry-match';
-  const retry = retryEmpty || retryExtraction || retryMatch;
-  const expected = retryMatch ? 'AMBIGUOUS_MATCH' : retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
+  const retry = retrySetup || retryEmpty || retryExtraction || retryMatch;
+  const expected = retrySetup ? 'CONFIG_ERROR' : retryMatch ? 'AMBIGUOUS_MATCH' : retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retry };
   const failuresToCheck = retry ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
   const year = summerYear(new Date());
@@ -91,6 +92,12 @@ async function refresh() {
         .filter(row => !blocker(row))
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
     : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
+  if (retrySetup && campSlugs && !exactDateSelection(campSlugs, targets,
+      new Map(failuresToCheck?.map(row => [row.campId, row.campSlug])))) {
+    log('Setup recovery requires every selected listing to still have the same unresolved setup failure.');
+    process.exitCode = 1;
+    return;
+  }
   const pageCache = new Map();
   const dateTargets = new Map<string, string>();
   if (retryMatch) {
@@ -103,7 +110,7 @@ async function refresh() {
   const dateIds = new Set(dateTargets.keys());
   const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map() } : undefined;
   const dateOnly = targets.filter(row=>dateIds.has(row.id)).length;
-  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retryEmpty, retryMatch }));
+  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retrySetup, retryEmpty, retryMatch }));
   if (strictDates && !exactDateSelection(campSlugs, targets, dateTargets)) {
     log('Date checks require every requested listing to remain eligible. No checks started.');
     process.exitCode = 1;
@@ -132,6 +139,13 @@ async function refresh() {
   // A missing attempt write must never keep us selecting the same target.
   for (let i = 0; i < targets.length; i += 10) {
     const ids = targets.slice(i, i + 10).map(c => c.id);
+    if (retrySetup) {
+      const latest = await getUncrawlableCamps({ campSlugs, limit: 1000 });
+      const valid = ids.every(id => latest.some(row => row.campId === id && !blocker(row)
+        && row.websiteUrl === selectedUrls.get(id)
+        && row.latestRunId === failuresToCheck?.find(item => item.campId === id)?.latestRunId));
+      if (!valid) throw Object.assign(new Error('Recheck selection'), { code: 'SETUP_RETRY_CHANGED' });
+    }
     const result = await runCrawlPipeline({
       campIds: ids, ...scope, retryUrls: retry ? selectedUrls : undefined,
       dateChecks, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',

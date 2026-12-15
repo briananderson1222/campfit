@@ -366,6 +366,11 @@ it('limits failed extraction retries before ranking and rejects stale websites a
     expect(failure.campId).toBe(rows[0].id);
     expect(canRetryExtraction(failure)).toBe(true);
     expect(extractionRetryBlocker(failure)).toBeNull();
+    const setup = { ...failure, latestError: 'traverse-recrawl:provider-unavailable: Unknown role' };
+    expect(crawlRetryBlocker(setup, 'CONFIG_ERROR')).toBeNull();
+    expect(crawlRetryBlocker({ ...setup, pendingReview: true }, 'CONFIG_ERROR')).toBe('pendingReview');
+    expect(crawlRetryBlocker({ ...setup, websiteUrl: 'https://new.example' }, 'CONFIG_ERROR')).toBe('changedWebsite');
+    expect(crawlRetryBlocker({ ...setup, latestError: 'invalid-config: source' }, 'CONFIG_ERROR')).toBe('otherFailure');
     const empty = { ...failure, latestError: 'traverse-recrawl:no-items: empty page' };
     const ambiguous = { ...failure, latestError: 'traverse-recrawl:ambiguous-multi-item: shared page' };
     expect(crawlRetryBlocker(ambiguous, 'AMBIGUOUS_MATCH')).toBeNull();
