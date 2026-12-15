@@ -546,6 +546,35 @@ describe('program identity and citation checks before applying a proposal', () =
     expect(modelRequests()).toBe(0);
   }, 30000);
 
+  it('checks the moved Lakewood page without carrying undated registration into a new season', async () => {
+    const ids = await seedCityPrograms();
+    const url = 'https://www.lakewoodco.gov/Local-Government/Departments/Community-Resources/Programs-and-Activities/Camps';
+    await getTestPool().query('UPDATE "Camp" SET "websiteUrl"=$1', [url]);
+    const guide = `<main>
+      <p>Registration for camps opens at noon February 16 for residents and February 18 for nonresidents.</p>
+      <iframe src="https://e.issuu.com/embed.html?d=lakewood_2026_summer_camps_guide&amp;u=cityoflakewood"></iframe>
+      <a href="/files/accessibility-copy-of-camps-guide-2026.pdf">Accessibility Copy</a>
+      ${cityGuide.slice(cityGuide.indexOf('<h2>Camp Descriptions'))}`;
+    fixture.html = guide;
+    const result = await crawl(ids);
+    expect(modelRequests()).toBe(0);
+    for (const id of ids) {
+      expect(result.entry(id).error).toBeFalsy();
+      expect(campLogModelLine(result.entry(id))).toContain('headings and ages only');
+      expect(result.entry(id).calendarWarning).toContain('2026');
+      expect(await proposalsFor(id)).toEqual([]);
+      expect((await campRow(id)).lastVerifiedAt).toBeNull();
+    }
+    // Only the iframe changes. Prepared text still contains the old PDF.
+    // Both a newer guide and two disagreeing older guides need another read.
+    for (const [i, year] of [2099, 2025].entries()) {
+      const calls = modelRequests();
+      fixture.html = guide.replace('lakewood_2026', 'lakewood_' + year);
+      await crawl([ids[i]]);
+      expect(modelRequests()).toBeGreaterThan(calls);
+    }
+  });
+
   it('reads the old Lakewood guide by section, keeps source citations and checks a new season again', async () => {
     const ids = await seedCityPrograms();
     fixture.html = cityGuide.replace('7-9', '7-10');
