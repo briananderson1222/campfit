@@ -1,5 +1,6 @@
 'use client';
 
+import { Bell, CalendarDays, ChevronRight } from 'lucide-react';
 import { conversion } from './site-metrics';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -160,16 +161,37 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 }
 
 // After login the parent returns to this control for a deliberate second click.
-export function WatchDates({ area, campId, slug, year, updates=false, compact=false }: { updates?:boolean; compact?:boolean; area:string; campId:string; slug:string; year:number }) {
+export function WatchDates({
+  area,
+  campId,
+  slug,
+  year,
+  sessionCount,
+  nextDates,
+  updates = false,
+  compact = false,
+}: {
+  sessionCount?: number;
+  nextDates?: string;
+  updates?: boolean;
+  compact?: boolean;
+  area: string;
+  campId: string;
+  slug: string;
+  year: number;
+}) {
   const router = useRouter();
   const ready = useHydrated();
-  const [state, setState] = useState<'idle'|'busy'|'saved'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'saved'>('idle');
   const [error, setError] = useState('');
   async function watch() {
     setError('');
     setState('busy');
     try {
-      const result = await change('POST', {area, filters: {campId, sessionYear:year, ...(updates ? {updates:true} : {})}});
+      const result = await change('POST', {
+        area,
+        filters: { campId, sessionYear: year, ...(updates ? { updates: true } : {}) },
+      });
       if (result === 'login') {
         setState('idle');
         router.push('/auth/login?next=' + encodeURIComponent(routes.campDetail(area, slug) + '#watch-dates'));
@@ -178,20 +200,69 @@ export function WatchDates({ area, campId, slug, year, updates=false, compact=fa
       setState('saved');
       if (compact) router.refresh();
     } catch (e) {
-      setError(e instanceof Error && e.message.startsWith('You can follow') ? e.message : 'Could not follow dates. Refresh and try again.');
+      setError(
+        e instanceof Error && e.message.startsWith('You can follow')
+          ? e.message
+          : 'Could not follow dates. Refresh and try again.',
+      );
       setState('idle');
     }
   }
-  return <section id={compact ? undefined : 'watch-dates'} aria-label="Schedule updates"
-    className={compact ? 'mt-3 text-sm' : 'scroll-mt-28 mt-5 rounded-xl bg-pine-50 dark:bg-pine-500/10 p-4 text-sm'}>
-    {!compact && (updates ? <p className="mb-3">See {year} session changes and registration updates in Saved. Weekly email is optional.</p> : <>
-      <p className="font-semibold">{year} schedule pending</p>
-      <p className="mt-1 mb-3">See new {year} dates in Saved without using a save slot. Confirm fees and ages for the new season with the provider.</p>
-    </>)}
-    {state === 'saved' ? <a className="btn-secondary" href="/dashboard#following">{updates ? 'Following updates' : 'Following dates'} · View in Saved</a> :
-      <button className="btn-secondary" disabled={!ready || state === 'busy'} onClick={watch}>
-        {state === 'busy' ? 'Saving…' : updates ? 'Follow schedule and registration' : 'Notify me when dates are published'}
-      </button>}
-    {error && <p role="alert">{error}</p>}
-  </section>;
+  return (
+    <section
+      id={compact ? undefined : 'watch-dates'}
+      aria-label="Schedule updates"
+      className={
+        compact ? 'mt-3 text-sm' : 'scroll-mt-28 mt-5 rounded-xl bg-pine-50 dark:bg-pine-500/10 p-4 text-sm'
+      }
+    >
+      {!compact && (
+        <div className="mb-3 flex items-start gap-3">
+          <CalendarDays aria-hidden className="shrink-0 text-pine-600" size={22} />
+          <div>
+            <h2 className="font-display font-bold text-base">
+              {updates
+                ? year + ' · ' + sessionCount + (sessionCount === 1 ? ' listed session' : ' listed sessions')
+                : year + ' schedule pending'}
+            </h2>
+            {nextDates && <p className="mt-0.5">Next session · {nextDates}</p>}
+            <p className="mt-1 text-bark-500">
+              {updates
+                ? 'Follow date and registration changes in Saved. Check availability with the provider.'
+                : 'Get new dates in Saved without using a save slot. Confirm fees and ages with the provider.'}
+            </p>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {!compact && updates && (
+          <a
+            className="inline-flex items-center gap-1 min-h-11 font-semibold text-pine-700 hover:underline"
+            href="#session-heading"
+          >
+            View sessions <ChevronRight aria-hidden size={16} />
+          </a>
+        )}
+        {state === 'saved' ? (
+          <a className="btn-secondary" href="/dashboard#following">
+            {updates ? 'Following updates' : 'Following dates'} · View in Saved
+          </a>
+        ) : (
+          <button
+            className={compact ? 'btn-secondary' : 'btn-secondary max-sm:w-full'}
+            disabled={!ready || state === 'busy'}
+            onClick={watch}
+          >
+            {!compact && <Bell aria-hidden size={16} className="shrink-0" />}
+            {state === 'busy'
+              ? 'Saving…'
+              : updates
+                ? 'Follow schedule and registration'
+                : 'Notify me when dates are published'}
+          </button>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
 }

@@ -25,6 +25,7 @@ vi.mock('@/lib/admin/access', () => ({
   requireAdminAccess: (...args: unknown[]) => requireAdminAccess(...args),
 }));
 
+vi.mock('@/lib/admin/source-decisions', () => ({ sourceIssues: async () => [] }));
 const getUncrawlableCamps = vi.fn();
 const getUnassignedSourceFailures = vi.fn();
 vi.mock('@/lib/admin/crawl-failure-repository', () => ({
@@ -52,7 +53,7 @@ describe('CrawlFailuresPage — unassigned source failures section (campfit#85 r
   it('renders null (no access) for an unauthorized visitor, never calling either repository query', async () => {
     requireAdminAccess.mockResolvedValue({ error: 'Unauthorized', status: 401 });
 
-    const result = await CrawlFailuresPage();
+    const result = await CrawlFailuresPage({searchParams: Promise.resolve({show:'diagnostics'})});
     expect(result).toBeNull();
     expect(getUncrawlableCamps).not.toHaveBeenCalled();
     expect(getUnassignedSourceFailures).not.toHaveBeenCalled();
@@ -72,7 +73,7 @@ describe('CrawlFailuresPage — unassigned source failures section (campfit#85 r
       },
     ]);
 
-    const page = await CrawlFailuresPage();
+    const page = await CrawlFailuresPage({searchParams: Promise.resolve({show:'diagnostics'})});
     expect(page).not.toBeNull();
 
     expect(getUnassignedSourceFailures).toHaveBeenCalledTimes(1);
@@ -99,7 +100,7 @@ describe('CrawlFailuresPage — unassigned source failures section (campfit#85 r
     getUncrawlableCamps.mockResolvedValue([]);
     getUnassignedSourceFailures.mockRejectedValue(new Error('db blip'));
 
-    const page = await CrawlFailuresPage();
+    const page = await CrawlFailuresPage({searchParams: Promise.resolve({show:'diagnostics'})});
     const root = page as ReactElement;
     const unassignedTable = findChildOfType(root, UnassignedSourceFailuresTable);
     expect(unassignedTable).toBeUndefined();
@@ -109,7 +110,7 @@ describe('CrawlFailuresPage — unassigned source failures section (campfit#85 r
   it('only queries scoped failures for moderators', async () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: false, communities: ['boulder'] } });
     getUncrawlableCamps.mockResolvedValue([]);
-    await CrawlFailuresPage();
+    await CrawlFailuresPage({searchParams: Promise.resolve({show:'diagnostics'})});
     expect(getUnassignedSourceFailures).not.toHaveBeenCalled();
   });
 });

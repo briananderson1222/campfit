@@ -1,3 +1,4 @@
+import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import { RunStatus } from '@/components/admin/queue-status';
 import { areaName } from '@/lib/communities';
 import { runOutcome } from './crawls/camp-log-view';
@@ -22,7 +23,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const { period } = await searchParams;
   const days = period === '1' ? 1 : period === '7' ? 7 : 30;
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity, traffic] = await Promise.all([
+  const [proposals, providers, corrections, unverified, runs, coverage, metrics, alerts, activity, traffic, reviews] = await Promise.all([
     getPendingCount(scope),
     getPendingProviderProposalCount(scope),
     getPendingReports({ communitySlugs: scope, limit: 0 }),
@@ -33,12 +34,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     auth.access.isAdmin ? registrationAlertSummary() : null,
     auth.access.isAdmin ? getParentActivity() : null,
     auth.access.isAdmin ? publicActivity(days) : null,
+    sourceReviewIds(scope),
   ]);
 
   const searches = (traffic?.search_results ?? 0) + (traffic?.search_empty ?? 0);
   const queues = [
     ...(activity ? [{ name: 'Private requests', count: activity.requests, href: '/admin/inbox' }] : []),
     { name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
+    { name: 'Check provider listings', count: reviews.length, href: '/admin/crawl-failures' },
     { name: 'Camp proposals', count: proposals, href: '/admin/review' },
     { name: 'Provider proposals', count: providers, href: '/admin/provider-review' },
     { name: 'Camps without verification or a proposal', count: unverified.total, href: '/admin/review?tab=unverified' },
@@ -93,7 +96,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-bark-700">Recent crawls</h2>
           <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
-            <Link href="/admin/crawl-failures" className="hover:underline">Check crawl results</Link>
+            <Link href="/admin/crawl-failures?show=diagnostics" className="hover:underline">Crawler diagnostics</Link>
             <Link href="/admin/crawls" className="hover:underline">{scope ? 'Crawl monitor' : 'Monitor and schedule'}</Link>
           </div>
         </div>

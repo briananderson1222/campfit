@@ -84,6 +84,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectRefreshFilters(page);
   await expectOkNavigation(page, '/admin/crawl-failures');
+  await expect(page.getByRole('link', { name: /^Needs attention/ })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('navigation',{name:'Crawl follow-up views'}).getByRole('link',{name:'Crawler diagnostics'}).click();
   await expectCrawlFollowUp(page);
   await expectOkNavigation(page, adminReviewPath);
 

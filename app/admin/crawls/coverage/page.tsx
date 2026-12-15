@@ -1,3 +1,4 @@
+import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
@@ -18,11 +19,13 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
   const admin = auth.access.isAdmin;
-  const [plan, settings, { view }] = await Promise.all([
+  const [plan, settings, { view }, reviews] = await Promise.all([
     refreshPlan(admin ? undefined : auth.access.communities),
     admin ? getSchedule() : null,
     searchParams,
+    sourceReviewIds(admin ? undefined : auth.access.communities),
   ]);
+  const checks = new Set(reviews);
   const summary = coverageSummary(plan);
   const batch = settings ? dailyBatch(plan, settings) : [];
   const year = summerYear(new Date());
@@ -160,9 +163,13 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                   Visibility
                 </Link>
               )}
-              {r.problem && (
-                <Link prefetch={false} className="underline py-3" href="/admin/crawl-failures?show=failed">
-                  Review failures
+              {checks.has(r.id) ? (
+                <Link prefetch={false} className="underline py-3" href={'/admin/crawl-failures?campId=' + encodeURIComponent(r.id)}>
+                  Check this listing
+                </Link>
+              ) : r.problem && (
+                <Link prefetch={false} className="underline py-3" href={'/admin/crawl-failures?show=diagnostics&campId=' + encodeURIComponent(r.id)}>
+                  View diagnostics
                 </Link>
               )}
             </div>

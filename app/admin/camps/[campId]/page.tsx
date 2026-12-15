@@ -23,7 +23,7 @@ function domainOf(url: string | null): string {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 
-export default async function AdminCampDetailPage(props: { params: Promise<{ campId: string }> }) {
+export default async function AdminCampDetailPage(props: { searchParams?: Promise<{from?:string}>; params: Promise<{ campId: string }> }) {
   const params = await props.params;
   const communitySlug = await getCampCommunitySlug(params.campId);
   const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
@@ -58,6 +58,12 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
 
   return (
     <div>
+      {(await props.searchParams)?.from === 'follow-up' && (
+        <Link className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-pine-700 underline py-3"
+          href={'/admin/crawl-failures?campId=' + encodeURIComponent(camp.id)}>
+          <ArrowLeft size={16}/>Return to listing check
+        </Link>
+      )}
       <div className="flex items-center gap-3 mb-6">
         <Link href="/admin/camps" aria-label="Back to camps" className="text-bark-300 hover:text-bark-500 transition-colors">
           <ArrowLeft className="w-5 h-5" />

@@ -1,6 +1,6 @@
 import { directory } from '@/lib/communities';
 import { InviteParents } from "@/components/invite-parents";
-import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
+import { formatCampDate, formatRegistrationDate, sessionDateRange } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -32,7 +32,7 @@ import {
   STATUS_CONFIG,
   CAMP_TYPE_LABELS,
   CAMP_TYPE_DESCRIPTIONS,
-  SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
+  SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek, denverDate,
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
@@ -103,7 +103,11 @@ export default async function CommunityDetailPage(
   const trust = trustStatus(camp);
   const checks = await publicDateChecks([camp]);
 
-  const pendingDates = !camp.schedules.some(s => s.startDate.startsWith(SUMMER_YEAR+'-'));
+  const season = camp.schedules.filter(s => s.startDate.startsWith(SUMMER_YEAR+'-'))
+    .sort((a,b) => a.startDate.localeCompare(b.startDate));
+  const pendingDates = season.length === 0;
+  const today = denverDate();
+  const nextSession = season.find(s => s.startDate >= today);
   const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
   const website = safeExternalHref(camp.websiteUrl);
@@ -191,10 +195,10 @@ export default async function CommunityDetailPage(
                 data-metric="provider_visit" href={website}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-pine-500 hover:text-pine-600 mt-1 break-all"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm text-pine-600 hover:underline"
               >
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                {camp.websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                Provider website
               </a>
             )}
           </div>
@@ -205,7 +209,8 @@ export default async function CommunityDetailPage(
           </div>
         </div>
 
-        <WatchDates updates={!pendingDates} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
+        <WatchDates updates={!pendingDates} sessionCount={season.length}
+          nextDates={nextSession && sessionDateRange(nextSession.startDate, nextSession.endDate)} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-bark-400 dark:text-cream-400">
           {camp.address && (
             <span className="flex flex-wrap items-center gap-1.5">
@@ -252,53 +257,45 @@ export default async function CommunityDetailPage(
           </section>
 
           {/* Summer {SUMMER_YEAR} schedule (summer camps only) */}
-          {campTypeVal === "SUMMER_DAY" && !pendingDates && (
+          {campTypeVal === "SUMMER_DAY" && weekAvailability.some(week => week.available) && (
             <section className="glass-panel p-6 animate-fade-up stagger-2">
               <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-pine-400" />
                 Summer {SUMMER_YEAR} schedule
               </h2>
-              {!weekAvailability.some(week => week.available) ? (
-                <p className="text-sm text-bark-400 dark:text-cream-400">
-                  No dates listed for summer {SUMMER_YEAR}. Check the camp website for updates.
-                </p>
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    {weekAvailability.map((week) => (
-                      <div
-                        key={week.start}
-                        className={cn(
-                          "week-cell",
-                          week.available
-                            ? "week-cell-available"
-                            : "week-cell-unavailable"
-                        )}
-                        title={
-                          week.available
-                            ? `Scheduled for ${week.label}`
-                            : `No dates listed for ${week.label}`
-                        }
-                      >
-                        <span className="text-[10px] leading-tight text-center text-balance">
-                          {week.label.split(" ")[0]}
-                          <br />
-                          {week.label.split(" ").slice(1).join(" ").replace("-", "–")}
-                        </span>
-                      </div>
-                    ))}
+              <div className="flex flex-wrap gap-2">
+                {weekAvailability.map((week) => (
+                  <div
+                    key={week.start}
+                    className={cn(
+                      "week-cell",
+                      week.available
+                        ? "week-cell-available"
+                        : "week-cell-unavailable"
+                    )}
+                    title={
+                      week.available
+                        ? `Scheduled for ${week.label}`
+                        : `No dates listed for ${week.label}`
+                    }
+                  >
+                    <span className="text-[10px] leading-tight text-center text-balance">
+                      {week.label.split(" ")[0]}
+                      <br />
+                      {week.label.split(" ").slice(1).join(" ").replace("-", "–")}
+                    </span>
                   </div>
-                  <p className="text-xs text-bark-300 dark:text-cream-400 mt-3">
-                    {weekAvailability.filter(week => week.available).length} of {SUMMER_WEEKS.length} weeks scheduled
-                  </p>
-                </>
-              )}
+                ))}
+              </div>
+              <p className="text-xs text-bark-300 dark:text-cream-400 mt-3">
+                {weekAvailability.filter(week => week.available).length} of {SUMMER_WEEKS.length} weeks scheduled
+              </p>
             </section>
           )}
 
           {camp.schedules.length > 0 && (
             <section className="glass-panel p-6" aria-labelledby="session-heading">
-              <h2 id="session-heading" className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
+              <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
                 Session dates
               </h2>
               <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
