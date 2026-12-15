@@ -28,6 +28,10 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   // A retry from the failure queue must not supersede a proposal, even
   // when a reviewer opened it after the moderator loaded the page.
   const retry = body.failedRunId !== undefined;
+  const fullRecrawl = body.fullRecrawl === true;
+  if (fullRecrawl && (!retry || body.datesOnly)) {
+    return NextResponse.json({ error: 'Choose a full recrawl or a date check for a current failure.' }, { status: 400 });
+  }
   const version = body.replaceReview;
   if (version !== undefined && (retry || !version ||
       typeof version.id !== 'string' || typeof version.reviewSessionId !== 'string' ||
@@ -43,8 +47,8 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
         failure.websiteUrl !== body.websiteUrl || camp.websiteUrl !== body.websiteUrl) {
       return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
     }
-    retryExtraction = canRetryExtraction(failure);
-    match = !!dateRetryProgram(failure, summerYear(new Date()));
+    retryExtraction = !fullRecrawl && canRetryExtraction(failure);
+    match = !fullRecrawl && !!dateRetryProgram(failure, summerYear(new Date()));
   }
   if (body.datesOnly && !match) {
     return NextResponse.json({ error: 'Program changed. Reload the failure queue.' }, { status: 409 });
@@ -67,7 +71,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     trigger: 'MANUAL',
     campIds: [params.campId],
     model,
-    forceExtract: !retry,
+    forceExtract: !retry || fullRecrawl,
     replaceReview: version,
     retryExtraction,
     dateChecks: match ? { ids: new Set([camp.id]), captures: new Map() } : undefined,

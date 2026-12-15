@@ -1273,6 +1273,32 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
     throw new Error('manual recrawl did not finish');
   }
 
+  it('a full retry from follow-up checks all fields and rejects stale or date-only requests', async () => {
+    const campId = await seedCamp();
+    fixture.html = listingHtml();
+    fixture.proposals = listingFields;
+    const failedRunId = await seedRun();
+    await getTestPool().query(`UPDATE "CrawlRun" SET status='FAILED', "errorLog"=$2 WHERE id=$1`,
+      [failedRunId, JSON.stringify([{ campId, url: CAMP_URL, error: 'no usable answer' }])]);
+    const retry = { failedRunId, websiteUrl: CAMP_URL, fullRecrawl: true };
+    requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
+    async function attempt(body: Record<string, unknown>) {
+      const response = await recrawlRoute(new Request('http://localhost', {
+        method: 'POST', body: JSON.stringify(body),
+      }), { params: Promise.resolve({ campId }) });
+      return response.status;
+    }
+    expect(await attempt({ ...retry, datesOnly: true })).toBe(400);
+    expect(await attempt({ ...retry, failedRunId: 'earlier-run' })).toBe(409);
+    expect(await attempt({ ...retry, websiteUrl: 'https://other.example' })).toBe(409);
+    expect(modelRequests()).toBe(0);
+    const run = await manualRecrawl(campId, retry);
+    expect(run.processedCamps).toBe(1);
+    expect(run.errorCount).toBe(0);
+    expect(JSON.stringify(fixture.runtimes.at(-1)?.requests[0])).toContain('items[].contactPhone');
+    expect(await attempt(retry)).toBe(409);
+  });
+
   it('retries only the current failure and leaves the next full crawl eligible', async () => {
     const campId = await seedCamp();
     fixture.html = listingHtml();

@@ -7,6 +7,7 @@ import { communityScopeSql } from './community-access';
 
 export interface UncrawlableCampRow {
   campId: string;
+  version?: string;
   campName: string;
   campSlug: string;
   isPublic: boolean;
@@ -68,6 +69,7 @@ export async function getUncrawlableCamps(opts?: {
     `
       SELECT
         c.id AS "campId",
+        c.xmin::text AS version,
         c.name AS "campName",
         c.slug AS "campSlug",
         (c."directoryStatus" = 'PUBLISHED' AND ${NAMED_CAMP_SQL}) AS "isPublic",

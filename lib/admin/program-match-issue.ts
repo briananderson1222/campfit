@@ -1,0 +1,46 @@
+// Historical errors can contain arbitrary source text. Only expose known
+// evidence patterns here. Never infer that a camp closed or a field is wrong.
+export function programMatchIssue(error: string, heading?: string) {
+  const detail = error.replace(
+    /^(?:lookout-(?:baseline|check:forage):)?traverse-recrawl:ambiguous-multi-item:\s*/i,
+    '',
+  );
+  const counts = /^page has (\d+) items and (\d+) name-matched\b/i.exec(detail);
+  if (counts) {
+    const [, items, matches] = counts;
+    if (matches === '0')
+      return {
+        label: 'No name match',
+        detail:
+          items === '1'
+            ? 'The program name differs from this listing.'
+            : `None of the ${items} results matched this camp’s name.`,
+      };
+    if (Number(matches) > 1)
+      return {
+        label: 'Multiple matches',
+        detail: `${matches} of ${items} results matched this name. Check the location and ages.`,
+      };
+    return { label: 'Mixed programs', detail: 'The name matched, but the result combined programs.' };
+  }
+  const mixed = /^The crawler combined (\d+) programs\./i.exec(detail);
+  if (mixed)
+    return { label: 'Mixed programs', detail: `The crawler combined ${mixed[1]} programs in one result.` };
+  if (/^Could not pair every program heading with a single age range/i.test(detail))
+    return { label: 'Age range unclear', detail: 'The page didn’t link each age range to one program.' };
+  if (/^The crawler left some fields without a program or row number|^missing row number/i.test(detail))
+    return {
+      label: 'Unassigned fields',
+      detail: 'Some details couldn’t be tied to one program. The log doesn’t identify which fields.',
+    };
+  if (/^Check this program’s heading, venue, dates, ages and weekly rate/i.test(detail))
+    return { label: 'Program unclear', detail: 'Check the venue, dates, ages and weekly price together.' };
+  if (/^Missing name or conflicting listing/i.test(detail))
+    return { label: 'Name conflict', detail: 'The name was missing or conflicted with another listing.' };
+  return {
+    label: 'Program unclear',
+    detail: heading
+      ? `Couldn’t isolate “${heading}” on this page.`
+      : 'Couldn’t tell which details belong to this program.',
+  };
+}

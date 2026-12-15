@@ -25,13 +25,21 @@ export default async function CrawlFailuresPage({ searchParams }: { searchParams
     : undefined;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">Crawl follow-up</h1>
         <p className="mt-1 text-sm text-bark-400">
-          Unresolved crawls from the past 45 days. Start with public camps missing {year} dates.
+          Check what the crawler missed. Public camps missing dates come first.
           {rows.length === 1000 && ' Only the first 1,000 results are shown.'}
         </p>
+        <details className="text-sm">
+          <summary className="cursor-pointer py-3 font-semibold text-pine-700">When am I done?</summary>
+          <div className="max-w-2xl space-y-2 text-bark-600">
+            <p>Check the program, location and year. Review pending changes first.</p>
+            <p>If the listing matches or {year} dates aren’t posted, move on. Use Recrawl for a fresh read. Suggested changes go to review.</p>
+            <p>A manual edit updates the listing. A successful check clears the row. Issues expire after 45 days.</p>
+          </div>
+        </details>
       </div>
 
       <CrawlFailuresTable key={show} initialView={show} year={year} rows={groups.flatMap(group =>

@@ -2,6 +2,8 @@
 
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
 import { dateRetryProgram } from '@/lib/admin/date-retry';
+import { programMatchIssue } from '@/lib/admin/program-match-issue';
+import { DecisionForm } from '../directory/decision';
 import { providerHeading } from '@/lib/ingestion/program-headings';
 import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
 import Link from 'next/link';
@@ -13,6 +15,9 @@ import { QueueStatus } from '@/components/admin/queue-status';
 import { areaName } from '@/lib/communities';
 import {
   ExternalLink,
+  Link2,
+  Pencil,
+  EyeOff,
   Loader2,
   RefreshCw,
   Save,
@@ -22,6 +27,19 @@ import {
   ChevronDown,
   CalendarDays,
 } from 'lucide-react';
+
+function needsDates(row: UncrawlableCampRow) {
+  return row.isPublic && !row.hasSeasonDates;
+}
+
+function focusWebsite(campId: string) {
+  const input = document.getElementById('url-' + campId);
+  const details = input?.closest('details');
+  if (!input || !details) return;
+  details.open = true;
+  input.focus({ preventScroll: true });
+  input.scrollIntoView({ block: 'center' });
+}
 
 function recommendation(kind: string, pending: boolean) {
   switch (kind) {
@@ -34,7 +52,7 @@ function recommendation(kind: string, pending: boolean) {
         ? 'The page loaded, but the crawler could not read the program details. Check the source before replacing the proposal.'
         : 'The page loaded. Check the program link and try a focused retry. If it fails again, enter confirmed details in the camp editor.';
     case 'MISSING_PAGE':
-      return 'Find a new link and update it under Source & details.';
+      return 'Save the current program link, then retry.';
     case 'BLOCKED':
       return 'The site refused the request. Check the program page manually and enter confirmed details in the camp editor.';
     case 'ROBOTS_BLOCKED':
@@ -50,7 +68,7 @@ function recommendation(kind: string, pending: boolean) {
     case 'TIMEOUT':
       return 'Source site was slow or unresponsive. Retry later.';
     case 'INVALID_URL':
-      return "Website URL isn't a valid absolute http(s) URL. Fix it below.";
+      return 'Save a full program link starting with https:// or http://.';
     case 'BROWSER_REQUIRED':
       return 'Ask an admin to run a browser refresh in Weekly Camp Scraper after the 24-hour cooldown.';
     case 'CONFIG_ERROR':
@@ -135,38 +153,41 @@ export function CrawlFailuresTable({
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (sourceGroup && row.sourceGroup !== sourceGroup) return false;
-      const kind = classifyError(row.latestError);
-      if (listing === 'MISSING' && (!row.isPublic || row.hasSeasonDates)) return false;
-      if (listing === 'PUBLIC' && !row.isPublic) return false;
-      if (listing === 'HIDDEN' && row.isPublic) return false;
-      if (review !== 'ALL' && row.pendingReview !== (review === 'PENDING')) return false;
-      const matchesSearch =
-        !query ||
-        row.campName.toLowerCase().includes(query) ||
-        row.campSlug.toLowerCase().includes(query) ||
-        crawlResultLabels[kind].toLowerCase().includes(query) ||
-        row.latestError.toLowerCase().includes(query) ||
-        row.latestUrl?.toLowerCase().includes(query) ||
-        (savedUrls[row.campId] ?? row.websiteUrl)?.toLowerCase().includes(query);
-      const matchesWebsite = !website || domainOf(row.latestUrl ?? row.websiteUrl ?? '') === website;
-      const matchesCommunity = community === 'ALL' || row.communitySlug === community;
-      if (reason === 'DATES') {
-        const websiteUrl = savedUrls[row.campId] ?? row.websiteUrl;
-        return (
-          matchesSearch &&
-          matchesWebsite &&
-          matchesCommunity &&
-          !!dateRetryProgram({ ...row, websiteUrl }, year)
-        );
-      }
-      const matchesReason =
-        reason === 'ALL' || kind === reason || (reason === 'FAILED' && kind !== 'REVIEW_PRESERVED');
-      return matchesSearch && matchesWebsite && matchesCommunity && matchesReason;
-    });
+    return rows
+      .filter((row) => {
+        if (sourceGroup && row.sourceGroup !== sourceGroup) return false;
+        const kind = classifyError(row.latestError);
+        if (listing === 'MISSING' && !needsDates(row)) return false;
+        if (listing === 'PUBLIC' && !row.isPublic) return false;
+        if (listing === 'HIDDEN' && row.isPublic) return false;
+        if (review !== 'ALL' && row.pendingReview !== (review === 'PENDING')) return false;
+        const matchesSearch =
+          !query ||
+          row.campName.toLowerCase().includes(query) ||
+          row.campSlug.toLowerCase().includes(query) ||
+          crawlResultLabels[kind].toLowerCase().includes(query) ||
+          row.latestError.toLowerCase().includes(query) ||
+          row.latestUrl?.toLowerCase().includes(query) ||
+          (savedUrls[row.campId] ?? row.websiteUrl)?.toLowerCase().includes(query);
+        const matchesWebsite = !website || domainOf(row.latestUrl ?? row.websiteUrl ?? '') === website;
+        const matchesCommunity = community === 'ALL' || row.communitySlug === community;
+        if (reason === 'DATES') {
+          const websiteUrl = savedUrls[row.campId] ?? row.websiteUrl;
+          return (
+            matchesSearch &&
+            matchesWebsite &&
+            matchesCommunity &&
+            !!dateRetryProgram({ ...row, websiteUrl }, year)
+          );
+        }
+        const matchesReason =
+          reason === 'ALL' || kind === reason || (reason === 'FAILED' && kind !== 'REVIEW_PRESERVED');
+        return matchesSearch && matchesWebsite && matchesCommunity && matchesReason;
+      })
+      .sort((a, b) => Number(needsDates(b)) - Number(needsDates(a)));
   }, [community, sourceGroup, listing, reason, review, rows, savedUrls, search, website, year]);
 
+  const missing = filtered.filter(needsDates).length;
   const groups = new Map<string, typeof filtered>();
   for (const row of filtered) {
     const key = row.sourceGroup ?? row.campId;
@@ -196,9 +217,9 @@ export function CrawlFailuresTable({
       <fieldset
         disabled={!ready}
         aria-label="Filter crawl results"
-        className="glass-panel min-w-0 p-4 space-y-3 [&_select]:min-h-11 [&_input]:min-h-11 max-sm:[&_select]:text-base max-sm:[&_input]:text-base"
+        className="glass-panel min-w-0 px-3 sm:px-4 pt-3 pb-2 space-y-2 [&_select]:min-h-11 [&_input]:min-h-11 max-sm:[&_select]:text-base max-sm:[&_input]:text-base"
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1fr_auto] items-end">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:gap-3 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,2fr)_auto] items-end">
           <div className="min-w-0">
             <label htmlFor="crawl-failures-search" className="mb-1 block text-sm font-semibold text-bark-500">
               Search
@@ -210,65 +231,69 @@ export function CrawlFailuresTable({
                 setSearch(event.target.value);
                 setVisible(20);
               }}
-              placeholder="Name, URL, slug or error"
-              className="w-full rounded-xl border border-cream-300 px-3 py-2 text-sm"
+              placeholder="Camp or website"
+              className="min-w-0 w-full rounded-xl border border-cream-300 px-3 py-2 text-sm"
             />
           </div>
-          <div className="min-w-0">
-            <label htmlFor="failure-listing" className="mb-1 block text-sm font-semibold text-bark-500">
-              Listing
-            </label>
-            <select
-              id="failure-listing"
-              value={listing}
-              onChange={(e) => {
-                setListing(e.target.value);
-                setVisible(20);
-              }}
-              className="w-full rounded-xl border border-cream-300 px-3 py-2 text-sm"
-            >
-              <option value="ALL">All listings</option>
-              <option value="MISSING">Public without {year} dates</option>
-              <option value="PUBLIC">All public camps</option>
-              <option value="HIDDEN">Drafts and hidden camps</option>
-            </select>
-          </div>
-          <div className="min-w-0">
-            <label
-              htmlFor="crawl-failures-failure-type"
-              className="mb-1 block text-sm font-semibold text-bark-500"
-            >
-              Crawl result
-            </label>
-            <select
-              id="crawl-failures-failure-type"
-              value={reason}
-              onChange={(event) => {
-                setLastRepair(null);
-                setReason(event.target.value);
-                setVisible(20);
-              }}
-              className="w-full rounded-xl border border-cream-300 px-3 py-2 text-sm"
-            >
-              <option value="ALL">All results</option>
-              <option value="FAILED">All failures</option>
-              {year === 2027 && <option value="DATES">Check dates without AI</option>}
-              {Object.entries(crawlResultLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+          <div
+            className={`grid min-w-0 col-span-2 xl:col-span-1 gap-2 sm:gap-3 sm:grid-cols-2 ${listing === 'ALL' && reason === 'ALL' ? 'grid-cols-2' : 'grid-cols-1'}`}
+          >
+            <div className="min-w-0">
+              <label htmlFor="failure-listing" className="mb-1 block text-sm font-semibold text-bark-500">
+                Listing
+              </label>
+              <select
+                id="failure-listing"
+                value={listing}
+                onChange={(e) => {
+                  setListing(e.target.value);
+                  setVisible(20);
+                }}
+                className="w-full rounded-xl border border-cream-300 px-3 py-2 text-sm"
+              >
+                <option value="ALL">All listings</option>
+                <option value="MISSING">Public without {year} dates</option>
+                <option value="PUBLIC">All public camps</option>
+                <option value="HIDDEN">Drafts and hidden camps</option>
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label
+                htmlFor="crawl-failures-failure-type"
+                className="mb-1 block text-sm font-semibold text-bark-500"
+              >
+                Crawl result
+              </label>
+              <select
+                id="crawl-failures-failure-type"
+                value={reason}
+                onChange={(event) => {
+                  setLastRepair(null);
+                  setReason(event.target.value);
+                  setVisible(20);
+                }}
+                className="w-full rounded-xl border border-cream-300 px-3 py-2 text-sm"
+              >
+                <option value="ALL">All results</option>
+                <option value="FAILED">All failures</option>
+                {year === 2027 && <option value="DATES">Check dates without AI</option>}
+                {Object.entries(crawlResultLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <button
             type="button"
-            className="btn-secondary min-h-11 px-3"
+            className="btn-secondary min-h-11 px-3 min-w-11 col-start-2 row-start-1 xl:col-start-3"
             aria-expanded={more}
             aria-controls="extra-filters"
             onClick={() => setMore(!more)}
           >
             <SlidersHorizontal size={16} aria-hidden />
-            {more ? 'Hide filters' : 'More filters'}
+            <span className="max-sm:sr-only">{more ? 'Hide filters' : 'More filters'}</span>
             {secondary.length ? ' (' + secondary.length + ')' : ''}
           </button>
         </div>
@@ -371,10 +396,31 @@ export function CrawlFailuresTable({
             Clear all filters
           </button>
         )}
-        <p role="status" className="text-xs text-bark-400">
-          Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps ·{' '}
-          {filtered.length - preservedCount} failed · {preservedCount} preserved
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p role="status" className="text-xs text-bark-400">
+            Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps ·{' '}
+            {filtered.length - preservedCount} failed · {preservedCount} preserved
+          </p>
+          {missing > 0 && missing < filtered.length && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 min-h-11 text-sm font-semibold text-pine-700 underline"
+              aria-label={`Show ${missing} public ${missing === 1 ? 'camp' : 'camps'} missing ${year} dates`}
+              onClick={() => {
+                setListing('MISSING');
+                setVisible(20);
+              }}
+            >
+              <CalendarDays aria-hidden size={16} />
+              <span className="sm:hidden">
+                {missing} missing {year} dates
+              </span>
+              <span className="hidden sm:inline">
+                Show {missing} public {missing === 1 ? 'camp' : 'camps'} missing {year} dates
+              </span>
+            </button>
+          )}
+        </div>
       </fieldset>
 
       {lastRepair && reason === 'DATES' && (
@@ -453,23 +499,40 @@ export function CrawlFailuresTable({
                 'MISSING_PAGE',
               ].includes(kind);
               const checkSource =
-                compare && source && !datesOnly && !changedSource && !dirty && !row.requiresRender;
+                (compare || kind === 'BLOCKED' || kind === 'ROBOTS_BLOCKED' || kind === 'JS_OR_THIN_PAGE') &&
+                source &&
+                !datesOnly &&
+                !changedSource &&
+                !dirty &&
+                !row.requiresRender &&
+                !row.pendingReview;
+              const repair =
+                !row.requiresRender &&
+                !changedSource &&
+                (kind === 'MISSING_PAGE' || kind === 'INVALID_URL' || !savedUrl);
+              const issue = kind === 'AMBIGUOUS_MATCH' ? programMatchIssue(row.latestError, heading) : null;
+              const canRecrawl =
+                !!savedUrl &&
+                !row.pendingReview &&
+                !row.requiresRender &&
+                !retryRuns[row.campId] &&
+                (changedSource || (!blocked && kind !== 'BROWSER_REQUIRED'));
               const action = row.pendingReview
                 ? 'Review the proposal before retrying.'
-                : datesOnly
-                  ? 'Compare dates only, without AI.'
-                  : row.requiresRender
-                    ? 'This page needs a browser. Open details for the refresh steps.'
-                    : dirty
-                      ? 'Save the website before retrying.'
+                : dirty
+                  ? 'Save the website before retrying.'
+                  : datesOnly
+                    ? 'Compare all saved dates with the provider. A match clears this issue.'
+                    : row.requiresRender
+                      ? 'This page needs a browser. Open details for the refresh steps.'
                       : changedSource
                         ? 'The saved website changed. Retry uses the new link.'
-                        : kind === 'AMBIGUOUS_MATCH'
-                          ? 'Match the program by name, ages and dates.'
+                        : issue
+                          ? issue.detail
                           : focused
                             ? 'Retry the program details without changing the camp name.'
                             : recommendation(kind, false);
-              const retryButton = (
+              const retryButton = (full = false) => (
                 <button
                   disabled={
                     row.requiresRender ||
@@ -490,7 +553,7 @@ export function CrawlFailuresTable({
                         body: JSON.stringify({
                           failedRunId: row.latestRunId,
                           websiteUrl: savedUrl,
-                          ...(datesOnly ? { datesOnly: true } : {}),
+                          ...(full ? { fullRecrawl: true } : datesOnly ? { datesOnly: true } : {}),
                         }),
                       });
                       const body = await res.json().catch(() => ({}));
@@ -509,25 +572,40 @@ export function CrawlFailuresTable({
                       setRetryingFor(null);
                     }
                   }}
-                  className={datesOnly ? 'btn-primary' : 'btn-secondary min-h-11 text-sm px-4'}
+                  title={
+                    full ? 'Read the whole program again and send proposed changes to review' : undefined
+                  }
+                  className={
+                    full
+                      ? 'inline-flex items-center justify-center min-h-11 gap-1.5 px-1 text-sm font-semibold text-pine-700 hover:underline disabled:opacity-50'
+                      : datesOnly
+                        ? 'btn-primary px-3 text-sm'
+                        : 'btn-secondary min-h-11 text-sm px-4'
+                  }
                 >
                   {retryingFor === row.campId ? (
                     <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />
-                  ) : datesOnly ? (
+                  ) : datesOnly && !full ? (
                     <CalendarDays size={16} aria-hidden />
                   ) : (
                     <RefreshCw size={16} aria-hidden />
                   )}
-                  {datesOnly ? 'Check 2027 dates' : focused ? 'Retry camp details' : 'Retry'}
+                  {full
+                    ? 'Recrawl'
+                    : datesOnly
+                      ? 'Check 2027 dates'
+                      : focused
+                        ? 'Retry camp details'
+                        : 'Retry'}
                 </button>
               );
               return (
                 <article
                   key={row.campId}
                   aria-labelledby={'camp-' + row.campId}
-                  className="border-cream-300 p-4 sm:px-5 [&+article]:border-t"
+                  className="border-cream-300 px-4 sm:px-5 pt-4 pb-2 [&+article]:border-t"
                 >
-                  <div className="grid items-start gap-x-5 gap-y-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_14rem]">
+                  <div className="grid min-w-0 items-start gap-x-4 gap-y-2 grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_17rem]">
                     <div>
                       <h3 id={'camp-' + row.campId} className="font-display font-bold text-lg text-bark-700">
                         <Link
@@ -566,283 +644,339 @@ export function CrawlFailuresTable({
                             ? 'Pending changes'
                             : datesOnly
                               ? 'Dates to check'
-                              : crawlResultLabels[kind]}
+                              : (issue?.label ?? crawlResultLabels[kind])}
                       </QueueStatus>
                       {!retryRuns[row.campId] && <p className="mt-1 text-sm text-bark-500">{action}</p>}
                     </div>
-                    <div className="flex items-center gap-3 flex-wrap xl:justify-end [&_a]:min-h-11">
+                    <div className="flex min-w-0 items-center gap-x-2 gap-y-1 flex-wrap sm:col-span-2 xl:col-span-1 xl:justify-end [&_a]:min-h-11 [&_button]:min-h-11 [&_button]:max-w-full [&_a]:max-w-full">
                       {retryRuns[row.campId] ? (
                         <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-primary">
                           Follow retry
                         </Link>
                       ) : row.pendingReview ? (
-                        <Link className="btn-primary" href={`/admin/review?campId=${row.campId}`}>
+                        <Link
+                          className="btn-primary px-3 text-sm"
+                          href={`/admin/review?campId=${row.campId}`}
+                        >
                           Review pending changes
                         </Link>
-                      ) : checkSource && source ? (
-                        <a href={source} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                          <ExternalLink size={16} aria-hidden />
-                          Check program
-                        </a>
-                      ) : row.requiresRender || !savedUrl || (blocked && !changedSource) ? (
-                        <Link className="btn-secondary" href={`/admin/camps/${row.campId}`}>
-                          Open camp
-                        </Link>
-                      ) : (
-                        retryButton
-                      )}
-                    </div>
-                  </div>
-                  <details className="group/row mt-1 text-sm">
-                    <summary className="flex cursor-pointer flex-wrap gap-x-2 items-center min-h-11 list-none text-pine-700 [&::-webkit-details-marker]:hidden">
-                      <ChevronDown
-                        aria-hidden
-                        size={16}
-                        className="transition-transform group-open/row:rotate-180"
-                      />
-                      <span className="font-semibold">Source &amp; details</span>
-                      <span className="text-xs text-bark-400">
-                        {new Date(row.latestStartedAt).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                          timeZone: 'America/Denver',
-                        })}
-                      </span>
-                      {dirty && <span className="text-amber-800">Unsaved website</span>}
-                    </summary>
-                    <div className="space-y-3 border-t border-cream-300 pt-3">
-                      {datesOnly && (
-                        <p>
-                          Check every 2027 date for “{datesOnly.heading}”. Fees, hours and registration stay
-                          unchanged.
-                        </p>
-                      )}
-                      <p>
-                        {crawlResultLabels[kind]}
-                        {!preserved && (
-                          <>
-                            {' '}
-                            · {row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'} in 45 days
-                          </>
-                        )}
-                      </p>
-                      <div className="flex flex-wrap gap-x-5 items-center text-pine-700">
-                        {(checkSource || blocked) &&
-                          !changedSource &&
-                          !row.pendingReview &&
-                          !row.requiresRender &&
-                          savedUrl &&
-                          !retryRuns[row.campId] &&
-                          retryButton}
-                        <Link
-                          href={`/admin/crawls?runId=${row.latestRunId}`}
-                          className="inline-flex items-center min-h-11 underline"
+                      ) : repair ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="btn-secondary"
+                          onClick={() => focusWebsite(row.campId)}
                         >
+                          <Link2 size={16} aria-hidden /> Fix website
+                        </button>
+                      ) : checkSource && source ? (
+                        <a
+                          href={source}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-secondary px-3 text-sm"
+                        >
+                          <ExternalLink size={16} aria-hidden />
+                          Provider page
+                        </a>
+                      ) : !canRecrawl ? (
+                        <Link className="btn-secondary" href={`/admin/crawls?runId=${row.latestRunId}`}>
                           View crawl log
                         </Link>
-                        {currentSource && (
-                          <a
-                            href={currentSource}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center underline"
-                          >
-                            Saved website <ExternalLink className="ml-1 inline h-3 w-3" />
-                          </a>
+                      ) : (
+                        retryButton()
+                      )}
+                      {(checkSource || datesOnly || focused) &&
+                        canRecrawl &&
+                        reason !== 'DATES' &&
+                        retryButton(true)}
+                    </div>
+                  </div>
+                  <div className="relative mt-2 border-t border-cream-300/60">
+                    <div className="flex flex-wrap items-center gap-x-4 sm:absolute sm:left-0 sm:top-0 text-sm font-semibold text-pine-700 [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1.5 hover:[&_a]:underline">
+                      <Link prefetch={false} href={`/admin/camps/${row.campId}`}>
+                        <Pencil aria-hidden size={15} /> Edit camp
+                      </Link>
+                      <Link prefetch={false} href={`/admin/camps/${row.campId}#schedules`}>
+                        <CalendarDays aria-hidden size={15} /> {row.hasSeasonDates ? 'Sessions' : 'Add dates'}
+                      </Link>
+                    </div>
+                    <details className="group/row text-sm">
+                      <summary className="flex cursor-pointer flex-wrap gap-x-2 items-center min-h-11 list-none sm:ml-48 sm:justify-end text-pine-700 [&::-webkit-details-marker]:hidden">
+                        <ChevronDown
+                          aria-hidden
+                          size={16}
+                          className="transition-transform group-open/row:rotate-180"
+                        />
+                        <span className="font-semibold">Source &amp; details</span>
+                        <span className="text-xs text-bark-400">
+                          {new Date(row.latestStartedAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            timeZone: 'America/Denver',
+                          })}
+                        </span>
+                        {dirty && <span className="text-amber-800">Unsaved website</span>}
+                      </summary>
+                      <div className="space-y-3 border-t border-cream-300 pt-3">
+                        {datesOnly && (
+                          <p>
+                            Check every 2027 date for “{datesOnly.heading}” without AI. Fees, hours and
+                            registration stay unchanged.
+                          </p>
                         )}
-                        {source && (
-                          <a
-                            href={source}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center underline"
-                          >
-                            {preserved ? 'Crawled URL' : 'Failed URL'}{' '}
-                            <ExternalLink className="ml-1 inline h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                      {!preserved && row.latestError && (
-                        <details className="text-sm text-bark-500">
-                          <summary className="cursor-pointer py-2">Technical details</summary>
-                          <p className="break-words">{row.latestError}</p>
-                        </details>
-                      )}
-
-                      {row.requiresRender && <p>{recommendation('BROWSER_REQUIRED', false)}</p>}
-                      {kind === 'AMBIGUOUS_MATCH' && !datesOnly && (
                         <p>
-                          {heading
-                            ? `Look for “${heading}” on the shared page. Check the year before using dates or fees.`
-                            : 'Open the provider page and compare all age ranges, dates and prices before retrying.'}
+                          {crawlResultLabels[kind]}
+                          {!preserved && (
+                            <>
+                              {' '}
+                              · {row.failureCount} {row.failureCount === 1 ? 'failure' : 'failures'} in 45
+                              days
+                            </>
+                          )}
                         </p>
-                      )}
-                      {focused && (
-                        <p>
-                          This retry keeps the listing name and checks ages, grades, dates, prices and
-                          registration. Changes go to review.
-                          {/reached its length limit/i.test(row.latestError ?? '') &&
-                            ' It reads smaller sections and allows a longer answer by default.'}
-                        </p>
-                      )}
-                      {row.pendingReview && kind !== 'AMBIGUOUS_MATCH' && <p>{recommendation(kind, true)}</p>}
-                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                        <div className="flex min-w-0 flex-col rounded-xl border border-cream-300 bg-white/70 p-3">
-                          <label
-                            htmlFor={`url-${row.campId}`}
-                            className="mb-1 block text-sm font-semibold text-bark-500"
+                        <div className="flex flex-wrap gap-x-5 items-center text-pine-700">
+                          {repair &&
+                            savedUrl &&
+                            !row.pendingReview &&
+                            !retryRuns[row.campId] &&
+                            retryButton()}
+                          <Link
+                            href={`/admin/crawls?runId=${row.latestRunId}`}
+                            className="inline-flex items-center min-h-11 underline"
                           >
-                            Fix website URL
-                          </label>
-                          {dirty && <p className="mb-2 text-xs">Save the website before retrying.</p>}
-                          <div className="mt-auto flex min-w-0 flex-col gap-2 sm:flex-row">
-                            <input
-                              id={`url-${row.campId}`}
-                              disabled={busy}
-                              value={effectiveUrl}
-                              onChange={(event) =>
-                                setDraftUrls((prev) => ({ ...prev, [row.campId]: event.target.value }))
-                              }
-                              placeholder="https://..."
-                              className="min-h-11 min-w-0 sm:flex-1 max-sm:text-base rounded-xl border border-cream-300 px-3 py-2 text-sm"
-                            />
-                            <button
-                              aria-label="Save website URL"
-                              disabled={busy || !!savingUrlFor || !dirty || !effectiveUrl.trim()}
-                              onClick={async () => {
-                                setSavingUrlFor(row.campId);
-                                setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
-                                try {
-                                  const res = await fetch(`/api/admin/camps/${row.campId}`, {
-                                    method: 'PATCH',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ websiteUrl: effectiveUrl.trim() || null }),
-                                  });
-                                  const body = await res.json().catch(() => ({}));
-                                  if (!res.ok || body?.ok !== true)
-                                    throw new Error(
-                                      body?.error ??
-                                        'Could not confirm the website change. Check your sign-in and try again.',
-                                    );
-                                  if (domainOf(effectiveUrl.trim()) !== domain)
-                                    setDraftHints((prev) => ({ ...prev, [row.campId]: '' }));
-                                  setLastRepair(datesOnly ? row : null);
-                                  setSavedUrls((prev) => ({ ...prev, [row.campId]: effectiveUrl.trim() }));
-                                  setRetryRuns((prev) => ({ ...prev, [row.campId]: '' }));
-                                  setRowMessages((prev) => ({ ...prev, [row.campId]: 'Website URL saved' }));
-                                } catch (error) {
-                                  setRowMessages((prev) => ({
-                                    ...prev,
-                                    [row.campId]:
-                                      error instanceof Error ? error.message : 'Failed to save URL',
-                                  }));
-                                } finally {
-                                  setSavingUrlFor(null);
-                                }
-                              }}
-                              className="btn-secondary min-h-11 px-3 text-sm"
+                            View crawl log
+                          </Link>
+                          {currentSource && (
+                            <a
+                              href={currentSource}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-11 items-center underline"
                             >
-                              {savingUrlFor === row.campId ? (
-                                <Loader2 className="inline h-3 w-3 animate-spin" />
-                              ) : (
-                                <Save size={15} aria-hidden />
-                              )}{' '}
-                              Save
-                            </button>
-                          </div>
+                              Saved website <ExternalLink className="ml-1 inline h-3 w-3" />
+                            </a>
+                          )}
+                          {source && (
+                            <a
+                              href={source}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-11 items-center underline"
+                            >
+                              {preserved ? 'Crawled URL' : 'Failed URL'}{' '}
+                              <ExternalLink className="ml-1 inline h-3 w-3" />
+                            </a>
+                          )}
                         </div>
+                        {row.isPublic && row.version && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cream-300 p-3">
+                            <div>
+                              <p className="font-semibold inline-flex gap-2 items-center">
+                                <EyeOff size={16} aria-hidden /> Hide from families
+                              </p>
+                              <p>
+                                Use for a closed or misleading listing. A failed check alone doesn’t mean it
+                                closed.
+                              </p>
+                            </div>
+                            <DecisionForm
+                              key={row.version}
+                              id={row.campId}
+                              version={row.version}
+                              kind="camp"
+                              action="hold"
+                              effect={'Return ' + row.campName + ' to drafts?'}
+                            />
+                          </div>
+                        )}
+                        {!preserved && row.latestError && (
+                          <details className="text-sm text-bark-500">
+                            <summary className="cursor-pointer py-2">Technical details</summary>
+                            <p className="break-words">{row.latestError}</p>
+                          </details>
+                        )}
 
-                        {canManageHints && (
+                        {row.requiresRender && <p>{recommendation('BROWSER_REQUIRED', false)}</p>}
+                        {kind === 'AMBIGUOUS_MATCH' && !datesOnly && (
+                          <p>
+                            {heading
+                              ? `Look for “${heading}” on the shared page. Check the year before using dates or fees.`
+                              : 'Open the provider page and compare all age ranges, dates and prices before retrying.'}
+                          </p>
+                        )}
+                        {focused && (
+                          <p>
+                            This retry keeps the listing name and checks ages, grades, dates, prices and
+                            registration. Changes go to review.
+                            {/reached its length limit/i.test(row.latestError ?? '') &&
+                              ' It reads smaller sections and allows a longer answer by default.'}
+                          </p>
+                        )}
+                        {row.pendingReview && kind !== 'AMBIGUOUS_MATCH' && (
+                          <p>{recommendation(kind, true)}</p>
+                        )}
+                        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                           <div className="flex min-w-0 flex-col rounded-xl border border-cream-300 bg-white/70 p-3">
                             <label
-                              htmlFor={`hint-${row.campId}`}
+                              htmlFor={`url-${row.campId}`}
                               className="mb-1 block text-sm font-semibold text-bark-500"
                             >
-                              Add crawl hint
+                              Fix website URL
                             </label>
-                            {domain && !dirty && (
-                              <p className="mb-2 text-xs">
-                                Applies to every camp on <strong>{domain}</strong>.
-                              </p>
-                            )}
+                            {dirty && <p className="mb-2 text-xs">Save the website before retrying.</p>}
                             <div className="mt-auto flex min-w-0 flex-col gap-2 sm:flex-row">
                               <input
-                                id={`hint-${row.campId}`}
-                                value={draftHints[row.campId] ?? ''}
+                                id={`url-${row.campId}`}
+                                disabled={busy}
+                                value={effectiveUrl}
                                 onChange={(event) =>
-                                  setDraftHints((prev) => ({ ...prev, [row.campId]: event.target.value }))
+                                  setDraftUrls((prev) => ({ ...prev, [row.campId]: event.target.value }))
                                 }
-                                disabled={busy || dirty || !domain}
-                                placeholder={
-                                  dirty
-                                    ? 'Save the website first'
-                                    : domain
-                                      ? `Hint for ${domain}`
-                                      : 'Add a website first'
-                                }
+                                placeholder="https://..."
                                 className="min-h-11 min-w-0 sm:flex-1 max-sm:text-base rounded-xl border border-cream-300 px-3 py-2 text-sm"
                               />
                               <button
+                                aria-label="Save website URL"
+                                disabled={busy || !!savingUrlFor || !dirty || !effectiveUrl.trim()}
                                 onClick={async () => {
-                                  if (!domain || !(draftHints[row.campId] ?? '').trim()) return;
-                                  setSavingHintFor(row.campId);
+                                  setSavingUrlFor(row.campId);
                                   setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
                                   try {
-                                    const res = await fetch('/api/admin/site-hints', {
-                                      method: 'POST',
+                                    const res = await fetch(`/api/admin/camps/${row.campId}`, {
+                                      method: 'PATCH',
                                       headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({
-                                        domain,
-                                        hint: (draftHints[row.campId] ?? '').trim(),
-                                        source: 'manual',
-                                        sourceId: row.campId,
-                                      }),
+                                      body: JSON.stringify({ websiteUrl: effectiveUrl.trim() || null }),
                                     });
                                     const body = await res.json().catch(() => ({}));
-                                    if (!res.ok || !body?.id || body.domain !== domain)
+                                    if (!res.ok || body?.ok !== true)
                                       throw new Error(
                                         body?.error ??
-                                          'Could not confirm the hint. Check your sign-in and try again.',
+                                          'Could not confirm the website change. Check your sign-in and try again.',
                                       );
-                                    setDraftHints((prev) => ({ ...prev, [row.campId]: '' }));
+                                    if (domainOf(effectiveUrl.trim()) !== domain)
+                                      setDraftHints((prev) => ({ ...prev, [row.campId]: '' }));
+                                    setLastRepair(datesOnly ? row : null);
+                                    setSavedUrls((prev) => ({ ...prev, [row.campId]: effectiveUrl.trim() }));
+                                    setRetryRuns((prev) => ({ ...prev, [row.campId]: '' }));
                                     setRowMessages((prev) => ({
                                       ...prev,
-                                      [row.campId]: `Saved crawl hint for ${domain}`,
+                                      [row.campId]: 'Website URL saved',
                                     }));
                                   } catch (error) {
                                     setRowMessages((prev) => ({
                                       ...prev,
                                       [row.campId]:
-                                        error instanceof Error ? error.message : 'Failed to save hint',
+                                        error instanceof Error ? error.message : 'Failed to save URL',
                                     }));
                                   } finally {
-                                    setSavingHintFor(null);
+                                    setSavingUrlFor(null);
                                   }
                                 }}
-                                aria-label="Save crawl hint"
-                                disabled={
-                                  busy ||
-                                  !!savingHintFor ||
-                                  dirty ||
-                                  !domain ||
-                                  !(draftHints[row.campId] ?? '').trim()
-                                }
-                                className="btn-secondary min-h-11 px-3 text-sm disabled:opacity-40"
+                                className="btn-secondary min-h-11 px-3 text-sm"
                               >
-                                {savingHintFor === row.campId ? (
+                                {savingUrlFor === row.campId ? (
                                   <Loader2 className="inline h-3 w-3 animate-spin" />
                                 ) : (
-                                  <Lightbulb size={15} aria-hidden />
+                                  <Save size={15} aria-hidden />
                                 )}{' '}
                                 Save
                               </button>
                             </div>
                           </div>
-                        )}
+
+                          {canManageHints && (
+                            <div className="flex min-w-0 flex-col rounded-xl border border-cream-300 bg-white/70 p-3">
+                              <label
+                                htmlFor={`hint-${row.campId}`}
+                                className="mb-1 block text-sm font-semibold text-bark-500"
+                              >
+                                Add crawl hint
+                              </label>
+                              {domain && !dirty && (
+                                <p className="mb-2 text-xs">
+                                  Applies to every camp on <strong>{domain}</strong>.
+                                </p>
+                              )}
+                              <div className="mt-auto flex min-w-0 flex-col gap-2 sm:flex-row">
+                                <input
+                                  id={`hint-${row.campId}`}
+                                  value={draftHints[row.campId] ?? ''}
+                                  onChange={(event) =>
+                                    setDraftHints((prev) => ({ ...prev, [row.campId]: event.target.value }))
+                                  }
+                                  disabled={busy || dirty || !domain}
+                                  placeholder={
+                                    dirty
+                                      ? 'Save the website first'
+                                      : domain
+                                        ? `Hint for ${domain}`
+                                        : 'Add a website first'
+                                  }
+                                  className="min-h-11 min-w-0 sm:flex-1 max-sm:text-base rounded-xl border border-cream-300 px-3 py-2 text-sm"
+                                />
+                                <button
+                                  onClick={async () => {
+                                    if (!domain || !(draftHints[row.campId] ?? '').trim()) return;
+                                    setSavingHintFor(row.campId);
+                                    setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
+                                    try {
+                                      const res = await fetch('/api/admin/site-hints', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          domain,
+                                          hint: (draftHints[row.campId] ?? '').trim(),
+                                          source: 'manual',
+                                          sourceId: row.campId,
+                                        }),
+                                      });
+                                      const body = await res.json().catch(() => ({}));
+                                      if (!res.ok || !body?.id || body.domain !== domain)
+                                        throw new Error(
+                                          body?.error ??
+                                            'Could not confirm the hint. Check your sign-in and try again.',
+                                        );
+                                      setDraftHints((prev) => ({ ...prev, [row.campId]: '' }));
+                                      setRowMessages((prev) => ({
+                                        ...prev,
+                                        [row.campId]: `Saved crawl hint for ${domain}`,
+                                      }));
+                                    } catch (error) {
+                                      setRowMessages((prev) => ({
+                                        ...prev,
+                                        [row.campId]:
+                                          error instanceof Error ? error.message : 'Failed to save hint',
+                                      }));
+                                    } finally {
+                                      setSavingHintFor(null);
+                                    }
+                                  }}
+                                  aria-label="Save crawl hint"
+                                  disabled={
+                                    busy ||
+                                    !!savingHintFor ||
+                                    dirty ||
+                                    !domain ||
+                                    !(draftHints[row.campId] ?? '').trim()
+                                  }
+                                  className="btn-secondary min-h-11 px-3 text-sm disabled:opacity-40"
+                                >
+                                  {savingHintFor === row.campId ? (
+                                    <Loader2 className="inline h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Lightbulb size={15} aria-hidden />
+                                  )}{' '}
+                                  Save
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </details>
+                    </details>
+                  </div>
                   {rowMessages[row.campId] && (
                     <p role="status" className="text-sm text-bark-700">
                       {rowMessages[row.campId]}
