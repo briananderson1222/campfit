@@ -80,6 +80,12 @@ it('keeps mixed and ambiguous page years out of the past-season rule', async () 
   const { priorSeasonHeading } = await import('@/lib/ingestion/schedule-documents');
   const old = '<h1>Summer Camp 2026</h1><p>Registration is open</p>';
   expect(priorSeasonHeading(old,2027)).toContain('2026');
+  const catalog = '<h2>2026 Music Summer Camps</h2><h2>North campus June 22–26</h2>';
+  expect(priorSeasonHeading(catalog,2027)).toContain('2026');
+  for (const mixed of [
+    '<h1>All programs</h1>' + catalog, '<h2>New offerings</h2>' + catalog,
+    catalog + '<h2>Other summer camps</h2>', catalog + '<p>2027 registration</p>',
+  ]) expect(priorSeasonHeading(mixed,2027)).toBeUndefined();
   for (const suffix of ['<p>2027 details</p>', '<p>2026–27</p>', '<h1>Other program</h1>']) {
     expect(priorSeasonHeading(old+suffix,2027)).toBeUndefined();
   }

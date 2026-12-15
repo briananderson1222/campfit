@@ -25,6 +25,7 @@ const day = 86400000;
 interface Source {
   slug?: string;
   providerSite?: string | null;
+  requiresRender?: boolean;
   city?: string;
   address?: string;
   binding?: string;
@@ -211,10 +212,11 @@ export function planSource(row: Source, now: number) {
     watch: {
       slug: row.slug,
       providerSite: row.providerSite,
+      requiresRender: row.requiresRender === true,
       city: row.city,
       address: row.address,
       binding: row.binding,
-      token: [row.binding, row.version, row.policy, row.checkId].join(':'),
+      token: [row.binding, row.version, row.policy, row.checkId, Number(!!row.requiresRender)].join(':'),
       booking: row.booking ?? null,
       checked: row.checked,
       checkId: row.checkId,
@@ -260,7 +262,7 @@ export async function refreshPlan(
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read
       FROM attempts GROUP BY camp
     )
-    SELECT (SELECT p."websiteUrl" FROM "Provider" p WHERE p.id=c."providerId" AND p."communitySlug"=c."communitySlug") AS "providerSite",
+    SELECT provider."websiteUrl" AS "providerSite", provider."requiresRender",
       c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl",
       subject.binding, rules.id::text AS policy, rules.booking,rules.revisit,
       CASE WHEN review.proof->0->>'result'='no-dates' THEN review.happened END AS reviewed,
@@ -284,6 +286,7 @@ export async function refreshPlan(
       issue.error, history.attempts, history.last_read AS "lastRead",
       reviews.pending, coalesce(reviews.conflict,false) AS conflict
     FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
+    LEFT JOIN "Provider" provider ON provider.id=c."providerId" AND provider."communitySlug"=c."communitySlug"
     LEFT JOIN history ON history.camp = c.id
     CROSS JOIN LATERAL (SELECT md5(jsonb_build_array(c."communitySlug",c."providerId",c.name,c.city,c.address,c."websiteUrl")::text) binding) subject
     LEFT JOIN LATERAL (SELECT * FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind='policy' ORDER BY w.id DESC LIMIT 1) rules ON true
@@ -347,7 +350,7 @@ export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' 
 
 export function dateBatch(plan: RefreshRow[], limit: number, retriesOnly = false) {
   return plan
-    .filter((r) => r.watch.due && (!retriesOnly || r.watch.retry))
+    .filter((r) => r.watch.due && (!retriesOnly || (r.watch.retry && !r.watch.requiresRender)))
     .sort(
       (a, b) =>
         Number(b.watch.announced) - Number(a.watch.announced) ||

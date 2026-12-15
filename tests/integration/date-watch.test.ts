@@ -35,6 +35,17 @@ afterEach(async () => {
   await query('TRUNCATE "Camp", "Provider", "SurfaceClaimDefinition" CASCADE');
 });
 
+it('invalidates in-flight date checks when the provider switches to browser-only loading', async () => {
+  const before = await current();
+  await query(`UPDATE "Provider" SET "requiresRender"=true WHERE id='watch'`);
+  const after = await current();
+  expect(after.watch.requiresRender).toBe(true);
+  await expect(recordDateCheck(before, pages())).rejects.toThrow(WatchConflict);
+  const retry = { ...after, watch: { ...after.watch, retry: true } };
+  expect(dateBatch([retry], 1, true)).toHaveLength(0);
+  expect(dateBatch([retry], 1)).toHaveLength(1);
+});
+
 it('observes alongside a description review without replacing it or advancing the full crawl', async () => {
   await proposal('description');
   const row = await current();

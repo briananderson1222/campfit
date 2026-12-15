@@ -152,7 +152,7 @@ export interface TraversePipelineDeps {
    */
   revalidate?: boolean;
   /**
-   * Opt the revalidating plain-HTTP attempt into the unchanged-content check
+   * Opt a known program into the unchanged-content check
    * (see `fetchAndExtractWithRevalidation`). Pass the fingerprint recorded by
    * this source's last COMPLETE extraction, or `null` when there is none. With
    * this set, extraction is skipped exactly when the fetched page's prepared
@@ -566,14 +566,14 @@ async function runFetchAndExtractAttempt(
       ? deps.fetchOptions
       : createGuardedTraverseFetchOptions(deps.fetchOptions, "storedCrawlTarget"),
   };
-  // The revalidating path composes fetch->extract itself so a trustworthy 304
-  // can return BEFORE extraction (zero provider calls). Every OTHER path stays
-  // on the unchanged one-call `fetchAndExtract` composition, byte-for-byte.
-  const far: FetchAndExtractOutcome = revalidateThisAttempt
+  // HTTP validators apply only to plain requests. The same prepared-text
+  // check also protects listings explicitly configured for a browser.
+  const checkProgram = deps.priorContentFingerprint !== undefined && mode !== "replay";
+  const far: FetchAndExtractOutcome = revalidateThisAttempt || checkProgram
     ? await fetchAndExtractWithRevalidation(
         config,
         opts,
-        true,
+        revalidateThisAttempt,
         deps.priorContentFingerprint === undefined ? undefined : { priorFingerprint: deps.priorContentFingerprint },
         deps.selectProvider,
       )
@@ -664,7 +664,7 @@ async function runCoreFetchAndExtract(
   // Shell-detection auto-retry (see the file doc). Only a NON-render source
   // is eligible — a `render: true` source is already rendered, so it never
   // re-enters this seam (never more than one render per source per run).
-  if (!src.render && far.extraction) {
+  if (!src.render && !far.fetch.snapshot?.rendered && far.extraction) {
     const firstWarnings = far.extraction.warnings ?? [];
     const pureShellSuspected = firstWarnings.some((w) => w.startsWith(`${SHELL_WARNING_CODE}:`));
     const embeddedStateShellSuspected = firstWarnings.some((w) =>

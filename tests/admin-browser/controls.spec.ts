@@ -581,6 +581,14 @@ test('create provider and camp, link staff and accreditation, archive and restor
   await page.getByPlaceholder('https://...', { exact: true }).fill('https://bluebird.example');
   await button(page, 'Create provider').click();
   await expect(page).toHaveURL(/\/providers\/[^/]+\?created=1/);
+  const loading = page.getByRole('button', { name: 'Always use a browser for this provider' });
+  await expect(loading).toHaveText('Automatic');
+  await loading.click();
+  await expect(loading).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(loading).toHaveText('Always use a browser');
+  await loading.click();
+  await expect(loading).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('link', { name: /Add camp/i }).click();
   await page.getByPlaceholder('Camp name').fill('Bluebird Choir');
   await page.getByLabel(/Camp Type/).selectOption('SUMMER_DAY');

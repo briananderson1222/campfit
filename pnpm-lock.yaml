@@ -59,8 +59,8 @@ importers:
         specifier: ^9.1.0
         version: 9.1.0(supports-color@7.2.0)(typescript@6.0.3)
       '@kontourai/traverse':
-        specifier: ^5.1.1
-        version: 5.1.1(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
+        specifier: ^5.1.2
+        version: 5.1.2(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)
       '@kontourai/ui':
         specifier: 1.20.1
         version: 1.20.1(react@19.2.9)
@@ -824,8 +824,8 @@ packages:
       typescript:
         optional: true
 
-  '@kontourai/traverse@5.1.1':
-    resolution: {integrity: sha512-EtfMbOLILx1ziC8gMM39KruKzQjN8Awm29699Ww4DCp7wZPFnzGV3FEvbliZZhuqe7t3Se97hRMBvjXOcRWmkw==}
+  '@kontourai/traverse@5.1.2':
+    resolution: {integrity: sha512-/zys2fIh7htLBXVksc9MI5yergOvgbMiOkX+AwrQ6yXP0fCvVSi291gV+amhjN8F1LepOON1vyzRNgTroTnOVQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@anthropic-ai/sdk': '>=0.20.0'
@@ -4170,7 +4170,7 @@ snapshots:
       - canvas
       - playwright
 
-  '@kontourai/traverse@5.1.1(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
+  '@kontourai/traverse@5.1.2(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/relay@0.9.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7)))(playwright@1.60.0)(typescript@6.0.3)':
     dependencies:
       '@kontourai/forage': 1.0.2(playwright@1.60.0)
       linkedom: 0.18.12

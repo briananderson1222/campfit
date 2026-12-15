@@ -100,12 +100,18 @@ export function priorCalendar(body: string, pageUrl: string, season: number) {
 // A dated page heading is stronger evidence than an old PDF link in the
 // footer. Mixed seasons and academic years require normal individual review.
 export function priorSeasonHeading(body: string, season: number) {
-  if (!/<h1\b/i.test(body) || !/20\d\d/.test(body)) return;
+  if (!/<h[12]\b/i.test(body) || !/20\d\d/.test(body)) return;
   const $ = load(body);
   $('style,script,noscript,footer').remove();
-  if ($('h1').length !== 1) return;
-  const title = $('h1').text().replace(/\s+/g,' ');
-  if (!/\b(?:summer camps?|camp (?:sessions?|dates|schedule|registration))\b/i.test(title)) return;
+  // A rendered catalog may start at h2, with one dated title above the
+  // venue headings. Never promote an old subsection of a broader page.
+  const seasonTitle = /\b(?:summer camps?|camp (?:sessions?|dates|schedule|registration))\b/i;
+  const primary = $('h1');
+  if (primary.length > 1) return;
+  const headings = primary.length ? primary : $('h2');
+  const title = headings.first().text().replace(/\s+/g,' ');
+  if (!seasonTitle.test(title)) return;
+  if (!primary.length && headings.slice(1).toArray().some(h => seasonTitle.test($(h).text().replace(/\s+/g, ' ')))) return;
   const years = title.match(/\b20\d\d\b/g);
   if (years?.length !== 1 || Number(years[0]) >= season) return;
   const visible = $('body').text();

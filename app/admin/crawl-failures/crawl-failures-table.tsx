@@ -71,7 +71,7 @@ function recommendation(kind: string, pending: boolean) {
     case 'INVALID_URL':
       return 'Save a full program link starting with https:// or http://.';
     case 'BROWSER_REQUIRED':
-      return 'Ask an admin to run a browser refresh in Weekly Camp Scraper after the 24-hour cooldown.';
+      return 'Check the provider page. Scheduled crawls can load it in a browser.';
     case 'CONFIG_ERROR':
       return 'Check the extraction provider settings before retrying.';
     case 'NO_SNAPSHOT':
@@ -507,6 +507,8 @@ export function CrawlFailuresTable({
                 !dirty &&
                 !row.requiresRender &&
                 !row.pendingReview;
+              const browserCheck = row.requiresRender || (kind === 'BROWSER_REQUIRED' && !changedSource);
+              const providerLink = browserCheck ? currentSource || source : checkSource && source;
               const repair =
                 !row.requiresRender &&
                 !changedSource &&
@@ -525,7 +527,7 @@ export function CrawlFailuresTable({
                   : datesOnly
                     ? 'Compare all saved dates with the provider. A match clears this issue.'
                     : row.requiresRender
-                      ? 'This page needs a browser. Open details for the refresh steps.'
+                      ? recommendation('BROWSER_REQUIRED', false)
                       : changedSource
                         ? 'The saved website changed. Retry uses the new link.'
                         : issue
@@ -663,9 +665,9 @@ export function CrawlFailuresTable({
                         >
                           <Link2 size={16} aria-hidden /> Fix website
                         </button>
-                      ) : checkSource && source ? (
+                      ) : providerLink ? (
                         <a
-                          href={source}
+                          href={providerLink}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn-secondary px-3 text-sm"
@@ -792,7 +794,16 @@ export function CrawlFailuresTable({
                           </details>
                         )}
 
-                        {row.requiresRender && <p>{recommendation('BROWSER_REQUIRED', false)}</p>}
+                        {browserCheck && !row.pendingReview && (
+                          <p>
+                            <Link href="/admin/crawls/coverage?view=all" className="underline">Check the refresh queue</Link>
+                            {canManageHints && <> · For a manual check, run{' '}
+                              <a className="underline" target="_blank" rel="noopener noreferrer" href="https://github.com/briananderson1222/campfit/actions/workflows/scrape.yml">
+                                Camp directory refresh
+                              </a>{' '}with <code>refresh</code> and <code className="break-all">{row.campSlug}</code>. Check the preview before turning off dry run.
+                            </>}
+                          </p>
+                        )}
                         {kind === 'AMBIGUOUS_MATCH' && !datesOnly && (
                           <p>
                             {heading

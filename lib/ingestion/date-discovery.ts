@@ -1,7 +1,8 @@
 import { movedPage, sitemapTargets } from './date-recovery';
+import { fetchProgramPage } from './program-page';
 import { load } from 'cheerio';
 import { corroborate, discoveryLinks } from '@kontourai/directory';
-import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
+import { buildSnapshotSourceRef, fetchSource, type RenderImpl } from '@kontourai/traverse/fetch';
 import { createGuardedFetch, EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 import { denverDate, summerYear } from '@/lib/types';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
@@ -72,6 +73,7 @@ export function dateLinks(html: string, root: string, approved: string | null, v
 export type Subject = { provider?: string | null; name: string; city: string; address: string };
 export type DatePage = {
   url: string;
+  rendered?: boolean;
   final?: string;
   movedHost?: string;
   warnings?: string[];
@@ -189,6 +191,9 @@ export function agreedDates(root: string, booking: string | null, pages: DatePag
     pages.some(
       (p) =>
         p.replacement ||
+        // The browser records the requested URL but cannot attest the
+        // final navigation URL. Keep rendered dates as review leads.
+        p.rendered ||
         (p.final && p.final !== p.url) ||
         p.error ||
         p.conflict ||
@@ -234,12 +239,20 @@ export function dateReadError(kind?: string, status?: number) {
   return kind ?? 'unreadable';
 }
 
-async function capture(id: string, url: string, sitemap = false) {
+async function capture(
+  id: string,
+  url: string,
+  sitemap: boolean,
+  renderImpl?: RenderImpl,
+  requiresRender = false,
+): Promise<Omit<DatePage, 'url'> & { html?: string; moved?: string }> {
   let moved: string | undefined;
   let failure: string | undefined;
-  const { snapshot, error } = await fetchSource(
-    { id, url, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
+  const acquire = sitemap ? fetchSource : fetchProgramPage;
+  const { snapshot, error } = await acquire(
+    { id, url, render: requiresRender, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
     {
+      renderImpl,
       fetch: async (input, init) => {
         const target = new URL(input);
         const site = (u: URL) => u.hostname.replace(/^www\./, '');
@@ -276,31 +289,37 @@ async function capture(id: string, url: string, sitemap = false) {
     (sitemap && (new URL(snapshot.url).origin !== new URL(url).origin || !snapshot.body)) ||
     snapshotIntegrityProblem(snapshot)
   )
-    return { moved, error: failure ?? dateReadError(error?.kind, error?.status ?? snapshot?.status) };
+    return { moved, error: failure ?? (error?.kind === 'invalid-config' && error.message.includes('renderImpl')
+      ? 'browser' : dateReadError(error?.kind, error?.status ?? snapshot?.status)) };
   await createCampfitSnapshotStore().put(snapshot);
   return {
     final: snapshot.url,
+    ...(snapshot.rendered ? { rendered: true } : {}),
     html: snapshot.body,
     ref: buildSnapshotSourceRef(snapshot),
     hash: snapshot.bodyHash,
     at: snapshot.fetchedAt,
   };
 }
-export function dateReader() {
+export function dateReader(renderImpl?: RenderImpl) {
   const cache = new Map<string, ReturnType<typeof capture>>();
-  function read(id: string, url: string, sitemap = false) {
-    const key = (sitemap ? 'xml:' : 'page:') + url;
-    const pending = cache.get(key) ?? capture(id, url, sitemap);
+  function read(id: string, url: string, sitemap = false, renderer?: RenderImpl, force = false) {
+    const key = (sitemap ? 'xml:' : force ? 'browser:' : renderer ? 'provider:' : 'page:') + url;
+    const pending = cache.get(key) ?? capture(id, url, sitemap, renderer, force);
     cache.set(key, pending);
     if (cache.size > 12) cache.delete(cache.keys().next().value!);
     return pending;
   }
-  return async (id: string, root: string, booking: string | null, subject: Subject) => {
+  return async (id: string, root: string, booking: string | null, subject: Subject, requiresRender = false) => {
     const urls = [root],
       pages: DatePage[] = [];
     let replacement: DatePage['replacement'];
     for (const url of urls) {
-      const { html, moved, ...meta } = await read('dates-' + id + '-' + pages.length, url);
+      // Browser access is for the saved provider only, never a discovered link.
+      const provider = url === root && !bookingPage(url);
+      const { html, moved, ...meta } = await read(
+        'dates-' + id + '-' + pages.length, url, false, provider ? renderImpl : undefined, provider && requiresRender,
+      );
       const redirect = moved && url === root ? movedPage(root, moved, subject.provider) : undefined;
       pages.push({
         url,

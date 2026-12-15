@@ -40,17 +40,18 @@ async function refresh() {
     log('Date discovery',JSON.stringify({dry,requested:campSlugs?.length,selected:batch.length,alongsideReview:batch.filter(r=>r.pending).length}));
     if (!dry && batch.length) {
       if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
-      const read=dateReader();
-      const counts={checked:0,changed:0,failed:0,links:0,readable:0,leads:0,added:0};
+      const read=dateReader(retryDates ? undefined : tryCreateCampfitRenderImpl());
+      const counts={checked:0,changed:0,failed:0,links:0,readable:0,rendered:0,leads:0,added:0};
       for (const row of batch) {
         try {
           const pages=await read(row.id,discoveryRoot(row.websiteUrl)!,row.watch.booking,{
             provider:row.watch.providerSite,name:row.name,city:row.watch.city!,address:row.watch.address!
-          });
+          },row.watch.requiresRender);
           counts.added+=await recordDateCheck(row,pages);
           counts.checked++;
           counts.links+=pages.length-1;
           if(pages[0].ref)counts.readable++;
+          if(pages[0].rendered)counts.rendered++;
           if(dateLeads(pages,summerYear(new Date())).length)counts.leads++;
         }catch(e){
           if(e instanceof WatchConflict)counts.changed++;

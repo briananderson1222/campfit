@@ -12,6 +12,7 @@ import {
 } from "@kontourai/traverse/fetch";
 
 import { fingerprintSnapshotContent } from "./content-fingerprint";
+import { fetchProgramPage } from "./program-page";
 
 /**
  * Opt a revalidating call into the unchanged-content check. `priorFingerprint`
@@ -35,8 +36,7 @@ export type FetchAndExtractOutcome = FetchAndExtractResult & {
 
 /**
  * Generic fetch/extract composition with the CampFit-specific decision of
- * when a fetched page needs no provider call. Non-revalidating calls use
- * traverse's composition unchanged.
+ * when a fetched page needs no provider call. Browser checks use prepared text alone.
  *
  * Without `unchanged`: a trustworthy 304 returns before extraction.
  *
@@ -55,13 +55,16 @@ export async function fetchAndExtractWithRevalidation(
   unchanged?: UnchangedContentCheck,
   selectProvider?: SnapshotProvider,
 ): Promise<FetchAndExtractOutcome> {
-  if (!revalidate || (opts.mode ?? "live") === "replay" || config.render) {
+  if (opts.mode === "replay" || (!unchanged && (!revalidate || config.render))) {
     return fetchAndExtract(config, opts);
   }
 
   const fetchOptions: FetchSourceOptions = { ...(opts.fetchOptions ?? {}) };
   if (opts.store && fetchOptions.store === undefined) fetchOptions.store = opts.store;
-  const fetchResult = await fetchSource({ ...config, revalidate: true }, fetchOptions);
+  // Known listings use the native render retry before sending any text to
+  // extraction. Plain source sweeps retain their existing fallback policy.
+  const acquire = unchanged ? fetchProgramPage : fetchSource;
+  const fetchResult = await acquire({ ...config, revalidate: revalidate && !config.render }, fetchOptions);
 
   if ((opts.mode ?? "live") === "live-with-capture" && fetchResult.snapshot && opts.store) {
     await opts.store.put(fetchResult.snapshot);
