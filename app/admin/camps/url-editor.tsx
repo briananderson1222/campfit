@@ -30,7 +30,7 @@ export function UrlEditor({ campId, initialUrl }: { campId: string; initialUrl?:
     return (
       <button
         onClick={() => setEditing(true)}
-        className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg bg-red-50 border border-red-200 text-red-500 hover:bg-red-100 transition-colors font-medium"
+        className="btn-secondary min-h-11 gap-1.5 px-3 text-sm"
       >
         <Link2 className="w-3 h-3" /> {initialUrl ? 'Fix URL' : 'Add URL'}
       </button>
@@ -48,14 +48,14 @@ export function UrlEditor({ campId, initialUrl }: { campId: string; initialUrl?:
         value={value}
         onChange={e => setValue(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
-        className="text-xs border border-cream-300 rounded px-1.5 py-1 min-w-0 flex-1 w-44 focus:outline-none focus:border-pine-400"
+        className="input-field min-h-11 min-w-0 flex-1 px-2 py-1 text-base"
       />
       <button aria-label="Save website" onClick={save} disabled={saving || !value.trim()}
-        className="p-1 rounded text-pine-600 hover:bg-pine-50 disabled:opacity-40 transition-colors">
+        className="grid size-11 place-items-center rounded text-pine-600 hover:bg-pine-50 disabled:opacity-40 transition-colors">
         {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
       </button>
       <button aria-label="Cancel edit" disabled={saving} onClick={() => { setEditing(false); setError(''); }}
-        className="p-1 rounded text-bark-300 hover:bg-cream-100 transition-colors">
+        className="grid size-11 place-items-center rounded text-bark-300 hover:bg-cream-100 transition-colors">
         <X className="w-3.5 h-3.5" />
       </button>
       {error && <span role="alert" className="basis-full text-xs text-red-600">{error}</span>}

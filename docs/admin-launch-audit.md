@@ -4,11 +4,25 @@ December 2026 · Local Chromium and PostgreSQL 16 · Synthetic Denver and Boulde
 
 The browser suite drives the Next.js app with a site admin, a Denver moderator and a parent. A local stand-in answers Supabase Auth requests. The app handles cookies, role checks, data entry, database writes and calendar downloads. The mail tests exercise the cron handler and email template with a simulated Resend client. No hosted records or inboxes are needed.
 
+## Which queue should I use?
+
+| When you see | Go to | What to do |
+| --- | --- | --- |
+| A suggested field change | Camp changes or Provider changes | Compare the source with the saved value. Edit, accept or reject the suggestion. |
+| A request from staff to check something | Staff flags | Check the site. Edit the record if needed. Close the note as **Fixed** or **No change needed**. Reopen it under **Closed** if needed. |
+| A crawler that could not confirm the program | Listing checks | Check the provider, correct the source or retry. Record what you found. A failed match alone does not establish that a camp closed. |
+| A correction submitted by a family | Camp changes → Corrections | Investigate the report and record the outcome. |
+| Missing dates, incomplete records or possible duplicates | Directory review | Choose a community and the section that needs work. |
+
+In **Camps**, open the camp name to edit the record. Pending changes appear first. **Review proposal** opens a single suggestion directly. Multiple suggestions open the queue for that camp. Expand **Details** for the provider website, missing field links and the crawl button. A pending review or invalid website must be addressed before starting another crawl here.
+
+Staff flags replace the old Maintenance list. Closing a flag only changes the note. It does not edit, publish or verify a listing. Moderators see flags for their communities. Only site admins can review staff records and verification history.
+
 ## What the walkthrough covers
 
 | Area | Actions and expected outcome |
 | --- | --- |
-| Admin navigation | Load 21 routes or tabs at 1280 and 375 pixels. Check headings, layout overflow and page exceptions. Open the phone menu as a moderator. A signed-in parent who visits the admin area returns to the dashboard. |
+| Admin navigation | Load admin routes and tabs at six widths from 320 to 1280 pixels. Check headings, layout overflow and page exceptions. Open the phone menu as a moderator. A signed-in parent who visits the admin area returns to the dashboard. |
 | Survey review | Change a proposed waitlist status to closed. Fail the first save, retry, reload and apply two fields. Check the actual camp, human evidence and locked fields. Keep a third field, resolve and revisit the closed proposal. |
 | Batch approval | Accept two city changes on separate proposals. Check the remaining description stays pending across reload, finish it in Survey and check that each field was written once. |
 | Concurrent review | Open the same proposal in two sessions. Reject stale apply, reject and autosave requests. Reload and add a second decision. Check both authors in the journal. |
@@ -39,7 +53,7 @@ Production releases run through **Deploy** on main. Git previews remain availabl
 2. Keep the current value, use the proposal or correct a supported scalar field before accepting it. Structured values stay read-only in Survey. Use the record editor for changes to those values.
 3. Wait for the saved-decision count. A retry keeps local decisions after a failed save. A conflict requires reloading the other reviewer's decisions and re-entering any unsaved work.
 4. Use **Apply & Keep Reviewing** to write selected changes and leave the proposal open. Applied fields lock. **Apply & Resolve** closes a completed review. Rejecting remaining changes preserves earlier writes. Notes are submitted with the action.
-5. A correction is attributed to the reviewer. It does not inherit a crawler citation or automatic verification. Check the effective value in the camp editor before attesting it. Trust Ops manages legacy attestations separately from current Surface verification.
+5. A correction is attributed to the reviewer. It does not inherit a crawler citation or automatic verification. Check the effective value in the camp editor before attesting it. Site admins can manage legacy attestations under **Staff flags → Verification history**. The camp editor handles current verification.
 
 CampFit uses Survey 9 with six fields per page. CampFit owns the submission controls and restores applied fields to their locked state after paging and filtering. The server validates decisions against the saved review session. For an accepted suggestion, Survey records the source and the review decision separately. A direct staff attestation stands on its own. Neither action authorizes a second listing on the same page.
 

@@ -212,7 +212,7 @@ function NeighborhoodField({ campId, value, communitySlug }: { campId: string; v
   }
 
   return (
-    <div className="group">
+    <div id="camp-neighborhood" className="group scroll-mt-24 rounded-lg target:ring-2 target:ring-pine-500 target:ring-offset-4">
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">Neighborhood</dt>
       <dd className="flex items-start gap-2">
         {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
@@ -446,7 +446,7 @@ function EditableField({
   }
 
   return (
-    <div className="group">
+    <div id={'camp-' + field} className="group scroll-mt-24 rounded-lg target:ring-2 target:ring-pine-500 target:ring-offset-4">
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">{label}</dt>
       <FieldTimelineNote timeline={timeline} className="mb-1 text-[11px] text-bark-300" />
       <dd className="flex items-start gap-2">

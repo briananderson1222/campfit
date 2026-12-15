@@ -248,16 +248,12 @@ cutover-with-backfill for *new* evidence recording plus a one-time backfill
 of *existing* legacy data, never a silent retirement of either store. This
 is the explicit rollback path decision 2 calls for.
 
-**`app/admin/trust/page.tsx` — unchanged, by design.** It reads
-`FieldAttestation` only (`getTrustDashboard()`). Per decision 2/3,
-`FieldAttestation` stays the legacy, rollback-readable store;
-`recordCampAttestationEvidence` dual-writes it for CAMP claim-set fields (via
-`addFieldAttestation` still being called), and it is untouched for
-everything else. This page is **not** migrated to read the ClaimStore-backed
-tables in this slice — an explicit, accepted gap (not a silent omission): a
-natural follow-up once the ClaimStore is proven as sole authority, deferred
-here because adding a 4th consumer to migrate would enlarge an
-already-largest-in-repo-history single delivery.
+**Verification history** at `/admin/trust?view=history` still reads legacy
+`FieldAttestation` rows through `getTrustHistory()`. Site admins can manage
+those records separately from the staff flag queue. For CAMP claim-set
+fields, `recordCampAttestationEvidence` writes the legacy store through
+`addFieldAttestation` alongside the ClaimStore. The history page remains a
+legacy reader for rollback. Use the camp editor to verify current values.
 
 ## Stable Sessions
 
@@ -691,7 +687,7 @@ end is not after its start is refused as an entry.
   — the one place `updatedAt` feeds an ordering: low impact, since a
   just-verified Camp already drops out of that query's `dataConfidence`-based
   filtering regardless of its `updatedAt` value.
-- **`app/admin/trust/page.tsx` stays on legacy `FieldAttestation` reads** —
+- **`app/admin/trust/history.tsx` stays on legacy `FieldAttestation` reads** —
   see Writer cutovers above.
 
 ## Upstream opportunities

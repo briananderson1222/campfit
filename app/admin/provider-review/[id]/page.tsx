@@ -1,7 +1,8 @@
+import { ReviewNavigation } from '@/components/admin/workspace';
 import Link from 'next/link';
 import { formatReportedConfidence, reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getPendingProviderProposalQueue, getProviderProposal } from '@/lib/admin/provider-repository';
 import { ProviderReviewPanel } from './provider-review-panel';
@@ -48,10 +49,15 @@ export default async function ProviderReviewDetailPage(
 
   return (
     <div>
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500 mb-6">
-        <ArrowLeft className="w-4 h-4" />
-        Back to provider queue
-      </Link>
+      <ReviewNavigation
+        backHref={backHref}
+        backLabel="Back to provider queue"
+        order="Newest first"
+        position={queue.position}
+        total={queue.total}
+        previousHref={queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null}
+        nextHref={queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null}
+      />
       <header className="mb-5 [overflow-wrap:anywhere]">
         <h1 className="font-display text-2xl font-extrabold text-bark-700">{proposal.providerName}</h1>
         <p className="mt-1 text-sm text-bark-400">
@@ -65,20 +71,6 @@ export default async function ProviderReviewDetailPage(
           </Link>
         </div>
       </header>
-      {(queue.previousId || queue.nextId) && <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-        {queue.previousId && (
-          <Link href={buildDetailHref(queue.previousId, searchParams)} className="btn-secondary gap-1.5 text-sm">
-            <ChevronLeft className="w-4 h-4" />
-            Previous
-          </Link>
-        )}
-        {queue.nextId && (
-          <Link href={buildDetailHref(queue.nextId, searchParams)} className="btn-secondary gap-1.5 text-sm">
-            Next
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        )}
-      </div>}
       <ProviderReviewPanel
         proposal={proposal}
         queueContext={{

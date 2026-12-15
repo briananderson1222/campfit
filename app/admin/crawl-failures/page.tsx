@@ -1,6 +1,7 @@
+import { AdminHeading } from '@/components/admin/workspace';
 import { CheckList } from './check-list';
-import { Foothills } from './foothills';
-import styles from './foothills.module.css';
+import { Foothills } from '@/components/admin/foothills';
+import styles from '@/components/admin/foothills.module.css';
 import Link from 'next/link';
 import { Activity, ChevronLeft, ChevronRight, List, History } from 'lucide-react';
 import { formatCampDate } from '@/lib/date-format';
@@ -40,7 +41,7 @@ export default async function CrawlFailuresPage({
       sourceHistory(scope),
     ]);
     return (
-      <div className={styles.workspace}>
+      <div className={styles.workspace + ' ' + styles.landscape}>
         <header className={styles.banner}>
           {(camp || !campId) && <Foothills />}
           <div className={styles.controls}>
@@ -88,7 +89,7 @@ export default async function CrawlFailuresPage({
               </nav>
             )}
             {!campId && (
-              <p className={styles.identity + ' text-sm'}>Compare each camp with its provider’s page.</p>
+              <p className={styles.identity + ' text-sm'}>The crawler couldn’t confirm a listing. Check the provider’s page.</p>
             )}
             {camp && (
               <div className={styles.identity}>
@@ -186,13 +187,12 @@ export default async function CrawlFailuresPage({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between flex-wrap gap-x-4">
-        <h1 className="font-display text-2xl font-extrabold text-bark-700">Crawler diagnostics</h1>
+      <AdminHeading title="Crawler diagnostics" description="Inspect failed reads and retry sources.">
         <Link className={navLink} href={base}>
           <List size={17} />
           Listing checks ({ids.length})
         </Link>
-      </div>
+      </AdminHeading>
       <div>
         {campId && (
           <div className="flex gap-5 flex-wrap font-semibold text-pine-700 text-sm">

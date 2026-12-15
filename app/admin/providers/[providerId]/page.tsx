@@ -1,3 +1,4 @@
+import { BackLink } from '@/components/admin/workspace';
 import { notFound } from 'next/navigation';
 import { formatReportedConfidence, reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
 import Link from 'next/link';
@@ -126,21 +127,11 @@ export default async function ProviderDetailPage(
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap gap-4 text-sm">
-        <Link href={`/admin/directory?tab=history&entity=${provider.id}`} className="underline">Decision history</Link>
-        <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}`} className="underline">Check duplicates</Link>
-      </div>
-      {/* ── Header ── */}
+      <div>
+        <BackLink href={provider.archivedAt ? '/admin/providers?archived=1' : '/admin/providers'}>Back to providers</BackLink>
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs text-bark-300 mb-1">
-            <Link href="/admin/providers" className="hover:text-pine-500 transition-colors">
-              Providers
-            </Link>
-            <span>/</span>
-            <span className="text-bark-400 truncate">{provider.name}</span>
-          </div>
-          <h1 className="font-display text-3xl font-extrabold text-bark-700 leading-tight">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="font-display text-2xl font-extrabold text-bark-700 [overflow-wrap:anywhere] leading-tight">
             {provider.name}
           </h1>
           <div className="flex flex-wrap items-center gap-3 mt-2">
@@ -177,6 +168,11 @@ export default async function ProviderDetailPage(
           >
             {archived === 'archived' ? 'View Active Camps' : 'View Archived Camps'}
           </Link>
+        </div>
+      </div>
+        <div className="mt-4 flex flex-wrap gap-4 text-sm">
+          <Link href={`/admin/directory?tab=history&entity=${provider.id}`} className="underline">Decision history</Link>
+          <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}`} className="underline">Check duplicates</Link>
         </div>
       </div>
 

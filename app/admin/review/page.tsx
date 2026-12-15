@@ -1,3 +1,4 @@
+import { AdminHeading } from '@/components/admin/workspace';
 import { QueueStatus } from '@/components/admin/queue-status';
 import { SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
@@ -140,17 +141,13 @@ export default async function ReviewQueuePage(
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold text-bark-700">Camp changes</h1>
-          {tab === 'proposals' && <p className="mt-1 text-sm text-bark-500">
-            Approve, edit or reject suggested changes.{' '}
-            <Link className="font-semibold underline text-pine-700" href="/admin/crawl-failures">Check unmatched listings</Link>
-          </p>}
-          {rankedCount < proposalTotal && <p>Showing {rankedCount} of {proposalTotal} proposals. Use a filter to narrow the queue.</p>}
-        </div>
-        <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="text-sm font-semibold underline py-2">Decision history</Link>
-      </div>
+      <AdminHeading title="Camp changes" description={tab === 'reports' ? 'Check reported issues, update the camp and mark the report reviewed.'
+        : tab === 'unverified' ? 'These camps have no pending changes. Open a record to check missing details.'
+        : 'Check suggestions against the source before publishing.'}>
+        {tab === 'proposals' && <Link className="btn-secondary" href="/admin/crawl-failures">Check unmatched listings</Link>}
+        <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="btn-secondary">Decision history</Link>
+      </AdminHeading>
+      {rankedCount < proposalTotal && <p>Showing {rankedCount} of {proposalTotal} proposals. Use a filter to narrow the queue.</p>}
 
       {community && <p className="mb-3">{areaName(community)} · <Link className="underline" href={buildReviewHref({tab})}>Clear community</Link></p>}
       {(campId || providerId || runId || focus) && (
@@ -159,7 +156,7 @@ export default async function ReviewQueuePage(
           {runId && <Link className="text-sm underline" href={`/admin/crawls?runId=${encodeURIComponent(runId)}`}>Return to crawl</Link>}
           {campId && (
             <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
-              Camp: {campId}
+              {(batchReady[0] ?? needsReview[0])?.campName || 'Selected camp'}
             </span>
           )}
           {providerId && (
@@ -249,7 +246,7 @@ export default async function ReviewQueuePage(
               {needsReview.length === 0 ? (
                 <div className="glass-panel p-10 text-center text-bark-300 text-sm">{individualTotal ? 'Individual changes are on earlier pages.' : 'Nothing needs individual review right now.'}</div>
               ) : (
-                <div className="space-y-3">
+                <div className="glass-panel divide-y divide-current/10 overflow-hidden">
                   {needsReview.map(proposal => {
                     const changeCount = Object.keys(proposal.proposedChanges).length;
                     const cautions = Object.entries(proposal.proposedChanges)
@@ -259,7 +256,7 @@ export default async function ReviewQueuePage(
                       <Link
                         key={proposal.id} prefetch={false}
                         href={buildDetailHref(proposal.id, { page, ...filters })}
-                        className="glass-panel p-5 flex items-center gap-4 hover:border-pine-300/60 transition-colors group"
+                        className="flex items-center gap-3 px-4 py-3 sm:px-5 hover:bg-pine-100/50 dark:hover:bg-pine-400/10 focus-visible:outline-offset-[-3px] group"
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -393,7 +390,7 @@ export default async function ReviewQueuePage(
       )}
 
       {totalPages > 1 && (
-        <div className="flex justify-center gap-2 mt-8">
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-6">
           {page > 1 && (
             <Link href={buildReviewHref({ tab, page: page - 1, ...filters })} className="btn-secondary text-sm">Previous</Link>
           )}

@@ -1,3 +1,4 @@
+import { ReviewNavigation } from '@/components/admin/workspace';
 import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
 import { exactProposalSnapshot } from '@/lib/admin/review-apply';
 import { notFound } from 'next/navigation';
@@ -6,7 +7,7 @@ import { getAppliedChanges } from '@/lib/admin/changelog-repository';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { ReviewPanel } from './review-panel';
-import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { AdminCopilot } from '@/components/admin/admin-copilot';
@@ -124,10 +125,15 @@ export default async function ReviewDetailPage(
 
   return (
     <div>
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500 mb-6">
-        <ArrowLeft className="w-4 h-4" />
-        Back to queue
-      </Link>
+      <ReviewNavigation
+        backHref={backHref}
+        backLabel="Back to queue"
+        order="By priority"
+        position={queue.position}
+        total={queue.total}
+        previousHref={queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null}
+        nextHref={queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null}
+      />
       <div className="flex flex-wrap items-start justify-between mb-3 gap-2">
         <div>
           <ReviewDetailHeading proposal={proposal} />
@@ -164,20 +170,6 @@ export default async function ReviewDetailPage(
           <MissingRequirementsPanel guidance={missingRequirements} />
         </details>
       )}
-      <div className="mb-4 flex items-center justify-end gap-2">
-        {queue.previousId && (
-          <Link prefetch={false} href={buildDetailHref(queue.previousId, searchParams)} className="btn-secondary gap-1.5 text-sm">
-            <ChevronLeft className="w-4 h-4" />
-            Previous
-          </Link>
-        )}
-        {queue.nextId && (
-          <Link prefetch={false} href={buildDetailHref(queue.nextId, searchParams)} className="btn-secondary gap-1.5 text-sm">
-            Next
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        )}
-      </div>
       <ReviewPanel
         key={proposal.id}
         canManageHints={auth.access.isAdmin}

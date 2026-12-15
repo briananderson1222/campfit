@@ -177,13 +177,7 @@ export async function getPendingProviderChangeProposals(providerId: string): Pro
   return rows;
 }
 
-export async function getPendingProviderProposals(opts: {
-  limit?: number;
-  offset?: number;
-  providerId?: string;
-  communitySlugs?: string[];
-}): Promise<{ proposals: ProviderChangeProposal[]; total: number }> {
-  const { limit = 25, offset = 0, providerId, communitySlugs } = opts;
+function pendingProviderScope({ providerId, communitySlugs }: { providerId?: string; communitySlugs?: string[] }) {
   const filters = [`pcp.status = 'PENDING'`, `p."archivedAt" IS NULL`];
   const values: unknown[] = [];
   const communityScope = communityScopeSql(communitySlugs, `p."communitySlug"`, values.length + 1);
@@ -195,6 +189,19 @@ export async function getPendingProviderProposals(opts: {
   }
 
   const whereClause = `${filters.join(' AND ')}${communityScope.clause}`;
+  return { whereClause, values };
+}
+
+const providerOrder = 'pcp."createdAt" DESC, pcp.id';
+
+export async function getPendingProviderProposals(opts: {
+  limit?: number;
+  offset?: number;
+  providerId?: string;
+  communitySlugs?: string[];
+}): Promise<{ proposals: ProviderChangeProposal[]; total: number }> {
+  const { limit = 25, offset = 0, providerId, communitySlugs } = opts;
+  const { whereClause, values } = pendingProviderScope({ providerId, communitySlugs });
   const rowValues = [...values, limit, offset];
   const [rows, countRow] = await Promise.all([
     db().query<ProviderChangeProposal>(
@@ -202,7 +209,7 @@ export async function getPendingProviderProposals(opts: {
        FROM "ProviderChangeProposal" pcp
        JOIN "Provider" p ON p.id = pcp."providerId"
        WHERE ${whereClause}
-       ORDER BY pcp."createdAt" DESC
+       ORDER BY ${providerOrder}
        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       rowValues,
     ),
@@ -345,29 +352,25 @@ export async function getPendingProviderProposalQueue(opts: {
   currentId: string;
   providerId?: string;
   communitySlugs?: string[];
-}): Promise<{ previousId: string | null; nextId: string | null }> {
-  const { proposals } = await getPendingProviderProposals({
-    limit: 500,
-    offset: 0,
-    providerId: opts.providerId,
-    communitySlugs: opts.communitySlugs,
-  });
-  const index = proposals.findIndex((proposal) => proposal.id === opts.currentId);
-  if (index === -1) return { previousId: null, nextId: null };
-
-  return {
-    previousId: proposals[index - 1]?.id ?? null,
-    nextId: proposals[index + 1]?.id ?? null,
-  };
+}) {
+  const { whereClause, values } = pendingProviderScope(opts);
+  const result = await db().query<{ previousId: string | null; nextId: string | null; position: number; total: number }>(`
+    SELECT "previousId", "nextId", position, total FROM (
+      SELECT pcp.id, lag(pcp.id) OVER queue AS "previousId", lead(pcp.id) OVER queue AS "nextId",
+        (row_number() OVER queue)::int AS position, (count(*) OVER ())::int AS total
+      FROM "ProviderChangeProposal" pcp JOIN "Provider" p ON p.id = pcp."providerId"
+      WHERE ${whereClause}
+      WINDOW queue AS (ORDER BY ${providerOrder})
+    ) neighbors WHERE id = $${values.length + 1}`, [...values, opts.currentId]);
+  return result.rows[0] ?? { previousId: null, nextId: null, position: 0, total: 0 };
 }
 
 export async function getPendingProviderProposalCount(communitySlugs?: string[]): Promise<number> {
-  const { total } = await getPendingProviderProposals({
-    limit: 1,
-    offset: 0,
-    communitySlugs,
-  });
-  return total;
+  const { whereClause, values } = pendingProviderScope({ communitySlugs });
+  const result = await db().query<{ total: number }>(`
+    SELECT count(*)::int AS total FROM "ProviderChangeProposal" pcp
+    JOIN "Provider" p ON p.id = pcp."providerId" WHERE ${whereClause}`, values);
+  return result.rows[0].total;
 }
 
 type CreateProviderInput = {

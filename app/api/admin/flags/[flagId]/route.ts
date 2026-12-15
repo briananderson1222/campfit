@@ -10,7 +10,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ flagId:
 
   const auth = await requireAdminAccess({
     communitySlug: flagContext.communitySlug,
-    allowModerator: flagContext.entityType !== 'PERSON',
+    allowModerator: flagContext.entityType !== 'PERSON' && !!flagContext.communitySlug,
   });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
@@ -26,5 +26,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ flagId:
       ? 'OPEN'
       : 'RESOLVED';
 
-  return NextResponse.json(await updateFlagStatus(params.flagId, status, auth.access.email));
+  const updated = await updateFlagStatus(params.flagId, status, auth.access.email);
+  if (!updated) return NextResponse.json({ error: 'This flag changed. Refresh before deciding.' }, { status: 409 });
+  return NextResponse.json(updated);
 }

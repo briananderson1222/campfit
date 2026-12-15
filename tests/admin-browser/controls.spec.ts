@@ -21,11 +21,16 @@ test('trust review, editors and family pages meet accessibility checks in both t
   await login(page);
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const path of ['/admin/trust', '/admin/camps/clay', '/admin/providers/arts',
+    for (const path of ['/admin/trust', '/admin/trust?view=history', '/admin/camps/clay', '/admin/providers/arts',
       '/admin/crawl-failures', '/c/denver', '/c/denver/camps/print', '/calendar']) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
       await expect(page.locator('h1').first()).toBeVisible();
+      if (path === '/admin/trust' || path === '/admin/crawl-failures') {
+        // Axe cannot detect contrast over a gradient painted by a sibling.
+        const sky = await page.locator('main h1').first().evaluate(el => getComputedStyle(el).getPropertyValue('--sky').trim());
+        expect(sky).toBe(colorScheme === 'dark' ? '#21374d' : '#dfefed');
+      }
       await page.addScriptTag({ content: axe.source });
       const violations = await page.evaluate(async () => {
         const result = await (window as typeof window & { axe: typeof axe }).axe.run({
@@ -38,30 +43,44 @@ test('trust review, editors and family pages meet accessibility checks in both t
   }
 });
 
-test('Trust Ops identifies records, updates counts and reaches older flags on a phone', async ({ page }) => {
+test('Staff flags identify records, update counts and reach older flags on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, 'admin', '/admin/trust');
   const flags = page.getByRole('region', { name: 'Review flags' });
   const flag = flags.getByRole('article').filter({ hasText: 'Check closing date' });
-  await expect(page.getByRole('link', { name: 'Maple Arts' })).toHaveAttribute('href', '/admin/providers/arts');
-  await expect(flag.getByRole('link', { name: 'Printmaking' })).toHaveAttribute('href', '/admin/camps/print');
-  await flag.getByRole('button', { name: 'Resolve' }).click();
-  await expect(flags).toContainText('0 open · 1 total');
+  await expect(page.getByRole('heading', { name: 'Legacy attestations' })).toHaveCount(0);
+  await expect(flag.getByRole('link', { name: 'Check site' })).toHaveAttribute('href', 'https://arts.example/print');
+  await expect(flag.getByRole('link', { name: /Edit camp/ })).toHaveAttribute('target', '_blank');
+  await expect(flag.getByRole('link', { name: /Printmaking/ })).toHaveAttribute('href', '/admin/camps/print');
+  await flag.getByText('Close flag').click();
+  await flag.getByRole('button', { name: 'Fixed' }).click();
+  await expect(flags).toContainText('No open flags.');
+  await flags.getByRole('link', { name: /Closed · 1/ }).click();
   await flag.getByRole('button', { name: 'Reopen' }).click();
-  await expect(flags).toContainText('1 open · 1 total');
+  await expect(flags).toContainText('No closed flags.');
+  await flags.getByRole('link', { name: /Open · 1/ }).click();
+  await expect(flag).toBeVisible();
   const db = getTestPool();
   try {
     await db.query(`INSERT INTO "ReviewFlag" (id, "entityType", "entityId", comment, "createdBy", "createdAt")
       SELECT 'paging-' || n, 'PROVIDER', 'arts', 'More flags', 'admin', now() + interval '1 day'
       FROM generate_series(1,25) n`);
     await page.reload();
-    await expect(flags).toContainText('26 open · 26 total');
-    await expect(flags.getByRole('link', { name: 'Maple Arts' }).first()).toHaveAttribute('href', '/admin/providers/arts');
+    await expect(flags).toContainText('Open · 26');
+    await expect(flags.getByRole('link', { name: /Maple Arts/ }).first()).toHaveAttribute('href', '/admin/providers/arts');
     await flags.getByRole('link', { name: 'Next' }).click();
     await expect(flag).toBeVisible();
     await expect(flags).toContainText('Page 2 of 2');
     await flags.getByRole('link', { name: 'Previous' }).click();
     await expect(flags).toContainText('Page 1 of 2');
+    await flags.getByLabel('Search staff flags').fill('closing date');
+    await expect(page).toHaveURL(/q=closing\+date/);
+    await expect(flags.getByLabel('Search staff flags')).toBeFocused();
+    await expect(flag).toBeVisible();
+    await expect(flags).toContainText('Open · 1');
+    await page.goto('/admin/directory?tab=flags&community=denver&q=closing');
+    await expect(page).toHaveURL(/trust\?community=denver&q=closing/);
+    await expect(flag).toBeVisible();
   } finally {
     await db.query(`DELETE FROM "ReviewFlag" WHERE id LIKE 'paging-%'`);
   }
@@ -133,6 +152,9 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
     '/provider-review',
     '/provider-review/arts-review',
     '/crawls',
+    '/crawls/coverage',
+    '/crawl-failures?show=diagnostics',
+    '/inbox',
     '/crawl-failures',
     '/providers',
     '/providers/arts',
@@ -145,6 +167,8 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
     '/people',
     '/people/staff',
     '/trust',
+    '/trust?view=history',
+    '/trust?view=closed',
     '/users',
   ]) {
     await test.step('/admin' + path, async () => {
@@ -397,9 +421,9 @@ test('moderator handles reports, retries flags, and sees only assigned communiti
   await button(page, 'Add flag').click();
   await expect(flag).toHaveValue('');
   const card = page.getByText('Check weekend hours', { exact: true }).locator('../..');
-  await card.getByRole('button', { name: 'Resolve' }).click();
+  await card.getByRole('button', { name: 'Fixed' }).click();
   await card.getByRole('button', { name: 'Reopen' }).click();
-  await card.getByRole('button', { name: 'Dismiss' }).click();
+  await card.getByRole('button', { name: 'No change needed' }).click();
   await expect(card).toContainText('DISMISSED');
   await page.reload();
   await expect(card).toContainText('DISMISSED');
@@ -742,8 +766,7 @@ test('parents can close the account menu and return to its button with Escape', 
 test('admin navigation opens the active section and works across phone and desktop', async ({ page }) => {
   await login(page, 'admin', '/admin/trust');
   const navigation = page.getByRole('navigation', { name: 'Admin navigation' });
-  await expect(navigation.getByRole('link', { name: 'Trust Ops' })).toHaveAttribute('aria-current', 'page');
-  await navigation.locator('summary').filter({ hasText: 'Reviews' }).click();
+  await expect(navigation.getByRole('link', { name: 'Staff flags' })).toHaveAttribute('aria-current', 'page');
   await navigation.getByRole('link', { name: 'Listing checks' }).click();
   await expect(page).toHaveURL(/crawl-failures$/);
   await page.setViewportSize({ width: 320, height: 568 });
@@ -773,7 +796,7 @@ test('phone navigation respects moderator scope and reject needs confirmation', 
   await expect(drawer).not.toBeVisible();
   await expect(button(page, 'Open admin menu')).toBeFocused();
   await button(page, 'Open admin menu').click();
-  await page.getByRole('link', { name: /Camp changes/ }).click();
+  await drawer.getByRole('link', { name: /Camp changes/ }).click();
   await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
   await expect(page.getByText('Forest School')).toHaveCount(0);
   await page.locator('a[href^="/admin/review/paint-review"]:visible').first().click();
@@ -911,8 +934,10 @@ test('a moderator filters a long session list without losing an unfinished sourc
   }
 });
 
-test('Trust Ops records legacy attestation changes and confirms reactivation', async ({ page }) => {
+test('Verification history records legacy attestation changes and confirms reactivation', async ({ page }) => {
   await login(page, 'admin', '/admin/trust');
+  await page.getByRole('link', { name: 'Verification history' }).click();
+  await expect(page.getByRole('link', { name: 'Maple Arts' })).toHaveAttribute('href', '/admin/providers/arts');
   await expect(page.getByRole('heading', { name: 'Legacy attestations' })).toBeVisible();
   await page.route('**/attestations/legacy', (route) => route.fulfill({ status: 503, json: {} }), {
     times: 1,
@@ -1175,6 +1200,7 @@ test('provider controls fit narrow phones and switch between active and archived
       )
       .toBeLessThanOrEqual(0);
   }
+  await main.getByRole('button', { name: 'Filters', exact: true }).click();
   await main.getByLabel('Community', { exact: true }).selectOption('boulder');
   await expect(main.getByRole('link', { name: 'Boulder Nature', exact: true })).toBeVisible();
   await expect(main.getByRole('link', { name: 'Maple Arts', exact: true })).toHaveCount(0);
@@ -1267,6 +1293,7 @@ test('a large review queue pages through one run and keeps its filter on return'
   await expect(main.getByText('Program 26')).toHaveCount(0);
   await main.getByRole('link', { name: 'Next', exact: true }).click();
   await main.getByRole('link', { name: /Program 26/ }).click();
+  await expect(main.getByRole('navigation', {name:'Review navigation'})).toContainText(/\d+ of 26/);
   await main.getByRole('link', { name: /Back to queue|Back to review/i }).first().click();
   await expect(main.getByText('Page 2 of 2')).toBeVisible();
   await main.locator('summary').filter({hasText:'Filter proposals'}).click();
@@ -1395,6 +1422,8 @@ test('find shared pages and missing dates, review pending work and repair a webs
     INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
       SELECT id,'https://arts.example/summer','{"city":{"old":"","new":"Denver","mode":"update"}}',0.5
       FROM "Camp" WHERE id IN ('prints','water','kiln');
+    INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence")
+      VALUES ('prints','https://arts.example/summer','{"description":{"old":null,"new":"Printing on paper."}}',0.8);
     INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate") VALUES
       ('current','prints','Current',CURRENT_DATE,CURRENT_DATE + 10),
       ('past','water','Last summer',CURRENT_DATE - 90,CURRENT_DATE - 85);
@@ -1406,13 +1435,14 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await main.getByLabel('Search', { exact: true }).fill('arts.example/summer');
   await expect(main.getByText(/Showing 2 of/)).toBeVisible();
   await expect(main.getByRole('button', { name: /Recrawl/ })).toHaveCount(0);
-  await expect(main.getByRole('link', { name: 'Review changes for Print Studio' })).toHaveAttribute('href', '/admin/review?campId=prints');
+  await expect(main.getByRole('link', { name: 'Review 2 proposals for Print Studio' })).toHaveAttribute('href', '/admin/review?campId=prints');
   await main.getByLabel('Status', { exact: true }).selectOption('FULL');
   await expect(main.getByRole('link', { name: 'Print Studio', exact: true })).toBeVisible();
   await main.getByLabel('Status', { exact: true }).selectOption('WAITLIST');
   await expect(main.getByRole('link', { name: 'Watercolor Studio', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 750 });
   await expect(main.getByText('2 camps · https://arts.example/summer').filter({ visible: true })).toBeVisible();
+  await main.getByRole('button', { name: 'Filters (2)', exact: true }).click();
   await main.getByLabel('Status', { exact: true }).selectOption('ALL');
   await main.getByLabel('Focus').selectOption('DATES');
   await main.getByLabel('Search', { exact: true }).fill('arts.example/summer');
@@ -1430,8 +1460,8 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await main.getByRole('button', { name: 'Save website' }).click();
   await expect(main.getByText(/Showing 0 of/)).toBeVisible();
   await main.getByLabel('Focus').selectOption('ALL');
-  await main.getByRole('link', { name: 'Review changes for Kiln Studio' }).click();
-  await expect(page).toHaveURL(/review\?campId=kiln$/);
+  await main.getByRole('link', { name: 'Review proposal for Kiln Studio' }).click();
+  await expect(page).toHaveURL(/review\/[^/?]+\?campId=kiln$/);
 });
 
 test('families see only current sessions and old opening dates do not advertise registration', async ({ page }) => {
@@ -2121,11 +2151,20 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   await expect(page).toHaveURL(/filter=dates/);
   await expect(page.locator('summary').filter({hasText:'Filter camps'})).toContainText('Missing dates');
   await page.goto('/admin/directory');
+  await page.setViewportSize({ width: 320, height: 760 });
+  const filters = page.getByRole('button', { name: 'Filters', exact: true });
+  await expect(page.locator('select[name=community]')).not.toBeVisible();
+  await filters.click();
+  await page.getByLabel('Year', { exact: true }).fill('2028');
+  await expect(page).toHaveURL(/year=2028/);
   await page.locator('select[name=community]').selectOption('boulder');
-  await page.getByRole('button', { name: 'View community' }).click();
   await expect(page).toHaveURL(/community=boulder/);
+  await expect(page).toHaveURL(/year=2028/);
+  await filters.click();
+  await expect(page.getByRole('button', { name: 'Boulder', exact: true })).toBeVisible();
   await expect(page.locator('main').last()).toContainText('Forest School');
   await expect(page.locator('main').last()).not.toContainText('Printmaking');
+  await page.locator('summary').filter({hasText: /^Add$/}).click();
   await page.getByRole('link', { name: 'Add provider', exact: true }).first().click();
   await expect(page.getByLabel('Community', { exact: true })).toHaveValue('boulder');
   const url = '/api/admin/crawl/preview?community=boulder&ids=trees,print';
@@ -2655,9 +2694,56 @@ test('history restores each list, keeps filters on reload and never puts the que
   await expect(page.getByLabel('Session dates')).toHaveValue('');
 });
 
+test('a phone moderator opens a proposal directly and can jump to a missing field', async ({ page }) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category) VALUES
+    ('studio','studio','Studio Art','https://studio.example/','denver','SUMMER_DAY','ARTS'),
+    ('robot','robot','Robotics Club','https://robot.example/','denver','SUMMER_DAY','STEM');
+    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel") VALUES
+    ('studio-review','studio','https://studio.example/', '{"description":{"old":null,"new":"Learn to draw."}}',0.9,'fixture')`);
+  try {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page, 'moderator', '/admin/camps');
+    const list = page.getByRole('list', { name: 'Camp records' });
+    const record = list.getByRole('listitem').filter({ hasText: 'Studio Art' });
+    const details = record.getByRole('button', { name: 'Details for Studio Art' });
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await expect(record.getByText('Missing fields')).toBeHidden();
+    await expect(list).not.toContainText('Forest School');
+    const review = record.getByRole('link', { name: 'Review proposal for Studio Art' });
+    await expect(review).toHaveAttribute('href', '/admin/review/studio-review?campId=studio');
+    await details.click();
+    await expect(record.getByRole('button', { name: /Recrawl/ })).toHaveCount(0);
+    await expect(record.getByRole('link', { name: 'Upcoming dates' })).toHaveAttribute(
+      'href',
+      '/admin/camps/studio#schedules',
+    );
+    await expect(record.getByRole('link', { name: 'Price' })).toHaveAttribute(
+      'href',
+      '/admin/camps/studio#pricing',
+    );
+    const other = list.getByRole('listitem').filter({ hasText: 'Robotics Club' });
+    await expect(other.getByRole('link', { name: /Add dates/ })).toHaveAttribute(
+      'href',
+      '/admin/camps/robot#schedules',
+    );
+    await other.getByRole('button', { name: /Details/ }).click();
+    await expect(other.getByRole('button', { name: /Recrawl/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await record.getByRole('link', { name: 'Neighborhood' }).click();
+    await expect(page.locator('#camp-neighborhood:target')).toBeInViewport();
+    await page.goBack();
+    await review.click();
+    await expect(page).toHaveURL(/review\/studio-review\?campId=studio$/);
+    await expect(page.getByRole('navigation', { name: 'Review navigation' })).toContainText('1 of 1');
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id IN ('studio','robot')`);
+  }
+});
+
 test('a moderator returns to the filtered camp list without persisting their search in the URL', async ({page}) => {
   await login(page,'moderator','/admin/camps');
-  const search = page.getByPlaceholder('Name, URL, slug or community');
+  const search = page.getByPlaceholder('Camp or URL');
   await search.fill('clay');
   await page.getByRole('link',{name:'Clay Explorers',exact:true}).first().click();
   await expect(page).toHaveURL(/\/admin\/camps\/clay$/);
@@ -2924,5 +3010,55 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
   } finally {
     await db.query(`DELETE FROM "CrawlRun" WHERE id='garden-run'`);
     await db.query(`DELETE FROM "Camp" WHERE id=ANY($1::text[])`, [ids]);
+  }
+});
+
+test('staff flags hide private history and records outside a moderator’s scope', async ({page}) => {
+  const db = getTestPool();
+  await db.query(`INSERT INTO "ReviewFlag" (id,"entityType","entityId",comment,"createdBy")
+    VALUES ('private-flag','PERSON','staff','Private note','admin'),
+    ('forest-flag','CAMP','trees','Forest note','admin'),
+    ('orphan-flag','CAMP','absent','Orphan note','admin')`);
+  try {
+    await login(page, 'moderator', '/admin/trust');
+    await expect(page.getByText('Check closing date')).toBeVisible();
+    await expect(page.getByText(/Private note|Forest note|Orphan note/)).toHaveCount(0);
+    await expect(page.getByRole('link', {name:'Verification history'})).toHaveCount(0);
+    await page.goto('/admin/trust?view=history');
+    await expect(page).toHaveURL(/\/admin\/trust$/);
+    await expect(page.getByText('Legacy attestations')).toHaveCount(0);
+    for (const id of ['private-flag', 'forest-flag', 'orphan-flag']) {
+      const response = await page.request.patch('/api/admin/flags/' + id, {data:{action:'resolve'}});
+      expect(response.status()).toBe(403);
+    }
+  } finally {
+    await db.query(`DELETE FROM "ReviewFlag" WHERE id IN ('private-flag','forest-flag','orphan-flag')`);
+  }
+});
+
+test('compact staff and discovery lists restore search and keep terms visible on a phone', async ({page}) => {
+  await page.setViewportSize({width:320,height:720});
+  await login(page, 'admin', '/admin/people');
+  await page.getByLabel('Search staff').fill('Taylor');
+  await page.getByRole('link', {name:/Alex Taylor/}).click();
+  await expect(page.getByRole('link', {name:'Back to camp staff'})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel('Search staff')).toHaveValue('Taylor');
+  const db = getTestPool();
+  try {
+    await db.query(`INSERT INTO "AggregatorSource" (id,name,url,"communitySlug")
+      VALUES ('mobile-source','Boulder Guide','https://mobile.example/summer','boulder')`);
+    await page.goto('/admin/aggregators');
+    await page.getByLabel('Search sources').fill('Boulder');
+    const row = page.getByRole('link', { name: /Boulder Guide/ });
+    await expect(row.getByText('ToS review required')).toBeVisible();
+    await expect(row.getByText('Registered', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Denver Guide/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add source' }).click();
+    await expect(page.getByLabel('Max depth')).toBeVisible();
+    await page.getByRole('button', { name: 'Close registration' }).click();
+    await expect(page.getByLabel('Search sources')).toHaveValue('Boulder');
+  } finally {
+    await db.query(`DELETE FROM "AggregatorSource" WHERE id='mobile-source'`);
   }
 });

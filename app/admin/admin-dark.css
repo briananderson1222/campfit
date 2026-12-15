@@ -8,6 +8,50 @@
  * dependency errors that occur when Tailwind class names appear as selectors.
  */
 
+/* Cool surfaces separate navigation, records and fields. Mint is reserved
+   for the current location and actions, with warm status colors for issues. */
+.dark .admin-shell {
+  --night-canvas: #19232f;
+  --night-panel: #243342;
+  --night-raised: #304254;
+  --night-line: #405469;
+  --night-input: #1c2937;
+  --color-cream-100: #f6f8fa;
+  --color-cream-200: #e5edf6;
+  --color-cream-300: #cbd9e7;
+  --color-cream-400: #b9c9dc;
+  --color-pine-200: #97e5ca;
+  --color-pine-300: #7bd3b7;
+  --color-pine-900: #122d2a;
+}
+.dark .admin-shell > .bg-pine-700 {
+  background-color: #1d303b;
+  color: #e6eff6;
+  border-color: var(--night-line);
+}
+.dark .admin-shell > aside {
+  border-right: 1px solid var(--night-line);
+}
+.dark .admin-shell nav[aria-label="Admin navigation"] a[aria-current="page"] {
+  background-color: #a5e6d1;
+  color: #112e2c;
+}
+.dark .admin-workspace .btn-secondary {
+  border-color: #748ba1;
+  background-color: var(--night-panel);
+}
+.dark .admin-workspace .btn-secondary:hover {
+  background-color: var(--night-raised);
+  border-color: #9bb6cd;
+}
+.dark .admin-workspace .btn-primary {
+  background-color: #97e5ca;
+  color: #112e2c;
+}
+.dark .admin-workspace .btn-primary:hover {
+  background-color: #b8f0de;
+}
+
 .dark .admin-workspace {
   --admin-text-strong: var(--color-cream-100);
   --admin-text: var(--color-cream-200);
@@ -20,11 +64,11 @@
   --admin-surface: var(--night-input);
   --admin-surface-raised: var(--night-panel);
   --admin-surface-subtle: var(--night-raised);
-  --admin-surface-selected: #204837;
+  --admin-surface-selected: #1d4746;
   --admin-surface-warning: #49391f;
   --admin-surface-danger: #492d2b;
-  --admin-border: color-mix(in srgb, var(--color-pine-300) 35%, transparent);
-  --admin-border-strong: color-mix(in srgb, var(--color-pine-200) 55%, transparent);
+  --admin-border: #465c70;
+  --admin-border-strong: #778fa6;
 }
 
 .dark .admin-workspace .admin-text-strong { color: var(--admin-text-strong); }
@@ -125,6 +169,17 @@
 .dark .admin-workspace .bg-pine-50\/50,
 .dark .admin-workspace .bg-pine-50\/60,
 .dark .admin-workspace .bg-pine-100 { background-color: var(--admin-surface-selected); }
+/* Registration badges come from the shared public status configuration. */
+.dark .admin-workspace .bg-emerald-100.text-emerald-800 {
+  color: var(--admin-link);
+  background-color: var(--admin-surface-selected);
+}
+.dark .admin-workspace .bg-orange-100.text-orange-800 {
+  color: var(--admin-warning-text);
+  background-color: var(--admin-surface-warning);
+}
+.dark .admin-workspace .bg-sky-100.text-sky-800 { color: var(--color-sky-200); }
+
 .dark .admin-workspace .bg-amber-50,
 .dark .admin-workspace .bg-amber-50\/30,
 .dark .admin-workspace .bg-amber-50\/50,

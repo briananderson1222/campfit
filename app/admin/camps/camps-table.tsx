@@ -1,10 +1,20 @@
 'use client';
 
 import Link from 'next/link';
+import { RecordFilters } from '@/components/admin/record-filters';
+import { areaName } from '@/lib/communities';
 import { useListHistory } from '@/lib/use-list-history';
-import { useMemo, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useId, useMemo, useState } from 'react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  ChevronDown,
+  ClipboardCheck,
+  ExternalLink,
+  Pencil,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
 import { RecrawlButton } from './recrawl-button';
 import { UrlEditor } from './url-editor';
 import { STATUS_CONFIG, type RegistrationStatus } from '@/lib/types';
@@ -15,13 +25,204 @@ function pageKey(camp: CampRow) {
   return (camp.websiteUrl ?? '').split('#', 1)[0];
 }
 
-function CampAction({ camp }: { camp: CampRow }) {
+const fieldTargets: Record<string, string> = {
+  'upcoming dates': 'schedules',
+  price: 'pricing',
+  registration: 'camp-registrationStatus',
+  website: 'camp-websiteUrl',
+  neighborhood: 'camp-neighborhood',
+  description: 'camp-description',
+};
+
+function nextEdit(camp: CampRow): [string, string, typeof Pencil] {
+  if (!camp.hasName) return ['camp-name', 'Add name', Pencil];
+  if (!camp.upcomingCount) return ['schedules', 'Add dates', CalendarPlus];
+  if (camp.missingFields.includes('registration'))
+    return ['camp-registrationStatus', 'Set registration', Pencil];
+  if (camp.missingFields.includes('price')) return ['pricing', 'Add price', Pencil];
+  if (camp.dataConfidence !== 'VERIFIED') return ['verification', 'Check listing', ShieldCheck];
+  const gap = camp.missingFields[0];
+  return gap ? [fieldTargets[gap], 'Add ' + gap, Pencil] : ['schedules', 'View sessions', CalendarDays];
+}
+
+function CampAction({ camp, archived, repair }: { camp: CampRow; archived: boolean; repair: boolean }) {
+  const href = '/admin/camps/' + camp.id;
+  const action =
+    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold';
+  if (archived)
+    return (
+      <Link href={href} prefetch={false} className={action + ' text-pine-700'}>
+        View record
+      </Link>
+    );
+  if (repair) return <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />;
+  if (camp.pendingProposals)
+    return (
+      <Link
+        prefetch={false}
+        className={action + ' bg-amber-100 text-amber-800 hover:underline'}
+        href={
+          '/admin/review' +
+          (camp.singleProposalId ? '/' + encodeURIComponent(camp.singleProposalId) : '') +
+          '?campId=' +
+          encodeURIComponent(camp.id)
+        }
+      >
+        <ClipboardCheck size={16} aria-hidden />
+        {camp.singleProposalId ? 'Review proposal' : 'Review ' + camp.pendingProposals + ' proposals'}
+        <span className="sr-only"> for {camp.name}</span>
+      </Link>
+    );
   if (!camp.hasWebsite) return <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />;
-  if (camp.pendingProposals) return (
-    <Link prefetch={false} className="text-sm font-medium text-pine-700 underline"
-      aria-label={`Review changes for ${camp.name}`} href={`/admin/review?campId=${camp.id}`}>Review</Link>
+  const [section, label, Icon] = nextEdit(camp);
+  return (
+    <Link
+      prefetch={false}
+      className={action + ' bg-pine-100 text-pine-700 hover:underline'}
+      href={href + '#' + section}
+    >
+      <Icon size={16} aria-hidden />
+      {label}
+      <span className="sr-only"> for {camp.name}</span>
+    </Link>
   );
-  return <RecrawlButton campId={camp.id} campName={camp.name} />;
+}
+
+function CampRecord({
+  camp,
+  shared,
+  archived,
+  repair,
+}: {
+  camp: CampRow;
+  shared?: number;
+  archived: boolean;
+  repair: boolean;
+}) {
+  // Mount details on first use, then keep any running crawl connected while collapsed.
+  const [expanded, setExpanded] = useState<boolean>();
+  const id = useId();
+  const name = camp.name.trim() || camp.slug;
+  const href = '/admin/camps/' + camp.id;
+  const registration =
+    camp.registrationStatus === 'UNKNOWN'
+      ? 'Unknown'
+      : (STATUS_CONFIG[camp.registrationStatus as RegistrationStatus]?.label ?? camp.registrationStatus);
+  const verified =
+    camp.lastVerifiedAt &&
+    new Date(camp.lastVerifiedAt).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'America/Denver',
+    });
+  const confidence =
+    { VERIFIED: 'Verified', STALE: 'Out of date', PLACEHOLDER: 'Unverified' }[camp.dataConfidence] ??
+    camp.dataConfidence;
+  return (
+    <li className="px-3 py-3 sm:px-5 [overflow-wrap:anywhere]">
+      <div className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_12rem_19rem]">
+        <div className="min-w-0">
+          <Link
+            href={href}
+            prefetch={false}
+            className="flex items-start justify-between gap-3 font-bold leading-snug text-bark-700 hover:underline md:justify-start"
+          >
+            <span>
+              {name}
+              {!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
+            </span>
+            <Pencil size={15} aria-hidden className="mt-1 shrink-0 text-pine-700" />
+          </Link>
+          <p className="mt-1 text-sm text-bark-500">
+            {areaName(camp.communitySlug)} ·{' '}
+            {camp.upcomingCount ? (
+              <>
+                {camp.upcomingCount} <span className="sr-only">current or upcoming </span>
+                {camp.upcomingCount === 1 ? 'session' : 'sessions'}
+              </>
+            ) : (
+              'No upcoming dates'
+            )}
+            {camp.directoryStatus === 'DRAFT' && (
+              <span className="font-semibold text-amber-800"> · Draft</span>
+            )}
+          </p>
+          {shared && (
+            <p className="mt-1 text-xs text-bark-500">
+              {shared} camps · {camp.websiteUrl}
+            </p>
+          )}
+        </div>
+        <div className="hidden xl:block text-sm text-bark-500">
+          <p>Registration · {registration}</p>
+          <p>{confidence}</p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 md:gap-3 md:w-[18rem]">
+          <button
+            type="button"
+            aria-expanded={!!expanded}
+            aria-controls={id}
+            onClick={() => setExpanded(!expanded)}
+            className="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-bark-600 hover:underline"
+          >
+            Details<span className="sr-only"> for {name}</span>
+            <ChevronDown size={16} aria-hidden className={expanded ? 'rotate-180' : ''} />
+          </button>
+          <CampAction camp={camp} archived={archived} repair={repair} />
+        </div>
+      </div>
+      <div id={id} hidden={!expanded} className="mt-2 border-t border-current/10 pt-3 text-sm">
+        {expanded !== undefined && (
+          <>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-bark-500">
+              <span className="xl:hidden">Registration · {registration}</span>
+              <span className="xl:hidden">{confidence}</span>
+              {verified && <span>Last verified {verified}</span>}
+            </div>
+            {!archived && camp.missingFields.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-4">
+                <p className="basis-full font-semibold">Missing fields</p>
+                {camp.missingFields.map((field) => (
+                  <Link
+                    key={field}
+                    href={href + '#' + fieldTargets[field]}
+                    prefetch={false}
+                    className="inline-flex min-h-11 items-center font-semibold text-pine-700 underline underline-offset-4"
+                  >
+                    {field[0].toUpperCase() + field.slice(1)}
+                  </Link>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-4">
+              {camp.hasWebsite && camp.websiteUrl && (
+                <a
+                  aria-label={'Open website for ' + name}
+                  href={camp.websiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-pine-700 hover:underline"
+                >
+                  <ExternalLink size={15} aria-hidden />
+                  Website
+                </a>
+              )}
+              {!archived && camp.hasWebsite && !camp.pendingProposals && (
+                <RecrawlButton campId={camp.id} campName={name} />
+              )}
+              {!archived && repair && camp.pendingProposals > 0 && (
+                <CampAction camp={camp} archived={false} repair={false} />
+              )}
+              {!archived && !repair && !camp.hasWebsite && camp.pendingProposals > 0 && (
+                <UrlEditor campId={camp.id} initialUrl={camp.websiteUrl} />
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </li>
+  );
 }
 
 export function CampsTable({
@@ -36,16 +237,23 @@ export function CampsTable({
   const [search, setSearch] = useState('');
   const [communityFilter, setCommunityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [qualityFilter, setQualityFilter] = useState<'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE' | 'NAME' | 'SHARED' | 'DATES'>(
-    focus === 'shared' ? 'SHARED' : focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL',
-  );
+  const [qualityFilter, setQualityFilter] = useState<
+    'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE' | 'NAME' | 'SHARED' | 'DATES'
+  >(focus === 'shared' ? 'SHARED' : focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL');
 
-  useListHistory(`admin:camps:${archived}:${focus ?? ''}`, { query: search, communityFilter, statusFilter, qualityFilter }, saved => {
-    setSearch(saved.query);
-    setCommunityFilter(saved.communityFilter);
-    setStatusFilter(saved.statusFilter);
-    setQualityFilter(saved.qualityFilter);
-  });
+  useListHistory(
+    `admin:camps:${archived}:${focus ?? ''}`,
+    { query: search, communityFilter, statusFilter, qualityFilter },
+    (saved) => {
+      setSearch(saved.query);
+      setCommunityFilter(saved.communityFilter);
+      setStatusFilter(saved.statusFilter);
+      setQualityFilter(saved.qualityFilter);
+    },
+  );
+  const activeFilters = [communityFilter, statusFilter, qualityFilter].filter(
+    (value) => value !== 'ALL',
+  ).length;
   const communityOptions = useMemo(
     () => ['ALL', ...Array.from(new Set(camps.map((camp) => camp.communitySlug).filter(Boolean)))],
     [camps],
@@ -64,29 +272,35 @@ export function CampsTable({
   const filteredCamps = useMemo(() => {
     const query = search.trim().toLowerCase();
     const result = camps.filter((camp) => {
-      const matchesSearch = !query
-        || camp.name.toLowerCase().includes(query)
-        || camp.websiteUrl?.toLowerCase().includes(query)
-        || camp.slug.toLowerCase().includes(query)
-        || camp.communitySlug.toLowerCase().includes(query);
+      const matchesSearch =
+        !query ||
+        camp.name.toLowerCase().includes(query) ||
+        camp.websiteUrl?.toLowerCase().includes(query) ||
+        camp.slug.toLowerCase().includes(query) ||
+        camp.communitySlug.toLowerCase().includes(query) ||
+        areaName(camp.communitySlug).toLowerCase().includes(query);
       const matchesCommunity = communityFilter === 'ALL' || camp.communitySlug === communityFilter;
       const matchesStatus = statusFilter === 'ALL' || camp.registrationStatus === statusFilter;
-      const matchesQuality = qualityFilter === 'ALL'
-        || (qualityFilter === 'SHARED' && (pageCounts.get(pageKey(camp)) ?? 0) > 1)
-        || (qualityFilter === 'DATES' && !camp.upcomingCount)
-        || (qualityFilter === 'NAME' && !camp.hasName)
-        || (qualityFilter === 'WEBSITE' && !camp.hasWebsite)
-        || (qualityFilter === 'PENDING' && camp.pendingProposals > 0)
-        || (qualityFilter === 'MISSING' && camp.missingFieldCount > 0)
-        || (qualityFilter === 'NEVER_VERIFIED' && !camp.lastVerifiedAt);
+      const matchesQuality =
+        qualityFilter === 'ALL' ||
+        (qualityFilter === 'SHARED' && (pageCounts.get(pageKey(camp)) ?? 0) > 1) ||
+        (qualityFilter === 'DATES' && !camp.upcomingCount) ||
+        (qualityFilter === 'NAME' && !camp.hasName) ||
+        (qualityFilter === 'WEBSITE' && !camp.hasWebsite) ||
+        (qualityFilter === 'PENDING' && camp.pendingProposals > 0) ||
+        (qualityFilter === 'MISSING' && camp.missingFieldCount > 0) ||
+        (qualityFilter === 'NEVER_VERIFIED' && !camp.lastVerifiedAt);
       return matchesSearch && matchesCommunity && matchesStatus && matchesQuality;
     });
     if (qualityFilter === 'SHARED') {
       result.sort((a, b) => {
         const left = pageKey(a);
         const right = pageKey(b);
-        return (pageCounts.get(right) ?? 0) - (pageCounts.get(left) ?? 0) ||
-          left.localeCompare(right) || a.name.localeCompare(b.name);
+        return (
+          (pageCounts.get(right) ?? 0) - (pageCounts.get(left) ?? 0) ||
+          left.localeCompare(right) ||
+          a.name.localeCompare(b.name)
+        );
       });
     }
     return result;
@@ -94,248 +308,122 @@ export function CampsTable({
 
   return (
     <div className="space-y-4">
-      <div className="glass-panel p-4 space-y-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div className="flex-1">
-            <label htmlFor="camps-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
-            <input id="camps-search"
+      <RecordFilters
+        active={activeFilters}
+        reset={() => {
+          setCommunityFilter('ALL');
+          setStatusFilter('ALL');
+          setQualityFilter('ALL');
+        }}
+        summary={
+          search || activeFilters ? (
+            <>
+              Showing {filteredCamps.length} of {camps.length} {archived} camps
+            </>
+          ) : null
+        }
+        search={
+          <div className="relative">
+            <label
+              htmlFor="camps-search"
+              className="sr-only xl:not-sr-only xl:mb-1 xl:block xl:text-sm xl:font-semibold text-bark-500"
+            >
+              Search
+            </label>
+            <Search
+              size={16}
+              aria-hidden
+              className="absolute left-3 bottom-3.5 text-bark-500 pointer-events-none"
+            />
+            <input
+              id="camps-search"
+              type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name, URL, slug or community"
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+              placeholder="Camp or URL"
+              className="input-field min-h-11 min-w-0 pl-9 pr-2 py-2 text-base sm:text-sm"
             />
           </div>
-          <div className="w-full lg:w-44">
-            <label htmlFor="camps-community" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
-            <select id="camps-community"
-              value={communityFilter}
-              onChange={(event) => setCommunityFilter(event.target.value)}
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
-            >
-              {communityOptions.map((community) => (
-                <option key={community} value={community}>
-                  {community === 'ALL' ? 'All communities' : community}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="w-full lg:w-44">
-            <label htmlFor="camps-status" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Status</label>
-            <select id="camps-status"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
-            >
-              <option value="ALL">All statuses</option>
-              {Object.entries(STATUS_CONFIG).map(([key, status]) =>
-                <option key={key} value={key}>{key === 'UNKNOWN' ? 'Unknown' : status.label}</option>
-              )}
-            </select>
-          </div>
-          <div className="w-full lg:w-64">
-            <label htmlFor="camps-focus" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Focus</label>
-            <select id="camps-focus"
-              value={qualityFilter}
-              onChange={(event) => setQualityFilter(event.target.value as typeof qualityFilter)}
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
-            >
-              <option value="ALL">All camps</option>
-              <option value="PENDING">Pending proposals</option>
-              <option value="NAME">Needs name (hidden)</option>
-              <option value="WEBSITE">Needs website fix</option>
-              <option value="SHARED">Shared program pages</option>
-              <option value="DATES">No current or upcoming dates</option>
-              <option value="MISSING">Missing fields</option>
-              <option value="NEVER_VERIFIED">Never verified</option>
-            </select>
-          </div>
+        }
+      >
+        <div className="min-w-0">
+          <label htmlFor="camps-community" className="mb-1 block text-sm font-semibold text-bark-500">
+            Community
+          </label>
+          <select
+            id="camps-community"
+            value={communityFilter}
+            onChange={(event) => setCommunityFilter(event.target.value)}
+            className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
+          >
+            {communityOptions.map((community) => (
+              <option key={community} value={community}>
+                {community === 'ALL' ? 'All communities' : areaName(community)}
+              </option>
+            ))}
+          </select>
         </div>
-        {qualityFilter === 'SHARED' && <p className="text-sm text-bark-600">
-          These camps share a website address. Check each program and location before using dates or prices from that page.
-        </p>}
-        <p role="status" className="text-xs text-bark-400">
-          Showing {filteredCamps.length} of {camps.length} {archived} camps
+        <div className="min-w-0">
+          <label htmlFor="camps-status" className="mb-1 block text-sm font-semibold text-bark-500">
+            Status
+          </label>
+          <select
+            id="camps-status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
+          >
+            <option value="ALL">All statuses</option>
+            {Object.entries(STATUS_CONFIG).map(([key, status]) => (
+              <option key={key} value={key}>
+                {key === 'UNKNOWN' ? 'Unknown' : status.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="camps-focus" className="mb-1 block text-sm font-semibold text-bark-500">
+            Focus
+          </label>
+          <select
+            id="camps-focus"
+            value={qualityFilter}
+            onChange={(event) => setQualityFilter(event.target.value as typeof qualityFilter)}
+            className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
+          >
+            <option value="ALL">All camps</option>
+            <option value="PENDING">Pending proposals</option>
+            <option value="NAME">Needs name (hidden)</option>
+            <option value="WEBSITE">Needs website fix</option>
+            <option value="SHARED">Shared program pages</option>
+            <option value="DATES">No current or upcoming dates</option>
+            <option value="MISSING">Missing fields</option>
+            <option value="NEVER_VERIFIED">Never verified</option>
+          </select>
+        </div>
+      </RecordFilters>
+      {qualityFilter === 'SHARED' && (
+        <p className="text-sm text-bark-600">
+          These camps share a website address. Check each program and location before using dates or prices
+          from that page.
         </p>
-      </div>
+      )}
 
-      <div className="xl:hidden space-y-2">
-        {filteredCamps.length === 0 ? (
-          <p className="py-8 text-center text-sm text-bark-300">No camps match the current filters</p>
-        ) : filteredCamps.map((camp) => (
-          <div key={camp.id} className={cn('glass-panel p-4', !camp.hasWebsite && 'border-red-200/60 bg-red-50/20')}>
-            <div className="mb-2 flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <Link
-                  href={`/admin/camps/${camp.id}`}
-                  className="break-words text-sm font-medium leading-snug text-bark-700 transition-colors hover:text-pine-600"
-                >
-                  {camp.name.trim() || camp.slug}{camp.directoryStatus === 'DRAFT' && <span className="text-amber-800"> · Draft</span>}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
-                </Link>
-                <p className="mt-0.5 text-xs text-bark-400">{camp.communitySlug}</p>
-                {qualityFilter === 'SHARED' && <p className="break-all text-xs text-bark-500">
-                  {pageCounts.get(pageKey(camp))} camps · {camp.websiteUrl}
-                </p>}
-              </div>
-              {camp.hasWebsite && camp.websiteUrl && (
-                <a
-                  aria-label={`Open website for ${camp.name}`} href={camp.websiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 text-bark-300 transition-colors hover:text-pine-500"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-            </div>
-
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
-              <StatusBadge value={camp.registrationStatus} />
-              <ConfidenceBadge value={camp.dataConfidence} />
-              {camp.pendingProposals > 0 && (
-                <Link
-                  href={`/admin/review?campId=${camp.id}`}
-                  className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-200"
-                >
-                  {camp.pendingProposals} pending
-                </Link>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-3 text-xs text-bark-400">
-                <span>
-                  {camp.lastVerifiedAt
-                    ? new Date(camp.lastVerifiedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
-                    : <span className="font-medium text-red-400">Never verified</span>}
-                </span>
-                <span>{camp.upcomingCount > 0 ? `${camp.upcomingCount} current or upcoming` : <span className="text-red-400">No upcoming dates</span>}</span>
-                {camp.missingFieldCount > 0 && (
-                  <span className={cn('font-medium', camp.missingFieldCount <= 2 ? 'text-amber-600' : 'text-red-500')}>
-                    {camp.missingFieldCount} missing
-                  </span>
-                )}
-              </div>
-              {archived === 'active' && <CampAction camp={camp} />}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="hidden overflow-x-auto glass-panel xl:block">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-cream-300/60 text-xs uppercase tracking-wide text-bark-300">
-              <th className="px-4 py-3 text-left font-semibold">Camp</th>
-              <th className="px-4 py-3 text-left font-semibold">Status</th>
-              <th className="px-4 py-3 text-left font-semibold">Confidence</th>
-              <th className="px-4 py-3 text-left font-semibold">Last Verified</th>
-              <th className="px-4 py-3 text-center font-semibold">Current or upcoming sessions</th>
-              <th className="px-4 py-3 text-center font-semibold">Missing</th>
-              <th className="px-4 py-3 text-center font-semibold">Pending</th>
-              <th className="px-4 py-3 text-left font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredCamps.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-12 text-center text-bark-300">No camps match the current filters</td>
-              </tr>
-            ) : (
-              filteredCamps.map((camp, index) => (
-                <tr
-                  key={camp.id}
-                  className={cn(
-                    'border-b border-cream-200/50 transition-colors hover:bg-cream-100/60',
-                    !camp.hasWebsite ? 'bg-red-50/30' : index % 2 === 0 ? 'bg-white/20' : 'bg-cream-50/30',
-                  )}
-                >
-                  <td className="px-4 py-3">
-                    <Link href={`/admin/camps/${camp.id}`} className="font-medium text-bark-700 transition-colors hover:text-pine-600">
-                      {camp.name.trim() || camp.slug}{camp.directoryStatus === 'DRAFT' && <span className="text-amber-800"> · Draft</span>}{!camp.hasName && <span className="text-amber-800"> · Hidden until named</span>}
-                    </Link>
-                    <p className="mt-0.5 text-xs text-bark-400">{camp.communitySlug}</p>
-                    {qualityFilter === 'SHARED' && <p className="break-all text-xs text-bark-500">
-                      {pageCounts.get(pageKey(camp))} camps · {camp.websiteUrl}
-                    </p>}
-                  </td>
-                  <td className="px-4 py-3"><StatusBadge value={camp.registrationStatus} /></td>
-                  <td className="px-4 py-3"><ConfidenceBadge value={camp.dataConfidence} /></td>
-                  <td className="px-4 py-3 text-xs text-bark-400">
-                    {camp.lastVerifiedAt
-                      ? new Date(camp.lastVerifiedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                      : <span className="font-medium text-red-400">Never</span>}
-                  </td>
-                  <td className="px-4 py-3 text-center text-xs text-bark-400">
-                    {camp.upcomingCount > 0 ? camp.upcomingCount : <span className="text-red-400">0</span>}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span
-                      className={cn(
-                        'inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold',
-                        camp.missingFieldCount === 0 ? 'bg-pine-100 text-pine-600'
-                          : camp.missingFieldCount <= 2 ? 'bg-amber-100 text-amber-700'
-                          : 'bg-red-100 text-red-600',
-                      )}
-                    >
-                      {camp.missingFieldCount}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    {camp.pendingProposals > 0 ? (
-                      <Link
-                        href={`/admin/review?campId=${camp.id}`}
-                        className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-200"
-                      >
-                        {camp.pendingProposals}
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-bark-200">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {archived === 'active' && <CampAction camp={camp} />}
-                      {camp.hasWebsite && camp.websiteUrl && (
-                        <a
-                          aria-label={`Open website for ${camp.name}`} href={camp.websiteUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-bark-300 transition-colors hover:text-pine-500"
-                          title={camp.websiteUrl}
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {filteredCamps.length === 0 ? (
+        <p className="py-8 text-center text-sm text-bark-500">No camps match the current filters</p>
+      ) : (
+        <ul aria-label="Camp records" className="glass-panel divide-y divide-current/15">
+          {filteredCamps.map((camp) => (
+            <CampRecord
+              key={camp.id}
+              camp={camp}
+              archived={archived === 'archived'}
+              repair={qualityFilter === 'WEBSITE' && !camp.hasWebsite}
+              shared={qualityFilter === 'SHARED' ? pageCounts.get(pageKey(camp)) : undefined}
+            />
+          ))}
+        </ul>
+      )}
     </div>
-  );
-}
-
-function StatusBadge({ value }: { value: string }) {
-  const status = STATUS_CONFIG[value as RegistrationStatus];
-  return (
-    <span className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-semibold', status?.color)}>
-      {value === 'UNKNOWN' ? 'Unknown' : status?.label ?? value}
-    </span>
-  );
-}
-
-function ConfidenceBadge({ value }: { value: string }) {
-  const badge = {
-    VERIFIED: ['Verified', 'bg-pine-100 text-pine-700'],
-    STALE: ['Stale', 'bg-amber-100 text-amber-800'],
-    PLACEHOLDER: ['Unverified', 'bg-cream-200 text-bark-600'],
-  }[value];
-  return (
-    <span className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-semibold', badge?.[1])}>
-      {badge?.[0] ?? value}
-    </span>
   );
 }

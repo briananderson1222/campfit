@@ -235,7 +235,9 @@ describe("resolveCrawlCandidates (AC1)", () => {
     expect(rows.find(c => c.name === 'very-stale')?.missingFields).toEqual(['upcoming dates']);
     expect(rows.find(c => c.name === 'never-crawled-1')?.missingFieldCount).toBe(5);
     expect(rows.some(c => c.name === 'no-website')).toBe(false);
-    expect((await getAdminCampsWithQuality('active', ['denver'])).find(c => c.slug === 'very-stale')?.missingFieldCount).toBe(1);
+    const records = await getAdminCampsWithQuality('active', ['denver']);
+    expect(records.find(c => c.slug === 'very-stale')).toMatchObject({ missingFieldCount: 1, missingFields: ['upcoming dates'] });
+    expect(records.find(c => c.slug === 'no-website')?.missingFields).toContain('website');
     await db.query(`UPDATE "CampSchedule" SET "archivedAt"=NULL WHERE label='Archived'`);
     expect((await missing()).some(c => c.name === 'very-stale')).toBe(false);
   });

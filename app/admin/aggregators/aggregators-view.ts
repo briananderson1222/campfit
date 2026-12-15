@@ -29,7 +29,7 @@ export function tosGateBadge(tosDecision: AggregatorSourceRow['tosDecision']): {
       return { label: 'ToS Declined', className: 'bg-red-100 text-red-600' };
     case null:
     default:
-      return { label: 'ToS review required', className: 'bg-amber-100 text-amber-700 animate-pulse' };
+      return { label: 'ToS review required', className: 'bg-amber-100 text-amber-700' };
   }
 }
 

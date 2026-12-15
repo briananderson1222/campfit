@@ -1,10 +1,12 @@
+import { BackLink } from '@/components/admin/workspace';
 import { getProviderReview } from '@/lib/admin/provider-review';
 import { ProviderReviewPanel } from './provider-review';
 import Link from 'next/link';
 import { getDraftStatus } from '@/lib/admin/directory-repository';
 import { DecisionForm } from '../../directory/decision';
 import { notFound } from 'next/navigation';
-import { ExternalLink, ArrowLeft } from 'lucide-react';
+import { areaName } from '@/lib/communities';
+import { ExternalLink } from 'lucide-react';
 import { CampEditor } from './camp-editor';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -58,23 +60,23 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
 
   return (
     <div>
-      {(await props.searchParams)?.from === 'follow-up' && (
-        <Link className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-pine-700 underline py-3"
-          href={'/admin/crawl-failures?campId=' + encodeURIComponent(camp.id)}>
-          <ArrowLeft size={16}/>Return to listing check
-        </Link>
+      {(await props.searchParams)?.from === 'follow-up' ? (
+        <BackLink href={'/admin/crawl-failures?campId=' + encodeURIComponent(camp.id)}>Return to listing check</BackLink>
+      ) : (
+        <BackLink href={camp.archivedAt ? '/admin/camps?archived=1' : '/admin/camps'}>Back to camps</BackLink>
       )}
-      <div className="flex items-center gap-3 mb-6">
-        <Link href="/admin/camps" aria-label="Back to camps" className="text-bark-300 hover:text-bark-500 transition-colors">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="font-display text-2xl font-extrabold text-bark-700 dark:text-cream-100 truncate">{camp.name}</h1>
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex-1 basis-56 min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="font-display text-2xl font-extrabold text-bark-700 dark:text-cream-100 [overflow-wrap:anywhere]">{camp.name}</h1>
           {camp.organizationName && (
             <p className="text-sm text-bark-400 dark:text-bark-300 mt-0.5">{camp.organizationName}</p>
           )}
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            <p className="text-xs text-bark-300">{camp.communitySlug} · {camp.id}</p>
+            <span className="text-sm text-bark-500">{areaName(camp.communitySlug)}</span>
+            <details className="text-xs text-bark-500 [overflow-wrap:anywhere]">
+              <summary className="cursor-pointer py-2">Record ID</summary>
+              <code>{camp.id}</code>
+            </details>
             {camp.archivedAt && (
               <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">
                 Archived
@@ -85,7 +87,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
         {!camp.archivedAt && !draft && <Link
           href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
           target="_blank"
-          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-cream-300 text-bark-400 hover:text-pine-600 hover:border-pine-300 transition-colors shrink-0"
+          className="btn-secondary min-h-11 gap-1.5 text-sm shrink-0"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Public page
         </Link>}

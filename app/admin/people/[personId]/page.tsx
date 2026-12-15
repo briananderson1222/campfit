@@ -1,7 +1,8 @@
+import { BackLink } from '@/components/admin/workspace';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { PersonEditor } from './person-editor';
 import { PersonRoleActions } from './person-role-actions';
@@ -21,13 +22,9 @@ export default async function AdminPersonDetailPage(props: { params: Promise<{ p
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/people" className="inline-flex items-center gap-1.5 text-sm text-bark-300 hover:text-pine-500">
-        <ArrowLeft className="w-4 h-4" />
-        Back to people
-      </Link>
-
+      <BackLink href="/admin/people">Back to camp staff</BackLink>
       <div>
-        <h1 className="font-display text-3xl font-extrabold text-bark-700">{detail.person.fullName}</h1>
+        <h1 className="font-display text-2xl font-extrabold text-bark-700 [overflow-wrap:anywhere]">{detail.person.fullName}</h1>
         <p className="text-bark-400 text-sm mt-1">{detail.contacts.length} contact method{detail.contacts.length !== 1 ? 's' : ''} · {detail.campRoles.length + detail.providerRoles.length} linked roles</p>
       </div>
 

@@ -45,6 +45,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
   const groups: Group[] = [
     { name: "Reviews", icon: ClipboardList, links: [
       { href: "/admin/review", label: "Camp changes", count: pendingCount },
+      { href: "/admin/trust", label: "Staff flags" },
       { href: checks, label: "Listing checks" },
       { href: "/admin/provider-review", label: "Provider changes", count: pendingProviderCount },
       { href: "/admin/directory", label: "Directory review" },
@@ -60,7 +61,6 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
       { href: "/admin/aggregators", label: "Discovery sources" },
     ] },
     { name: "Site administration", icon: Settings, links: [
-      { href: "/admin/trust", label: "Trust Ops", adminOnly: true },
       { href: "/admin/inbox", label: "Private requests", adminOnly: true },
       { href: "/admin/users", label: "User accounts", adminOnly: true },
     ] },

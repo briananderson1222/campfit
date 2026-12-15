@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { RecordFilters } from '@/components/admin/record-filters';
+import { areaName } from '@/lib/communities';
 import { useListHistory } from '@/lib/use-list-history';
 import { useMemo, useState } from 'react';
-import { Building2, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProviderWithStats } from '@/lib/types';
 
@@ -49,7 +51,8 @@ export function ProvidersTable({
         || provider.name.toLowerCase().includes(query)
         || (provider.domain ?? '').toLowerCase().includes(query)
         || (provider.city ?? '').toLowerCase().includes(query)
-        || provider.communitySlug.toLowerCase().includes(query);
+        || provider.communitySlug.toLowerCase().includes(query)
+        || areaName(provider.communitySlug).toLowerCase().includes(query);
       const matchesCommunity = communityFilter === 'ALL' || provider.communitySlug === communityFilter;
       const matchesPending = pendingFilter === 'ALL'
         || (pendingFilter === 'PENDING' && (provider.pendingProposals ?? 0) > 0)
@@ -68,88 +71,65 @@ export function ProvidersTable({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div className="glass-panel p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <Building2 className="h-5 w-5 text-pine-500" />
-            <span className="text-xs uppercase tracking-wide text-bark-300">Visible Providers</span>
-          </div>
-          <p className="font-display text-3xl font-extrabold text-bark-700">{filteredProviders.length}</p>
-        </div>
-        <div className={cn('glass-panel p-5', totalPending > 0 && 'border-amber-300/60 bg-amber-50/30')}>
-          <div className="mb-2 flex items-center justify-between">
-            <span
-              className={cn(
-                'flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold',
-                totalPending > 0 ? 'bg-amber-800 text-white' : 'bg-cream-300 text-bark-400',
-              )}
-            >
-              !
-            </span>
-            <span className="text-xs uppercase tracking-wide text-bark-300">Pending camp reviews</span>
-          </div>
-          <p className="font-display text-3xl font-extrabold text-bark-700">{totalPending}</p>
-        </div>
-      </div>
-
-      <div className="glass-panel p-4 space-y-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div className="flex-1">
-            <label htmlFor="providers-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Search</label>
+      <RecordFilters
+        active={[communityFilter, pendingFilter, crawlFilter].filter(value => value !== 'ALL').length}
+        reset={() => { setCommunityFilter('ALL'); setPendingFilter('ALL'); setCrawlFilter('ALL'); }}
+        summary={<>Showing {filteredProviders.length} of {providers.length} {archived} providers · {totalPending} pending camp reviews</>}
+        search={
+          <>
+            <label htmlFor="providers-search" className="mb-1 block text-sm font-semibold text-bark-500">Search</label>
             <input
               id="providers-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Provider, domain, city, or community"
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+              placeholder="Provider or city"
+              className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
             />
-          </div>
-          <div className="w-full lg:w-44">
-            <label htmlFor="providers-communityFilter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Community</label>
-            <select
-              id="providers-communityFilter"
-              value={communityFilter}
-              onChange={(event) => setCommunityFilter(event.target.value)}
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
-            >
-              {communityOptions.map((community) => (
-                <option key={community} value={community}>
-                  {community === 'ALL' ? 'All communities' : community}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="w-full lg:w-48">
-            <label htmlFor="providers-pendingFilter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Pending</label>
-            <select
-              id="providers-pendingFilter"
-              value={pendingFilter}
-              onChange={(event) => setPendingFilter(event.target.value as typeof pendingFilter)}
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
-            >
-              <option value="ALL">All providers</option>
-              <option value="PENDING">With pending proposals</option>
-              <option value="NO_PENDING">No pending proposals</option>
-            </select>
-          </div>
-          <div className="w-full lg:w-44">
-            <label htmlFor="providers-crawlFilter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Crawl Status</label>
-            <select
-              id="providers-crawlFilter"
-              value={crawlFilter}
-              onChange={(event) => setCrawlFilter(event.target.value as typeof crawlFilter)}
-              className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
-            >
-              <option value="ALL">All crawl states</option>
-              <option value="NEVER">Never crawled</option>
-              <option value="STALE">30+ days stale</option>
-            </select>
-          </div>
+          </>
+        }
+      >
+        <div className="min-w-0">
+          <label htmlFor="providers-communityFilter" className="mb-1 block text-sm font-semibold text-bark-500">Community</label>
+          <select
+            id="providers-communityFilter"
+            value={communityFilter}
+            onChange={(event) => setCommunityFilter(event.target.value)}
+            className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
+          >
+            {communityOptions.map((community) => (
+              <option key={community} value={community}>
+                {community === 'ALL' ? 'All communities' : areaName(community)}
+              </option>
+            ))}
+          </select>
         </div>
-        <p className="text-xs text-bark-400">
-          Showing {filteredProviders.length} of {providers.length} {archived} providers
-        </p>
-      </div>
+        <div className="min-w-0">
+          <label htmlFor="providers-pendingFilter" className="mb-1 block text-sm font-semibold text-bark-500">Pending</label>
+          <select
+            id="providers-pendingFilter"
+            value={pendingFilter}
+            onChange={(event) => setPendingFilter(event.target.value as typeof pendingFilter)}
+            className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
+          >
+            <option value="ALL">All providers</option>
+            <option value="PENDING">With pending proposals</option>
+            <option value="NO_PENDING">No pending proposals</option>
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="providers-crawlFilter" className="mb-1 block text-sm font-semibold text-bark-500">Crawl Status</label>
+          <select
+            id="providers-crawlFilter"
+            value={crawlFilter}
+            onChange={(event) => setCrawlFilter(event.target.value as typeof crawlFilter)}
+            className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
+          >
+            <option value="ALL">All crawl states</option>
+            <option value="NEVER">Never crawled</option>
+            <option value="STALE">30+ days stale</option>
+          </select>
+        </div>
+      </RecordFilters>
 
       {filteredProviders.length === 0 ? (
         <div className="glass-panel p-16 text-center">
@@ -182,7 +162,7 @@ export function ProvidersTable({
                       {provider.name}
                     </Link>
                     <p className="mt-0.5 text-xs text-bark-300">
-                      {[provider.city, provider.communitySlug].filter(Boolean).join(' · ')}
+                      {Array.from(new Set([provider.city, areaName(provider.communitySlug)].filter(Boolean))).join(' · ')}
                     </p>
                   </td>
                   <td className="hidden px-4 py-3 md:table-cell">

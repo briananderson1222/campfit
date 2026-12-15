@@ -1,3 +1,4 @@
+import { getStaffFlags } from '@/lib/admin/flag-repository';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
@@ -67,7 +68,8 @@ it('never widens empty moderator assignments to all providers or area records', 
   expect(await getProviders([])).toEqual([]);
   expect(await getProviders(['denver'])).toEqual([]);
   expect(await getProviders(null)).toHaveLength(1);
-  expect(await getDirectory([], 2027)).toMatchObject({ records: [], candidates: [], flags: [] });
+  expect(await getDirectory([], 2027)).toMatchObject({ records: [], candidates: [] });
+  expect(await getStaffFlags({ scope: [] })).toMatchObject({ flags: [], open: 0, closed: 0 });
 });
 
 it('alerts followers when an incomplete session gains qualifying hours', async () => {

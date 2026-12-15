@@ -34,17 +34,6 @@ export interface DirectoryRecord {
   matches: string[];
 }
 
-interface Flag {
-  id: string;
-  entityType: 'CAMP' | 'PROVIDER';
-  entityId: string;
-  name: string;
-  url: string;
-  comment: string;
-  status: string;
-  community: string;
-}
-
 interface Candidate {
   id: string;
   name: string;
@@ -60,7 +49,7 @@ interface Candidate {
 
 export async function getDirectory(scope: string[] | undefined, year: number) {
   const db = getPool();
-  const [entries, flags, candidates] = await Promise.all([
+  const [entries, candidates] = await Promise.all([
     db.query<DirectoryRecord>(
       `
       WITH logs AS (
@@ -112,17 +101,6 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       ORDER BY name, id`,
       [scope ?? null, year],
     ),
-    db.query<Flag>(
-      `SELECT f.id, f."entityType", f."entityId", f.comment, f.status, coalesce(c."websiteUrl",p."websiteUrl") url,
-        coalesce(c.name,p.name) name, coalesce(c."communitySlug",p."communitySlug") community
-      FROM "ReviewFlag" f
-      LEFT JOIN "Camp" c ON f."entityType"='CAMP' AND c.id=f."entityId"
-      LEFT JOIN "Provider" p ON f."entityType"='PROVIDER' AND p.id=f."entityId"
-      WHERE f.status='OPEN' AND coalesce(c.id,p.id) IS NOT NULL
-        AND ($1::text[] IS NULL OR coalesce(c."communitySlug",p."communitySlug") = ANY($1))
-      ORDER BY f."createdAt" DESC, f.id`,
-      [scope ?? null],
-    ),
     db.query<Candidate>(
       `SELECT id,name,city,"communitySlug","websiteUrl","sourceLabel","sourceKey",
       "provenanceExcerpt","possibleDuplicateOfName","aggregatorSourceId" FROM "ProviderCandidate"
@@ -150,7 +128,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
     matches.push(row);
     groups.set(bucket, matches);
   }
-  return { records: entries.rows, flags: flags.rows, candidates: candidates.rows };
+  return { records: entries.rows, candidates: candidates.rows };
 }
 
 export interface Decision {

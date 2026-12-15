@@ -1,3 +1,4 @@
+import { getStaffFlags, getOpenFlagCount, updateFlagStatus } from '@/lib/admin/flag-repository';
 import { editSeason } from '@/lib/admin/season-editor';
 import { matchCampProvider } from '@/lib/ingestion/discovery/match-camp-provider';
 import { rejectProviderCandidate } from '@/lib/ingestion/discovery/candidate-repository';
@@ -73,7 +74,7 @@ it('holds new programs on every public surface until the reviewed revision is pu
   const draft = rows.find((r) => r.id === 'hidden')!;
   expect(rows.some((r) => r.id === 'other')).toBe(false);
   expect(rows.find((r) => r.id === 'two')?.upcoming).toBe(1);
-  expect((await getDirectory(scoped, 2027)).flags.map((f) => f.comment)).toEqual(['Missing dates']);
+  expect((await getStaffFlags({ scope: scoped })).flags.map((f) => f.comment)).toEqual(['Missing dates']);
   expect((await getDistinctCommunities()).map((r) => r.communitySlug)).toEqual(['denver']);
   expect(await getCampSlugs()).toHaveLength(2);
   expect(await getCampBySlug('hidden')).toBeNull();
@@ -275,4 +276,20 @@ it('withdraws only the reviewed hours note and returns the intact session to the
   expect(await read()).toMatchObject({ missingHours:1, firstMissingHours:schedule.id });
   await expect(editSeason('two',action,actor)).rejects.toThrow('changed');
   expect((await db.query(`SELECT id FROM "CampChangeLog" WHERE "fieldName"='sessionHours'`)).rowCount).toBe(1);
+});
+
+it('keeps dashboard, search and flag decisions in sync across scoped communities', async () => {
+  await setup();
+  expect(await getOpenFlagCount(scoped)).toBe(1);
+  expect(await getOpenFlagCount(undefined)).toBe(2);
+  const { flags } = await getStaffFlags({scope: scoped, query: 'MISSING'});
+  expect(flags).toHaveLength(1);
+  expect(flags[0]).toMatchObject({ name: 'Discovery', url: 'https://arts.example/new' });
+  expect(await getStaffFlags({scope: scoped, query: 'Boulder'})).toMatchObject({open:0, closed:0, flags:[]});
+  const id = flags[0].id;
+  expect(await updateFlagStatus(id, 'RESOLVED', 'admin')).toMatchObject({status: 'RESOLVED'});
+  expect(await updateFlagStatus(id, 'DISMISSED', 'second')).toBeUndefined();
+  expect(await getOpenFlagCount(scoped)).toBe(0);
+  expect(await getStaffFlags({scope: scoped, closed:true})).toMatchObject({open:0, closed:1, flags:[{id, status:'RESOLVED'}]});
+  expect(await updateFlagStatus(id, 'OPEN', 'admin')).toMatchObject({status:'OPEN'});
 });

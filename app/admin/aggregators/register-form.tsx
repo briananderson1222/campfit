@@ -3,7 +3,7 @@
 import { areaName, staffAreas } from '@/lib/communities';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronUp, Loader2 } from 'lucide-react';
+import { Check, ChevronUp, Loader2, Plus } from 'lucide-react';
 import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
 import {
   buildRegisterPayload,
@@ -54,19 +54,19 @@ export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { 
     return (
       <button
         onClick={() => setExpanded(true)}
-        className="inline-flex items-center gap-1.5 px-4 py-2 bg-pine-600 hover:bg-pine-700 text-cream-100 text-sm font-semibold rounded-xl transition-colors"
+        className="btn-primary min-h-11 gap-1.5 text-sm"
       >
-        <span className="text-lg leading-none">+</span>
-        Register aggregator
+        <Plus size={17} aria-hidden />
+        Add source
       </button>
     );
   }
 
   return (
-    <div className="glass-panel p-6">
+    <div className="glass-panel p-4 sm:p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-display font-bold text-bark-700">Register a new aggregator</h2>
-        <button onClick={() => setExpanded(false)} className="text-bark-300 hover:text-bark-500">
+        <h2 className="font-display font-bold text-bark-700">Add a discovery source</h2>
+        <button aria-label="Close registration" onClick={() => setExpanded(false)} className="grid size-11 shrink-0 place-items-center text-bark-500">
           <ChevronUp className="w-4 h-4" />
         </button>
       </div>
@@ -76,12 +76,12 @@ export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { 
           <input
             value={form.name}
             onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-            className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
+            className="input-field min-h-11 text-base sm:text-sm"
             placeholder="Aggregator site name"
           />
         </Field>
         <Field label="Community">
-          <select aria-label="Community" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
+          <select aria-label="Community" className="input-field min-h-11 text-base sm:text-sm"
             value={form.communitySlug} onChange={e => setForm({ ...form, communitySlug: e.target.value })}>
             {(communities ?? staffAreas()).map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
           </select>
@@ -90,10 +90,10 @@ export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { 
           <input
             value={form.url}
             onChange={(event) => setForm((current) => ({ ...current, url: event.target.value }))}
-            className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
+            className="input-field min-h-11 text-base sm:text-sm"
             placeholder="https://..."
           />
-          {!urlValid && <p className="mt-1 text-xs text-red-600">Must be a valid http(s) URL</p>}
+          {!urlValid && <span role="alert" className="mt-1 block text-xs text-red-600">Enter an HTTP or HTTPS address.</span>}
         </Field>
         <Field label="Max pages">
           <input
@@ -101,7 +101,7 @@ export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { 
             min={1}
             value={form.maxPages}
             onChange={(event) => setForm((current) => ({ ...current, maxPages: event.target.value }))}
-            className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
+            className="input-field min-h-11 text-base sm:text-sm"
           />
         </Field>
         <Field label="Max depth">
@@ -110,17 +110,16 @@ export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { 
             min={1}
             value={form.maxDepth}
             onChange={(event) => setForm((current) => ({ ...current, maxDepth: event.target.value }))}
-            className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
+            className="input-field min-h-11 text-base sm:text-sm"
           />
         </Field>
       </div>
 
       <p className="mt-4 text-xs text-bark-400">
-        Registering does not crawl anything. Discovery stays blocked until an admin records a ToS review decision
-        on the aggregator&apos;s detail page.
+        Review the site’s terms on the next screen. Discovery stays off until approved.
       </p>
 
-      {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
 
       <div className="mt-5 flex items-center gap-3">
         <button
@@ -129,7 +128,7 @@ export function RegisterAggregatorForm({ defaultCommunitySlug, communities }: { 
           className="inline-flex items-center gap-2 rounded-xl bg-pine-600 px-4 py-2 text-sm font-semibold text-cream-50 transition-colors hover:bg-pine-700 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-          Register aggregator
+          Add source
         </button>
       </div>
     </div>
@@ -148,11 +147,11 @@ function Field({
   className?: string;
 }) {
   return (
-    <div className={className}>
-      <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">
+    <label className={className}>
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">
         {label}{required ? ' *' : ''}
-      </label>
+      </span>
       {children}
-    </div>
+    </label>
   );
 }
