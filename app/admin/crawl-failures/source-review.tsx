@@ -60,7 +60,15 @@ const input = 'input-field mt-1 text-base font-normal';
 const eyebrow = 'flex items-center gap-1.5 text-bark-500 font-medium text-xs';
 const heading = 'font-display text-lg font-bold leading-tight';
 
-export function ReviewCard({ camp, next }: { camp: SourceReview | null; next: string | null }) {
+export function ReviewCard({
+  camp,
+  next,
+  children,
+}: {
+  camp: SourceReview | null;
+  next: string;
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
@@ -77,22 +85,18 @@ export function ReviewCard({ camp, next }: { camp: SourceReview | null; next: st
           done={(result) => {
             setMessage(camp.name + ' · ' + result);
             startTransition(() => {
-              if (next) router.replace(next);
+              router.replace(next);
               router.refresh();
             });
           }}
         />
       ) : (
-        <section className="glass-panel p-6 text-center">
-          <CircleCheck className="mx-auto mb-3 text-pine-600" size={32} />
-          <h2 className={heading}>No listing checks due</h2>
-          <p className="mt-2 text-sm text-bark-500">
-            Proposed changes and technical failures have separate queues.
-          </p>
-          <Link className={link} href="/admin/review">
-            Review proposals <ChevronRight size={16} />
-          </Link>
-        </section>
+        children || (
+          <section className="glass-panel p-6 text-center">
+            <CircleCheck className="mx-auto mb-3 text-pine-600" size={32} />
+            <h2 className={heading}>No listing checks due</h2>
+          </section>
+        )
       )}
     </>
   );

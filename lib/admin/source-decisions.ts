@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { areaName } from '@/lib/communities';
 import { getPool } from '@/lib/db';
 import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { formatCampDate } from '@/lib/date-format';
@@ -19,6 +20,10 @@ type Issue = {
   id: string;
   area: string;
   requiresRender: boolean;
+  name: string;
+  provider: string | null;
+  website: string | null;
+  city: string | null;
   revision: string;
   run: string;
   attempted: string;
@@ -34,7 +39,8 @@ type Issue = {
 export async function sourceIssues(scope?: string[], id?: string, db: Db = getPool()) {
   const { rows } = await db.query<Issue>(
     `
- SELECT c.id, c."communitySlug" AS area,c.xmin::text AS revision,
+ SELECT c.id,c.name,c.city,c."websiteUrl" AS website,c."communitySlug" AS area,c.xmin::text AS revision,
+   coalesce(nullif(trim(c."organizationName"),''),CASE WHEN p."communitySlug"=c."communitySlug" THEN p.name END) AS provider,
    COALESCE(p."requiresRender",false) AS "requiresRender",
    coalesce(issue.run_id,d.run) AS run, coalesce(issue."startedAt",d.attempted)::text AS attempted,
    issue.error,issue.url,d.id AS previous,d.revisit IS NOT NULL AS due, d.note
@@ -116,6 +122,19 @@ function finding(row: Issue, website: string | null) {
     title: 'Has the provider posted an update?',
     label: 'Scheduled follow-up',
     detail: 'Check the current listing against the provider’s page.',
+  };
+}
+
+// Project only what the compact list displays. Never send logs, internal notes or versions with it.
+export function listingSummary(row: Issue) {
+  const area = areaName(row.area);
+  return {
+    id: row.id,
+    name: row.name,
+    area,
+    place: [row.provider !== row.name && row.provider, row.city || area].filter(Boolean).join(' · '),
+    reason: finding(row, row.website).label,
+    due: row.due,
   };
 }
 

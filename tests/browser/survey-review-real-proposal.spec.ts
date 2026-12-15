@@ -11,7 +11,7 @@ test('renders Survey workbench on a real pending proposal detail page', async ({
   const consoleErrors = collectConsoleErrors(page);
 
   await page.goto('/admin/review');
-  await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
 
   const firstProposal = page.locator('a[href^="/admin/review/"]').first();
   if (await firstProposal.count() === 0) {
@@ -45,7 +45,7 @@ test('persists Survey review decisions on a real pending proposal detail page', 
   const consoleErrors = collectConsoleErrors(page);
 
   await page.goto('/admin/review');
-  await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
 
   const firstProposal = page.locator('a[href^="/admin/review/"]').first();
   if (await firstProposal.count() === 0) {

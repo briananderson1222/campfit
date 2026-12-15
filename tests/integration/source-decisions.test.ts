@@ -1,6 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
-import { decideSource, sourceReview, sourceReviewIds, sourceHistory } from '@/lib/admin/source-decisions';
+import {
+  decideSource,
+  sourceReview,
+  sourceReviewIds,
+  sourceHistory,
+  sourceIssues,
+  listingSummary,
+} from '@/lib/admin/source-decisions';
 
 beforeAll(assertTestDatabase);
 afterAll(closeTestPool);
@@ -131,4 +138,13 @@ it('keeps technical failures, drafts and protected reviews out of the decision q
   await expect(decideSource(cmd, staff)).rejects.toMatchObject({ status: 409 });
   await db.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE id='farm'`);
   expect(await sourceReview('farm')).toBeNull();
+});
+
+it('projects a safe compact queue with the same reason and scope as the individual review', async () => {
+  expect(await sourceIssues(['boulder'])).toEqual([]);
+  const [row] = await sourceIssues(scope);
+  const summary = listingSummary(row);
+  expect(summary.name).toBe('Garden Club');
+  expect(summary.reason).toBe((await sourceReview('farm', scope))?.finding.label);
+  expect(JSON.stringify(summary)).not.toMatch(/private-text|farm.example|note|revision/);
 });

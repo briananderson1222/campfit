@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown, ClipboardList, Database, ExternalLink, LayoutDashboard, LogOut,
   Menu, RefreshCw, Settings, X, type LucideIcon,
@@ -36,11 +36,16 @@ interface Group {
 function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmin, moderatorCommunities, close }:
   AdminSidebarProps & { close?: () => void }) {
   const pathname = usePathname();
+  const show = useSearchParams().get('show');
+  const checks = '/admin/crawl-failures';
+  const diagnostics = checks + '?show=diagnostics';
+  const activePath = pathname === checks && ['diagnostics', 'failed', 'preserved'].includes(show ?? '') ? diagnostics : pathname;
   const router = useRouter();
   const [signOutFailed, setSignOutFailed] = useState(false);
   const groups: Group[] = [
     { name: "Reviews", icon: ClipboardList, links: [
       { href: "/admin/review", label: "Camp changes", count: pendingCount },
+      { href: checks, label: "Listing checks" },
       { href: "/admin/provider-review", label: "Provider changes", count: pendingProviderCount },
       { href: "/admin/directory", label: "Directory review" },
     ] },
@@ -51,7 +56,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
     ] },
     { name: "Crawling", icon: RefreshCw, links: [
       { href: "/admin/crawls", label: "Crawl monitor" },
-      { href: "/admin/crawl-failures", label: "Crawl follow-up" },
+      { href: diagnostics, label: "Crawler diagnostics" },
       { href: "/admin/aggregators", label: "Discovery sources" },
     ] },
     { name: "Site administration", icon: Settings, links: [
@@ -60,7 +65,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
       { href: "/admin/users", label: "User accounts", adminOnly: true },
     ] },
   ];
-  const active = (href: string) => pathname === href || (href !== '/admin' && pathname.startsWith(href + '/'));
+  const active = (href: string) => activePath === href || (href !== '/admin' && pathname.startsWith(href + '/'));
   function link({ href, label, count }: Destination) {
     const current = active(href);
     return (
@@ -102,7 +107,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
       </div>
       {close && <button aria-label="Close admin menu" className="rounded-xl p-3 hover:bg-pine-600" onClick={close}><X size={20}/></button>}
     </div>
-    <nav key={pathname} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
+    <nav key={activePath} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
       {link({ href: '/admin', label: 'Dashboard' })}
       {groups.map(({name, icon: Icon, links}) => {
         const items = links.filter(item => isAdmin || !item.adminOnly);
@@ -114,7 +119,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
             selected && "text-white")}>
             <Icon size={17} aria-hidden />{name}
             {!!total && <span className="rounded-full bg-pine-100 px-2 py-0.5 text-xs font-bold text-pine-900 group-open:hidden">
-              {total > 99 ? "99+" : total}<span className="sr-only"> pending changes</span>
+              {total > 99 ? "99+" : total} {total === 1 ? "change" : "changes"}
             </span>}
             <ChevronDown size={16} aria-hidden className="ml-auto transition-transform group-open:rotate-180"/>
           </summary>

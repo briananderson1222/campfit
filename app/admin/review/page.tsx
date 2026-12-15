@@ -142,7 +142,11 @@ export default async function ReviewQueuePage(
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
-          <h1 className="font-display text-3xl font-extrabold text-bark-700">Review Queue</h1>
+          <h1 className="font-display text-3xl font-extrabold text-bark-700">Camp changes</h1>
+          {tab === 'proposals' && <p className="mt-1 text-sm text-bark-500">
+            Approve, edit or reject suggested changes.{' '}
+            <Link className="font-semibold underline text-pine-700" href="/admin/crawl-failures">Check unmatched listings</Link>
+          </p>}
           {rankedCount < proposalTotal && <p>Showing {rankedCount} of {proposalTotal} proposals. Use a filter to narrow the queue.</p>}
         </div>
         <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="text-sm font-semibold underline py-2">Decision history</Link>
