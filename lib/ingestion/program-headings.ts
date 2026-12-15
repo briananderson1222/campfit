@@ -1,6 +1,9 @@
 // Reviewed headings on a shared program page. Never strip a venue or
 // provider from arbitrary names (many branches run the same program).
-const lakewoodPage = 'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps';
+const lakewoodPages = new Set([
+  'https://www.lakewood.org/Government/Departments/Community-Resources/Programs-and-Activities/Camps',
+  'https://www.lakewoodco.gov/Local-Government/Departments/Community-Resources/Programs-and-Activities/Camps',
+]);
 
 const headings = new Map([
   ['summer-day-camp', 'Camp E.C.O.'],
@@ -13,7 +16,7 @@ export const venueReader = 'brighton-day-programs-v1';
 export const sectionReader = 'lakewood-program-ages-v1';
 
 export function providerHeading(url: string, community: string, slug: string, listing: string) {
-  if (community !== 'denver' || url !== lakewoodPage) return;
+  if (community !== 'denver' || !lakewoodPages.has(url)) return;
   const heading = headings.get(slug);
   if (heading && listing === 'Lakewood • ' + heading) return heading;
 }

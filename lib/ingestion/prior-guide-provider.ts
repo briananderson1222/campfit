@@ -1,4 +1,5 @@
 import { prepareAndChunk, type ExtractionProposal } from '@kontourai/traverse';
+import { load } from 'cheerio';
 import { summerYear } from '@/lib/types';
 import { lakewoodHeadings, sectionReader } from './program-headings';
 import { priorCalendar } from './schedule-documents';
@@ -33,14 +34,38 @@ function sections(text: string) {
   return rows;
 }
 
-// Called only for a matching community, URL, listing name and slug. A new
-// season anywhere on the page returns the whole request to normal extraction.
+// Lakewood now omits the year on the registration notice. Require the city
+// PDF and embedded guide to agree before treating the guide as historical.
+// Iframe sources aren't part of the prepared text. Never fetch them here.
+function earlierGuide(body: string, url: string, text: string, season: number) {
+  const $ = load(body);
+  const frames = $('iframe[src]').toArray().map(node => $(node).attr('src')!);
+  const current = (s: string) => [...s.matchAll(/(?<!\d)20\d\d(?!\d)/g)].some(m => Number(m[0]) >= season);
+  if (current(text) || frames.some(current)) return false;
+  if (!frames.length) return /Registration for 20\d\d camps is open now\./.test(text);
+  if (frames.length !== 1) return false;
+  const embed = URL.parse(frames[0]);
+  if (embed?.origin !== 'https://e.issuu.com' || embed.pathname !== '/embed.html' ||
+      embed.searchParams.get('u') !== 'cityoflakewood') return false;
+  const year = /^lakewood_(20\d\d)_summer_camps_guide$/.exec(embed.searchParams.get('d') ?? '')?.[1];
+  if (!year || Number(year) >= season) return false;
+  const source = new URL(url);
+  const years = new Set<string>();
+  for (const node of $('a[href]').toArray()) {
+    const pdf = URL.parse($(node).attr('href')!, source);
+    if (pdf?.origin !== source.origin) continue;
+    const copy = /\/accessibility-copy-of-camps-guide-(20\d\d)\.pdf$/.exec(pdf.pathname);
+    if (copy) years.add(copy[1]);
+  }
+  return years.size === 1 && years.has(year);
+}
+
+// Called only for a matching community, URL, listing name and slug.
 export const priorGuideProvider: SnapshotProvider = snapshot => {
   const season = summerYear(new Date());
   if (snapshot.contentType !== 'html' || !priorCalendar(snapshot.body, snapshot.url, season)) return;
   const { fullText } = prepareAndChunk(snapshot.body, 'html');
-  if (!/Registration for 20\d\d camps is open now\./.test(fullText) ||
-      [...fullText.matchAll(/(?<!\d)20\d\d(?!\d)/g)].some(m => Number(m[0]) >= season)) return;
+  if (!earlierGuide(snapshot.body, snapshot.url, fullText, season)) return;
 
   const rows = sections(fullText);
   return {
