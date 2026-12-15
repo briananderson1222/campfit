@@ -2697,10 +2697,10 @@ test('history restores each list, keeps filters on reload and never puts the que
 test('a phone moderator opens a proposal directly and can jump to a missing field', async ({ page }) => {
   const db = getTestPool();
   await db.query(`INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category) VALUES
-    ('studio','studio','Studio Art','https://studio.example/','denver','SUMMER_DAY','ARTS'),
-    ('robot','robot','Robotics Club','https://robot.example/','denver','SUMMER_DAY','STEM');
+    ('compact-studio','compact-studio','Studio Art','https://compact-studio.example/','denver','SUMMER_DAY','ARTS'),
+    ('compact-robot','compact-robot','Robotics Club','https://compact-robot.example/','denver','SUMMER_DAY','STEM');
     INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel") VALUES
-    ('studio-review','studio','https://studio.example/', '{"description":{"old":null,"new":"Learn to draw."}}',0.9,'fixture')`);
+    ('compact-studio-review','compact-studio','https://compact-studio.example/', '{"description":{"old":null,"new":"Learn to draw."}}',0.9,'fixture')`);
   try {
     await page.setViewportSize({ width: 320, height: 800 });
     await login(page, 'moderator', '/admin/camps');
@@ -2711,33 +2711,38 @@ test('a phone moderator opens a proposal directly and can jump to a missing fiel
     await expect(record.getByText('Missing fields')).toBeHidden();
     await expect(list).not.toContainText('Forest School');
     const review = record.getByRole('link', { name: 'Review proposal for Studio Art' });
-    await expect(review).toHaveAttribute('href', '/admin/review/studio-review?campId=studio');
+    await expect(review).toHaveAttribute('href', '/admin/review/compact-studio-review?campId=compact-studio');
     await details.click();
     await expect(record.getByRole('button', { name: /Recrawl/ })).toHaveCount(0);
     await expect(record.getByRole('link', { name: 'Upcoming dates' })).toHaveAttribute(
       'href',
-      '/admin/camps/studio#schedules',
+      '/admin/camps/compact-studio#schedules',
     );
     await expect(record.getByRole('link', { name: 'Price' })).toHaveAttribute(
       'href',
-      '/admin/camps/studio#pricing',
+      '/admin/camps/compact-studio#pricing',
     );
     const other = list.getByRole('listitem').filter({ hasText: 'Robotics Club' });
     await expect(other.getByRole('link', { name: /Add dates/ })).toHaveAttribute(
       'href',
-      '/admin/camps/robot#schedules',
+      '/admin/camps/compact-robot#schedules',
     );
     await other.getByRole('button', { name: /Details/ }).click();
     await expect(other.getByRole('button', { name: /Recrawl/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    const search = page.getByPlaceholder('Camp or URL');
+    await search.fill('Studio Art');
     await record.getByRole('link', { name: 'Neighborhood' }).click();
-    await expect(page.locator('#camp-neighborhood:target')).toBeInViewport();
+    await expect(page).toHaveURL(/compact-studio#camp-neighborhood$/);
+    await expect(page.locator('#camp-neighborhood')).toBeFocused();
+    await expect(page.locator('#camp-neighborhood')).toBeInViewport();
     await page.goBack();
+    await expect(search).toHaveValue('Studio Art');
     await review.click();
-    await expect(page).toHaveURL(/review\/studio-review\?campId=studio$/);
+    await expect(page).toHaveURL(/review\/compact-studio-review\?campId=compact-studio$/);
     await expect(page.getByRole('navigation', { name: 'Review navigation' })).toContainText('1 of 1');
   } finally {
-    await db.query(`DELETE FROM "Camp" WHERE id IN ('studio','robot')`);
+    await db.query(`DELETE FROM "Camp" WHERE id IN ('compact-studio','compact-robot')`);
   }
 });
 

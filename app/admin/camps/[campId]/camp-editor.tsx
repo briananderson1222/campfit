@@ -212,7 +212,7 @@ function NeighborhoodField({ campId, value, communitySlug }: { campId: string; v
   }
 
   return (
-    <div id="camp-neighborhood" className="group scroll-mt-24 rounded-lg target:ring-2 target:ring-pine-500 target:ring-offset-4">
+    <div id="camp-neighborhood" tabIndex={-1} className="group scroll-mt-24 rounded-lg focus:ring-2 focus:ring-pine-500 focus:ring-offset-4">
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">Neighborhood</dt>
       <dd className="flex items-start gap-2">
         {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
@@ -446,7 +446,7 @@ function EditableField({
   }
 
   return (
-    <div id={'camp-' + field} className="group scroll-mt-24 rounded-lg target:ring-2 target:ring-pine-500 target:ring-offset-4">
+    <div id={'camp-' + field} tabIndex={-1} className="group scroll-mt-24 rounded-lg focus:ring-2 focus:ring-pine-500 focus:ring-offset-4">
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">{label}</dt>
       <FieldTimelineNote timeline={timeline} className="mb-1 text-[11px] text-bark-300" />
       <dd className="flex items-start gap-2">
@@ -658,6 +658,17 @@ export function CampEditor({
   siteHints?: SiteHint[]; domain?: string; provider?: Provider | null;
   coverage?: CoverageResult | null;
 }) {
+  // Next updates history without setting the browser's CSS :target on a client transition.
+  // Move keyboard focus with the viewport so Tab reaches the editor for the requested field.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith('camp-') && id !== 'schedules' && id !== 'pricing') return;
+    const target = document.getElementById(id);
+    if (!target || target.getAttribute('tabindex') !== '-1') return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [camp.id]);
+
   const fieldSources = camp.fieldSources;
   const [attestError, setAttestError] = useState<string | null>(null);
   const fieldTimeline = camp.fieldTimeline ?? {};
@@ -831,7 +842,7 @@ export function CampEditor({
         isAttested={isAttested('ageGroups')} onAttest={attestProp('ageGroups')} />
 
       {(!camp.archivedAt || camp.schedules.length > 0) && (
-        <div id="schedules" className="glass-panel scroll-mt-20 p-5">
+        <div id="schedules" tabIndex={-1} className="glass-panel scroll-mt-20 p-5 focus:ring-2 focus:ring-pine-500">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">
               Schedules ({camp.schedules.length} session{camp.schedules.length !== 1 ? 's' : ''})
@@ -861,7 +872,7 @@ export function CampEditor({
       )}
 
       {(!camp.archivedAt || camp.pricing.length > 0) && (
-        <div id="pricing" className="glass-panel scroll-mt-20 p-5">
+        <div id="pricing" tabIndex={-1} className="glass-panel scroll-mt-20 p-5 focus:ring-2 focus:ring-pine-500">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Pricing</h2>
             {camp.pricing.length > 0 && <AttestInlineButton isAttested={isAttested('pricing')} onAttest={attestProp('pricing')} />}
