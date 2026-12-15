@@ -74,7 +74,8 @@ export const DEFAULT_RENDER_TIMEOUT_MS = 30_000;
  * it in this file's imports.
  */
 export interface CampfitRenderTelemetry {
-  /** Fully-rendered page HTML — the same shape a plain fetch's res.text() returns. */
+  status: number;
+  /** Error responses carry no page content. */
   html: string;
   /** Wall-clock time (ms) the render took, start to finish. */
   durationMs: number;
@@ -309,19 +310,27 @@ export async function renderPage(
     );
     let usedNetworkidleFallback = false;
     const navigationUrl = pinnedNavigation?.url.href ?? url;
+    let response;
     try {
-      await page.goto(navigationUrl, { waitUntil: "networkidle", timeout: timeoutMs });
+      response = await page.goto(navigationUrl, { waitUntil: "networkidle", timeout: timeoutMs });
     } catch (err) {
       if (!isTimeoutError(err)) throw err;
       usedNetworkidleFallback = true;
       console.warn(
         `[render-fetch] networkidle wait timed out for ${url} after ${timeoutMs}ms; retrying with domcontentloaded`
       );
-      await page.goto(navigationUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+      response = await page.goto(navigationUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
     }
 
-    const html = await page.content();
-    return { html, durationMs: Date.now() - start, usedNetworkidleFallback };
+    // Playwright resolves goto() for error pages. Traverse would otherwise
+    // store their HTML as a successful rendered snapshot.
+    if (!response) throw new Error("Browser navigation returned no response");
+    const status = response.status();
+    // Traverse rejects non-2xx via RenderResult.status, but accepts partial
+    // and empty 2xx responses as successful documents.
+    if (status >= 200 && status < 300 && status !== 200) throw new Error(`Incomplete browser response (HTTP ${status})`);
+    const html = status === 200 ? await page.content() : "";
+    return { status, html, durationMs: Date.now() - start, usedNetworkidleFallback };
   } finally {
     await page?.close().catch(() => {});
     if (ownsBrowser) await browser.close().catch(() => {});
@@ -395,7 +404,7 @@ export function createCampfitRenderImpl(opts: CreateCampfitRenderImplOptions = {
       ? [`render: networkidle fallback used after networkidle timeout (${timeoutMs}ms)`]
       : undefined;
 
-    return { html: result.html, warnings };
+    return { html: result.html, status: result.status, warnings };
   };
 }
 

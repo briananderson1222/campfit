@@ -322,6 +322,7 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
                   {new URL(p.final ?? p.url).pathname}
                 </a>
                 <p>
+                  {p.rendered && 'Browser check · Review only · '}
                   {p.error
                     ? dateReadGuidance(p.error)
                     : p.dates?.length

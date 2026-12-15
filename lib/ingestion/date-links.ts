@@ -84,6 +84,8 @@ export function dateLeads(proof: DatePage[], year: number) {
 // Older observations have only Traverse's broad failure kind.
 export function dateReadGuidance(error: string) {
   switch (error) {
+    case 'browser':
+      return 'Only a loading screen appeared. Check the program in a browser.';
     case 'redirect':
     case 'too-many-redirects':
       return 'The link redirects. Check the destination and save the official program page.';

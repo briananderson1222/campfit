@@ -116,21 +116,24 @@ function RequiresRenderToggle({ providerId, initial }: { providerId: string; ini
 
   return (
     <div className="group flex gap-3 py-2.5 border-b border-cream-200/50 dark:border-bark-600/30 last:border-0">
-      <dt className="text-xs text-bark-300 uppercase tracking-wide w-36 shrink-0 pt-1">Requires Render</dt>
+      <dt className="text-xs text-bark-300 uppercase tracking-wide w-36 shrink-0 pt-1">Page loading</dt>
       <dd className="flex-1 min-w-0">
         <button
           aria-pressed={value}
           onClick={toggle}
           disabled={saving}
-          title={value ? 'Disable rendered fetch' : 'Enable rendered fetch'}
+          aria-label="Always use a browser for this provider"
+          title={value ? 'Use automatic detection' : 'Always use a browser'}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-bark-600 dark:text-cream-300 disabled:opacity-50"
         >
           {value ? <ToggleRight className="w-4 h-4 text-pine-500" /> : <ToggleLeft className="w-4 h-4 text-bark-300" />}
-          {value ? 'Rendered (headless browser)' : 'Plain fetch'}
+          {value ? 'Always use a browser' : 'Automatic'}
         </button>
         {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
         <p className="text-xs text-bark-200 mt-0.5">
-          Turn this on if camp details only appear after JavaScript runs. Use the Weekly Camp Scraper workflow to refresh these camps. The admin site cannot run a browser.
+          {value
+            ? 'Only scheduled crawls and the GitHub workflow can open this provider in a browser.'
+            : 'Scheduled crawls try a browser if the page shows a loading screen. Turn this on if details still go missing.'}
         </p>
       </dd>
     </div>

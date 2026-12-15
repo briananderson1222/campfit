@@ -187,6 +187,10 @@ async function testNetworkidleFallback(baseUrl: string) {
 async function testRenderImplSurfacesFallbackWarning(baseUrl: string) {
   const renderImpl = createCampfitRenderImpl({ testOnlyAllowedLoopbackOrigins: [baseUrl] });
 
+  const missing = await renderImpl(`${baseUrl}/missing-program`, { userAgent: "fixture", timeoutMs: 5000 });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.html, "");
+
   const fallbackResult = await renderImpl(`${baseUrl}/hang-page`, {
     userAgent: "unused-by-campfit-renderer",
     timeoutMs: 800,

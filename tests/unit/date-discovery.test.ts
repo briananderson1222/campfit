@@ -52,6 +52,9 @@ it('does not turn a season announcement or holiday widget into a session', () =>
     readDatePage('June 2–August 13, 2027<script>HOLIDAY_CAMP_DAYS=["2027-01-19"]</script>', subject, now),
   ).toMatchObject({ dates: [], hints: ['June 2–August 13, 2027', '2027-01-19'] });
 });
+it('keeps browser results for review even when their dates match the booking page', () => {
+  expect(agreedDates(root, booking, [{ ...pages[0], rendered: true }, pages[1]], +now)).toEqual([]);
+});
 it('requires exact, current, distinct provider and approved booking captures', () => {
   const agree = (items: Parameters<typeof agreedDates>[2]) => agreedDates(root, booking, items, +now);
   expect(agree(pages)).toEqual(['2027-06-01/2027-06-05']);

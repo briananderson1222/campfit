@@ -282,6 +282,39 @@ describe('program identity and citation checks before applying a proposal', () =
     });
   });
 
+  it('renders a loader before extraction and skips a second model call on identical rendered content', async () => {
+    const id = await seedCamp();
+    fixture.html = `<html><body><div hidden>Widget failed to load.</div>
+      <div data-state="${'x'.repeat(5000)}"></div><app-root><div class="spinner-border"></div></app-root>
+      <script src="main.js"></script></body></html>`;
+    const unavailable = await crawl([id]);
+    expect(classifyError(unavailable.entry(id).error!)).toBe('BROWSER_REQUIRED');
+    expect(modelRequests()).toBe(0);
+    const stalled = vi.fn(async () => ({ html: fixture.html }));
+    const failed = await crawl([id], { fetchOptions: { renderImpl: stalled } });
+    expect(stalled).toHaveBeenCalledOnce();
+    expect(classifyError(failed.entry(id).error!)).toBe('BROWSER_REQUIRED');
+    expect(modelRequests()).toBe(0);
+    expect((await campRow(id)).lastCrawledAt).toBeNull();
+    fixture.proposals = [
+      { fieldPath: 'items[].name', value: CAMP_NAME, excerpt: CAMP_NAME, pathIndices: [0] },
+      { fieldPath: 'items[].registrationStatus', value: 'CLOSED', excerpt: 'Registration closed', pathIndices: [0] },
+    ];
+    const renderImpl = vi.fn(async () => ({
+      html: `<main><h2>2024 Music Summer Camps</h2><h2>${CAMP_NAME}</h2><p>Registration closed</p></main>`,
+    }));
+    const result = await crawl([id], { fetchOptions: { renderImpl } });
+    expect(result.entry(id).error).toBeFalsy();
+    expect(result.entry(id).calendarWarning).toContain('2024');
+    expect(renderImpl).toHaveBeenCalledOnce();
+    expect(modelRequests()).toBe(1);
+    const repeated = await crawl([id], { fetchOptions: { renderImpl } });
+    expect(repeated.entry(id).skipped).toBe('content_unchanged');
+    expect(renderImpl).toHaveBeenCalledTimes(2);
+    expect(modelRequests()).toBe(1);
+    expect(await proposalsFor(id)).toEqual([]);
+  });
+
   it('uses the workflow renderer for a provider that requires it and fails closed without one', async () => {
     const campId = await seedCamp();
     const db = getTestPool();
@@ -298,12 +331,17 @@ describe('program identity and citation checks before applying a proposal', () =
     const provider = await providerRecrawl(request(), { params: Promise.resolve({ providerId: 'pine' }) });
     for (const response of [manual, provider]) {
       expect(response.status).toBe(409);
-      expect((await response.json()).error).toContain('Weekly Camp Scraper');
+      expect((await response.json()).error).toContain('Refresh queue');
     }
     expect((await db.query('SELECT id FROM "CrawlRun"')).rows).toHaveLength(0);
     const first = await crawl([campId]);
     expect(first.stored.errorCount).toBe(1);
     expect(classifyError(first.stored.errorLog[0]!.error)).toBe('BROWSER_REQUIRED');
+    expect(modelRequests()).toBe(0);
+    const stalled = await crawl([campId], { fetchOptions: { renderImpl: async () => ({
+      html: '<body><app-root><div class="spinner-border"></div></app-root><script src="main.js"></script></body>',
+    }) } });
+    expect(classifyError(stalled.entry(campId).error!)).toBe('BROWSER_REQUIRED');
     expect(modelRequests()).toBe(0);
     const renderImpl = vi.fn(async () => ({ html: `<main><h1>${CAMP_NAME}</h1><p>Denver</p></main>` }));
     const next = await crawl([campId], { fetchOptions: { renderImpl } });
