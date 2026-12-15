@@ -50,6 +50,7 @@ export function TrustBadge({
   if (variant === "dot") {
     return (
       <span
+        role="img"
         className={cn("inline-flex items-center", className)}
         title={status.accessibleName}
         aria-label={status.accessibleName}
@@ -77,6 +78,7 @@ export function TrustBadge({
         className,
       )}
       title={status.accessibleName}
+      role="img"
       aria-label={status.accessibleName}
       data-trust={verified ? "verified" : "unverified"}
       data-evidence-state={status.evidenceState}

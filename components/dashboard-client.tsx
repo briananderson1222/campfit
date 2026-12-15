@@ -198,10 +198,10 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className={cn("badge", categoryColor)}>
+                      <span className={cn("badge badge-contrast", categoryColor)}>
                         {CATEGORY_LABELS[primaryCategory(camp)]}
                       </span>
-                      <span className={cn("badge", status.color)}>
+                      <span className={cn("badge badge-contrast", status.color)}>
                         {status.label}
                       </span>
                     </div>
@@ -215,7 +215,7 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
                   <button
                     disabled={isSaving(saved.campId) || updating !== null}
                     onClick={() => removeCamp(saved.id, saved.campId)}
-                    className="p-2 rounded-xl hover:bg-red-50 text-bark-300 hover:text-red-400 transition-colors shrink-0"
+                    className="p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-950 text-bark-300 hover:text-red-700 dark:hover:text-red-200 transition-colors shrink-0"
                     title="Remove from saved"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -256,7 +256,7 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
                         href={camp.websiteUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-2 rounded-lg hover:bg-cream-200 text-bark-300 hover:text-pine-500 transition-colors"
+                        className="p-2 rounded-lg hover:bg-cream-200 dark:hover:bg-pine-800 text-bark-300 hover:text-pine-500 transition-colors"
                         title="Visit camp website"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />

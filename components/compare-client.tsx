@@ -166,7 +166,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                     <div className="glass-panel p-4 text-left relative group">
                       <button
                         onClick={() => removeCamp(camp.slug)}
-                        className="absolute top-0 right-0 p-3.5 rounded-lg hover:bg-red-50 text-bark-500 dark:text-cream-200 hover:text-red-400 transition-all"
+                        className="absolute top-0 right-0 p-3.5 rounded-lg hover:bg-red-50 dark:hover:bg-bark-600 text-bark-500 dark:text-cream-200 hover:text-red-400 transition-all"
                         aria-label={`Remove ${camp.name} from comparison`}
                         title="Remove from comparison"
                       >
@@ -175,7 +175,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                       <div className="flex flex-wrap gap-1.5 mb-2 pr-6">
                         <span
                           className={cn(
-                            "badge text-[10px]",
+                            "badge badge-contrast text-[10px]",
                             CATEGORY_COLORS[primaryCategory(camp)]
                           )}
                         >
@@ -183,7 +183,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                         </span>
                         <span
                           className={cn(
-                            "badge text-[10px]",
+                            "badge badge-contrast text-[10px]",
                             STATUS_CONFIG[camp.registrationStatus].color
                           )}
                         >
@@ -314,7 +314,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                                   "w-7 h-7 rounded-lg flex items-center justify-center text-[9px] font-medium",
                                   available
                                     ? "bg-pine-500 text-white"
-                                    : "bg-cream-200 text-bark-300"
+                                    : "bg-cream-200 text-bark-400 dark:bg-bark-600 dark:text-cream-300"
                                 )}
                                 title={`${week.label}: ${available ? "Available" : "Not available"}`}
                               >
@@ -403,7 +403,7 @@ function CompareRow({
     <tr className="border-t border-cream-300/60">
       <td className="pr-3 py-3 align-top whitespace-nowrap">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-bark-400 uppercase tracking-wide">
-          <span className="text-pine-400">{icon}</span>
+          <span className="text-pine-500">{icon}</span>
           {label}
         </div>
       </td>

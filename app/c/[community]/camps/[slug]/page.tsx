@@ -168,16 +168,16 @@ export default async function CommunityDetailPage(
       {/* Header */}
       <div className="mb-8 animate-fade-up">
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className={cn("badge", categoryColor)}>
+          <span className={cn("badge badge-contrast", categoryColor)}>
             {CATEGORY_LABELS[campCategory]}
           </span>
           <span
-            className="badge bg-clay-100 text-clay-500"
+            className="badge badge-contrast bg-clay-100 text-clay-500"
             title={CAMP_TYPE_DESCRIPTIONS[campTypeVal]}
           >
             {CAMP_TYPE_LABELS[campTypeVal]}
           </span>
-          <span className={cn("badge", status.color)}>{status.label}</span>
+          <span className={cn("badge badge-contrast", status.color)}>{status.label}</span>
           <DateEvidence camp={{...camp, dateChecks:checkedDays(camp, checks)}} dates={camp.schedules} />
         </div>
 

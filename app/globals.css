@@ -252,6 +252,26 @@
     @apply bg-bark-800/80 border-bark-600/30;
   }
 
+}
+
+/* Tailwind emits foreground utilities after components. Keep these rules
+   in the same layer as the utilities they adapt. */
+@layer utilities {
+  html.light :is(.text-bark-200, .text-bark-300),
+  html.light :is(input, textarea)::placeholder {
+    color: #726164;
+    opacity: 1;
+  }
+  html.light :is(.text-amber-400, .text-amber-500, .text-amber-600, .text-amber-700) {
+    color: var(--color-amber-800);
+  }
+  html.light :is(.text-red-400, .text-red-500, .text-red-600) {
+    color: var(--color-red-700);
+  }
+  html.light .text-clay-500 { color: #85502b; }
+  html.light .admin-workspace .text-pine-400 { color: var(--color-pine-500); }
+  html.light .week-cell-unavailable { color: var(--color-bark-400); }
+
   /*
    * Dark mode text bridge.
    * Many screens use the light-theme bark scale directly; on the dark body
@@ -282,6 +302,7 @@
     color: var(--color-cream-400);
   }
 
+  .dark body .text-pine-800:not([class*="dark:text-"]),
   .dark body .text-pine-700:not([class*="dark:text-"]),
   .dark body .hover\:text-pine-700:not([class*="dark:hover:text-"]):hover,
   .dark body .text-pine-600:not([class*="dark:text-"]),
@@ -291,6 +312,7 @@
     color: var(--color-pine-200);
   }
 
+  .dark body .hover\:text-pine-800:not([class*="dark:hover:text-"]):hover,
   .dark body .text-pine-400:not([class*="dark:text-"]),
   .dark body .hover\:text-pine-400:not([class*="dark:hover:text-"]):hover,
   .dark body .text-pine-300:not([class*="dark:text-"]),
@@ -334,6 +356,9 @@
     color: var(--color-cream-300);
   }
 
+}
+
+@layer components {
   .dark .city-picker-title {
     @apply text-cream-100;
   }

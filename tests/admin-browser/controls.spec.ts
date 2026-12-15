@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { expectCrawlFollowUp, expectRefreshFilters } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
 import { SUMMER_WEEKS } from '../../lib/types';
@@ -14,6 +15,56 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForURL('http://127.0.0.1:3198' + path);
 }
+
+test('trust review, editors and family pages meet accessibility checks in both themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await login(page);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const path of ['/admin/trust', '/admin/camps/clay', '/admin/providers/arts',
+      '/admin/crawl-failures', '/c/denver', '/c/denver/camps/print', '/calendar']) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
+      await expect(page.locator('h1').first()).toBeVisible();
+      await page.addScriptTag({ content: axe.source });
+      const violations = await page.evaluate(async () => {
+        const result = await (window as typeof window & { axe: typeof axe }).axe.run({
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        });
+        return result.violations.map(({ id, nodes }) => ({ id, selectors: nodes.map(n => n.target) }));
+      });
+      expect.soft(violations, colorScheme + ' ' + path).toEqual([]);
+    }
+  }
+});
+
+test('Trust Ops identifies records, updates counts and reaches older flags on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page, 'admin', '/admin/trust');
+  const flags = page.getByRole('region', { name: 'Review flags' });
+  const flag = flags.getByRole('article').filter({ hasText: 'Check closing date' });
+  await expect(flag.getByRole('link', { name: 'Printmaking' })).toHaveAttribute('href', '/admin/camps/print');
+  await flag.getByRole('button', { name: 'Resolve' }).click();
+  await expect(flags).toContainText('0 open · 1 total');
+  await flag.getByRole('button', { name: 'Reopen' }).click();
+  await expect(flags).toContainText('1 open · 1 total');
+  const db = getTestPool();
+  try {
+    await db.query(`INSERT INTO "ReviewFlag" (id, "entityType", "entityId", comment, "createdBy", "createdAt")
+      SELECT 'paging-' || n, 'PROVIDER', 'arts', 'More flags', 'admin', now() + interval '1 day'
+      FROM generate_series(1,25) n`);
+    await page.reload();
+    await expect(flags).toContainText('26 open · 26 total');
+    await expect(flags.getByRole('link', { name: 'Maple Arts' }).first()).toHaveAttribute('href', '/admin/providers/arts');
+    await flags.getByRole('link', { name: 'Next' }).click();
+    await expect(flag).toBeVisible();
+    await expect(flags).toContainText('Page 2 of 2');
+    await flags.getByRole('link', { name: 'Previous' }).click();
+    await expect(flags).toContainText('Page 1 of 2');
+  } finally {
+    await db.query(`DELETE FROM "ReviewFlag" WHERE id LIKE 'paging-%'`);
+  }
+});
 
 test('empty browser posts count once in public activity and honor opt-outs', async ({ page }) => {
   const db = getTestPool();

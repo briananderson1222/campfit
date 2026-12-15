@@ -59,7 +59,7 @@ export default async function AdminCampDetailPage(props: { params: Promise<{ cam
   return (
     <div>
       <div className="flex items-center gap-3 mb-6">
-        <Link href="/admin/camps" className="text-bark-300 hover:text-bark-500 transition-colors">
+        <Link href="/admin/camps" aria-label="Back to camps" className="text-bark-300 hover:text-bark-500 transition-colors">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div className="flex-1 min-w-0">

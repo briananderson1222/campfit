@@ -141,6 +141,7 @@ export function CampFieldValue({
       {safeHref && (
         <a
           href={safeHref}
+          aria-label={field === 'applicationUrl' ? 'Open application website in a new tab' : 'Open website in a new tab'}
           target="_blank"
           rel="noopener noreferrer"
           className="ml-1.5 inline-flex items-center gap-0.5 text-pine-500 hover:text-pine-700 dark:text-pine-300 dark:hover:text-pine-200"
