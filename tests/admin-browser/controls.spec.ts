@@ -43,6 +43,7 @@ test('Trust Ops identifies records, updates counts and reaches older flags on a 
   await login(page, 'admin', '/admin/trust');
   const flags = page.getByRole('region', { name: 'Review flags' });
   const flag = flags.getByRole('article').filter({ hasText: 'Check closing date' });
+  await expect(page.getByRole('link', { name: 'Maple Arts' })).toHaveAttribute('href', '/admin/providers/arts');
   await expect(flag.getByRole('link', { name: 'Printmaking' })).toHaveAttribute('href', '/admin/camps/print');
   await flag.getByRole('button', { name: 'Resolve' }).click();
   await expect(flags).toContainText('0 open · 1 total');
@@ -994,12 +995,12 @@ test('public and account routes load on mobile with working metadata and assets'
         expect(listing.itemListElement).toContainEqual(expect.objectContaining({ url: 'https://camp.fit/c/denver/camps/print' }));
         expect(listing.numberOfItems).toBe(listing.itemListElement.length);
         await expect(page.getByText(/sessions? in 2027 across/)).toBeVisible();
-        const dated = page.getByRole('button', { name: 'Has 2027 dates' });
-        await dated.click();
-        await expect(dated).toHaveAttribute('aria-pressed', 'true');
+        const dated = page.getByRole('combobox', { name: 'Session dates' });
+        await dated.selectOption('year');
+        await expect(dated).toHaveValue('year');
         await expect(page.getByRole('heading', { name: 'Printmaking', exact: true })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Clay Explorers', exact: true })).toHaveCount(0);
-        await dated.click();
+        await dated.selectOption('');
       }
       if (['/c/denver', '/c/denver/calendar', '/c/denver/camps/print'].includes(path)) {
         await expect(page).toHaveTitle(/2027/);
@@ -1649,6 +1650,10 @@ test('moderators can isolate public camps missing season dates and see when an e
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
   await main.getByLabel('Review status').selectOption('PENDING');
   await expect(main.getByText(/No camps match/)).toBeVisible();
+  await main.getByRole('button', { name: 'Clear all filters' }).click();
+  await expect(main.getByLabel('Review status')).toHaveValue('ALL');
+  await expect(main.getByLabel('Listing', { exact: true })).toHaveValue('ALL');
+  await main.getByLabel('Review status').selectOption('PENDING');
   await main.getByLabel('Listing', { exact: true }).selectOption('PUBLIC');
   await main.getByLabel('Search', { exact: true }).fill('old.example');
   await expect(main.getByRole('link', { name: 'Failed URL' })).toHaveAttribute('href', 'https://old.example/dated');

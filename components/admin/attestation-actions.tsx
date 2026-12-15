@@ -33,16 +33,16 @@ export function AttestationActions({
   }
 
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-[repeat(auto-fit,minmax(6.75rem,1fr))]">
       {error && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="col-span-full text-xs text-red-600">
           {error}
         </p>
       )}
       <button
         onClick={() => submit('recheck')}
         disabled={busy !== null}
-        className="btn-secondary text-xs gap-1.5"
+        className="btn-secondary min-h-11 px-2 text-xs gap-1.5"
       >
         {busy === 'recheck' ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -55,7 +55,7 @@ export function AttestationActions({
         <button
           onClick={() => submit('mark_stale')}
           disabled={busy !== null}
-          className="btn-secondary text-xs gap-1.5"
+          className="btn-secondary min-h-11 px-2 text-xs gap-1.5"
         >
           {busy === 'mark_stale' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -69,7 +69,7 @@ export function AttestationActions({
         <button
           onClick={() => submit('invalidate')}
           disabled={busy !== null}
-          className="btn-secondary text-xs gap-1.5 text-red-600"
+          className="btn-secondary min-h-11 px-2 text-xs gap-1.5 text-red-600"
         >
           {busy === 'invalidate' ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

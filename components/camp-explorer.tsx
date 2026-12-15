@@ -117,61 +117,61 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
       </header>
       {initialPlaces ? <PlacesPicker cities={options.cities} filters={filters} onChange={setFilters} ready={ready}/> :
         <Link className="inline-block mt-3 py-2 text-sm font-semibold underline" href={placesPath({cities:filters.city?[filters.city]:undefined})}>Search across Colorado cities</Link>}
-      <div className="mt-5 grid gap-3 items-center md:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
-          <SearchBar inputRef={inputRef} filtersOpen={showFilters} ready={ready} value={query}
-            onChange={setQuery} onFilterToggle={() => setShowFilters(!showFilters)} size="lg" />
-        </div>
-        {weeks.length > 0 && <label className="flex flex-1 sm:flex-none gap-3 items-center text-sm font-semibold">
+      <div className="mt-3 min-w-0">
+        <SearchBar inputRef={inputRef} filtersOpen={showFilters} ready={ready} value={query}
+          onChange={setQuery} onFilterToggle={() => setShowFilters(!showFilters)} size="lg" />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
+        {weeks.length > 0 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
           Summer week
-          <select className="input-field min-h-11 flex-1 sm:w-auto" aria-label="Summer week" disabled={!ready || pending}
+          <select className="input-field h-12 min-w-0 text-base font-normal" aria-label="Summer week" disabled={!ready || pending}
             value={filters.week ?? ""} onChange={e => setFilters({ ...filters, week: e.target.value || undefined })}>
             <option value="">Any week</option>
             {weeks.map(w => <option key={w.start} value={w.start}>{w.label}</option>)}
           </select>
         </label>}
-      </div>
-      <div className="flex flex-wrap gap-2 my-4">
         {!initialPlaces && options.locations.length > 0 && (
-          <select aria-label="City or neighborhood" className="input-field min-h-11 w-auto max-w-full" disabled={!ready}
-            value={filters.city ?? filters.neighborhood ?? ""} onChange={e => {
-              const place = e.target.value;
-              const isCity = options.cities.includes(place);
-              setFilters({...filters, city:isCity ? place : undefined, neighborhood:isCity ? undefined : place || undefined});
+          <label className="grid min-w-0 gap-1 text-sm font-semibold">
+            City or neighborhood
+            <select aria-label="City or neighborhood" className="input-field h-12 min-w-0 text-base font-normal" disabled={!ready}
+              value={filters.city ?? filters.neighborhood ?? ""} onChange={e => {
+                const place = e.target.value;
+                const isCity = options.cities.includes(place);
+                setFilters({...filters, city:isCity ? place : undefined, neighborhood:isCity ? undefined : place || undefined});
+              }}>
+              <option value="">All cities and neighborhoods</option>
+              <optgroup label="Cities">
+                {options.cities.map(city => <option key={city}>{city}</option>)}
+              </optgroup>
+              {options.locations.length > options.cities.length && <optgroup label="Neighborhoods and other locations">
+                {options.locations.filter(place => !options.cities.includes(place)).map(place => <option key={place}>{place}</option>)}
+              </optgroup>}
+            </select>
+          </label>
+        )}
+        {!calendar && <label className="grid min-w-0 gap-1 text-sm font-semibold">
+          Session dates
+          <select className="input-field h-12 min-w-0 text-base font-normal" aria-label="Session dates"
+            disabled={!ready} value={filters.dateView ?? (filters.sessionYear ? "year" : "")}
+            onChange={e => {
+              const yearOnly = e.target.value === "year";
+              const dateView = yearOnly ? undefined : e.target.value as CampFilters["dateView"] || undefined;
+              setFilters(f => ({ ...f, dateView, sessionYear: yearOnly || dateView === "summer" ? coverage.year : undefined,
+                ...(dateView === "pending" ? { week: undefined, dayHours: undefined } : {}) }));
             }}>
-            <option value="">All cities and neighborhoods</option>
-            <optgroup label="Cities">
-              {options.cities.map(city => <option key={city}>{city}</option>)}
-            </optgroup>
-            {options.locations.length > options.cities.length && <optgroup label="Neighborhoods and other locations">
-              {options.locations.filter(place => !options.cities.includes(place)).map(place => <option key={place}>{place}</option>)}
-            </optgroup>}
+            <option value="">All listings</option>
+            <option value="year">Any {coverage.year} date</option>
+            <option value="summer">Summer {coverage.year}</option>
+            <option value="upcoming">All upcoming dates</option>
+            <option value="pending">{coverage.year} schedule pending ({camps.length - coverage.listings})</option>
           </select>
-        )}
-        {!calendar && <select className="input-field min-h-11 w-auto max-w-full" aria-label="Session dates"
-          disabled={!ready} value={filters.dateView ?? (filters.sessionYear ? "year" : "")}
-          onChange={e => {
-            const yearOnly = e.target.value === "year";
-            const dateView = yearOnly ? undefined : e.target.value as CampFilters["dateView"] || undefined;
-            setFilters(f => ({ ...f, dateView, sessionYear: yearOnly || dateView === "summer" ? coverage.year : undefined,
-              ...(dateView === "pending" ? { week: undefined, dayHours: undefined } : {}) }));
-          }}>
-          <option value="">All listings</option>
-          <option value="year">Any {coverage.year} date</option>
-          <option value="summer">Summer {coverage.year}</option>
-          <option value="upcoming">All upcoming dates</option>
-          <option value="pending">{coverage.year} schedule pending ({camps.length - coverage.listings})</option>
-        </select>}
-        {!calendar && coverage.listings > 0 && coverage.listings < camps.length && (
-          <button disabled={!ready} aria-pressed={!filters.dateView && filters.sessionYear === coverage.year}
-            onClick={() => setFilters(f => ({ ...f, dateView: undefined,
-              sessionYear: !f.dateView && f.sessionYear ? undefined : coverage.year }))}
-            className={chip(!filters.dateView && !!filters.sessionYear)}>Has {coverage.year} dates</button>
-        )}
+        </label>}
+      </div>
+      <div className="my-4 flex flex-wrap items-center gap-2">
         {camps.some(c => c.schedules.length > 0) && <button disabled={!ready || pending} aria-pressed={!!filters.dayHours}
           onClick={() => setFilters(f => ({ ...f, dayHours: f.dayHours ? undefined : '09-16' }))}
           className={chip(!!filters.dayHours)}>Covers 9 AM–4 PM</button>}
-        {options.categories.length > 5 && <select className="input-field min-h-11 md:hidden" aria-label="Activity"
+        {options.categories.length > 5 && <select className="input-field h-12 min-w-0 flex-1 basis-40 text-base md:hidden" aria-label="Activity"
           disabled={!ready} value={filters.category ?? ""}
           onChange={e => setFilters({...filters, category: e.target.value as CampCategory || undefined})}>
           <option value="">Any activity</option>
@@ -194,10 +194,10 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
             {results.length} {results.length === 1 ? 'camp' : 'camps'}{filtered ? ' found' : ''}
           </h2>
           {filtered && results.length > 0 && <button className="text-sm underline py-2" onClick={clear}>Clear all filters</button>}
-          <label className="flex gap-2 items-center font-semibold text-sm">
+          <label className="flex w-full items-center gap-3 text-sm font-semibold sm:w-auto">
             Sort
             <select disabled={!ready} value={sort} onChange={e => setSort(e.target.value)}
-              className="input-field min-h-11 w-auto" aria-label="Sort camps">
+              className="input-field h-12 min-w-0 flex-1 text-base font-normal sm:w-auto" aria-label="Sort camps">
               <option value="default">Recommended</option>
               <option value="date">Next session</option>
               <option value="opening">Registration opens</option>

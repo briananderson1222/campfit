@@ -85,7 +85,7 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
     } finally { setPending(false); }
   }
 
-  return <div id="follow" className="scroll-mt-28 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm mt-5">
+  return <div id="follow" className="mt-4 grid scroll-mt-28 items-center gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
     {saved === key ? <a className="btn-secondary" href="/dashboard">Following · View in Saved</a> :
       <button type="button" className="btn-secondary" onClick={save} disabled={!hydrated || pending}>
         {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}

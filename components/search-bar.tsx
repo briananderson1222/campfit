@@ -22,7 +22,7 @@ export function SearchBar({
   value,
   onChange,
   onFilterToggle,
-  placeholder = "Camp, session or city",
+  placeholder = "Search camps",
   size = "md",
 }: SearchBarProps) {
   return (
@@ -44,13 +44,14 @@ export function SearchBar({
           ref={inputRef}
           type="text"
           aria-label="Search camps"
+          title="Search by camp, session or city"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           className={cn(
             "input-field min-w-0 pr-2",
             size === "lg"
-              ? "pl-12 py-4 text-base rounded-3xl shadow-camp"
+              ? "pl-11 h-12 text-base shadow-camp"
               : "pl-10 py-3 text-sm"
           )}
         />
@@ -62,8 +63,8 @@ export function SearchBar({
             aria-label="Toggle filters"
             onClick={onFilterToggle}
             className={cn(
-              "btn-secondary min-h-11 shrink-0 inline-flex gap-2 items-center text-sm",
-              filtersOpen && "ring-2 ring-pine-500"
+              "btn-secondary h-12 px-3 sm:px-5 shrink-0 inline-flex gap-2 items-center text-sm",
+              filtersOpen && "ring-2 ring-pine-500 dark:ring-pine-200"
             )}
             title="Toggle filters"
           >

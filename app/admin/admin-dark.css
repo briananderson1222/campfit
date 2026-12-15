@@ -17,12 +17,12 @@
   --admin-link-hover: color-mix(in srgb, var(--color-pine-200) 76%, var(--color-cream-100));
   --admin-warning-text: var(--color-amber-200);
   --admin-danger-text: var(--color-terracotta-300);
-  --admin-surface: color-mix(in srgb, var(--color-pine-800) 72%, var(--color-bark-800));
-  --admin-surface-raised: color-mix(in srgb, var(--color-pine-800) 58%, var(--color-bark-800));
-  --admin-surface-subtle: color-mix(in srgb, var(--color-pine-700) 70%, var(--color-bark-800));
-  --admin-surface-selected: color-mix(in srgb, var(--color-pine-700) 62%, transparent);
-  --admin-surface-warning: color-mix(in srgb, var(--color-amber-500) 18%, var(--color-bark-800));
-  --admin-surface-danger: color-mix(in srgb, var(--color-terracotta-500) 18%, var(--color-bark-800));
+  --admin-surface: var(--night-input);
+  --admin-surface-raised: var(--night-panel);
+  --admin-surface-subtle: var(--night-raised);
+  --admin-surface-selected: #204837;
+  --admin-surface-warning: #49391f;
+  --admin-surface-danger: #492d2b;
   --admin-border: color-mix(in srgb, var(--color-pine-300) 35%, transparent);
   --admin-border-strong: color-mix(in srgb, var(--color-pine-200) 55%, transparent);
 }
@@ -186,7 +186,7 @@
 .dark .admin-workspace textarea,
 .dark .admin-workspace select {
   color: var(--color-cream-200);
-  background-color: color-mix(in srgb, var(--color-pine-800) 72%, var(--color-bark-800));
+  background-color: var(--night-input);
 }
 
 .dark .admin-workspace :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"]) {

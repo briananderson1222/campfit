@@ -49,7 +49,7 @@ export function CampFiltersPanel({
 
   return (
     <div className="glass-panel p-5 sm:p-6 animate-fade-up">
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h3 className="font-display font-bold text-bark-700 text-lg">
           Filters
           {activeCount > 0 && (
@@ -62,7 +62,7 @@ export function CampFiltersPanel({
           {activeCount > 0 && (
             <button
               onClick={clearAll}
-              className="text-sm text-terracotta-400 hover:text-terracotta-500 font-medium transition-colors"
+              className="min-h-11 text-sm text-pine-600 underline font-semibold transition-colors"
             >
               Clear all
             </button>
@@ -70,7 +70,7 @@ export function CampFiltersPanel({
           {onClose && (
             <button
               aria-label="Close filters" onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-cream-200 transition-colors"
+              className="p-3.5 rounded-lg hover:bg-cream-200 dark:hover:bg-pine-600 transition-colors"
             >
               <X className="w-4 h-4 text-bark-400" />
             </button>

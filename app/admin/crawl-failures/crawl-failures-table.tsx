@@ -135,9 +135,10 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
     if (row.sourceGroup) groups.set(row.sourceGroup, (groups.get(row.sourceGroup) ?? 0) + 1);
   }
   const preservedCount = filtered.filter(row => classifyError(row.latestError) === 'REVIEW_PRESERVED').length;
+  const hasFilters = Boolean(search || website || sourceGroup || [listing, review, community, reason].some(v => v !== 'ALL'));
   return (
     <div className="space-y-4">
-      <fieldset disabled={!ready} aria-label="Filter crawl results" className="glass-panel min-w-0 p-4 space-y-3">
+      <fieldset disabled={!ready} aria-label="Filter crawl results" className="glass-panel min-w-0 p-4 space-y-3 [&_select]:min-h-11 [&_input]:min-h-11 max-sm:[&_select]:text-base max-sm:[&_input]:text-base">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <div className="min-w-0">
             <label htmlFor="failure-listing" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-bark-300">Listing</label>
@@ -197,7 +198,11 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
         {sourceGroup && <button type="button" className="btn-secondary" onClick={() => {
           setSourceGroup(''); setVisible(20);
         }}>Clear shared page filter</button>}
-        <p className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {filtered.length - preservedCount} failed · {preservedCount} preserved</p>
+        {hasFilters && <button type="button" className="min-h-11 px-2 text-sm underline underline-offset-4" onClick={() => {
+          setSearch(''); setWebsite(''); setSourceGroup(''); setListing('ALL');
+          setReview('ALL'); setCommunity('ALL'); setReason('ALL'); setVisible(20);
+        }}>Clear all filters</button>}
+        <p role="status" className="text-xs text-bark-400">Showing {Math.min(visible, filtered.length)} of {filtered.length} matching camps · {filtered.length - preservedCount} failed · {preservedCount} preserved</p>
       </fieldset>
 
       <div className="space-y-3">
@@ -408,7 +413,9 @@ export function CrawlFailuresTable({ rows, canManageHints, year, initialView }: 
           Show {Math.min(20, filtered.length - visible)} more
         </button>}
         {filtered.length === 0 && (
-          <div className="glass-panel p-12 text-center text-bark-300">No camps match the current filters.</div>
+          <div className="glass-panel p-6 text-center text-bark-400">
+            {rows.length ? 'No camps match the current filters.' : 'No unresolved camp crawls in the past 45 days.'}
+          </div>
         )}
       </div>
     </div>
