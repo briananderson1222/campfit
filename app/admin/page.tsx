@@ -41,7 +41,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const queues = [
     ...(activity ? [{ name: 'Private requests', count: activity.requests, href: '/admin/inbox' }] : []),
     { name: 'Listing corrections', count: corrections.total, href: '/admin/review?tab=reports' },
-    { name: 'Check provider listings', count: reviews.length, href: '/admin/crawl-failures' },
+    { name: 'Listing checks', count: reviews.length, href: '/admin/crawl-failures' },
     { name: 'Camp proposals', count: proposals, href: '/admin/review' },
     { name: 'Provider proposals', count: providers, href: '/admin/provider-review' },
     { name: 'Camps without verification or a proposal', count: unverified.total, href: '/admin/review?tab=unverified' },

@@ -743,16 +743,19 @@ test('admin navigation opens the active section and works across phone and deskt
   await login(page, 'admin', '/admin/trust');
   const navigation = page.getByRole('navigation', { name: 'Admin navigation' });
   await expect(navigation.getByRole('link', { name: 'Trust Ops' })).toHaveAttribute('aria-current', 'page');
-  await navigation.getByText('Crawling', { exact: true }).click();
-  await navigation.getByRole('link', { name: 'Crawl follow-up' }).click();
+  await navigation.locator('summary').filter({ hasText: 'Reviews' }).click();
+  await navigation.getByRole('link', { name: 'Listing checks' }).click();
   await expect(page).toHaveURL(/crawl-failures$/);
   await page.setViewportSize({ width: 320, height: 568 });
   await button(page, 'Open admin menu').click();
-  await expect(navigation.getByRole('link', { name: 'Crawl follow-up' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('link', { name: 'Listing checks' })).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1100, height: 700 });
   await expect(page.getByRole('dialog', { name: 'Admin menu' })).toHaveCount(0);
   await expect(navigation).toHaveCount(1);
-  await expect(navigation.getByRole('link', { name: 'Crawl follow-up' })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Listing checks' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Related queues' }).getByRole('link', { name: 'Crawler diagnostics' }).click();
+  await expect(navigation.getByRole('link', { name: 'Crawler diagnostics' })).toHaveAttribute('aria-current','page');
+  await expect(navigation.getByRole('link', { name: 'Listing checks' })).not.toBeVisible();
 });
 
 test('phone navigation respects moderator scope and reject needs confirmation', async ({ page }) => {
@@ -771,7 +774,7 @@ test('phone navigation respects moderator scope and reject needs confirmation', 
   await expect(button(page, 'Open admin menu')).toBeFocused();
   await button(page, 'Open admin menu').click();
   await page.getByRole('link', { name: /Camp changes/ }).click();
-  await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
   await expect(page.getByText('Forest School')).toHaveCount(0);
   await page.locator('a[href^="/admin/review/paint-review"]:visible').first().click();
   await expect(page.getByTestId('review-field')).toBeVisible();
@@ -2835,12 +2838,44 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
   );
   try {
     await page.setViewportSize({ width: 320, height: 720 });
-    await login(page, 'moderator', '/admin/crawl-failures?campId=apple');
+    await login(page, 'moderator', '/admin/crawl-failures');
     const main = page.locator('main').last();
+    const queue = main.getByRole('region', { name: 'Camps to check' });
+    const rows = queue.getByRole('listitem');
+    const count = await rows.count();
+    expect(count).toBeGreaterThanOrEqual(4);
+    await expect(queue.getByRole('heading')).toHaveText(count + ' camps to check');
+    const search = queue.getByRole('textbox', { name: 'Search listing checks' });
+    await search.fill('berry camp');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('No name match');
+    await rows.getByRole('link').click();
+    await expect(main.getByRole('heading', { name: 'berry camp' })).toBeVisible();
+    await page.goBack();
+    await expect(search).toHaveValue('berry camp');
+    await queue.getByRole('button', { name: 'Clear search' }).click();
+    await rows.filter({ hasText: 'apple camp' }).getByRole('link').click();
+    const pager = main.getByRole('navigation', { name: 'Listing navigation' });
+    await expect(pager).toContainText('Camp 1 of ' + count);
+    await expect(pager.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await pager.getByRole('link', { name: 'Next' }).click();
+    await expect(pager).toContainText('Camp 2 of ' + count);
+    await pager.getByRole('link', { name: 'Previous' }).click();
+    await expect(main.getByRole('link', { name: 'All checks' })).toHaveAttribute(
+      'href',
+      '/admin/crawl-failures',
+    );
+    await expect(main.getByRole('heading', { name: 'apple camp' })).toBeVisible();
+    await main.getByRole('link', { name: 'All checks' }).click();
+    await rows.last().getByRole('link').click();
+    await expect(pager).toContainText('Camp ' + count + ' of ' + count);
+    await expect(pager.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await main.getByRole('link', { name: 'All checks' }).click();
+    await rows.filter({ hasText: 'apple camp' }).getByRole('link').click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const scene = main.locator('header [aria-hidden="true"] > svg').first();
     await expect(scene).toHaveCSS('animation-name', 'none');
-    expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await main.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(main.getByText('Is this camp still offered?')).toBeVisible();
     await expect(main.getByText(/None of the 5/)).toBeVisible();
     await expect(main.getByRole('link', { name: 'Open provider' })).toHaveAttribute('target', '_blank');

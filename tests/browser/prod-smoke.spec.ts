@@ -68,7 +68,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   // Check queue availability without opening a live report or starting a crawl.
   await expectOkNavigation(page, '/admin/review?tab=reports');
-  await expect(page.getByRole('heading', { name: 'Review Queue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
   await expect(page.getByText('No pending listing corrections', { exact: true })
     .or(page.getByRole('article').getByRole('button', { name: 'Mark reviewed' })).first()).toBeVisible();
   await expectOkNavigation(page, '/admin/directory?filter=hours');
@@ -84,8 +84,20 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectRefreshFilters(page);
   await expectOkNavigation(page, '/admin/crawl-failures');
-  await expect(page.getByRole('link', { name: /^Needs attention/ })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('navigation',{name:'Crawl follow-up views'}).getByRole('link',{name:'Crawler diagnostics'}).click();
+  await expect(page.getByRole('heading', { name: 'Listing checks', exact: true })).toBeVisible();
+  await expect(adminMenu.getByRole('link', { name: 'Listing checks' })).toHaveAttribute('aria-current', 'page');
+  const checks = page.getByRole('region', { name: 'Camps to check' });
+  const total = await checks.getByRole('listitem').count();
+  if (total > 0) {
+    await expect(checks.getByRole('heading')).toHaveText(total + (total === 1 ? ' camp' : ' camps') + ' to check');
+    await expect(checks.getByRole('link')).toHaveCount(total);
+  } else {
+    await expect(page.getByRole('heading', { name: 'No listing checks due' })).toBeVisible();
+  }
+  console.log('Listing checks due', total);
+  await page.getByRole('navigation', { name: 'Related queues' }).getByRole('link', { name: 'Crawler diagnostics' }).click();
+  await expect(page.getByRole('heading', { name: 'Crawler diagnostics', exact: true })).toBeVisible();
+  await expect(adminMenu.getByRole('link', { name: 'Crawler diagnostics' })).toHaveAttribute('aria-current', 'page');
   await expectCrawlFollowUp(page);
   await expectOkNavigation(page, adminReviewPath);
 
