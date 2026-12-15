@@ -1,5 +1,7 @@
 "use client";
 
+import { ProviderName } from "./provider-name";
+
 import { InviteParents } from "@/components/invite-parents";
 import { useState, useCallback, useEffect } from "react";
 import { BackToResults } from "@/components/back-to-results";
@@ -197,6 +199,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                       >
                         {camp.name}
                       </Link>
+                      <ProviderName camp={camp} />
                       {venueLabel(camp) && (
                         <p className="text-xs text-bark-400 mt-1 flex items-center gap-1">
                           <MapPin className="w-3 h-3" />

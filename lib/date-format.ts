@@ -51,5 +51,7 @@ export function sessionDateRange(start: string, end: string) {
   });
   const first = normalizeDateInput(start);
   const last = normalizeDateInput(end || start);
-  return formatter.formatRange(first,last < first ? first : last);
+  // Some ICU versions put thin spaces around the range separator. React
+  // replaces the search input if server and browser text differ on hydration.
+  return formatter.formatRange(first, last < first ? first : last).replace(/\s+/g, ' ');
 }

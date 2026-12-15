@@ -1,5 +1,7 @@
 "use client";
 
+import { ProviderName } from "./provider-name";
+
 import Link from "next/link";
 import type { CalendarCamp } from "@/lib/browse-camp";
 import { SUMMER_WEEKS, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/lib/types";
@@ -66,6 +68,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                     </Link>
                     <TrustBadge camp={camp} variant="dot" className="shrink-0" />
                   </div>
+                  <ProviderName camp={camp} />
                   <span className="text-xs text-bark-400 dark:text-cream-300">
                     {camp.city && camp.city + " · "}{CATEGORY_LABELS[primaryCategory(camp)]}
                   </span>

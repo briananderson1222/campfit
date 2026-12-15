@@ -1,7 +1,7 @@
 import { AdminHeading } from '@/components/admin/workspace';
 import { CheckList } from './check-list';
-import { Foothills } from '@/components/admin/foothills';
-import styles from '@/components/admin/foothills.module.css';
+import { Foothills } from '@/components/foothills';
+import styles from '@/components/foothills.module.css';
 import Link from 'next/link';
 import { Activity, ChevronLeft, ChevronRight, List, History } from 'lucide-react';
 import { formatCampDate } from '@/lib/date-format';

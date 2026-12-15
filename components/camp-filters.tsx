@@ -15,6 +15,7 @@ interface CampFiltersProps {
   options: ReturnType<typeof browseOptions>;
   weeks: typeof SUMMER_WEEKS;
   filters: CampFilters;
+  activeCount: number;
   onFiltersChange: (filters: CampFilters) => void;
   onClose?: () => void;
   show: boolean;
@@ -31,6 +32,7 @@ export function CampFiltersPanel({
   options,
   weeks,
   filters,
+  activeCount,
   onFiltersChange,
   onClose,
   show,
@@ -42,10 +44,6 @@ export function CampFiltersPanel({
   };
 
   const clearAll = () => onFiltersChange({});
-
-  const activeCount = Object.values(filters).filter(
-    (v) => v !== undefined && v !== ""
-  ).length;
 
   return (
     <div className="glass-panel p-5 sm:p-6 animate-fade-up">

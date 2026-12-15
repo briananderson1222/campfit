@@ -8,7 +8,10 @@ import type { CalendarCamp } from "@/lib/browse-camp";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 import { memo, useDeferredValue, useState, useMemo } from "react";
-import { CalendarDays, SlidersHorizontal } from "lucide-react";
+import { DirectoryHeading } from "./directory-heading";
+import { CalendarDays } from "lucide-react";
+import { SearchBar } from "./search-bar";
+import { useSearchInput } from "@/lib/use-search-input";
 import { WeekCalendar } from "@/components/week-calendar";
 import {
   SUMMER_YEAR, SUMMER_WEEKS,
@@ -38,7 +41,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedWeek, setSelectedWeek] = useState("");
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
-  const [query,setQuery] = useState("");
+  const {query, setQuery, inputRef} = useSearchInput();
   const [expanded,setExpanded] = useState({ key:"",limit:20 });
   const [restoredSearch,setRestoredSearch] = useState("");
   const search = useDeferredValue(query.trim().toLowerCase());
@@ -49,7 +52,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
     };
     return camps.filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
-      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search)));
+      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search)));
   }, [camps, selectedCategory, selectedAge, selectedType, index, search, city]);
   const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city]);
   const limit = expanded.key === resultKey ? expanded.limit : 20;
@@ -82,22 +85,11 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   ].filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-12">
-      {/* Header */}
-      <div className="mb-5 animate-fade-up">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-2xl bg-pine-600 flex items-center justify-center">
-            <CalendarDays className="w-5 h-5 text-cream-100" />
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 tracking-tight">
-            Summer {SUMMER_YEAR} Calendar
-          </h1>
-        </div>
-        <p className="text-sm text-bark-400 sm:ml-[52px]">
-          {camps.length ? "Choose a week to see camps that meet during it. Check exact dates and open spots with the provider." :
-            `No summer dates are listed for ${displayName} yet.`}
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-1 sm:pt-4 pb-12">
+      <DirectoryHeading calendar switchHref={routes.community(slug)}>
+        <p>{camps.length ? `Summer ${SUMMER_YEAR} · Check availability with the provider.` :
+          `No summer dates are listed for ${displayName} yet.`}</p>
+      </DirectoryHeading>
 
       {!camps.length ? (
         <div className="glass-panel p-6">
@@ -107,36 +99,31 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       ) : (
       <>
       {/* Filters */}
-      <div className="glass-panel p-4 mb-5 animate-fade-up stagger-1">
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
-            <label className="grid min-w-0 gap-1 text-sm font-semibold">
-              Camp name
-              <input className="input-field h-12 min-w-0 text-base font-normal" type="search" aria-label="Find a camp on the calendar"
-                placeholder="Find a camp by name" value={query} disabled={!ready} onChange={e => setQuery(e.target.value)} />
-            </label>
-            <label className="grid min-w-0 gap-1 text-sm font-semibold">
-              Summer week
-              <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
-                className="input-field h-12 min-w-0 text-base font-normal">
-                <option value="">All weeks</option>
-                {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
-              </select>
-            </label>
-            {cities.length > 1 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
-              City
-              <select aria-label="Calendar city" disabled={!ready} className="input-field h-12 min-w-0 text-base font-normal"
-                value={city} onChange={event => setCity(event.target.value)}>
-                <option value="">All cities</option>
-                {cities.map(name => <option key={name}>{name}</option>)}
-              </select>
-            </label>}
+      <div className="mb-3">
+        <div className="space-y-2">
+          <div className="grid gap-2 md:grid-cols-2">
+            <SearchBar size="lg" ready={ready} inputRef={inputRef} activeFilters={activeFilters.length}
+              filtersOpen={showFilters} value={query} onChange={setQuery} onFilterToggle={() => setShowFilters(open => !open)}
+              calendar />
+            <div className="grid gap-2 grid-flow-col auto-cols-fr">
+              <label className="grid min-w-0">
+                <span className="sr-only">Summer week</span>
+                <select disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
+                  className="input-field h-12 min-w-0 px-2 sm:px-4 text-base font-normal">
+                  <option value="">Any week</option>
+                  {SUMMER_WEEKS.map(item => <option key={item.start} value={item.start}>{item.label}</option>)}
+                </select>
+              </label>
+              {cities.length > 1 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
+                <select aria-label="Calendar city" disabled={!ready} className="input-field h-12 min-w-0 px-2 sm:px-4 text-base font-normal"
+                  value={city} onChange={event => setCity(event.target.value)}>
+                  <option value="">Any city</option>
+                  {cities.map(name => <option key={name}>{name}</option>)}
+                </select>
+              </label>}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-bark-400">
-            <button type="button" aria-expanded={showFilters} aria-controls="calendar-options"
-              className="btn-secondary min-h-11 px-3" disabled={!ready} onClick={() => setShowFilters(open => !open)}>
-              <SlidersHorizontal className="w-4 h-4" /> {showFilters ? 'Hide filters' : 'More filters'}
-            </button>
+          <div className="flex flex-wrap items-center gap-2 text-bark-400 empty:hidden">
             {(query || city || selectedCategory !== "ALL" || selectedType !== "ALL" || selectedAge !== AGE_FILTERS[0] || selectedWeek) &&
               <button className="ml-auto underline min-h-11 text-sm" onClick={() => {
                 setCity(""); setQuery(""); setSelectedCategory("ALL"); setSelectedType("ALL"); setSelectedAge(AGE_FILTERS[0]);
@@ -219,7 +206,8 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       </div>
 
       <p role="status" className="mb-3 text-sm font-semibold text-bark-400">
-        {filteredCamps.length <= 20 ? "Showing" : "Matched"} {filteredCamps.length} of {camps.length} scheduled {camps.length === 1 ? "camp" : "camps"}
+        Showing {Math.min(limit, filteredCamps.length)} of {filteredCamps.length > limit ? filteredCamps.length : camps.length}
+        {filteredCamps.length > limit && filteredCamps.length !== camps.length ? ' matching' : ' scheduled'} {camps.length === 1 ? "camp" : "camps"}
       </p>
       {/* Legend */}
       <div className="hidden lg:flex flex-wrap items-center gap-4 mb-4 text-xs text-bark-300 animate-fade-up stagger-2">

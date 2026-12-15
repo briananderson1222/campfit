@@ -28,7 +28,6 @@ import {
 import { getCampBySlug, getCampSlugs } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
-  CATEGORY_COLORS,
   STATUS_CONFIG,
   CAMP_TYPE_LABELS,
   CAMP_TYPE_DESCRIPTIONS,
@@ -42,6 +41,7 @@ import { CompareButton } from "@/components/compare-button";
 import { LinkifiedText } from "@/components/linkified-text";
 import { DateEvidence } from "@/components/date-evidence";
 import { checkedDays } from "@/lib/listing-evidence";
+import { ProviderName } from "@/components/provider-name";
 import { WatchDates } from "@/components/follows";
 import { ReportButton } from "@/components/report-button";
 import { AdminCampBar } from "@/components/admin-camp-bar";
@@ -114,7 +114,6 @@ export default async function CommunityDetailPage(
   const registrationLink = effectiveStatus === "OPEN" ? safeExternalHref(camp.applicationUrl) ?? website : website;
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
-  const categoryColor = CATEGORY_COLORS[campCategory];
   const summary = scheduleSummary(camp.schedules);
 
   const weekAvailability = SUMMER_WEEKS.map((week) => ({
@@ -171,25 +170,15 @@ export default async function CommunityDetailPage(
       <BackToResults area={params.community} />
       {/* Header */}
       <div className="mb-8 animate-fade-up">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className={cn("badge badge-contrast", categoryColor)}>
-            {CATEGORY_LABELS[campCategory]}
-          </span>
-          <span
-            className="badge badge-contrast bg-clay-100 text-clay-500"
-            title={CAMP_TYPE_DESCRIPTIONS[campTypeVal]}
-          >
-            {CAMP_TYPE_LABELS[campTypeVal]}
-          </span>
-          <span className={cn("badge badge-contrast", status.color)}>{status.label}</span>
-          <DateEvidence camp={{...camp, dateChecks:checkedDays(camp, checks)}} dates={camp.schedules} />
-        </div>
-
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="text-sm font-semibold mb-1 text-pine-700 dark:text-pine-200" title={CAMP_TYPE_DESCRIPTIONS[campTypeVal]}>
+          {CATEGORY_LABELS[campCategory]} · {CAMP_TYPE_LABELS[campTypeVal]}
+        </p>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 basis-80">
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
               {camp.name}
             </h1>
+            <ProviderName camp={camp} />
             {website && (
               <a
                 data-metric="provider_visit" href={website}
@@ -202,38 +191,42 @@ export default async function CommunityDetailPage(
               </a>
             )}
           </div>
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>button:last-of-type]:col-span-2 [&>button]:min-h-11 [&>button]:rounded-2xl">
-            <SaveButton campId={camp.id} size="lg" showLabel />
-            <CompareButton slug={camp.slug} className="justify-center text-sm" />
-            <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm w-full text-bark-400 dark:text-cream-400">
+            {camp.address && (
+              <span className="flex flex-wrap items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-pine-400" />
+                {camp.address}
+                {venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
+                  href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
+                    encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
+              </span>
+            )}
+            {venueLabel(camp) && !camp.address && (
+              <span className="flex flex-wrap items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-pine-400" />
+                {venueLabel(camp)}
+              </span>
+            )}
+            {summary.hours && (
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-pine-400" />
+                {summary.hours}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className={cn("badge badge-contrast", status.color)}>{status.label}</span>
+            <DateEvidence camp={{...camp, dateChecks:checkedDays(camp, checks)}} dates={camp.schedules} />
           </div>
         </div>
-
         <WatchDates updates={!pendingDates} sessionCount={season.length}
           nextDates={nextSession && sessionDateRange(nextSession.startDate, nextSession.endDate)} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-bark-400 dark:text-cream-400">
-          {camp.address && (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-pine-400" />
-              {camp.address}
-              {venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
-                href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
-                  encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
-            </span>
-          )}
-          {venueLabel(camp) && !camp.address && (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-pine-400" />
-              {venueLabel(camp)}
-            </span>
-          )}
-          {summary.hours && (
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-pine-400" />
-              {summary.hours}
-            </span>
-          )}
+        <div className="mt-3 grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>button:last-of-type]:col-span-2 [&>button]:min-h-11 [&>button]:rounded-2xl">
+          <SaveButton campId={camp.id} size="lg" showLabel />
+          <CompareButton slug={camp.slug} className="justify-center text-sm" />
+          <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
         </div>
+
       </div>
       {/* Main content grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

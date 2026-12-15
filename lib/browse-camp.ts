@@ -26,7 +26,7 @@ export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' 
 export function calendarCamp(camp: BrowseCamp) {
   const { id, slug, name, category, categories, campType, campTypes, dataConfidence, lastVerifiedAt } = camp;
   return {
-    id, slug, name, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
+    id, slug, name, organizationName: camp.organizationName, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
     ageGroups: camp.ageGroups.map(({minAge,maxAge,minGrade,maxGrade}) => ({minAge,maxAge,minGrade,maxGrade})),
     anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s =>
       s.startDate && s.startDate <= week.end && (s.endDate || s.startDate) >= week.start)?.id ?? null),

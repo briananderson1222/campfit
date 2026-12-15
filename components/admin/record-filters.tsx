@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import styles from './foothills.module.css';
+import styles from '../foothills.module.css';
 import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState, useId, type ReactNode } from 'react';
 

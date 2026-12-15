@@ -86,13 +86,14 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
     } finally { setPending(false); }
   }
 
-  return <div id="follow" className="mt-3 flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+  return <div id="follow" className="flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
     {saved === key ? <a className="btn-secondary" href="/dashboard">Following · View in Saved</a> :
-      <button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={save} disabled={!hydrated || pending}>
+      <button type="button" className="inline-flex items-center gap-2 min-h-11 font-bold text-pine-700 dark:text-pine-200 hover:underline" onClick={save} disabled={!hydrated || pending}>
+        <Bell size={16} aria-hidden/>
         {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
       </button>}
     <div>
-      <p>{label !== 'All camps' && <span className="font-semibold">{label} · </span>}New matches in <Link className="underline" href="/dashboard">Saved</Link>.</p>
+      <p>{label !== 'All camps' && <span className="font-semibold">{label} </span>}<span className="max-md:hidden">New matches in <Link className="underline" href="/dashboard">Saved</Link>.</span></p>
       {hasQuery && <p>Search text is excluded.</p>}
       {error && <p role="alert">{error}</p>}
     </div>
