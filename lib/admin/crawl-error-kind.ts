@@ -88,6 +88,11 @@ export const crawlResultLabels: Record<ReturnType<typeof classifyError>, string>
 // names, external links or text supplied by a provider.
 export function failureReason(error: string) {
   switch (classifyError(error)) {
+    case 'CONFIG_ERROR':
+      if (/unknown role|unknown provider|not offered by any configured provider/i.test(error)) return 'Missing model configuration';
+      if (/environment variable .* is not set|missing_env/i.test(error)) return 'Missing model credentials';
+      if (/^traverse-recrawl:provider-unavailable:/i.test(error)) return 'Crawl setup unavailable';
+      return 'Other configuration error';
     case 'EXTRACTION_FAILED':
       if (/ran out of time/i.test(error)) return 'Model timed out';
       if (/reached its length limit/i.test(error)) return 'Model output cut short';

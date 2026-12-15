@@ -37,12 +37,29 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
   const [results, setResults] = useState<CrawlPreviewCamp[]>([]);
   const [loading, setLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
+  const [setup, setSetup] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const { state, progress, start, reset, error, logHref, reviewHref, outcome } = useCrawl();
   const specific = priority === 'specific';
   const onboarding = priority === 'onboard_url';
   const camps = specific ? selected : results;
   const hasRetry = specific && !!retryIds?.length;
+
+  useEffect(() => {
+    if (!open || state !== 'idle') return;
+    const controller = new AbortController();
+    setSetup(null);
+    void fetch('/api/admin/crawl/models', { cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const { readiness } = await response.json();
+        if (!controller.signal.aborted) setSetup(readiness?.ready ? '' : readiness?.message || 'Could not verify crawl setup.');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSetup('Could not verify crawl setup. Check your connection.');
+      });
+    return () => controller.abort();
+  }, [open, state, revision]);
 
   useEffect(() => {
     if (!open || state !== 'idle') return;
@@ -81,6 +98,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
   }, [open, state, priority, query, community, communities, limit, retryIds, revision]);
 
   function close() {
+    setSetup(null);
     setOpen(false);
     if (state !== 'running') reset();
     onClose?.();
@@ -109,7 +127,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
         <Dialog open onClose={close} title={retryWithCampIds?.length ? 'Retry crawl' : 'Run crawl'}
           actions={state === 'idle' ? <>
             <Button onClick={close}>Cancel</Button>
-            <Button variant="primary" disabled={onboarding ? !url.trim() || !community : loading || !camps.length}
+            <Button variant="primary" disabled={setup !== '' || (onboarding ? !url.trim() || !community : loading || !camps.length)}
               onClick={run}>
               {onboarding ? 'Discover programs' : `Crawl ${camps.length} camp${camps.length === 1 ? '' : 's'}`}
             </Button>
@@ -120,6 +138,17 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
           </>}>
           {state === 'idle' ? (
             <div className="space-y-4 text-sm">
+              {setup === null && <p role="status">Checking crawl setup…</p>}
+              {setup && (
+                <div role="alert" className="rounded-lg border border-amber-500/50 p-3">
+                  <p className="font-semibold">Manual crawl unavailable</p>
+                  <p className="mt-1">{setup}</p>
+                  <div className="mt-2 flex flex-wrap gap-4">
+                    <button type="button" className="underline" onClick={() => setRevision(v => v + 1)}>Check again</button>
+                    <Link className="underline" onClick={close} href="/admin/crawls/coverage">Refresh queue</Link>
+                  </div>
+                </div>
+              )}
               <Field label="What should we check?" htmlFor={id + '-strategy'}>
                 <Select id={id + '-strategy'} value={priority} onChange={e => { setPriority(e.target.value as Strategy); setRetryIds(undefined); setRetryWarning(''); }}>
                   {Object.entries(strategies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

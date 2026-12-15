@@ -1,3 +1,4 @@
+import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { dateRetryProgram } from '@/lib/admin/date-retry';
 import { summerYear } from '@/lib/types';
 import { after, NextResponse } from 'next/server';
@@ -95,6 +96,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     ]);
     return NextResponse.json({ runId });
   } catch (err) {
+    if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
     // An operator-fixable setup fault: say what to do, not "request failed".
     if (err instanceof CrawlSchemaOutdatedError) return NextResponse.json({ error: err.message }, { status: 500 });
     return NextResponse.json({ error: logAndMapPublicEgressError('[camps/crawl] failed to start:', err) }, { status: 500 });

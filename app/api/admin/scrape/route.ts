@@ -47,9 +47,8 @@ import {
   type TraversePipelineSourceResult,
 } from "@/lib/ingestion/traverse-pipeline";
 import { createInMemorySnapshotStore } from "@kontourai/traverse/fetch";
-import { resolveExtractionProvider } from "@/lib/ingestion/resolve-extraction-provider";
+import { crawlModel, CrawlSetupError } from "@/lib/ingestion/crawl-setup";
 import { runCrawlPipeline } from "@/lib/ingestion/crawl-pipeline";
-import { DatumError } from "@kontourai/datum";
 
 export const maxDuration = 60; // Vercel Pro allows up to 300s
 
@@ -71,7 +70,7 @@ function toResponseResult(r: TraversePipelineSourceResult) {
 
 export async function POST(request: Request) {
   const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -87,16 +86,18 @@ export async function POST(request: Request) {
     );
   }
 
+  try {
+    return await scrape(sources, dryRun);
+  } catch (error) {
+    if (error instanceof CrawlSetupError) return NextResponse.json({ error: error.message }, { status: 503 });
+    throw error;
+  }
+}
+
+// A deployment issue prevents a run from starting. Only actual attempts
+// produce run IDs and per-source failures.
+async function scrape(sources: typeof INGESTION_SOURCES, dryRun: boolean) {
   if (!dryRun) {
-    // Live sweep — converged onto the one orchestration seam (campfit#85,
-    // WS11 Slice 4). Provider resolution/init failure is handled INSIDE
-    // `runCrawlPipeline` (mirrors the camp-path strategy's
-    // `providerInitError` handling): it records a well-defined per-source
-    // failure and marks the run FAILED rather than throwing, so a
-    // datum/provider config error no longer 500s this request the way the
-    // pre-convergence preflight check below (still used for dryRun) did —
-    // it surfaces on the returned run/results instead, uniformly with every
-    // other crawl-trigger path on this seam.
     const collected: TraversePipelineSourceResult[] = [];
     // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured
     // here — this is a Vercel serverless route (see this file's own 10s
@@ -124,19 +125,7 @@ export async function POST(request: Request) {
   // dryRun: extract only, no persisted snapshot, no DB write, no CrawlRun —
   // an in-memory store satisfies fetchAndExtract's "live" mode requirement
   // without ever touching the filesystem, the review sink, or the tracker.
-  let provider;
-  try {
-    provider = resolveExtractionProvider().provider;
-  } catch (err) {
-    if (err instanceof DatumError) {
-      return NextResponse.json(
-        { error: `Could not resolve an extraction provider (${err.code}): ${err.message}` },
-        { status: 500 }
-      );
-    }
-    throw err;
-  }
-
+  const provider = crawlModel().provider;
   const store = createInMemorySnapshotStore();
   const sink: TraverseProposalSink = async () => null;
 

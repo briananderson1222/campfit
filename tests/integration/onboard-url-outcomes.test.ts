@@ -141,6 +141,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await pool.query(`TRUNCATE "Camp", "Provider" CASCADE`);
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
 
@@ -282,17 +283,30 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
     const res = await POST(postRequest({ url: 'https://unreachable-domain.example/programs' }));
     expect(res.status).toBe(422);
     const data = await res.json();
-    expect(data.error).toBe('Discovery failed for that URL');
+    expect(data.error).toMatch(/Could not read programs/);
     expect(JSON.stringify(data)).not.toContain(upstreamSecret);
     expect(data.created).toBeUndefined();
   });
 
-  it.each([
-    ['missing discovery result', () => discoverCampsFromUrl.mockRejectedValue(new Error('missing result'))],
-    ['empty discovery result', () => discoverCampsFromUrl.mockResolvedValue({ isListingPage: false, model: 'test', stubs: [] })],
-  ])('keeps a %s on the generic no-camps 422 branch', async (_label, arrangeDiscovery) => {
-    arrangeDiscovery();
+  it('blocks hosted discovery before it can create placeholders without storage', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', undefined);
+    const res = await POST(postRequest({ url: 'https://example.org/programs' }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/storage is unavailable/);
+    expect(discoverCampsFromUrl).not.toHaveBeenCalled();
+    expect(runCrawlPipeline).not.toHaveBeenCalled();
+  });
 
+  it('distinguishes an unreadable page from a successful empty result', async () => {
+    discoverCampsFromUrl.mockRejectedValueOnce(new Error('private details'));
+    const res = await POST(postRequest({ url: 'https://example.org/programs' }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatch(/Could not read programs/);
+  });
+
+  it('suggests a programs page for an empty discovery result', async () => {
+    discoverCampsFromUrl.mockResolvedValue({ isListingPage: false, model: 'test', stubs: [] });
     const res = await POST(postRequest({ url: 'https://empty-domain.example/programs' }));
 
     expect(res.status).toBe(422);

@@ -165,6 +165,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await pool.query(`TRUNCATE "CrawlRun", "Camp" CASCADE`);
+  vi.unstubAllEnvs();
   runTraversePipelineForSource.mockReset();
   runLookoutCheckMock.mockReset();
 });
@@ -174,6 +175,17 @@ afterAll(async () => {
 });
 
 describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (campfit#85 Wave 3)', () => {
+  it('stops once before a sweep when hosted storage is unavailable', async () => {
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', undefined);
+    await expect(runCrawlPipeline({
+      triggeredBy: 'test:sweep-setup',
+      sources: ['a', 'b'].map(key => ({ key, name: key, url: 'https://example.test/' + key })),
+    })).rejects.toMatchObject({ reason: 'storage' });
+    expect(runTraversePipelineForSource).not.toHaveBeenCalled();
+    expect((await pool.query(`SELECT id FROM "CrawlRun" WHERE "triggeredBy" = 'test:sweep-setup'`)).rows).toEqual([]);
+  });
+
   it('mutual exclusivity: fails loudly when both sources and campIds are set (never silently prefers one)', async () => {
     await expect(
       runCrawlPipeline({

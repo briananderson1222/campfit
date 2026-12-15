@@ -44,3 +44,12 @@ export function programMatchIssue(error: string, heading?: string) {
       : 'Couldn’t tell which details belong to this program.',
   };
 }
+
+export function priorHeadingIssue(heading: string | null | undefined, year: number) {
+  if (!heading || !/^20\d{2}$/.test(heading) || Number(heading) >= year) return;
+  return {
+    label: `${heading} schedule`,
+    title: `Has the provider posted ${year} dates?`,
+    detail: `The page heading says ${heading}. Look for a separate ${year} page or set a reminder to check again.`,
+  };
+}

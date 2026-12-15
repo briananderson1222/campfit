@@ -3,7 +3,7 @@
 import { retryCrawl } from './retry';
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
 import { dateRetryProgram } from '@/lib/admin/date-retry';
-import { programMatchIssue } from '@/lib/admin/program-match-issue';
+import { priorHeadingIssue, programMatchIssue } from '@/lib/admin/program-match-issue';
 import { DecisionForm } from '../directory/decision';
 import { providerHeading } from '@/lib/ingestion/program-headings';
 import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
@@ -492,7 +492,8 @@ export function CrawlFailuresTable({
                 !dirty;
               const compare =
                 kind === 'AMBIGUOUS_MATCH' || kind === 'PROGRAM_MISMATCH' || kind === 'NO_ITEMS';
-              const blocked = [
+              const setupFailure = row.latestError.startsWith('traverse-recrawl:provider-unavailable:');
+              const blocked = !setupFailure && [
                 'BLOCKED',
                 'ROBOTS_BLOCKED',
                 'CONFIG_ERROR',
@@ -513,7 +514,10 @@ export function CrawlFailuresTable({
                 !row.requiresRender &&
                 !changedSource &&
                 (kind === 'MISSING_PAGE' || kind === 'INVALID_URL' || !savedUrl);
-              const issue = kind === 'AMBIGUOUS_MATCH' ? programMatchIssue(row.latestError, heading) : null;
+              const prior = !changedSource ? priorHeadingIssue(row.priorHeading, year) : undefined;
+              const issue = prior ?? (setupFailure
+                ? { label: 'Crawl setup failed', detail: 'The crawler could not start. Retry after checking the model and storage settings.' }
+                : kind === 'AMBIGUOUS_MATCH' ? programMatchIssue(row.latestError, heading) : null);
               const canRecrawl =
                 !!savedUrl &&
                 !row.pendingReview &&
@@ -804,7 +808,7 @@ export function CrawlFailuresTable({
                             </>}
                           </p>
                         )}
-                        {kind === 'AMBIGUOUS_MATCH' && !datesOnly && (
+                        {kind === 'AMBIGUOUS_MATCH' && !datesOnly && !prior && (
                           <p>
                             {heading
                               ? `Look for “${heading}” on the shared page. Check the year before using dates or fees.`

@@ -40,12 +40,11 @@ import { runTraverseRecrawlForCamp } from './traverse-recrawl-adapter';
 import { runLookoutRecrawlForCamp } from './lookout-check-adapter';
 import { canCheckProviderPage, checkProviderPage } from './provider-drift';
 import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
-import { getSchedule } from '@/lib/admin/schedule-repository';
 import { budgetHistory } from '@/lib/admin/budget-history';
 import { responseLimit, type Attempt, type Sample } from './response-budget';
 import { usage } from './meter-extraction';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
-import { createCampfitSnapshotStore } from './traverse-snapshot-store';
+import { crawlStore, crawlModel, crawlSettings } from './crawl-setup';
 import { startRun } from './crawl-run-tracker';
 import { looksLikeArtifactName } from './content-guards';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
@@ -212,33 +211,6 @@ export function toLegacyMetricsResult(result: TraverseRecrawlResult): LLMExtract
 }
 
 /**
- * Synthetic per-camp failure used when the run-level extraction provider
- * failed to resolve (see `providerInitError` below) — every camp in the run
- * gets the SAME clearly-tagged failure via the normal per-camp error path,
- * instead of the whole run crashing before any `CrawlRun`/`campLog` record
- * exists. `traverse-recrawl:provider-unavailable:` follows
- * traverse-recrawl-adapter.ts's own `traverse-recrawl:<reason>:` vocabulary
- * so `crawl-failures-table.tsx`'s classifier (Task 2.2) recognizes it.
- */
-function providerUnavailableResult(error: string): TraverseRecrawlResult {
-  return {
-    ok: false,
-    error,
-    proposedChanges: {},
-    overallConfidence: 0,
-    model: 'traverse:unavailable',
-    rawExtraction: { via: 'traverse-recrawl', error },
-    matchedItemName: null,
-    itemCount: 0,
-    snapshot: { ref: null, bodyHash: null },
-    tokensUsed: null,
-    providerCalls: 0,
-    latencyMs: 0,
-    warnings: [],
-  };
-}
-
-/**
  * Provider/model-choice decision (traverse-recrawl-cutover plan, AC8; Task
  * 1.4's `models/route.ts`/`crawl-modal.tsx` rewrite already scopes the admin
  * model picker to datum-registered models). `CrawlOptions.model` — the
@@ -340,10 +312,7 @@ export interface CrawlOptions {
    * response body) can still build one without `runCrawlPipeline` itself
    * returning the raw array (its return type stays `Promise<CrawlRun>` for
    * both strategies — see the file doc's "one seam" framing). Ignored by the
-   * camp strategy. NOT invoked for a source skipped because the whole
-   * sweep's extraction provider never resolved (`providerInitError`) — there
-   * is no `TraversePipelineSourceResult` to hand back in that case (see the
-   * `recordUnhandledError` call in that branch below instead).
+   * camp strategy. Setup failures abort before any source is attempted.
    */
   onSourceResult?: (result: TraversePipelineSourceResult) => void | Promise<void>;
   /** Optional fetch dependencies for both strategies. The Actions scripts
@@ -485,6 +454,9 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     ? campsResult.rows.filter(camp => options.retryUrls!.get(camp.id) === camp.websiteUrl)
     : campsResult.rows;
 
+  // A configuration failure belongs to the run. No page was requested,
+  // so it must not replace a source issue or reset any listing's cooldown.
+  const setup = await prepareKnownCrawl(options, camps);
   // Create + track the crawl run record through the shared tracker (campfit#85
   // Wave 2 extraction — see crawl-run-tracker.ts's file doc for the seam this
   // is part of). `tracker.emit` is the resolved `options.onProgress` (or a
@@ -501,7 +473,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   // write, a rejected task) must still end the run: without this the row
   // stays RUNNING forever.
   try {
-    return await runKnownCampStrategy(options, pool, tracker, camps, neighborhoods);
+    return await runKnownCampStrategy(options, pool, tracker, camps, neighborhoods, setup);
   } catch (err) {
     await tracker.fail(err);
     throw err;
@@ -540,49 +512,37 @@ export function skipEligibleFingerprint(
   return camp.lastExtractedContentDigest;
 }
 
+async function prepareKnownCrawl(options: CrawlOptions, camps: KnownCampRow[]) {
+  const dates = options.retryUrls && !options.retryExtraction ? options.dateChecks : undefined;
+  const snapshotStore = crawlStore();
+  if (!camps.length || (!options.discover && dates && camps.every(c => dates.ids.has(c.id)))) {
+    return { dates, snapshotStore, setting: -1 };
+  }
+  const schedule = await crawlSettings();
+  const retryModel = schedule.retryModel;
+  const profile = crawlModel(options.retryExtraction, undefined, retryModel);
+  return { dates, snapshotStore, profile, retryModel, setting: schedule.responseBudget ?? -1 };
+}
+
 async function runKnownCampStrategy(
   options: CrawlOptions,
   pool: import('pg').Pool,
   tracker: Awaited<ReturnType<typeof startRun>>,
   camps: KnownCampRow[],
   neighborhoods: Map<string, string[]>,
+  setup: Awaited<ReturnType<typeof prepareKnownCrawl>>,
 ): Promise<CrawlRun> {
   const emit = tracker.emit;
   const runId = tracker.run.id;
 
-  // Resolve the traverse extraction provider + snapshot store ONCE for the
-  // whole run (a datum-resolved provider is a process-level resource, not a
-  // per-camp one — mirrors scripts/scrape.ts's convention). See AC8: this is
-  // where the live provider changes from admin-selectable Anthropic/Gemini/
-  // Ollama to one datum-resolved provider per process.
-  let extractionProvider: ExtractionProvider | null = null;
-  let snapshotStore: SnapshotStore | null = null;
-  let providerInitError: string | null = null;
-  const providers = new Map<number,ExtractionProvider>();
-  let setting = -1;
-  let retryModel:string|undefined;
-  let history:Sample[] = [];
-  let profile:ReturnType<typeof resolveExtractionProvider> | undefined;
-  const dates = options.retryUrls && !options.retryExtraction ? options.dateChecks : undefined;
-  try {
-    snapshotStore = createCampfitSnapshotStore();
-    if (options.discover || !dates || camps.some(c => !dates.ids.has(c.id))) {
-      const schedule = await getSchedule();
-      retryModel = schedule.retryModel;
-      const resolved = resolveExtractionProvider(options.retryExtraction,undefined,retryModel);
-      extractionProvider = resolved.provider;
-      profile = resolved;
-      providers.set(resolved.maxTokens ?? 0, resolved.provider);
-      setting = schedule.responseBudget ?? -1;
-      history = await budgetHistory().catch(() => {
-        console.warn('[crawl] No recent response history available. Using baseline limits.');
-        return [];
-      });
-    }
-  } catch (err) {
-    providerInitError = `traverse-recrawl:provider-unavailable: ${err instanceof Error ? err.message : String(err)}`;
-    console.error(`[crawl] could not initialize extraction: ${providerInitError}`);
-  }
+  const { snapshotStore, profile, retryModel, setting, dates } = setup;
+  const extractionProvider = profile?.provider;
+  const providers = new Map<number, ExtractionProvider>();
+  if (profile) providers.set(profile.maxTokens ?? 0, profile.provider);
+  const history: Sample[] = profile ? await budgetHistory().catch(() => {
+    console.warn('[crawl] No recent response history available. Using baseline limits.');
+    return [];
+  }) : [];
   warnModelOverrideIgnored(options.model);
 
   // Local count of items processed (camp-path only) — used solely for the
@@ -715,15 +675,13 @@ async function runKnownCampStrategy(
           const limit = mode === 'auto' ? responseLimit(history,camp.websiteUrl,model,focused) :
             mode === 'fixed' ? setting : profile?.maxTokens ?? 0;
           const budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
-          if (!datesOnly && !providerInitError && !providers.has(limit))
+          if (!datesOnly && !providers.has(limit))
             providers.set(limit, resolveExtractionProvider(focused,limit,retryModel).provider);
           const result: TraverseRecrawlResult = program && dates && snapshotStore
             ? await checkProgram({
                 campId:camp.id, websiteUrl:camp.websiteUrl, current:camp,
                 store:snapshotStore, fetchOptions:options.fetchOptions,
               }, program, dates.captures)
-            : providerInitError
-            ? providerUnavailableResult(providerInitError)
             : await usage.run(budget,()=>dispatchKnownCampRecrawl({
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
@@ -737,7 +695,7 @@ async function runKnownCampStrategy(
                 siteHints,
                 neighborhoods: neighborhoods.get(camp.communitySlug ?? 'denver') ?? [],
                 provider: providers.get(limit)!,
-                store: snapshotStore!,
+                store: snapshotStore,
                 mode: 'live-with-capture',
                 fetchOptions: options.fetchOptions,
                 requiresRender: camp.requiresRender,
@@ -961,6 +919,8 @@ async function runSourceSweepStrategy(
   sources: IngestionSourceConfig[],
   options: CrawlOptions
 ): Promise<CrawlRun> {
+  const extractionProvider = crawlModel().provider;
+  const snapshotStore = crawlStore();
   const pool = getPool();
 
   const tracker = await startRun({
@@ -972,7 +932,7 @@ async function runSourceSweepStrategy(
   // Same run-level guard as the camp strategy: a throw here must not leave
   // the run RUNNING.
   try {
-    return await runSourceSweepBody(sources, options, pool, tracker);
+    return await runSourceSweepBody(sources, options, pool, tracker, extractionProvider, snapshotStore);
   } catch (err) {
     await tracker.fail(err);
     throw err;
@@ -984,23 +944,10 @@ async function runSourceSweepBody(
   options: CrawlOptions,
   pool: import('pg').Pool,
   tracker: Awaited<ReturnType<typeof startRun>>,
+  extractionProvider: ExtractionProvider,
+  snapshotStore: SnapshotStore,
 ): Promise<CrawlRun> {
   const runId = tracker.run.id;
-
-  // Resolve the traverse extraction provider + snapshot store ONCE for the
-  // whole sweep — same process-level-resource convention the camp strategy
-  // uses (see its own comment above).
-  let extractionProvider: ExtractionProvider | null = null;
-  let snapshotStore: SnapshotStore | null = null;
-  let providerInitError: string | null = null;
-  try {
-    extractionProvider = resolveExtractionProvider().provider;
-    snapshotStore = createCampfitSnapshotStore();
-  } catch (err) {
-    providerInitError = `traverse-recrawl:provider-unavailable: ${err instanceof Error ? err.message : String(err)}`;
-    console.error(`[crawl] extraction provider resolution failed — every source in this sweep will fail with a config error: ${providerInitError}`);
-  }
-
   let itemsProcessed = 0;
 
   for (let index = 0; index < sources.length; index++) {
@@ -1009,20 +956,6 @@ async function runSourceSweepBody(
     await tracker.emit({ type: 'camp_processing', campId: sourceFailureCampId(src.key), campName: src.name, index });
 
     try {
-      if (providerInitError) {
-        // No item was ever identified for this source (the run-level
-        // provider never resolved) — recordUnhandledError (errorLog +
-        // counters only, no campLog entry), NOT recordItemOutcome, since
-        // there is nothing item-shaped to log. Mirrors how a whole-source
-        // fetch/extraction failure below is recorded.
-        await tracker.recordUnhandledError({
-          campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
-          error: providerInitError,
-        });
-        itemsProcessed++;
-        continue;
-      }
-
       // Sink resolves/creates the per-item anchor camp (ensureAnchorCamp,
       // mirroring scripts/scrape.ts's prior convention), persists the
       // proposal, and records the item's outcome through the SAME tracker
@@ -1094,7 +1027,7 @@ async function runSourceSweepBody(
       };
 
       const gate = options.driftGate && canCheckProviderPage(src)
-        ? await checkProviderPage(src, snapshotStore!, options.fetchOptions)
+        ? await checkProviderPage(src, snapshotStore, options.fetchOptions)
         : null;
       if (gate) {
         const checkResult = gate.result;
@@ -1118,8 +1051,8 @@ async function runSourceSweepBody(
       }
 
       const result = await runTraversePipelineForSource(src, {
-        provider: extractionProvider!,
-        store: snapshotStore!,
+        provider: extractionProvider,
+        store: snapshotStore,
         sink,
         mode: 'live-with-capture',
         currentByItemNames: options.currentByItemNames,

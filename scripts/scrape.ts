@@ -105,6 +105,11 @@ export async function main() {
     process.exit(1);
   }
 
+  if (!dryRun && process.env.GITHUB_ACTIONS === 'true' &&
+      (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL)) {
+    throw new Error('Live source sweeps require durable snapshot storage.');
+  }
+
   // Resolved once up front (both dry-run and live) so a missing/invalid
   // extraction provider fails fast with a helpful message, before any DB
   // touch — `runCrawlPipeline`'s `sources` strategy also resolves its own

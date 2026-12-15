@@ -9,10 +9,10 @@ import { formatCurrency, getAgeRangeSummary, priceUnit } from '@/lib/utils';
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
 import { getAdminCampDetail, updateLockedCampFields } from './camp-repository';
 import { classifyError, crawlResultLabels } from './crawl-error-kind';
-import { OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL } from './crawl-queue';
+import { PRIOR_HEADING_SQL, OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL } from './crawl-queue';
 import { holdPublishedCamp } from './directory-actions';
 import { isValidHttpUrl } from './onboarding-validation';
-import { programMatchIssue } from './program-match-issue';
+import { priorHeadingIssue, programMatchIssue } from './program-match-issue';
 import { lockCampForClaimWrites } from './unreviewed-change';
 
 type Db = Pick<PoolClient, 'query'>;
@@ -20,6 +20,7 @@ type Issue = {
   id: string;
   area: string;
   requiresRender: boolean;
+  priorHeading?: string | null;
   name: string;
   provider: string | null;
   website: string | null;
@@ -41,7 +42,7 @@ export async function sourceIssues(scope?: string[], id?: string, db: Db = getPo
     `
  SELECT c.id,c.name,c.city,c."websiteUrl" AS website,c."communitySlug" AS area,c.xmin::text AS revision,
    coalesce(nullif(trim(c."organizationName"),''),CASE WHEN p."communitySlug"=c."communitySlug" THEN p.name END) AS provider,
-   COALESCE(p."requiresRender",false) AS "requiresRender",
+   COALESCE(p."requiresRender",false) AS "requiresRender", ${PRIOR_HEADING_SQL} AS "priorHeading",
    coalesce(issue.run_id,d.run) AS run, coalesce(issue."startedAt",d.attempted)::text AS attempted,
    issue.error,issue.url,d.id AS previous,d.revisit IS NOT NULL AS due, d.note
  FROM "Camp" c LEFT JOIN "Provider" p ON p.id=c."providerId"
@@ -88,6 +89,8 @@ function finding(row: Issue, website: string | null) {
       label: 'Link changed',
       detail: 'The earlier check used a different page. Check the saved link for this program and location.',
     };
+  const prior = priorHeadingIssue(row.priorHeading, summerYear(new Date()));
+  if (prior) return prior;
   if (kind === 'AMBIGUOUS_MATCH') {
     const match = programMatchIssue(row.error!);
     return {

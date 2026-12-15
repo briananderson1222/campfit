@@ -480,10 +480,21 @@ test('staff can see crawl gaps and inspect a linked schedule without treating it
   await expect(run).toContainText('No programs found on the original page');
   await expect(run).toContainText('10,561 characters available for extraction');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  let ready = false;
+  await page.route('**/api/admin/crawl/models', route => route.fulfill({
+    json: { readiness: ready ? { ready } : { ready, message: 'Model setup is missing.' } },
+  }));
   await page.getByRole('button', { name: 'Run crawl', exact: true }).click();
   const preview = page.getByRole('dialog');
   await preview.getByLabel('What should we check?').selectOption('missing');
   await expect(preview).toContainText(/Missing [^·]*upcoming dates/);
+  await expect(preview.getByRole('alert')).toContainText('Model setup is missing.');
+  const launch = preview.getByRole('button', { name: /^Crawl \d+ camp/ });
+  await expect(launch).toBeDisabled();
+  ready = true;
+  await preview.getByRole('button', { name: 'Check again' }).click();
+  await expect(launch).toBeEnabled();
+  await expect(preview.getByRole('alert')).toHaveCount(0);
   await preview.getByRole('button', { name: 'Cancel' }).click();
 });
 

@@ -14,7 +14,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, benchmark, report, enable-daily, refresh, evidence, stale-reviews, retry-extraction, retry-empty, retry-match, check-dates, discover-dates]
+        options: [sources, benchmark, report, enable-daily, refresh, evidence, stale-reviews, retry-setup, retry-extraction, retry-empty, retry-match, check-dates, discover-dates]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
@@ -29,7 +29,7 @@ on:
         type: boolean
         default: true
       camp_slugs:
-        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates and discover-dates, optional for refresh or retry-extraction)"
+        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates and discover-dates, optional for refresh, retry-setup or retry-extraction)"
         type: string
         required: false
       source:
@@ -46,7 +46,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || (inputs.dry_run && inputs.operation != 'enable-daily')
     # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match') && 330 || 30 }}
+    timeout-minutes: ${{ (github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match') && 330 || 30 }}
     concurrency:
       group: campfit-scraper-${{ (inputs.operation == 'report' || inputs.operation == 'evidence' || inputs.dry_run) && github.run_id || 'live' }}
       cancel-in-progress: false
@@ -55,9 +55,9 @@ jobs:
       - name: Validate selection
         if: >-
           ((inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates') && inputs.camp_slugs == '') ||
-          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'check-dates' && inputs.operation != 'discover-dates')
+          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'check-dates' && inputs.operation != 'discover-dates')
         run: |
-          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates and discover-dates and optional only for refresh and retry-extraction."
+          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates and discover-dates and optional only for refresh, retry-setup and retry-extraction."
           exit 1
 
       - name: Checkout
@@ -115,11 +115,11 @@ jobs:
 
       # Directory previews only select records. Source previews fetch real pages.
       - name: Install Chromium for source sweeps and live directory refreshes
-        if: (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') || inputs.operation == 'sources' || (!inputs.dry_run && (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'discover-dates'))
+        if: (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') || inputs.operation == 'sources' || (!inputs.dry_run && (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'discover-dates'))
         run: pnpm exec playwright install chromium
 
       - name: Refresh existing listings
-        if: github.event.schedule == '17 2 * * *' || github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates'
+        if: github.event.schedule == '17 2 * * *' || github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates'
         run: |
           # Keep the queue diagnostic even when all selected pages failed.
           refresh_status=0

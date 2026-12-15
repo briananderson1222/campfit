@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
+import { summerYear } from '@/lib/types';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import {
   decideSource,
@@ -38,6 +40,20 @@ async function review() {
   expect(JSON.stringify(camp)).not.toContain('private-text');
   return { id: 'farm', version: camp!.version, outcome: 'checked', confirmed: true };
 }
+
+it('shows the prior season on the matching failed read and drops it on a changed URL', async () => {
+  const db = getTestPool();
+  const year = summerYear(new Date());
+  const entry = { ...failures[0], status: 'error', calendarWarning: `The page heading is for ${year - 1}. Check the provider’s ${year} schedule.` };
+  await db.query(`UPDATE "CrawlRun" SET "campLog"=$1 WHERE id='source-review'`, [JSON.stringify([entry])]);
+  const [row] = await sourceIssues(scope);
+  expect(listingSummary(row).reason).toBe(`${year - 1} schedule`);
+  expect((await sourceReview('farm', scope))?.finding.title).toContain(String(year));
+  expect((await getUncrawlableCamps({ campId: 'farm' }))[0].priorHeading).toBe(String(year - 1));
+  await db.query(`UPDATE "Camp" SET "websiteUrl"='https://farm.example/new' WHERE id='farm'`);
+  expect((await sourceReview('farm', scope))?.finding.label).toBe('Link changed');
+  expect((await getUncrawlableCamps({ campId: 'farm' }))[0].priorHeading).toBeNull();
+});
 
 it('scopes reviews, resolves once without attestation and reopens for a different failure', async () => {
   const db = getTestPool();

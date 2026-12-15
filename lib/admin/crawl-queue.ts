@@ -81,6 +81,14 @@ export const RECENT_CRAWL_ISSUES_SQL = `
 export const OPEN_CRAWL_ISSUE_SQL = `issue.camp_id = c.id
   AND issue."startedAt" > COALESCE(c."lastCrawledAt", '-infinity')`;
 
+// An extraction error alone cannot distinguish a prior season from a
+// missing program. Read only the controlled heading year on this exact run.
+export const PRIOR_HEADING_SQL = `(SELECT substring(entry->>'calendarWarning' from '^The page heading is for (20[0-9]{2})[.] ')
+  FROM "CrawlRun" run CROSS JOIN LATERAL jsonb_array_elements(run."campLog") entry
+  WHERE run.id=issue.run_id AND entry->>'campId'=c.id AND entry->>'status'='error'
+    AND entry->>'url'=issue.url AND issue.url=c."websiteUrl" AND entry->>'error'=issue.error
+  LIMIT 1)`;
+
 export interface QueueSummary {
   active: number;
   needsName: number;

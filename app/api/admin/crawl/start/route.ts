@@ -1,3 +1,4 @@
+import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     ]);
     return NextResponse.json({ runId });
   } catch (err) {
+    if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
     return NextResponse.json({ error: logAndMapPublicEgressError('[crawl/start] failed to start:', err) }, { status: 500 });
   }
 }

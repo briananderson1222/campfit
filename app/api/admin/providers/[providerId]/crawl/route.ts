@@ -1,3 +1,4 @@
+import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { BROWSER_CRAWL_MESSAGE } from '@/lib/admin/crawl-repository';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
@@ -33,7 +34,7 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
     const url = provider.crawlRootUrl || provider.websiteUrl;
     if (!url) return NextResponse.json({ error: 'Add a provider website before discovering programs.' }, { status: 400 });
     const discovery = await discoverPrograms(url, communitySlug, provider.id);
-    if (discovery.error) return NextResponse.json({ error: discovery.error }, { status: discovery.status });
+    if (discovery.error !== undefined) return NextResponse.json({ error: discovery.error }, { status: discovery.status });
     if (!discovery.newCampIds.length) {
       return NextResponse.json({ error: 'All discovered programs already exist. Check their provider and website links.' }, { status: 422 });
     }
@@ -80,6 +81,7 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
     ]);
     return NextResponse.json({ runId, campCount: campIds.length, discover });
   } catch (err) {
+    if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
     return NextResponse.json({ error: logAndMapPublicEgressError('[providers/crawl] failed to start:', err) }, { status: 500 });
   }
 }
