@@ -29,7 +29,7 @@ export default async function CrawlFailuresPage({ searchParams }: { searchParams
       <div>
         <h1 className="font-display text-3xl font-extrabold text-bark-700">Crawl follow-up</h1>
         <p className="mt-1 text-sm text-bark-400">
-          The latest unresolved results from the past 45 days. Start with public camps missing {year} dates. A preserved review means the crawler kept the existing proposal.
+          Unresolved crawls from the past 45 days. Start with public camps missing {year} dates.
           {rows.length === 1000 && ' Only the first 1,000 results are shown.'}
         </p>
       </div>

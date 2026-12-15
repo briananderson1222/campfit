@@ -1,3 +1,5 @@
+import { QueueStatus } from '@/components/admin/queue-status';
+import { SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { formatCampDate } from '@/lib/date-format';
 import { reviewCaution } from '@/lib/admin/proposal-classification';
@@ -23,6 +25,9 @@ const REPORT_TYPE_COLORS: Record<string, string> = {
   CAMP_CLOSED: 'bg-bark-100 text-bark-600',
   OTHER: 'bg-cream-200 text-bark-500',
 };
+
+const proposalViews: Record<string,string> = { '': 'All changes', changed: 'Edited since crawl', 'past-registration': 'Past registration dates', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
+            incomplete: 'Partial reads', missing: 'No saved page', older: 'Over 30 days old' };
 
 const FIELD_PRIORITY: Record<string, number> = {
   name: 0,
@@ -100,7 +105,8 @@ export default async function ReviewQueuePage(
   const campId = tab === 'proposals' ? searchParams.campId : undefined;
   const providerId = tab === 'proposals' ? searchParams.providerId : undefined;
   const runId = tab === 'proposals' ? searchParams.runId : undefined;
-  const focus = tab === 'proposals' ? searchParams.focus : undefined;
+  const focus = tab === 'proposals' && typeof searchParams.focus === 'string' && Object.hasOwn(proposalViews,searchParams.focus)
+    ? searchParams.focus : undefined;
   const scope = community ? [community] : auth.access.isAdmin ? undefined : auth.access.communities;
   const filters = { campId, providerId, runId, focus, community };
   const limit = 25;
@@ -163,27 +169,27 @@ export default async function ReviewQueuePage(
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 mb-5 border-b border-cream-300/60">
+      <div className="grid grid-cols-3 sm:flex gap-1 mb-5 border-b border-cream-300/60">
         <TabLink href={buildReviewHref({ tab: 'proposals', page: 1, ...filters })} active={tab === 'proposals'}>
-          Pending Proposals
+          Proposals
           {proposalTotal > 0 && (
-            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-amber-800 text-white text-[10px] font-bold leading-none">
+            <span className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-pine-100 text-pine-700 px-1.5 text-xs font-bold">
               {proposalTotal}
             </span>
           )}
         </TabLink>
         <TabLink href={buildReviewHref({ tab: 'unverified', community })} active={tab === 'unverified'}>
-          Unverified Camps
+          Unverified
           {unverifiedTotal > 0 && (
-            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-red-700 text-white text-[10px] font-bold leading-none">
+            <span className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-pine-100 text-pine-700 px-1.5 text-xs font-bold">
               {unverifiedTotal}
             </span>
           )}
         </TabLink>
         <TabLink href={buildReviewHref({ tab: 'reports', community })} active={tab === 'reports'}>
-          Listing corrections
+          Corrections
           {reportTotal > 0 && (
-            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full bg-rose-700 text-white text-[10px] font-bold leading-none">
+            <span className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-pine-100 text-pine-700 px-1.5 text-xs font-bold">
               {reportTotal}
             </span>
           )}
@@ -191,17 +197,22 @@ export default async function ReviewQueuePage(
       </div>
 
       {tab === 'proposals' && (
-        <nav aria-label="Filter proposals" className="mb-4 grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap">
-          <p className="col-span-full mb-1 w-full text-sm">Check crawl suggestions against the listing. Only applied changes update camp data.</p>
-          {Object.entries({ '': 'All changes', changed: 'Edited since crawl', 'past-registration': 'Past registration dates', recent: 'Past 24 hours', upcoming: 'Upcoming sessions', details: 'Dates, fees or registration',
-            incomplete: 'Partial reads', missing: 'No saved page', older: 'Over 30 days old' }).map(([value, label]) => (
+        <details key={focus ?? ''} className="group mb-5 text-sm">
+          <summary className="btn-secondary inline-flex min-h-11 max-w-full cursor-pointer list-none px-3 [&::-webkit-details-marker]:hidden">
+            <SlidersHorizontal size={16} aria-hidden /> Filter proposals
+            <span className="text-pine-700">{proposalViews[focus ?? '']}</span>
+            <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180"/>
+          </summary>
+          <nav aria-label="Filter proposals" className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {Object.entries(proposalViews).map(([value, label]) => (
             <Link key={value} prefetch={false} href={buildReviewHref({ ...filters, focus: value })}
               aria-current={(focus ?? '') === value ? 'page' : undefined}
               className={cn('filter-chip justify-center text-center max-sm:px-2', (focus ?? '') === value ? 'filter-chip-active font-bold underline underline-offset-4' : 'filter-chip-inactive')}>
               {label}
             </Link>
           ))}
-        </nav>
+          </nav>
+        </details>
       )}
 
       {tab === 'proposals' && (
@@ -248,11 +259,12 @@ export default async function ReviewQueuePage(
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1">
-                            <h3 className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors truncate">
+                            <h3 className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors [overflow-wrap:anywhere]">
                               {proposal.campName}
                             </h3>
                             <span className="text-xs text-bark-300 shrink-0">{areaName(proposal.communitySlug??"")}</span>
-                            <span className="text-xs">{proposal.familySaves??0} saves · {proposal.currentSessions??0} upcoming sessions</span>
+                            {!!proposal.familySaves && <span className="text-xs">{proposal.familySaves} {proposal.familySaves === 1 ? "save" : "saves"}</span>}
+                            {!!proposal.currentSessions && <span className="text-xs">{proposal.currentSessions} upcoming {proposal.currentSessions === 1 ? "session" : "sessions"}</span>}
                             <NewCampMarker proposedChanges={proposal.proposedChanges} />
                             <ShadowAutoAcceptBadge show={proposal.shadowAutoAccept} />
                           </div>
@@ -260,9 +272,12 @@ export default async function ReviewQueuePage(
                             {changeCount} suggested {changeCount===1?'change':'changes'} · {formatCampDate(proposal.crawlCompletedAt??proposal.createdAt)}
                             {conf!==null && <> · {Math.round(conf*100)}% crawler confidence</>}
                             {proposal.appliedFields?.length>0 && <> · {proposal.appliedFields.length} applied</>}
-                            {storedExtractionIncompleteness(proposal.rawExtraction) && <strong className="text-amber-800"> · Partial read</strong>}
-                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash) && <strong> · No saved page</strong>}
+
                           </p>
+                          <div className="mb-2 flex flex-wrap gap-2 empty:hidden">
+                            {storedExtractionIncompleteness(proposal.rawExtraction) && <QueueStatus state="attention"><strong>Partial read</strong></QueueStatus>}
+                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash) && <QueueStatus state="attention">No saved page</QueueStatus>}
+                          </div>
                           {!!proposal.contextFields?.length && <p className="text-sm font-semibold text-amber-800 mb-2">
                             Edited since crawl · {proposal.newerFields?.length===changeCount?'All suggestions superseded':
                               proposal.newerFields?.length ? proposal.newerFields.length+' protected' : 'Check related changes'}
@@ -306,7 +321,7 @@ export default async function ReviewQueuePage(
               >
                 <ConfidencePill confidence={camp.dataConfidence} />
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors truncate">
+                  <p className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors [overflow-wrap:anywhere]">
                     {camp.name}
                   </p>
                   <p className="text-xs text-bark-400 mt-0.5 flex items-center gap-2">
@@ -394,7 +409,7 @@ function TabLink({ href, active, children }: { href: string; active: boolean; ch
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        'px-4 py-2.5 text-sm font-medium flex items-center border-b-2 -mb-px transition-colors',
+        'min-w-0 px-1 sm:px-4 py-2.5 text-xs sm:text-sm font-medium flex flex-col sm:flex-row gap-1 items-center justify-center border-b-2 -mb-px transition-colors',
         active
           ? 'border-pine-500 text-pine-600'
           : 'border-transparent text-bark-400 hover:text-bark-600 hover:border-bark-300'

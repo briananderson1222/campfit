@@ -1,3 +1,4 @@
+import { QueueStatus } from '@/components/admin/queue-status';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -48,10 +49,10 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
               return (
                 <article key={flag.id} className={cn(
                   'rounded-xl border p-4 text-sm [overflow-wrap:anywhere]',
-                  open ? 'border-amber-200 bg-amber-50' : 'border-cream-300'
+                  open ? 'border-amber-200' : 'border-cream-300'
                 )}>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-                    <span className={open ? 'text-amber-900' : 'text-bark-400'}>{flag.entityType} · {flag.status}</span>
+                    <QueueStatus state={open ? 'attention' : 'done'}>{flag.entityType} · {flag.status}</QueueStatus>
                     <time className="text-bark-400" dateTime={flag.createdAt.toISOString()}>
                       {formatCampDateTime(flag.createdAt)} MT
                     </time>

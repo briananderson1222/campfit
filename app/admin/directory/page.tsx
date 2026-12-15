@@ -1,3 +1,4 @@
+import { SlidersHorizontal, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { readiness, selectedScope } from '@kontourai/directory';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
@@ -434,15 +435,20 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         <input type="hidden" name="tab" value={tab} />
         <input type="hidden" name="year" value={year} />
         <input type="hidden" name="filter" value={filter} />
-        <label className="text-sm font-semibold">Community
-          <select className="input-field mt-1" key={community} name="community" defaultValue={community}>
+        <label className="min-w-0 text-sm font-semibold">Community
+          <select className="input-field mt-1 min-h-11 py-2 font-normal text-base" key={community} name="community" defaultValue={community}>
             <option value="">{auth.access.isAdmin ? 'All communities' : 'All assigned communities'}</option>
             {options.map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
           </select>
         </label>
         <button className="btn-secondary">View community</button>
       </Form>
-      <nav aria-label="Directory sections" className="flex flex-wrap gap-2">
+      <details key={tab} className="group">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 list-none font-display text-xl font-bold [&::-webkit-details-marker]:hidden">
+          {tabs[tab]} <ChevronDown size={18} className="group-open:rotate-180" aria-hidden/>
+          <span className="font-body text-sm font-normal underline">Change section</span>
+        </summary>
+        <nav aria-label="Directory sections" className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {Object.entries(tabs).map(([key, label]) => (
           <Link
             key={key}
@@ -456,14 +462,14 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           </Link>
         ))}
       </nav>
+      </details>
       {tab === 'season' && (
         <section className="space-y-3">
           <h2 className="font-display text-xl font-bold">
             {live.length - groups.dates.length} of {live.length} public camps have {year} dates
           </h2>
           <p className="text-sm">
-            Dates count sessions overlapping the calendar year. Prices and registration reflect the current
-            listing and may need a season check.
+            Sessions can span two years. Check prices and registration with the provider.
           </p>
           {filter === 'venues' && <p className="text-sm">
             Check the program address and drop-off city against the provider page. An overnight camp can serve
@@ -476,8 +482,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             you can represent the schedule accurately.
           </p>}
           {!community && options.length > 1 && (
-            <details className="glass-panel p-4">
-              <summary className="cursor-pointer font-semibold">Compare community coverage</summary>
+            <details className="text-sm">
+              <summary className="min-h-11 py-3 cursor-pointer font-semibold">Compare community coverage</summary>
               <p className="my-3 text-sm">Counts cover public camps across the full area. Planning details require dates, day camp hours, an age or grade, a price for each session and a known registration status. Review verification and crawl recency separately.</p>
               <div className="grid md:grid-cols-2 gap-3">
                 {options.map(area => {
@@ -508,7 +514,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           {filter === 'verification' && (
             <p className="text-sm">Start with camps that have {year} dates, then the most saved camps. Check each provider page and open the requirements to see which fields and sessions need review.</p>
           )}
-          <Link className="inline-block font-semibold underline" aria-current={filter === 'sources' ? 'true' : undefined}
+          <Link className="inline-flex items-center min-h-11 font-semibold text-sm underline" aria-current={filter === 'sources' ? 'true' : undefined}
             href={href(tab, { filter: 'sources', q })} prefetch={false}>
             Review AI source checks
           </Link>
@@ -520,20 +526,24 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
               <p>These checks cover saved sessions. Review pending changes separately. Check the program, dates, hours and availability with the provider, then choose Check requirements to record your decision.</p>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
-            {Object.entries(filters).map(([key, label]) => (
-              <Link
-                key={key}
-                prefetch={false}
-                href={href(tab, { filter: key, q })}
-                aria-current={filter === key ? 'true' : undefined}
-                className={'glass-panel p-3 text-sm ' + (filter === key ? 'ring-2 ring-pine-600' : '')}
-              >
-                <span className="block text-xl font-bold">{groups[key as keyof typeof filters].length}</span>
-                {label}
-              </Link>
-            ))}
-          </div>
+          <details className="group" key={filter}>
+            <summary className="btn-secondary inline-flex min-h-11 max-w-full cursor-pointer list-none px-3 [&::-webkit-details-marker]:hidden">
+              <SlidersHorizontal size={16} aria-hidden /> Filter camps
+              <span className="text-pine-700">{filter === 'sources' ? 'AI source checks' : filters[filter]} ({groups[filter].length})</span>
+              <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180"/>
+            </summary>
+            <nav aria-label="Season filters" className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {Object.entries(filters).map(([key, label]) => (
+                <Link key={key} prefetch={false} href={href(tab, { filter: key, q })}
+                  aria-current={filter === key ? 'page' : undefined}
+                  className={'flex items-center justify-between min-h-11 px-3 gap-3 rounded-xl text-sm hover:underline ' +
+                    (filter === key ? 'bg-pine-100 text-pine-700 font-bold underline' : 'bg-cream-50 text-bark-600')}>
+                  {label}
+                  <span className="font-bold tabular-nums">{groups[key as keyof typeof filters].length}</span>
+                </Link>
+              ))}
+            </nav>
+          </details>
         </section>
       )}
       {tab === 'drafts' && (
@@ -565,12 +575,12 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         <input type="hidden" name="filter" value={filter} />
         {community && <input type="hidden" name="community" value={community} />}
         {entity && <input type="hidden" name="entity" value={entity} />}
-        <label className="min-w-0 flex-1 text-sm font-semibold">
+        <label className="min-w-0 flex-1 basis-48 text-sm font-semibold">
           {tab === 'history'
             ? 'Search names, decisions, reviewers or notes'
             : 'Search ' + tabs[tab].toLowerCase()}
           <input
-            className="mt-1 block w-full rounded-xl border border-cream-300 p-2"
+            className="mt-1 block w-full min-h-11 rounded-xl border border-cream-300 p-2 text-base font-normal"
             name="q"
             defaultValue={q}
             maxLength={160}
@@ -587,7 +597,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
               max="2099"
               name="year"
               defaultValue={year}
-              className="mt-1 block w-24 rounded-xl border border-cream-300 p-2"
+              className="mt-1 block w-24 min-h-11 rounded-xl border border-cream-300 p-2 text-base font-normal"
             />
           </label>
         )}
