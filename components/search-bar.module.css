@@ -1,0 +1,23 @@
+.anchor {
+  scroll-margin-top: calc(4.125rem + var(--safe-top));
+}
+.toolbar {
+  padding-block: 0.5rem;
+  margin-inline: -0.25rem;
+  padding-inline: 0.25rem;
+}
+@media (min-height: 32rem) {
+  .toolbar {
+    position: sticky;
+    top: calc(4.125rem + var(--safe-top));
+    z-index: 20;
+    background: var(--color-cream-100);
+    border-radius: 1rem;
+  }
+  :global(.dark) .toolbar {
+    background: var(--night-canvas);
+  }
+  :global(html):has(.toolbar) {
+    scroll-padding-top: calc(8.25rem + var(--safe-top));
+  }
+}

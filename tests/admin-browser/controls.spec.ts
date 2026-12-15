@@ -2009,6 +2009,7 @@ test('landscape navigation, installation and weekly links work on narrow screens
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
   await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByTitle('Toggle filters').click();
   await page.getByLabel('Summer week').selectOption('2027-06-07');
   const week = page.getByRole('link', { name: /View Printmaking sessions/ });
   await expect(week).toHaveCount(1);
@@ -2360,8 +2361,8 @@ test('a large directory searches every card and opens the right session on a pho
     await expect(cards).toHaveCount(1);
     await expect(cards.getByRole('link', {name:/Print studio/})).toHaveAttribute('href','/c/durango/camps/browse-test-9#session-river-all');
     await page.getByLabel('Search camps',{exact:true}).clear();
-    await page.getByLabel('Summer week').selectOption(week.start);
     await page.getByTitle('Toggle filters').click();
+    await page.getByLabel('Summer week').selectOption(week.start);
     await page.getByRole('button',{name:'Covers 9 AM–4 PM'}).click();
     await expect(page.getByText('No camps found')).toBeVisible();
     await page.getByRole('button',{name:'Try any week'}).click();
@@ -2866,6 +2867,7 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
     await button(page,'Try all cities').click();
     await expect(page.locator('.camp-card')).toContainText('Mountain Camp');
     await page.goto('/c/denver/calendar');
+    await page.getByTitle('Toggle filters').click();
     await page.getByLabel('Calendar city').selectOption('Brighton');
     await expect(page.locator('.calendar-row')).toHaveCount(1);
     await expect(page.locator('.calendar-row')).toContainText('Brighton');
@@ -2912,6 +2914,41 @@ test('a venue outside the area stays searchable by city and provider without mis
   }
 });
 
+test('families collapse the full search panel and keep selections through Back', async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  for (const path of ['/c/denver','/c/colorado','/c/denver/calendar','/c/colorado/calendar']) {
+    await page.goto(path);
+    const toggle = page.getByTitle('Toggle filters');
+    const week = page.getByLabel('Summer week', {exact:true});
+    const search = page.getByRole('searchbox');
+    await expect(week).toBeHidden();
+    await expect(search).toBeVisible();
+    await search.fill('Printmaking');
+    await toggle.click();
+    await week.selectOption('2027-06-07');
+    await button(page,'Show 1 camp').click();
+    await expect(week).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toContainText('Printmaking');
+    await expect(toggle).toContainText('Jun 7-11');
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await page.locator('.camp-card, .calendar-row').first().getByRole('link').first().click();
+    await expect(page).toHaveURL(/camps\/print/);
+    await page.goBack();
+    await expect(toggle).toContainText('Printmaking');
+    await toggle.click();
+    await expect(search).toHaveValue('Printmaking');
+    await expect(week).toHaveValue('2027-06-07');
+    await search.press('Escape');
+    await expect(search).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await button(page,'Clear all filters').click();
+    await expect(search).toHaveValue('');
+    await expect(toggle).toHaveText('Filters');
+  }
+});
+
 test('Colorado keeps matching cities and weeks across directories, calendars and Back', async ({page}) => {
   const db=getTestPool();
   const cleanup=()=>db.query(`DELETE FROM "Camp" WHERE id LIKE 'co-place-%'`);
@@ -2928,6 +2965,7 @@ test('Colorado keeps matching cities and weeks across directories, calendars and
       scripts.map(s=>JSON.parse(s.textContent!)).find(item=>item['@type']==='ItemList'));
     expect(list.itemListElement.map((item:{name:string})=>item.name)).toContain('Pine Owls');
     expect(list.itemListElement.map((item:{name:string})=>item.name)).not.toContain('Pine Hikes');
+    await page.getByTitle('Toggle filters').click();
     await page.getByLabel('Add city',{exact:true}).selectOption('Boulder');
     await page.getByLabel('Add area',{exact:true}).selectOption('boulder');
     await page.getByLabel('Search camps',{exact:true}).fill('Pine');
@@ -2945,6 +2983,7 @@ test('Colorado keeps matching cities and weeks across directories, calendars and
     await page.getByRole('link',{name:'Back to calendar'}).click();
     await expect(page.locator('.calendar-row')).toHaveCount(2);
     await page.goto('/c/colorado');
+    await page.getByTitle('Toggle filters').click();
     await button(page,'Use my areas').click();
     await expect(button(page,'Remove Superior')).toBeVisible();
     await button(page,'Forget my areas').click();
@@ -2972,6 +3011,7 @@ test('a Colorado follow reopens filters and points to a new session in the origi
     await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,"campType",category)
       VALUES ('co-inbox','co-inbox','Spring Trail','denver','Superior','SUMMER_DAY','NATURE')`);
     await login(page,'parent','/c/colorado?city=Superior');
+    await page.getByTitle('Toggle filters').click();
     await button(page,'Day camps').click();
     await button(page,'Follow these filters').click();
     const saved = page.getByRole('link',{name:'Following · View in Saved'});
@@ -2984,6 +3024,7 @@ test('a Colorado follow reopens filters and points to a new session in the origi
     await panel.getByRole('button',{name:'Mark matches as seen'}).click();
     await expect(panel.getByText(/0 new · 1 matching/)).toBeVisible();
     await panel.getByRole('link',{name:'Colorado',exact:true}).click();
+    await page.getByTitle('Toggle filters').click();
     await expect(button(page,'Day camps')).toHaveAttribute('aria-pressed','true');
     await expect(button(page,'Remove Superior')).toBeVisible();
     await expect(saved).toBeVisible();
