@@ -1,5 +1,6 @@
 'use client';
 
+import { retryCrawl } from './retry';
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
 import { dateRetryProgram } from '@/lib/admin/date-retry';
 import { programMatchIssue } from '@/lib/admin/program-match-issue';
@@ -97,7 +98,7 @@ export function CrawlFailuresTable({
   initialView,
 }: {
   initialView?: string;
-  rows: (UncrawlableCampRow & { sourceGroup?: string })[];
+  rows: (UncrawlableCampRow & { sourceGroup?: string; needsReview?:boolean })[];
   canManageHints: boolean;
   year: number;
 }) {
@@ -547,18 +548,9 @@ export function CrawlFailuresTable({
                     setRetryingFor(row.campId);
                     setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
                     try {
-                      const res = await fetch(`/api/admin/camps/${row.campId}/crawl`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          failedRunId: row.latestRunId,
-                          websiteUrl: savedUrl,
-                          ...(full ? { fullRecrawl: true } : datesOnly ? { datesOnly: true } : {}),
-                        }),
-                      });
-                      const body = await res.json().catch(() => ({}));
-                      if (!res.ok || !body?.runId) throw new Error(body?.error ?? 'Failed to retry crawl');
-                      setRetryRuns((prev) => ({ ...prev, [row.campId]: body.runId }));
+                      const runId = await retryCrawl(row.campId, row.latestRunId, savedUrl,
+                        full ? 'full' : datesOnly ? 'dates' : 'default');
+                      setRetryRuns((prev) => ({ ...prev, [row.campId]: runId }));
                       setRowMessages((prev) => ({
                         ...prev,
                         [row.campId]: 'Open the retry to see progress.',
@@ -623,6 +615,8 @@ export function CrawlFailuresTable({
                             : `No ${year} dates`
                           : 'Draft or hidden'}
                       </p>
+                      {row.needsReview && <Link className="inline-flex min-h-11 items-center font-semibold text-sm text-pine-700 underline"
+                        href={'/admin/crawl-failures?campId='+encodeURIComponent(row.campId)}>Check this listing</Link>}
                     </div>
                     <div>
                       <QueueStatus

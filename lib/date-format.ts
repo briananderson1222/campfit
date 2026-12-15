@@ -44,3 +44,12 @@ export function formatRegistrationDate(
   const day = formatCampDate(date, options);
   return time?.trim() ? `${day} at ${time.trim()} MT` : day;
 }
+
+export function sessionDateRange(start: string, end: string) {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: CAMPFIT_TIME_ZONE,
+  });
+  const first = normalizeDateInput(start);
+  const last = normalizeDateInput(end || start);
+  return formatter.formatRange(first,last < first ? first : last);
+}

@@ -69,57 +69,64 @@ export async function updateAdminCampFields(
   updates: Array<[string, unknown]>,
   actor = 'admin',
 ): Promise<{ current: Record<string, unknown>; changes: Array<[string, unknown]> } | null> {
-  const changes = [...updates];
-  for (const [field] of updates) {
-    if (!ADMIN_CAMP_EDITABLE_FIELDS.has(field)) throw new Error(`Invalid editable camp field: ${field}`);
-  }
   const client = await db().connect().catch((error) => {
     throw new RepositoryConnectionError(error);
   });
-  let current: Record<string, unknown> | undefined;
   try {
     await client.query('BEGIN');
     await lockCampForClaimWrites(client, campId);
-    const { rows } = await client.query<Record<string, unknown>>(`SELECT * FROM "Camp" WHERE id = $1 FOR UPDATE`, [campId]);
-    current = rows[0];
-    if (!current) {
-      await client.query('ROLLBACK');
-      return null;
-    }
-    // Match review apply. Preserve a primary category/type while it remains selected.
-    for (const [list, primary] of [['campTypes', 'campType'], ['categories', 'category']]) {
-      const values = updates.find(([field]) => field === list)?.[1];
-      if (Array.isArray(values) && values.length && !values.includes(current[primary]) &&
-          !updates.some(([field]) => field === primary)) {
-        changes.push([primary, values[0]]);
-      }
-    }
-    const fields = changes.map(([field]) => field);
-    const setClauses = changes.map(([field], index) => `"${field}" = $${index + 2}`).join(', ');
-    await client.query(`UPDATE "Camp" SET ${setClauses}, "updatedAt" = NOW() WHERE id = $1`, [
-      campId,
-      ...changes.map(([, value]) => value ?? null),
-    ]);
-    // A website correction makes a failed listing due again through this
-    // change log. The edit and the scheduling signal must commit together.
-    const before = current;
-    await writeChangeLogs(changes.map(([fieldName, newValue]) => ({
-      campId, proposalId: null, fieldName, newValue, oldValue: before[fieldName],
-      changedBy: actor, changeType: before[fieldName] == null || before[fieldName] === '' ? 'FIELD_POPULATED' : 'UPDATE',
-    })), client);
-    await clearApprovedPageFingerprints(client, campId, fields);
-    // The edited values were not reviewed: none of them reads as verified.
-    await withdrawEditedFields(client, campId, fields, {
-      actor, method: 'manual-edit', notes: 'Edited by hand; the new value has not been reviewed.',
-    });
-    await refreshCampVerificationCacheOnLockedClient(client, campId);
+    const result = await updateLockedCampFields(client, campId, updates, actor);
     await client.query('COMMIT');
+    return result;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     throw error;
   } finally {
     client.release();
   }
+}
+
+// The caller owns the transaction and holds lockCampForClaimWrites.
+export async function updateLockedCampFields(
+  client: import('pg').PoolClient,
+  campId: string,
+  updates: Array<[string, unknown]>,
+  actor: string,
+) {
+  const changes = [...updates];
+  for (const [field] of updates) {
+    if (!ADMIN_CAMP_EDITABLE_FIELDS.has(field)) throw new Error(`Invalid editable camp field: ${field}`);
+  }
+  const { rows } = await client.query<Record<string, unknown>>('SELECT * FROM "Camp" WHERE id = $1 FOR UPDATE', [campId]);
+  const current = rows[0];
+  if (!current) return null;
+  // Match review apply. Preserve a primary category/type while it remains selected.
+  for (const [list, primary] of [['campTypes', 'campType'], ['categories', 'category']]) {
+    const values = updates.find(([field]) => field === list)?.[1];
+    if (Array.isArray(values) && values.length && !values.includes(current[primary]) &&
+        !updates.some(([field]) => field === primary)) {
+      changes.push([primary, values[0]]);
+    }
+  }
+  const fields = changes.map(([field]) => field);
+  const setClauses = changes.map(([field], index) => `"${field}" = $${index + 2}`).join(', ');
+  await client.query(`UPDATE "Camp" SET ${setClauses}, "updatedAt" = NOW() WHERE id = $1`, [
+    campId,
+    ...changes.map(([, value]) => value ?? null),
+  ]);
+  // A website correction makes a failed listing due again through this
+  // change log. The edit and the scheduling signal must commit together.
+  const before = current;
+  await writeChangeLogs(changes.map(([fieldName, newValue]) => ({
+    campId, proposalId: null, fieldName, newValue, oldValue: before[fieldName],
+    changedBy: actor, changeType: before[fieldName] == null || before[fieldName] === '' ? 'FIELD_POPULATED' : 'UPDATE',
+  })), client);
+  await clearApprovedPageFingerprints(client, campId, fields);
+  // The edited values were not reviewed: none of them reads as verified.
+  await withdrawEditedFields(client, campId, fields, {
+    actor, method: 'manual-edit', notes: 'Edited by hand; the new value has not been reviewed.',
+  });
+  await refreshCampVerificationCacheOnLockedClient(client, campId);
   return { current, changes };
 }
 

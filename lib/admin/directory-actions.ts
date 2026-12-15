@@ -130,6 +130,12 @@ async function moveReferences(client: PoolClient, kind: Kind, source: string, ta
   }
 }
 
+// Caller has locked the camp and checked scope, version and publication state.
+export async function holdPublishedCamp(client: PoolClient, id: string, actor: string, reason: string) {
+  await client.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT',"updatedAt"=now() WHERE id=$1`, [id]);
+  await log(client, 'camp', id, actor, 'Directory', 'Published', {action:'hold',reason});
+}
+
 export async function directoryDecision(cmd: Command, actor: string, scope?: string[]) {
   const client = await getPool().connect();
   try {
@@ -171,18 +177,17 @@ export async function directoryDecision(cmd: Command, actor: string, scope?: str
         throw new DirectoryConflict('Check the current publication state.');
       if (action === 'publish' && !source.ready)
         throw new DirectoryConflict('Add a valid name, website and city in Camp Data first.');
-      if (action === 'decline') {
+      if (action === 'hold') {
+        await holdPublishedCamp(client, id, actor, reason);
+      } else if (action === 'decline') {
         await client.query(
           `UPDATE "Camp" SET "archivedAt"=now(),"archivedBy"=$2,"archiveReason"=$3,"updatedAt"=now() WHERE id=$1`,
           [id, actor, reason],
         );
       } else {
-        await client.query(`UPDATE "Camp" SET "directoryStatus"=$2,"updatedAt"=now() WHERE id=$1`, [
-          id,
-          action === 'publish' ? 'PUBLISHED' : 'DRAFT',
-        ]);
+        await client.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED',"updatedAt"=now() WHERE id=$1`, [id]);
       }
-      await log(client, kind, id, actor, 'Directory', source.draft ? 'Draft' : 'Published', {
+      if (action !== 'hold') await log(client, kind, id, actor, 'Directory', source.draft ? 'Draft' : 'Published', {
         action,
         reason,
       });

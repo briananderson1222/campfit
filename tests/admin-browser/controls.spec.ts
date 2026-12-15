@@ -603,6 +603,9 @@ test('a parent saves a closed camp, exports the active dates, changes email aler
   try {
     await login(page, 'parent', '/c/denver/camps/print');
     await expect(page.getByText('Ages 5–10', { exact: true })).toHaveCount(1);
+    const schedule=page.getByRole('region',{name:'Schedule updates'});
+    await expect(schedule).toContainText('2027 · 1 listed session');
+    await expect(schedule.getByRole('link',{name:'View sessions'})).toHaveAttribute('href','#session-heading');
     const directory = await (await page.request.get('/llms-full.txt')).text();
     expect(directory).toContain('**Ages:** Ages 5–10\n');
     await expect(page.getByRole('link', { name: 'Visit Camp Website' })).toBeVisible();
@@ -1276,7 +1279,7 @@ test('moderators can retry a failed extraction and see when the review queue cha
     { campId: 'clay', url: 'https://arts.example/clay', error: 'traverse-recrawl:program-mismatch: afterschool enrollment' },
     { campId: 'paint', url: 'https://arts.example/paint', error: 'lookout-baseline:traverse-recrawl:ambiguous-multi-item: missing row number' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures');
+  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
   const main = page.locator('main').last();
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('AMBIGUOUS_MATCH');
   await page.setViewportSize({width:320, height:720});
@@ -1342,7 +1345,7 @@ test('repair a broken link, correct a rejected edit and follow the retry without
     { campId: 'print', url: 'https://arts.example/print', error: 'http-error: HTTP 404' },
     { campId: 'paint', url: 'https://arts.example/paint', error: 'review-preserved: pending changes' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures');
+  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
   const main = page.locator('main').last();
   await page.setViewportSize({ width: 375, height: 800 });
   await button(page,'More filters').click();
@@ -1710,7 +1713,7 @@ test('repairing a date check source explains why it leaves the filtered list', a
   await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
     { campId: 'day', url, error: 'traverse-recrawl:no-items' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures');
+  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
   const main = page.locator('main').last();
   await main.getByLabel('Crawl result', {exact:true}).selectOption('DATES');
   await expect(main.getByRole('button', {name:'Check 2027 dates'})).toBeEnabled();
@@ -1746,7 +1749,7 @@ test('moderators can isolate public camps missing season dates and see when an e
     { campId: 'draft-art', url: 'https://old.example/dated', error: 'no usable answer' },
     { campId: 'away-art', url: 'https://arts.example/away', error: 'no usable answer' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures');
+  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
   await page.setViewportSize({ width: 375, height: 800 });
   const main = page.locator('main').last();
   await expect(main.getByText('Showing 3 of 3 matching camps · 2 failed · 1 preserved')).toBeVisible();
@@ -1803,7 +1806,7 @@ test('an admin can attach a crawl hint only to the saved website and recover fro
     UPDATE "CrawlRun" SET "errorLog" = '[{"campId":"hint-camp","url":"https://old.example/lab","error":"http-error: HTTP 404"}]'
       WHERE id = 'failed';
   `);
-  await login(page, 'admin', '/admin/crawl-failures');
+  await login(page, 'admin', '/admin/crawl-failures?show=diagnostics');
   const main = page.locator('main').last();
   await main.getByText('Source & details', {exact:true}).click();
   await page.setViewportSize({ width: 320, height: 720 });
@@ -2554,6 +2557,8 @@ test('a family can watch an undated camp on a phone without saving it', async ({
     await dates.selectOption('pending');
     await expect(page.getByRole('combobox',{name:'Summer week'})).toBeDisabled();
     await page.locator('.camp-card').filter({hasText:'Clay Explorers'}).getByRole('link',{name:/Follow for dates/}).click();
+    await expect(page.getByRole('region',{name:'Schedule updates'})).toContainText('2027 schedule pending');
+    await expect(page.getByRole('link',{name:'View sessions'})).toHaveCount(0);
     await page.getByRole('button',{name:'Notify me when dates are published'}).click();
     await page.getByRole('link',{name:/Following dates/}).click();
     await expect(page.getByRole('region',{name:'Following',exact:true})).toContainText('Clay Explorers · 2027 dates');
@@ -2803,4 +2808,86 @@ test('a Colorado follow reopens filters and points to a new session in the origi
     await expect(button(page,'Remove Superior')).toBeVisible();
     await expect(saved).toBeVisible();
   } finally { await cleanup(); }
+});
+
+test('moderator checks a provider, returns from the editor, corrects, defers and hides only with evidence', async ({
+  page,
+}) => {
+  const db = getTestPool();
+  const ids = ['apple', 'berry', 'cherry', 'date'];
+  await db.query(
+    `INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"directoryStatus")
+    SELECT fruit,fruit,fruit||' camp','https://garden.example/summer','denver','SUMMER_DAY','ARTS','PUBLISHED' FROM unnest($1::text[]) fruit`,
+    [ids],
+  );
+  await db.query(
+    `INSERT INTO "CrawlRun" (id,"campIds",status,"errorLog") VALUES ('garden-run',$1,'FAILED',$2)`,
+    [
+      ids,
+      JSON.stringify(
+        ids.map((campId) => ({
+          campId,
+          url: 'https://garden.example/summer',
+          error: 'traverse-recrawl:ambiguous-multi-item: page has 5 items and 0 name-matched',
+        })),
+      ),
+    ],
+  );
+  try {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await login(page, 'moderator', '/admin/crawl-failures?campId=apple');
+    const main = page.locator('main').last();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const scene = main.locator('header [aria-hidden="true"] > svg').first();
+    await expect(scene).toHaveCSS('animation-name', 'none');
+    expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(main.getByText('Is this camp still offered?')).toBeVisible();
+    await expect(main.getByText(/None of the 5/)).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Open provider' })).toHaveAttribute('target', '_blank');
+    await page.route('**/api/admin/camps/apple/crawl', (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        failedRunId: 'garden-run',
+        websiteUrl: 'https://garden.example/summer',
+        fullRecrawl: true,
+      });
+      return route.fulfill({ json: { runId: 'sample-run' } });
+    });
+    await main.getByRole('button', { name: 'Recrawl now' }).click();
+    await expect(main.getByRole('link', { name: 'Follow retry' })).toHaveAttribute(
+      'href',
+      '/admin/crawls?runId=sample-run',
+    );
+    await main.getByRole('link', { name: 'Edit listing' }).click();
+    await main.getByRole('link', { name: 'Return to listing check' }).click();
+    await main.getByRole('button', { name: /Listing is correct/ }).click();
+    await main.getByRole('checkbox').check();
+    await main.getByRole('button', { name: 'Confirm and continue' }).click();
+    await expect(main.getByRole('heading', { name: 'berry camp' })).toBeVisible();
+    await main.getByRole('button', { name: /Details changed/ }).click();
+    await main.getByLabel('Program name').fill('Summer berries');
+    await main.getByRole('button', { name: 'Save and continue' }).click();
+    await expect(main.getByRole('heading', { name: 'cherry camp' })).toBeVisible();
+    await main.getByRole('button', { name: /Check later/ }).click();
+    await main.getByLabel(/What should we check/).fill('Check the June weeks.');
+    await main.getByRole('button', { name: 'Schedule check' }).click();
+    await expect(main.getByRole('heading', { name: 'date camp' })).toBeVisible();
+    await main.getByRole('button', { name: /No longer offered/ }).click();
+    await main.getByLabel(/What confirmed/).fill('Provider announced closure.');
+    await main.getByRole('checkbox').check();
+    await main.getByRole('button', { name: 'Return to drafts' }).click();
+    await expect
+      .poll(async () =>
+        (
+          await db.query(`SELECT outcome FROM "CampSourceDecision" WHERE run='garden-run' ORDER BY decided`)
+        ).rows.map((r) => r.outcome),
+      )
+      .toEqual(['checked', 'corrected', 'later', 'hidden']);
+    await page.reload();
+    await main.getByText('Recent decisions').click();
+    await expect(main.getByText('Check the June weeks.')).toBeVisible();
+    await expect(main.getByText('Summer berries · Listing updated')).toBeVisible();
+  } finally {
+    await db.query(`DELETE FROM "CrawlRun" WHERE id='garden-run'`);
+    await db.query(`DELETE FROM "Camp" WHERE id=ANY($1::text[])`, [ids]);
+  }
 });

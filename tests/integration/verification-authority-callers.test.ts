@@ -218,7 +218,7 @@ describe('recordEvidence/refreshCampVerificationCache caller-set tripwire (R4/AC
     ['lib/admin/entity-admin-repository.ts', ['updateAssistantEntityFields', 'recordCampAttestationEvidence']],
     ['lib/admin/bulk-attestation.ts', ['bulkAttestCamp']],
     ['lib/admin/provider-review.ts', ['confirmProviderReview']],
-    ['lib/admin/camp-repository.ts', ['updateAdminCampFields', 'replaceAdminCampAgeGroups']],
+    ['lib/admin/camp-repository.ts', ['updateLockedCampFields', 'replaceAdminCampAgeGroups']],
     ['lib/admin/verification-authority.ts', ['refreshCampVerificationCache']],
     ['lib/admin/steward-entry.ts', ['recordStewardEntry']],
     ['lib/admin/verification-repair.ts', ['repairDowngradedCamps']],
