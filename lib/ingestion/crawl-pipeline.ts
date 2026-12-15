@@ -920,9 +920,11 @@ async function runKnownCampStrategy(
 
         itemsProcessed++;
 
-        // Rate limit — be polite to each domain
+        // Use the same clock as Traverse for domain pacing, including fixture replays.
         const next = domainCamps[di + 1];
-        if (next && !(dates?.ids.has(next.id) && dates.captures.has(next.websiteUrl))) await delay(2000);
+        if (next && !(dates?.ids.has(next.id) && dates.captures.has(next.websiteUrl))) {
+          await (options.fetchOptions?.sleep ?? delay)(2000);
+        }
       }
     })
   );
