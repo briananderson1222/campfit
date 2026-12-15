@@ -86,6 +86,11 @@ let exitSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Exercise the hosted guard on developer machines too. Never inherit
+  // real storage credentials from the shell that runs the suite.
+  vi.stubEnv('GITHUB_ACTIONS', 'true');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', undefined);
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', undefined);
   resolveExtractionProvider.mockReturnValue({ provider: { name: 'stub-provider' } });
   poolQuery.mockResolvedValue({ rows: [] });
   exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: string | number | null) => {
@@ -97,6 +102,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.argv = ORIGINAL_ARGV;
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -132,8 +138,26 @@ describe('scripts/scrape.ts main()', () => {
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['missing key', undefined, 'https://storage.example.test'],
+    ['missing URL', 'fixture-only', undefined],
+    ['empty workflow secrets', '', ''],
+  ] as const)('blocks a hosted live sweep before any work with %s', async (_label, key, url) => {
+    setArgv();
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', key);
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url);
+    await expect(main()).rejects.toThrow('Live source sweeps require durable snapshot storage.');
+    expect(resolveExtractionProvider).not.toHaveBeenCalled();
+    expect(tryCreateCampfitRenderImpl).not.toHaveBeenCalled();
+    expect(runCrawlPipeline).not.toHaveBeenCalled();
+    expect(runTraversePipeline).not.toHaveBeenCalled();
+    expect(poolQuery).not.toHaveBeenCalled();
+  });
+
   it('live sweep converges onto runCrawlPipeline({ sources, ... }) and never falls back to the direct pipeline', async () => {
     setArgv();
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'fixture-only');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://storage.example.test');
     runCrawlPipeline.mockImplementation(async (opts: {
       onSourceResult?: (result: unknown) => void | Promise<void>;
     }) => {

@@ -17,6 +17,8 @@ describe("extraction provider resolution without an API key", () => {
     for (const key of KEYS) { previous.set(key, process.env[key]); delete process.env[key]; }
   });
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     for (const key of KEYS) {
       const value = previous.get(key);
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
