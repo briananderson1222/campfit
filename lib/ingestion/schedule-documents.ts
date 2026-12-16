@@ -38,7 +38,15 @@ export function scheduleDocuments(body: string, pageUrl: string, includePrograms
       if (frame) return;
       const slug = decodeURIComponent(url.pathname.replace(/\/$/, '').split('/').pop()!);
       const text = [anchor.text(), anchor.attr('aria-label'), anchor.attr('title'), slug].join(' ');
-      if (/\.pdf$/i.test(url.pathname)) {
+      // CMS media routes often omit the file extension. Surface only explicit
+      // schedule links on the provider's own site. No automatic media fetch.
+      if (lead && url.origin === source.origin && /^\/(?:[a-z0-9_-]+\/)*media\/\d{1,12}\/?$/i.test(url.pathname) &&
+          /\b(?:schedule|calendar|session dates)\b/i.test(text) &&
+          /\b(?:camp|summer|classes|class|grades?|K-\d+)\b/i.test(text) &&
+          !/\b(?:archive|volunteer|fitness|bell|daily|athletic|staff|exam|tour)\b/i.test(text)) {
+        documents.add(lead);
+        if (documents.size === 5) return false;
+      } else if (/\.pdf$/i.test(url.pathname)) {
         if (campGuide.test(text) || /calendar|schedule|at[\s_-]+a[\s_-]+glance|(?:^|[^a-z])(?:dates|rates|tuition|price|brochure)/i.test(text)) {
           documents.add(url.href);
         }

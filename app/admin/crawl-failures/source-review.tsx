@@ -117,12 +117,12 @@ function Review({
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState('');
   const [retrying, setRetrying] = useState(false);
-  async function recrawl() {
+  async function recrawl(mode: 'dates' | 'full') {
     if (!camp.websiteUrl || retrying || retry) return;
     setRetrying(true);
     setError('');
     try {
-      setRetry(await retryCrawl(camp.id, camp.run, camp.websiteUrl, 'full'));
+      setRetry(await retryCrawl(camp.id, camp.run, camp.websiteUrl, mode));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start a crawl.');
     } finally {
@@ -232,6 +232,11 @@ function Review({
               </h4>
               <strong className="mt-1 text-sm sm:text-base">{camp.finding.label}</strong>
               <p className="mb-1 text-bark-500">Crawl · {formatCampDate(camp.attempted)}</p>
+              {camp.scheduleUrl && (
+                <a className={link} href={camp.scheduleUrl} target="_blank" rel="noopener noreferrer">
+                  2027 schedule (PDF) <ExternalLink size={14} />
+                </a>
+              )}
               {website ? (
                 <a className={link + ' mt-auto'} href={website} target="_blank" rel="noopener noreferrer">
                   Open provider <ExternalLink size={14} />
@@ -397,9 +402,16 @@ function Review({
               Follow retry <ChevronRight size={14} />
             </Link>
           ) : (
-            <button type="button" className={link} onClick={recrawl} disabled={!ready || busy}>
-              <RefreshCw size={14} /> {retrying ? 'Starting…' : 'Recrawl now'}
-            </button>
+            <div className="flex flex-wrap gap-x-4">
+              {camp.canCheckDates && (
+                <button type="button" className={link} onClick={() => recrawl('dates')} disabled={!ready || busy}>
+                  <CalendarDays size={14} /> Check dates without AI
+                </button>
+              )}
+              <button type="button" className={link} onClick={() => recrawl('full')} disabled={!ready || busy}>
+                <RefreshCw size={14} /> {retrying ? 'Starting…' : camp.canCheckDates ? 'Full recrawl' : 'Recrawl now'}
+              </button>
+            </div>
           ))}
       </footer>
     </article>

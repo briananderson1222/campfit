@@ -95,7 +95,7 @@ export async function recordProgramDateMatch(
   camp: Pick<Camp, 'id' | 'communitySlug' | 'slug' | 'name' | 'city' | 'websiteUrl' | 'schedules'>,
 ): Promise<boolean> {
   // Preserve the ordering of the selection query, including same-day trips.
-  const sessions = camp.schedules.map(s => [s.id, s.label, s.startDate, s.endDate]);
+  const sessions = camp.schedules.map(s => [s.id, s.label, s.startDate, s.endDate, s.startTime, s.endTime]);
   const result = await pool.query(
     `UPDATE "Camp" c
         SET "lastCrawlAttemptAt" = now(), "lastCrawledAt" = now(), "lastExtractedContentDigest" = NULL
@@ -103,7 +103,7 @@ export async function recordProgramDateMatch(
         AND c.city = $5 AND c."websiteUrl" = $6 AND ${CRAWLABLE_SQL} AND NOT ${PENDING_SQL}
         AND NOT EXISTS (SELECT FROM "Provider" p WHERE p.id = c."providerId" AND p."requiresRender")
         AND $7::jsonb = (
-          SELECT jsonb_agg(jsonb_build_array(s.id, s.label, s."startDate"::text, s."endDate"::text)
+          SELECT jsonb_agg(jsonb_build_array(s.id, s.label, s."startDate"::text, s."endDate"::text, s."startTime", s."endTime")
             ORDER BY s."startDate" ASC NULLS LAST, s.label ASC, s.id ASC)
           FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
         )`,

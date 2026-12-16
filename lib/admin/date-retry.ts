@@ -3,7 +3,22 @@ import { classifyError } from './crawl-error-kind';
 import type { UncrawlableCampRow } from './crawl-failure-repository';
 
 // The UI, API and batch job must agree before promising a model-free check.
-export function dateRetryProgram(row: UncrawlableCampRow, year: number) {
+export function dateRetryProgram(
+  row: Pick<
+    UncrawlableCampRow,
+    | 'requiresRender'
+    | 'pendingReview'
+    | 'hasSeasonDates'
+    | 'hasWebsite'
+    | 'websiteUrl'
+    | 'latestUrl'
+    | 'latestError'
+    | 'communitySlug'
+    | 'campSlug'
+    | 'campName'
+  >,
+  year: number,
+) {
   if (
     year !== 2027 ||
     row.requiresRender ||

@@ -1,5 +1,6 @@
 'use client';
 
+import { programReader } from '@/lib/ingestion/date-programs';
 import { AdminHeading } from '@/components/admin/workspace';
 import { QueueStatus, RunStatus } from '@/components/admin/queue-status';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -108,7 +109,9 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
             <div className="space-y-1 text-sm">
               <p>{noPrograms
                 ? 'No programs found on the original page. Check these links for this camp, location and season before changing the website.'
-                : 'Check these links separately. The crawler only read the original page.'}</p>
+                : entry.model === 'traverse:' + programReader
+                  ? 'Open the linked schedule to check the date comparison.'
+                  : 'Check these links separately. The crawler only read the original page.'}</p>
               {documents.map(url => (
                 <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block break-all text-pine-700 underline">
                   {url}

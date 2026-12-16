@@ -739,7 +739,7 @@ async function runKnownCampStrategy(
             // No fallback timestamp write if the guard refuses an obsolete result.
             dateWriteHandled = true;
             const matched = await recordProgramDateMatch(pool, camp);
-            const entry = { campId: camp.id, campName: camp.name, url: camp.websiteUrl, model: result.model, durationMs };
+            const entry = { ...linkedSources, campId: camp.id, campName: camp.name, url: camp.websiteUrl, model: result.model, durationMs };
             await tracker.recordItemOutcome(matched ? {
               ...entry, status: 'no_changes', fieldsChanged: [], proposalId: null, confidence: 0,
               newProposalsDelta: 0, warnings: result.operatorWarnings,

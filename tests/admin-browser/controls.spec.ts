@@ -1812,7 +1812,20 @@ test('repairing a date check source explains why it leaves the filtered list', a
   await db.query(`UPDATE "CrawlRun" SET "errorLog" = $1 WHERE id = 'failed'`, [JSON.stringify([
     { campId: 'day', url, error: 'traverse-recrawl:no-items' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
+  await page.setViewportSize({width: 320, height: 740});
+  await login(page, 'moderator', '/admin/crawl-failures?campId=day');
+  await expect(page.getByRole('button', {name:'Full recrawl'})).toBeEnabled();
+  let request;
+  await page.route('**/api/admin/camps/day/crawl', async route => {
+    request = route.request().postDataJSON();
+    await route.fulfill({ json: { runId: 'day-check' } });
+  });
+  await page.getByRole('button', {name:'Check dates without AI'}).click();
+  await expect(page.getByRole('link', {name:'Follow retry'})).toBeVisible();
+  expect(request).toEqual({failedRunId: 'failed', websiteUrl: url, datesOnly: true});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto('/admin/crawl-failures?show=diagnostics');
+  await page.setViewportSize({width: 1280, height: 800});
   const main = page.locator('main').last();
   await main.getByLabel('Crawl result', {exact:true}).selectOption('DATES');
   await expect(main.getByRole('button', {name:'Check 2027 dates'})).toBeEnabled();
