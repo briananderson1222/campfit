@@ -4,7 +4,9 @@ import { compareRegistration } from '@/lib/ingestion/registration-tables';
 import { compareEvidenceDigest, linkedCalendar, scheduleDigest } from '@/lib/ingestion/schedule-evidence';
 import { scheduleEvidence } from '@/lib/ingestion/schedule-evidence-2027';
 import { dateProgram } from '@/lib/ingestion/date-programs';
-import { compareProgramDates } from '@/lib/ingestion/program-date-check';
+import { createInMemorySnapshotStore } from '@kontourai/traverse/fetch';
+import { changedRoute } from '@/lib/ingestion/schedule-route';
+import { checkProgram, compareProgramDates } from '@/lib/ingestion/program-date-check';
 
 const session: import('@/lib/types').CampSchedule = {
   id: 'one',
@@ -233,4 +235,77 @@ it('requires every reviewed hop, including intermediate paths, and rejects unrev
   const pdf = 'https://example.test/calendar.pdf';
   expect(matchesScheduleRoute(pdf, { url: pdf })).toBe(true);
   expect(matchesScheduleRoute(pdf, { url: pdf, redirects: [pdf] })).toBe(false);
+});
+
+it('binds a date check to the actual provider destination and holds a second move even with identical dates', async () => {
+  const websiteUrl = 'https://tadagymnastics.com/camps/';
+  const via = 'https://tadagymnastics.com/camps';
+  const finalUrl = 'https://www.tadagymnastics.com/camps';
+  const campId = 'tada-gymnastics-broadway';
+  const program = dateProgram(websiteUrl, 'denver', campId, '  Ta Da  Gymnastics • Broadway ')!;
+  const html = `<p>2027 Summer Camps</p><p>8:30 AM – 3:30 PM (Monday – Friday)</p>
+    <div class="summercampgrid"><b>Broadway Location (Week Of)</b>
+      <p class="w-dyn-item">Jun 07, 2027 : Gymnastics Camp</p>
+    </div>`;
+  for (const destination of [finalUrl, finalUrl + '/other']) {
+    const store = createInMemorySnapshotStore();
+    const result = await checkProgram(
+      {
+        campId,
+        websiteUrl,
+        store,
+        current: { city: 'Englewood', schedules: [session] },
+        fetchOptions: {
+          robotsCache: new Map(),
+          politenessState: new Map(),
+          sleep: async () => {},
+          fetch: async (url) => {
+            if (url.endsWith('/robots.txt')) return new Response('User-agent: *');
+            if (url === websiteUrl) return Response.redirect(via, 301);
+            if (url === via) return Response.redirect(destination, 302);
+            if (url !== destination) throw new Error('Unexpected request');
+            return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+          },
+        },
+      },
+      program,
+      new Map(),
+    );
+    expect(result).toMatchObject({ providerCalls: 0, proposedChanges: {} });
+    if (destination === finalUrl) {
+      expect(result).toMatchObject({ ok: true, rawExtraction: { dates: 1 } });
+      expect(await store.list(campId)).toMatchObject([{ url: finalUrl, redirects: [websiteUrl, via] }]);
+    } else {
+      expect(result).toMatchObject({ ok: false, error: changedRoute });
+      expect(await store.list(campId)).toEqual([]);
+    }
+  }
+});
+
+it('binds a linked camper calendar to the season heading and exact page in the main content', () => {
+  const root = 'https://www.blufflake.org/camp-1';
+  const program = dateProgram(root, 'denver', 'bluff-lake-camp', 'Bluff Lake Camp');
+  if (program?.reader !== 'calendar' || program.format !== 'html') throw new Error('Missing calendar');
+  const link = '<a href="/camp/dates-themes">Dates and Themes</a>';
+  const page = `<main>${program.seasonHeading}${link}</main>`;
+  const check = (html: string) =>
+    linkedCalendar(html, root, program.documentUrl, program.label, program.seasonHeading);
+  expect(check(page)).toBe(program.documentUrl);
+  for (const other of [
+    page.replace('2027', '2026') + '<footer>2027</footer>',
+    page.replace('dates-themes', 'junior-counselors'),
+    page.replace(link, '') + link,
+    page + 'Postponed',
+    page + page,
+  ])
+    expect(check(other)).toBeUndefined();
+});
+
+it('keeps the Fort Collins day camps and spring week distinct on the shared page', () => {
+  const url = 'https://fcmod.org/museum-camps/';
+  const name = 'Craft and Create · Fort Collins Museum of Discovery';
+  const program = dateProgram(url, 'northern-colorado', 'fcmod-craft-and-create', name);
+  expect(program).toMatchObject({ city: 'Fort Collins', reader: 'static' });
+  expect(dateProgram(url, 'denver', 'fcmod-craft-and-create', name)).toBeUndefined();
+  expect(dateProgram(url, 'northern-colorado', 'fcmod-museum-explorers', name)).toBeUndefined();
 });

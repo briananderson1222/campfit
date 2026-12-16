@@ -1,3 +1,4 @@
+import { retryReviewedRoute } from '@/lib/ingestion/schedule-route';
 import { dateRetryProgram } from './date-retry';
 import { boulderSchedule } from '@/lib/ingestion/boulder-schedule';
 import { createHash } from 'node:crypto';
@@ -131,7 +132,14 @@ function finding(row: Issue, website: string | null) {
       label: 'No programs extracted',
       detail: 'Check for a different name or a new season page. The crawler couldn’t read any programs.',
     };
-  const delta=scheduleIssue(row.error??'');
+  if (row.url === website && retryReviewedRoute(website, row.error ?? '')) {
+    return {
+      title: 'Do the dates match on the new page?',
+      label: 'Provider redirect',
+      detail: 'The earlier check stopped when the page moved. Compare the saved dates on the new page.',
+    };
+  }
+  const delta = scheduleIssue(row.error ?? '');
   if (delta) return delta;
   if (kind === 'PROGRAM_MISMATCH')
     return {

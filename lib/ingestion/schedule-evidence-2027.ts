@@ -59,6 +59,47 @@ export const scheduleEvidence: Record<
     ],
   },
   // Static HTML schedules. The digest covers the normalized document.
+  // Only the camper grid. The adjacent junior counselor sessions have distinct dates.
+  'bluff-lake-camp': {
+    digest: 'af6fb9b402e968514662cb174a85ec589efdb89dfe34207b3236083e00251f36',
+    sessions: [
+      ['Future Scientists', '06-07', '06-11'],
+      ['Colorado Wildlife', '06-14', '06-18'],
+      ['Outdoor Skills', '06-21', '06-25'],
+      ['Legends and Lore', '06-28', '07-02'],
+      ['Future Scientists', '07-12', '07-16'],
+      ['Colorado Wildlife', '07-19', '07-23'],
+      ['Outdoor Skills', '07-26', '07-30'],
+      ['Legends and Lore', '08-02', '08-06'],
+      ['Best of Bluff Lake', '08-09', '08-13'],
+      ['Best of Bluff Lake', '08-16', '08-20'],
+    ],
+  },
+  'montessori-school-of-denver': {
+    digest: 'c2a4cd9e85c044e4c9a64e56106a4af5e15aed499e1887c80dda2f0c38d82b47',
+    sessions: [
+      ['Toddler and Primary · no camp June 18', '06-14', '07-02'],
+      ['Toddler and Primary', '07-12', '07-30'],
+      ['Elementary theater · no camp June 18', '06-14', '06-25'],
+      ['Intro to Elementary', '07-19', '07-30'],
+    ],
+  },
+  'fcmod-craft-and-create': {
+    digest: '0cd889a6dff0c11df30f585c866adafec279791415534a147fe122b4a0dd010f',
+    sessions: [
+      ['Craft and Create', '01-04', '01-04'],
+      ['Craft and Create', '02-12', '02-12'],
+    ],
+  },
+  'fcmod-museum-explorers': {
+    digest: '0cd889a6dff0c11df30f585c866adafec279791415534a147fe122b4a0dd010f',
+    sessions: [['Museum Explorers Spring Break', '03-15', '03-19']],
+  },
+  // The December camps on this page precede the 2027 spring break.
+  dmns: {
+    digest: 'bdf35928f5882244f44af216a0eacfd5edd90343d8720bc71929afc5a1507dda',
+    sessions: [['Spring Break Science Camp', '03-29', '04-02']],
+  },
 
   'denver-botanic-gardens': {
     digest: 'ed935570f4759951143d014330d667660622c0f6ba87033bd6406df628771acd',

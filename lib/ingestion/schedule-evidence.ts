@@ -43,7 +43,13 @@ export function compareScheduleEvidence(html: string, slug: string, schedules: C
   const selector = scheduleEvidence[slug]?.section ?? 'body';
   return compareEvidenceDigest(scheduleDigest(html, selector), slug, schedules);
 }
-export function linkedCalendar(html: string, base: string, documentUrl: string, label: string) {
+export function linkedCalendar(
+  html: string,
+  base: string,
+  documentUrl: string,
+  label: string,
+  seasonHeading?: string,
+) {
   const $ = load(html);
   $('script,style,noscript').remove();
   if (
@@ -51,7 +57,14 @@ export function linkedCalendar(html: string, base: string, documentUrl: string, 
     !$('body').text().includes('2027')
   )
     return;
-  const links = $('a[href]').filter((_, el) => $(el).text().trim().replace(/\s+/g, ' ') === label);
+  if (
+    seasonHeading &&
+    ($('main').length !== 1 || !$('main').text().trim().replace(/\s+/g, ' ').startsWith(seasonHeading))
+  )
+    return;
+  const links = $(seasonHeading ? 'main a[href]' : 'a[href]').filter(
+    (_, el) => $(el).text().trim().replace(/\s+/g, ' ') === label,
+  );
   if (links.length === 1 && URL.parse(links.attr('href')!, base)?.href === documentUrl) return documentUrl;
 }
 export function compareEvidenceDigest(hash: string | undefined, slug: string, schedules: Camp['schedules']) {

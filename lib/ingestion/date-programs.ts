@@ -299,6 +299,18 @@ const calendars = [
 
 const staticSchedules = [
   [
+    'montessori-school-of-denver',
+    'Montessori School of Denver Summer Camp',
+    'Denver',
+    'https://montessoridenver.org/student-life/summer-camp/',
+  ],
+  [
+    'dmns',
+    'Denver Museum of Nature & Science School Break Camps',
+    'Denver',
+    'https://www.dmns.org/programs-and-events/science-camps/school-break-science-camps/',
+  ],
+  [
     'denver-botanic-gardens',
     'Denver Botanic Gardens',
     'Denver',
@@ -492,7 +504,31 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
     );
     if (grades) return { heading: name, city: 'Boulder', ages: grades, reader: 'cu' } as const;
   }
+  if (
+    area === 'northern-colorado' &&
+    url === 'https://fcmod.org/museum-camps/' &&
+    ((slug === 'fcmod-craft-and-create' && name === 'Craft and Create · Fort Collins Museum of Discovery') ||
+      (slug === 'fcmod-museum-explorers' &&
+        name === 'Museum Explorers Spring Break · Fort Collins Museum of Discovery'))
+  )
+    return { heading: name, city: 'Fort Collins', ages: '', reader: 'static', slug } as const;
   if (area === 'denver') {
+    if (
+      slug === 'bluff-lake-camp' &&
+      name === 'Bluff Lake Camp' &&
+      url === 'https://www.blufflake.org/camp-1'
+    )
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'calendar',
+        format: 'html',
+        seasonHeading: 'BLUFF LAKE SUMMER CAMP 2027 Information and Links',
+        slug,
+        documentUrl: 'https://www.blufflake.org/camp/dates-themes',
+        label: 'Dates and Themes',
+      } as const;
     const calendar = calendars.find(([id, listing, page]) => slug === id && name === listing && url === page);
     if (calendar)
       return {
@@ -501,6 +537,7 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
         ages: '',
         reader: 'calendar',
         slug,
+        format: 'pdf',
         documentUrl: calendar[3],
         label: calendar[4],
       } as const;

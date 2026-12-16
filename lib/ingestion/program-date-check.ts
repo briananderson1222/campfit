@@ -200,19 +200,19 @@ export function compareProgramDates(
   return dates.length;
 }
 
-type DateRequest = Pick<
-  TraverseRecrawlOptions,
-  'campId' | 'websiteUrl' | 'store' | 'fetchOptions' | 'current'
->;
+type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions'> & {
+  current: Pick<Camp, 'city' | 'schedules'>;
+};
 
-async function capture(opts: DateRequest, pdfUrl?: string) {
-  const url = pdfUrl ?? opts.websiteUrl;
+async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | 'pdf' = 'html') {
+  const url = linkedUrl ?? opts.websiteUrl;
+  const pdf = format === 'pdf';
   const { snapshot, error } = await fetchSource(
     {
-      id: pdfUrl ? opts.campId + '-schedule' : opts.campId,
+      id: linkedUrl ? opts.campId + '-schedule' : opts.campId,
       url,
       userAgent: CAMPFIT_FETCH_USER_AGENT,
-      ...(pdfUrl ? { contentType: 'pdf' as const } : {}),
+      ...(pdf ? { contentType: 'pdf' as const } : {}),
     },
     opts.fetchOptions,
   );
@@ -220,14 +220,15 @@ async function capture(opts: DateRequest, pdfUrl?: string) {
     return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
   if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };
   if (
-    snapshot.contentType !== (pdfUrl ? 'pdf' : 'html') ||
+    snapshot.contentType !== format ||
     snapshot.status !== 200 ||
-    (pdfUrl && (!snapshot.bodyBytes || snapshotIntegrityProblem(snapshot)))
+    (pdf && !snapshot.bodyBytes) ||
+    snapshotIntegrityProblem(snapshot)
   )
     return { error: 'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.' };
   await opts.store.put(snapshot);
   return {
-    text: pdfUrl ? '' : prepareAndChunk(snapshot.body, 'html').fullText,
+    text: pdf ? '' : prepareAndChunk(snapshot.body, 'html').fullText,
     html: snapshot.body,
     finalUrl: snapshot.url,
     ref: buildSnapshotSourceRef(snapshot),
@@ -253,20 +254,30 @@ export async function checkProgram(
   let link;
   if (data.text && summerYear(new Date()) === 2027) {
     if (program.reader === 'cu' || program.reader === 'calendar') {
+      const format = program.reader === 'cu' ? 'pdf' : program.format;
       link =
         program.reader === 'cu'
           ? linkedBoulderSchedule(data.html, opts.websiteUrl, program.ages)?.url
-          : linkedCalendar(data.html, data.finalUrl, program.documentUrl, program.label);
+          : linkedCalendar(
+              data.html,
+              data.finalUrl,
+              program.documentUrl,
+              program.label,
+              program.format === 'html' ? program.seasonHeading : undefined,
+            );
       if (link) {
-        const pdf = pages.get(link) ?? capture(opts, link);
-        pages.set(link, pdf);
-        document = await pdf;
-        count =
-          program.reader === 'cu'
-            ? compareBoulderSchedule(program.ages, document.hash, opts.current)
-            : opts.current.city === program.city
-              ? compareEvidenceDigest(document.hash, program.slug, opts.current.schedules)
-              : undefined;
+        const linked = pages.get(link) ?? capture(opts, link, format);
+        pages.set(link, linked);
+        document = await linked;
+        if (program.reader === 'cu') {
+          count = compareBoulderSchedule(program.ages, document.hash, opts.current);
+        } else if (opts.current.city === program.city) {
+          if (program.format === 'pdf') {
+            count = compareEvidenceDigest(document.hash, program.slug, opts.current.schedules);
+          } else if (document.html) {
+            count = compareScheduleEvidence(document.html, program.slug, opts.current.schedules);
+          }
+        }
       }
     } else
       count = compareProgramDates(data.text, program, opts.current, data.html, (result) => {

@@ -234,7 +234,7 @@ function Review({
               <p className="mb-1 text-bark-500">Crawl · {formatCampDate(camp.attempted)}</p>
               {camp.scheduleUrl && (
                 <a className={link} href={camp.scheduleUrl} target="_blank" rel="noopener noreferrer">
-                  2027 schedule (PDF) <ExternalLink size={14} />
+                  2027 schedule{camp.scheduleUrl.endsWith('.pdf') ? ' (PDF)' : ''} <ExternalLink size={14} />
                 </a>
               )}
               {website ? (
