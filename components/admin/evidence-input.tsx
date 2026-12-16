@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { ImageUp, Loader2, X } from 'lucide-react';
+import { INVESTIGATE_INSTRUCTION_MAX } from '@/lib/admin/investigate-types';
 import { cn } from '@/lib/utils';
 import {
   evidenceTextProblem,
@@ -30,6 +31,9 @@ const primaryButton =
 const quietButton =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors hover:border-pine-300 disabled:cursor-not-allowed disabled:opacity-60';
 
+/** Longest question a reviewer can attach to provider evidence. */
+export const MAX_EVIDENCE_INSTRUCTION_CHARS = INVESTIGATE_INSTRUCTION_MAX;
+
 function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -39,8 +43,28 @@ function plural(count: number, one: string, many: string) {
  * screenshot that is read on this device (English OCR, nothing uploaded).
  * The reviewer corrects the text, and only text sent with Extract leaves the
  * page, through `onExtract`.
+ *
+ * `pastedFile` hands in a screenshot the parent caught (for example pasted
+ * into a chat composer). Each new File instance is read once, the same way as
+ * a chosen screenshot, and its text is appended to anything already typed.
+ *
+ * `instruction` with `onInstructionChange` shows an editable “What should I
+ * look for?” question. The parent owns it and reads it when `onExtract` fires;
+ * Extract and Clear leave it alone.
  */
-export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) => void; busy: boolean }) {
+export function EvidenceInput({
+  onExtract,
+  busy,
+  pastedFile,
+  instruction,
+  onInstructionChange,
+}: {
+  onExtract: (text: string) => void;
+  busy: boolean;
+  pastedFile?: File;
+  instruction?: string;
+  onInstructionChange?: (value: string) => void;
+}) {
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
@@ -48,6 +72,9 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
   // Bumped whenever a screenshot is replaced, cleared or unmounted, so late
   // checks or OCR results from an earlier screenshot are ignored.
   const generation = useRef(0);
+  // The last screenshot taken (pasted by the parent, or pasted, dropped or
+  // chosen here), so the same File instance is never read twice.
+  const lastTaken = useRef<File | null>(null);
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [reading, setReading] = useState<Reading | null>(null);
@@ -73,9 +100,11 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
     generation.current += 1;
     job.current?.cancel();
     job.current = null;
+    // The read was cancelled, so a dev-mode remount may take the file again.
+    lastTaken.current = null;
   }, []);
 
-  async function takeScreenshot(file: File) {
+  const takeScreenshot = useCallback(async (file: File) => {
     stopReading();
     const run = generation.current;
     setProblem(null);
@@ -118,6 +147,18 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
         setReading(null);
       }
     }
+  }, [stopReading]);
+
+  // Read each new pasted File instance once, however often it is re-passed.
+  useEffect(() => {
+    if (!pastedFile || pastedFile === lastTaken.current) return;
+    lastTaken.current = pastedFile;
+    void takeScreenshot(pastedFile);
+  }, [pastedFile, takeScreenshot]);
+
+  function takeLocal(file: File) {
+    lastTaken.current = file;
+    void takeScreenshot(file);
   }
 
   function cancelReading() {
@@ -152,7 +193,7 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
     if (!file) return; // plain text paste goes to the textarea as usual
     event.preventDefault();
     if (file === 'unsupported') setProblem('Paste a PNG, JPEG or WebP screenshot, or paste text.');
-    else void takeScreenshot(file);
+    else takeLocal(file);
   }
 
   function onDrop(event: DragEvent<HTMLElement>) {
@@ -161,15 +202,18 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
     if (!file) return;
     event.preventDefault();
     if (file === 'unsupported') setProblem('Drop a PNG, JPEG or WebP screenshot.');
-    else void takeScreenshot(file);
+    else takeLocal(file);
   }
 
   const trimmedLength = text.trim().length;
   const textProblem = evidenceTextProblem(text);
   const over = trimmedLength > MAX_EVIDENCE_CHARS;
   const working = checking || !!reading;
-  const canExtract = !busy && !working && !textProblem;
   const { emails, phones } = privateDetailCounts(text);
+  const asksQuestion = instruction !== undefined && !!onInstructionChange;
+  const instructionLength = instruction?.length ?? 0;
+  const instructionOver = instructionLength > MAX_EVIDENCE_INSTRUCTION_CHARS;
+  const canExtract = !busy && !working && !textProblem && !(asksQuestion && instructionOver);
   const contactParts = [emails ? plural(emails, 'email address', 'email addresses') : '', phones ? plural(phones, 'phone number', 'phone numbers') : ''].filter(Boolean);
 
   return (
@@ -195,6 +239,33 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
         </p>
       </div>
 
+      {asksQuestion && (
+        <div className="space-y-1">
+          <label htmlFor={`${id}-instruction`} className={cn('block text-sm font-medium', adminTheme.textStrong)}>
+            What should I look for?
+          </label>
+          <textarea
+            id={`${id}-instruction`}
+            value={instruction}
+            onChange={(event) => onInstructionChange(event.target.value.slice(0, MAX_EVIDENCE_INSTRUCTION_CHARS))}
+            rows={2}
+            maxLength={MAX_EVIDENCE_INSTRUCTION_CHARS}
+            spellCheck
+            aria-invalid={instructionOver || undefined}
+            aria-describedby={`${id}-instruction-count`}
+            placeholder="For example: are the summer dates and prices current?"
+            className={cn('block min-h-16 w-full resize-y rounded-xl', adminTheme.input, instructionOver && 'border-red-500')}
+          />
+          <p
+            id={`${id}-instruction-count`}
+            className={cn('text-xs tabular-nums', instructionOver ? 'font-medium text-red-700 dark:text-red-300' : adminTheme.textMuted)}
+          >
+            {instructionLength.toLocaleString('en-US')} / {MAX_EVIDENCE_INSTRUCTION_CHARS} characters
+            {instructionOver && ` — shorten the question by ${(instructionLength - MAX_EVIDENCE_INSTRUCTION_CHARS).toLocaleString('en-US')} characters`}
+          </p>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           ref={fileInput}
@@ -208,7 +279,7 @@ export function EvidenceInput({ onExtract, busy }: { onExtract: (text: string) =
             const file = event.target.files?.[0];
             // Reset so choosing the same file again still fires a change.
             event.target.value = '';
-            if (file) void takeScreenshot(file);
+            if (file) takeLocal(file);
           }}
         />
         <button

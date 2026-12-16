@@ -31,6 +31,7 @@ import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
 import { TrustBadge } from '@/components/trust-badge';
 import type { TrustDisplay } from '@/lib/admin/trust-display';
 import { isFreshDiscoveryProposal, needsSeasonCheck } from '@/lib/admin/proposal-classification';
+import { ChatReviewHost } from '@/components/admin/chat-review';
 
 const FIELD_LABELS: Record<string, string> = {
   name: 'Camp Name', organizationName: 'Organization', description: 'Description', campType: 'Camp Type',
@@ -383,6 +384,13 @@ export function ReviewPanel({
 
   return (
     <div className="space-y-6">
+      {/* The decision card. Ask CampFit can show this same card (never a copy)
+          in its panel; see ChatReviewHost. */}
+      <ChatReviewHost
+        proposalId={proposal.id}
+        campName={proposal.campName}
+        status={surveyItemCount ? `${savedSurveyDecisionCount} of ${surveyItemCount} decisions saved` : undefined}
+      >
       {surveyReviewSession && surveyReviewSessionId && (
         <section id="review-choices" className="scroll-mt-20 sm:glass-panel sm:p-5 space-y-3" data-testid="real-proposal-survey-workbench">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -481,8 +489,7 @@ export function ReviewPanel({
         </div>
       )}
 
-      {/* ── Actions sidebar ───────────────────────────────────── */}
-      <div className="space-y-4">
+      {/* ── Decision actions ──────────────────────────────────── */}
         <div className="glass-panel p-5 admin-surface-raised">
           <h3 className={cn('font-semibold text-bark-600 mb-3', adminTheme.textStrong)}>Reviewer Notes</h3>
           <textarea
@@ -494,7 +501,7 @@ export function ReviewPanel({
             className="w-full text-sm border border-cream-400/60 rounded-xl p-3 focus:outline-none focus:border-pine-400 resize-none bg-cream-50 admin-surface"
           />
 
-          <div className="grid sm:grid-cols-2 gap-2 mt-3">
+          <div className="grid @md:grid-cols-2 gap-2 mt-3">
             <button
               onClick={handleApprove}
               disabled={blocked || !hasSurveyReviewSession || !canApplySurveyFull}
@@ -532,7 +539,10 @@ export function ReviewPanel({
             </button>
           </div>
         </div>
+      </ChatReviewHost>
 
+      {/* ── Source and hints ──────────────────────────────────── */}
+      <div className="space-y-4">
         <div className="glass-panel p-5 space-y-3 admin-surface-raised">
           <h3 className={cn('font-semibold text-bark-600 mb-1 text-sm', adminTheme.textStrong)}>Source</h3>
           <AdminSourceLink

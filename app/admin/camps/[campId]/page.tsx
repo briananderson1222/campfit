@@ -116,6 +116,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
 
       <div className="mb-5">
         <CampInvestigation
+          key={camp.id}
           campId={camp.id}
           campName={camp.name}
           draft={Boolean(draft)}

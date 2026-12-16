@@ -26,9 +26,15 @@ vi.mock('@/lib/admin/schedule-repository', () => ({
 }));
 vi.mock('@kontourai/datum', () => ({
   validateConfig: (value: unknown) => value,
-  resolve: vi.fn(() => {
+  loadConfig: () => ({ config: { providers: {
+    zai: { kind: 'anthropic-compatible', auth: { env: 'ZAI_API_KEY' }, models: ['glm-5.2', 'glm-5.4', 'glm-4.6'] },
+  } } }),
+  defaultSecretRunner: vi.fn(),
+  describeAuth: () => ({ available: state.keyAvailable }),
+  resolve: vi.fn((ref: string) => {
     if (!state.keyAvailable) throw Object.assign(new Error('ZAI_API_KEY is not set'), { code: 'MISSING_ENV' });
-    return { provider: 'zai', kind: 'anthropic-compatible', baseUrl: state.baseUrl, apiKey: ['route', 'test', 'only'].join('-'), model: 'glm-5.2' };
+    return { provider: 'zai', kind: 'anthropic-compatible', baseUrl: state.baseUrl, apiKey: ['route', 'test', 'only'].join('-'),
+      model: ref === 'glm-4.6@zai' ? 'glm-4.6' : 'glm-5.2' };
   }),
   resolveRef: vi.fn(() => ({
     provider: 'zai',
@@ -240,6 +246,18 @@ describe('POST /api/admin/chat', () => {
     expect((received[0] as { model: string }).model).toBe('glm-5.4');
   });
 
+  it('uses a selected model for both calls, refuses stale choices and leaves the next default alone', async () => {
+    replies = [toolUse({ tool: 'health' }), text('Daily refresh is ready.'), toolUse({ tool: 'health' }), text('All fine.')];
+    const choice = { message: 'Is the crawler running?', model: 'glm-4.6@zai' };
+    expect(await (await post(choice)).json()).toMatchObject({ mode: 'model', model: 'glm-4.6' });
+    state.keyAvailable = false;
+    expect((await post(choice)).status).toBe(400);
+    state.keyAvailable = true;
+    expect((await post({ ...choice, model: 'other@zai' })).status).toBe(400);
+    expect(await (await post({ message: choice.message })).json()).toMatchObject({ model: 'glm-5.2' });
+    expect(received.map(call => call.model)).toEqual(['glm-4.6', 'glm-4.6', 'glm-5.2', 'glm-5.2']);
+  });
+
   it('falls back to the live report when no credential is configured', async () => {
     state.keyAvailable = false;
     const body = await (await post({ message: 'Which reviews are pending?' })).json();
@@ -273,6 +291,55 @@ describe('POST /api/admin/chat', () => {
     expect(body.reply).not.toMatch(/I have flagged/);
     expect(body.reply).toContain('Staff flag control');
     expect(runChatToolMock).toHaveBeenCalledWith(ADMIN.access, 'listing', 'Camp Alpine');
+  });
+
+  it('answers "What can you help with?" without a model call or a report, even offline', async () => {
+    state.keyAvailable = false;
+    const response = await post({ message: 'What can you help with?' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json();
+    expect(body).toMatchObject({ mode: 'tools', tool: 'work', card: { title: 'What Ask CampFit can do' } });
+    expect(body.reply).toMatch(/^I'm Ask CampFit\./);
+    expect(body.reply).not.toMatch(/Model unavailable/);
+    expect(body.reply).toContain('Model usage');
+    expect(received).toHaveLength(0);
+    expect(runChatToolMock).not.toHaveBeenCalled();
+  });
+
+  it('gives a moderator help for the page they are on, without admin-only actions', async () => {
+    requireAdminAccessMock.mockResolvedValue(MODERATOR);
+    const body = await (await post({ message: 'hi, what can I do here?', page: 'crawl-monitor' })).json();
+    expect(body).toMatchObject({ mode: 'tools', tool: 'health', card: { title: 'Ask CampFit on Crawl monitor' } });
+    expect(body.reply).toContain("You're on Crawl monitor");
+    expect(body.reply).not.toMatch(/Model usage|use Staff flag|read the saved website/);
+    expect(received).toHaveLength(0);
+    expect(runChatToolMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a page that is not a known key, such as a raw path', async () => {
+    for (const page of ['/admin/camps/c-1', 'camp?tab=1', '__proto__', 7]) {
+      const response = await post({ message: 'What is missing here?', page });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'Unknown page.' });
+    }
+    expect(received).toHaveLength(0);
+    expect(runChatToolMock).not.toHaveBeenCalled();
+  });
+
+  it('sends the model only the fixed page label and its reports, and falls back to the page report', async () => {
+    replies = [toolUse({ tool: 'failures' }), text('Two listings failed. The card below has the details.')];
+    const body = await (await post({ message: 'Anything wrong here?', page: 'listing-checks' })).json();
+    expect(body).toMatchObject({ mode: 'model', tool: 'failures' });
+    expect(JSON.stringify(received[0])).toContain('Listing checks');
+    expect(JSON.stringify(received[1])).toContain('Listing checks');
+    expect(JSON.stringify(received)).not.toMatch(/crawl-failures|\/admin\/|"c-1"|campId|href/);
+
+    received = [];
+    state.keyAvailable = false;
+    const offline = await (await post({ message: 'Anything I should know?', page: 'listing-checks' })).json();
+    expect(offline).toMatchObject({ mode: 'tools', tool: 'failures' });
+    expect(received).toHaveLength(0);
   });
 
   it('hides report failures behind a generic error', async () => {

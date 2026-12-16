@@ -397,7 +397,7 @@ export function EntityOpsPanel({
       </div>
 
       {/* Camps use Ask CampFit on the record page instead of the canned tools. */}
-      {entityType === 'PROVIDER' && <AdminCopilot entityType={entityType} entityId={entityId} onContextChanged={loadContext} />}
+      {entityType === 'PROVIDER' && <AdminCopilot inline entityType={entityType} entityId={entityId} onContextChanged={loadContext} />}
     </div>
   );
 }

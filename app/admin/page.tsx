@@ -38,7 +38,6 @@ import { mailSetup } from '@/lib/contact';
 import { registrationAlertSummary } from '@/lib/notification-repository';
 import { digestReady } from '@/lib/weekly-digest';
 import { CrawlModal } from './crawl-modal';
-import { OperationsChat } from './operations-chat';
 
 export const dynamic = 'force-dynamic';
 const RESOLVED_LIMIT = 60;
@@ -140,219 +139,215 @@ export default async function AdminDashboard({
         <CrawlModal communities={scope} />
       </AdminHeading>
 
-      {/* The composer comes first. While a conversation is open the rest of the dashboard
-          stays mounted but hidden, so it returns exactly as it was. */}
-      <OperationsChat isAdmin={auth.access.isAdmin}>
-        <WorkBoard
-          lane={parseLane(work)}
-          expanded={all as WorkKind | undefined}
-          period={period === '1' || period === '7' ? period : undefined}
-          needs={needs}
-          handled={handled}
-          resolved={resolved}
-          resolvedLimit={RESOLVED_LIMIT}
-          links={links}
-          scheduled={scheduled}
-        />
+      <WorkBoard
+        lane={parseLane(work)}
+        expanded={all as WorkKind | undefined}
+        period={period === '1' || period === '7' ? period : undefined}
+        needs={needs}
+        handled={handled}
+        resolved={resolved}
+        resolvedLimit={RESOLVED_LIMIT}
+        links={links}
+        scheduled={scheduled}
+      />
 
-        <div className="space-y-4">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <OperationChart days={system.days} admin={auth.access.isAdmin} />
-            <OperationSummary data={system} verified={coverage} />
-          </div>
-          <OperationLinks data={system} />
-          <OperationOutcomes metrics={outcomes} age={ageSummary(needs)} quality={quality} />
+      <div className="space-y-4">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+          <OperationChart days={system.days} admin={auth.access.isAdmin} />
+          <OperationSummary data={system} verified={coverage} />
         </div>
+        <OperationLinks data={system} />
+        <OperationOutcomes metrics={outcomes} age={ageSummary(needs)} quality={quality} />
+      </div>
 
-        <section className="glass-panel p-5" aria-labelledby="crawls-heading">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="crawls-heading" className="font-display text-lg font-bold text-bark-700">
-              Recent crawls
-            </h2>
-            <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
-              <Link href="/admin/crawl-failures?show=diagnostics" className="hover:underline">
-                Crawler diagnostics
-              </Link>
-              <Link href="/admin/crawls" className="hover:underline">
-                {scope ? 'Crawl monitor' : 'Monitor and schedule'}
-              </Link>
-            </div>
+      <section className="glass-panel p-5" aria-labelledby="crawls-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="crawls-heading" className="font-display text-lg font-bold text-bark-700">
+            Recent crawls
+          </h2>
+          <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
+            <Link href="/admin/crawl-failures?show=diagnostics" className="hover:underline">
+              Crawler diagnostics
+            </Link>
+            <Link href="/admin/crawls" className="hover:underline">
+              {scope ? 'Crawl monitor' : 'Monitor and schedule'}
+            </Link>
           </div>
-          {!runs.length && <p className="mt-4 text-sm">No crawls recorded for these communities.</p>}
-          <div className="mt-2 divide-y divide-current/10">
-            {runs.map((run) => {
-              const outcome = runOutcome(run);
-              return (
+        </div>
+        {!runs.length && <p className="mt-4 text-sm">No crawls recorded for these communities.</p>}
+        <div className="mt-2 divide-y divide-current/10">
+          {runs.map((run) => {
+            const outcome = runOutcome(run);
+            return (
+              <Link
+                key={run.id}
+                href={`/admin/crawls?runId=${run.id}`}
+                className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-3 text-sm hover:underline"
+              >
+                <RunStatus {...outcome} />
+                <span className="col-span-2 row-start-2">
+                  {run.processedCamps}/{run.totalCamps} camps
+                  {run.newProposals > 0 && ` · ${run.newProposals} proposals`}
+                  {outcome.failed > 0 && ` · ${outcome.failed} errors`}
+                  {outcome.preserved > 0 && ` · ${outcome.preserved} preserved`}
+                </span>
+                <span className="text-xs col-start-1 row-start-3">
+                  {new Date(run.startedAt).toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    timeZone: 'America/Denver',
+                    timeZoneName: 'short',
+                  })}
+                </span>
+                <ArrowUpRight className="h-4 w-4 col-start-2 row-start-1" />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+      {traffic && (
+        <section id="activity" className="glass-panel p-5 text-sm scroll-mt-24" aria-label="Public activity">
+          <div className="flex flex-wrap gap-3 justify-between items-center">
+            <h2 className="font-display text-lg font-bold">Public activity</h2>
+            <nav className="flex flex-wrap gap-2" aria-label="Activity period">
+              {[1, 7, 30].map((period) => (
                 <Link
-                  key={run.id}
-                  href={`/admin/crawls?runId=${run.id}`}
-                  className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-3 text-sm hover:underline"
+                  key={period}
+                  href={'/admin?period=' + period + '#activity'}
+                  prefetch={false}
+                  aria-current={days === period ? 'page' : undefined}
+                  className={days === period ? 'btn-primary text-sm' : 'btn-secondary text-sm'}
                 >
-                  <RunStatus {...outcome} />
-                  <span className="col-span-2 row-start-2">
-                    {run.processedCamps}/{run.totalCamps} camps
-                    {run.newProposals > 0 && ` · ${run.newProposals} proposals`}
-                    {outcome.failed > 0 && ` · ${outcome.failed} errors`}
-                    {outcome.preserved > 0 && ` · ${outcome.preserved} preserved`}
-                  </span>
-                  <span className="text-xs col-start-1 row-start-3">
-                    {new Date(run.startedAt).toLocaleString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      timeZone: 'America/Denver',
-                      timeZoneName: 'short',
-                    })}
-                  </span>
-                  <ArrowUpRight className="h-4 w-4 col-start-2 row-start-1" />
+                  {period === 1 ? 'Today' : 'Last ' + period + ' days'}
                 </Link>
-              );
-            })}
+              ))}
+            </nav>
           </div>
-        </section>
-        {traffic && (
-          <section id="activity" className="glass-panel p-5 text-sm scroll-mt-24" aria-label="Public activity">
-            <div className="flex flex-wrap gap-3 justify-between items-center">
-              <h2 className="font-display text-lg font-bold">Public activity</h2>
-              <nav className="flex flex-wrap gap-2" aria-label="Activity period">
-                {[1, 7, 30].map((period) => (
-                  <Link
-                    key={period}
-                    href={'/admin?period=' + period + '#activity'}
-                    prefetch={false}
-                    aria-current={days === period ? 'page' : undefined}
-                    className={days === period ? 'btn-primary text-sm' : 'btn-secondary text-sm'}
-                  >
-                    {period === 1 ? 'Today' : 'Last ' + period + ' days'}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-            <div className="my-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-              {(
-                [
-                  'directory',
-                  'detail',
-                  'open_session',
-                  'provider_visit',
-                  'camp_saved',
-                  'calendar_export',
-                ] as const
-              ).map((key) => (
-                <div key={key}>
-                  <div className="mb-1 flex justify-between gap-2">
-                    <span>{activityLabels[key]}</span>
-                    <strong>{traffic[key] ?? 0}</strong>
-                  </div>
-                  <Meter
-                    value={traffic[key] ?? 0}
-                    total={Math.max(
-                      ...[
-                        'directory',
-                        'detail',
-                        'open_session',
-                        'provider_visit',
-                        'camp_saved',
-                        'calendar_export',
-                      ].map((k) => traffic[k] ?? 0),
-                    )}
-                    tone="sky"
-                  />
+          <div className="my-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            {(
+              [
+                'directory',
+                'detail',
+                'open_session',
+                'provider_visit',
+                'camp_saved',
+                'calendar_export',
+              ] as const
+            ).map((key) => (
+              <div key={key}>
+                <div className="mb-1 flex justify-between gap-2">
+                  <span>{activityLabels[key]}</span>
+                  <strong>{traffic[key] ?? 0}</strong>
                 </div>
-              ))}
-            </div>
-            {searches > 0 && (
-              <div className="mb-3">
-                <Meter value={traffic.search_results ?? 0} total={searches} />
-                <p className="mt-1">
-                  {traffic.search_results ?? 0} searches with matches ·{' '}
-                  {Math.round((100 * (traffic.search_empty ?? 0)) / searches)}% of {searches} searches returned
-                  no camps.
-                </p>
+                <Meter
+                  value={traffic[key] ?? 0}
+                  total={Math.max(
+                    ...[
+                      'directory',
+                      'detail',
+                      'open_session',
+                      'provider_visit',
+                      'camp_saved',
+                      'calendar_export',
+                    ].map((k) => traffic[k] ?? 0),
+                  )}
+                  tone="sky"
+                />
               </div>
-            )}
-            <details>
-              <summary className="cursor-pointer font-semibold">All events and counting rules</summary>
-              <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {Object.entries(activityLabels).map(([key, label]) => (
-                  <div key={key}>
-                    <dt>{label}</dt>
-                    <dd className="text-xl font-bold tabular-nums">{traffic[key] ?? 0}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mb-2">
-                Search counts include filter changes after a short pause. We don’t store search terms. Search
-                conversions count the first save, provider click or plan addition within 30 minutes of a search
-                with matches in the same tab. New match clicks come from Following. A family can count more than
-                once.
+            ))}
+          </div>
+          {searches > 0 && (
+            <div className="mb-3">
+              <Meter value={traffic.search_results ?? 0} total={searches} />
+              <p className="mt-1">
+                {traffic.search_results ?? 0} searches with matches ·{' '}
+                {Math.round((100 * (traffic.search_empty ?? 0)) / searches)}% of {searches} searches returned
+                no camps.
               </p>
-              <p>
-                Denver time, including today. Counting started late on December 13, 2026. Repeat views count
-                again. Empty searches count the first suggestion that would work, checking cities before weeks.
-                Recovery counts a later filtered search with results on the same page. Provider clicks don’t
-                confirm bookings. Browsers with tracking disabled may be missing.
-              </p>
-            </details>
-          </section>
-        )}
-        {activity && (
-          <section className="glass-panel p-5 text-sm" aria-label="Parent activity">
-            <h2 className="font-display text-lg font-bold">Parent activity</h2>
-            <div className="my-4 grid gap-4 sm:grid-cols-3">
-              {(
-                [
-                  ['Saving camps', activity.savers],
-                  ['Following updates', activity.followers],
-                  ['Planning sessions', activity.planners],
-                ] as const
-              ).map(([label, n]) => (
-                <div key={label}>
-                  <p className="mb-1">
-                    <strong>{n}</strong> accounts · {label}
-                  </p>
-                  <Meter value={n} total={Math.max(activity.savers, activity.planners, activity.followers)} />
+            </div>
+          )}
+          <details>
+            <summary className="cursor-pointer font-semibold">All events and counting rules</summary>
+            <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {Object.entries(activityLabels).map(([key, label]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd className="text-xl font-bold tabular-nums">{traffic[key] ?? 0}</dd>
                 </div>
               ))}
-            </div>
-            <details>
-              <summary className="cursor-pointer font-semibold">All account metrics and referrals</summary>
-              <dl className="my-4 grid gap-4 sm:grid-cols-3">
-                {[
-                  ['Accounts with saved camps', activity.savers],
-                  ['Saves in the last 30 days', activity.recent],
-                  ['Accounts following updates', activity.followers],
-                  ['Area and search follows', activity.follows],
-                  ['Camp date watches', activity.watches],
-                  ['Accounts with invite links', activity.links],
-                  ['Referred signups', activity.referrals],
-                  ['Qualified referrals', activity.qualified],
-                  ['Plans with at least two families', activity.plans],
-                  ['Accounts planning sessions', activity.planners],
-                  ['Weekly email subscribers', activity.subscribers],
-                  ['Weekly emails accepted in 7 days', activity.delivered],
-                  ['Unconfirmed digest attempts in 7 days', activity.unconfirmed],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd className="text-xl font-bold tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p>
-                These counts reflect current records. Saves include only public camps still on a list. An invite
-                link can be created without being sent.
-              </p>
-              <p>
-                These counts include signed-in accounts only. Date watches are separate from saves. A referral
-                qualifies after email verification and a first save.
-              </p>
-            </details>
-          </section>
-        )}
-        {alerts && <MailStatus alerts={alerts} />}
-      </OperationsChat>
+            </dl>
+            <p className="mb-2">
+              Search counts include filter changes after a short pause. We don’t store search terms. Search
+              conversions count the first save, provider click or plan addition within 30 minutes of a search
+              with matches in the same tab. New match clicks come from Following. A family can count more than
+              once.
+            </p>
+            <p>
+              Denver time, including today. Counting started late on December 13, 2026. Repeat views count
+              again. Empty searches count the first suggestion that would work, checking cities before weeks.
+              Recovery counts a later filtered search with results on the same page. Provider clicks don’t
+              confirm bookings. Browsers with tracking disabled may be missing.
+            </p>
+          </details>
+        </section>
+      )}
+      {activity && (
+        <section className="glass-panel p-5 text-sm" aria-label="Parent activity">
+          <h2 className="font-display text-lg font-bold">Parent activity</h2>
+          <div className="my-4 grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ['Saving camps', activity.savers],
+                ['Following updates', activity.followers],
+                ['Planning sessions', activity.planners],
+              ] as const
+            ).map(([label, n]) => (
+              <div key={label}>
+                <p className="mb-1">
+                  <strong>{n}</strong> accounts · {label}
+                </p>
+                <Meter value={n} total={Math.max(activity.savers, activity.planners, activity.followers)} />
+              </div>
+            ))}
+          </div>
+          <details>
+            <summary className="cursor-pointer font-semibold">All account metrics and referrals</summary>
+            <dl className="my-4 grid gap-4 sm:grid-cols-3">
+              {[
+                ['Accounts with saved camps', activity.savers],
+                ['Saves in the last 30 days', activity.recent],
+                ['Accounts following updates', activity.followers],
+                ['Area and search follows', activity.follows],
+                ['Camp date watches', activity.watches],
+                ['Accounts with invite links', activity.links],
+                ['Referred signups', activity.referrals],
+                ['Qualified referrals', activity.qualified],
+                ['Plans with at least two families', activity.plans],
+                ['Accounts planning sessions', activity.planners],
+                ['Weekly email subscribers', activity.subscribers],
+                ['Weekly emails accepted in 7 days', activity.delivered],
+                ['Unconfirmed digest attempts in 7 days', activity.unconfirmed],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd className="text-xl font-bold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>
+              These counts reflect current records. Saves include only public camps still on a list. An invite
+              link can be created without being sent.
+            </p>
+            <p>
+              These counts include signed-in accounts only. Date watches are separate from saves. A referral
+              qualifies after email verification and a first save.
+            </p>
+          </details>
+        </section>
+      )}
+      {alerts && <MailStatus alerts={alerts} />}
     </div>
   );
 }

@@ -6,25 +6,39 @@ The browser suite drives the Next.js app with a site admin, a Denver moderator a
 
 ## Ask CampFit
 
-Start at **Ask CampFit** on the dashboard. **Site health**, **Top priorities** and **Recent failures** read live reports without calling a model. **More reports** includes pending reviews, coverage and camp search. Site admins can also check crawler token usage and flag a listing for staff by writing and confirming a reason. Moderators see their communities only.
+Open the **Ask CampFit** bubble at the bottom right of any admin page, or use the sidebar shortcut. Ask “What can you help with?” for a guide to the current page. The guide works without a model. Close the panel to return to the page where you were working.
 
-Try “Which reviews are blocking the next check?” A typed question can use the crawler’s configured API model to choose a report and summarize it. The report and its links come directly from CampFit. If the model is offline or busy, the closest live report still works. Chat does not run a shell or accept model-generated commands. **Back to dashboard** restores the work list.
+**Site health**, **Top priorities** and **Recent failures** read live reports without calling a model. Other reports cover pending reviews, coverage and camp search. Site admins can also check crawler token usage and flag a listing for staff by writing and confirming a reason. Moderators see their communities only.
+
+Try “Which reviews are blocking the next check?” A typed question can use the crawler’s configured API model to choose a report and summarize it. CampFit supplies the report and links. If the model is offline or busy, the closest live report still works. Chat does not run a shell or accept model-generated commands.
+
+The **Chat model** menu in the panel header starts on **Crawler default**. Choose another configured model before asking, reading a website or extracting text. The selection stays in this tab across admin pages until reload. It does not change scheduled crawls. The list comes from Datum and includes compatible API models with a configured credential, subject to operator settings. A listed model can still run out of quota. CampFit rejects a selection that is no longer configured.
+
+For general questions the panel can send a predefined page category, such as **Listing checks**, to help pick a report. It does not read form inputs, copy page text or send a browsing URL. Private requests, camp staff and user accounts have no page context. On a saved camp or pending proposal, the record tools use that specific record after checking staff access.
+
+### Correct a listing
+
+On a camp or camp proposal, site admins can type “Change the city to Boulder” or select **Edit listing**. Choose **Preview edit** to compare the old and new values and see pending reviews. Check the confirmation and save. The change affects the record immediately, leaves its publication status alone and withdraws verification for the field. Another edit to the record invalidates the preview. Each preview is logged with the proposed value and expires in 15 minutes.
+
+This works without a model. You can update one field at a time from name, description, city, neighborhood, address, ZIP code, registration status and website. Use the record editor for other fields.
 
 ### When a proposal has only a name
 
 1. Follow a camp or proposal link in a report, or open **Ask CampFit** on the record. **Why only these fields?** checks the review, capture status and recent crawl attempts without calling a model. It can distinguish missing logs, partial reads and pages that need JavaScript.
 2. Site admins can choose **Read saved website** for one fresh check. The reader checks the saved public HTTPS page and respects the site’s robots rules. It stops at redirects, restricted pages and sites that require a browser. It leaves crawl history and review decisions alone. Where configured, **Retry** uses the crawler’s alternate model.
-3. For a page you can see but the reader cannot, use **Screenshot or paste**. Crop to the public program section. English text recognition runs in your browser using assets served by CampFit. Check the transcription and remove contact or family details before selecting **Extract**. Only the reviewed text is sent for extraction. The image stays on your device.
+3. For a page you can see but the reader cannot, paste a cropped screenshot into the question box or choose **Screenshot or paste**. Try “Can you find the missing address?” English text recognition runs in your browser using assets served by CampFit. Check the transcription and remove contact or family details before selecting **Extract**. The model receives the reviewed text and your question. Only the source text can support a quote. The image stays on your device.
 4. Compare each quoted passage to the source. Confirm the right program and season. Prices, ages and session schedules appear as supporting quotes for manual review. Suggested additions cover empty description, organization, address, city, state, ZIP, neighborhood, interesting details and registration date fields. Existing values and pending suggestions are protected.
-5. Select the facts you want and choose **Create review**. This opens a separate Survey proposal. **Back to original proposal** returns to the earlier review with its decisions intact. Accept, correct or keep each value in Survey, then apply. A chat suggestion carries no verified snapshot and cannot establish staff verification on its own.
+5. Select the facts you want and choose **Create review**. This opens a separate Survey proposal. **Back to original proposal** returns to the earlier review with its decisions intact. Choose **Review changes** to accept, correct or keep each value in chat, then apply. **Show on page** moves the same Survey form back, preserving draft corrections. A chat suggestion carries no verified snapshot and cannot establish staff verification on its own.
+
+The standalone Survey 9.1.0 MCP app was checked with a local fixture in Chromium. Its embedded review card emitted a decision request. The file-backed server accepted an unattested fixture and refused to write a human-attested snapshot. CampFit uses its own signed-in Survey workbench in the panel so staff identity, permissions and the decision history stay with the existing review.
 
 Keep personal information out of questions and evidence. The configured model provider receives typed questions and limited context. Conversations are temporary. For eligible suggestions, the action log retains quoted facts, the requester and source details. The permission to create a review from that set expires after 30 minutes and can be used once. Confirmed flags and Survey decisions use the normal staff records. Rate limits apply per user on each server instance. The crawler usage report excludes chat calls.
 
-The automatic production smoke checks the composer, model availability response and a read-only health report without paying for inference. On a manual **Production Smoke** run, enable `check_chat_model` to send one site-health question. It can use two provider calls, runs without retries and never opens a proposal.
+The production build check loads the crawler SDK from each serverless function’s traced dependencies in isolation. The automatic production smoke checks the launcher, composer, model catalog, help answer and a read-only health report without paying for inference. On a manual **Production Smoke** run, enable `check_chat_model` to send one site-health question. It can use two provider calls, runs without retries and never opens a proposal. A successful response must name the configured model and include a numeric report. A fallback report fails this check.
 
 ## Work
 
-The **Work** board below the composer splits outstanding work by who moves it next.
+The dashboard’s **Work** board splits outstanding work by who moves it next.
 
 - **Needs you** lists every open camp proposal individually, provider changes, listing corrections, open staff flags and listing checks the crawler cannot settle alone. Registration openings this week come first, then the oldest items. Each row gives the reason, the last automated attempt and a direct action. **Show all** expands one kind on the dashboard. **Open queue** goes to the full queue.
 - **Being handled** lists active listings that need no decision now. Each row names the next automatic step, such as the next daily refresh, a date check or a staff reminder, with its earliest Mountain time. Daily limits still apply.

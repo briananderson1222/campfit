@@ -765,7 +765,7 @@ export function CampEditor({
             timeline={fieldTimeline.name}
           />
           <ProviderField campId={camp.id} organizationName={camp.organizationName} provider={provider} />
-          <EditableField campId={camp.id} field="websiteUrl" label="Website URL" value={camp.websiteUrl}
+          <EditableField key={JSON.stringify(["websiteUrl", camp.websiteUrl])} campId={camp.id} field="websiteUrl" label="Website URL" value={camp.websiteUrl}
             onAttest={attestProp('websiteUrl')} isAttested={isAttested('websiteUrl')} timeline={fieldTimeline.websiteUrl} />
           <MultiSelectField campId={camp.id} field="campTypes" label="Camp Types" value={camp.campTypes ?? []}
             options={[
@@ -789,7 +789,7 @@ export function CampEditor({
               { value: 'MULTI_ACTIVITY', label: 'Multi-Activity' },
               { value: 'OTHER', label: 'Other' },
             ]} />
-          <EditableField campId={camp.id} field="registrationStatus" label="Registration Status" value={camp.registrationStatus} type="select"
+          <EditableField key={JSON.stringify(["registrationStatus", camp.registrationStatus])} campId={camp.id} field="registrationStatus" label="Registration Status" value={camp.registrationStatus} type="select"
             onAttest={attestProp('registrationStatus')} isAttested={isAttested('registrationStatus')} timeline={fieldTimeline.registrationStatus} />
           <EditableField campId={camp.id} field="registrationOpenDate" label="Registration Open Date" value={camp.registrationOpenDate} type="date" timeline={fieldTimeline.registrationOpenDate} />
           <EditableField campId={camp.id} field="registrationOpenTime" label="Registration opening time (Mountain time, AM or PM)" value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
@@ -804,7 +804,7 @@ export function CampEditor({
       <div className="glass-panel p-5">
         <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Description & Details</h2>
         <dl className="space-y-4">
-          <EditableField campId={camp.id} field="description" label="Description (public)" value={camp.description} type="textarea"
+          <EditableField key={JSON.stringify(["description", camp.description])} campId={camp.id} field="description" label="Description (public)" value={camp.description} type="textarea"
             onAttest={attestProp('description')} isAttested={isAttested('description')} timeline={fieldTimeline.description} />
           <EditableField campId={camp.id} field="interestingDetails" label="Interesting Details (public callout)" value={camp.interestingDetails} type="textarea" timeline={fieldTimeline.interestingDetails} />
           <EditableField campId={camp.id} field="notes" label="Internal Notes (admin only — not shown publicly)" value={camp.notes} type="textarea" timeline={fieldTimeline.notes} />
@@ -815,14 +815,14 @@ export function CampEditor({
       <div id="camp-city" className="glass-panel scroll-mt-20 p-5">
         <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Location</h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <EditableField campId={camp.id} field="city" label="City" value={camp.city}
+          <EditableField key={JSON.stringify(["city", camp.city])} campId={camp.id} field="city" label="City" value={camp.city}
             onAttest={attestProp('city')} isAttested={isAttested('city')} timeline={fieldTimeline.city} />
           <EditableField campId={camp.id} field="state" label="State" value={camp.state} timeline={fieldTimeline.state} />
-          <EditableField campId={camp.id} field="zip" label="ZIP Code" value={camp.zip} timeline={fieldTimeline.zip} />
-          <NeighborhoodField campId={camp.id} value={camp.neighborhood} communitySlug={camp.communitySlug} />
+          <EditableField key={JSON.stringify(["zip", camp.zip])} campId={camp.id} field="zip" label="ZIP Code" value={camp.zip} timeline={fieldTimeline.zip} />
+          <NeighborhoodField key={camp.neighborhood} campId={camp.id} value={camp.neighborhood} communitySlug={camp.communitySlug} />
         </dl>
         <dl className="mt-4">
-          <EditableField campId={camp.id} field="address" label="Street Address" value={camp.address} timeline={fieldTimeline.address} />
+          <EditableField key={JSON.stringify(["address", camp.address])} campId={camp.id} field="address" label="Street Address" value={camp.address} timeline={fieldTimeline.address} />
         </dl>
         <p className="mt-1 text-xs text-bark-400">Enter the street address only, such as 4001 E Iliff Ave. Use the neighborhood field above for the area.</p>
       </div>
