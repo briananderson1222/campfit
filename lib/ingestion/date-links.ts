@@ -84,6 +84,10 @@ export function dateLeads(proof: DatePage[], year: number) {
 // Older observations have only Traverse's broad failure kind.
 export function dateReadGuidance(error: string) {
   switch (error) {
+    case 'robots-unavailable':
+      return 'Could not check crawl permissions. Try again later.';
+    case 'program-changed':
+      return 'Program or location changed. Check the new provider page.';
     case 'browser':
       return 'Only a loading screen appeared. Check the program in a browser.';
     case 'redirect':

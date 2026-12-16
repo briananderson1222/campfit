@@ -45,7 +45,7 @@
  * `LLMExtractionResult` it replaces).
  */
 
-import { describeIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
+import { describeExtractionFailure, describeIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import type { ExtractionCoverageEntry, ExtractionModelSource, ExtractionProvider } from "@kontourai/traverse";
 import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetch";
 import { primaryCampType, summerYear, type Camp } from "@/lib/types";
@@ -325,16 +325,6 @@ export function summarizeCoverage(coverage: readonly ExtractionCoverageEntry[] |
     unread: coverage.filter((entry) => entry.status === "unread").length,
     outputTruncated: coverage.filter((entry) => entry.status === "output-truncated").length,
   };
-}
-
-export function describeExtractionFailure(error: string, warnings: readonly string[], coverage?: readonly ExtractionCoverageEntry[]): string {
-  if (error !== "no dispatched chunk returned a usable answer") return error;
-  const reason = warnings.some(w => /^(?:chunk \d+\/\d+ \(chars:\d+-\d+\): )?response truncated at maxTokens/.test(w))
-    ? "The response reached its length limit."
-    : coverage?.some(r => r.reason === "missing-tool-call")
-      ? "The model did not submit the requested fields."
-      : "The model response could not be used.";
-  return `No usable answer. ${reason}`;
 }
 
 /** Same normalization discipline as the domain-name-generation helpers in crawl-pipeline.ts, kept local here to avoid importing FROM crawl-pipeline.ts (which imports this module after the Wave 2 rewire — a cross-import back would be circular). */

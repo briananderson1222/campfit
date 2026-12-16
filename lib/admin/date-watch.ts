@@ -106,7 +106,7 @@ export function recordDateCheck(selected: RefreshRow, pages: DatePage[]) {
     if ((!row.watch.due && !row.watch.observeDue) || !root || root !== pages[0]?.url ||
         selected.watch.observeOnly !== row.watch.observeOnly)
       throw new WatchConflict('Date check no longer due.');
-    const observations = row.watch.observeOnly ? pages.map(page => ({...page, reviewOnly:true})) : pages;
+    const observations = row.watch.observeOnly || pages.some(p=>p.monitor) ? pages.map(page => ({...page, reviewOnly:true})) : pages;
     const dates = agreedDates(root, row.watch.booking, observations, Date.now());
     const added: CampSchedule[] = [];
     if (dates.length && !row.pending && !row.hold && (await canAdd(db, row.id))) {

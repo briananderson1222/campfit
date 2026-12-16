@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expectCrawlFollowUp, expectRefreshFilters } from '../refresh-controls';
+import { expectCrawlFollowUp, expectMovedPrograms, expectRefreshFilters } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
 import { SUMMER_WEEKS, SUMMER_YEAR } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
@@ -2756,6 +2756,39 @@ test('a family can watch an undated camp on a phone without saving it', async ({
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await db.query(`DELETE FROM "DirectoryFollow" WHERE "userId"='parent' AND filters->>'campId'='clay'`);
+  }
+});
+
+test('a moved site flags old ages on a phone without offering approval or link replacement', async ({ page }) => {
+  const db = getTestPool();
+  const target = 'https://new-provider.example/programs/arts-and-ceramics-summer-camp';
+  const proof = [
+    { url: 'https://arts.example/previous', movedHost: 'new-provider.example', error: 'redirect', reviewOnly: true },
+    { url: target, final: target, ref: 'capture', hash: 'a'.repeat(64), monitor: true,
+      reviewOnly: true, providerAges: '6–14', scheduleYear: SUMMER_YEAR - 1 },
+  ];
+  try {
+    await db.query(`INSERT INTO "Camp" (id,slug,name,"providerId","websiteUrl","communitySlug","campType",category,city)
+      VALUES ('moved','moved','Ceramics','arts','https://arts.example/previous','denver','SUMMER_DAY','ARTS','Denver');
+      INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge") VALUES ('moved','Ages 8-14',8,14);
+      INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence","extractionModel")
+      VALUES ('moved','https://arts.example/previous','{"city":{"old":"Denver","new":"Aurora"}}',0.8,'fixture')`);
+    await db.query(`INSERT INTO "DateWatch"(camp,binding,kind,actor,proof)
+      SELECT c.id,md5(jsonb_build_array(c."communitySlug",c."providerId",c.name,c.city,c.address,c."websiteUrl")::text),
+        'check','fixture',$1 FROM "Camp" c WHERE c.id='moved'`, [JSON.stringify(proof)]);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page, 'moderator', '/admin/crawls/coverage');
+    await page.getByRole('link', { name: 'Moved sites (1)' }).click();
+    await expectMovedPrograms(page);
+    const item = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /Ceramics/ }) });
+    await expect(item.getByText('Ages on CampFit 8–14 · Provider 6–14')).toBeVisible();
+    await expect(item.getByText(new RegExp('still lists a ' + (SUMMER_YEAR - 1)))).toBeVisible();
+    await expect(item.getByRole('link', { name: /Check new-provider/ })).toHaveAttribute('href', target);
+    await expect(item.getByRole('link', { name: 'Review evidence' })).toHaveAttribute('href', '/admin/review?campId=moved');
+    await expect(item.getByRole('button', { name: /approve|as provider page|I checked/i })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='moved'`);
   }
 });
 

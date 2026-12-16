@@ -1,3 +1,4 @@
+import { monitorEligible } from '@/lib/ingestion/program-moves';
 import { dateRetryProgram } from './date-retry';
 import registry from '../../.datum/config.json';
 import { budgetHistory } from './budget-history';
@@ -38,6 +39,7 @@ interface Source {
   version?: string;
   fields?: string[][] | null;
   reviewVersion?: string | null;
+  listedAges?: string | null;
   policy?: string | null;
   booking?: string | null;
   revisit?: Date | null;
@@ -207,6 +209,27 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     hold: !!dateHold && !observeOnly,
     revisit: row.revisit?.getTime(),
   });
+  // A new monitor can retry a previous blocked move once. Keep ordinary
+  // holds, release dates and the cooldown. A failed destination also counts.
+  const prior = row.proof?.[0];
+  const monitorDue = !!(
+    observeOnly &&
+    !dateTiming.announced &&
+    row.checked &&
+    now - row.checked.getTime() >= 15 * 60000 &&
+    prior?.error === 'redirect' &&
+    prior.movedHost &&
+    !row.reviewed &&
+    !prior.moveChecked &&
+    !row.proof?.some((page) => page.monitor) &&
+    prior.url === discoveryRoot(row.websiteUrl) &&
+    monitorEligible(
+      prior.url,
+      { area: row.area, slug: row.slug, name: row.name, city: row.city ?? '', address: row.address ?? '' },
+      now,
+      prior.movedHost,
+    )
+  );
   const waiting = dateTiming.announced && !dateTiming.due && !urgent;
   const due = row.eligible && timing.due && !waiting;
   const reason =
@@ -249,6 +272,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     next: waiting && !hold ? dateTiming.next : timing.next,
     watch: {
       slug: row.slug,
+      listedAges: row.listedAges,
       providerSite: row.providerSite,
       requiresRender: row.requiresRender === true,
       city: row.city,
@@ -267,7 +291,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
       hold: dateHold,
       ...dateTiming,
       observeOnly,
-      observeDue: observeOnly && dateTiming.due,
+      observeDue: observeOnly && (dateTiming.due || monitorDue),
+      monitorDue,
       due: !observeOnly && dateTiming.due,
       retry: failures > 0 && failures <= 2 && !dateTiming.announced && (!dateHold || observeOnly),
       revisit: row.revisit && (!row.checked || row.checked < row.revisit) && !row.dates ? row.revisit : null,
@@ -306,7 +331,9 @@ export async function refreshPlan(
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read
       FROM attempts GROUP BY camp
     )
-    SELECT provider."websiteUrl" AS "providerSite", provider."requiresRender",
+    SELECT (SELECT CASE WHEN count(*)=1 THEN min(a."minAge")::text || '–' || max(a."maxAge")::text END
+              FROM "CampAgeGroup" a WHERE a."campId"=c.id) AS "listedAges",
+      provider."websiteUrl" AS "providerSite", provider."requiresRender",
       c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl",
       subject.binding, rules.id::text AS policy, rules.booking,rules.revisit,
       CASE WHEN review.proof->0->>'result'='no-dates' THEN review.happened END AS reviewed,

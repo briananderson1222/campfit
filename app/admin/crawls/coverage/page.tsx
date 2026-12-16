@@ -1,3 +1,4 @@
+import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { BackLink } from '@/components/admin/workspace';
 import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import Link from 'next/link';
@@ -41,7 +42,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const year = summerYear(new Date());
   const missing = plan.filter((r) => r.visible && !r.dates);
   const unreadable = missing.filter((r) => r.watch.proof[0]?.error);
-  const unresolved = unreadable.filter((r) => !r.watch.reviewed);
+  const moves = missing.filter((r) => r.watch.proof[0]?.movedHost);
+  const unresolved = unreadable.filter((r) => !r.watch.reviewed && !monitoredPage(r.watch.proof));
   const replacements = unreadable.filter((r) =>
     r.watch.proof.some((p) => p.replacement && p.ref && !p.error),
   );
@@ -84,6 +86,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       ['batch', 'Listing checks', batch],
       ['discovery', 'Date checks', dateBatch(plan, settings.batchSize)],
     );
+  if (moves.length || view === 'moves') filters.push(['moves','Moved sites',moves]);
   if (view === 'automatic') filters.push(['automatic','Due without AI',plan.filter(r=>r.due&&r.dateOnly)]);
   if (view === 'replacements') filters.push(['replacements', 'Possible replacements', replacements]);
   if (view === 'links') filters.push(['links', 'Unreadable linked pages', partial]);
@@ -165,9 +168,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       )}
       {selected === 'unreadable' && (
         <p>
-          {unresolved.length} awaiting a page check · {unreadable.length - unresolved.length} checked
-          separately. Open the provider page. Edit the listing if it moved or record that no session dates
-          were found.
+          {unresolved.length} awaiting a page check · {unreadable.filter(r=>r.watch.reviewed && !monitoredPage(r.watch.proof)).length} checked
+          separately · {unreadable.filter(r=>monitoredPage(r.watch.proof)).length} monitored at a new address
         </p>
       )}
       {selected === 'openings' && (
@@ -212,7 +214,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                 : !r.hold && ' · Check every ' + r.interval + (r.interval === 1 ? ' day' : ' days')}
             </p>
             {r.visible && (!r.dates || r.watch.outcome === 'publish') && (
-              <DateDetails row={r} admin={admin} year={year} />
+              <DateDetails row={r} admin={admin} year={year} expanded={selected==='moves'} />
             )}
             <div className="flex gap-x-5 flex-wrap">
               {r.pending && (
@@ -270,9 +272,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   );
 }
 
-function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; year: number }) {
+function DateDetails({ row, admin, year, expanded }: { row: RefreshRow; admin: boolean; year: number; expanded: boolean }) {
   const w = row.watch;
   const published = w.outcome === 'publish';
+  const monitor = monitoredPage(w.proof);
+  const ageDifference = monitor?.providerAges && w.listedAges && monitor.providerAges !== w.listedAges;
   const leads = dateLeads(w.proof, year);
   const failedLinks = w.proof.slice(1).filter((p) => p.error).length;
   const state = published
@@ -290,9 +294,10 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
             stamp.format(w.next)
           : 'Pending';
   return (
-    <details className="rounded-xl border border-current/20 px-3 my-2">
+    <details open={expanded || undefined} className="rounded-xl border border-current/20 px-3 my-2">
       <summary className="cursor-pointer py-3 font-semibold">
-        {w.proof[0]?.error ? 'Source unreadable · ' : 'Dates · '}
+        {monitor ? 'Source moved · ' : w.proof[0]?.error ? 'Source unreadable · ' : 'Dates · '}
+        {ageDifference && 'Check ages · '}
         {w.reviewed && 'Checked separately · '}
         {state}
         {failedLinks > 0 && ' · ' + failedLinks + (failedLinks === 1 ? ' link failed' : ' links failed')}
@@ -300,10 +305,41 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
         {!published && leads.length > 0 && ' · ' + leads.length + (leads.length === 1 ? ' lead' : ' leads')}
       </summary>
       <div className="pb-3 space-y-3">
-        {(w.observeOnly || w.proof[0]?.reviewOnly) && (
-          <p>{w.observeOnly
-            ? 'Checking the saved provider page for leads. Resolve the proposal before publishing dates.'
-            : 'This check ran during a review. A fresh check is needed before publishing dates.'}</p>
+        {monitor ? (
+          <div className="rounded-lg border border-current/20 p-3 space-y-2">
+            <a
+              href={monitor.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold wrap-anywhere"
+            >
+              Check {new URL(monitor.url).hostname} ↗
+            </a>
+            {ageDifference && (
+              <p className="font-semibold">
+                Ages on CampFit {w.listedAges} · Provider {monitor.providerAges}
+              </p>
+            )}
+            {monitor.scheduleYear && monitor.scheduleYear < year && (
+              <p>
+                The provider still lists a {monitor.scheduleYear} schedule. Confirm {year} details separately.
+              </p>
+            )}
+            <p>
+              {row.pending
+                ? 'Review the pending changes before editing the listing.'
+                : 'Confirm the venue before editing the listing.'}{' '}
+              The public link is unchanged.
+            </p>
+          </div>
+        ) : (
+          (w.observeOnly || w.proof[0]?.reviewOnly) && (
+            <p>
+              {w.observeOnly
+                ? 'Checking the saved provider page for leads. Resolve the proposal before publishing dates.'
+                : 'This check ran during a review. A fresh check is needed before publishing dates.'}
+            </p>
+          )
         )}
         {w.reviewed && (
           <p>
@@ -322,34 +358,43 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
             {w.proof.map((p, i) => (
               <li key={p.url}>
                 <a href={p.final ?? p.url} className="underline" target="_blank" rel="noopener noreferrer">
-                  {i === 0
-                    ? 'Provider'
-                    : p.replacement
-                      ? 'Possible replacement'
-                      : bookingPage(p.url)
-                        ? 'Booking page'
-                        : 'Linked page'}{' '}
+                  {p.monitor
+                    ? 'Monitored program'
+                    : i === 0
+                      ? 'Provider'
+                      : p.replacement
+                        ? 'Possible replacement'
+                        : bookingPage(p.url)
+                          ? 'Booking page'
+                          : 'Linked page'}{' '}
                   ↗ · {new URL(p.final ?? p.url).hostname}
                   {new URL(p.final ?? p.url).pathname}
                 </a>
                 <p>
                   {p.rendered && 'Browser check · Review only · '}
-                  {p.error
-                    ? dateReadGuidance(p.error)
-                    : p.dates?.length
-                      ? p.dates.join(' · ')
-                      : sessionHints(p, year).length
-                        ? 'Possible session · ' + sessionHints(p, year).join(' · ')
-                        : p.hints?.length
-                          ? 'Other dates on page · ' + p.hints.join(' · ')
-                          : p.season
-                            ? year + ' mentioned · Check program dates'
-                            : 'No ' + year + ' dates found'}
+                  {i === 0 && monitor
+                    ? 'Saved address redirects to the monitored site.'
+                    : p.error
+                      ? dateReadGuidance(p.error)
+                      : p.dates?.length
+                        ? p.dates.join(' · ')
+                        : sessionHints(p, year).length
+                          ? 'Possible session · ' + sessionHints(p, year).join(' · ')
+                          : p.hints?.length
+                            ? 'Other dates on page · ' + p.hints.join(' · ')
+                            : p.season
+                              ? year + ' mentioned · Check program dates'
+                              : 'No ' + year + ' dates found'}
                 </p>
                 {p.announcementYear === year && (
-                  <p className="font-semibold">The provider says some {year} details are still coming. Check which program the notice covers.</p>
+                  <p className="font-semibold">
+                    The provider says some {year} details are still coming. Check which program the notice
+                    covers.
+                  </p>
                 )}
-                {p.movedHost && <p>Redirect to {p.movedHost}. Confirm the provider owns this domain.</p>}
+                {p.movedHost && !monitor && (
+                  <p>Redirect to {p.movedHost}. Confirm the provider owns this domain.</p>
+                )}
                 {p.replacement && !p.error && <p>Check the program and venue before updating the listing.</p>}
                 {p.warnings?.length ? (
                   <p className="font-semibold">{p.warnings.join(' · ')}. Check the booking calendar.</p>

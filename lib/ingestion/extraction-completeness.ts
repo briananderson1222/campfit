@@ -42,6 +42,18 @@ export function hitOutputCap(incomplete: ExtractionIncompleteness): boolean {
     || (incomplete.coverage ?? []).some((entry) => entry.status === "output-truncated");
 }
 
+export function describeExtractionFailure(error: string, warnings: readonly string[], coverage?: readonly ExtractionCoverageEntry[]): string {
+  if (error !== "no dispatched chunk returned a usable answer") return error;
+  const truncated = coverage?.some(r => r.status === "output-truncated")
+    || warnings.some(w => /^(?:chunk \d+\/\d+ \(chars:\d+-\d+\): )?response truncated at maxTokens/.test(w));
+  const reason = truncated
+    ? "The response reached its length limit."
+    : coverage?.some(r => r.reason === "missing-tool-call")
+      ? "The model did not submit the requested fields."
+      : "The model response could not be used.";
+  return `No usable answer. ${reason}`;
+}
+
 /** One line an operator can read in a crawl log or on a proposal. */
 export function describeIncompleteness(incomplete: ExtractionIncompleteness): string {
   const total = incomplete.coverage?.length ?? 0;
