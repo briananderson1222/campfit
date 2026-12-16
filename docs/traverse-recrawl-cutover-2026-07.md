@@ -348,29 +348,28 @@ traverse#19) is confirmed still unreleased. Adoption is filed as an explicit, no
 `crawl-pipeline.ts`'s per-run provider resolution is the right place for a run-level token/
 call budget) — not done here since the package does not yet exist.
 
-## Operational readiness (AC13) — pre-deploy checklist item, not verifiable from this repo
+## Operational readiness (AC13)
 
-The migrated extraction path's default role (`.datum/config.json`'s `extraction-default` ->
-`glm-5.2@zai`) needs `ZAI_API_KEY` in the app's own Vercel serverless environment (or
-`TRAVERSE_ROLE=anthropic-default` + `ANTHROPIC_API_KEY` to route around it). Today's legacy
-path worked in prod off `ANTHROPIC_API_KEY`/`GEMINI_API_KEY` (confirmed set in `ci.yml`'s
-build job); `ZAI_API_KEY` is confirmed present only in `scrape.yml`'s GitHub Actions job env
-today (`grep -n "ZAI_API_KEY" .github/workflows/*.yml`) — a **different execution context**
-from the app's own serverless functions. This repo/session has no Vercel credential access to
-verify or change the app's production env directly (`vercel env ls` fails with "codebase
-isn't linked").
+CampFit bundles the Datum registry in hosted routes. The default extraction role uses
+`glm-5.2@zai`. The weekly and daily workers read `ZAI_API_KEY` from GitHub Actions.
+The manual admin crawler needs the credential in the Vercel production runtime too.
+A successful worker run only proves the worker has access.
 
-**This is a real, unverified gap, not assumed-fine.** Recorded as an explicit pre-deploy
-checklist item:
-
-- [ ] Before merging/deploying this migration, confirm `ZAI_API_KEY` (or
-      `TRAVERSE_ROLE=anthropic-default` + `ANTHROPIC_API_KEY`) is set in the Vercel project's
-      production environment variables for the app's serverless functions specifically — not
-      just in the `scrape.yml` GitHub Actions job env, which is a separate execution context.
-      Without this, every migrated re-crawl route's extraction step will fail at
-      `resolveExtractionProvider()` on first invocation (surfaced cleanly via the
-      `traverse-recrawl:provider-unavailable` -> `CONFIG_ERROR` bucket added in this cutover —
-      not a silent failure, but still an avoidable production outage if unconfirmed first).
+1. If the admin dialog reports missing credentials for the default model, run **Deploy**
+   on current main and enable **Create the missing production ZAI_API_KEY**. This
+   opt-in step runs before the build. It creates a sensitive variable only for production
+   and leaves existing values untouched. Ordinary pushes never restore a removed key.
+   To provision as part of a release, set the Actions variable
+   `CAMPFIT_CRAWL_KEY_BOOTSTRAP_BASE` to the full SHA of main immediately before
+   the merge and remove it after deployment. Only the push from that SHA qualifies.
+   Rotate an existing value through the Vercel project and redeploy.
+2. Check **Production Smoke** for the deployed revision. The authenticated readiness
+   check resolves the configured model, constructs storage and reads the schedule.
+   It makes no billable model calls and cannot validate remote billing or quota.
+3. For historical setup failures, preview **retry-setup** in the directory workflow.
+   Review the selected count, then run with the same limit and optional camp slugs.
+   It excludes changed links, pending reviews and unrelated failures. A successful
+   job can still contain individual source failures. Check batch totals and proposals.
 
 ## Test strategy / new coverage (AC14)
 
@@ -427,7 +426,7 @@ Postgres smoke per the plan's original Task 3.2 approach remains a reasonable fo
 | --- | --- | --- |
 | Discovery (`llm-discovery.ts`) has no traverse equivalent | Accepted, explicit scope boundary | This doc, AC11 section |
 | `@kontourai/traverse` cost guards (0.8.0, unreleased) | Accepted, filed as follow-up | This doc, AC12 section |
-| Vercel production `ZAI_API_KEY` provisioning unverifiable from this repo | Accepted, pre-deploy checklist item | This doc, AC13 section |
+| Hosted model credentials | Signed-in smoke and opt-in production setup | This doc, AC13 section |
 | Task 3.2's live-Postgres smoke approach not runnable in this worktree | Accepted, network-free coverage substituted | This doc, Test strategy section |
 
 ## Cross-references
