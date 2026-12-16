@@ -203,6 +203,14 @@ const schools = [
 ] as const;
 
 export function dateProgram(url: string, area: string, slug: string, name: string) {
+  if (area === 'boulder' && url === 'https://www.colorado.edu/sciencediscovery/summer-hub') {
+    const grades = (['K-1', '2-3', '4-5', '6-8', '9-12'] as const).find(
+      (group) =>
+        name === 'CU Science Discovery · Grades ' + group &&
+        slug === 'cu-science-discovery-grades-' + group.toLowerCase(),
+    );
+    if (grades) return { heading: name, city: 'Boulder', ages: grades, reader: 'cu' } as const;
+  }
   if (area === 'denver') {
     if (
       slug === 'du-pass-summer-camp' &&

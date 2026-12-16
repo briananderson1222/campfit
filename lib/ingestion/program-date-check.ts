@@ -1,3 +1,5 @@
+import { compareBoulderSchedule, linkedBoulderSchedule } from './boulder-schedule';
+import { snapshotIntegrityProblem } from './snapshot-integrity';
 import { compareDiscoveryLink, comparePassWeeks } from './denver-program-dates';
 import { compareWeeks, audubonWeeks, yampatikaWeeks } from './shared-week-dates';
 import { compareOurayDates } from './ouray-dates';
@@ -154,6 +156,7 @@ export function compareProgramDates(
   html?: string,
 ) {
   if (camp.city !== program.city) return;
+  if (program.reader === 'cu') return; // Requires a separate verified PDF capture.
   if (program.reader === 'du') return html ? comparePassWeeks(html, camp.schedules) : undefined;
   if (program.reader === 'dps')
     return html ? compareDiscoveryLink(html, program.site, program.location, camp.schedules) : undefined;
@@ -183,18 +186,29 @@ type DateRequest = Pick<
   'campId' | 'websiteUrl' | 'store' | 'fetchOptions' | 'current'
 >;
 
-async function capture(opts: DateRequest) {
+async function capture(opts: DateRequest, pdfUrl?: string) {
+  const url = pdfUrl ?? opts.websiteUrl;
   const { snapshot, error } = await fetchSource(
-    { id: opts.campId, url: opts.websiteUrl, userAgent: CAMPFIT_FETCH_USER_AGENT },
+    {
+      id: pdfUrl ? opts.campId + '-schedule' : opts.campId,
+      url,
+      userAgent: CAMPFIT_FETCH_USER_AGENT,
+      ...(pdfUrl ? { contentType: 'pdf' as const } : {}),
+    },
     opts.fetchOptions,
   );
   if (!snapshot || error)
     return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
-  if (snapshot.url !== opts.websiteUrl || snapshot.contentType !== 'html' || snapshot.status !== 200)
+  if (
+    snapshot.url !== url ||
+    snapshot.contentType !== (pdfUrl ? 'pdf' : 'html') ||
+    snapshot.status !== 200 ||
+    (pdfUrl && (!snapshot.bodyBytes || snapshotIntegrityProblem(snapshot)))
+  )
     return { error: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.' };
   await opts.store.put(snapshot);
   return {
-    text: prepareAndChunk(snapshot.body, 'html').fullText,
+    text: pdfUrl ? '' : prepareAndChunk(snapshot.body, 'html').fullText,
     html: snapshot.body,
     ref: buildSnapshotSourceRef(snapshot),
     hash: snapshot.bodyHash,
@@ -213,13 +227,25 @@ export async function checkProgram(
   const page = pages.get(opts.websiteUrl) ?? capture(opts);
   pages.set(opts.websiteUrl, page);
   const data = await page;
-  const count =
-    data.text && summerYear(new Date()) === 2027
-      ? compareProgramDates(data.text, program, opts.current, data.html)
-      : undefined;
+  let count: number | undefined;
+  let document;
+  let link;
+  if (data.text && summerYear(new Date()) === 2027) {
+    if (program.reader === 'cu') {
+      const schedule = linkedBoulderSchedule(data.html, opts.websiteUrl, program.ages);
+      if (schedule) {
+        link = schedule.url;
+        const pdf = pages.get(link) ?? capture(opts, link);
+        pages.set(link, pdf);
+        document = await pdf;
+        count = compareBoulderSchedule(program.ages, document.hash, opts.current);
+      }
+    } else count = compareProgramDates(data.text, program, opts.current, data.html);
+  }
   const error = count
     ? null
     : (data.error ??
+      document?.error ??
       'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
   return {
     ok: !!count,
@@ -228,7 +254,8 @@ export async function checkProgram(
     matchedItemName: count ? program.heading : null,
     snapshot: { ref: data.ref ?? null, bodyHash: data.hash ?? null },
     itemCount: count ? 1 : 0,
-    rawExtraction: { via: programReader, dates: count },
+    ...(link ? { scheduleDocuments: [link] } : {}),
+    rawExtraction: { via: programReader, dates: count, ...(document?.ref ? { document: document.ref } : {}) },
     warnings: [],
     operatorWarnings: count
       ? [

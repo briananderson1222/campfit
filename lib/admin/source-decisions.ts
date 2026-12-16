@@ -1,3 +1,5 @@
+import { dateRetryProgram } from './date-retry';
+import { boulderSchedule } from '@/lib/ingestion/boulder-schedule';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { areaName } from '@/lib/communities';
@@ -158,6 +160,12 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
   const dates = schedules.filter(
     (s) => (s.endDate || s.startDate) >= year + '-01-01' && s.startDate < year + 1 + '-01-01',
   );
+  // The query already excludes open reviews. The retry route checks again on submit.
+  const dateCheck = row.error && dateRetryProgram({
+    requiresRender: row.requiresRender, pendingReview: false, hasSeasonDates: dates.length > 0,
+    hasWebsite: !!websiteUrl && isValidHttpUrl(websiteUrl), websiteUrl, latestUrl: row.url,
+    latestError: row.error, communitySlug: row.area, campSlug: camp.slug, campName: name,
+  }, year);
   const rate = pricing.find(
     (p) => p.amount != null && (!p.scheduleId || dates.some((s) => s.id === p.scheduleId)),
   );
@@ -168,6 +176,8 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
     websiteUrl,
     area: row.area,
     run: row.run,
+    canCheckDates: !!dateCheck,
+    scheduleUrl: dateCheck && dateCheck.reader === 'cu' ? boulderSchedule(dateCheck.ages).url : null,
     canRetry:
       !!row.error &&
       !!websiteUrl &&

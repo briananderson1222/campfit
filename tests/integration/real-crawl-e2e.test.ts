@@ -2119,6 +2119,15 @@ it('checks the bound winter programs from one captured page without model calls,
   expect((await pool.query(`SELECT id FROM "Camp" WHERE id=ANY($1) AND "lastCrawledAt" IS NOT NULL
     AND "lastVerifiedAt" IS NULL AND "lastExtractedContentDigest" IS NULL`,[[first,second]])).rowCount).toBe(2);
   const previous = await pool.query('SELECT "lastCrawledAt", "lastCrawlAttemptAt" FROM "Camp" WHERE id=$1', [first]);
+  const editedHours = await crawl([first], {
+    ...options,
+    onProgress: async event => {
+      if (event.type === 'camp_processing') {
+        await pool.query(`UPDATE "CampSchedule" SET "startTime"='8:00 AM' WHERE "campId"=$1`, [first]);
+      }
+    },
+  });
+  expect(editedHours.entry(first).error).toContain('changed during the check');
   const raced = await crawl([first], {
     ...options,
     onProgress: async event => {
