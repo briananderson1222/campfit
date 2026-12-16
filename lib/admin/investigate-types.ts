@@ -53,7 +53,13 @@ export type Investigation = {
   details?: string[];
 };
 
-export type InvestigateModelChoice = 'standard' | 'retry';
+/**
+ * The crawler's standard or focused-retry model, or one exact
+ * `<model>@<provider>` id from the chat model catalog
+ * (lib/admin/chat-models.ts). The server checks a custom id against the
+ * current catalog and refuses it when it is not there.
+ */
+export type InvestigateModelChoice = 'standard' | 'retry' | `${string}@${string}`;
 
 export type InvestigateInput = {
   campId: string;
@@ -61,7 +67,11 @@ export type InvestigateInput = {
   action: InvestigateAction;
   /** `extract` only: OCR text the staff member reviewed, or text pasted from the page. */
   text?: string;
-  /** `ask` only: the staff member's question. */
+  /**
+   * `ask`: the staff member's question. `extract`: an optional instruction
+   * that steers where to look in `text`. Untrusted, never source text: it
+   * cannot supply values, quotes or evidence, or change which fields are read.
+   */
   message?: string;
   /**
    * `ask` only: the previous assistant reply in this chat, so a follow-up can
@@ -77,8 +87,10 @@ export type InvestigateContext = { reply: string; details?: string[] };
 
 /** Longest screenshot or pasted text accepted by `extract`. The server refuses longer text. */
 export const INVESTIGATE_TEXT_MAX = 12000;
-/** Longest question accepted by `ask`. The server refuses longer questions. */
+/** Longest question (`ask`) or instruction (`extract`). The server refuses longer messages. */
 export const INVESTIGATE_MESSAGE_MAX = 500;
+/** Characters of an `extract` instruction the model sees, after links and contact details are removed. */
+export const INVESTIGATE_INSTRUCTION_MAX = INVESTIGATE_MESSAGE_MAX;
 /** Bounds of the previous reply an `ask` may carry as conversation context. */
 export const INVESTIGATE_CONTEXT_REPLY_MAX = 4000;
 export const INVESTIGATE_CONTEXT_DETAILS = 8;

@@ -11,6 +11,7 @@ import { areaName } from "@/lib/communities";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createClient } from "@/lib/supabase/client";
+import { ADMIN_CHAT_ID, useAdminChat } from "@/components/admin/admin-chat";
 
 interface AdminSidebarProps {
   userEmail: string;
@@ -41,6 +42,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
   const diagnostics = checks + '?show=diagnostics';
   const activePath = pathname === checks && ['diagnostics', 'failed', 'preserved'].includes(show ?? '') ? diagnostics : pathname;
   const router = useRouter();
+  const chat = useAdminChat();
   const [signOutFailed, setSignOutFailed] = useState(false);
   const groups: Group[] = [
     { name: "Reviews", icon: ClipboardList, links: [
@@ -69,7 +71,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
   function link({ href, label, count }: Destination) {
     const current = active(href);
     return (
-      <Link key={href} href={href} onClick={() => { close?.(); if (href === '/admin') openDashboard(); }} aria-current={current ? "page" : undefined}
+      <Link key={href} href={href} onClick={close} aria-current={current ? "page" : undefined}
         className={cn("flex items-center gap-2 rounded-xl px-3 text-sm min-h-11",
           current ? "bg-pine-100 text-pine-900 font-bold" : "text-pine-100 hover:bg-pine-600 hover:text-white")}>
         {href === '/admin' && <LayoutDashboard size={17} aria-hidden />}
@@ -82,14 +84,11 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
     );
   }
 
-  // The dashboard page stays mounted on same-page clicks, so tell Ask CampFit directly
-  // (see ASK_EVENT and DASHBOARD_EVENT in ./operations-chat).
-  function openDashboard() {
-    if (pathname === '/admin') window.dispatchEvent(new Event('campfit:dashboard'));
-  }
+  // Ask CampFit opens in place, over whatever page you are on.
   function openAsk() {
     close?.();
-    if (pathname === '/admin') window.dispatchEvent(new Event('campfit:ask'));
+    if (chat) chat.openChat();
+    else router.push('/admin#ask');
   }
 
   async function signOut() {
@@ -119,10 +118,11 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
     </div>
     <nav key={activePath} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
       {link({ href: '/admin', label: 'Dashboard' })}
-      <Link href="/admin#ask" prefetch={false} onClick={openAsk}
-        className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm text-pine-100 hover:bg-pine-600 hover:text-white">
+      <button type="button" onClick={openAsk} aria-controls={chat ? ADMIN_CHAT_ID : undefined}
+        aria-expanded={chat ? chat.open : undefined}
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-pine-100 hover:bg-pine-600 hover:text-white">
         <MessageSquareText size={17} aria-hidden /> Ask CampFit
-      </Link>
+      </button>
       {groups.map(({name, icon: Icon, links}) => {
         const items = links.filter(item => isAdmin || !item.adminOnly);
         if (!items.length) return null;

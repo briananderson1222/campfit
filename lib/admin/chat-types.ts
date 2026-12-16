@@ -5,6 +5,8 @@
  * card is rendered as evidence next to the reply; its links come from the
  * report, never from the model.
  */
+import type { ChatModelChoice } from './chat-models';
+import type { ChatPageKey } from './chat-page';
 
 export const TOOL_NAMES = ['health', 'work', 'failures', 'reviews', 'coverage', 'usage', 'listing'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -28,7 +30,7 @@ export type ChatResponse = {
 
 export type ChatHistoryEntry = { role: 'user' | 'assistant'; content: string };
 
-export type ChatModelChoice = 'standard' | 'retry';
+export type { ChatModelChoice };
 
 export type ChatRequest = {
   message: string;
@@ -36,6 +38,11 @@ export type ChatRequest = {
   model?: ChatModelChoice;
   tool?: ToolName;
   query?: string;
+  /**
+   * The admin page the chat is open on: a key from `chatPageForPath()` in
+   * ./chat-page, never a URL. Unknown keys are rejected. Omit on the dashboard.
+   */
+  page?: ChatPageKey;
 };
 
 /** GET /api/admin/chat. Model labels only; `retry` is omitted when identical to `standard`. */

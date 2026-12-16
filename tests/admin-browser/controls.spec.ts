@@ -16,6 +16,11 @@ async function login(page: Page, role = 'admin', path = '/admin') {
   await page.waitForURL('http://127.0.0.1:3198' + path);
 }
 
+/** The fixed Ask CampFit bubble, not the sidebar entry of the same name. */
+function askLauncher(page: Page) {
+  return page.getByRole('button', { name: 'Ask CampFit', exact: true }).locator('xpath=self::*[not(ancestor::nav)]');
+}
+
 test('trust review, editors and family pages meet accessibility checks in both themes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await login(page);
@@ -302,7 +307,8 @@ test('Survey saves a correction, retries a failed save, and preserves the decisi
   expect(
     (
       await db.query(
-        `SELECT "evidenceType", "sourceRef" FROM "SurfaceEvidence" WHERE metadata->>'reviewKind'='reviewer-correction'`,
+        `SELECT "evidenceType", "sourceRef" FROM "SurfaceEvidence" WHERE metadata->>'reviewKind'='reviewer-correction'
+           AND metadata->>'proposalId'='clay-review'`,
       )
     ).rows,
   ).toEqual([{ evidenceType: 'human_attestation', sourceRef: 'campfit-reviewer:admin@campfit.test' }]);
@@ -1282,6 +1288,16 @@ test('mobile camp tools stay together while scrolling and leave the last row cle
   const search = page.getByPlaceholder('Camp or URL');
   await expect(create).toBeInViewport({ ratio: 1 });
   await expect(last).toBeInViewport({ ratio: 1 });
+  // The corner Ask CampFit launcher keeps to the safe area and off the last row's controls.
+  const bubble = (await askLauncher(page).boundingBox())!;
+  expect(bubble.x + bubble.width).toBeLessThanOrEqual(320 - 8);
+  expect(bubble.y + bubble.height).toBeLessThanOrEqual(568 - 24);
+  for (const target of await last.locator('a:visible, button:visible').all()) {
+    const box = (await target.boundingBox())!;
+    const overlaps = box.x < bubble.x + bubble.width && bubble.x < box.x + box.width &&
+      box.y < bubble.y + bubble.height && bubble.y < box.y + box.height;
+    expect(overlaps, 'Ask CampFit covers ' + (await target.textContent())).toBe(false);
+  }
   const add = await create.boundingBox();
   expect(add!.y).toBeGreaterThanOrEqual(56);
   expect(add!.y).toBe((await filters.boundingBox())!.y);
@@ -1988,7 +2004,7 @@ test('an admin can attach a crawl hint only to the saved website and recover fro
   await main.getByText('Source & details', {exact:true}).click();
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(main.getByLabel('Add crawl hint')).toBeVisible();
-  expect(await page.locator('.admin-workspace').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.getByRole('main').locator('.admin-workspace').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   const hint = main.getByLabel('Add crawl hint');
   const saveHint = main.getByRole('button', { name: 'Save crawl hint' });
   const saveUrl = main.getByRole('button', { name: 'Save website URL' });
@@ -2591,7 +2607,10 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     await login(page, 'moderator', '/admin/review');
     await page.locator('summary').filter({hasText:'Filter proposals'}).click();
     await page.getByRole('link', {name:'Past registration dates'}).click();
-    await page.locator('a[href^="/admin/review/journal-review"]').first().click();
+    // The same proposal can already be on the unfiltered page. Wait for
+    // the filtered queue link so the review keeps the correct return URL.
+    await expect(page).toHaveURL(/review\?focus=past-registration$/);
+    await page.locator('a[href^="/admin/review/journal-review"][href*="focus=past-registration"]').first().click();
     await expect(page).toHaveURL(/journal-review/);
     const field = (key: string) => page.locator('[data-testid="review-field"][data-field="' + key + '"]');
     const date = field('registrationOpenDate');
@@ -2633,9 +2652,11 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     await expect(date).toContainText('Jan 7, 2027');
     await expect(date).toContainText('January 7, 2026');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(
-      await page.getByTestId('camp-investigation').evaluate((el) => getComputedStyle(el).position),
-    ).not.toBe('fixed');
+    // On a phone Ask CampFit waits in its small corner launcher. Nothing opens over the review.
+    await expect(askLauncher(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('dialog', { name: 'Ask CampFit' })).toBeHidden();
+    const bubble = (await askLauncher(page).boundingBox())!;
+    expect(bubble.width * bubble.height).toBeLessThanOrEqual(72 * 72);
     await button(page, 'Apply & Resolve').click();
     await expect(page).toHaveURL(/\/admin\/review\?focus=past-registration&page=1$/);
     const {

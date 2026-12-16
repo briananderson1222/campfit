@@ -88,6 +88,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   console.log('Active camp records', await records.getByRole('listitem').count());
   await expectOkNavigation(page, '/admin/trust');
   await expect(page.getByRole('region', { name: 'Review flags' })).toBeVisible();
+  await expect(askLauncher(page)).toBeVisible();
   const adminMenu = page.getByRole('navigation', { name: 'Admin navigation' });
   await expect(adminMenu.getByRole('link', { name: 'Staff flags' })).toHaveAttribute('aria-current', 'page');
 
@@ -149,6 +150,9 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.locator('.survey-workbench-embed .workbench-shell')).toBeVisible();
   await expect(page.getByTestId('survey-review-trail')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Saved Survey decisions' })).toBeVisible();
+  // The launcher is here too, but stays closed: no investigation of a live proposal.
+  await expect(askLauncher(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('dialog', { name: 'Ask CampFit', exact: true })).toBeHidden();
 
   await page.waitForTimeout(3_000);
   expect(errors.consoleErrors, 'console.error output').toEqual([]);
@@ -230,17 +234,46 @@ async function expectWorkLanes(page: Page) {
   }
 }
 
-// Operations chat: composer and report control render, then the signed-in API
-// is checked directly. Never click a chip or Ask: that would POST from the
-// browser, which stays blocked. The explicit report makes no model call.
+/** The fixed Ask CampFit bubble, not the sidebar entry of the same name. */
+function askLauncher(page: Page) {
+  return page.getByRole('button', { name: 'Ask CampFit', exact: true }).locator('xpath=self::*[not(ancestor::nav)]');
+}
+
+// Operations chat: the corner launcher opens the panel over the dashboard,
+// where the composer and report control render. Opening is client-only; the
+// mutation block above would record any POST. Then the signed-in API is checked
+// directly. Never click a chip or Ask: that would POST from the browser, which
+// stays blocked. The explicit report makes no model call.
 async function expectOperationsChat(page: Page) {
-  const ask = page.getByRole('region', { name: 'Ask CampFit', exact: true });
+  const work = page.getByRole('region', { name: 'Work', exact: true });
+  const launcher = askLauncher(page);
+  await expect(launcher).toBeVisible();
+  await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+  await launcher.click();
+  const ask = page.getByRole('dialog', { name: 'Ask CampFit', exact: true });
   await expect(ask).toBeVisible();
+  // The panel opens where the bubble sits, so the bubble steps out of the way.
+  await expect(launcher).toBeHidden();
+  await expect(work).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(ask.getByRole('combobox', { name: 'Chat model' })).toHaveValue('standard');
   await expect(ask.getByRole('textbox', { name: 'Ask CampFit', exact: true })).toBeEditable();
   await expect(ask.getByRole('group', { name: 'Live reports' })
     .getByRole('button', { name: 'Site health', exact: true })).toBeEnabled();
+  await ask.getByRole('button', { name: /^Close/ }).click();
+  await expect(ask).toBeHidden();
+  await expect(launcher).toBeFocused();
 
-  await chatAvailability(page);
+  const status = await chatAvailability(page);
+  const catalog = await chatRequest(page, 'GET', undefined, 30_000, '/models');
+  check(isPlainObject(catalog) && Object.keys(catalog).length === 1 && Array.isArray(catalog.models)
+    && (!status.available || catalog.models.length > 0)
+    && catalog.models.every((entry: unknown) => isPlainObject(entry) && Object.keys(entry).length === 3
+      && isText(entry.label) && isText(entry.provider) && entry.id === `${entry.label}@${entry.provider}`),
+    'Configured chat choices contain only model and provider labels');
+  const guide = await chatPost(page, { message: 'What can you help with?' }, 30_000);
+  check(guide.mode === 'tools' && !guide.model && guide.card.title === 'What Ask CampFit can do'
+    && guide.reply.includes('Edit listing'), 'Chat explains available admin actions without inference');
   const health = await chatPost(page, { tool: 'health', message: 'Site health' }, 30_000);
   check(health.mode === 'tools', 'Site health report answers from live tools');
   check(health.model === undefined, 'Site health report names no model');
@@ -296,13 +329,13 @@ async function chatPost(page: Page, data: Record<string, string>, timeout: numbe
  * redirects are followed. Errors are constant so no answer, data, or URL is
  * printed.
  */
-async function chatRequest(page: Page, method: 'GET' | 'POST', data: Record<string, string> | undefined, timeout: number) {
+async function chatRequest(page: Page, method: 'GET' | 'POST', data: Record<string, string> | undefined, timeout: number, suffix: '' | '/models' = '') {
   let status = 0;
   let type = '';
   let cache = '';
   let text = '';
   try {
-    const response = await page.request.fetch('/api/admin/chat', {
+    const response = await page.request.fetch('/api/admin/chat' + suffix, {
       method,
       maxRedirects: 0,
       failOnStatusCode: false,

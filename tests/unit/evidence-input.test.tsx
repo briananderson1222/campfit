@@ -187,3 +187,95 @@ it('reports OCR failures and reminds about contact details', async () => {
   fireEvent.change(textBox(), { target: { value: 'Questions? jo@example.com or 303-555-0142' } });
   expect(screen.getByText(/Contains 1 email address and 1 phone number/)).toBeTruthy();
 });
+
+it('reads each new pasted file once and keeps typed text', async () => {
+  const first = png('pasted.png');
+  const { rerender } = render(<EvidenceInput onExtract={() => {}} busy={false} />);
+  fireEvent.change(textBox(), { target: { value: 'What the provider said:' } });
+
+  rerender(<EvidenceInput onExtract={() => {}} busy={false} pastedFile={first} />);
+  await flush();
+  expect(screen.getByRole('img', { name: 'Screenshot preview: pasted.png' })).toBeTruthy();
+  expect(ocr.jobs).toHaveLength(1);
+
+  // Re-rendering with the same File instance does not read it again.
+  rerender(<EvidenceInput onExtract={() => {}} busy />);
+  rerender(<EvidenceInput onExtract={() => {}} busy={false} pastedFile={first} />);
+  await flush();
+  expect(ocr.jobs).toHaveLength(1);
+
+  await act(async () => ocr.jobs[0].resolve('Ages 7-12'));
+  expect((textBox() as HTMLTextAreaElement).value).toBe('What the provider said:\n\nAges 7-12');
+
+  // Removing the screenshot does not bring the same instance back.
+  fireEvent.click(screen.getByRole('button', { name: /Remove screenshot/ }));
+  rerender(<EvidenceInput onExtract={() => {}} busy={false} pastedFile={first} />);
+  await flush();
+  expect(ocr.jobs).toHaveLength(1);
+
+  // A new instance is a new paste.
+  rerender(<EvidenceInput onExtract={() => {}} busy={false} pastedFile={png('again.png')} />);
+  await flush();
+  expect(ocr.jobs).toHaveLength(2);
+  expect(screen.getByRole('img', { name: 'Screenshot preview: again.png' })).toBeTruthy();
+});
+
+it('never extracts a pasted file on its own and validates it like a chosen one', async () => {
+  const onExtract = vi.fn();
+  ocr.checkProblem = 'Choose a PNG, JPEG or WebP screenshot.';
+  render(<EvidenceInput onExtract={onExtract} busy={false} pastedFile={png()} />);
+  await flush();
+  expect(screen.getByRole('alert').textContent).toMatch(/PNG, JPEG or WebP/);
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(ocr.jobs).toHaveLength(0);
+  expect(onExtract).not.toHaveBeenCalled();
+});
+
+it('reads a pasted file again after a dev-mode remount cancels the first read', async () => {
+  const { StrictMode } = await import('react');
+  render(<StrictMode><EvidenceInput onExtract={() => {}} busy={false} pastedFile={png()} /></StrictMode>);
+  await flush();
+  const live = ocr.jobs.filter((job) => !job.cancel.mock.calls.length);
+  expect(live).toHaveLength(1);
+  await act(async () => live[0].resolve('June 9-13'));
+  expect((textBox() as HTMLTextAreaElement).value).toBe('June 9-13');
+});
+
+it('does not read a paste twice when the parent passes the same file on', async () => {
+  const file = png();
+  const { rerender } = render(<EvidenceInput onExtract={() => {}} busy={false} />);
+  fireEvent.paste(textBox(), { clipboardData: { files: [file], items: [], getData: () => '' } });
+  rerender(<EvidenceInput onExtract={() => {}} busy={false} pastedFile={file} />);
+  await flush();
+  expect(ocr.jobs).toHaveLength(1);
+});
+
+it('shows an editable question only when the parent provides it', () => {
+  const onExtract = vi.fn();
+  const onInstructionChange = vi.fn();
+  const { rerender } = render(<EvidenceInput onExtract={onExtract} busy={false} />);
+  expect(screen.queryByRole('textbox', { name: 'What should I look for?' })).toBeNull();
+
+  rerender(<EvidenceInput onExtract={onExtract} busy={false} instruction="" onInstructionChange={onInstructionChange} />);
+  const question = screen.getByRole('textbox', { name: 'What should I look for?' });
+  expect(question.getAttribute('maxlength')).toBe('500');
+  expect(screen.getByText('0 / 500 characters')).toBeTruthy();
+
+  fireEvent.change(question, { target: { value: 'Are the July prices current?' } });
+  expect(onInstructionChange).toHaveBeenLastCalledWith('Are the July prices current?');
+  fireEvent.change(question, { target: { value: 'x'.repeat(600) } });
+  expect(onInstructionChange).toHaveBeenLastCalledWith('x'.repeat(500));
+
+  rerender(<EvidenceInput onExtract={onExtract} busy={false} instruction="Are the July prices current?" onInstructionChange={onInstructionChange} />);
+  fireEvent.change(textBox(), { target: { value: 'July: $410/week' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+  expect(onInstructionChange).toHaveBeenCalledTimes(2);
+
+  fireEvent.change(textBox(), { target: { value: 'July: $410/week' } });
+  fireEvent.click(extract());
+  expect(onExtract).toHaveBeenCalledWith('July: $410/week');
+
+  rerender(<EvidenceInput onExtract={onExtract} busy={false} instruction={'y'.repeat(501)} onInstructionChange={onInstructionChange} />);
+  expect(extract()).toHaveProperty('disabled', true);
+  expect(screen.getByText(/shorten the question by 1 characters/)).toBeTruthy();
+});

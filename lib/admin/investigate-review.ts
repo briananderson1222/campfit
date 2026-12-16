@@ -4,6 +4,7 @@ import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { checkFinding, consistentFindings, normalizeSpace, registrationDatesInOrder } from '@/lib/ingestion/investigate-facts';
 import type { AdminAccess } from './access';
+import { isAvailableChatModel } from './chat-models';
 import { lockCampClaims } from './unreviewed-change';
 import type { FieldDiff, ProposedChanges } from './types';
 import {
@@ -137,7 +138,10 @@ export function parseInvestigateRequest(body: unknown): ParsedRequest {
   let message: string | undefined;
   if (input.message !== undefined) {
     if (typeof input.message !== 'string') return bad('Message must be a string.');
-    if (input.message.length > INVESTIGATE_LIMITS.messageChars) return tooLarge(`Keep the question under ${INVESTIGATE_LIMITS.messageChars} characters.`);
+    if (input.message.length > INVESTIGATE_LIMITS.messageChars) {
+      const what = investigate === 'extract' ? 'instruction' : 'question';
+      return tooLarge(`Keep the ${what} under ${INVESTIGATE_LIMITS.messageChars} characters.`);
+    }
     message = oneLine(input.message) || undefined;
   }
   if (investigate === 'ask' && !message) return bad('Ask a question about this listing.');
@@ -152,7 +156,10 @@ export function parseInvestigateRequest(body: unknown): ParsedRequest {
 
   let model: InvestigateModelChoice | undefined;
   if (input.model !== undefined) {
-    if (input.model !== 'standard' && input.model !== 'retry') return bad('model must be standard or retry.');
+    // A custom model must be in the current catalog: an unknown, stale or
+    // ineligible id is refused, never swapped for another model.
+    if (input.model !== 'standard' && input.model !== 'retry' && !isAvailableChatModel(input.model))
+      return bad('That model is not available. Choose another.');
     model = input.model;
   }
   return {

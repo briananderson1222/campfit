@@ -7,30 +7,31 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type ReactNode,
 } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft,
   ArrowRight,
   ChevronDown,
   CircleAlert,
   Flag,
   LoaderCircle,
+  MapPin,
   Plus,
   RotateCcw,
   Search,
   SendHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import {
   isToolName,
+  TOOL_NAMES,
   type ChatAvailability,
   type ChatCard,
   type ChatModelChoice,
   type ChatResponse,
   type ToolName,
 } from '@/lib/admin/chat-types';
+import { pageTools, type ChatPage } from '@/lib/admin/chat-page';
+import { useAdminChat } from '@/components/admin/admin-chat';
 import { cn } from '@/lib/utils';
 
 const MAX_INPUT = 600;
@@ -39,12 +40,9 @@ const MIN_REASON = 3;
 const MAX_REASON = 1000;
 const HISTORY_MESSAGES = 6;
 const HISTORY_CHARS = 800;
-// The sidebar shortcut and dashboard link talk to this component through window events,
-// because a same-page Next.js navigation does not fire hashchange.
-export const ASK_EVENT = 'campfit:ask';
-export const DASHBOARD_EVENT = 'campfit:dashboard';
 
-type Request = { message: string; tool?: ToolName; query?: string; model?: ChatModelChoice };
+/** `page` is the admin page the question was asked from, so its key goes with retries too. */
+type Request = { message: string; tool?: ToolName; query?: string; model?: ChatModelChoice; page?: ChatPage };
 type Turn = {
   id: number;
   request: Request;
@@ -63,7 +61,6 @@ const labels: Record<ToolName, string> = {
   listing: 'Listing lookup',
 };
 const STARTERS: ToolName[] = ['health', 'work', 'failures'];
-const MORE: ToolName[] = ['reviews', 'coverage', 'usage'];
 const FOLLOW_UPS: Record<ToolName, ToolName[]> = {
   health: ['failures', 'work'],
   work: ['reviews', 'failures'],
@@ -283,11 +280,11 @@ function StaffFlag({ campId, title }: { campId: string; title: string }) {
 function ResultCard({
   card,
   isAdmin,
-  onDashboardLink,
+  onFollow,
 }: {
   card: ChatCard;
   isAdmin: boolean;
-  onDashboardLink: (href: string) => void;
+  onFollow: () => void;
 }) {
   const link = card.link && internalHref(card.link.href);
   return (
@@ -319,7 +316,7 @@ function ResultCard({
                     <Link
                       href={href}
                       prefetch={false}
-                      onClick={() => onDashboardLink(href)}
+                      onClick={onFollow}
                       className="inline-flex min-h-11 items-center font-semibold text-pine-700 underline-offset-2 hover:underline [overflow-wrap:anywhere]"
                     >
                       {row.title}
@@ -345,7 +342,7 @@ function ResultCard({
         <Link
           href={link}
           prefetch={false}
-          onClick={() => onDashboardLink(link)}
+          onClick={onFollow}
           className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-semibold text-pine-700 hover:underline"
         >
           {card.link.label} <ArrowRight size={16} aria-hidden />
@@ -355,8 +352,16 @@ function ResultCard({
   );
 }
 
-export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; children: ReactNode }) {
-  const [active, setActive] = useState(false);
+/**
+ * The operations conversation inside the Ask CampFit panel. It is mounted once
+ * per admin visit and kept while you move between pages, so a question asked
+ * on one page can be followed up on the next. Each question carries the fixed
+ * key of the page it was asked from (never the URL or anything on the page).
+ */
+export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
+  const chat = useAdminChat();
+  const context = chat?.context;
+  const notify = chat?.notify;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [status, setStatus] = useState<ChatAvailability | null>(null);
@@ -366,18 +371,22 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
   const [announcement, setAnnouncement] = useState('');
   const controller = useRef<AbortController | null>(null);
   const nextId = useRef(1);
-  const section = useRef<HTMLElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const resume = useRef<HTMLButtonElement>(null);
+  const lookup = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const last = useRef<HTMLLIElement>(null);
-  const returning = useRef(false);
-  const heading = useId();
   const note = useId();
   const moreId = useId();
   const pending = turns.some((turn) => turn.state === 'pending');
-  const tools = (names: ToolName[]) => names.filter((name) => isAdmin || !adminOnly.has(name));
   const retryModel = status?.retry && status.retry !== status.standard ? status.retry : undefined;
+
+  // Reports this person may read. Listing lookup needs a camp name, so it has its own form.
+  const allowed = TOOL_NAMES.filter((name) => name !== 'listing' && (isAdmin || !adminOnly.has(name)));
+  const tools = (names: ToolName[]) => names.filter((name) => allowed.includes(name));
+  const suggested = context ? pageTools(context.key, allowed) : [];
+  const starters = tools(STARTERS).filter((name) => !suggested.includes(name));
+  // Before the first question the starters are on show; after it, every report is under More.
+  const extra = turns.length ? allowed : allowed.filter((name) => !suggested.includes(name) && !starters.includes(name));
 
   useEffect(() => {
     const abort = new AbortController();
@@ -393,38 +402,7 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
     return () => abort.abort();
   }, []);
 
-  useEffect(() => {
-    const focusAsk = () => {
-      section.current?.scrollIntoView({ block: 'start' });
-      field.current?.focus({ preventScroll: true });
-    };
-    const onHash = () => {
-      if (window.location.hash === '#ask') focusAsk();
-    };
-    const onDashboard = () => setActive(false);
-    onHash();
-    // After a client navigation the hash can land a frame after mount.
-    const frame = window.requestAnimationFrame(onHash);
-    window.addEventListener('hashchange', onHash);
-    window.addEventListener(ASK_EVENT, focusAsk);
-    window.addEventListener(DASHBOARD_EVENT, onDashboard);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener('hashchange', onHash);
-      window.removeEventListener(ASK_EVENT, focusAsk);
-      window.removeEventListener(DASHBOARD_EVENT, onDashboard);
-      controller.current?.abort();
-    };
-  }, []);
-
-  useEffect(() => {
-    // Opening the workspace brings its top, and so the composer, into view.
-    if (active) section.current?.scrollIntoView({ block: 'start' });
-    else if (returning.current) {
-      returning.current = false;
-      resume.current?.focus();
-    }
-  }, [active]);
+  useEffect(() => () => controller.current?.abort(), []);
 
   const lastKey = turns.length ? `${turns[turns.length - 1].id}-${turns[turns.length - 1].state}` : '';
   useEffect(() => {
@@ -452,7 +430,6 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
     const id = replaceId ?? nextId.current++;
     const turn: Turn = { id, request, state: 'pending' };
     setTurns((all) => (replaceId === undefined ? [...all, turn] : all.map((t) => (t.id === id ? turn : t))));
-    setActive(true);
     setAnnouncement(request.tool ? `Loading ${labels[request.tool]}.` : 'Working on your question.');
     const abort = new AbortController();
     controller.current = abort;
@@ -467,12 +444,14 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
           ...(request.tool ? { tool: request.tool } : {}),
           ...(request.query ? { query: request.query } : {}),
           ...(request.model ? { model: request.model } : {}),
+          ...(request.page ? { page: request.page.key } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !isResponse(data)) throw new Error(errorText(data, res.status));
       finish(id, { state: 'done', response: data });
       setAnnouncement(`Answer ready: ${data.card.title}.`);
+      notify?.();
     } catch (error) {
       if (abort.signal.aborted) {
         finish(id, { state: 'cancelled' });
@@ -481,6 +460,7 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
         const message = error instanceof Error ? error.message : 'CampFit could not answer. Try again.';
         finish(id, { state: 'error', error: message });
         setAnnouncement(message);
+        notify?.();
       }
     } finally {
       if (controller.current === abort) controller.current = null;
@@ -489,14 +469,19 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
 
   function ask(tool: ToolName, search?: string) {
     if (pending) return;
-    setMore(false);
     if (tool === 'listing') {
       const text = (search ?? '').trim().slice(0, MAX_QUERY);
-      if (!text) return;
-      run({ message: `Look up “${text}”`, tool, query: text });
+      if (!text) {
+        setMore(true);
+        window.requestAnimationFrame(() => lookup.current?.focus());
+        return;
+      }
+      setMore(false);
+      run({ message: `Look up “${text}”`, tool, query: text, page: context });
       return;
     }
-    run({ message: labels[tool], tool });
+    setMore(false);
+    run({ message: labels[tool], tool, page: context });
   }
 
   function submit(event?: FormEvent) {
@@ -504,16 +489,11 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
     const message = input.trim().slice(0, MAX_INPUT);
     if (!message || pending) return;
     setInput('');
-    run({ message });
+    run({ message, page: context, model: chat?.model === 'standard' ? undefined : chat?.model });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
-  }
-
-  function back() {
-    returning.current = true;
-    setActive(false);
   }
 
   function reset() {
@@ -525,316 +505,286 @@ export function OperationsChat({ isAdmin, children }: { isAdmin: boolean; childr
     field.current?.focus();
   }
 
-  // Result links to the dashboard itself must reveal it, since the page stays mounted.
-  function onDashboardLink(href: string) {
-    if (/^\/admin(?:[?#]|$)/.test(href)) setActive(false);
-  }
-
   const modelName = (choice?: ChatModelChoice) =>
-    choice === 'retry' ? retryModel ?? status?.retry : status?.standard;
+    choice === 'retry' ? retryModel ?? status?.retry :
+      choice && choice !== 'standard' ? choice.split('@')[0] : status?.standard;
+  const followLink = () => chat?.followLink();
+  const reportButton = (name: ToolName) => (
+    <button key={name} type="button" className={chip} disabled={pending} onClick={() => ask(name)}>
+      {labels[name]}
+    </button>
+  );
 
   return (
-    <>
-      <section
-        id="ask"
-        ref={section}
-        aria-labelledby={heading}
-        className={cn(
-          'glass-panel min-w-0 scroll-mt-24',
-          // A viewport-tall workspace: the transcript scrolls, the composer stays in reach.
-          active && 'flex h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-8rem)] min-h-[26rem] flex-col shadow-sm',
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-current/10 py-1 pl-4 pr-2 text-xs text-bark-500">
+        {context ? (
+          <p data-testid="admin-chat-page-context" className="flex min-w-0 items-center gap-1.5">
+            <MapPin size={14} aria-hidden className="shrink-0" />
+            <span className="truncate">
+              On this page: <strong className="font-semibold text-bark-600">{context.label}</strong>
+            </span>
+          </p>
+        ) : (
+          <p className="min-w-0 truncate">Across your communities</p>
         )}
-      >
-        <div
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-4 sm:px-5',
-            active && 'border-b border-current/10 pb-3',
-          )}
-        >
-          <div className="min-w-0">
-            <h2 id={heading} className="flex items-center gap-2 font-display text-lg font-bold">
-              <Sparkles size={18} aria-hidden className="text-terracotta-600" />
-              Ask CampFit
-            </h2>
-            {!active && (
-              <p className="text-sm text-bark-500">
-                Live answers from CampFit’s own reports, with links to the records behind them.
-              </p>
-            )}
-          </div>
-          {active ? (
-            <div className="flex flex-wrap gap-1">
-              <button type="button" onClick={back} className={quiet}>
-                <ArrowLeft size={16} aria-hidden /> Back to dashboard
-              </button>
-              <button type="button" onClick={reset} className={quiet} disabled={!turns.length}>
-                <Plus size={16} aria-hidden /> New chat
-              </button>
-            </div>
-          ) : (
-            turns.length > 0 && (
-              <button type="button" ref={resume} onClick={() => setActive(true)} className={quiet}>
-                Continue conversation
-                <span className="rounded-full bg-pine-100 px-2 text-xs tabular-nums text-pine-700">
-                  {turns.length}
-                </span>
-              </button>
-            )
-          )}
-        </div>
+        <button type="button" onClick={reset} className={cn(quiet, 'ml-auto shrink-0 text-xs')} disabled={!turns.length}>
+          <Plus size={15} aria-hidden /> New chat
+        </button>
+      </div>
 
-        {active && (
-          <ol
-            ref={list}
-            aria-label="Conversation"
-            tabIndex={0}
-            className="relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5"
-          >
-            {!turns.length && (
-              <li className="py-6 text-center text-sm text-bark-500">
-                Ask a question or pick a report below to start a new chat.
-              </li>
+      <ol
+        ref={list}
+        aria-label="Conversation"
+        tabIndex={0}
+        className="relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-4"
+      >
+        {!turns.length && (
+          <li className="space-y-4">
+            <p className="text-sm leading-relaxed text-bark-600">
+              Live answers from CampFit’s own reports, with links to the records behind them. Report buttons read
+              live CampFit data with no AI cost.
+            </p>
+            {context && suggested.length > 0 && (
+              <div role="group" aria-label="Suggested for this page" className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-bark-500">For {context.label}</p>
+                <div className="flex flex-wrap gap-2">{suggested.map(reportButton)}</div>
+              </div>
             )}
-            {turns.map((turn, index) => {
-              const latest = index === turns.length - 1;
-              const response = turn.response;
-              const canStronger =
-                !!retryModel && !turn.request.tool && turn.request.model !== 'retry' && turn.state !== 'pending';
-              const stronger =
-                canStronger && response?.mode === 'model' && response.model !== retryModel;
-              return (
-                <li key={turn.id} ref={latest ? last : undefined} className="min-w-0 space-y-3">
-                  <div className="flex justify-end">
-                    <p className="max-w-[min(36rem,88%)] rounded-3xl rounded-br-md bg-pine-600 px-4 py-2.5 text-white [overflow-wrap:anywhere]">
-                      <span className="sr-only">You asked: </span>
-                      {turn.request.tool && (
-                        <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide opacity-85">
-                          Report ·
-                        </span>
-                      )}
-                      {turn.request.message}
-                      {turn.request.model === 'retry' && retryModel && (
-                        <span className="block text-xs opacity-85">with {retryModel}</span>
-                      )}
-                    </p>
-                  </div>
-                  <article
-                    aria-label={response ? `Answer: ${response.card.title}` : 'Answer'}
-                    aria-busy={turn.state === 'pending'}
-                    className="flex min-w-0 gap-3"
-                  >
-                    <span
-                      aria-hidden
-                      className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cream-200 font-display text-sm font-bold text-terracotta-600"
-                    >
-                      C
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      {turn.state === 'pending' && (
-                        <div className="flex flex-wrap items-center gap-2 text-sm text-bark-500">
-                          <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" />
-                          <span>
-                            {turn.request.tool
-                              ? 'Checking live reports'
-                              : `Asking ${modelName(turn.request.model) ?? 'the crawler model'}`}
-                            …<Elapsed />
-                          </span>
-                          <button type="button" className={quiet} onClick={() => controller.current?.abort()}>
-                            Cancel
-                          </button>
-                        </div>
-                      )}
-                      {(turn.state === 'error' || turn.state === 'cancelled') && (
-                        <div className="space-y-1 text-sm">
-                          <p
-                            className={cn(
-                              'flex items-start gap-2',
-                              turn.state === 'error' ? 'text-terracotta-600' : 'text-bark-500',
-                            )}
+            {starters.length > 0 && (
+              <div role="group" aria-label="Live reports" className="space-y-2">
+                {context && <p className="text-xs font-semibold uppercase tracking-wide text-bark-500">Across CampFit</p>}
+                <div className="flex flex-wrap gap-2">{starters.map(reportButton)}</div>
+              </div>
+            )}
+          </li>
+        )}
+        {turns.map((turn, index) => {
+          const latest = index === turns.length - 1;
+          const response = turn.response;
+          const canStronger =
+            !!retryModel && !turn.request.tool && turn.request.model !== 'retry' && turn.state !== 'pending';
+          const guide = response?.mode === 'tools' && (response.card.title === 'What Ask CampFit can do' || response.card.title.startsWith('Ask CampFit on '));
+          const stronger = canStronger && response?.mode === 'model' && response.model !== retryModel;
+          return (
+            <li key={turn.id} ref={latest ? last : undefined} className="min-w-0 space-y-3">
+              <div className="flex flex-col items-end gap-1">
+                <p className="max-w-[88%] rounded-3xl rounded-br-md bg-pine-600 px-4 py-2.5 text-white [overflow-wrap:anywhere]">
+                  <span className="sr-only">You asked: </span>
+                  {turn.request.tool && (
+                    <span className="mr-1.5 text-xs font-semibold uppercase tracking-wide opacity-85">Report ·</span>
+                  )}
+                  {turn.request.message}
+                  {turn.request.model === 'retry' && retryModel && (
+                    <span className="block text-xs opacity-85">with {retryModel}</span>
+                  )}
+                </p>
+                {turn.request.page && (
+                  <p className="max-w-[88%] truncate text-xs text-bark-500">Asked on {turn.request.page.label}</p>
+                )}
+              </div>
+              <article
+                aria-label={response ? `Answer: ${response.card.title}` : 'Answer'}
+                aria-busy={turn.state === 'pending'}
+                className="flex min-w-0 gap-2.5"
+              >
+                <span
+                  aria-hidden
+                  className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-cream-200 font-display text-sm font-bold text-terracotta-600"
+                >
+                  C
+                </span>
+                <div className="min-w-0 flex-1">
+                  {turn.state === 'pending' && (
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-bark-500">
+                      <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" />
+                      <span>
+                        {turn.request.tool
+                          ? 'Checking live reports'
+                          : `Asking ${modelName(turn.request.model) ?? 'the crawler model'}`}
+                        …<Elapsed />
+                      </span>
+                      <button type="button" className={quiet} onClick={() => controller.current?.abort()}>
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                  {(turn.state === 'error' || turn.state === 'cancelled') && (
+                    <div className="space-y-1 text-sm">
+                      <p
+                        className={cn(
+                          'flex items-start gap-2',
+                          turn.state === 'error' ? 'text-terracotta-600' : 'text-bark-500',
+                        )}
+                      >
+                        <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
+                        {turn.state === 'error' ? turn.error : 'Cancelled before CampFit answered.'}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          className={quiet}
+                          disabled={pending}
+                          onClick={() => run(turn.request, turn.id)}
+                        >
+                          <RotateCcw size={15} aria-hidden /> Retry
+                        </button>
+                        {canStronger && (
+                          <button
+                            type="button"
+                            className={quiet}
+                            disabled={pending}
+                            onClick={() => run({ ...turn.request, model: 'retry' }, turn.id)}
                           >
-                            <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
-                            {turn.state === 'error' ? turn.error : 'Cancelled before CampFit answered.'}
-                          </p>
-                          <div className="flex flex-wrap gap-1">
+                            Retry with {retryModel}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {turn.state === 'done' && response && (
+                    <>
+                      <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                        {response.mode === 'tools' ? (
+                          <span className="rounded-full bg-pine-100 px-2 py-0.5 text-pine-700">{guide ? 'Guide · no AI' : 'Live report · no AI'}</span>
+                        ) : (
+                          <span className="rounded-full bg-cream-200 px-2 py-0.5 text-bark-600">
+                            AI summary{response.model ? ` · ${response.model}` : ''}
+                          </span>
+                        )}
+                        {response.mode === 'model' && (
+                          <span className="font-normal text-bark-500">Check the linked records before acting.</span>
+                        )}
+                      </p>
+                      {guide && <h3 className="mb-1 font-display font-bold">{response.card.title}</h3>}
+                      <Reply text={response.reply} />
+                      {!guide && <ResultCard card={response.card} isAdmin={isAdmin} onFollow={followLink} />}
+                      {(stronger || latest) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {latest &&
+                            tools(guide ? STARTERS : FOLLOW_UPS[response.tool]).map((name) => (
+                              <button
+                                key={name}
+                                type="button"
+                                className={chip}
+                                disabled={pending}
+                                onClick={() => ask(name)}
+                              >
+                                {labels[name]}
+                              </button>
+                            ))}
+                          {stronger && (
                             <button
                               type="button"
                               className={quiet}
                               disabled={pending}
-                              onClick={() => run(turn.request, turn.id)}
+                              onClick={() => run({ ...turn.request, model: 'retry' })}
                             >
-                              <RotateCcw size={15} aria-hidden /> Retry
+                              <RotateCcw size={15} aria-hidden /> Ask again with {retryModel}
                             </button>
-                            {canStronger && (
-                              <button
-                                type="button"
-                                className={quiet}
-                                disabled={pending}
-                                onClick={() => run({ ...turn.request, model: 'retry' }, turn.id)}
-                              >
-                                Retry with {retryModel}
-                              </button>
-                            )}
-                          </div>
+                          )}
                         </div>
                       )}
-                      {turn.state === 'done' && response && (
-                        <>
-                          <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                            {response.mode === 'tools' ? (
-                              <span className="rounded-full bg-pine-100 px-2 py-0.5 text-pine-700">
-                                Live report · no AI
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-cream-200 px-2 py-0.5 text-bark-600">
-                                AI summary{response.model ? ` · ${response.model}` : ''}
-                              </span>
-                            )}
-                            {response.mode === 'model' && (
-                              <span className="font-normal text-bark-500">Check the linked records before acting.</span>
-                            )}
-                          </p>
-                          <Reply text={response.reply} />
-                          <ResultCard card={response.card} isAdmin={isAdmin} onDashboardLink={onDashboardLink} />
-                          {(stronger || latest) && (
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              {latest &&
-                                tools(FOLLOW_UPS[response.tool]).map((name) => (
-                                  <button
-                                    key={name}
-                                    type="button"
-                                    className={chip}
-                                    disabled={pending}
-                                    onClick={() => ask(name)}
-                                  >
-                                    {labels[name]}
-                                  </button>
-                                ))}
-                              {stronger && (
-                                <button
-                                  type="button"
-                                  className={quiet}
-                                  disabled={pending}
-                                  onClick={() => run({ ...turn.request, model: 'retry' })}
-                                >
-                                  <RotateCcw size={15} aria-hidden /> Ask again with {retryModel}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </article>
-                </li>
-              );
-            })}
-          </ol>
+                    </>
+                  )}
+                </div>
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="max-h-[60%] shrink-0 overflow-y-auto border-t border-current/10 px-4 pb-3 pt-3">
+        <form onSubmit={submit} className="flex items-end gap-2">
+          <textarea
+            ref={field}
+            data-chat-autofocus="1"
+            aria-label="Ask CampFit"
+            aria-describedby={note}
+            rows={1}
+            maxLength={MAX_INPUT}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={
+              turns.length
+                ? 'Ask a follow-up…'
+                : context
+                  ? `Ask about ${context.label.charAt(0).toLowerCase()}${context.label.slice(1)}…`
+                  : 'What needs attention today?'
+            }
+            className="min-h-12 max-h-40 min-w-0 flex-1 resize-none rounded-2xl border border-cream-400/60 bg-white px-4 py-3 text-bark-700 placeholder:text-bark-400 focus:border-pine-400 focus:outline-none focus:ring-2 focus:ring-pine-300/50 [field-sizing:content]"
+          />
+          <button
+            type="submit"
+            aria-label="Ask"
+            disabled={!input.trim() || pending}
+            className="btn-primary min-h-12 shrink-0 px-4 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <SendHorizontal size={17} aria-hidden />
+          </button>
+        </form>
+        {input.length > MAX_INPUT - 100 && (
+          <p className="mt-1 text-right text-xs tabular-nums text-bark-500" aria-live="polite">
+            {input.length}/{MAX_INPUT} characters
+          </p>
         )}
 
-        <div
-          className={cn(
-            'px-4 pb-4 sm:px-5',
-            active ? 'border-t border-current/10 pt-3' : 'pt-3',
-          )}
+        <button
+          type="button"
+          className={cn(quiet, 'mt-1 -ml-3')}
+          aria-expanded={more}
+          aria-controls={moreId}
+          onClick={() => setMore((open) => !open)}
         >
-          <form onSubmit={submit} className="flex items-end gap-2">
-            <textarea
-              ref={field}
-              aria-label="Ask CampFit"
-              aria-describedby={note}
-              rows={1}
-              maxLength={MAX_INPUT}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              onKeyDown={onKeyDown}
-              placeholder={active ? 'Ask a follow-up…' : 'What needs attention today?'}
-              className="min-h-12 max-h-40 min-w-0 flex-1 resize-none rounded-2xl border border-cream-400/60 bg-white px-4 py-3 text-bark-700 placeholder:text-bark-400 focus:border-pine-400 focus:outline-none focus:ring-2 focus:ring-pine-300/50 [field-sizing:content]"
+          More reports
+          <ChevronDown size={16} aria-hidden className={cn('transition-transform', more && 'rotate-180')} />
+        </button>
+        <div id={moreId} hidden={!more} className="mt-1 space-y-2">
+          {extra.length > 0 && (
+            <div role="group" aria-label="More reports" className="flex flex-wrap gap-2">
+              {extra.map(reportButton)}
+            </div>
+          )}
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!query.trim() || pending) return;
+              ask('listing', query);
+              setQuery('');
+            }}
+          >
+            <input
+              ref={lookup}
+              type="search"
+              aria-label="Camp name"
+              placeholder="Camp name"
+              maxLength={MAX_QUERY}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-cream-400/60 bg-white px-3 text-sm"
             />
-            <button
-              type="submit"
-              aria-label="Ask"
-              disabled={!input.trim() || pending}
-              className="btn-primary min-h-12 shrink-0 px-4 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <SendHorizontal size={17} aria-hidden />
-              <span className="hidden sm:inline">Ask</span>
+            <button type="submit" className={cn(chip, 'shrink-0')} disabled={!query.trim() || pending}>
+              <Search size={15} aria-hidden /> Look up listing
             </button>
           </form>
-          {input.length > MAX_INPUT - 100 && (
-            <p className="mt-1 text-right text-xs tabular-nums text-bark-500" aria-live="polite">
-              {input.length}/{MAX_INPUT} characters
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Live reports">
-            {(!active || more) &&
-              tools(STARTERS).map((name) => (
-                <button key={name} type="button" className={chip} disabled={pending} onClick={() => ask(name)}>
-                  {labels[name]}
-                </button>
-              ))}
-            <button
-              type="button"
-              className={quiet}
-              aria-expanded={more}
-              aria-controls={moreId}
-              onClick={() => setMore((open) => !open)}
-            >
-              {active ? 'Reports' : 'More reports'}
-              <ChevronDown size={16} aria-hidden className={cn('transition-transform', more && 'rotate-180')} />
-            </button>
-          </div>
-          <div id={moreId} hidden={!more} className="mt-2 space-y-2">
-            <div className="flex flex-wrap gap-2">
-              {tools(MORE).map((name) => (
-                <button key={name} type="button" className={chip} disabled={pending} onClick={() => ask(name)}>
-                  {labels[name]}
-                </button>
-              ))}
-            </div>
-            <form
-              className="flex max-w-md items-center gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!query.trim() || pending) return;
-                ask('listing', query);
-                setQuery('');
-              }}
-            >
-              <input
-                type="search"
-                aria-label="Camp name"
-                placeholder="Camp name"
-                maxLength={MAX_QUERY}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-cream-400/60 bg-white px-3 text-sm"
-              />
-              <button type="submit" className={chip} disabled={!query.trim() || pending}>
-                <Search size={15} aria-hidden /> Look up listing
-              </button>
-            </form>
-          </div>
-
-          <p id={note} className="mt-3 text-xs leading-relaxed text-bark-500">
-            {!active && 'Report buttons read live CampFit data with no AI cost. '}
-            {status?.available
-              ? `Typed questions are answered by ${status.standard}, the crawler model, using those reports.`
-              : status || statusFailed
-                ? 'AI answers are off right now, so typed questions get the closest live report.'
-                : 'Typed questions are answered by the crawler model, using those reports.'}{' '}
-            {active
-              ? 'No personal details. Chat history clears when you leave.'
-              : 'Don’t include family names, emails or other personal details. Chat history clears when you leave.'}
-          </p>
         </div>
-        <p role="status" className="sr-only">
-          {announcement}
+
+        <p id={note} className="mt-2 text-xs leading-relaxed text-bark-500">
+          {chat && chat.model !== 'standard'
+            ? `Questions use ${modelName(chat.model)}. This choice only affects chat.`
+            : status?.available
+            ? `Typed questions are answered by ${status.standard}, the crawler model, using those reports.`
+            : status || statusFailed
+              ? 'AI answers are off right now, so typed questions get the closest live report.'
+              : 'Typed questions are answered by the crawler model, using those reports.'}{' '}
+          Don’t include family names, emails or other personal details. Chat history clears when you reload.
         </p>
-      </section>
-      <div hidden={active} className="space-y-7">
-        {children}
       </div>
-    </>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+    </div>
   );
 }

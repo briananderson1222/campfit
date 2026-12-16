@@ -1,0 +1,47 @@
+/* Ask CampFit launcher and panel (components/admin/admin-chat.tsx). */
+
+/* Room at the end of every admin page, and for keyboard focus, so the corner
+   launcher never sits on the last control. */
+html:has(.admin-shell) {
+  scroll-padding-bottom: calc(5.5rem + var(--safe-bottom));
+}
+
+/* On very wide screens the open panel takes its own column instead of covering
+   the page. */
+@media (min-width: 96rem) {
+  .admin-shell[data-admin-chat="open"] > main {
+    padding-right: calc(27rem + var(--safe-right));
+  }
+}
+
+@media print {
+  .admin-chat-ui {
+    display: none !important;
+  }
+}
+
+/* Give the actual Survey card one scrolling surface, with its return controls
+   always in reach, even on a phone. The conversation stays mounted. */
+.admin-investigation:has([data-placement="chat"]) {
+  > :not(.admin-investigation-tools),
+  .admin-investigation-tools > :not([role="group"]),
+  .admin-investigation-tools > [role="group"] > :not(.admin-review-slot) {
+    display: none;
+  }
+
+  .admin-investigation-tools,
+  .admin-investigation-tools > [role="group"],
+  .admin-review-slot {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  .admin-review-slot > div:first-child {
+    flex-shrink: 0;
+  }
+}

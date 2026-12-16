@@ -14,6 +14,7 @@ import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { CampInvestigation } from '@/components/admin/camp-investigation';
+import { ChatReviewProvider } from '@/components/admin/chat-review';
 import { isFreshDiscoveryProposal } from '@/lib/admin/proposal-classification';
 import { getSurveyReviewEvents } from '@/lib/admin/survey-review-events';
 import {
@@ -283,37 +284,38 @@ export default async function ReviewDetailPage(
           <MissingRequirementsPanel guidance={missingRequirements} />
         </details>
       )}
-      {/* The conversation sits on the real review: Survey renders below it
-          unchanged, with the same queue controls. */}
-      <CampInvestigation
-        campId={proposal.campId}
-        campName={proposal.campName}
-        proposalId={proposal.id}
-        proposalFields={Object.keys(proposal.proposedChanges)}
-        freshDiscovery={!staff && isFreshDiscoveryProposal(proposal.proposedChanges)}
-        canInvestigate={auth.access.isAdmin}
-        originProposalId={originProposalId}
-        originCreated={Boolean(storedOrigin)}
-        viewer={auth.access.userId}
-        key={proposal.id}
-      >
-        <ReviewPanel
+      {/* Keep one authenticated Survey session across the page and the chat. */}
+      <ChatReviewProvider>
+        <CampInvestigation
+          campId={proposal.campId}
+          campName={proposal.campName}
+          proposalId={proposal.id}
+          proposalFields={Object.keys(proposal.proposedChanges)}
+          freshDiscovery={!staff && isFreshDiscoveryProposal(proposal.proposedChanges)}
+          canInvestigate={auth.access.isAdmin}
+          originProposalId={originProposalId}
+          originCreated={Boolean(storedOrigin)}
+          viewer={auth.access.userId}
           key={proposal.id}
-          canManageHints={auth.access.isAdmin}
-          proposal={panelProposal}
-          trustDisplays={trustDisplays.fields}
-          surveyReviewSession={surveyReviewSessionRecord.snapshot}
-          surveyReviewSessionId={surveyReviewSessionRecord.id}
-          surveyReviewEvents={surveyReviewEvents}
-          queueContext={{
-            backHref,
-            campHref,
-            providerHref,
-            nextHref: queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null,
-            previousHref: queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null,
-          }}
-        />
-      </CampInvestigation>
+        >
+          <ReviewPanel
+            key={proposal.id}
+            canManageHints={auth.access.isAdmin}
+            proposal={panelProposal}
+            trustDisplays={trustDisplays.fields}
+            surveyReviewSession={surveyReviewSessionRecord.snapshot}
+            surveyReviewSessionId={surveyReviewSessionRecord.id}
+            surveyReviewEvents={surveyReviewEvents}
+            queueContext={{
+              backHref,
+              campHref,
+              providerHref,
+              nextHref: queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null,
+              previousHref: queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null,
+            }}
+          />
+        </CampInvestigation>
+      </ChatReviewProvider>
     </div>
   );
 }
