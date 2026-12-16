@@ -1,5 +1,5 @@
 import { monitoredPage } from '@/lib/ingestion/program-moves';
-import { SAME_VALUE_SQL, UNSTARTED_REVIEW_SQL } from '@/lib/admin/review-resolution';
+import { SAME_VALUE_SQL, UNSTARTED_REVIEW_SQL, OLDER_FOLLOW_UP_SQL } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summerYear } from '@/lib/types';
 import { coverageSummary, dailyBatch, refreshPlan } from '@/lib/admin/refresh-plan';
@@ -79,17 +79,7 @@ async function report() {
     // Count each old review once. Never log proposed values, source addresses or draft identities.
     const { rows: aged } = await client.query(`
       WITH older AS (
-        SELECT CASE
-          WHEN NOT (${UNSTARTED_REVIEW_SQL}) THEN 'resumeReview'
-          WHEN NOT (${PUBLIC_CAMP_SQL}) THEN 'intake'
-          WHEN p."crawlRunId" IS NULL THEN 'notCrawled'
-          WHEN p."sourceUrl" IS DISTINCT FROM c."websiteUrl" THEN
-            CASE WHEN EXISTS (SELECT FROM "CampChangeLog" edit
-              WHERE edit."campId"=c.id AND edit."changedAt">p."createdAt" AND edit."fieldName"='websiteUrl'
-              AND edit."oldValue"=to_jsonb(p."sourceUrl")::text AND edit."newValue"=to_jsonb(c."websiteUrl")::text)
-            THEN 'sourceReplaced' ELSE 'sourceChanged' END
-          WHEN ${PAST_REGISTRATION_SQL} THEN 'pastRegistration'
-          ELSE 'sameSource' END AS reason,
+        SELECT ${OLDER_FOLLOW_UP_SQL} AS reason,
           p."proposedChanges" AS changes, p."snapshotRef" IS NULL AS missing,
           c."lastCrawlAttemptAt" > now()-interval '24 hours' AS cooling,
           NOT EXISTS (SELECT FROM jsonb_each(p."proposedChanges") f WHERE ${SAME_VALUE_SQL} IS NOT TRUE) AS identical

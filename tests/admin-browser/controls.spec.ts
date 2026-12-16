@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expectCrawlFollowUp, expectMovedPrograms, expectRefreshFilters } from '../refresh-controls';
+import { expectCrawlFollowUp, expectMovedPrograms, expectRefreshFilters, openFindings } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
 import { SUMMER_WEEKS, SUMMER_YEAR } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
@@ -2778,15 +2778,27 @@ test('a moved site flags old ages on a phone without offering approval or link r
         'check','fixture',$1 FROM "Camp" c WHERE c.id='moved'`, [JSON.stringify(proof)]);
     await page.setViewportSize({ width: 320, height: 800 });
     await login(page, 'moderator', '/admin/crawls/coverage');
+    await openFindings(page);
     await page.getByRole('link', { name: 'Moved sites (1)' }).click();
     await expectMovedPrograms(page);
+    await expect(page.getByText('Ages differ on the new site')).toBeVisible();
     const item = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /Ceramics/ }) });
     await expect(item.getByText('Ages on CampFit 8–14 · Provider 6–14')).toBeVisible();
     await expect(item.getByText(new RegExp('still lists a ' + (SUMMER_YEAR - 1)))).toBeVisible();
     await expect(item.getByRole('link', { name: /Check new-provider/ })).toHaveAttribute('href', target);
-    await expect(item.getByRole('link', { name: 'Review evidence' })).toHaveAttribute('href', '/admin/review?campId=moved');
+    const review = item.getByRole('link', { name: 'Review evidence' });
+    await expect(review).toHaveAttribute('href', /^\/admin\/review\/[^/?]+\?campId=moved$/);
     await expect(item.getByRole('button', { name: /approve|as provider page|I checked/i })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const sessions = async () => (await db.query(`SELECT FROM "SurveyReviewSession" s JOIN "CampChangeProposal" p
+      ON s."proposalId"=p.id WHERE p."campId"='moved'`)).rowCount;
+    await review.hover();
+    expect(await sessions()).toBe(0);
+    await review.click();
+    await expect(page.getByTestId('real-proposal-survey-workbench')).toBeVisible();
+    expect(await sessions()).toBe(1);
+    await page.goBack();
+    await expectMovedPrograms(page);
   } finally {
     await db.query(`DELETE FROM "Camp" WHERE id='moved'`);
   }
@@ -2801,25 +2813,45 @@ test('refresh queue separates daily admin settings and local moderation', async 
     FROM "Camp" c WHERE c.id='clay' RETURNING id`);
   try {
     await page.getByRole('link',{name:'Review refresh queue'}).click();
+    const nav = page.getByRole('navigation',{name:'Refresh filters'});
+    await expect(nav.getByRole('link')).toHaveCount(3);
+    if(process.env.CAMPFIT_AUDIT_IMAGES) {
+      for(const width of [1280,320]) {
+        await page.setViewportSize({width,height:850});
+        await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),width===320);
+        await page.screenshot({path:process.env.CAMPFIT_AUDIT_IMAGES+'/queue'+width+'.png'});
+      }
+    }
+    await expect(nav.locator('a[aria-current="page"]')).not.toHaveText(/^0/);
+    await nav.getByRole('link',{name:/Check now/}).click();
+    await expect(page.getByRole('heading',{name:'Check now',exact:true})).toBeVisible();
+    await nav.getByRole('link',{name:/In review/}).click();
+    await expect(page.getByRole('heading',{name:'In review',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Proposals over 30 days old'})).toHaveAttribute('href','/admin/review?focus=older');
     await expectRefreshFilters(page, true);
     await page.setViewportSize({width:320,height:800});
+    await openFindings(page);
     await page.getByRole('link',{name:/^Public without dates/}).click();
     await page.getByRole('link',{name:/^Review \d+ unreadable date source/}).click();
+    await expect(page.getByRole('heading',{name:'Unreadable date sources',exact:true})).toBeVisible();
     const item=page.getByRole('listitem').filter({has:page.getByRole('heading',{name:/Clay Explorers/})}).last();
     await item.locator('summary').click();
-    await expect(item).toContainText('Connection failed');
+    await expect(item.getByText(/Connection failed/)).toBeVisible();
     await item.getByRole('button',{name:/I checked the page/}).click();
     await expect(item).toContainText('Staff page check');
     if (!(await item.getByRole('button',{name:'Undo page check'}).isVisible())) await item.locator('summary').click();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await item.getByRole('button',{name:'Undo page check'}).click();
     await expect(item).not.toContainText('Staff page check');
+    await openFindings(page);
     await page.getByRole('link',{name:/^Date leads/}).click();
     await expect(page.getByRole('heading',{name:'Date leads',exact:true})).toBeVisible();
   } finally {
     await getTestPool().query(`DELETE FROM "DateWatch" WHERE id=$1 OR (camp='clay' AND proof->0->>'observation'=$1::bigint::text)`,[fixture.rows[0].id]);
   }
+  await openFindings(page);
   await page.getByRole('link',{name:/All active/}).click();
+  await expect(page.getByRole('heading',{name:'All active',exact:true})).toBeVisible();
   await expect(page.locator('main')).toContainText('Clay Explorers');
   await expect(page.locator('main')).not.toContainText('Forest School');
   await expect(page.getByRole('link',{name:'Manage schedule'})).toHaveCount(0);

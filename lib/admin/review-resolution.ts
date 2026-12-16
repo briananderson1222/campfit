@@ -1,3 +1,4 @@
+import { PAST_REGISTRATION_SQL } from './review-conflicts';
 import { NO_REVIEW_WORK_SQL } from './crawl-queue';
 import { CAMP_SCALAR_FIELDS } from './proposal-fields';
 import { getPool } from '@/lib/db';
@@ -16,6 +17,29 @@ export const UNSTARTED_REVIEW_SQL = `EXISTS (
   SELECT FROM "CampChangeProposal" proposal WHERE proposal.id=p.id AND ${NO_REVIEW_WORK_SQL}
   AND NOT EXISTS (SELECT FROM "SurveyReviewSession" s WHERE s."proposalId"=proposal.id)
 )`;
+
+// Share the same next step between staff and the aggregate worker report.
+// This classification never grants permission to apply or skip a proposal.
+export const OLDER_FOLLOW_UP_SQL = `CASE
+          WHEN NOT (${UNSTARTED_REVIEW_SQL}) THEN 'resumeReview'
+          WHEN NOT (${PUBLIC_CAMP_SQL}) THEN 'intake'
+          WHEN p."sourceUrl" IS DISTINCT FROM c."websiteUrl" THEN
+            CASE WHEN EXISTS (SELECT FROM "CampChangeLog" edit
+              WHERE edit."campId"=c.id AND edit."changedAt">p."createdAt" AND edit."fieldName"='websiteUrl'
+              AND edit."oldValue"=to_jsonb(p."sourceUrl")::text AND edit."newValue"=to_jsonb(c."websiteUrl")::text)
+            THEN 'sourceReplaced' ELSE 'sourceChanged' END
+          WHEN p."crawlRunId" IS NULL THEN 'notCrawled'
+          WHEN ${PAST_REGISTRATION_SQL} THEN 'pastRegistration'
+          ELSE 'sameSource' END`;
+export const olderInstructions = {
+  resumeReview: 'Resume the saved review',
+  intake: 'Check the listing before publication',
+  notCrawled: 'Compare the suggestion with the provider',
+  sourceReplaced: 'Check the replacement page',
+  sourceChanged: 'Compare the original and current links',
+  pastRegistration: 'Check the registration season and review the other fields separately',
+  sameSource: 'Check the provider or recrawl for fresh evidence',
+};
 
 // The same conditions select candidates and decide under lock. Never drop
 // intake work on drafts, partially reviewed proposals, or an unknown field.

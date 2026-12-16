@@ -1,3 +1,4 @@
+import { olderInstructions } from '@/lib/admin/review-resolution';
 import { AdminHeading } from '@/components/admin/workspace';
 import { QueueStatus } from '@/components/admin/queue-status';
 import { SlidersHorizontal, ChevronDown } from 'lucide-react';
@@ -248,8 +249,6 @@ export default async function ReviewQueuePage(
               ) : (
                 <div className="glass-panel divide-y divide-current/10 overflow-hidden">
                   {needsReview.map(proposal => {
-                    const started = proposal.reviewOpened || proposal.reviewerNotes || proposal.feedbackTags?.length ||
-                      proposal.appliedFields?.length || proposal.reviewedBy || proposal.reviewedAt;
                     const changeCount = Object.keys(proposal.proposedChanges).length;
                     const cautions = Object.entries(proposal.proposedChanges)
                       .filter(([field, diff]) => reviewCaution(field, diff)).map(([field]) => humanizeFieldName(field));
@@ -285,13 +284,12 @@ export default async function ReviewQueuePage(
                                 ? <QueueStatus state="done">Saved page readable</QueueStatus>
                                 : proposal.evidenceState && <QueueStatus state="blocked">Saved page unavailable</QueueStatus>}
                             {proposal.aged && proposal.differentSource && <QueueStatus state="attention">Different source</QueueStatus>}
-                            {proposal.aged && !!started && <QueueStatus state="review">Review started</QueueStatus>}
                           </div>
-                          {proposal.evidenceState && proposal.evidenceState !== 'intact' && (
+                          {proposal.olderAction && (
                             <p className="mb-2 text-sm font-semibold admin-text-strong">
-                              {proposal.differentSource ? 'Compare the original and current links'
-                                : started ? 'Resume review against the provider page'
-                                  : 'Check the provider or recrawl for fresh evidence'}
+                              {proposal.olderAction === 'sameSource' && proposal.evidenceState === 'intact'
+                                ? 'Compare the saved page with current details'
+                                : olderInstructions[proposal.olderAction]}
                             </p>
                           )}
                           {!!proposal.contextFields?.length && <p className="text-sm font-semibold text-amber-800 mb-2">

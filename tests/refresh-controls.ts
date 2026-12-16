@@ -18,21 +18,31 @@ export async function expectMovedPrograms(page: Page) {
   }));
 }
 
+export async function openFindings(page: Page) {
+  const menu = page.getByRole('navigation', { name: 'Refresh filters' }).locator('details');
+  if (!(await menu.evaluate(node => node.hasAttribute('open')))) await menu.locator('summary').click();
+  await expect(menu).toHaveAttribute('open', '');
+}
+
 // Queue contents change throughout the day. Exercise the controls even
 // when there are no imminent openings or shared pages left to review.
 export async function expectRefreshFilters(page: Page, expectUnreadable = false) {
   const filters = page.getByRole('navigation', { name: 'Refresh filters' });
+  await openFindings(page);
   await expect(filters.getByRole('link', { name: /^Registration this week \(\d+\)$/ }))
     .toHaveAttribute('href', '/admin/crawls/coverage?view=openings');
   await filters.getByRole('link', { name: /^Public without dates/ }).click();
   await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
+  await openFindings(page);
   const moves = filters.getByRole('link', { name: /^Moved sites \([1-9]/ });
   if (await moves.count()) {
     await moves.click();
     await expectMovedPrograms(page);
+    await openFindings(page);
     await filters.getByRole('link', { name: /^Public without dates/ }).click();
     await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
   }
+  if (await filters.locator('details[open]').count()) await filters.locator('summary').click();
   const sources=page.getByRole('link',{name:/^Review \d+ unreadable date sources?$/});
   if (expectUnreadable) await expect(sources).toBeVisible();
   if (await sources.count()) {
@@ -46,13 +56,17 @@ export async function expectRefreshFilters(page: Page, expectUnreadable = false)
     await expect(page.getByRole('heading',{name:'Unreadable linked pages',exact:true})).toBeVisible();
     await expect(page.locator('summary').filter({hasText:/links? failed/}).first()).toBeVisible();
   }
+  await openFindings(page);
   await filters.getByRole('link',{name:/^Rechecks \(/}).click();
   await expect(page.getByRole('heading',{name:'Rechecks',exact:true})).toBeVisible();
   await expect(page.getByText(/one-time schedule checks/)).toBeVisible();
+  await openFindings(page);
   await filters.getByRole('link',{name:/^Date leads/}).click();
   await expect(page.getByRole('heading',{name:'Date leads',exact:true})).toBeVisible();
+  await openFindings(page);
   await filters.getByRole('link', { name: /^Limited checks \(\d+\)$/ }).click();
   await expect(page.getByRole('heading', { name: 'Limited checks', exact: true })).toBeVisible();
+  await openFindings(page);
   await expect(filters.getByRole('link', { name: /^Limited checks/ })).toHaveAttribute('aria-current', 'page');
 }
 

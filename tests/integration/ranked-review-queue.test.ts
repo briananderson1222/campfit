@@ -196,6 +196,10 @@ describe('getRankedReviewQueue', () => {
     const missing = await getRankedReviewQueue({focus:'older', limit:25, snapshotStore:empty});
     expect(missing.needsReview.find(p=>p.id===passingId)?.evidenceState).toEqual('unavailable');
     expect(missing.batchReady).toEqual([]);
+    await pool.query(`UPDATE "CampChangeProposal" SET "reviewerNotes"='in progress' WHERE id=$1`,[passingId]);
+    expect((await older()).find(p=>p.id===passingId)?.olderAction).toBe('resumeReview');
+    await pool.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE id=(SELECT "campId" FROM "CampChangeProposal" WHERE id=$1)`,[failingId]);
+    expect((await older()).find(p=>p.id===failingId)?.olderAction).toBe('intake');
     expect((await pool.query('SELECT FROM "SurveyReviewSession"')).rowCount).toBe(0);
   });
 

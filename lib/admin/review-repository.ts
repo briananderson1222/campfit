@@ -1,3 +1,4 @@
+import { OLDER_FOLLOW_UP_SQL, type olderInstructions } from './review-resolution';
 import { recordProgramDateMatch } from '@/lib/ingestion/recrawl-freshness';
 import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import type { Camp } from '@/lib/types';
@@ -250,6 +251,7 @@ function buildPendingProposalsBaseQuery(opts: {
 
 const PENDING_PROPOSALS_SELECT = `
   SELECT p.*, (p."createdAt" < now() - interval '30 days') AS aged,
+         CASE WHEN p."createdAt" < now() - interval '30 days' THEN ${OLDER_FOLLOW_UP_SQL} END AS "olderAction",
          (p."sourceUrl" IS DISTINCT FROM c."websiteUrl") AS "differentSource",
          EXISTS (SELECT FROM "SurveyReviewSession" s WHERE s."proposalId"=p.id) AS "reviewOpened",
          ${INDIVIDUAL_REVIEW_SQL} AS "individualOnly", ${NEWER_FIELDS_SQL} AS "newerFields", ${CONTEXT_FIELDS_SQL} AS "contextFields", c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
@@ -381,6 +383,7 @@ export async function getCampProposalHistoryBatch(pool: Pool, campIds: string[])
 /** A pending `CampChangeProposal`, annotated with its per-scalar-field exact-corroboration derivation. */
 export interface RankedProposal extends CampChangeProposal {
   aged?: boolean;
+  olderAction?: keyof typeof olderInstructions | null;
   differentSource?: boolean;
   reviewOpened?: boolean;
   evidenceState?: ReviewEvidence;
