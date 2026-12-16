@@ -87,7 +87,7 @@
     "@kontourai/directory": "https://github.com/kontourai/directory/releases/download/v0.12.0/kontourai-directory-0.12.0.tgz",
     "@kontourai/dispatch": "^0.7.0",
     "@kontourai/forage": "^1.0.3",
-    "@kontourai/lookout": "0.8.11",
+    "@kontourai/lookout": "0.8.12",
     "@kontourai/relay": "^0.9.0",
     "@kontourai/surface": "^4.4.1",
     "@kontourai/survey": "^9.1.0",

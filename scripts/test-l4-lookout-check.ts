@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createObservationStore } from "@kontourai/lookout";
-import { buildSnapshotSourceRef, type Snapshot, type SnapshotStore } from "@kontourai/traverse/fetch";
+import { createCheckRunner, createObservationStore, fromTraverseSnapshotStore } from "@kontourai/lookout";
+import { buildSnapshotSourceRef, createInMemorySnapshotStore, type Snapshot, type SnapshotStore } from "@kontourai/traverse/fetch";
 import { campToLookoutSource, isLookoutUnchanged, listingToLookoutSource, runLookoutCheck, runLookoutRecrawlForCamp } from "../lib/ingestion/lookout-check-adapter";
 import type { TraverseRecrawlResult } from "../lib/ingestion/traverse-recrawl-adapter";
 import type { Camp } from "../lib/types";
@@ -13,6 +13,36 @@ const known = campToLookoutSource({ id: "raw-camp-id", websiteUrl: "https://camp
 assert.equal(known.id, "raw-camp-id");
 assert.equal(listingToLookoutSource("https://listing.test").id, "campfit-discovery:https://listing.test");
 assert.ok(known.cadenceHint);
+
+// Lookout can install a different Forage than CampFit. Exercise its own
+// transport so a stale transitive pin cannot silently restore cached grants.
+{
+  const pages: string[] = [];
+  let lookups = 0;
+  const runner = createCheckRunner({
+    store: fromTraverseSnapshotStore(createInMemorySnapshotStore()),
+    fetchOptions: {
+      robotsCache: new Map(),
+      politenessState: new Map(),
+      sleep: async () => {},
+      fetch: async (url) => {
+        if (url === "https://camp.test/robots.txt") {
+          if (++lookups === 1) return new Response("", { status: 503 });
+          return new Response("User-agent: *\nDisallow: /closed");
+        }
+        pages.push(url);
+        return new Response("Summer program");
+      },
+    },
+  });
+  const results = await runner.checkAll(["camp", "closed"].map((id) =>
+    campToLookoutSource({ id, websiteUrl: `https://camp.test/${id}` })));
+  assert.equal(lookups, 2, "a temporary robots error must not grant the next program access");
+  assert.deepEqual(pages, ["https://camp.test/camp"]);
+  const blocked = results[1];
+  if (blocked.kind !== "error" || blocked.origin !== "forage") assert.fail("expected a Forage refusal");
+  assert.equal(blocked.error.kind, "robots-denied");
+}
 
 const snapshot: Snapshot = { sourceId: known.id, url: known.url, fetchedAt: "2026-07-11T00:00:00.000Z", status: 200, contentType: "html", body: "same", bodyHash: "0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5" };
 const store: SnapshotStore = { latest: async () => snapshot, get: async () => snapshot, list: async () => [snapshot], put: async () => undefined };
