@@ -331,3 +331,81 @@ it('keeps break days separate from undated summer listings and other workshops',
     ]),
   ).toBeUndefined();
 });
+
+it('requires every linked campus, detects swapped links and refuses partial or extra dates', async () => {
+  const websiteUrl = 'https://curiousjane.fun/colorado/';
+  const campId = 'curious-jane';
+  const program = dateProgram(websiteUrl, 'denver', campId, 'Curious Jane');
+  if (program?.reader !== 'venues') throw new Error('Missing venues');
+  const bound = program;
+  const [first, second] = bound.venues;
+  const hubFor = (a: string, b: string) =>
+    'Summer 2027' +
+    [a, '/other-campus', b].map((url) => `<a href="${url}">${program.linkLabel}</a>`).join('');
+  const hub = hubFor(first.url, second.url);
+  const pages = ['<h1>2027 First</h1>', '<h1>2027 Second</h1>'];
+  const rows = program.venues.map((v) => ({ ...session, label: v.label }));
+  const fixtures = ['fixture-first', 'fixture-second'];
+  for (const [i, key] of fixtures.entries()) {
+    scheduleEvidence[key] = {
+      digest: scheduleDigest(pages[i])!,
+      sessions: [[rows[i].label, '06-07', '06-11']],
+    };
+  }
+  try {
+    async function check(root = hub, last = pages[1], schedules = rows) {
+      return checkProgram(
+        {
+          campId,
+          websiteUrl,
+          store: createInMemorySnapshotStore(),
+          current: { city: 'Denver', schedules },
+          fetchOptions: {
+            robotsCache: new Map(),
+            politenessState: new Map(),
+            sleep: async () => {},
+            fetch: async (url) => {
+              if (url.endsWith('/robots.txt')) return new Response('User-agent: *');
+              if (url === second.url) return Response.redirect(second.url + '/', 301);
+              const html =
+                url === websiteUrl
+                  ? root
+                  : url === first.url
+                    ? pages[0]
+                    : url === second.url + '/'
+                      ? last
+                      : undefined;
+              if (!html) throw new Error('Unexpected request');
+              return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+            },
+          },
+        },
+        {
+          ...bound,
+          hubDigest: scheduleDigest(hub)!,
+          venues: [
+            { ...first, evidence: fixtures[0] },
+            { ...second, evidence: fixtures[1] },
+          ],
+        },
+        new Map(),
+      );
+    }
+    const exact = await check();
+    expect(exact).toMatchObject({
+      ok: true,
+      providerCalls: 0,
+      proposedChanges: {},
+      rawExtraction: { dates: 2 },
+      scheduleDocuments: [first.url, second.url],
+    });
+    expect(exact.rawExtraction.documents).toHaveLength(2);
+    expect((await check(hub.replace(first.url, second.url))).ok).toBe(false);
+    expect((await check(hubFor(second.url, first.url))).ok).toBe(false);
+    expect((await check(hub, pages[0])).ok).toBe(false);
+    expect((await check(hub, pages[1], rows.slice(0, 1))).ok).toBe(false);
+    expect((await check(hub, pages[1], [...rows, { ...session, label: 'Aspen Academy' }])).ok).toBe(false);
+  } finally {
+    for (const key of fixtures) delete scheduleEvidence[key];
+  }
+});

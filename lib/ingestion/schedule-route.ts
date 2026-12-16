@@ -19,6 +19,10 @@ const routes = new Map<string, string[]>([
     'https://curiousjane.fun/camp/locations/aspen-academy-2027',
     ['https://curiousjane.fun/camp/locations/aspen-academy-2027/'],
   ],
+  [
+    'https://curiousjane.fun/camp/locations/camp-arise-church-2027',
+    ['https://curiousjane.fun/camp/locations/camp-arise-church-2027/'],
+  ],
   ['https://www.cheley.com/about/rates', ['https://www.cheley.com/dates-tuition/']],
   [
     'https://www.denvercenter.org/education/child-teen-acting-classes/',

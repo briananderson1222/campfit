@@ -43,6 +43,25 @@ export function compareScheduleEvidence(html: string, slug: string, schedules: C
   const selector = scheduleEvidence[slug]?.section ?? 'body';
   return compareEvidenceDigest(scheduleDigest(html, selector), slug, schedules);
 }
+// A provider hub can use the same button text for several locations.
+// Verify the reviewed hub and each bound link before requesting child pages.
+export function hasVenueLinks(
+  html: string,
+  base: string,
+  program: { hubDigest: string; linkLabel: string; venues: readonly { url: string; linkIndex: number }[] },
+) {
+  if (scheduleDigest(html) !== program.hubDigest) return false;
+  const $ = load(html);
+  $('script,style,noscript').remove();
+  const links = $('a[href]')
+    .toArray()
+    .filter((a) => $(a).text().trim().replace(/\s+/g, ' ') === program.linkLabel)
+    .map((a) => URL.parse($(a).attr('href')!, base)?.href);
+  return program.venues.every(
+    ({ url, linkIndex }) => links[linkIndex] === url && links.filter((href) => href === url).length === 1,
+  );
+}
+
 export function linkedCalendar(
   html: string,
   base: string,

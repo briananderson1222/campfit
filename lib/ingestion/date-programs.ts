@@ -526,6 +526,30 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
   )
     return { heading: name, city: 'Fort Collins', ages: '', reader: 'static', slug } as const;
   if (area === 'denver') {
+    if (slug === 'curious-jane' && name === 'Curious Jane' && url === 'https://curiousjane.fun/colorado/')
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'venues' as const,
+        hubDigest: '19eba5b9a8f861aee3fabf13f786fe62ee04059f145e7a28c8b26dc5a265ae9b',
+        linkLabel: 'view dates + register',
+        // Aspen Academy in Greenwood Village has its own listing.
+        venues: [
+          {
+            label: 'Montessori School of Denver',
+            url: 'https://curiousjane.fun/camp/locations/msd-summer-camp/',
+            linkIndex: 0,
+            evidence: 'curious-jane-msd',
+          },
+          {
+            label: 'Arise Church',
+            url: 'https://curiousjane.fun/camp/locations/camp-arise-church-2027',
+            linkIndex: 2,
+            evidence: 'curious-jane-arise',
+          },
+        ],
+      };
     if (
       slug === 'bluff-lake-camp' &&
       name === 'Bluff Lake Camp' &&

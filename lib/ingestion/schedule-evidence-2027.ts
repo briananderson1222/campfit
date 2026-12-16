@@ -59,6 +59,28 @@ export const scheduleEvidence: Record<
     ],
   },
   // Static HTML schedules. The digest covers the normalized document.
+  'curious-jane-msd': {
+    digest: '1000d79f548cb8ece08dc369b32eb505638f4a44a75e9238a95b59a71d1a88bb',
+    sessions: [
+      ['Montessori School of Denver', '06-14', '06-17'],
+      ['Montessori School of Denver', '06-21', '06-25'],
+      ['Montessori School of Denver', '06-28', '07-02'],
+      ['Montessori School of Denver', '07-12', '07-16'],
+      ['Montessori School of Denver', '07-19', '07-23'],
+      ['Montessori School of Denver', '07-26', '07-30'],
+    ],
+  },
+  'curious-jane-arise': {
+    digest: 'c060d0b4f05d5a8347492dafa55f7cb341dab66dbd587567ac83d464696ddde9',
+    sessions: [
+      ['Arise Church', '06-28', '07-02'],
+      ['Arise Church', '07-06', '07-09'],
+      ['Arise Church', '07-12', '07-16'],
+      ['Arise Church', '07-19', '07-23'],
+      ['Arise Church', '07-26', '07-30'],
+      ['Arise Church', '08-02', '08-06'],
+    ],
+  },
   // Only the camper grid. The adjacent junior counselor sessions have distinct dates.
   'bluff-lake-camp': {
     digest: 'af6fb9b402e968514662cb174a85ec589efdb89dfe34207b3236083e00251f36',

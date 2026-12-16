@@ -164,3 +164,23 @@ it('projects a safe compact queue with the same reason and scope as the individu
   expect(summary.reason).toBe((await sourceReview('farm', scope))?.finding.label);
   expect(JSON.stringify(summary)).not.toMatch(/private-text|farm.example|note|revision/);
 });
+
+
+it('keeps both venue links on a blocked comparison and removes them if the provider changes', async () => {
+  const db = getTestPool();
+  const url = 'https://curiousjane.fun/colorado/';
+  await db.query(`UPDATE "Camp" SET slug='curious-jane', name='Curious Jane', "websiteUrl"=$1 WHERE id='farm'`, [url]);
+  await db.query(`INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate")
+    VALUES ('farm','Arise Church','2027-07-06','2027-07-09')`);
+  const error = 'traverse-recrawl:program-mismatch: sessions 11/1/0/0';
+  await db.query(`UPDATE "CrawlRun" SET "errorLog"=$1 WHERE id='source-review'`, [
+    JSON.stringify([{ ...failures[0], url, error }]),
+  ]);
+  const camp = await sourceReview('farm', scope);
+  expect(camp?.canCheckDates).toBe(false);
+  expect(camp?.scheduleLinks.map((link) => link.label)).toEqual(
+    summerYear(new Date()) === 2027 ? ['Montessori School of Denver', 'Arise Church'] : [],
+  );
+  await db.query(`UPDATE "Camp" SET "websiteUrl"='https://farm.example/new' WHERE id='farm'`);
+  expect((await sourceReview('farm', scope))?.scheduleLinks).toEqual([]);
+});

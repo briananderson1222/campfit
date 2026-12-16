@@ -1,6 +1,11 @@
 import { changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareRegistration } from './registration-tables';
-import { linkedCalendar, compareEvidenceDigest, compareScheduleEvidence } from './schedule-evidence';
+import {
+  hasVenueLinks,
+  linkedCalendar,
+  compareEvidenceDigest,
+  compareScheduleEvidence,
+} from './schedule-evidence';
 import { compareCatalog } from './catalog-schedules';
 import { compareBoulderSchedule, linkedBoulderSchedule } from './boulder-schedule';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
@@ -161,7 +166,7 @@ export function compareProgramDates(
   report?: (m: NonNullable<ReturnType<typeof compareCatalog>>) => void,
 ) {
   if (camp.city !== program.city) return;
-  if (program.reader === 'calendar') return;
+  if (program.reader === 'calendar' || program.reader === 'venues') return;
   if (program.reader === 'table') {
     const result = html && compareRegistration(html, program.venue, camp.schedules, program.grades);
     if (result) report?.(result);
@@ -252,8 +257,35 @@ export async function checkProgram(
   let differences: string | undefined;
   let document;
   let link;
+  const venueLinks: string[] = [];
+  const venueRefs: string[] = [];
+  let venueError: string | undefined;
   if (data.text && summerYear(new Date()) === 2027) {
-    if (program.reader === 'cu' || program.reader === 'calendar') {
+    if (program.reader === 'venues') {
+      if (opts.current.city === program.city && hasVenueLinks(data.html, data.finalUrl, program)) {
+        const saved = opts.current.schedules.filter((s) => s.startDate?.startsWith('2027-'));
+        let matched = 0;
+        let completed = 0;
+        for (const venue of program.venues) {
+          venueLinks.push(venue.url);
+          const page = pages.get(venue.url) ?? capture(opts, venue.url);
+          pages.set(venue.url, page);
+          const child = await page;
+          if (!child.html || !child.ref) {
+            venueError = child.error;
+            break;
+          }
+          venueRefs.push(child.ref);
+          const rows = saved.filter((s) => s.label === venue.label);
+          const exact = compareScheduleEvidence(child.html, venue.evidence, rows);
+          if (!exact) break;
+          matched += exact;
+          completed++;
+        }
+        // Never clear a partial read or ignore extra rows from another campus.
+        if (completed === program.venues.length && matched === saved.length) count = matched;
+      }
+    } else if (program.reader === 'cu' || program.reader === 'calendar') {
       const format = program.reader === 'cu' ? 'pdf' : program.format;
       link =
         program.reader === 'cu'
@@ -290,6 +322,7 @@ export async function checkProgram(
   const error = count
     ? null
     : (data.error ??
+      venueError ??
       document?.error ??
       differences ??
       'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
@@ -300,8 +333,13 @@ export async function checkProgram(
     matchedItemName: count ? program.heading : null,
     snapshot: { ref: data.ref ?? null, bodyHash: data.hash ?? null },
     itemCount: count ? 1 : 0,
-    ...(link ? { scheduleDocuments: [link] } : {}),
-    rawExtraction: { via: programReader, dates: count, ...(document?.ref ? { document: document.ref } : {}) },
+    ...(link ? { scheduleDocuments: [link] } : venueLinks.length ? { scheduleDocuments: venueLinks } : {}),
+    rawExtraction: {
+      via: programReader,
+      dates: count,
+      ...(venueRefs.length ? { documents: venueRefs } : {}),
+      ...(document?.ref ? { document: document.ref } : {}),
+    },
     warnings: [],
     operatorWarnings: count
       ? [
