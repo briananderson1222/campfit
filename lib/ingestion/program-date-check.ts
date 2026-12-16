@@ -212,6 +212,14 @@ export function compareProgramDates(
 
 type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions'> & {
   current: Pick<Camp, 'city' | 'schedules'>;
+  onCapture?: (details: {
+    linked: boolean;
+    status?: number;
+    failure?: string;
+    format?: string;
+    route?: string[];
+    intact?: boolean;
+  }) => void;
 };
 
 async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | 'pdf' = 'html') {
@@ -226,6 +234,28 @@ async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | '
     },
     opts.fetchOptions,
   );
+  if (opts.onCapture) {
+    const expected = new URL(url);
+    const route =
+      snapshot &&
+      [...(snapshot.redirects ?? []), snapshot.url].map((href) => {
+        if (href === url) return 'requested';
+        const next = URL.parse(href);
+        if (!next || next.origin !== expected.origin) return 'other origin';
+        if (next.href === url + '/') return 'trailing slash';
+        if (next.href + '/' === url) return 'slash removed';
+        if (next.pathname === expected.pathname) return 'parameters changed';
+        return 'other path';
+      });
+    opts.onCapture({
+      linked: !!linkedUrl,
+      status: snapshot?.status ?? error?.status,
+      failure: error?.kind,
+      format: snapshot?.contentType,
+      route,
+      intact: snapshot && !snapshotIntegrityProblem(snapshot),
+    });
+  }
   if (!snapshot || error)
     return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
   if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };

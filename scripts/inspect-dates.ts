@@ -47,7 +47,17 @@ async function inspect() {
       current.communitySlug !== row.communitySlug
     )
       throw new Error('Changed');
-    const result = await checkProgram({ campId: row.campId, websiteUrl, current, store }, program, pages);
+    const result = await checkProgram(
+      {
+        campId: row.campId,
+        websiteUrl,
+        current,
+        store,
+        onCapture: (details) => log('Schedule capture', i + 1, JSON.stringify(details)),
+      },
+      program,
+      pages,
+    );
     const reason = result.ok
       ? 'match'
       : result.error === changedRoute
