@@ -1,10 +1,11 @@
+import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import type { Sample } from '@/lib/ingestion/response-budget';
 
 // Bound the query and project only the anonymous usage counters and the
 // source key. Do not return page URLs or run logs to the settings client.
-export async function budgetHistory(): Promise<Sample[]> {
-  const { rows } = await getPool().query<Sample>(`
+export async function budgetHistory(db: Pick<PoolClient, 'query'> = getPool()): Promise<Sample[]> {
+  const { rows } = await db.query<Sample>(`
     SELECT item->>'url' AS url,item->'budget' AS budget
     FROM (SELECT "campLog","startedAt" FROM "CrawlRun"
           WHERE "startedAt" > now()-interval '30 days' AND "completedAt" IS NOT NULL

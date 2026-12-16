@@ -2,7 +2,7 @@ import { dateLeads } from '@/lib/ingestion/date-links';
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { dateReader, discoveryRoot } from '@/lib/ingestion/date-discovery';
 import { recordDateCheck, WatchConflict } from '@/lib/admin/date-watch';
-import { dateBatch, refreshPlan, scheduledTargets } from '@/lib/admin/refresh-plan';
+import { cutoffTargets, dateBatch, refreshPlan, scheduledTargets } from '@/lib/admin/refresh-plan';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
 import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
@@ -30,6 +30,9 @@ async function refresh() {
   const limit = scheduled?.batchSize ?? Number(process.env.REFRESH_LIMIT);
   if (!Number.isInteger(limit) || limit < 1 || limit > 300) throw new Error('Invalid limit');
   const campSlugs = parseRefreshSlugs(process.env.REFRESH_CAMP_SLUGS, process.env.REFRESH_SCOPE, limit);
+  const cutoffRun = process.env.REFRESH_CUTOFF_RUN;
+  if (!!cutoffRun !== (process.env.REFRESH_SCOPE === 'retry-cutoffs') || (cutoffRun && campSlugs))
+    throw Object.assign(new Error('Check cutoff operation'), { code: 'INVALID_CUTOFF_OPERATION' });
   const dry = process.env.DRY_RUN !== 'false';
   if (scheduled || process.env.REFRESH_SCOPE === 'discover-dates') {
     const plan = await refreshPlan();
@@ -69,10 +72,15 @@ async function refresh() {
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
   const strictDates = process.env.REFRESH_SCOPE === 'check-dates';
   const retryMatch = strictDates || process.env.REFRESH_SCOPE === 'retry-match';
-  const retry = retrySetup || retryEmpty || retryExtraction || retryMatch;
+  const recovery = cutoffRun ? cutoffTargets(await refreshPlan(), cutoffRun, limit) : undefined;
+  if (recovery) {
+    log('Cutoff recovery', JSON.stringify(recovery.map(r => ({ from: r.retry.from, to: r.retry.to }))));
+    if (!dry && !recovery.length) throw Object.assign(new Error('No matching cutoffs'), { code: 'NO_MATCHING_CUTOFFS' });
+  }
+  const retry = !!recovery || retrySetup || retryEmpty || retryExtraction || retryMatch;
   const expected = retrySetup ? 'CONFIG_ERROR' : retryMatch ? 'AMBIGUOUS_MATCH' : retryEmpty ? 'NO_ITEMS' : 'EXTRACTION_FAILED';
   const scope = { staleReviewsOnly, retryExtraction, dueOnly: !staleReviewsOnly && !retry };
-  const failuresToCheck = retry ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
+  const failuresToCheck = retry && !recovery ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
   const year = summerYear(new Date());
   const blocker = (row: NonNullable<typeof failuresToCheck>[number]) =>
     strictDates ? (dateRetryProgram(row, year) ? null : 'ineligibleDateCheck') : crawlRetryBlocker(row, expected);
@@ -86,12 +94,12 @@ async function refresh() {
     }
     log('Skipped retry targets', JSON.stringify(skipped));
   }
-  const targets = scheduled ? await scheduledTargets(scheduled)
+  const targets = recovery ?? (scheduled ? await scheduledTargets(scheduled)
     : failuresToCheck
     ? failuresToCheck
         .filter(row => !blocker(row))
         .slice(0, limit).map(row => ({ id: row.campId, websiteUrl: row.websiteUrl! }))
-    : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs });
+    : await resolveCrawlCandidates({ priority: 'stale', ...scope, limit, campSlugs }));
   if (retrySetup && campSlugs && !exactDateSelection(campSlugs, targets,
       new Map(failuresToCheck?.map(row => [row.campId, row.campSlug])))) {
     log('Setup recovery requires every selected listing to still have the same unresolved setup failure.');
@@ -139,6 +147,14 @@ async function refresh() {
   // A missing attempt write must never keep us selecting the same target.
   for (let i = 0; i < targets.length; i += 10) {
     const ids = targets.slice(i, i + 10).map(c => c.id);
+    if (recovery && cutoffRun) {
+      const latest = cutoffTargets(await refreshPlan(), cutoffRun, limit);
+      const { model } = resolveExtractionProvider();
+      if (!recovery.filter(r => ids.includes(r.id)).every(r =>
+        latest.some(item => item.id === r.id && item.websiteUrl === r.websiteUrl && item.retry.to === r.retry.to) &&
+        model === r.retry.model))
+        throw Object.assign(new Error('Recheck selection'), { code: 'CUTOFF_RETRY_CHANGED' });
+    }
     if (retrySetup) {
       const latest = await getUncrawlableCamps({ campSlugs, limit: 1000 });
       const valid = ids.every(id => latest.some(row => row.campId === id && !blocker(row)

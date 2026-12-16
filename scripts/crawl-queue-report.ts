@@ -109,6 +109,7 @@ async function report() {
         for(const value of values) if(value)counts[value]=(counts[value]??0)+1;
         return counts;
       };
+      console.log('Adaptive cutoff retries by run', JSON.stringify(groupCounts(plan.map(row => row.cutoffRetry?.started))));
       console.log('Date discovery',JSON.stringify({
         missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),
         unreadable:groupCounts(missing.map(r=>r.watch.proof[0]?.error)),
