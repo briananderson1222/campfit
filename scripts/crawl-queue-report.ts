@@ -76,6 +76,33 @@ async function report() {
         count(*) FILTER (WHERE NOT aged AND untouched AND same AND crawl AND descriptive=fields AND NOT partial)::int AS candidates
       FROM work`);
     console.log('Review triage',JSON.stringify(triage));
+    // Count each old review once. Never log proposed values, source addresses or draft identities.
+    const { rows: aged } = await client.query(`
+      WITH older AS (
+        SELECT CASE
+          WHEN NOT (${UNSTARTED_REVIEW_SQL}) THEN 'resumeReview'
+          WHEN NOT (${PUBLIC_CAMP_SQL}) THEN 'intake'
+          WHEN p."crawlRunId" IS NULL THEN 'notCrawled'
+          WHEN p."sourceUrl" IS DISTINCT FROM c."websiteUrl" THEN
+            CASE WHEN EXISTS (SELECT FROM "CampChangeLog" edit
+              WHERE edit."campId"=c.id AND edit."changedAt">p."createdAt" AND edit."fieldName"='websiteUrl'
+              AND edit."oldValue"=to_jsonb(p."sourceUrl")::text AND edit."newValue"=to_jsonb(c."websiteUrl")::text)
+            THEN 'sourceReplaced' ELSE 'sourceChanged' END
+          WHEN ${PAST_REGISTRATION_SQL} THEN 'pastRegistration'
+          ELSE 'sameSource' END AS reason,
+          p."proposedChanges" AS changes, p."snapshotRef" IS NULL AS missing,
+          c."lastCrawlAttemptAt" > now()-interval '24 hours' AS cooling,
+          NOT EXISTS (SELECT FROM jsonb_each(p."proposedChanges") f WHERE ${SAME_VALUE_SQL} IS NOT TRUE) AS identical
+        FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId"
+        WHERE p.status='PENDING' AND p."createdAt"<now()-interval '30 days' AND ${ACTIVE_CAMP_SQL}
+      )
+      SELECT reason, count(*)::int AS total, count(*) FILTER (WHERE cooling)::int AS cooling,
+        count(*) FILTER (WHERE missing)::int AS missing,
+        count(*) FILTER (WHERE identical)::int AS identical,
+        count(*) FILTER (WHERE changes ?| array['pricing','schedules','ageGroups','sessionHours'])::int AS lists,
+        count(*) FILTER (WHERE changes - array['registrationOpenDate','registrationCloseDate','registrationStatus','registrationOpenTime']='{}'::jsonb)::int AS "onlyRegistration"
+      FROM older GROUP BY reason ORDER BY reason`);
+    console.log('Older review follow-up', JSON.stringify(aged));
     // Distinguish a past opening that was already old at capture from a
     // review that aged in the queue. Do not publish the quote or listing.
     const { rows: openings } = await client.query<{ day: string; excerpt: string | null; observed: string }>(`

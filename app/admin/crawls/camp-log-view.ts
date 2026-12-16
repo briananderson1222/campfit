@@ -9,7 +9,7 @@ import { programReader } from '@/lib/ingestion/date-programs';
  * the text that was read, so it must never be shown or counted as unchanged.
  */
 import type { CrawlCampLogEntry, CrawlRun } from '@/lib/admin/types';
-import { sectionReader, venueReader } from '@/lib/ingestion/program-headings';
+import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
 import { listFieldLabel } from '@/lib/admin/proposal-extraction-status';
 
 export type CampLogOutcome = 'preserved' | 'error' | 'incomplete' | 'changed' | 'unchanged';
@@ -81,6 +81,8 @@ export function campLogHeldBackLabel(entry: Pick<CrawlCampLogEntry, 'notProposed
  * which model answered, so it is labelled.
  */
 export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'modelSource' | 'coverage' | 'skipped' | 'budget'>): string {
+  const fact = factLabel(entry.model);
+  if (fact) return 'Source check · ' + fact;
   if (entry.model === 'traverse:' + programReader) return 'Source check · program heading and 2027 dates only';
   if (entry.skipped) return 'Model: not run (page unchanged)';
   if (entry.model === 'traverse:' + venueReader) return 'Source check · venue, ages, dates, hours and weekly rate';

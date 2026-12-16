@@ -5,7 +5,7 @@ import { budgetHistory } from './budget-history';
 import { responseLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
 import { discoveryRoot, unrelatedSchedule } from '@/lib/ingestion/date-links';
 import { programReader } from '@/lib/ingestion/date-programs';
-import { sectionReader, venueReader } from '@/lib/ingestion/program-headings';
+import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
 import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
 import type { DatePage } from '@/lib/ingestion/date-discovery';
 import { announcedRefresh, canObserveFields, refreshWindow } from '@kontourai/directory';
@@ -77,6 +77,8 @@ interface Source {
 function limitedRead(read: Source['lastRead']) {
   if (!read) return null;
   if (read.partial) return 'Only part of the page was read';
+  const fact = factLabel(read.model);
+  if (fact) return fact;
   if (read.model === 'traverse:' + programReader) return 'Program heading and 2027 dates only';
   if (read.model === 'traverse:' + sectionReader) return 'Program headings and ages only';
   if (read.model === 'traverse:' + venueReader) return 'Venue, ages, dates, hours and weekly rate only';

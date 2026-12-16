@@ -1,3 +1,4 @@
+import { recoverProgramFacts } from '@/lib/admin/program-recovery';
 import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { resolveRedundantReviews } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
@@ -36,6 +37,12 @@ async function refresh() {
   if (!!cutoffRun !== (process.env.REFRESH_SCOPE === 'retry-cutoffs') || (cutoffRun && campSlugs))
     throw Object.assign(new Error('Check cutoff operation'), { code: 'INVALID_CUTOFF_OPERATION' });
   const dry = process.env.DRY_RUN !== 'false';
+  if (process.env.REFRESH_SCOPE === 'check-facts') {
+    const result = await recoverProgramFacts({slugs:campSlugs ?? []}, dry);
+    log('Program facts', JSON.stringify(result));
+    if (result.eligible !== campSlugs?.length || result.unreadable || result.changed) process.exitCode=1;
+    return;
+  }
   const cleanup = process.env.REFRESH_SCOPE === 'resolve-reviews';
   if (cleanup || (scheduled && !retryDates)) {
     log('Redundant reviews',JSON.stringify(await resolveRedundantReviews(limit, dry)));
@@ -195,6 +202,7 @@ async function refresh() {
   const failures: Record<string, number> = {};
   const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
   const failedPages = new Set<string>();
+  const failedIds = new Set<string>();
   let modelAnswered = false;
   // Take one bounded selection, then recheck eligibility between batches.
   // A missing attempt write must never keep us selecting the same target.
@@ -222,6 +230,7 @@ async function refresh() {
       fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {
         if (event.type === 'camp_error') {
+          failedIds.add(event.campId);
           const kind = classifyError(event.error);
           failures[kind] = (failures[kind] ?? 0) + 1;
           if (kind === 'EXTRACTION_FAILED') failedPages.add(selectedUrls.get(event.campId) ?? event.campId);
@@ -257,6 +266,11 @@ async function refresh() {
       process.exitCode = 1;
       break;
     }
+  }
+  // Only try the bounded fallback after an ordinary daily read actually failed.
+  if (scheduled && failedIds.size) {
+    const result = await recoverProgramFacts({dailyIds:[...failedIds]},false);
+    log('Program facts',JSON.stringify(result));
   }
   if (strictDates && (totals.processed !== targets.length || totals.errors || totals.preserved)) process.exitCode = 1;
   if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
