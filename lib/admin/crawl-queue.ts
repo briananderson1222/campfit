@@ -9,13 +9,14 @@ export const PENDING_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND proposal.status = 'PENDING')`;
 export const NO_REVIEW_WORK_SQL = `proposal.status = 'PENDING'
   AND proposal."reviewedAt" IS NULL AND proposal."reviewedBy" IS NULL
+  AND COALESCE(cardinality(proposal."feedbackTags"), 0) = 0
   AND COALESCE(proposal."reviewerNotes", '') = '' AND cardinality(proposal."appliedFields") = 0
   AND NOT EXISTS (SELECT 1 FROM "SurveyReviewEvent" e WHERE e."proposalId" = proposal.id)`;
 export const UNTOUCHED_REVIEW_SQL = `${NO_REVIEW_WORK_SQL}
   AND proposal."createdAt" < now() - interval '30 days'
   AND NOT EXISTS (SELECT 1 FROM "SurveyReviewSession" s WHERE s."proposalId" = proposal.id)`;
 export const STALE_REVIEW_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
-  WHERE proposal."campId" = c.id AND ${UNTOUCHED_REVIEW_SQL})
+  WHERE proposal."campId" = c.id AND proposal."sourceUrl" = c."websiteUrl" AND ${UNTOUCHED_REVIEW_SQL})
   AND COALESCE(c."lastCrawlAttemptAt", '-infinity') < now() - interval '24 hours'`;
 // First refresh after registration opens. Unstated times use noon for queue
 // scheduling only. A pre-opening attempt cannot suppress the entire launch day.

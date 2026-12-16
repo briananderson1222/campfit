@@ -14,14 +14,14 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, benchmark, report, enable-daily, refresh, evidence, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, inspect-dates, discover-dates]
+        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, inspect-dates, discover-dates]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
         default: glm-5.2
         options: [glm-5.2, glm-5.4]
       limit:
-        description: "Maximum existing listings to refresh (1–300, up to 30 for discover-dates)"
+        description: "Maximum existing listings to refresh (1–300, up to 30 for discover-dates or compare-reviews)"
         type: number
         default: 5
       dry_run:
@@ -29,7 +29,7 @@ on:
         type: boolean
         default: true
       camp_slugs:
-        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates, inspect-dates and discover-dates, optional for refresh, retry-setup or retry-extraction)"
+        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates, inspect-dates and discover-dates, optional for refresh, stale-reviews, retry-setup or retry-extraction)"
         type: string
         required: false
       cutoff_run:
@@ -67,9 +67,9 @@ jobs:
       - name: Validate selection
         if: >-
           ((inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'inspect-dates' || inputs.operation == 'discover-dates') && inputs.camp_slugs == '') ||
-          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'check-dates' && inputs.operation != 'inspect-dates' && inputs.operation != 'discover-dates')
+          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'stale-reviews' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'check-dates' && inputs.operation != 'inspect-dates' && inputs.operation != 'discover-dates')
         run: |
-          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates, inspect-dates and discover-dates and optional only for refresh, retry-setup and retry-extraction."
+          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates, inspect-dates and discover-dates and optional only for refresh, stale-reviews, retry-setup and retry-extraction."
           exit 1
 
       - name: Checkout
@@ -109,16 +109,18 @@ jobs:
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
       - name: Report crawl queue
-        if: inputs.operation == 'report' || inputs.operation == 'evidence' || inputs.operation == 'enable-daily'
+        if: inputs.operation == 'report' || inputs.operation == 'evidence' || inputs.operation == 'compare-reviews' || inputs.operation == 'enable-daily'
         run: |
-          if [[ "$OPERATION" == evidence ]]; then
+          if [[ "$OPERATION" == evidence || "$OPERATION" == compare-reviews ]]; then
             pnpm exec tsx scripts/audit-crawl-evidence.ts
           fi
           pnpm exec tsx scripts/crawl-queue-report.ts
         env:
           OPERATION: ${{ inputs.operation }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.operation == 'evidence' && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ inputs.operation == 'evidence' && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REFRESH_LIMIT: ${{ inputs.limit }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ (inputs.operation == 'evidence' || inputs.operation == 'compare-reviews') && secrets.NEXT_PUBLIC_SUPABASE_URL || '' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ (inputs.operation == 'evidence' || inputs.operation == 'compare-reviews') && secrets.SUPABASE_SERVICE_ROLE_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}

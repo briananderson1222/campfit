@@ -1,5 +1,6 @@
 import { incompleteScheduleError, schedulePending } from './schedule-response';
 import { changedFormat, changedRoute, matchesScheduleRoute } from './schedule-route';
+import { compareHolidayCalendar } from './holiday-calendar';
 import { compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
@@ -169,6 +170,11 @@ export function compareProgramDates(
 ) {
   if (camp.city !== program.city) return;
   if (program.reader === 'calendar' || program.reader === 'venues') return;
+  if (program.reader === 'holiday') {
+    const result = html && compareHolidayCalendar(html, program.winter, camp.schedules);
+    if (result) report?.(result);
+    return result && result.exact ? result.matched : undefined;
+  }
   if (program.reader === 'table') {
     const result = html && compareRegistration(html, program.venue, camp.schedules, program.grades);
     if (result) report?.(result);

@@ -1,3 +1,5 @@
+import { checkReviewEvidence, type ReviewEvidence } from './review-evidence';
+import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
 import { PAST_REGISTRATION_SQL, NEWER_FIELDS_SQL, CONTEXT_FIELDS_SQL, SUPERSEDED_FIELDS_SQL, INDIVIDUAL_REVIEW_SQL } from './review-conflicts';
 import type { ReportType } from '@/lib/camp-report';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
@@ -108,7 +110,8 @@ export async function createProposal(opts: {
       // A later staff edit to the exact field retires its old suggestion.
       // Related edits alone never justify dropping an outstanding field.
       const { rows } = await client.query<{ untouched: boolean; covered: boolean }>(`
-        SELECT (${opts.refreshGuard === 'manual' ? NO_REVIEW_WORK_SQL : UNTOUCHED_REVIEW_SQL}) AS untouched,
+        SELECT (${opts.refreshGuard === 'manual' ? NO_REVIEW_WORK_SQL : UNTOUCHED_REVIEW_SQL}
+          AND ($3::boolean OR proposal."sourceUrl"=$4)) AS untouched,
           NOT EXISTS (SELECT 1 FROM jsonb_object_keys(proposal."proposedChanges") AS f(key)
             WHERE NOT (f.key = ANY($2::text[]))
               AND NOT EXISTS (SELECT FROM "CampChangeLog" edit
@@ -116,7 +119,7 @@ export async function createProposal(opts: {
                   AND edit."proposalId" IS DISTINCT FROM proposal.id AND edit."fieldName"=f.key)) AS covered
         FROM "CampChangeProposal" proposal
         WHERE proposal."campId" = $1 AND proposal.status = 'PENDING' FOR UPDATE OF proposal`,
-        [opts.campId, Object.keys(opts.proposedChanges)]);
+        [opts.campId, Object.keys(opts.proposedChanges), opts.refreshGuard !== 'stale', opts.sourceUrl]);
       const preserve = opts.refreshGuard === 'manual' ? rows.some(row => !row.untouched)
         : opts.refreshGuard === 'empty' ? rows.length > 0
         : rows.length !== 1 || !rows[0].untouched || !rows[0].covered;
@@ -210,7 +213,10 @@ function buildPendingProposalsBaseQuery(opts: {
 }
 
 const PENDING_PROPOSALS_SELECT = `
-  SELECT p.*, ${INDIVIDUAL_REVIEW_SQL} AS "individualOnly", ${NEWER_FIELDS_SQL} AS "newerFields", ${CONTEXT_FIELDS_SQL} AS "contextFields", c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
+  SELECT p.*, (p."createdAt" < now() - interval '30 days') AS aged,
+         (p."sourceUrl" IS DISTINCT FROM c."websiteUrl") AS "differentSource",
+         EXISTS (SELECT FROM "SurveyReviewSession" s WHERE s."proposalId"=p.id) AS "reviewOpened",
+         ${INDIVIDUAL_REVIEW_SQL} AS "individualOnly", ${NEWER_FIELDS_SQL} AS "newerFields", ${CONTEXT_FIELDS_SQL} AS "contextFields", c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
          c."providerId", c."lastVerifiedAt",
          (SELECT count(*)::int FROM "SavedCamp" sc WHERE sc."campId"=c.id) AS "familySaves",
          (SELECT count(*)::int FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
@@ -338,6 +344,10 @@ export async function getCampProposalHistoryBatch(pool: Pool, campIds: string[])
 
 /** A pending `CampChangeProposal`, annotated with its per-scalar-field exact-corroboration derivation. */
 export interface RankedProposal extends CampChangeProposal {
+  aged?: boolean;
+  differentSource?: boolean;
+  reviewOpened?: boolean;
+  evidenceState?: ReviewEvidence;
   familySaves?:number;
   currentSessions?:number;
   fieldCorroboration: Record<string, FieldCorroboration>;
@@ -502,6 +512,11 @@ export async function getRankedReviewQueue(opts: {
 
   const batchPage = paginate(batchReady);
   const individualPage = paginate(needsReview);
+  // Page-scoped, with no session creation or extra storage calls on normal navigation.
+  if (opts.focus === 'older' && individualPage.length) {
+    await checkReviewEvidence(individualPage, opts.snapshotStore ?? createCampfitSnapshotStore(),
+      (row, state) => { row.evidenceState = state; });
+  }
   // Only read remote snapshots for visible rows whose advisory badge could
   // pass. Never grant a badge without resolving the actual evidence.
   const candidates = [...batchPage, ...individualPage].filter(row => !row.individualOnly && !row.contextFields?.length && !Object.entries(row.proposedChanges).some(([field,diff])=>reviewCaution(field,diff)) && evaluateShadowAutoAccept({

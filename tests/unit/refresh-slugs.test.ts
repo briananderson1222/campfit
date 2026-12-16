@@ -18,7 +18,8 @@ it('never ignores a selector for another operation', () => {
   expect(() => parseRefreshSlugs('a,b', 'retry-setup', 1)).toThrow();
   expect(parseRefreshSlugs('arts', 'retry-extraction', 1)).toEqual(['arts']);
   expect(() => parseRefreshSlugs('arts,', 'retry-extraction', 1)).toThrow();
-  expect(() => parseRefreshSlugs('arts', 'stale-reviews', 1)).toThrow();
+  expect(parseRefreshSlugs('arts', 'stale-reviews', 1)).toEqual(['arts']);
+  expect(() => parseRefreshSlugs('arts,', 'stale-reviews', 1)).toThrow();
 });
 
 it.each(['retry-match', 'retry-empty', 'check-dates', 'discover-dates'])('requires explicit targets for %s', operation => {

@@ -1,6 +1,7 @@
 // Exact provider journeys reviewed with the 2027 schedules. A new destination,
 // extra hop or changed query requires another review even on the same site.
 const routes = new Map<string, string[]>([
+  ['https://www.shredderski.com/holiday-camps', ['https://shredderski.com/holiday-camps']],
   ['https://artgaragedenver.com/summer-camp', ['https://www.artgaragedenver.com/summer-camp']],
   [
     'https://tadagymnastics.com/camps/',

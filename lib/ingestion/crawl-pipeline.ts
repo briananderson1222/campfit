@@ -91,6 +91,7 @@ export async function dispatchKnownCampRecrawl(
   return (deps.enabled ?? LOOKOUT_RECRAWL_ENABLED) ? lookout(options) : legacy(options);
 }
 
+import { reviewEvidence } from '@/lib/admin/review-evidence';
 import { dateProgram, programReader } from './date-programs';
 import { checkProgram, type DateCaptures } from './program-date-check';
 import { matchCampProvider } from './discovery/match-camp-provider';
@@ -260,6 +261,7 @@ export interface CrawlOptions {
   campIds?: string[];
   dueOnly?: boolean;
   staleReviewsOnly?: boolean;
+  staleReviewUrls?: ReadonlyMap<string, string>;
   replaceReview?: ReviewVersion;
   /** Limit retries to the saved URLs shown in the failure queue, with no open reviews. */
   retryUrls?: ReadonlyMap<string, string>;
@@ -450,8 +452,9 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     neighborhoods.set(communitySlug, names);
   }
 
-  const camps = options.retryUrls
-    ? campsResult.rows.filter(camp => options.retryUrls!.get(camp.id) === camp.websiteUrl)
+  const selectedUrls = options.staleReviewsOnly ? options.staleReviewUrls : options.retryUrls;
+  const camps = selectedUrls
+    ? campsResult.rows.filter(camp => selectedUrls.get(camp.id) === camp.websiteUrl)
     : campsResult.rows;
 
   // A configuration failure belongs to the run. No page was requested,
@@ -789,6 +792,13 @@ async function runKnownCampStrategy(
             let proposalId: string | null = null;
             let newProposalsDelta: 0 | 1 = 0;
             if (changesFound > 0) {
+              // Re-open the actual durable object before taking database locks.
+              if ((options.staleReviewsOnly || options.replaceReview) && (!snapshotStore || await reviewEvidence({
+                snapshotRef: result.snapshot.ref, snapshotBodyHash: result.snapshot.bodyHash,
+                rawExtraction: result.rawExtraction,
+              }, snapshotStore) !== 'intact')) {
+                throw new Error('review-preserved: unable to read the replacement evidence.');
+              }
               proposalId = await deliverRecrawlReview(result, () => createProposal({
                 campId: camp.id,
                 crawlRunId: runId,

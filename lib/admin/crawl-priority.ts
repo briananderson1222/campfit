@@ -10,6 +10,7 @@ import { asCrawlSchemaError } from './crawl-repository';
 export type CrawlCandidatePriority = 'stale' | 'missing' | 'coming_soon' | 'never_crawled' | 'all';
 
 export interface CrawlCandidate {
+  slug: string;
   id: string;
   name: string;
   communitySlug: string;
@@ -78,7 +79,7 @@ export async function resolveCrawlCandidates(
   const result = await pool.query<CrawlCandidate>(
     `
     WITH candidates AS (
-      SELECT c.id, c.name, c."communitySlug", c."websiteUrl", c."dataConfidence", c."registrationStatus",
+      SELECT c.id, c.slug, c.name, c."communitySlug", c."websiteUrl", c."dataConfidence", c."registrationStatus",
         c."lastVerifiedAt", c."lastCrawledAt", c."lastCrawlAttemptAt",
         ${OPENING_DUE_SQL} AS "openingDue",
         ${PENDING_SQL} AS "pendingReview", ${MISSING_FIELDS_SQL} AS "missingFields",

@@ -3366,3 +3366,30 @@ test('a moderator can inspect both Denver schedules on a phone after a mismatch'
     await db.query(`DELETE FROM "Camp" WHERE id=$1`, [campId]);
   }
 });
+
+test('older proposals distinguish an unavailable capture from a missing reference on a phone', async ({page}) => {
+  const db=getTestPool();
+  await db.query(`INSERT INTO "CampChangeProposal"
+    (id,"campId","sourceUrl","proposedChanges","overallConfidence","createdAt","snapshotRef","snapshotBodyHash") VALUES
+    ('old-unavailable','clay','https://old.example/clay','{"city":{"old":"Denver","new":"Aurora"}}',0.6,
+      now()-interval '40 days','broken-ref','abc'),
+    ('old-missing','paint','https://arts.example/paint','{"city":{"old":"Denver","new":"Aurora"}}',0.6,
+      now()-interval '40 days',null,null)`);
+  try {
+    await page.setViewportSize({width:320,height:800});
+    await login(page,'moderator','/admin/review?focus=older');
+    const main = page.locator('main').last();
+    await expect(main.getByText('Saved page unavailable')).toBeVisible();
+    await expect(main.locator('a[href*="old-missing"]').getByText('No saved page',{exact:true})).toBeVisible();
+    await expect(main.getByText('Compare the original and current links')).toBeVisible();
+    await expect(main.getByText('Forest School')).toHaveCount(0);
+    await main.locator('a[href*="old-unavailable"]').click();
+    await expect(main.getByRole('link',{name:'Original old.example/clay'})).toBeVisible();
+    await expect(main.getByRole('link',{name:'Current arts.example/clay'})).toBeVisible();
+    await main.getByRole('link',{name:'Go to recrawl'}).click();
+    await expect(main.getByRole('button',{name:'Recrawl',exact:true})).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  } finally {
+    await db.query(`DELETE FROM "CampChangeProposal" WHERE id IN ('old-unavailable','old-missing')`);
+  }
+});

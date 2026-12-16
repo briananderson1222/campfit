@@ -93,6 +93,7 @@ export async function exactProposalSnapshot(proposal: CampChangeProposal): Promi
   if (!proposal.snapshotRef) throw new ReviewApplyCitationError(`Proposal ${proposal.id} has no immutable snapshot reference.`);
   const parsed = parseSnapshotSourceRef(proposal.snapshotRef);
   if (!parsed || !/^[a-f0-9]{64}$/i.test(parsed.bodyHash)) throw new ReviewApplyCitationError(`Proposal ${proposal.id} has a malformed snapshot reference.`);
+  if (proposal.snapshotBodyHash !== parsed.bodyHash) throw new ReviewApplyCitationError('The recorded page hash does not match the proposal reference. Re-crawl before applying citations.');
   const snapshot = await getReviewSnapshot(createCampfitSnapshotStore(), parsed);
   // The store checks a record's content against its bodyHash on read; this
   // repeats the check here so apply never cites text its reference does not

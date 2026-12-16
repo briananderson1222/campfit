@@ -188,6 +188,15 @@ describe('getRankedReviewQueue', () => {
     const proposals = [...queue.batchReady, ...queue.needsReview];
     expect(proposals.find((row) => row.id === passingId)).toHaveProperty('shadowAutoAccept', true);
     expect(proposals.find((row) => row.id === failingId)).toHaveProperty('shadowAutoAccept', false);
+    await pool.query(`UPDATE "CampChangeProposal" SET "createdAt"=now()-interval '40 days'`);
+    const older = async () => (await getRankedReviewQueue({focus:'older', limit:25, snapshotStore: store})).needsReview;
+    expect((await older()).find(p=>p.id===passingId)).toMatchObject({evidenceState:'intact',reviewOpened:false});
+    expect((await older()).find(p=>p.id===failingId)?.evidenceState).toEqual('missingRef');
+    const empty = createInMemorySnapshotStore();
+    const missing = await getRankedReviewQueue({focus:'older', limit:25, snapshotStore:empty});
+    expect(missing.needsReview.find(p=>p.id===passingId)?.evidenceState).toEqual('unavailable');
+    expect(missing.batchReady).toEqual([]);
+    expect((await pool.query('SELECT FROM "SurveyReviewSession"')).rowCount).toBe(0);
   });
 
   it('separates upcoming changes from past sessions and partial approvals', async () => {
