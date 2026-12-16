@@ -1,12 +1,19 @@
-import { changedRoute } from '@/lib/ingestion/schedule-route';
+import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
 
 export function scheduleIssue(error: string) {
+  if (error === changedFormat)
+    return {
+      title: 'Can you open the schedule?',
+      label: 'Document unreadable',
+      detail:
+        'The page or file failed validation before any dates were compared. Retry the date check or inspect the provider link.',
+    };
   if (error === changedRoute)
     return {
       title: 'Where is the schedule now?',
       label: 'Schedule link moved',
       detail:
-        'Open the provider site and confirm the new page lists this program and location before saving its link.',
+        'The redirect differed from the reviewed path. Retry the date check or confirm the new program and location before editing the link.',
     };
   const counts = /^traverse-recrawl:program-mismatch: sessions (\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(error);
   if (!counts) return;

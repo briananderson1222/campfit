@@ -1,6 +1,6 @@
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { retryReviewedRoute } from '@/lib/ingestion/schedule-route';
-import { dateRetryProgram } from './date-retry';
+import { manualDateRetryProgram } from './date-retry';
 import { boulderSchedule } from '@/lib/ingestion/boulder-schedule';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -72,7 +72,7 @@ export async function sourceIssues(scope?: string[], id?: string, db: Db = getPo
   return rows.filter(
     (row) =>
       row.due ||
-      (row.error && dateRetryProgram({
+      (row.error && manualDateRetryProgram({
         requiresRender: row.requiresRender, pendingReview: false, hasSeasonDates: row.hasSeasonDates,
         hasWebsite: !!row.website && isValidHttpUrl(row.website), websiteUrl: row.website, latestUrl: row.url,
         latestError: row.error, communitySlug: row.area, campSlug: row.slug, campName: row.name,
@@ -194,7 +194,7 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
     (s) => (s.endDate || s.startDate) >= year + '-01-01' && s.startDate < year + 1 + '-01-01',
   );
   // The query already excludes open reviews. The retry route checks again on submit.
-  const dateCheck = row.error && dateRetryProgram({
+  const dateCheck = row.error && manualDateRetryProgram({
     requiresRender: row.requiresRender, pendingReview: false, hasSeasonDates: dates.length > 0,
     hasWebsite: !!websiteUrl && isValidHttpUrl(websiteUrl), websiteUrl, latestUrl: row.url,
     latestError: row.error, communitySlug: row.area, campSlug: camp.slug, campName: name,

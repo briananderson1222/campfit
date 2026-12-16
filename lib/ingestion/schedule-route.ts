@@ -31,6 +31,9 @@ const routes = new Map<string, string[]>([
 ]);
 
 export const changedRoute = 'traverse-recrawl:program-mismatch: Schedule page moved.';
+export const changedFormat =
+  'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.';
+
 export function retryReviewedRoute(url: string, error: string) {
   // Only the earlier format guard can be recovered. Never retry a session
   // difference, an edit conflict or a subsequent move as a redirect repair.

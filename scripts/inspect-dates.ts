@@ -5,7 +5,7 @@ import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { checkProgram, type DateCaptures } from '@/lib/ingestion/program-date-check';
-import { changedRoute } from '@/lib/ingestion/schedule-route';
+import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
 import { summerYear } from '@/lib/types';
 
 // Inspect a held schedule on the worker's network without touching crawl state.
@@ -17,6 +17,7 @@ async function inspect() {
     throw new Error('Invalid inspection');
   const campSlugs = parseRefreshSlugs(process.env.REFRESH_CAMP_SLUGS, 'check-dates', limit)!;
   const rows = await getUncrawlableCamps({ campSlugs, limit: limit + 1 });
+  if (rows.length > limit) throw new Error('Ambiguous selection');
   const pages: DateCaptures = new Map();
   const store = createInMemorySnapshotStore();
   for (const [i, slug] of campSlugs.entries()) {
@@ -80,9 +81,8 @@ async function inspect() {
         previous:
           row.latestError === changedRoute
             ? 'redirect'
-            : row.latestError ===
-                'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.'
-              ? 'comparison'
+            : row.latestError === changedFormat
+              ? 'document'
               : 'other',
       }),
     );

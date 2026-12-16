@@ -2,7 +2,7 @@
 
 import { retryCrawl } from './retry';
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
-import { dateRetryProgram } from '@/lib/admin/date-retry';
+import { manualDateRetryProgram } from '@/lib/admin/date-retry';
 import { priorHeadingIssue, programMatchIssue, scheduleIssue } from '@/lib/admin/program-match-issue';
 import { DecisionForm } from '../directory/decision';
 import { providerHeading } from '@/lib/ingestion/program-headings';
@@ -178,7 +178,7 @@ export function CrawlFailuresTable({
             matchesSearch &&
             matchesWebsite &&
             matchesCommunity &&
-            !!dateRetryProgram({ ...row, websiteUrl }, year)
+            !!manualDateRetryProgram({ ...row, websiteUrl }, year)
           );
         }
         const matchesReason =
@@ -482,7 +482,7 @@ export function CrawlFailuresTable({
                 savingUrlFor === row.campId ||
                 savingHintFor === row.campId ||
                 retryingFor === row.campId;
-              const datesOnly = dateRetryProgram({ ...row, websiteUrl: savedUrl }, year);
+              const datesOnly = manualDateRetryProgram({ ...row, websiteUrl: savedUrl }, year);
               const focused =
                 !datesOnly &&
                 !row.requiresRender &&
