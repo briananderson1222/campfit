@@ -1,3 +1,4 @@
+import { resolveRedundantReviews } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { dateReader, discoveryRoot } from '@/lib/ingestion/date-discovery';
@@ -34,6 +35,11 @@ async function refresh() {
   if (!!cutoffRun !== (process.env.REFRESH_SCOPE === 'retry-cutoffs') || (cutoffRun && campSlugs))
     throw Object.assign(new Error('Check cutoff operation'), { code: 'INVALID_CUTOFF_OPERATION' });
   const dry = process.env.DRY_RUN !== 'false';
+  const cleanup = process.env.REFRESH_SCOPE === 'resolve-reviews';
+  if (cleanup || (scheduled && !retryDates)) {
+    log('Redundant reviews',JSON.stringify(await resolveRedundantReviews(limit, dry)));
+    if (cleanup) return;
+  }
   if (scheduled || process.env.REFRESH_SCOPE === 'discover-dates') {
     const plan = await refreshPlan();
     const requested = campSlugs ? plan.filter(row => campSlugs.includes(row.watch.slug!)) : plan;
