@@ -75,6 +75,35 @@ export const scheduleEvidence: Record<
       ['Best of Bluff Lake', '08-16', '08-20'],
     ],
   },
+  // Individual break days only. Excludes summer programs and Stop Motion.
+  'denver-equestrians-break-days': {
+    digest: '5efe36dd748714582c1125bdf11ba48b2536656b1750b1d6aa074f2fb37f43d8',
+    sessions: [
+      ['Horse day camp · January 4', '01-04', '01-04'],
+      ['Horse day camp · Feb 15', '02-15', '02-15'],
+      ['Horse day camp · March 15', '03-15', '03-15'],
+      ['Horse day camp · March 16', '03-16', '03-16'],
+      ['Horse day camp · March 17', '03-17', '03-17'],
+      ['Horse day camp · March 18', '03-18', '03-18'],
+      ['Horse day camp · March 19', '03-19', '03-19'],
+      ['Horse day camp · March 22', '03-22', '03-22'],
+      ['Horse day camp · March 23', '03-23', '03-23'],
+      ['Horse day camp · March 24', '03-24', '03-24'],
+      ['Horse day camp · March 25', '03-25', '03-25'],
+      ['Horse day camp · March 26', '03-26', '03-26'],
+    ],
+  },
+  'mile-high-animation-animation-workshop': {
+    digest: 'ebd8e7835fd0c66c73ac61251fed299509962590ea767e6ee6a95a7efd3dae42',
+    sessions: [
+      ['Animation Workshop!', '01-04', '01-04'],
+      ['Animation Workshop!', '02-26', '02-26'],
+    ],
+  },
+  'denver-zoo-winter-safari': {
+    digest: '74714b8530a7dc4e5dc2a84224f301d0b3487a90b2b750915e0feb7463f59aa4',
+    sessions: [['Critter Kids', '01-04', '01-04']],
+  },
   'montessori-school-of-denver': {
     digest: 'c2a4cd9e85c044e4c9a64e56106a4af5e15aed499e1887c80dda2f0c38d82b47',
     sessions: [

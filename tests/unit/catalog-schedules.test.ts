@@ -309,3 +309,25 @@ it('keeps the Fort Collins day camps and spring week distinct on the shared page
   expect(dateProgram(url, 'denver', 'fcmod-craft-and-create', name)).toBeUndefined();
   expect(dateProgram(url, 'northern-colorado', 'fcmod-museum-explorers', name)).toBeUndefined();
 });
+
+it('keeps break days separate from undated summer listings and other workshops', () => {
+  const horses = 'https://www.denverequestrians.com/horse-camps';
+  const zoo = 'https://denverzoo.org/safari-camps/';
+  expect(dateProgram(horses, 'denver', 'denver-equestrians', 'Denver Equestrians')).toBeUndefined();
+  expect(dateProgram(zoo, 'denver', 'denver-zoo', 'Denver Zoo')).toBeUndefined();
+  const slug = 'mile-high-animation-animation-workshop';
+  const { digest } = scheduleEvidence[slug];
+  const days = ['2027-01-04', '2027-02-26'].map((day) => ({
+    ...session,
+    label: 'Animation Workshop!',
+    startDate: day,
+    endDate: day,
+  }));
+  expect(compareEvidenceDigest(digest, slug, days)).toBe(2);
+  expect(
+    compareEvidenceDigest(digest, slug, [
+      ...days,
+      { ...session, label: 'Stop Motion Animation Workshop', startDate: '2027-01-23', endDate: '2027-01-23' },
+    ]),
+  ).toBeUndefined();
+});

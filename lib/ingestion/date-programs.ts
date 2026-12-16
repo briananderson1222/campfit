@@ -299,6 +299,19 @@ const calendars = [
 
 const staticSchedules = [
   [
+    'denver-equestrians-break-days',
+    'Denver Equestrians Horse Day Camps',
+    'Littleton',
+    'https://www.denverequestrians.com/horse-camps',
+  ],
+  [
+    'mile-high-animation-animation-workshop',
+    'Mile High Animation – Animation Workshop',
+    'Denver',
+    'https://www.milehighanimation.com/digital-art-courses',
+  ],
+  ['denver-zoo-winter-safari', 'Denver Zoo • Winter Safari', 'Denver', 'https://denverzoo.org/safari-camps/'],
+  [
     'montessori-school-of-denver',
     'Montessori School of Denver Summer Camp',
     'Denver',
