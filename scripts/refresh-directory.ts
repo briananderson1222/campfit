@@ -79,7 +79,8 @@ async function refresh() {
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const retrySetup = process.env.REFRESH_SCOPE === 'retry-setup';
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
-  const strictDates = process.env.REFRESH_SCOPE === 'check-dates';
+  const stageDates=process.env.REFRESH_SCOPE==='stage-dates';
+  const strictDates = stageDates || process.env.REFRESH_SCOPE === 'check-dates';
   const retryMatch = strictDates || process.env.REFRESH_SCOPE === 'retry-match';
   const recovery = cutoffRun ? cutoffTargets(await refreshPlan(), cutoffRun, limit) : undefined;
   if (recovery) {
@@ -136,7 +137,7 @@ async function refresh() {
   }
   const dateIds = new Set(dateTargets.keys());
   for (const row of daily ?? []) if (row.dateOnly) dateIds.add(row.id);
-  const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map() } : undefined;
+  const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map(), stageAdditions:stageDates || !!scheduled } : undefined;
   const dateOnly = targets.filter(row=>dateIds.has(row.id)).length;
   log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retrySetup, retryEmpty, retryMatch }));
   if (strictDates && !exactDateSelection(campSlugs, targets, dateTargets)) {
@@ -214,6 +215,7 @@ async function refresh() {
     if (checked.length) log('Program date checks',JSON.stringify({
       pagesSoFar:dateChecks?.captures.size, compared:checked.length,
       matched:checked.filter(item=>item.status==='no_changes').length,
+      staged:checked.filter(item=>item.status==='ok' && item.proposals>0).length,
     }));
     log('Batch totals', JSON.stringify({ ...totals, failures }));
     // Dozens of camps may be on one page. Count independent failures

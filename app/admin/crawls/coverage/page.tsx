@@ -301,7 +301,9 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
       </summary>
       <div className="pb-3 space-y-3">
         {(w.observeOnly || w.proof[0]?.reviewOnly) && (
-          <p>Checking the saved provider page for leads. Resolve the proposal before publishing dates.</p>
+          <p>{w.observeOnly
+            ? 'Checking the saved provider page for leads. Resolve the proposal before publishing dates.'
+            : 'This check ran during a review. A fresh check is needed before publishing dates.'}</p>
         )}
         {w.reviewed && (
           <p>

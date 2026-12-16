@@ -1,3 +1,6 @@
+import { recordProgramDateMatch } from '@/lib/ingestion/recrawl-freshness';
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import type { Camp } from '@/lib/types';
 import { checkReviewEvidence, type ReviewEvidence } from './review-evidence';
 import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
 import { PAST_REGISTRATION_SQL, NEWER_FIELDS_SQL, CONTEXT_FIELDS_SQL, SUPERSEDED_FIELDS_SQL, INDIVIDUAL_REVIEW_SQL } from './review-conflicts';
@@ -47,6 +50,7 @@ async function lockReviewVersion(client: PoolClient, opts: ReviewVersion, campId
 export async function createProposal(opts: {
   campId: string;
   crawlRunId: string;
+  scheduleBaseline?: Camp;
   /** Recheck pending work inside the write transaction. */
   refreshGuard?: 'empty' | 'stale' | 'manual' | ReviewVersion;
   sourceUrl: string;
@@ -126,6 +130,38 @@ export async function createProposal(opts: {
       if (preserve) {
         throw new Error('review-preserved: open review changed, has reviewer work, or contains evidence missing from this extraction.');
       }
+    }
+    if (opts.scheduleBaseline) {
+      // Commit the limited read and proposal together, with every existing
+      // session still in place and no prior rejection of these additions.
+      const baseline = opts.scheduleBaseline;
+      const safe = await client.query(
+        `SELECT FROM "Camp" c JOIN "CrawlRun" r ON r.id=$2
+        WHERE c.id=$1 AND ${PUBLIC_CAMP_SQL} AND c."providerId" IS NOT DISTINCT FROM $3
+        AND NOT EXISTS (SELECT FROM "CampChangeLog" edit
+          WHERE edit."campId"=c.id AND edit."changedAt">r."startedAt")
+        AND NOT EXISTS (SELECT FROM "CampChangeProposal" prior WHERE prior."campId"=c.id
+          AND prior."proposedChanges"#>'{schedules,new}'=$4::jsonb AND prior.status IN ('REJECTED','SKIPPED'))
+        FOR UPDATE OF c`,
+        [
+          opts.campId,
+          opts.crawlRunId,
+          baseline.providerId ?? null,
+          JSON.stringify(opts.proposedChanges.schedules?.new),
+        ],
+      );
+      if (
+        !safe.rowCount ||
+        !opts.snapshotRef ||
+        !opts.snapshotBodyHash ||
+        Object.keys(opts.proposedChanges).length !== 1 ||
+        baseline.id !== opts.campId ||
+        baseline.websiteUrl !== opts.sourceUrl ||
+        opts.refreshGuard !== 'empty' ||
+        opts.proposedChanges.schedules?.mode !== 'add_items' ||
+        !(await recordProgramDateMatch(client, baseline))
+      )
+        throw new Error('review-preserved: schedule changed or options were previously declined.');
     }
     // `createdAt` is stamped here, after the lock, not by the column default
     // (`now()`, the transaction's start, taken before the lock wait). Whoever

@@ -14,7 +14,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, inspect-dates, discover-dates]
+        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, stage-dates, inspect-dates, discover-dates]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
@@ -29,7 +29,7 @@ on:
         type: boolean
         default: true
       camp_slugs:
-        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates, inspect-dates and discover-dates, optional for refresh, stale-reviews, retry-setup or retry-extraction)"
+        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates, stage-dates, inspect-dates and discover-dates, optional for refresh, stale-reviews, retry-setup or retry-extraction)"
         type: string
         required: false
       cutoff_run:
@@ -66,10 +66,10 @@ jobs:
 
       - name: Validate selection
         if: >-
-          ((inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'inspect-dates' || inputs.operation == 'discover-dates') && inputs.camp_slugs == '') ||
-          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'stale-reviews' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'check-dates' && inputs.operation != 'inspect-dates' && inputs.operation != 'discover-dates')
+          ((inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'stage-dates' || inputs.operation == 'check-dates' || inputs.operation == 'inspect-dates' || inputs.operation == 'discover-dates') && inputs.camp_slugs == '') ||
+          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'stale-reviews' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'stage-dates' && inputs.operation != 'check-dates' && inputs.operation != 'inspect-dates' && inputs.operation != 'discover-dates')
         run: |
-          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates, inspect-dates and discover-dates and optional only for refresh, stale-reviews, retry-setup and retry-extraction."
+          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates, stage-dates, inspect-dates and discover-dates and optional only for refresh, stale-reviews, retry-setup and retry-extraction."
           exit 1
 
       - name: Checkout
@@ -146,7 +146,7 @@ jobs:
         run: pnpm exec playwright install chromium
 
       - name: Refresh existing listings
-        if: inputs.operation == 'observe-reviews' || inputs.operation == 'resolve-reviews' || github.event.schedule == '17 2 * * *' || github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates'
+        if: inputs.operation == 'observe-reviews' || inputs.operation == 'resolve-reviews' || github.event.schedule == '17 2 * * *' || github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'stage-dates' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates'
         run: |
           # Keep the queue diagnostic even when all selected pages failed.
           refresh_status=0
@@ -161,7 +161,7 @@ jobs:
           REFRESH_LIMIT: ${{ inputs.limit }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ZAI_API_KEY: ${{ github.event.schedule != '17 2 * * *' && inputs.operation != 'check-dates' && inputs.operation != 'discover-dates' && inputs.operation != 'resolve-reviews' && inputs.operation != 'observe-reviews' && secrets.ZAI_API_KEY || '' }}
+          ZAI_API_KEY: ${{ github.event.schedule != '17 2 * * *' && inputs.operation != 'stage-dates' && inputs.operation != 'check-dates' && inputs.operation != 'discover-dates' && inputs.operation != 'resolve-reviews' && inputs.operation != 'observe-reviews' && secrets.ZAI_API_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}

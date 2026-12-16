@@ -1,12 +1,14 @@
 import { load, type CheerioAPI } from 'cheerio';
-import { compareOccurrences, type DirectoryOccurrence } from '@kontourai/directory';
+import { computeDiff } from './diff-engine';
+import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
+import { occurrenceAdditions, compareOccurrences, type DirectoryOccurrence } from '@kontourai/directory';
 import type { Camp } from '../types';
 
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
 const date = (key: string, start: string, end: string) => ({ key, start, end, from: null, to: null });
 
 function chess($: CheerioAPI, venue: string) {
-  const rows: DirectoryOccurrence[] = [];
+  const rows: (DirectoryOccurrence & { excerpt: string; title: string; site: string })[] = [];
   for (const row of $('tr').toArray()) {
     const cells = $(row)
       .children('td')
@@ -24,13 +26,16 @@ function chess($: CheerioAPI, venue: string) {
     if (options.length !== 3 || cells[3].split('Tuition').length !== 4) return;
     for (const [, name, from, to] of options) {
       if (from !== start || to !== end) return;
-      rows.push(
-        date(
+      rows.push({
+        excerpt: cells.slice(0, 4).join('\n\n'),
+        title: cells[0],
+        site: cells[1],
+        ...date(
           name.startsWith('Full') ? 'Full day' : name,
           '2027-' + from.replace('/', '-'),
           '2027-' + to.replace('/', '-'),
         ),
-      );
+      });
     }
   }
   return rows;
@@ -143,4 +148,75 @@ export function compareRegistration(
     rows,
     { complete: true },
   );
+}
+
+// Restrict additive proposals to complete, cited half-day pairs for weeks
+// already listed at this venue. Keep the full-day hours. Never copy those
+// hours or the camp-wide fee onto a new option.
+export function stageChessOptions(html: string, text: string, venue: string, camp: Camp) {
+  if (
+    camp.websiteUrl !== 'https://tksdenver.jumbula.com/chess-camps' ||
+    camp.city !== 'Evergreen' ||
+    !['Wulf Recreation Center', 'The Buchanan Recreation Center'].includes(venue) ||
+    camp.schedules.some((row) => row.label !== 'Full day' || !row.startDate?.startsWith('2027-'))
+  )
+    return;
+  const $ = load(html);
+  $('script,style,noscript').remove();
+  const content = clean($('body').text());
+  if (
+    !content.includes('Summer 2027 Chess Camp Registration') ||
+    /cancelled|canceled|postponed|rescheduled|load more/i.test(content)
+  )
+    return;
+  const rows = chess($, venue);
+  if (!rows) return;
+  const saved = camp.schedules.map((s) => date(s.label, s.startDate, s.endDate));
+  const added = occurrenceAdditions(saved, rows, { complete: true });
+  if (
+    !added?.length ||
+    added.length !== saved.length * 2 ||
+    added.some(
+      (r) =>
+        !['Morning', 'Afternoon'].includes(r.key) ||
+        !saved.some((s) => s.start === r.start && s.end === r.end),
+    )
+  )
+    return;
+  const citations = [];
+  for (const r of rows) {
+    if (
+      !r.site.includes(', Evergreen, CO ') ||
+      !r.title.endsWith(' at the ' + venue.replace(/^The /, '') + '!')
+    )
+      return;
+    const result = resolveReviewExcerpt(r.excerpt, text);
+    if (result.state !== 'verified') return;
+    citations.push({ excerpt: r.excerpt, locator: result.locator });
+  }
+  const schedules = rows.map((r) => ({
+    label: r.key,
+    startDate: r.start,
+    endDate: r.end,
+    startTime: null,
+    endTime: null,
+    earlyDropOff: null,
+    latePickup: null,
+  }));
+  const changes = computeDiff(
+    camp,
+    { schedules },
+    {},
+    { schedules: citations[0].excerpt },
+    camp.fieldSources ?? {},
+    camp.websiteUrl,
+    { schedules: citations[0].locator },
+    { schedules: citations },
+  );
+  if (changes.schedules?.mode !== 'add_items') return;
+  const warning =
+    added.length +
+    ' new half-day options. Check pickup times and set separate half-day fees before publishing.';
+  changes.schedules.seasonWarning = warning;
+  return { changes, warning, matched: saved.length, added: added.length };
 }

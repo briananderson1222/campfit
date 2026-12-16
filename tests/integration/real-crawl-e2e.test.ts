@@ -2171,32 +2171,135 @@ it('refuses conflicting retry modes before setting up a paid provider', async()=
   expect(modelRequests()).toBe(0);
 });
 
-it('automatically skips only wholly redundant, untouched crawl proposals on published listings', async()=>{
-  const {resolveRedundantReviews}=await import('@/lib/admin/review-resolution');
-  const pool=getTestPool();
-  const run=await seedRun();
-  const make=async(slug:string,changes:CampChangeProposal['proposedChanges'])=>{
-    const campId=await seedCamp(slug);
-    return createProposal({campId,sourceUrl:CAMP_URL,rawExtraction:{},crawlRunId:run,extractionModel:'fixture',overallConfidence:0.5,proposedChanges:changes});
+it('automatically skips only wholly redundant, untouched crawl proposals on published listings', async () => {
+  const { resolveRedundantReviews } = await import('@/lib/admin/review-resolution');
+  const pool = getTestPool();
+  const run = await seedRun();
+  const make = async (slug: string, changes: CampChangeProposal['proposedChanges']) => {
+    const campId = await seedCamp(slug);
+    return createProposal({
+      campId,
+      sourceUrl: CAMP_URL,
+      rawExtraction: {},
+      crawlRunId: run,
+      extractionModel: 'fixture',
+      overallConfidence: 0.5,
+      proposedChanges: changes,
+    });
   };
-  const same={name:{old:'Before',new:CAMP_NAME}};
-  const id=await make('matched',same);
-  await make('mixed',{...same,city:{old:'Florissant',new:'Denver'}});
-  await make('unknown',{id:{old:null,new:'unknown'}});
-  await make('empty',{});
-  await make('lists',{schedules:{old:[],new:[]}});
-  await make('draft',same);
+  const same = { name: { old: 'Before', new: CAMP_NAME } };
+  const id = await make('matched', same);
+  await make('mixed', { ...same, city: { old: 'Florissant', new: 'Denver' } });
+  await make('unknown', { id: { old: null, new: 'unknown' } });
+  await make('empty', {});
+  await make('lists', { schedules: { old: [], new: [] } });
+  await make('draft', same);
   await pool.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE slug='draft'`);
-  await make('changed',same);
+  await make('changed', same);
   await pool.query(`UPDATE "Camp" SET "websiteUrl"='https://other.example' WHERE slug='changed'`);
-  const opened=await make('opened',same);
-  await getOrCreateSurveyReviewSessionForProposal((await getProposal(opened))!,{actorId:REVIEWER});
-  const feedback=await make('feedback',same);
-  await pool.query(`UPDATE "CampChangeProposal" SET "feedbackTags"=ARRAY['review'] WHERE id=$1`,[feedback]);
-  expect(await resolveRedundantReviews(20,true)).toMatchObject({eligible:1,skipped:0});
+  const opened = await make('opened', same);
+  await getOrCreateSurveyReviewSessionForProposal((await getProposal(opened))!, { actorId: REVIEWER });
+  const feedback = await make('feedback', same);
+  await pool.query(`UPDATE "CampChangeProposal" SET "feedbackTags"=ARRAY['review'] WHERE id=$1`, [feedback]);
+  expect(await resolveRedundantReviews(20, true)).toMatchObject({ eligible: 1, skipped: 0 });
   expect((await getProposal(id))!.status).toBe('PENDING');
-  expect(await resolveRedundantReviews(20,false)).toMatchObject({eligible:1,skipped:1});
-  expect(await getProposal(id)).toMatchObject({status:'SKIPPED',reviewedBy:null,appliedFields:[]});
-  expect(await resolveRedundantReviews(20,false)).toMatchObject({eligible:0,skipped:0});
+  expect(await resolveRedundantReviews(20, false)).toMatchObject({ eligible: 1, skipped: 1 });
+  expect(await getProposal(id)).toMatchObject({ status: 'SKIPPED', reviewedBy: null, appliedFields: [] });
+  expect(await resolveRedundantReviews(20, false)).toMatchObject({ eligible: 0, skipped: 0 });
   expect((await pool.query('SELECT * FROM "CampChangeLog"')).rows).toHaveLength(0);
+});
+
+it('stages only cited extra options and keeps all dates, times, prices and confidence unchanged', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-16T20:00Z'));
+  const id = await seedCamp(
+    'knight-school-wulf-recreation-center',
+    'The Knight School • Wulf Recreation Center',
+  );
+  const pool = getTestPool();
+  const url = 'https://tksdenver.jumbula.com/chess-camps';
+  await pool.query(`UPDATE "Camp" SET "websiteUrl"=$2,city='Evergreen' WHERE id=$1`, [id, url]);
+  await pool.query(
+    `INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate","startTime","endTime")
+    VALUES ($1,'Full day','2027-06-14','2027-06-18','9:00 AM','4:00 PM')`,
+    [id],
+  );
+  const row =
+    '<tr><td>Week 2: TKS Elementary Summer Chess Camp at the Wulf Recreation Center!</td>' +
+    '<td>Wulf Recreation Center, 5300 S Olive Rd, Evergreen, CO 80439, USA</td><td>Jun 14, 2027 - Jun 18, 2027</td><td>' +
+    ['Full Day', 'Morning', 'Afternoon']
+      .map((k) => '$245 Tuition - ' + k + ' Camp (06/14/2027-06/18/2027)')
+      .join(' ') +
+    '</td><td>Enroll</td></tr>';
+  const html = '<h2>Summer 2027 Chess Camp Registration</h2><table>' + row + '</table>';
+  const options = (body: string, stageAdditions = true) => ({
+    retryUrls: new Map([[id, url]]),
+    dateChecks: { ids: new Set([id]), captures: new Map(), stageAdditions },
+    fetchOptions: {
+      sleep: async () => {},
+      egressResolver: async () => [{ address: '93.184.216.34', family: 4 as const }],
+      egressResponseOracle: {
+        responses: [
+          {
+            urlSuffix: '/robots.txt',
+            body: 'User-agent: *\nDisallow:',
+            headers: { 'content-type': 'text/plain' },
+            repeat: true,
+          },
+          { body, headers: { 'content-type': 'text/html' }, repeat: true },
+        ],
+      },
+    },
+  });
+  expect((await crawl([id], options(html, false))).entry(id).status).toBe('error');
+  for (const bad of [
+    html.replaceAll('18', '19'),
+    html.replace('Morning', 'Evening'),
+    html.replace('</table>', row + '</table>'),
+    html + 'Cancelled',
+  ])
+    expect((await crawl([id], options(bad))).entry(id).status).toBe('error');
+  const race = await crawl([id], {
+    ...options(html),
+    onProgress: async (event) => {
+      if (event.type === 'camp_processing')
+        await pool.query(`UPDATE "CampSchedule" SET "earlyDropOff"='8 AM' WHERE "campId"=$1`, [id]);
+    },
+  });
+  expect(race.entry(id).status, race.entry(id).error ?? undefined).toBe('review_preserved');
+  expect(await proposalsFor(id)).toEqual([]);
+  await pool.query(`UPDATE "CampSchedule" SET "earlyDropOff"=NULL WHERE "campId"=$1`, [id]);
+  const result = await crawl([id], options(html));
+  expect(result.entry(id)).toMatchObject({ status: 'ok', fieldsChanged: ['schedules'], proposals: 1 });
+  expect(result.run.newProposals).toBe(1);
+  const [item] = await proposalsFor(id);
+  expect(item.status).toBe('PENDING');
+  expect(item.proposedChanges.schedules).toMatchObject({
+    mode: 'add_items',
+    new: [
+      { label: 'Full day', startTime: '9:00 AM', endTime: '4:00 PM' },
+      { label: 'Morning', startTime: null, endTime: null },
+      { label: 'Afternoon', startTime: null, endTime: null },
+    ],
+  });
+  const { exactProposalSnapshot } = await import('@/lib/admin/review-apply');
+  const proof = await exactProposalSnapshot(item);
+  expect(item.proposedChanges.schedules.rowCitations).toHaveLength(3);
+  for (const quote of item.proposedChanges.schedules.rowCitations!)
+    expect(proof.citation.text).toContain(quote.excerpt);
+  expect((await pool.query('SELECT * FROM "CampSchedule" WHERE "campId"=$1', [id])).rows).toHaveLength(1);
+  expect(
+    (
+      await pool.query(
+        'SELECT * FROM "Camp" WHERE id=$1 AND "lastCrawledAt" IS NOT NULL AND "lastVerifiedAt" IS NULL',
+        [id],
+      )
+    ).rowCount,
+  ).toBe(1);
+  expect(isBatchSelectableFieldClaim(item.proposedChanges.schedules, true, 'schedules')).toBe(false);
+  await pool.query(`UPDATE "CampChangeProposal" SET status='REJECTED' WHERE id=$1`, [item.id]);
+  const declined = await crawl([id], options(html));
+  expect(declined.entry(id).status).toBe('review_preserved');
+  expect(await proposalsFor(id)).toHaveLength(1);
+  expect(modelRequests()).toBe(0);
 });
