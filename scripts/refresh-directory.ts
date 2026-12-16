@@ -1,3 +1,4 @@
+import { recoverProgramFacts } from '@/lib/admin/program-recovery';
 import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { resolveRedundantReviews } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
@@ -36,6 +37,12 @@ async function refresh() {
   if (!!cutoffRun !== (process.env.REFRESH_SCOPE === 'retry-cutoffs') || (cutoffRun && campSlugs))
     throw Object.assign(new Error('Check cutoff operation'), { code: 'INVALID_CUTOFF_OPERATION' });
   const dry = process.env.DRY_RUN !== 'false';
+  if (process.env.REFRESH_SCOPE === 'check-facts') {
+    const result = await recoverProgramFacts({slugs:campSlugs ?? []}, dry);
+    log('Program facts', JSON.stringify(result));
+    if (result.eligible !== campSlugs?.length || result.unreadable || result.changed) process.exitCode=1;
+    return;
+  }
   const cleanup = process.env.REFRESH_SCOPE === 'resolve-reviews';
   if (cleanup || (scheduled && !retryDates)) {
     log('Redundant reviews',JSON.stringify(await resolveRedundantReviews(limit, dry)));
@@ -257,6 +264,11 @@ async function refresh() {
       process.exitCode = 1;
       break;
     }
+  }
+  // Only try the bounded fallback after an ordinary daily read actually failed.
+  if (scheduled && totals.errors) {
+    const result = await recoverProgramFacts({dailyIds:targets.map(t=>t.id)},false);
+    log('Program facts',JSON.stringify(result));
   }
   if (strictDates && (totals.processed !== targets.length || totals.errors || totals.preserved)) process.exitCode = 1;
   if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;

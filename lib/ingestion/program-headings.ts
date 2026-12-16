@@ -20,3 +20,10 @@ export function providerHeading(url: string, community: string, slug: string, li
   const heading = headings.get(slug);
   if (heading && listing === 'Lakewood • ' + heading) return heading;
 }
+
+export const ageCheck = 'traverse:program-ages-v1';
+export const openingCheck = 'traverse:registration-opening-v1';
+export function factLabel(model?: string | null) {
+  if (model === ageCheck) return 'Program ages or grades only';
+  if (model === openingCheck) return 'Public registration opening only';
+}

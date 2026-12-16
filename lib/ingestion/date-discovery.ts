@@ -344,6 +344,11 @@ export async function captureComparison(id: string, url: string, store: ReturnTy
   return capture(id,url,false,undefined,false,store);
 }
 
+export async function captureProgramFacts(id: string, url: string, store: ReturnType<typeof createCampfitSnapshotStore>) {
+  if (!id.startsWith('facts-') || discoveryRoot(url) !== url || bookingPage(url)) return {error:'policy'};
+  return capture(id,url,false,undefined,false,store,true);
+}
+
 export function dateReader(renderImpl?: RenderImpl, store = createCampfitSnapshotStore()) {
   const cache = new Map<string, ReturnType<typeof capture>>();
   // A source's guard can reject robots lookups on other origins.
