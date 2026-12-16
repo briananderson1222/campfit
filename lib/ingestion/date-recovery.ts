@@ -2,8 +2,8 @@ import { discoveryLinks } from '@kontourai/directory';
 import { load } from 'cheerio';
 import { bookingPage, discoveryRoot, unrelatedSchedule } from './date-links';
 
-// A redirect is evidence of a move, never proof of ownership. Only a separate
-// stored provider website can authorize a probe of a different host.
+// A redirect is evidence of a move, never proof of ownership. A replacement
+// candidate requires the stored provider site. Program monitors are separate.
 export function movedPage(root: string, target: string, provider?: string | null) {
   const url = URL.parse(target);
   if (

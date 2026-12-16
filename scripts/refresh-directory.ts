@@ -1,3 +1,4 @@
+import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { resolveRedundantReviews } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
@@ -52,26 +53,57 @@ async function refresh() {
     if (!dry && batch.length) {
       if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
       const read=dateReader(retryDates ? undefined : tryCreateCampfitRenderImpl());
-      const counts={reviewOnly:0,checked:0,changed:0,failed:0,links:0,readable:0,rendered:0,leads:0,added:0};
+      const counts = {
+        monitored: 0,
+        ageDifferences: 0,
+        olderSeasons: 0,
+        reviewOnly: 0,
+        checked: 0,
+        changed: 0,
+        failed: 0,
+        links: 0,
+        readable: 0,
+        rendered: 0,
+        leads: 0,
+        added: 0,
+      };
       for (const row of batch) {
         try {
-          const pages=await read(row.id,discoveryRoot(row.websiteUrl)!,row.watch.observeOnly ? null : row.watch.booking,{
-            provider:row.watch.providerSite,name:row.name,city:row.watch.city!,address:row.watch.address!
-          },row.watch.requiresRender);
-          counts.added+=await recordDateCheck(row,pages);
+          const pages = await read(
+            row.id,
+            discoveryRoot(row.websiteUrl)!,
+            row.watch.observeOnly ? null : row.watch.booking,
+            {
+              area: row.area,
+              slug: row.watch.slug,
+              provider: row.watch.providerSite,
+              name: row.name,
+              city: row.watch.city!,
+              address: row.watch.address!,
+            },
+            row.watch.requiresRender,
+          );
+          counts.added += await recordDateCheck(row, pages);
           counts.checked++;
-          if(row.watch.observeOnly)counts.reviewOnly++;
-          counts.links+=pages.length-1;
-          if(pages[0].ref)counts.readable++;
-          if(pages[0].rendered)counts.rendered++;
-          if(dateLeads(pages,summerYear(new Date())).length)counts.leads++;
-        }catch(e){
-          if(e instanceof WatchConflict)counts.changed++;
+          const monitor = monitoredPage(pages);
+          if (monitor) {
+            counts.monitored++;
+            if (monitor.providerAges && row.watch.listedAges && monitor.providerAges !== row.watch.listedAges)
+              counts.ageDifferences++;
+            if (monitor.scheduleYear && monitor.scheduleYear < summerYear(new Date())) counts.olderSeasons++;
+          }
+          if (row.watch.observeOnly || pages.some((p) => p.monitor)) counts.reviewOnly++;
+          counts.links += pages.length - 1;
+          if (pages[0].ref) counts.readable++;
+          if (pages[0].rendered) counts.rendered++;
+          if (dateLeads(pages, summerYear(new Date())).length) counts.leads++;
+        } catch (e) {
+          if (e instanceof WatchConflict) counts.changed++;
           else counts.failed++;
         }
       }
       log('Date observations',JSON.stringify(counts));
-      if(counts.failed || (counts.checked && !counts.readable)) process.exitCode=1;
+      if(counts.failed || (counts.checked && !counts.readable && !counts.monitored)) process.exitCode=1;
     }
     if(!scheduled || retryDates)return;
   }

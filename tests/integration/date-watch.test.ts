@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { refreshPlan, dateBatch } from '@/lib/admin/refresh-plan';
 import { recordDateCheck, updateDateWatch, WatchConflict } from '@/lib/admin/date-watch';
@@ -32,6 +32,7 @@ beforeEach(async () => {
     VALUES ('test','river','River','denver','SUMMER_DAY','NATURE','${root}','1 Main','watch')`);
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await query('TRUNCATE "Camp", "Provider", "SurfaceClaimDefinition" CASCADE');
 });
 
@@ -254,4 +255,45 @@ it('drops an in-flight observation when the review closes or changes', async () 
   const during = await current();
   await query('DELETE FROM "CampChangeProposal"');
   await expect(recordDateCheck(during, pages())).rejects.toThrow(WatchConflict);
+});
+
+it('rechecks a previously moved program once, preserving the pending review and public age range', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-16T20:00:00Z'));
+  const source = 'https://www.ilmadventures.com/kids-surf-camp-denver-co';
+  const target = 'https://www.islandlakeadventures.com/surf-camp';
+  await query(`UPDATE "Camp" SET name='Wake Surf Camp (Grommet Surf Camp)',slug='wake-surf-camp-grommet-surf-camp',
+    city='Denver',address='Cherry Creek Reservoir/Horsetooth',"websiteUrl"='${source}';
+    INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge") VALUES ('test','Ages 8-14',8,14)`);
+  await proposal('schedules');
+  const moved = { url: source, error: 'redirect', movedHost: new URL(target).hostname };
+  await recordDateCheck(await current(), [moved]);
+  await query(`UPDATE "DateWatch" SET happened='2026-12-16T19:50:00Z'`);
+  expect((await current()).watch.monitorDue).toBe(false);
+  await query(`UPDATE "DateWatch" SET happened='2026-12-16T19:40:00Z'`);
+  const retry = await current();
+  expect(retry.watch).toMatchObject({ monitorDue: true, observeDue: true, listedAges: '8–14' });
+  expect(dateBatch([retry], 1, true)).toEqual([]);
+  const monitor = {
+    ...pages()[0],
+    url: target,
+    final: target,
+    monitor: true,
+    providerAges: '6–14',
+    scheduleYear: 2026,
+  };
+  expect(await recordDateCheck(retry, [{ ...moved, moveChecked: true }, monitor])).toBe(0);
+  await query(`UPDATE "DateWatch" SET happened='2026-12-16T19:35:00Z'`);
+  const result = await current();
+  expect(result).toMatchObject({
+    pending: true,
+    dates: false,
+    websiteUrl: source,
+    completed: null,
+    watch: { monitorDue: false, observeDue: false, listedAges: '8–14' },
+  });
+  expect(result.watch.proof[1]).toMatchObject({ monitor: true, reviewOnly: true, providerAges: '6–14' });
+  await query('DELETE FROM "CampChangeProposal"');
+  await expect(act('replace', target)).rejects.toThrow(WatchConflict);
+  await expect(act('review', 'no-dates')).rejects.toThrow(WatchConflict);
 });

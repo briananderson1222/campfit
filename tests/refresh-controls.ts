@@ -8,12 +8,20 @@ export async function expectRefreshFilters(page: Page, expectUnreadable = false)
     .toHaveAttribute('href', '/admin/crawls/coverage?view=openings');
   await filters.getByRole('link', { name: /^Public without dates/ }).click();
   await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
+  const moves = filters.getByRole('link', { name: /^Moved sites \([1-9]/ });
+  if (await moves.count()) {
+    await moves.click();
+    await expect(page.getByRole('heading', { name: 'Moved sites', exact: true })).toBeVisible();
+    await expect(page.locator('details[open]').first()).toBeVisible();
+    await filters.getByRole('link', { name: /^Public without dates/ }).click();
+    await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
+  }
   const sources=page.getByRole('link',{name:/^Review \d+ unreadable date sources?$/});
   if (expectUnreadable) await expect(sources).toBeVisible();
   if (await sources.count()) {
     await sources.click();
     await expect(page.getByRole('heading',{name:'Unreadable date sources',exact:true})).toBeVisible();
-    await expect(page.locator('summary').filter({hasText:'Source unreadable'}).first()).toBeVisible();
+    await expect(page.locator('summary').filter({hasText:/Source (unreadable|moved)/}).first()).toBeVisible();
   }
   const partial=page.getByRole('link',{name:/^\d+ listings? (?:has|have) unreadable linked pages$/});
   if(await partial.count()) {

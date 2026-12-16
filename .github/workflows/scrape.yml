@@ -14,14 +14,14 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, stage-dates, inspect-dates, discover-dates]
+        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
         default: glm-5.2
         options: [glm-5.2, glm-5.4]
       limit:
-        description: "Maximum existing listings to refresh (1–300, up to 30 for discover-dates, compare-reviews, observe-reviews or resolve-reviews)"
+        description: "Maximum existing listings to refresh (1–300, up to 30 for inspect-sources, discover-dates, compare-reviews, observe-reviews or resolve-reviews)"
         type: number
         default: 5
       dry_run:
@@ -29,7 +29,7 @@ on:
         type: boolean
         default: true
       camp_slugs:
-        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates, stage-dates, inspect-dates and discover-dates, optional for refresh, stale-reviews, retry-setup or retry-extraction)"
+        description: "Camp slugs, comma-separated (required for retry-empty, retry-match, check-dates, stage-dates, inspect-dates, inspect-sources and discover-dates, optional for refresh, stale-reviews, retry-setup or retry-extraction)"
         type: string
         required: false
       cutoff_run:
@@ -66,10 +66,10 @@ jobs:
 
       - name: Validate selection
         if: >-
-          ((inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'stage-dates' || inputs.operation == 'check-dates' || inputs.operation == 'inspect-dates' || inputs.operation == 'discover-dates') && inputs.camp_slugs == '') ||
-          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'stale-reviews' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'stage-dates' && inputs.operation != 'check-dates' && inputs.operation != 'inspect-dates' && inputs.operation != 'discover-dates')
+          ((inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'stage-dates' || inputs.operation == 'check-dates' || inputs.operation == 'inspect-sources' || inputs.operation == 'inspect-dates' || inputs.operation == 'discover-dates') && inputs.camp_slugs == '') ||
+          (inputs.camp_slugs != '' && inputs.operation != 'refresh' && inputs.operation != 'stale-reviews' && inputs.operation != 'retry-setup' && inputs.operation != 'retry-extraction' && inputs.operation != 'retry-empty' && inputs.operation != 'retry-match' && inputs.operation != 'stage-dates' && inputs.operation != 'check-dates' && inputs.operation != 'inspect-sources' && inputs.operation != 'inspect-dates' && inputs.operation != 'discover-dates')
         run: |
-          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates, stage-dates, inspect-dates and discover-dates and optional only for refresh, stale-reviews, retry-setup and retry-extraction."
+          echo "::error::Camp slugs are required for retry-empty, retry-match, check-dates, stage-dates, inspect-dates, inspect-sources and discover-dates and optional only for refresh, stale-reviews, retry-setup and retry-extraction."
           exit 1
 
       - name: Checkout
@@ -129,9 +129,15 @@ jobs:
 
       # Explicit inspection reads provider pages, with no model or snapshot credentials.
       - name: Inspect dates without recording results
-        if: inputs.operation == 'inspect-dates'
-        run: pnpm exec tsx scripts/inspect-dates.ts
+        if: inputs.operation == 'inspect-dates' || inputs.operation == 'inspect-sources'
+        run: |
+          if [[ "$OPERATION" == inspect-sources ]]; then
+            pnpm exec tsx scripts/inspect-sources.ts
+          else
+            pnpm exec tsx scripts/inspect-dates.ts
+          fi
         env:
+          OPERATION: ${{ inputs.operation }}
           REFRESH_CAMP_SLUGS: ${{ inputs.camp_slugs }}
           REFRESH_LIMIT: ${{ inputs.limit }}
           PGHOST: ${{ secrets.PGHOST }}

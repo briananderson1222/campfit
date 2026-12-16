@@ -1,9 +1,10 @@
+import { monitorEligible, programMove, programSignals } from './program-moves';
 import { movedPage, sitemapTargets } from './date-recovery';
 import { fetchProgramPage } from './program-page';
 import { incompleteScheduleError } from './schedule-response';
 import { load } from 'cheerio';
 import { corroborate, discoveryLinks } from '@kontourai/directory';
-import { buildSnapshotSourceRef, fetchSource, type RenderImpl } from '@kontourai/traverse/fetch';
+import { buildSnapshotSourceRef, fetchSource, type RenderImpl, type RobotsRules } from '@kontourai/traverse/fetch';
 import { createGuardedFetch, EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 import { denverDate, summerYear } from '@/lib/types';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
@@ -71,12 +72,16 @@ export function dateLinks(html: string, root: string, approved: string | null, v
     .slice(0, 3);
 }
 
-export type Subject = { provider?: string | null; name: string; city: string; address: string };
+export type Subject = { area?: string; slug?: string; provider?: string | null; name: string; city: string; address: string };
 export type DatePage = {
   url: string;
   rendered?: boolean;
   final?: string;
   movedHost?: string;
+  monitor?: boolean;
+  moveChecked?: boolean;
+  providerAges?: string;
+  scheduleYear?: number;
   warnings?: string[];
   replacement?: 'provider' | 'sitemap';
   error?: string;
@@ -202,7 +207,7 @@ export function agreedDates(root: string, booking: string | null, pages: DatePag
     !pages.some((p) => p.url === booking) ||
     pages.some(
       (p) =>
-        p.reviewOnly || p.replacement ||
+        p.reviewOnly || p.monitor || p.replacement ||
         // The browser records the requested URL but cannot attest the
         // final navigation URL. Keep rendered dates as review leads.
         p.rendered ||
@@ -262,7 +267,11 @@ async function capture(
   renderImpl?: RenderImpl,
   requiresRender = false,
   store = createCampfitSnapshotStore(),
+  exact = false,
+  robotsCache = new Map<string, RobotsRules>(),
 ): Promise<Omit<DatePage, 'url'> & { html?: string; moved?: string }> {
+  const robotsUrl = new URL('/robots.txt', url).href;
+  let robotsRead = false;
   let moved: string | undefined;
   let failure: string | undefined;
   const acquire = sitemap ? fetchSource : fetchProgramPage;
@@ -270,12 +279,15 @@ async function capture(
     { id, url, render: requiresRender, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
     {
       renderImpl,
+      // A guarded redirect may block the other origin's robots request.
+      // Never reuse that fallback when independently checking a program.
+      robotsCache,
       fetch: async (input, init) => {
         const target = new URL(input);
         const site = (u: URL) => u.hostname.replace(/^www\./, '');
         if (
           input !== url &&
-          (site(target) !== site(new URL(url)) ||
+          ((exact && input !== robotsUrl) || site(target) !== site(new URL(url)) ||
             discoveryRoot(input) !== input ||
             (bookingPage(url) && target.pathname !== '/robots.txt'))
         ) {
@@ -284,9 +296,16 @@ async function capture(
           throw new Error('Unexpected destination');
         }
         // A robots lookup may have failed before a separate page request.
+        moved = undefined;
         failure = undefined;
         try {
-          return await fetchPublic(input, init);
+          if (exact && input === url && !robotsRead) {
+            failure = 'robots-unavailable';
+            throw new Error('Cannot confirm program page access');
+          }
+          const response = await fetchPublic(input, init);
+          if (exact && input === robotsUrl) robotsRead = [200, 404, 410].includes(response.status);
+          return response;
         } catch (e) {
           if (e instanceof EgressUrlPolicyError) {
             if (e.code === 'DNS_FAILURE') failure = 'dns';
@@ -325,11 +344,17 @@ export async function captureComparison(id: string, url: string, store: ReturnTy
   return capture(id,url,false,undefined,false,store);
 }
 
-export function dateReader(renderImpl?: RenderImpl) {
+export function dateReader(renderImpl?: RenderImpl, store = createCampfitSnapshotStore()) {
   const cache = new Map<string, ReturnType<typeof capture>>();
+  // A source's guard can reject robots lookups on other origins.
+  // Share rules between its own pages only.
+  const robots = new Map<string, Map<string, RobotsRules>>();
   function read(id: string, url: string, sitemap = false, renderer?: RenderImpl, force = false) {
     const key = (sitemap ? 'xml:' : force ? 'browser:' : renderer ? 'provider:' : 'page:') + url;
-    const pending = cache.get(key) ?? capture(id, url, sitemap, renderer, force);
+    const origin = new URL(url).origin;
+    const rules = robots.get(origin) ?? new Map<string, RobotsRules>();
+    robots.set(origin, rules);
+    const pending = cache.get(key) ?? capture(id, url, sitemap, renderer, force, store, false, rules);
     cache.set(key, pending);
     if (cache.size > 12) cache.delete(cache.keys().next().value!);
     return pending;
@@ -350,9 +375,34 @@ export function dateReader(renderImpl?: RenderImpl) {
         ...meta,
         replacement,
         movedHost: redirect?.host,
+        ...(redirect && monitorEligible(root,subject,Date.now(),redirect.host) ? { moveChecked: true } : {}),
         ...(html ? readDatePage(html, subject, new Date()) : {}),
       });
       if (replacement || bookingPage(root)) continue;
+      if (url === root && moved && redirect && meta.error === 'redirect') {
+        const rule = programMove(root, subject, Date.now(), { host: redirect.host, landing: moved });
+        if (rule) {
+          // One independently selected page. Do not follow further moves,
+          // discover links, render scripts or grant any publication rights.
+          const result = await capture('monitor-' + id, rule.page, false, undefined, false, store, true);
+          const signals = result.html && result.final === rule.page && programSignals(rule, result.html);
+          const monitor = { url: rule.page, monitor: true, reviewOnly: true };
+          if (!result.html || !signals) {
+            pages.push({ ...monitor, error: result.error ?? 'program-changed' });
+          } else {
+            pages.push({
+              ...monitor,
+              ref: result.ref,
+              hash: result.hash,
+              at: result.at,
+              final: result.final,
+              ...signals,
+              ...readDatePage(result.html, subject, new Date()),
+            });
+          }
+          break;
+        }
+      }
       if (url === root && redirect?.candidate) {
         replacement = 'provider';
         urls.push(redirect.candidate);

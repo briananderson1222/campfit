@@ -1,3 +1,4 @@
+import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { SAME_VALUE_SQL, UNSTARTED_REVIEW_SQL } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summerYear } from '@/lib/types';
@@ -159,6 +160,8 @@ async function report() {
           if (watch.hold && !watch.observeOnly) return 'checkSource';
           if (watch.observeDue) return 'observeDuringReview';
           if (watch.due) return 'discoverDates';
+          if (monitoredPage(watch.proof))
+            return dateLeads(watch.proof, season).length ? 'checkDateLead' : 'reviewMovedSite';
           if (watch.proof[0]?.error) return 'unreadable';
           if (dateLeads(watch.proof, season).length) return 'checkDateLead';
           if (watch.revisit || watch.proof.some(page => page.announcementYear === season)) return 'awaitRelease';
@@ -166,6 +169,19 @@ async function report() {
         })),
       }));
       console.log('Adaptive cutoff retries by run', JSON.stringify(groupCounts(plan.map(row => row.cutoffRetry?.started))));
+      const monitored = missing.filter((r) => monitoredPage(r.watch.proof));
+      console.log(
+        'Program moves',
+        JSON.stringify({
+          due: missing.filter((r) => r.watch.monitorDue).length,
+          checked: monitored.length,
+          ageDifferences: monitored.filter((r) => {
+            const ages = monitoredPage(r.watch.proof)?.providerAges;
+            return ages && r.watch.listedAges && ages !== r.watch.listedAges;
+          }).length,
+          failed: missing.filter((r) => r.watch.proof.some((p) => p.monitor && p.error)).length,
+        }),
+      );
       console.log('Date discovery',JSON.stringify({
         missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),
         unreadable:groupCounts(missing.map(r=>r.watch.proof[0]?.error)),
