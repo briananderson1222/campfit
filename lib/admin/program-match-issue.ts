@@ -1,3 +1,11 @@
+export function scheduleIssue(error:string){
+  const counts=/^traverse-recrawl:program-mismatch: sessions (\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(error);
+  if(!counts)return;
+  const [,same,added,missing,changed]=counts;
+  return {label:'Schedule differs',detail:
+    [same+' matched',added+' provider only',missing+' listing only',changed+' changed'].join(' · ')+'. Check both schedules before editing. A renamed session can appear on both sides.'};
+}
+
 // Historical errors can contain arbitrary source text. Only expose known
 // evidence patterns here. Never infer that a camp closed or a field is wrong.
 export function programMatchIssue(error: string, heading?: string) {

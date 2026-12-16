@@ -240,8 +240,8 @@ function summarizeMetricValue(value: unknown): string {
 }
 
 export async function getDashboardMetrics(): Promise<{
-  approvalRate: number;
-  avgConfidence: number;
+  approvalRate: number|null;
+  avgConfidence: number|null;
   siteFailureRates: { host: string; failureRate: number; total: number }[];
   fieldRejectionRates: { field: string; rejectionRate: number; total: number }[];
 }> {
@@ -294,8 +294,8 @@ export async function getDashboardMetrics(): Promise<{
   const total = Number(approved) + Number(rejected);
 
   return {
-    approvalRate: total > 0 ? Math.round((Number(approved) / total) * 100) / 100 : 0,
-    avgConfidence: Math.round((Number(confidenceResult.rows[0]?.avg ?? 0)) * 100) / 100,
+    approvalRate: total > 0 ? Math.round((Number(approved) / total) * 100) / 100 : null,
+    avgConfidence: confidenceResult.rows[0]?.avg == null ? null : Math.round(Number(confidenceResult.rows[0].avg) * 100) / 100,
     siteFailureRates: siteResult.rows.map(r => ({
       host: r.host,
       total: Number(r.total),

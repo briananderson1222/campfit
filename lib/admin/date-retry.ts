@@ -30,6 +30,6 @@ export function dateRetryProgram(
   )
     return;
   const kind = classifyError(row.latestError);
-  if (kind !== 'AMBIGUOUS_MATCH' && kind !== 'NO_ITEMS') return;
+  if (kind !== 'AMBIGUOUS_MATCH' && kind !== 'NO_ITEMS' && kind !== 'EXTRACTION_FAILED') return;
   return dateProgram(row.websiteUrl, row.communitySlug, row.campSlug, row.campName);
 }

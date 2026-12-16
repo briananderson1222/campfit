@@ -3,7 +3,7 @@
 import { retryCrawl } from './retry';
 import type { UncrawlableCampRow } from '@/lib/admin/crawl-failure-repository';
 import { dateRetryProgram } from '@/lib/admin/date-retry';
-import { priorHeadingIssue, programMatchIssue } from '@/lib/admin/program-match-issue';
+import { priorHeadingIssue, programMatchIssue, scheduleIssue } from '@/lib/admin/program-match-issue';
 import { DecisionForm } from '../directory/decision';
 import { providerHeading } from '@/lib/ingestion/program-headings';
 import { classifyError, crawlResultLabels } from '@/lib/admin/crawl-error-kind';
@@ -484,6 +484,7 @@ export function CrawlFailuresTable({
                 retryingFor === row.campId;
               const datesOnly = dateRetryProgram({ ...row, websiteUrl: savedUrl }, year);
               const focused =
+                !datesOnly &&
                 !row.requiresRender &&
                 kind === 'EXTRACTION_FAILED' &&
                 !row.pendingReview &&
@@ -515,7 +516,7 @@ export function CrawlFailuresTable({
                 !changedSource &&
                 (kind === 'MISSING_PAGE' || kind === 'INVALID_URL' || !savedUrl);
               const prior = !changedSource ? priorHeadingIssue(row.priorHeading, year) : undefined;
-              const issue = prior ?? (setupFailure
+              const issue = prior ?? (!changedSource && scheduleIssue(row.latestError) || undefined) ?? (setupFailure
                 ? { label: 'Crawl setup failed', detail: 'The crawler could not start. Retry after checking the model and storage settings.' }
                 : kind === 'AMBIGUOUS_MATCH' ? programMatchIssue(row.latestError, heading) : null);
               const canRecrawl =

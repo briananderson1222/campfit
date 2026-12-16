@@ -513,7 +513,10 @@ export function skipEligibleFingerprint(
 }
 
 async function prepareKnownCrawl(options: CrawlOptions, camps: KnownCampRow[]) {
-  const dates = options.retryUrls && !options.retryExtraction ? options.dateChecks : undefined;
+  if (options.dateChecks && (!options.retryUrls || options.retryExtraction)) {
+    throw new Error('A date check requires a guarded retry without model extraction.');
+  }
+  const dates = options.dateChecks;
   const snapshotStore = crawlStore();
   if (!camps.length || (!options.discover && dates && camps.every(c => dates.ids.has(c.id)))) {
     return { dates, snapshotStore, setting: -1 };
@@ -701,7 +704,7 @@ async function runKnownCampStrategy(
                 requiresRender: camp.requiresRender,
                 // A stale-review sweep needs fresh evidence even if the page
                 // matches a prior crawl whose saved snapshot is gone.
-                priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || !!options.retryUrls || !!options.staleReviewsOnly),
+                priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || (!!options.retryUrls && options.trigger !== 'SCHEDULED') || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
               }));
           if (budget.calls) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);

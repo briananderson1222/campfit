@@ -289,3 +289,38 @@
 .admin-workspace .dialog__close { width: 2.25rem; height: 2.25rem; }
 .admin-workspace .btn:disabled { opacity: .55; cursor: not-allowed; }
 .admin-workspace .dialog .btn { text-transform: none; font-size: .875rem; font-weight: 600; }
+
+/* Fixed meanings across dashboard charts, in both palettes. */
+.admin-workspace {
+  --ops-pine: #21705c;
+  --ops-sky: #4176ad;
+  --ops-gold: #bd801d;
+  --ops-rust: #b94534;
+  --ops-slate: #697788;
+}
+.dark .admin-workspace {
+  --ops-pine: #7bd3b7;
+  --ops-sky: #89bdf5;
+  --ops-gold: #f5ca76;
+  --ops-rust: #ff9788;
+  --ops-slate: #a4b4c6;
+}
+.ops-pine { background:var(--ops-pine); }
+.ops-sky { background:var(--ops-sky); }
+.ops-gold { background:var(--ops-gold); }
+.ops-rust { background:var(--ops-rust); }
+.ops-slate { background:var(--ops-slate); }
+.ops-plot {
+  background-image: linear-gradient(to top,color-mix(in srgb,currentColor 13%,transparent) 1px,transparent 1px);
+  background-size:100% 25%;
+}
+.ops-choice:hover,.ops-column:hover,.ops-column[aria-pressed=true] {
+  background:color-mix(in srgb,var(--ops-sky) 14%,transparent);
+}
+.ops-choice[aria-pressed=true] {background:var(--ops-pine);color:white}
+.dark .admin-workspace .ops-choice[aria-pressed=true] {color:var(--night-canvas)}
+.ops-column[aria-pressed=true],.ops-column:focus-visible {
+  outline:2px solid var(--ops-sky);
+  outline-offset:-1px;
+  border-radius:4px;
+}

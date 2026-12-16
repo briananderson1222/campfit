@@ -1,3 +1,6 @@
+import { compareRegistration } from './registration-tables';
+import { linkedCalendar, compareEvidenceDigest, compareScheduleEvidence } from './schedule-evidence';
+import { compareCatalog } from './catalog-schedules';
 import { compareBoulderSchedule, linkedBoulderSchedule } from './boulder-schedule';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
 import { compareDiscoveryLink, comparePassWeeks } from './denver-program-dates';
@@ -154,8 +157,23 @@ export function compareProgramDates(
   program: Program,
   camp: Pick<Camp, 'city' | 'schedules'>,
   html?: string,
+  report?: (m: NonNullable<ReturnType<typeof compareCatalog>>) => void,
 ) {
   if (camp.city !== program.city) return;
+  if (program.reader === 'calendar') return;
+  if (program.reader === 'table') {
+    const result = html && compareRegistration(html, program.venue, camp.schedules, program.grades);
+    if (result) report?.(result);
+    return result && result.exact ? result.matched : undefined;
+  }
+  if (program.reader === 'static')
+    return html ? compareScheduleEvidence(html, program.slug, camp.schedules) : undefined;
+  if (program.reader === 'catalog') {
+    if (!html) return;
+    const result = compareCatalog(html, program.source, program.venue, program.school, camp.schedules);
+    if (result) report?.(result);
+    return result?.exact ? result.matched : undefined;
+  }
   if (program.reader === 'cu') return; // Requires a separate verified PDF capture.
   if (program.reader === 'du') return html ? comparePassWeeks(html, camp.schedules) : undefined;
   if (program.reader === 'dps')
@@ -228,24 +246,39 @@ export async function checkProgram(
   pages.set(opts.websiteUrl, page);
   const data = await page;
   let count: number | undefined;
+  let differences: string | undefined;
   let document;
   let link;
   if (data.text && summerYear(new Date()) === 2027) {
-    if (program.reader === 'cu') {
-      const schedule = linkedBoulderSchedule(data.html, opts.websiteUrl, program.ages);
-      if (schedule) {
-        link = schedule.url;
+    if (program.reader === 'cu' || program.reader === 'calendar') {
+      link =
+        program.reader === 'cu'
+          ? linkedBoulderSchedule(data.html, opts.websiteUrl, program.ages)?.url
+          : linkedCalendar(data.html, opts.websiteUrl, program.documentUrl, program.label);
+      if (link) {
         const pdf = pages.get(link) ?? capture(opts, link);
         pages.set(link, pdf);
         document = await pdf;
-        count = compareBoulderSchedule(program.ages, document.hash, opts.current);
+        count =
+          program.reader === 'cu'
+            ? compareBoulderSchedule(program.ages, document.hash, opts.current)
+            : opts.current.city === program.city
+              ? compareEvidenceDigest(document.hash, program.slug, opts.current.schedules)
+              : undefined;
       }
-    } else count = compareProgramDates(data.text, program, opts.current, data.html);
+    } else
+      count = compareProgramDates(data.text, program, opts.current, data.html, (result) => {
+        if (!result.exact && !result.invalid && !result.duplicates)
+          differences =
+            'traverse-recrawl:program-mismatch: sessions ' +
+            [result.matched, result.added, result.missing, result.changed].join('/');
+      });
   }
   const error = count
     ? null
     : (data.error ??
       document?.error ??
+      differences ??
       'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
   return {
     ok: !!count,
@@ -259,6 +292,9 @@ export async function checkProgram(
     warnings: [],
     operatorWarnings: count
       ? [
+          ...(program.reader === 'catalog' && program.school
+            ? ['The school-year heading is outdated. Only individually dated 2027 days were compared.']
+            : []),
           program.heading +
             ' · ' +
             count +
