@@ -423,3 +423,66 @@ it('requires Traverse to read the body module and detects changes to its table l
   expect(scheduleDigest(html.replace('<td>', '<td colspan=2>'), 'body', text)).not.toBe(digest);
   expect(scheduleDigest(html, 'body', text + ' Cancelled 2027')).not.toBe(digest);
 });
+
+it('reports only capture categories and preserves HTTP failures for retry decisions', async () => {
+  const websiteUrl = 'https://curiousjane.fun/colorado/';
+  const program = dateProgram(websiteUrl, 'denver', 'curious-jane', 'Curious Jane')!;
+  for (const status of [403, 404, 503]) {
+    const captures: unknown[] = [];
+    const result = await checkProgram(
+      {
+        campId: 'example',
+        websiteUrl,
+        current: { city: 'Denver', schedules: [session] },
+        store: createInMemorySnapshotStore(),
+        onCapture: (details) => captures.push(details),
+        fetchOptions: {
+          robotsCache: new Map(),
+          politenessState: new Map(),
+          sleep: async () => {},
+          fetch: async (url) =>
+            url.endsWith('/robots.txt')
+              ? new Response('User-agent: *')
+              : new Response('private site content', { status, headers: { 'Content-Type': 'text/html' } }),
+        },
+      },
+      program,
+      new Map(),
+    );
+    expect(result).toMatchObject({ ok: false, providerCalls: 0, proposedChanges: {} });
+    expect(result.error).toContain('HTTP ' + status);
+    expect(captures).toMatchObject([{ status, failure: 'http-error', linked: false }]);
+    expect(JSON.stringify(captures)).not.toMatch(/private|curiousjane/);
+  }
+});
+
+it('treats a pending 202 before a redirect as an incomplete read, never a moved schedule', async () => {
+  const { schedulePending } = await import('@/lib/ingestion/schedule-route');
+  const { scheduleIssue } = await import('@/lib/admin/program-match-issue');
+  const websiteUrl = 'https://curiousjane.fun/camp/locations/aspen-academy-2027';
+  const campId = 'curious-jane-aspen-academy';
+  const program = dateProgram(websiteUrl, 'denver', campId, 'Curious Jane – Aspen Academy')!;
+  const store = createInMemorySnapshotStore();
+  const result = await checkProgram(
+    {
+      campId,
+      websiteUrl,
+      current: { city: 'Greenwood Village', schedules: [session] },
+      store,
+      fetchOptions: {
+        robotsCache: new Map(),
+        politenessState: new Map(),
+        sleep: async () => {},
+        fetch: async (url) =>
+          url.endsWith('/robots.txt')
+            ? new Response('User-agent: *')
+            : new Response('<p>2027 classes</p>', { status: 202, headers: { 'Content-Type': 'text/html' } }),
+      },
+    },
+    program,
+    new Map(),
+  );
+  expect(result).toMatchObject({ ok: false, error: schedulePending, providerCalls: 0, proposedChanges: {} });
+  expect(scheduleIssue(result.error!)?.label).toBe('Page not ready');
+  expect(await store.list(campId)).toEqual([]);
+});

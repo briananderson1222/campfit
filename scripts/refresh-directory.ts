@@ -83,7 +83,7 @@ async function refresh() {
   const failuresToCheck = retry && !recovery ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
   const year = summerYear(new Date());
   const blocker = (row: NonNullable<typeof failuresToCheck>[number]) =>
-    strictDates ? dateRetryDecision(row, year).blocker : crawlRetryBlocker(row, expected);
+    strictDates ? dateRetryDecision(row, year, 'manual').blocker : crawlRetryBlocker(row, expected);
   if (failuresToCheck && campSlugs) {
     const bySlug = new Map(failuresToCheck.map(row => [row.campSlug, row]));
     const skipped: Record<string, number> = {};
@@ -111,7 +111,7 @@ async function refresh() {
   const dateTargets = new Map<string, string>();
   if (retryMatch) {
     for (const row of failuresToCheck ?? []) {
-      if (dateRetryProgram(row, year)) {
+      if (dateRetryProgram(row, year, strictDates ? 'manual' : 'scheduled')) {
         dateTargets.set(row.campId, row.campSlug);
       }
     }

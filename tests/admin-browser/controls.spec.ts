@@ -96,6 +96,35 @@ test('operations charts work on phones and restrict budget data to admins', asyn
   try{
     await login(page);
     const chart=page.getByRole('region',{name:'Operations history'});
+    // Hold the client bundles on a fresh navigation. Server-rendered totals
+    // remain readable, but clicks must never disappear before hydration.
+    const cold = await context.newPage();
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => { release = resolve; });
+    await cold.route('**/*', async (route) => {
+      if (route.request().resourceType() === 'script') await ready;
+      await route.continue();
+    });
+    const history = cold.getByRole('region', { name: 'Operations history' });
+    const metric = history.getByRole('button', { name: 'Discovery', exact: true });
+    const day = history.getByLabel('Inspect a day');
+    const today = history.getByRole('group', { name: 'Choose a day to inspect' }).getByRole('button').last();
+    try {
+      await cold.goto('/admin', { waitUntil: 'commit' });
+      await expect(history.getByText(/listing checks/).first()).toBeVisible();
+      await expect(metric).toBeDisabled({ timeout: 3000 });
+      await expect(day).toBeDisabled();
+      await expect(today).toBeDisabled();
+    } finally {
+      release();
+    }
+    await day.selectOption('13');
+    await expect(today).toHaveAttribute('aria-pressed', 'true');
+    await metric.click();
+    await expect(metric).toHaveAttribute('aria-pressed', 'true');
+    await expect(day).toHaveValue('');
+    await cold.close();
+
     for(const width of [1280,390,320]){
       await page.setViewportSize({width,height:850});
       await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),width!==1280);

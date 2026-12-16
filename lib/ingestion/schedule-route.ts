@@ -30,7 +30,12 @@ const routes = new Map<string, string[]>([
   ],
 ]);
 
+// The provider accepted the request without returning a completed schedule.
+export const schedulePending = 'http-error: HTTP 202. Schedule response pending.';
 export const changedRoute = 'traverse-recrawl:program-mismatch: Schedule page moved.';
+export const changedFormat =
+  'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.';
+
 export function retryReviewedRoute(url: string, error: string) {
   // Only the earlier format guard can be recovered. Never retry a session
   // difference, an edit conflict or a subsequent move as a redirect repair.

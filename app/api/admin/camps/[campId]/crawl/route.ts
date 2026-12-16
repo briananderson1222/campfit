@@ -1,5 +1,5 @@
 import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
-import { dateRetryProgram } from '@/lib/admin/date-retry';
+import { manualDateRetryProgram } from '@/lib/admin/date-retry';
 import { summerYear } from '@/lib/types';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
@@ -48,7 +48,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
         failure.websiteUrl !== body.websiteUrl || camp.websiteUrl !== body.websiteUrl) {
       return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
     }
-    match = !fullRecrawl && !!dateRetryProgram(failure, summerYear(new Date()));
+    match = !fullRecrawl && !!manualDateRetryProgram(failure, summerYear(new Date()));
     retryExtraction = !fullRecrawl && !match && canRetryExtraction(failure);
   }
   if (body.datesOnly && !match) {

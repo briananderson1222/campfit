@@ -56,8 +56,9 @@ it('only recovers the original URL guard for a reviewed provider journey', () =>
     latestError: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.',
   };
   expect(dateRetryProgram(row, 2027)?.heading).toBe(row.campName);
-  expect(dateRetryProgram({ ...row, campName: '  The Art  Garage • Summer Art Camps\n' }, 2027)?.heading)
-    .toBe(row.campName);
+  expect(
+    dateRetryProgram({ ...row, campName: '  The Art  Garage • Summer Art Camps\n' }, 2027)?.heading,
+  ).toBe(row.campName);
   expect(dateRetryProgram({ ...row, campName: row.campName + ' West' }, 2027)).toBeUndefined();
   expect(dateRetryDecision({ ...row, requiresRender: true }, 2027).blocker).toBe('browserRequired');
   expect(dateRetryDecision({ ...row, pendingReview: true }, 2027).blocker).toBe('pendingReview');
@@ -71,4 +72,59 @@ it('only recovers the original URL guard for a reviewed provider journey', () =>
     { campName: 'New Camp' },
   ])
     expect(dateRetryProgram({ ...row, ...change }, 2027)).toBeUndefined();
+});
+
+it('allows a deliberate capture retry while keeping route and document failures out of scheduled batches', async () => {
+  const { changedRoute, changedFormat } = await import('@/lib/ingestion/schedule-route');
+  const { manualDateRetryProgram } = await import('@/lib/admin/date-retry');
+  const websiteUrl = 'https://curiousjane.fun/colorado/';
+  for (const latestError of [changedRoute, changedFormat]) {
+    const row = {
+      latestError,
+      websiteUrl,
+      latestUrl: websiteUrl,
+      communitySlug: 'denver',
+      campSlug: 'curious-jane',
+      campName: 'Curious Jane',
+      hasSeasonDates: true,
+      hasWebsite: true,
+      requiresRender: false,
+      pendingReview: false,
+    };
+    expect(dateRetryProgram(row, 2027)).toBeUndefined();
+    expect(manualDateRetryProgram(row, 2027)?.reader).toBe('venues');
+    for (const change of [
+      { pendingReview: true },
+      { requiresRender: true },
+      { hasSeasonDates: false },
+      { latestUrl: websiteUrl + 'other' },
+      { latestError: latestError + ' extra' },
+      { latestError: 'traverse-recrawl:program-mismatch: sessions 11/1/0/0' },
+      {
+        latestError:
+          'traverse-recrawl:program-mismatch: Listing, dates or review changed during the check. Reload before retrying.',
+      },
+    ])
+      expect(manualDateRetryProgram({ ...row, ...change }, 2027)).toBeUndefined();
+  }
+});
+
+it('keeps a temporary 202 on the date-only path with no fallback to paid extraction', async () => {
+  const { schedulePending } = await import('@/lib/ingestion/schedule-route');
+  const websiteUrl = 'https://curiousjane.fun/colorado/';
+  const row = {
+    latestError: schedulePending,
+    websiteUrl,
+    latestUrl: websiteUrl,
+    communitySlug: 'denver',
+    campSlug: 'curious-jane',
+    campName: 'Curious Jane',
+    hasSeasonDates: true,
+    hasWebsite: true,
+    requiresRender: false,
+    pendingReview: false,
+  };
+  expect(dateRetryProgram(row, 2027)?.reader).toBe('venues');
+  expect(dateRetryProgram({ ...row, latestError: 'http-error: HTTP 403.' }, 2027)).toBeUndefined();
+  expect(dateRetryProgram({ ...row, pendingReview: true }, 2027)).toBeUndefined();
 });

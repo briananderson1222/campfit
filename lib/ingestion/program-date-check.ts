@@ -1,4 +1,4 @@
-import { changedRoute, matchesScheduleRoute } from './schedule-route';
+import { changedFormat, changedRoute, matchesScheduleRoute, schedulePending } from './schedule-route';
 import { compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
@@ -212,6 +212,14 @@ export function compareProgramDates(
 
 type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions'> & {
   current: Pick<Camp, 'city' | 'schedules'>;
+  onCapture?: (details: {
+    linked: boolean;
+    status?: number;
+    failure?: string;
+    format?: string;
+    route?: string[];
+    intact?: boolean;
+  }) => void;
 };
 
 async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | 'pdf' = 'html') {
@@ -226,16 +234,39 @@ async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | '
     },
     opts.fetchOptions,
   );
-  if (!snapshot || error)
-    return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
+  const integrity = snapshot && snapshotIntegrityProblem(snapshot);
+  if (opts.onCapture) {
+    const expected = new URL(url);
+    const route =
+      snapshot &&
+      [...(snapshot.redirects ?? []), snapshot.url].map((href) => {
+        if (href === url) return 'requested';
+        const next = URL.parse(href);
+        if (!next || next.origin !== expected.origin) return 'other origin';
+        if (next.href === url + '/') return 'trailing slash';
+        if (next.href + '/' === url) return 'slash removed';
+        if (next.pathname === expected.pathname) return 'parameters changed';
+        return 'other path';
+      });
+    opts.onCapture({
+      linked: !!linkedUrl,
+      status: snapshot?.status ?? error?.status,
+      failure: error?.kind,
+      format: snapshot?.contentType,
+      route,
+      intact: snapshot && !integrity,
+    });
+  }
+  // A pending response can arrive before the normal redirect. Check status
+  // first on either transport so a 202 never implies a moved schedule.
+  if ((error?.status ?? snapshot?.status) === 202) return { error: schedulePending };
+  if (!snapshot || error) {
+    const status = error?.kind === 'http-error' && error.status ? 'HTTP ' + error.status + '. ' : '';
+    return { error: (error?.kind ?? 'no-snapshot') + ': ' + status + 'Could not read the program page.' };
+  }
+  if (snapshot.contentType !== format || snapshot.status !== 200 || (pdf && !snapshot.bodyBytes) || integrity)
+    return { error: changedFormat };
   if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };
-  if (
-    snapshot.contentType !== format ||
-    snapshot.status !== 200 ||
-    (pdf && !snapshot.bodyBytes) ||
-    snapshotIntegrityProblem(snapshot)
-  )
-    return { error: 'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.' };
   await opts.store.put(snapshot);
   return {
     text: pdf ? '' : prepareAndChunk(snapshot.body, 'html').fullText,

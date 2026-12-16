@@ -63,6 +63,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectMailPanel(page);
   const history = page.getByRole('region', { name: 'Operations history' });
   const day = history.getByLabel('Inspect a day');
+  await expect(day).toBeEnabled();
   await expect(day.locator('option')).toHaveCount(15);
   await day.selectOption('13');
   await expect(day).toHaveValue('13');
