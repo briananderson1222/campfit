@@ -1,3 +1,4 @@
+import { compareDiscoveryLink, comparePassWeeks } from './denver-program-dates';
 import { compareWeeks, audubonWeeks, yampatikaWeeks } from './shared-week-dates';
 import { compareOurayDates } from './ouray-dates';
 import { prepareAndChunk, uniqueSection } from '@kontourai/traverse';
@@ -153,6 +154,9 @@ export function compareProgramDates(
   html?: string,
 ) {
   if (camp.city !== program.city) return;
+  if (program.reader === 'du') return html ? comparePassWeeks(html, camp.schedules) : undefined;
+  if (program.reader === 'dps')
+    return html ? compareDiscoveryLink(html, program.site, program.location, camp.schedules) : undefined;
   if (program.city === 'Steamboat Springs')
     return html ? compareWeeks(yampatikaWeeks(html, program.heading), camp.schedules) : undefined;
   if (program.city === 'Littleton') return compareWeeks(audubonWeeks(text), camp.schedules);

@@ -315,3 +315,102 @@ it('keeps the final two Yampatika weeks in their original columns and rejects ch
   ])
     expect(check(groups[2], nine, invalid)).toBeUndefined();
 });
+
+it('reads the DU registration slide as data and compares each numbered week including short weeks', () => {
+  const program = dateProgram(
+    'https://ritchiecenter.du.edu/sports/pass_camp',
+    'denver',
+    'du-pass-summer-camp',
+    'DU P.A.S.S. Summer Camp',
+  )!;
+  const current = {
+    ...camp,
+    schedules: [
+      { ...camp.schedules[0], label: 'Week 2 · 5 days' },
+      { ...camp.schedules[0], label: 'Week 1 · 4 days', startDate: '2027-06-14', endDate: '2027-06-17' },
+    ],
+  };
+  const teaser =
+    '<h3>2027&nbsp;Camp Weeks</h3><p>Registration opens 7:00 a.m. January 19th, 2027<br>Majors Announced: January 8th<br><strong>Week 1:</strong> 06/14/2027 - 06/17/2027 | 4-day week<br>Week 2: 06/21/2027 - 06/25/2027</p>';
+  const slide = { title: 'Camp Dates & Schedule', teaser };
+  const page = (data = [slide]) =>
+    '<meta property="og:title" content="P.A.S.S Camp"><script>var obj = ' +
+    JSON.stringify({ name: 'register', type: 'slideshow', data }) +
+    ';\nwindow.sidearmComponents.push(obj);</script>';
+  const html = page();
+  expect(compareProgramDates('', program, current, html)).toBe(2);
+  for (const invalid of [
+    page([slide, slide]),
+    html.replace('var obj = ', 'var obj = execute'),
+    html.replace('P.A.S.S Camp', 'Basketball'),
+    html.replace('register', 'learn'),
+    html.replace('2027', '2026'),
+    html.replace('06/17', '06/18'),
+    html.replace('Week 2', 'Week 1'),
+    html.replace(' | 4-day week', ''),
+    html.replace('</p>', '<br>Week 3: TBD</p>'),
+    html.replace('</p>', '<br>Cancelled</p>'),
+    html.replace('06/14/2027', '06/14/2026'),
+  ])
+    expect(compareProgramDates('', program, current, invalid)).toBeUndefined();
+  expect(compareProgramDates('', program, camp, html)).toBeUndefined();
+});
+
+it('isolates school-specific days and requires the site, displayed date, hours and location to agree', () => {
+  const url = 'https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/456/upark';
+  const slug = 'discovery-link-fee-based-school-year-summer-upark';
+  const name = 'DPS • University Park Discovery Link';
+  const program = dateProgram(url, 'denver', slug, name)!;
+  expect(dateProgram(url, 'denver', slug, 'DPS • Asbury Discovery Link')).toBeUndefined();
+  expect(dateProgram(url.replace('456', '453'), 'denver', slug, name)).toBeUndefined();
+  const current = {
+    ...camp,
+    schedules: [
+      {
+        ...camp.schedules[0],
+        label: 'School-specific camp day',
+        startTime: '7:00 AM',
+        endTime: '5:30 PM',
+        endDate: '2027-06-21',
+      },
+    ],
+  };
+  const row =
+    '<tr><td data-order="2027-06-21">Mon, Jun 21st 2027</td><td>7:00 AM - 5:30 PM</td><td>University Park</td></tr>';
+  const old = row.replace('2027-06-21', '2026-11-30').replace('Jun 21st 2027', 'Nov 30th 2026');
+  const section =
+    '<div id="section-123"><h5>School-Specific Camp Days</h5><table><thead><tr><th>Date</th><th>Time</th><th>Location</th></tr></thead><tbody>' +
+    row +
+    old +
+    '</tbody></table></div>';
+  const page =
+    '<meta property="og:title" content="Discovery Link - Fee Based (School Year &amp; Summer) at UPark">' +
+    section +
+    section.replace('School-Specific Camp Days', 'PM');
+  expect(compareProgramDates('', program, current, page)).toBe(1);
+  for (const invalid of [
+    page.replace('UPark', 'C3'),
+    page.replace('University Park', 'DLS'),
+    page.replace('7:00', '8:00'),
+    page.replace('2027-06-21', '2027-06-22'),
+    page.replace('21st', '22nd'),
+    page.replace(row, ''),
+    page.replace(row, row + row),
+    page.replace(
+      row,
+      row + row.replace('2027-06-21', '2027-06-22').replace('Mon, Jun 21st', 'Tue, Jun 22nd'),
+    ),
+    page.replace('School-Specific Camp Days', 'AM'),
+    page + section,
+    page.replace('</table>', '</table>Postponed'),
+  ])
+    expect(compareProgramDates('', program, current, invalid)).toBeUndefined();
+  expect(
+    compareProgramDates(
+      '',
+      program,
+      { ...current, schedules: [...current.schedules, ...current.schedules] },
+      page,
+    ),
+  ).toBeUndefined();
+});

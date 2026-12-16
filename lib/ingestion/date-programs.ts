@@ -182,7 +182,50 @@ const programs: [string, string, string, keyof typeof sources, string][] = [
   ['fabrics-and-fashion', 'Fabrics and Fashion', 'Fabrics and Fashion', 'Denver', '9-11'],
 ];
 
+const schools = [
+  ['453/asbury', 'asbury-discovery-link-fee-based', 'Asbury', 'Asbury', 'Asbury'],
+  ['458/bradley', 'bradley-discovery-link-fee-based-school-year-summer', 'Bradley', 'Bradley', 'Bradley'],
+  ['461/c3', 'discovery-link-fee-based-school-year-summer-c3', 'C3', 'C3', 'C3'],
+  [
+    '467/dls-whiteman',
+    'discovery-link-fee-based-school-year-summer-dls-whiteman',
+    'Denver Language School (Whiteman)',
+    'DLS - Whiteman',
+    'DLS',
+  ],
+  [
+    '456/upark',
+    'discovery-link-fee-based-school-year-summer-upark',
+    'University Park',
+    'UPark',
+    'University Park',
+  ],
+] as const;
+
 export function dateProgram(url: string, area: string, slug: string, name: string) {
+  if (area === 'denver') {
+    if (
+      slug === 'du-pass-summer-camp' &&
+      name === 'DU P.A.S.S. Summer Camp' &&
+      url === 'https://ritchiecenter.du.edu/sports/pass_camp'
+    )
+      return { heading: name, city: 'Denver', ages: '', reader: 'du' } as const;
+    const school = schools.find(
+      ([site, id, listing]) =>
+        id === slug &&
+        name === `DPS • ${listing} Discovery Link` &&
+        url === 'https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/' + site,
+    );
+    if (school)
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'dps',
+        site: school[3],
+        location: school[4],
+      } as const;
+  }
   const row = programs.find(
     ([id, listing, , city]) =>
       slug === id &&
