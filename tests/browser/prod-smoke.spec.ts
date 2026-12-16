@@ -6,7 +6,7 @@ const appOrigin = new URL(requiredEnv('PROD_SMOKE_BASE_URL')).origin;
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 test('production smoke keeps public, auth, and admin review surfaces healthy', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const errors = collectBrowserErrors(page);
   const adminReviewPath = requiredEnv('PROD_SMOKE_ADMIN_REVIEW_PATH');
 
@@ -61,6 +61,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await expectOkNavigation(page, '/admin');
   await expectMailPanel(page);
+  await expectOperationsChat(page);
   const history = page.getByRole('region', { name: 'Operations history' });
   const day = history.getByLabel('Inspect a day');
   await expect(day).toBeEnabled();
@@ -156,6 +157,34 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   expect(blockedMutations, 'blocked first-party mutating requests').toEqual([]);
 });
 
+// One paid question on manual opt-in, with up to two model calls and no retries.
+// Failures name the check and omit the answer.
+test.describe('opt-in chat model probe', () => {
+  test.describe.configure({ retries: 0 });
+  test.skip(process.env.PROD_SMOKE_CHECK_CHAT_MODEL !== 'true', 'Paid chat model probe runs only on manual opt-in.');
+
+  test('operations chat answers one typed question with the live model', async ({ page }, testInfo) => {
+    check(testInfo.retry === 0, 'Paid chat model probe must not retry');
+    test.setTimeout(150_000);
+
+    await signIn(page);
+    const blockedMutations = await blockFirstPartyMutations(page);
+
+    const status = await chatAvailability(page);
+    check(status.available, 'Chat model is available');
+
+    const answer = await chatPost(page, { message: 'Is daily refresh running? Give a brief site health summary.' }, 90_000);
+    check(answer.mode === 'model', 'Typed question answered by the model');
+    check(answer.model === status.standard, 'Answer names the configured standard model');
+    check(answer.reply.trim().length >= 40, 'Model reply has substance');
+    check(answer.reply.trim().split(/\s+/).length >= 8, 'Model reply has several words');
+    check(!/^Model (?:unavailable|limit)/.test(answer.reply.trim()), 'Model reply is not a fallback note');
+    check(hasNumericMetric(answer.card), 'Answer card shows a numeric aggregate');
+
+    check(blockedMutations.length === 0, 'No browser mutations during the model probe');
+  });
+});
+
 // Outcome metrics on the dashboard already loaded. Values change daily, so
 // only check that each always-present metric rendered a value.
 async function expectOutcomes(page: Page) {
@@ -192,6 +221,138 @@ async function expectWorkLanes(page: Page) {
       : work.getByRole('link', { name: 'Open queue', exact: true });
     await expect(work.getByText(lane.empty, { exact: true }).or(filled).first()).toBeVisible();
   }
+}
+
+// Operations chat: composer and report control render, then the signed-in API
+// is checked directly. Never click a chip or Ask: that would POST from the
+// browser, which stays blocked. The explicit report makes no model call.
+async function expectOperationsChat(page: Page) {
+  const ask = page.getByRole('region', { name: 'Ask CampFit', exact: true });
+  await expect(ask).toBeVisible();
+  await expect(ask.getByRole('textbox', { name: 'Ask CampFit', exact: true })).toBeEditable();
+  await expect(ask.getByRole('group', { name: 'Live reports' })
+    .getByRole('button', { name: 'Site health', exact: true })).toBeEnabled();
+
+  await chatAvailability(page);
+  const health = await chatPost(page, { tool: 'health', message: 'Site health' }, 30_000);
+  check(health.mode === 'tools', 'Site health report answers from live tools');
+  check(health.model === undefined, 'Site health report names no model');
+  check(health.tool === 'health', 'Site health report is the health tool');
+  check(health.reply.trim().length > 0, 'Site health report has a summary');
+  check(health.card.title === 'System health', 'Site health card title');
+  const labels = new Set((health.card.metrics ?? []).map((metric) => metric.label));
+  check(['Daily refresh', 'Public listings', 'Failing', 'Incidents'].every((label) => labels.has(label)),
+    'Site health card shows its core metrics');
+  check(hasNumericMetric(health.card), 'Site health card shows a numeric aggregate');
+}
+
+type ChatCardShape = {
+  title: string;
+  metrics?: { label: string; value: string }[];
+  rows?: { title: string; detail: string; href?: string }[];
+  link?: { label: string; href: string };
+};
+type ChatAnswerShape = { reply: string; mode: string; model?: string; tool: string; card: ChatCardShape };
+type ChatStatusShape = { available: boolean; standard: string; retry?: string };
+
+const chatTools = new Set(['health', 'work', 'failures', 'reviews', 'coverage', 'usage', 'listing']);
+
+/** GET model labels. No model call. */
+async function chatAvailability(page: Page): Promise<ChatStatusShape> {
+  const body = await chatRequest(page, 'GET', undefined, 30_000);
+  const status = body as Partial<ChatStatusShape> | null;
+  check(isPlainObject(status), 'Chat availability is an object');
+  check(Object.keys(status!).every((key) => ['available', 'standard', 'retry'].includes(key)),
+    'Chat availability has only model labels');
+  check(typeof status!.available === 'boolean', 'Chat availability flag is boolean');
+  check(isText(status!.standard), 'Chat availability names the standard model');
+  check(status!.retry === undefined || (isText(status!.retry) && status!.retry !== status!.standard),
+    'Chat availability retry label is distinct when present');
+  return status as ChatStatusShape;
+}
+
+async function chatPost(page: Page, data: Record<string, string>, timeout: number): Promise<ChatAnswerShape> {
+  const answer = await chatRequest(page, 'POST', data, timeout) as Partial<ChatAnswerShape> | null;
+  check(isPlainObject(answer), 'Chat answer is an object');
+  check(Object.keys(answer!).every((key) => ['reply', 'mode', 'model', 'tool', 'card'].includes(key)),
+    'Chat answer has only contract fields');
+  check(typeof answer!.reply === 'string', 'Chat answer has a reply');
+  check(answer!.mode === 'tools' || answer!.mode === 'model', 'Chat answer mode is known');
+  check(answer!.model === undefined || isText(answer!.model), 'Chat answer model label is text');
+  check(typeof answer!.tool === 'string' && chatTools.has(answer!.tool), 'Chat answer tool is allowlisted');
+  check(isCard(answer!.card), 'Chat answer card matches the contract');
+  return answer as ChatAnswerShape;
+}
+
+/**
+ * Signed-in, same-origin request outside the browser's mutation block. No
+ * redirects are followed. Errors are constant so no answer, data, or URL is
+ * printed.
+ */
+async function chatRequest(page: Page, method: 'GET' | 'POST', data: Record<string, string> | undefined, timeout: number) {
+  let status = 0;
+  let type = '';
+  let cache = '';
+  let text = '';
+  try {
+    const response = await page.request.fetch('/api/admin/chat', {
+      method,
+      maxRedirects: 0,
+      failOnStatusCode: false,
+      timeout,
+      ...(method === 'POST'
+        ? { headers: { Origin: appOrigin, 'Content-Type': 'application/json' }, data: JSON.stringify(data) }
+        : {}),
+    });
+    status = response.status();
+    type = response.headers()['content-type'] ?? '';
+    cache = response.headers()['cache-control'] ?? '';
+    text = await response.text();
+    await response.dispose();
+  } catch {
+    throw new Error(`Operations chat ${method} did not complete.`);
+  }
+  check(status === 200, `Operations chat ${method} returned OK without a redirect`);
+  check(type.includes('application/json'), `Operations chat ${method} returned JSON`);
+  check(cache.includes('no-store'), `Operations chat ${method} is not cached`);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error(`Operations chat ${method} returned unreadable JSON.`);
+  }
+}
+
+function isCard(card: unknown): card is ChatCardShape {
+  if (!isPlainObject(card)) return false;
+  const { title, metrics, rows, link } = card as Record<string, unknown>;
+  if (!isText(title)) return false;
+  if (metrics !== undefined && !(Array.isArray(metrics) && metrics.every((metric) =>
+    isPlainObject(metric) && typeof metric.label === 'string' && typeof metric.value === 'string'))) return false;
+  if (rows !== undefined && !(Array.isArray(rows) && rows.every((row) =>
+    isPlainObject(row) && typeof row.title === 'string' && typeof row.detail === 'string' &&
+    (row.href === undefined || isInternalHref(row.href))))) return false;
+  return link === undefined || (isPlainObject(link) && typeof link.label === 'string' && isInternalHref(link.href));
+}
+
+function hasNumericMetric(card: ChatCardShape) {
+  return (card.metrics ?? []).some((metric) => /^\d[\d,]*(?:\.\d+)?%?$/.test(metric.value.trim()));
+}
+
+function isInternalHref(value: unknown) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Boolean assertion with a constant message: never prints received data. */
+function check(condition: boolean, message: string) {
+  expect(condition, message).toBe(true);
 }
 
 async function signIn(page: Page) {

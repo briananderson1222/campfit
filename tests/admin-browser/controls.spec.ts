@@ -966,17 +966,16 @@ test('camp editor, attestation and record tools respect current values and confi
   page.once('dialog', (d) => d.accept('Confirmed with the director.'));
   await button(page, 'Attest City').click();
   await expect(button(page, 'Attest City')).toBeHidden();
-  await button(page, 'Record tools').click();
-  await page.getByLabel('Record request').fill('Show related camps');
-  await button(page, 'Send').click();
-  await expect(page.getByRole('link', { name: 'Watercolor Workshop', exact: true })).toBeVisible();
-  await page.getByLabel('Record request').fill('Unarchive this camp');
-  await button(page, 'Send').click();
-  await expect(button(page, 'Confirm restore camp')).toBeVisible();
-  await button(page, 'Cancel request').click();
-  await page.getByLabel('Record request').fill('Add flag because archive dates need review');
-  await button(page, 'Send').click();
-  await button(page, 'Confirm review flag').click();
+  await button(page, 'Show related camps').click();
+  await expect(page.getByRole('link', { name: /Watercolor Workshop/ }).first()).toBeVisible();
+  page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain('Archive this camp?');
+    await dialog.dismiss();
+  });
+  await button(page, 'Archive').click();
+  await expect(button(page, 'Archive')).toBeVisible();
+  await page.getByLabel('Review flag', { exact: true }).fill('archive dates need review');
+  await button(page, 'Add flag').click();
   await expect(page.getByText('archive dates need review', { exact: true })).toBeVisible();
 });
 
@@ -2635,7 +2634,7 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     await expect(date).toContainText('January 7, 2026');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(
-      await button(page, 'Record tools').evaluate((el) => getComputedStyle(el.parentElement!).position),
+      await page.getByTestId('camp-investigation').evaluate((el) => getComputedStyle(el).position),
     ).not.toBe('fixed');
     await button(page, 'Apply & Resolve').click();
     await expect(page).toHaveURL(/\/admin\/review\?focus=past-registration&page=1$/);

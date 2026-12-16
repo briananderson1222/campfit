@@ -10,6 +10,8 @@ next-env.d.ts
 .vercel
 
 /lib/generated/prisma
+# Browser OCR runtime copied from node_modules (scripts/copy-ocr-assets.mjs).
+/public/vendor/tesseract/
 .env*.local
 .omx/
 test-results/

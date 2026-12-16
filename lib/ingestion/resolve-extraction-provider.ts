@@ -45,10 +45,10 @@ import { standardLimit, retryLimit } from './response-budget';
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { crawlConfig } from './crawl-config';
-import { resolve } from "@kontourai/datum";
+import { resolve, resolveRef } from "@kontourai/datum";
 import { createDispatchRuntime, type DispatchReceipt } from "@kontourai/dispatch";
 import type { ModelRuntime } from "@kontourai/relay";
-import { createModelRuntimeProfile, parseModelRuntimeProfile } from "@kontourai/relay/runtime-profile";
+import { createModelRuntimeProfile, parseModelRuntimeProfile, type ModelRuntimeProfileSpec } from "@kontourai/relay/runtime-profile";
 import { createRelayExtractionProvider } from "@kontourai/traverse/relay";
 import type { ExtractionProvider } from "@kontourai/traverse";
 
@@ -107,20 +107,13 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
     throw new Error("TRAVERSE_MAX_TOKENS must be a positive integer");
   }
-  const configuredProfiles = (process.env.TRAVERSE_RUNTIME_PROFILES || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const configuredSpecs = configuredProfiles.map((value) => parseModelRuntimeProfile(value));
+  const configuredSpecs = configuredRuntimeSpecs();
   // The datum role names the API-key provider behind the `anthropic` profile.
   // It is resolved only when that profile is in use, so a run whose profiles
   // are all CLI runtimes needs no API key (and none is read).
-  const usesApiKeyProvider = configuredSpecs.length === 0 || configuredSpecs.some((spec) => spec.profile === "anthropic");
-  const resolved = usesApiKeyProvider ? resolve(ref, crawlConfig()) : undefined;
+  const resolved = usesApiKeyProvider(configuredSpecs) ? resolve(ref, crawlConfig()) : undefined;
 
-  const selected = focusedRetry && !configuredSpecs.length && resolved?.provider === 'zai' && retryModel === 'glm-5.4' ? retryModel : undefined;
-  const model = process.env.TRAVERSE_MODEL || selected || resolved?.model || configuredSpecs[0]!.model;
-  const baseUrl = resolved ? process.env.ANTHROPIC_BASE_URL || resolved.baseUrl : undefined;
+  const { model, baseUrl } = pickCrawlerModel(focusedRetry, retryModel, configuredSpecs, resolved);
   const profileSpecs = configuredSpecs.length > 0
     ? configuredSpecs
     : [parseModelRuntimeProfile(`anthropic:${model}`)];
@@ -171,6 +164,85 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   });
 
   return { provider, ref, datumProvider: resolved?.provider ?? profileSpecs[0]!.profile, model, baseUrl, maxTokens };
+}
+
+function configuredRuntimeSpecs() {
+  return (process.env.TRAVERSE_RUNTIME_PROFILES || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => parseModelRuntimeProfile(value));
+}
+
+function usesApiKeyProvider(specs: readonly ModelRuntimeProfileSpec[]) {
+  return specs.length === 0 || specs.some((spec) => spec.profile === "anthropic");
+}
+
+/**
+ * The one model choice every crawler path makes: the Datum role's model,
+ * the configured retry model for a focused retry (Z.ai only), then the
+ * explicit TRAVERSE_MODEL / ANTHROPIC_BASE_URL overrides on top.
+ */
+function pickCrawlerModel(
+  focusedRetry: boolean,
+  retryModel: string | undefined,
+  configuredSpecs: readonly ModelRuntimeProfileSpec[],
+  resolved: { provider: string; model: string; baseUrl?: string } | undefined,
+) {
+  const selected = focusedRetry && !configuredSpecs.length && resolved?.provider === 'zai' && retryModel === 'glm-5.4' ? retryModel : undefined;
+  const model = process.env.TRAVERSE_MODEL || selected || resolved?.model || configuredSpecs[0]!.model;
+  const baseUrl = resolved ? process.env.ANTHROPIC_BASE_URL || resolved.baseUrl : undefined;
+  return { model, baseUrl };
+}
+
+/** The model an `anthropic` runtime profile would call for this crawler choice. */
+function apiProfileModel(configuredSpecs: readonly ModelRuntimeProfileSpec[], model: string) {
+  return configuredSpecs.length === 0 ? model : configuredSpecs.find((spec) => spec.profile === "anthropic")?.model;
+}
+
+export interface CrawlerModelDescription {
+  /** Model the crawler extracts with for this choice (after overrides). */
+  model: string;
+  /** Model an API-key (`anthropic` profile) runtime would call, or undefined when every configured profile is a CLI runtime. */
+  apiModel?: string;
+  /** Whether the API key behind the Datum role can be obtained. Never reads it. */
+  credentialAvailable: boolean;
+}
+
+/**
+ * Describe the crawler's standard or focused-retry model WITHOUT reading a
+ * secret or calling a model. Throws `DatumError` on a broken role/config.
+ */
+export function describeCrawlerModel(focusedRetry = false, retryModel?: string): CrawlerModelDescription {
+  const ref = process.env.TRAVERSE_ROLE || "extraction-default";
+  const configuredSpecs = configuredRuntimeSpecs();
+  const target = usesApiKeyProvider(configuredSpecs) ? resolveRef(ref, crawlConfig()) : undefined;
+  const { model } = pickCrawlerModel(focusedRetry, retryModel, configuredSpecs, target);
+  const apiModel = target ? apiProfileModel(configuredSpecs, model) : undefined;
+  return { model, ...(apiModel ? { apiModel } : {}), credentialAvailable: !!target?.auth.available };
+}
+
+export interface ResolvedCrawlerApiModel {
+  datumProvider: string;
+  model: string;
+  baseUrl?: string;
+  apiKey: string;
+}
+
+/**
+ * Resolve the crawler's standard or focused-retry model as an API-key
+ * (`anthropic` runtime profile) target, for callers that must never run a
+ * CLI runtime. Reads the secret. Throws `DatumError` when the role or key is
+ * missing, and a plain Error when every configured profile is a CLI runtime.
+ */
+export function resolveCrawlerApiModel(focusedRetry = false, retryModel?: string): ResolvedCrawlerApiModel {
+  const ref = process.env.TRAVERSE_ROLE || "extraction-default";
+  const configuredSpecs = configuredRuntimeSpecs();
+  if (!usesApiKeyProvider(configuredSpecs)) throw new Error("The crawler model only runs through a CLI runtime.");
+  const resolved = resolve(ref, crawlConfig());
+  const picked = pickCrawlerModel(focusedRetry, retryModel, configuredSpecs, resolved);
+  const model = apiProfileModel(configuredSpecs, picked.model)!;
+  return { datumProvider: resolved.provider, model, ...(picked.baseUrl ? { baseUrl: picked.baseUrl } : {}), apiKey: resolved.apiKey };
 }
 
 function createCampfitDispatchRuntime(

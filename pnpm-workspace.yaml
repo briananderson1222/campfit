@@ -9,10 +9,13 @@ packages:
 #   optimizer fails closed without it.
 # unrs-resolver: postinstall selects the platform napi binding that
 #   eslint-config-next's import resolver loads.
+# tesseract.js: denied. Its postinstall only prints a funding message; the
+#   browser OCR assets are copied by scripts/copy-ocr-assets.mjs instead.
 # Bump each pin with the dependency.
 allowBuilds:
   esbuild@0.28.2: true
   sharp@0.35.6: true
+  tesseract.js@7.0.0: false
   unrs-resolver@1.12.2: true
 
 # pnpm 11 no longer reads the "pnpm" field from package.json, and it never read

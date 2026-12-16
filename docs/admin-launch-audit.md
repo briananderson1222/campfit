@@ -4,9 +4,27 @@ December 2026 · Local Chromium and PostgreSQL 16 · Synthetic Denver and Boulde
 
 The browser suite drives the Next.js app with a site admin, a Denver moderator and a parent. A local stand-in answers Supabase Auth requests. The app handles cookies, role checks, data entry, database writes and calendar downloads. The mail tests exercise the cron handler and email template with a simulated Resend client. No hosted records or inboxes are needed.
 
-## Start with Work
+## Ask CampFit
 
-The dashboard opens on **Work**. It replaces the old **Needs review** list and splits outstanding work by who moves it next.
+Start at **Ask CampFit** on the dashboard. **Site health**, **Top priorities** and **Recent failures** read live reports without calling a model. **More reports** includes pending reviews, coverage and camp search. Site admins can also check crawler token usage and flag a listing for staff by writing and confirming a reason. Moderators see their communities only.
+
+Try “Which reviews are blocking the next check?” A typed question can use the crawler’s configured API model to choose a report and summarize it. The report and its links come directly from CampFit. If the model is offline or busy, the closest live report still works. Chat does not run a shell or accept model-generated commands. **Back to dashboard** restores the work list.
+
+### When a proposal has only a name
+
+1. Follow a camp or proposal link in a report, or open **Ask CampFit** on the record. **Why only these fields?** checks the review, capture status and recent crawl attempts without calling a model. It can distinguish missing logs, partial reads and pages that need JavaScript.
+2. Site admins can choose **Read saved website** for one fresh check. The reader checks the saved public HTTPS page and respects the site’s robots rules. It stops at redirects, restricted pages and sites that require a browser. It leaves crawl history and review decisions alone. Where configured, **Retry** uses the crawler’s alternate model.
+3. For a page you can see but the reader cannot, use **Screenshot or paste**. Crop to the public program section. English text recognition runs in your browser using assets served by CampFit. Check the transcription and remove contact or family details before selecting **Extract**. Only the reviewed text is sent for extraction. The image stays on your device.
+4. Compare each quoted passage to the source. Confirm the right program and season. Prices, ages and session schedules appear as supporting quotes for manual review. Suggested additions cover empty description, organization, address, city, state, ZIP, neighborhood, interesting details and registration date fields. Existing values and pending suggestions are protected.
+5. Select the facts you want and choose **Create review**. This opens a separate Survey proposal. **Back to original proposal** returns to the earlier review with its decisions intact. Accept, correct or keep each value in Survey, then apply. A chat suggestion carries no verified snapshot and cannot establish staff verification on its own.
+
+Keep personal information out of questions and evidence. The configured model provider receives typed questions and limited context. Conversations are temporary. For eligible suggestions, the action log retains quoted facts, the requester and source details. The permission to create a review from that set expires after 30 minutes and can be used once. Confirmed flags and Survey decisions use the normal staff records. Rate limits apply per user on each server instance. The crawler usage report excludes chat calls.
+
+The automatic production smoke checks the composer, model availability response and a read-only health report without paying for inference. On a manual **Production Smoke** run, enable `check_chat_model` to send one site-health question. It can use two provider calls, runs without retries and never opens a proposal.
+
+## Work
+
+The **Work** board below the composer splits outstanding work by who moves it next.
 
 - **Needs you** lists every open camp proposal individually, provider changes, listing corrections, open staff flags and listing checks the crawler cannot settle alone. Registration openings this week come first, then the oldest items. Each row gives the reason, the last automated attempt and a direct action. **Show all** expands one kind on the dashboard. **Open queue** goes to the full queue.
 - **Being handled** lists active listings that need no decision now. Each row names the next automatic step, such as the next daily refresh, a date check or a staff reminder, with its earliest Mountain time. Daily limits still apply.
@@ -55,7 +73,7 @@ Staff flags replace the old Maintenance list. Closing a flag only changes the no
 | Provider review | Reject empty and unknown selections. Edit an address, leave city out, apply once and check the provider and change log. Reopening shows a closed proposal. |
 | Moderation | Follow the link from **About CampFitBot** to the directory. Sign in from **Report an issue** and retry after a lost response. Check that only one copy reached **Listing corrections**. Review it on a phone and confirm the other correction for the same camp stays open after a reload. Record an internal note. Retain a flag draft after a failed request. Resolve, reopen and dismiss a flag. Check community scope and grant and revoke a moderator assignment. |
 | Camp, provider and people | Create a provider and a camp, add a person and accreditation, cancel an archive, archive and restore, edit a biography and remove a role. Check the archived camp disappears from browse and calendar export. |
-| Record tools and trust | Edit and attest the current city. Open related camps, cancel a restore and confirm a flag. Retry a failed legacy attestation update, mark stale, recheck, invalidate and confirm reactivation. |
+| Record tools and trust | Edit and attest the current city. Open related camps, cancel an archive and add a flag. Retry a failed legacy attestation update, mark stale, recheck, invalidate and confirm reactivation. |
 | Crawl administration | Change priority, batch size and schedule status, reload, restore the toggle and open a failed run. Decline and revisit source terms, check the discovery gate, inspect partial results and onboard a candidate. |
 | Crawl to review | Follow a run to its proposals, switch between enrollment changes and partial reads, open a proposal with missing evidence and return to the same filter. Page through a large queue without losing the run. |
 | Camp directory | Follow shared program pages from Crawl monitor, check that counts exclude another community and search by URL. Filter by full or waitlisted status and missing dates. Check an expired session, a current session and a link repair at 320 pixels. |

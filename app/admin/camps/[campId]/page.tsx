@@ -9,6 +9,7 @@ import { areaName } from '@/lib/communities';
 import { ExternalLink } from 'lucide-react';
 import { CampEditor } from './camp-editor';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
+import { CampInvestigation } from '@/components/admin/camp-investigation';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
 import { getCampFieldTimeline } from '@/lib/admin/field-metadata';
@@ -111,6 +112,16 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
       <div id="verification" className="mb-5 scroll-mt-20">
         {review && !draft && !pendingProposals.length && <ProviderReviewPanel key={review.version} review={review} campId={camp.id} />}
         <MissingRequirementsPanel guidance={missingRequirements} />
+      </div>
+
+      <div className="mb-5">
+        <CampInvestigation
+          campId={camp.id}
+          campName={camp.name}
+          draft={Boolean(draft)}
+          canInvestigate={auth.access.isAdmin}
+          viewer={auth.access.userId}
+        />
       </div>
 
       <CampEditor
