@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expectCrawlFollowUp, expectRefreshFilters } from '../refresh-controls';
+import { expectCrawlFollowUp, expectMovedPrograms, expectRefreshFilters } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
 import { SUMMER_WEEKS, SUMMER_YEAR } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
@@ -2779,6 +2779,7 @@ test('a moved site flags old ages on a phone without offering approval or link r
     await page.setViewportSize({ width: 320, height: 800 });
     await login(page, 'moderator', '/admin/crawls/coverage');
     await page.getByRole('link', { name: 'Moved sites (1)' }).click();
+    await expectMovedPrograms(page);
     const item = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /Ceramics/ }) });
     await expect(item.getByText('Ages on CampFit 8–14 · Provider 6–14')).toBeVisible();
     await expect(item.getByText(new RegExp('still lists a ' + (SUMMER_YEAR - 1)))).toBeVisible();

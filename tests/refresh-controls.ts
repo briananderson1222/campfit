@@ -1,5 +1,21 @@
 import { expect, type Page } from '@playwright/test';
 
+export async function expectMovedPrograms(page: Page) {
+  const programs = page.locator('details[open]').filter({ hasText: 'Source moved ·' });
+  await expect(page.locator('details[open]').first()).toBeVisible();
+  for (const program of await programs.all()) {
+    const target = await program.getByRole('link', { name: /^Monitored program/ }).getAttribute('href');
+    expect(target).toMatch(/^https:\/\//);
+    await expect(program.getByRole('link', { name: /^Check .*↗/ })).toHaveAttribute('href', target!);
+    await expect(program.getByText(/The public link is unchanged/)).toBeVisible();
+  }
+  console.log('Moved sites', JSON.stringify({
+    monitored: await programs.count(),
+    ageDifferences: await programs.filter({ hasText: 'Ages on CampFit' }).count(),
+    olderSeasons: await programs.filter({ hasText: /still lists a \d{4} schedule/ }).count(),
+  }));
+}
+
 // Queue contents change throughout the day. Exercise the controls even
 // when there are no imminent openings or shared pages left to review.
 export async function expectRefreshFilters(page: Page, expectUnreadable = false) {
@@ -12,7 +28,7 @@ export async function expectRefreshFilters(page: Page, expectUnreadable = false)
   if (await moves.count()) {
     await moves.click();
     await expect(page.getByRole('heading', { name: 'Moved sites', exact: true })).toBeVisible();
-    await expect(page.locator('details[open]').first()).toBeVisible();
+    await expectMovedPrograms(page);
     await filters.getByRole('link', { name: /^Public without dates/ }).click();
     await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
   }
