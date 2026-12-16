@@ -75,10 +75,18 @@ it('only recovers the original URL guard for a reviewed provider journey', () =>
 });
 
 it('allows a deliberate capture retry while keeping route and document failures out of scheduled batches', async () => {
+  const { incompleteScheduleError } = await import('@/lib/ingestion/schedule-response');
   const { changedRoute, changedFormat } = await import('@/lib/ingestion/schedule-route');
+  const { scheduleIssue } = await import('@/lib/admin/program-match-issue');
   const { manualDateRetryProgram } = await import('@/lib/admin/date-retry');
   const websiteUrl = 'https://curiousjane.fun/colorado/';
-  for (const latestError of [changedRoute, changedFormat]) {
+  const incomplete = [204, 205, 206].map((status) => {
+    const error = incompleteScheduleError(status)!;
+    expect(scheduleIssue(error)?.label).toBe(status === 206 ? 'Partial response' : 'Empty response');
+    expect(scheduleIssue(error)?.detail).toContain('HTTP ' + status);
+    return error;
+  });
+  for (const latestError of [changedRoute, changedFormat, ...incomplete]) {
     const row = {
       latestError,
       websiteUrl,
@@ -99,6 +107,7 @@ it('allows a deliberate capture retry while keeping route and document failures 
       { hasSeasonDates: false },
       { latestUrl: websiteUrl + 'other' },
       { latestError: latestError + ' extra' },
+      { latestError: 'http-error: HTTP 206 from https://provider.example/' },
       { latestError: 'traverse-recrawl:program-mismatch: sessions 11/1/0/0' },
       {
         latestError:
@@ -110,7 +119,7 @@ it('allows a deliberate capture retry while keeping route and document failures 
 });
 
 it('keeps a temporary 202 on the date-only path with no fallback to paid extraction', async () => {
-  const { schedulePending } = await import('@/lib/ingestion/schedule-route');
+  const { schedulePending } = await import('@/lib/ingestion/schedule-response');
   const websiteUrl = 'https://curiousjane.fun/colorado/';
   const row = {
     latestError: schedulePending,

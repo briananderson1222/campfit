@@ -3352,6 +3352,15 @@ test('a moderator can inspect both Denver schedules on a phone after a mismatch'
     );
     await expect(main.getByRole('button', { name: 'Check dates without AI' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // A failed capture can be retried without accepting a schedule difference.
+    await db.query(`UPDATE "CrawlRun" SET "errorLog"=$1 WHERE id='venue-check'`, [
+      JSON.stringify([{ campId, url, error: 'http-error: HTTP 206. Partial schedule response.' }]),
+    ]);
+    await page.reload();
+    await expect(main.getByText('Partial response', { exact: true }).first()).toBeVisible();
+    await expect(main.getByText(/HTTP 206/)).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Check dates without AI' })).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   } finally {
     await db.query(`DELETE FROM "CrawlRun" WHERE id='venue-check'`);
     await db.query(`DELETE FROM "Camp" WHERE id=$1`, [campId]);

@@ -143,6 +143,11 @@ it('distinguishes temporary errors from missing or restricted public pages', asy
   expect(dateReadError('http-error', 429)).toBe('rate-limit');
   expect(dateReadError('robots-denied')).toBe('robots-denied');
   expect(dateReadError(undefined, 202)).toBe('temporary');
+  expect(dateReadError('http-error', 202)).toBe('temporary');
+  for (const status of [204, 205, 206]) {
+    expect(dateReadError('http-error', status)).toBe('unreadable');
+    expect(dateReadError(undefined, status)).toBe('unreadable');
+  }
   expect(dateReadError(undefined, 200)).toBe('unreadable');
 });
 

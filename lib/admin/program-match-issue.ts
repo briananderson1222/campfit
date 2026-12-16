@@ -1,6 +1,14 @@
-import { changedFormat, changedRoute, schedulePending } from '@/lib/ingestion/schedule-route';
+import { incompleteScheduleStatus, schedulePending } from '@/lib/ingestion/schedule-response';
+import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
 
 export function scheduleIssue(error: string) {
+  const status = incompleteScheduleStatus(error);
+  if (status !== undefined)
+    return {
+      title: 'Can you open the full schedule?',
+      label: status === 206 ? 'Partial response' : 'Empty response',
+      detail: `The provider returned ${status === 206 ? 'only part of the page' : 'no page content'} (HTTP ${status}). Retry the date check or open the provider page.`,
+    };
   if (error === schedulePending)
     return {
       title: 'Is the schedule available now?',

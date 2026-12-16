@@ -1,5 +1,6 @@
 import { movedPage, sitemapTargets } from './date-recovery';
 import { fetchProgramPage } from './program-page';
+import { incompleteScheduleError } from './schedule-response';
 import { load } from 'cheerio';
 import { corroborate, discoveryLinks } from '@kontourai/directory';
 import { buildSnapshotSourceRef, fetchSource, type RenderImpl } from '@kontourai/traverse/fetch';
@@ -236,6 +237,9 @@ export function dateReadError(kind?: string, status?: number) {
   if (status === 401 || status === 403) return 'restricted';
   if (status === 429) return 'rate-limit';
   if (status === 202 || (status && status >= 500)) return 'temporary';
+  // Keep the existing bounded discovery retries when Traverse supplies an
+  // HTTP error instead of a snapshot for an empty or partial response.
+  if (incompleteScheduleError(status)) return 'unreadable';
   return kind ?? 'unreadable';
 }
 

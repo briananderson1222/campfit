@@ -427,14 +427,15 @@ it('requires Traverse to read the body module and detects changes to its table l
 it('reports only capture categories and preserves HTTP failures for retry decisions', async () => {
   const websiteUrl = 'https://curiousjane.fun/colorado/';
   const program = dateProgram(websiteUrl, 'denver', 'curious-jane', 'Curious Jane')!;
-  for (const status of [403, 404, 503]) {
+  for (const status of [202, 204, 205, 206, 403, 404, 503]) {
     const captures: unknown[] = [];
+    const store = createInMemorySnapshotStore();
     const result = await checkProgram(
       {
         campId: 'example',
         websiteUrl,
         current: { city: 'Denver', schedules: [session] },
-        store: createInMemorySnapshotStore(),
+        store,
         onCapture: (details) => captures.push(details),
         fetchOptions: {
           robotsCache: new Map(),
@@ -443,7 +444,10 @@ it('reports only capture categories and preserves HTTP failures for retry decisi
           fetch: async (url) =>
             url.endsWith('/robots.txt')
               ? new Response('User-agent: *')
-              : new Response('private site content', { status, headers: { 'Content-Type': 'text/html' } }),
+              : new Response(status === 204 || status === 205 ? null : 'private site content', {
+                  status,
+                  headers: { 'Content-Type': 'text/html' },
+                }),
         },
       },
       program,
@@ -451,13 +455,14 @@ it('reports only capture categories and preserves HTTP failures for retry decisi
     );
     expect(result).toMatchObject({ ok: false, providerCalls: 0, proposedChanges: {} });
     expect(result.error).toContain('HTTP ' + status);
+    expect(await store.list('example')).toEqual([]);
     expect(captures).toMatchObject([{ status, failure: 'http-error', linked: false }]);
     expect(JSON.stringify(captures)).not.toMatch(/private|curiousjane/);
   }
 });
 
 it('treats a pending 202 before a redirect as an incomplete read, never a moved schedule', async () => {
-  const { schedulePending } = await import('@/lib/ingestion/schedule-route');
+  const { schedulePending } = await import('@/lib/ingestion/schedule-response');
   const { scheduleIssue } = await import('@/lib/admin/program-match-issue');
   const websiteUrl = 'https://curiousjane.fun/camp/locations/aspen-academy-2027';
   const campId = 'curious-jane-aspen-academy';

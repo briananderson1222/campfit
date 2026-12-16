@@ -135,6 +135,8 @@ describe("server egress URL policy threat matrix", () => {
     const launch = vi.fn(async (options?: { args?: string[] }) => ({
       newPage: vi.fn(async () => ({
         route: vi.fn(async () => undefined),
+        on: vi.fn(),
+        off: vi.fn(),
         goto: vi.fn(async () => ({ status: () => 200 })),
         url: () => "https://safe.example/schedule",
         content: vi.fn(async () => "<html>pinned</html>"),
