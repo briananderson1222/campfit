@@ -228,3 +228,30 @@ it('requires a stored successful replacement, admin access and no pending work t
     (await query('SELECT "oldValue","newValue" FROM "CampChangeLog" WHERE "fieldName"=\'websiteUrl\'')).rows,
   ).toEqual([{ oldValue: JSON.stringify(root), newValue: JSON.stringify(replacement.url) }]);
 });
+
+it('keeps observations separate during a schedule review, even if approved calendars agree', async () => {
+  await authorize();
+  await proposal('schedules');
+  const row = await current();
+  expect(row.watch).toMatchObject({ due: false, observeOnly: true, observeDue: true });
+  expect(dateBatch([row], 1)).toEqual([row]);
+  expect(await recordDateCheck(row, pages())).toBe(0);
+  const result = await current();
+  expect(result.watch.proof.every((p) => p.reviewOnly)).toBe(true);
+  expect(result.watch.observeDue).toBe(false);
+  expect(result.pending).toBe(true);
+  expect(result.dates).toBe(false);
+  expect(result.completed).toBeNull();
+  expect((await query('SELECT * FROM "SurfaceVerificationEvent"')).rows).toHaveLength(0);
+  await query('DELETE FROM "CampChangeProposal"');
+  await expect(act('booking', booking)).rejects.toThrow(WatchConflict);
+});
+it('drops an in-flight observation when the review closes or changes', async () => {
+  await proposal('name');
+  const before = await current();
+  await query(`UPDATE "CampChangeProposal" SET "reviewerNotes"='working'`);
+  await expect(recordDateCheck(before, pages())).rejects.toThrow(WatchConflict);
+  const during = await current();
+  await query('DELETE FROM "CampChangeProposal"');
+  await expect(recordDateCheck(during, pages())).rejects.toThrow(WatchConflict);
+});

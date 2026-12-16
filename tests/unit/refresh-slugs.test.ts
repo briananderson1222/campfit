@@ -22,7 +22,7 @@ it('never ignores a selector for another operation', () => {
   expect(() => parseRefreshSlugs('arts,', 'stale-reviews', 1)).toThrow();
 });
 
-it.each(['retry-match', 'retry-empty', 'check-dates', 'discover-dates'])('requires explicit targets for %s', operation => {
+it.each(['retry-match', 'retry-empty', 'check-dates', 'stage-dates', 'discover-dates'])('requires explicit targets for %s', operation => {
   expect(parseRefreshSlugs('parks,arts', operation, 2)).toEqual(['parks', 'arts']);
   for (const input of [undefined, '', ' ', 'parks,', 'parks,arts,other']) {
     expect(() => parseRefreshSlugs(input, operation, 2)).toThrow();

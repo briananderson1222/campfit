@@ -1,4 +1,5 @@
 import { createInMemorySnapshotStore } from '@kontourai/traverse/fetch';
+import { createGuardedTraverseFetchOptions } from '@/lib/security/egress-url-policy';
 import { getPool } from '@/lib/db';
 import { getAdminCampDetail } from '@/lib/admin/camp-repository';
 import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
@@ -62,6 +63,8 @@ async function inspect() {
         campId: row.campId,
         websiteUrl,
         current,
+        stageAdditions: current,
+        fetchOptions: createGuardedTraverseFetchOptions(undefined, 'storedCrawlTarget'),
         store,
         onCapture: (details) => log('Schedule capture', i + 1, JSON.stringify(details)),
       },
@@ -69,15 +72,17 @@ async function inspect() {
       pages,
     );
     const reason = result.ok
-      ? 'match'
-      : captureIssue(result.error) ??
+      ? result.proposedChanges.schedules
+        ? 'additions'
+        : 'match'
+      : (captureIssue(result.error) ??
         (!result.snapshot?.ref
           ? 'capture'
           : current.city !== program.city
             ? 'city'
             : program.reader === 'venues' && !result.scheduleDocuments?.length
               ? 'venue index'
-              : 'schedule');
+              : 'schedule'));
     log(
       'Date inspection',
       JSON.stringify({
@@ -86,6 +91,7 @@ async function inspect() {
         reason,
         linked: result.scheduleDocuments?.length ?? 0,
         dates: result.rawExtraction.dates,
+        additions: result.rawExtraction.additions,
         previous: captureIssue(row.latestError) ?? 'other',
       }),
     );

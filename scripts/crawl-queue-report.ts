@@ -1,3 +1,4 @@
+import { SAME_VALUE_SQL, UNSTARTED_REVIEW_SQL } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summerYear } from '@/lib/types';
 import { coverageSummary, dailyBatch, refreshPlan } from '@/lib/admin/refresh-plan';
@@ -8,7 +9,7 @@ import { classifyError, failureReason } from '@/lib/admin/crawl-error-kind';
 import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
 import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
-import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 
 // This runs in a public Actions job. Only emit aggregate counts and fixed
 // configuration values, never raw errors, site content or account details.
@@ -44,6 +45,36 @@ async function report() {
       FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
       WHERE p.status = 'PENDING' AND ${ACTIVE_CAMP_SQL}`);
     console.log('Queue reviews', JSON.stringify(reviews));
+    const { rows: [triage] } = await client.query(`
+      WITH work AS (
+        SELECT p.id, p."createdAt" < now()-interval '30 days' AS aged,
+          (${UNSTARTED_REVIEW_SQL}) AS untouched, p."sourceUrl"=c."websiteUrl" AS same,
+          p."crawlRunId" IS NOT NULL AS crawl, p."rawExtraction" ? 'incomplete' AS partial,
+          (${PUBLIC_CAMP_SQL}) AS published, count(*) AS fields, count(*) FILTER (WHERE ${SAME_VALUE_SQL}) AS matched,
+          count(*) FILTER (WHERE jsonb_typeof(f.value->'new')='array') AS lists,
+          count(*) FILTER (WHERE f.key IN ('description','city','organizationName','category','campType')) AS descriptive,
+          count(*) FILTER (WHERE f.key IN ('registrationOpenDate','registrationCloseDate') AND
+             f.value->>'new' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND
+             f.value->>'new' < to_char(p."createdAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD')) AS expired,
+          count(*) FILTER (WHERE EXISTS (SELECT FROM "CampChangeLog" e WHERE e."campId"=p."campId"
+            AND e."proposalId" IS DISTINCT FROM p.id AND e."changedAt">p."createdAt" AND e."fieldName"=f.key)) AS superseded
+        FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId"
+        CROSS JOIN LATERAL jsonb_each(p."proposedChanges") f
+        WHERE p.status='PENDING' AND ${ACTIVE_CAMP_SQL} AND NOT f.key=ANY(coalesce(p."appliedFields",'{}'))
+        GROUP BY p.id, c.id
+      )
+      SELECT count(*)::int AS outstanding, count(*) FILTER (WHERE NOT untouched)::int AS protected,
+        count(*) FILTER (WHERE matched=fields)::int AS identical,
+        count(*) FILTER (WHERE superseded=fields)::int AS superseded,
+        count(*) FILTER (WHERE expired=fields)::int AS expired,
+        count(*) FILTER (WHERE descriptive=fields)::int AS descriptive,
+        count(*) FILTER (WHERE lists>0)::int AS lists,
+        count(*) FILTER (WHERE partial)::int AS partial,
+        count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields)::int AS matchingUntouched,
+        count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields AND published)::int AS matchingPublic,
+        count(*) FILTER (WHERE NOT aged AND untouched AND same AND crawl AND descriptive=fields AND NOT partial)::int AS candidates
+      FROM work`);
+    console.log('Review triage',JSON.stringify(triage));
     // Distinguish a past opening that was already old at capture from a
     // review that aged in the queue. Do not publish the quote or listing.
     const { rows: openings } = await client.query<{ day: string; excerpt: string | null; observed: string }>(`
@@ -116,6 +147,24 @@ async function report() {
         for(const value of values) if(value)counts[value]=(counts[value]??0)+1;
         return counts;
       };
+      // Count each failed public listing once. A date lead, review-only
+      // observation or release announcement cannot clear a failed crawl.
+      const failed = plan.filter(row => row.visible && row.problem);
+      const season = summerYear(new Date());
+      console.log('Public failure follow-up', JSON.stringify({
+        total: failed.length,
+        pending: failed.filter(row => row.pending).length,
+        next: groupCounts(failed.map(({ dates, dateOnly, watch }) => {
+          if (dates) return dateOnly ? 'compareSavedDates' : 'checkPublishedDates';
+          if (watch.hold && !watch.observeOnly) return 'checkSource';
+          if (watch.observeDue) return 'observeDuringReview';
+          if (watch.due) return 'discoverDates';
+          if (watch.proof[0]?.error) return 'unreadable';
+          if (dateLeads(watch.proof, season).length) return 'checkDateLead';
+          if (watch.revisit || watch.proof.some(page => page.announcementYear === season)) return 'awaitRelease';
+          return watch.observeOnly ? 'watchDuringReview' : 'watchForDates';
+        })),
+      }));
       console.log('Adaptive cutoff retries by run', JSON.stringify(groupCounts(plan.map(row => row.cutoffRetry?.started))));
       console.log('Date discovery',JSON.stringify({
         missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),
@@ -125,7 +174,10 @@ async function report() {
         moved:missing.filter(r=>r.watch.proof[0]?.movedHost).length,
         secondary:groupCounts(missing.flatMap(r=>r.watch.proof.slice(1).map(p=>p.error))),
         retry:missing.filter(r=>r.watch.retry).length,
-        due:plan.filter(r=>r.watch.due).length, alongsideReview:plan.filter(r=>r.pending&&r.watch.due).length,
+        due:plan.filter(r=>r.watch.due||r.watch.observeDue).length,
+        reviewOnly:missing.filter(r=>r.watch.observeOnly).length,
+        reviewOnlyDue:missing.filter(r=>r.watch.observeDue).length,
+        alongsideReview:plan.filter(r=>r.pending&&(r.watch.due||r.watch.observeDue)).length,
         reminders:plan.filter(r=>r.watch.revisit).length, observed:plan.filter(r=>r.watch.checked).length,
         leads:plan.filter(r=>!r.dates && r.visible && dateLeads(r.watch.proof,summerYear(new Date())).length).length,
         published:plan.filter(r=>r.watch.outcome==='publish').length,

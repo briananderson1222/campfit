@@ -1,7 +1,7 @@
 import { incompleteScheduleError, schedulePending } from './schedule-response';
 import { changedFormat, changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareHolidayCalendar } from './holiday-calendar';
-import { compareRegistration } from './registration-tables';
+import { stageChessOptions, compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
   hasVenueLinks,
@@ -15,7 +15,7 @@ import { snapshotIntegrityProblem } from './snapshot-integrity';
 import { compareDiscoveryLink, comparePassWeeks } from './denver-program-dates';
 import { compareWeeks, audubonWeeks, yampatikaWeeks } from './shared-week-dates';
 import { compareOurayDates } from './ouray-dates';
-import { prepareAndChunk, uniqueSection } from '@kontourai/traverse';
+import { createPreparedArtifact, prepareAndChunk, uniqueSection } from '@kontourai/traverse';
 import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
 import { summerYear, type Camp } from '../types';
 import { CAMPFIT_FETCH_USER_AGENT } from './traverse-snapshot-store';
@@ -219,6 +219,7 @@ export function compareProgramDates(
 
 type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions'> & {
   current: Pick<Camp, 'city' | 'schedules'>;
+  stageAdditions?: Camp;
   onCapture?: (details: {
     linked: boolean;
     status?: number;
@@ -288,8 +289,8 @@ async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | '
 }
 export type DateCaptures = Map<string, ReturnType<typeof capture>>;
 
-// This dedicated retry checks the exact date set. Never create a proposal,
-// advance verification or store a fingerprint that could skip a full read.
+// Exact checks never publish or grant verification. Only the scheduled or
+// explicit staging path can return an additive diff for a separate review.
 export async function checkProgram(
   opts: DateRequest,
   program: Program,
@@ -365,40 +366,63 @@ export async function checkProgram(
             [result.matched, result.added, result.missing, result.changed].join('/');
       });
   }
-  const error = count
-    ? null
-    : (data.error ??
-      venueError ??
-      document?.error ??
-      differences ??
-      'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
+  const additions =
+    !count &&
+    differences &&
+    opts.stageAdditions &&
+    program.reader === 'table' &&
+    opts.stageAdditions.city === program.city &&
+    data.html &&
+    data.text &&
+    data.ref
+      ? stageChessOptions(data.html, data.text, program.venue, opts.stageAdditions)
+      : undefined;
+  const error =
+    count || additions
+      ? null
+      : (data.error ??
+        venueError ??
+        document?.error ??
+        differences ??
+        'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
   return {
-    ok: !!count,
+    ok: !!(count || additions),
     error,
     model: 'traverse:' + programReader,
-    matchedItemName: count ? program.heading : null,
+    matchedItemName: count || additions ? program.heading : null,
     snapshot: { ref: data.ref ?? null, bodyHash: data.hash ?? null },
-    itemCount: count ? 1 : 0,
+    itemCount: count || additions ? 1 : 0,
     ...(link ? { scheduleDocuments: [link] } : venueLinks.length ? { scheduleDocuments: venueLinks } : {}),
     rawExtraction: {
       via: programReader,
-      dates: count,
+      dates: count ?? additions?.matched,
+      ...(additions && data.text && data.ref
+        ? {
+            additions: additions.added,
+            preparedArtifact: createPreparedArtifact(data.text, {
+              preparationMode: 'markdown',
+              sourceSnapshotRef: data.ref,
+            }),
+          }
+        : {}),
       ...(venueRefs.length ? { documents: venueRefs } : {}),
       ...(document?.ref ? { document: document.ref } : {}),
     },
     warnings: [],
-    operatorWarnings: count
-      ? [
-          ...(program.reader === 'catalog' && program.school
-            ? ['The school-year heading is outdated. Only individually dated 2027 days were compared.']
-            : []),
-          program.heading +
-            ' · ' +
-            count +
-            ' matching 2027 date ranges. Check hours, fees and registration separately.',
-        ]
-      : [],
-    proposedChanges: {},
+    operatorWarnings: additions
+      ? [additions.warning]
+      : count
+        ? [
+            ...(program.reader === 'catalog' && program.school
+              ? ['The school-year heading is outdated. Only individually dated 2027 days were compared.']
+              : []),
+            program.heading +
+              ' · ' +
+              count +
+              ' matching 2027 date ranges. Check hours, fees and registration separately.',
+          ]
+        : [],
+    proposedChanges: additions?.changes ?? {},
     overallConfidence: 0,
     providerCalls: 0,
     tokensUsed: null,

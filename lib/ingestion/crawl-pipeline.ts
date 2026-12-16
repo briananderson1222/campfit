@@ -93,6 +93,7 @@ export async function dispatchKnownCampRecrawl(
 
 import { reviewEvidence } from '@/lib/admin/review-evidence';
 import { dateProgram, programReader } from './date-programs';
+import { createGuardedTraverseFetchOptions } from '@/lib/security/egress-url-policy';
 import { checkProgram, type DateCaptures } from './program-date-check';
 import { matchCampProvider } from './discovery/match-camp-provider';
 
@@ -267,7 +268,7 @@ export interface CrawlOptions {
   retryUrls?: ReadonlyMap<string, string>;
   retryExtraction?: boolean;
   /** Explicit match retries only. One snapshot per page per job. */
-  dateChecks?: { ids: ReadonlySet<string>; captures: DateCaptures };
+  dateChecks?: { ids: ReadonlySet<string>; captures: DateCaptures; stageAdditions?: boolean };
   pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
@@ -685,8 +686,12 @@ async function runKnownCampStrategy(
             providers.set(limit, resolveExtractionProvider(focused,limit,retryModel).provider);
           const result: TraverseRecrawlResult = program && dates && snapshotStore
             ? await checkProgram({
-                campId:camp.id, websiteUrl:camp.websiteUrl, current:camp,
-                store:snapshotStore, fetchOptions:options.fetchOptions,
+                campId: camp.id,
+                websiteUrl: camp.websiteUrl,
+                current: camp,
+                stageAdditions: dates.stageAdditions ? camp : undefined,
+                store: snapshotStore,
+                fetchOptions: createGuardedTraverseFetchOptions(options.fetchOptions, 'storedCrawlTarget'),
               }, program, dates.captures)
             : await usage.run(budget,()=>dispatchKnownCampRecrawl({
                 campId: camp.id,
@@ -744,15 +749,63 @@ async function runKnownCampStrategy(
           } else if (program && result.model === 'traverse:' + programReader) {
             // No fallback timestamp write if the guard refuses an obsolete result.
             dateWriteHandled = true;
-            const matched = await recordProgramDateMatch(pool, camp);
-            const entry = { ...linkedSources, campId: camp.id, campName: camp.name, url: camp.websiteUrl, model: result.model, durationMs };
-            await tracker.recordItemOutcome(matched ? {
-              ...entry, status: 'no_changes', fieldsChanged: [], proposalId: null, confidence: 0,
-              newProposalsDelta: 0, warnings: result.operatorWarnings,
-            } : {
-              ...entry, status: 'error',
-              error: 'traverse-recrawl:program-mismatch: Listing, dates or review changed during the check. Reload before retrying.',
-            });
+            const changes = result.proposedChanges;
+            let staged: string | null = null;
+            if (changes.schedules) {
+              if (
+                !dates?.stageAdditions ||
+                !snapshotStore ||
+                (await reviewEvidence(
+                  {
+                    snapshotRef: result.snapshot.ref,
+                    snapshotBodyHash: result.snapshot.bodyHash,
+                    rawExtraction: result.rawExtraction,
+                  },
+                  snapshotStore,
+                )) !== 'intact'
+              )
+                throw new Error('no-snapshot: cannot reopen the schedule.');
+              staged = await createProposal({
+                campId: camp.id,
+                crawlRunId: runId,
+                refreshGuard: 'empty',
+                scheduleBaseline: camp,
+                sourceUrl: camp.websiteUrl,
+                rawExtraction: result.rawExtraction,
+                proposedChanges: changes,
+                overallConfidence: 0,
+                extractionModel: result.model,
+                snapshotRef: result.snapshot.ref,
+                snapshotBodyHash: result.snapshot.bodyHash,
+              });
+            }
+            const matched = staged || (await recordProgramDateMatch(pool, camp));
+            const entry = {
+              ...linkedSources,
+              campId: camp.id,
+              campName: camp.name,
+              url: camp.websiteUrl,
+              model: result.model,
+              durationMs,
+            };
+            await tracker.recordItemOutcome(
+              matched
+                ? {
+                    ...entry,
+                    status: staged ? 'ok' : 'no_changes',
+                    fieldsChanged: Object.keys(changes),
+                    proposalId: staged,
+                    confidence: 0,
+                    newProposalsDelta: staged ? 1 : 0,
+                    warnings: result.operatorWarnings,
+                  }
+                : {
+                    ...entry,
+                    status: 'error',
+                    error:
+                      'traverse-recrawl:program-mismatch: Listing, dates or review changed during the check. Reload before retrying.',
+                  },
+            );
           } else if (result.notModified || result.contentUnchanged) {
             // Conditional GET (campfit#77 AC1, amended): a trustworthy 304 — the
             // page is byte-identical to the prior snapshot. Record CRAWL freshness

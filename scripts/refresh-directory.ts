@@ -1,3 +1,4 @@
+import { resolveRedundantReviews } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { dateReader, discoveryRoot } from '@/lib/ingestion/date-discovery';
@@ -34,9 +35,16 @@ async function refresh() {
   if (!!cutoffRun !== (process.env.REFRESH_SCOPE === 'retry-cutoffs') || (cutoffRun && campSlugs))
     throw Object.assign(new Error('Check cutoff operation'), { code: 'INVALID_CUTOFF_OPERATION' });
   const dry = process.env.DRY_RUN !== 'false';
-  if (scheduled || process.env.REFRESH_SCOPE === 'discover-dates') {
+  const cleanup = process.env.REFRESH_SCOPE === 'resolve-reviews';
+  if (cleanup || (scheduled && !retryDates)) {
+    log('Redundant reviews',JSON.stringify(await resolveRedundantReviews(limit, dry)));
+    if (cleanup) return;
+  }
+  const observeReviews = process.env.REFRESH_SCOPE === 'observe-reviews';
+  if (observeReviews && limit > 30) throw new Error('Invalid review limit');
+  if (observeReviews || scheduled || process.env.REFRESH_SCOPE === 'discover-dates') {
     const plan = await refreshPlan();
-    const requested = campSlugs ? plan.filter(row => campSlugs.includes(row.watch.slug!)) : plan;
+    const requested = observeReviews ? plan.filter(row=>row.watch.observeDue) : campSlugs ? plan.filter(row => campSlugs.includes(row.watch.slug!)) : plan;
     if (campSlugs && (!exactDateSelection(campSlugs, requested, new Map(requested.map(r=>[r.id,r.watch.slug!]))) || limit>30))
       throw Object.assign(new Error('Check targets'),{code:'INVALID_DISCOVERY_TARGETS'});
     const batch = dateBatch(requested,limit,retryDates);
@@ -44,14 +52,15 @@ async function refresh() {
     if (!dry && batch.length) {
       if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
       const read=dateReader(retryDates ? undefined : tryCreateCampfitRenderImpl());
-      const counts={checked:0,changed:0,failed:0,links:0,readable:0,rendered:0,leads:0,added:0};
+      const counts={reviewOnly:0,checked:0,changed:0,failed:0,links:0,readable:0,rendered:0,leads:0,added:0};
       for (const row of batch) {
         try {
-          const pages=await read(row.id,discoveryRoot(row.websiteUrl)!,row.watch.booking,{
+          const pages=await read(row.id,discoveryRoot(row.websiteUrl)!,row.watch.observeOnly ? null : row.watch.booking,{
             provider:row.watch.providerSite,name:row.name,city:row.watch.city!,address:row.watch.address!
           },row.watch.requiresRender);
           counts.added+=await recordDateCheck(row,pages);
           counts.checked++;
+          if(row.watch.observeOnly)counts.reviewOnly++;
           counts.links+=pages.length-1;
           if(pages[0].ref)counts.readable++;
           if(pages[0].rendered)counts.rendered++;
@@ -70,7 +79,8 @@ async function refresh() {
   const retryExtraction = process.env.REFRESH_SCOPE === 'retry-extraction';
   const retrySetup = process.env.REFRESH_SCOPE === 'retry-setup';
   const retryEmpty = process.env.REFRESH_SCOPE === 'retry-empty';
-  const strictDates = process.env.REFRESH_SCOPE === 'check-dates';
+  const stageDates=process.env.REFRESH_SCOPE==='stage-dates';
+  const strictDates = stageDates || process.env.REFRESH_SCOPE === 'check-dates';
   const retryMatch = strictDates || process.env.REFRESH_SCOPE === 'retry-match';
   const recovery = cutoffRun ? cutoffTargets(await refreshPlan(), cutoffRun, limit) : undefined;
   if (recovery) {
@@ -127,7 +137,7 @@ async function refresh() {
   }
   const dateIds = new Set(dateTargets.keys());
   for (const row of daily ?? []) if (row.dateOnly) dateIds.add(row.id);
-  const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map() } : undefined;
+  const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map(), stageAdditions:stageDates || !!scheduled } : undefined;
   const dateOnly = targets.filter(row=>dateIds.has(row.id)).length;
   log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retrySetup, retryEmpty, retryMatch }));
   if (strictDates && !exactDateSelection(campSlugs, targets, dateTargets)) {
@@ -205,6 +215,7 @@ async function refresh() {
     if (checked.length) log('Program date checks',JSON.stringify({
       pagesSoFar:dateChecks?.captures.size, compared:checked.length,
       matched:checked.filter(item=>item.status==='no_changes').length,
+      staged:checked.filter(item=>item.status==='ok' && item.proposals>0).length,
     }));
     log('Batch totals', JSON.stringify({ ...totals, failures }));
     // Dozens of camps may be on one page. Count independent failures
@@ -215,7 +226,7 @@ async function refresh() {
       break;
     }
   }
-  if (strictDates && (totals.processed !== targets.length || totals.errors)) process.exitCode = 1;
+  if (strictDates && (totals.processed !== targets.length || totals.errors || totals.preserved)) process.exitCode = 1;
   if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
 }
 

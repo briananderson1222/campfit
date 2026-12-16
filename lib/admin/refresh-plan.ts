@@ -37,6 +37,7 @@ interface Source {
   binding?: string;
   version?: string;
   fields?: string[][] | null;
+  reviewVersion?: string | null;
   policy?: string | null;
   booking?: string | null;
   revisit?: Date | null;
@@ -187,6 +188,10 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
             : blocked
               ? 'Source blocked'
               : null;
+  // Conflicting reviews hold publication and normal discovery. Still check
+  // the saved public page for leads, without consulting any proposed URLs.
+  const observeOnly = !!(row.pending && (overlap || row.conflict) && row.visible &&
+    !row.dates && row.named && row.valid && !blocked && discoveryRoot(row.websiteUrl));
   // Count only consecutive transient primary failures on the same listing
   // and URL. A failed secondary link never accelerates the primary crawl.
   const errors = [row.proof?.[0]?.error, ...(row.previousErrors ?? [])];
@@ -199,7 +204,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     opening: urgent ? opens : undefined,
     cooldown: failures === 1 ? 15 * 60000 : 7200000,
     retry: { failures, delays: [15 * 60000, day] },
-    hold: !!dateHold,
+    hold: !!dateHold && !observeOnly,
     revisit: row.revisit?.getTime(),
   });
   const waiting = dateTiming.announced && !dateTiming.due && !urgent;
@@ -249,7 +254,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
       city: row.city,
       address: row.address,
       binding: row.binding,
-      token: [row.binding, row.version, row.policy, row.checkId, Number(!!row.requiresRender)].join(':'),
+      token: [row.binding, row.version, row.policy, row.checkId, Number(!!row.requiresRender),row.reviewVersion].join(':'),
       booking: row.booking ?? null,
       checked: row.checked,
       checkId: row.checkId,
@@ -261,7 +266,10 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
       ),
       hold: dateHold,
       ...dateTiming,
-      retry: failures > 0 && failures <= 2 && !dateTiming.announced && !dateHold,
+      observeOnly,
+      observeDue: observeOnly && dateTiming.due,
+      due: !observeOnly && dateTiming.due,
+      retry: failures > 0 && failures <= 2 && !dateTiming.announced && (!dateHold || observeOnly),
       revisit: row.revisit && (!row.checked || row.checked < row.revisit) && !row.dates ? row.revisit : null,
     },
     urgent,
@@ -306,7 +314,7 @@ export async function refreshPlan(
       obs.happened AS checked, obs.kind AS outcome, obs.proof,
       ARRAY(SELECT w.proof->0->>'error' FROM "DateWatch" w
         WHERE w.camp=c.id AND w.binding=subject.binding AND w.id<obs.id AND w.kind<>'policy'
-        ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,
+        ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,reviews.version AS "reviewVersion",
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
       (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
@@ -338,6 +346,7 @@ export async function refreshPlan(
       WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind='policy' AND w.id>obs.id
         AND w.proof->0->>'observation'=obs.id::text ORDER BY w.id DESC LIMIT 1) review ON true
     CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,
+      md5(string_agg(p.id || ':' || p.xmin::text, ',' ORDER BY p.id)) AS version,
       json_agg(ARRAY(SELECT k FROM jsonb_object_keys(p."proposedChanges") AS keys(k)
         WHERE NOT k=ANY(coalesce(p."appliedFields",'{}')))) AS fields,
       bool_or(cardinality(${SUPERSEDED_FIELDS_SQL})>0 OR ${PAST_REGISTRATION_SQL}) AS conflict
@@ -406,7 +415,7 @@ export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' 
 
 export function dateBatch(plan: RefreshRow[], limit: number, retriesOnly = false) {
   return plan
-    .filter((r) => r.watch.due && (!retriesOnly || (r.watch.retry && !r.watch.requiresRender)))
+    .filter((r) => (r.watch.due || r.watch.observeDue) && (!retriesOnly || (r.watch.retry && !r.watch.requiresRender)))
     .sort(
       (a, b) =>
         Number(b.watch.announced) - Number(a.watch.announced) ||

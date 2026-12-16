@@ -86,6 +86,7 @@ export type DatePage = {
   dates?: string[];
   season?: boolean;
   announcementYear?: number;
+  reviewOnly?: boolean;
   hints?: string[];
   widgetDays?: string[];
   conflict?: boolean;
@@ -201,7 +202,7 @@ export function agreedDates(root: string, booking: string | null, pages: DatePag
     !pages.some((p) => p.url === booking) ||
     pages.some(
       (p) =>
-        p.replacement ||
+        p.reviewOnly || p.replacement ||
         // The browser records the requested URL but cannot attest the
         // final navigation URL. Keep rendered dates as review leads.
         p.rendered ||

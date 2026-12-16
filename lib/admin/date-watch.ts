@@ -103,9 +103,11 @@ async function canAdd(db: PoolClient, id: string) {
 export function recordDateCheck(selected: RefreshRow, pages: DatePage[]) {
   return locked(selected.id, selected.watch.token, undefined, async (db, row) => {
     const root = discoveryRoot(row.websiteUrl);
-    if (!row.watch.due || !root || root !== pages[0]?.url)
+    if ((!row.watch.due && !row.watch.observeDue) || !root || root !== pages[0]?.url ||
+        selected.watch.observeOnly !== row.watch.observeOnly)
       throw new WatchConflict('Date check no longer due.');
-    const dates = agreedDates(root, row.watch.booking, pages, Date.now());
+    const observations = row.watch.observeOnly ? pages.map(page => ({...page, reviewOnly:true})) : pages;
+    const dates = agreedDates(root, row.watch.booking, observations, Date.now());
     const added: CampSchedule[] = [];
     if (dates.length && !row.pending && !row.hold && (await canAdd(db, row.id))) {
       const at = (await nextClaimEventTime(db, row.id)).toISOString();
@@ -173,7 +175,7 @@ export function recordDateCheck(selected: RefreshRow, pages: DatePage[]) {
         system,
         added.length ? 'publish' : 'check',
         row.watch.booking,
-        JSON.stringify(pages),
+        JSON.stringify(observations),
         added.length ? JSON.stringify(added) : null,
       ],
     );
@@ -248,7 +250,7 @@ export function updateDateWatch(input: Record<string, unknown>, actor: string, a
         !root ||
         typeof value !== 'string' ||
         w.outcome !== 'check' ||
-        !w.proof[0]?.error ||
+        !w.proof[0]?.error || w.proof[0].reviewOnly ||
         w.hold ||
         w.booking ||
         w.revisit ||
@@ -273,7 +275,7 @@ export function updateDateWatch(input: Record<string, unknown>, actor: string, a
       if (
         w.outcome !== 'check' ||
         !w.checkId ||
-        !w.proof[0]?.error ||
+        !w.proof[0]?.error || w.proof[0].reviewOnly ||
         w.hold ||
         (w.reviewed ? value !== 'undo' : value !== 'no-dates')
       )
@@ -310,7 +312,7 @@ export function updateDateWatch(input: Record<string, unknown>, actor: string, a
     } else {
       if (
         value !== null &&
-        (typeof value !== 'string' ||
+        (row.watch.observeOnly || row.watch.proof[0]?.reviewOnly || typeof value !== 'string' ||
           !bookingPage(value) ||
           !row.watch.proof.slice(1).some((p) => p.url === value && p.ref && !p.error && !p.replacement))
       )
