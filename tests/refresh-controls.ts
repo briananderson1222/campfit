@@ -1,8 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
 export async function expectMovedPrograms(page: Page) {
-  const programs = page.locator('details[open]').filter({ hasText: 'Source moved ·' });
-  await expect(page.locator('details[open]').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Moved sites', exact: true })).toBeVisible();
+  const rows = page.getByRole('main').locator('li > details[open]');
+  await expect(rows.first()).toBeVisible();
+  const programs = rows.filter({ hasText: 'Source moved ·' });
   for (const program of await programs.all()) {
     const target = await program.getByRole('link', { name: /^Monitored program/ }).getAttribute('href');
     expect(target).toMatch(/^https:\/\//);
@@ -27,7 +29,6 @@ export async function expectRefreshFilters(page: Page, expectUnreadable = false)
   const moves = filters.getByRole('link', { name: /^Moved sites \([1-9]/ });
   if (await moves.count()) {
     await moves.click();
-    await expect(page.getByRole('heading', { name: 'Moved sites', exact: true })).toBeVisible();
     await expectMovedPrograms(page);
     await filters.getByRole('link', { name: /^Public without dates/ }).click();
     await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
