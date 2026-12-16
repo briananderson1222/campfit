@@ -70,6 +70,7 @@ they relate:
 
 - [Camp Discovery](./docs/contexts/camp-discovery/CONTEXT.md) — the
   parent-facing directory, saves, calendars, and comparison.
+- [Ask CampFit and the staff work board](./docs/admin-launch-audit.md#ask-campfit) covers investigating sparse reviews, reading screenshots and approving changes in Survey.
 - [Data Stewardship](./docs/contexts/data-stewardship/CONTEXT.md) — admin
   work for keeping camp/provider data current, reviewed, and actionable.
 - [Trust & Review Provenance](./docs/contexts/trust-review-provenance/CONTEXT.md)

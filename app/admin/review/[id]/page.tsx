@@ -13,7 +13,8 @@ import { ReviewPanel } from './review-panel';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
-import { AdminCopilot } from '@/components/admin/admin-copilot';
+import { CampInvestigation } from '@/components/admin/camp-investigation';
+import { isFreshDiscoveryProposal } from '@/lib/admin/proposal-classification';
 import { getSurveyReviewEvents } from '@/lib/admin/survey-review-events';
 import {
   getOrCreateSurveyReviewSessionForProposal,
@@ -31,6 +32,34 @@ import { loadMissingRequirements } from '@/lib/admin/missing-requirements';
 import { MissingRequirementsPanel } from '@/components/admin/missing-requirements-panel';
 
 export const dynamic = 'force-dynamic';
+
+const PROPOSAL_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
+
+type StaffSource = 'website' | 'screenshot' | 'history';
+type StaffSuggestion = { source: StaffSource; model?: string; fromProposalId?: string };
+
+/** A review created in Ask CampFit (`rawExtraction.via`), not by a crawl. */
+function staffSuggestion(raw: Record<string, unknown> | null | undefined): StaffSuggestion | null {
+  if (!raw || raw.via !== 'staff-investigation') return null;
+  const source: StaffSource = raw.source === 'website' || raw.source === 'screenshot' ? raw.source : 'history';
+  return {
+    source,
+    model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim().slice(0, 120) : undefined,
+    fromProposalId: typeof raw.fromProposalId === 'string' && PROPOSAL_ID.test(raw.fromProposalId) ? raw.fromProposalId : undefined,
+  };
+}
+
+const STAFF_FROM: Record<StaffSource, string> = {
+  website: 'from a staff re-read of the listing website',
+  screenshot: 'from a staff screenshot or pasted text',
+  history: 'from saved crawl history',
+};
+
+const STAFF_CHECK: Record<StaffSource, string> = {
+  website: 'No page snapshot was kept. Check each quote on the provider’s website before approving.',
+  screenshot: 'Only text read from the screenshot or paste was used. The screenshot itself was never uploaded or kept. Check each quote on the provider’s own page before approving.',
+  history: 'Check each quote on the provider’s page before approving.',
+};
 
 function buildQueueHref(searchParams: { community?: string; campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }) {
   const qs = new URLSearchParams();
@@ -57,7 +86,7 @@ function buildDetailHref(id: string, searchParams: { community?: string; campId?
 export default async function ReviewDetailPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ community?: string; campId?: string; providerId?: string; page?: string; runId?: string; focus?: string }>;
+    searchParams: Promise<{ community?: string; campId?: string; providerId?: string; page?: string; runId?: string; focus?: string; from?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -146,12 +175,31 @@ export default async function ReviewDetailPage(
     proposal.campData = {...proposal.campData, schedules:live.schedules, pricing:live.pricing, ageGroups:live.ageGroups};
   }
   const currentUrl = typeof proposal.campData?.websiteUrl === 'string' ? safeExternalHref(proposal.campData.websiteUrl) : null;
-  const differentSource = currentUrl && currentUrl !== safeExternalHref(proposal.sourceUrl);
+  const staff = staffSuggestion(proposal.rawExtraction);
+  // Only a website re-read has a real source address; the others store a placeholder.
+  const sourceLink = staff && staff.source !== 'website' ? null : proposal.sourceUrl;
+  const differentSource = sourceLink && currentUrl && currentUrl !== safeExternalHref(sourceLink);
   const older = Date.now() - Date.parse(proposal.createdAt) > 30 * 86400000;
   const comparison = older && !snapshot && currentUrl
     ? await reviewComparison(proposal, proposal.campData?.websiteUrl, createCampfitSnapshotStore()).catch(() => undefined)
     : undefined;
   const overallConfidence = reportedOverallConfidence(proposal);
+  // Created from another review in Ask CampFit: trust the stored record.
+  // A review with no such record only says which review linked here, and only
+  // when that one exists for the same camp.
+  const storedOrigin = staff?.fromProposalId && staff.fromProposalId !== proposal.id ? staff.fromProposalId : undefined;
+  const linkedFrom = !staff && searchParams.from && searchParams.from !== proposal.id && PROPOSAL_ID.test(searchParams.from)
+    ? await getProposal(searchParams.from).then((from) => (from?.campId === proposal.campId ? from.id : undefined)).catch(() => undefined)
+    : undefined;
+  const originProposalId = storedOrigin ?? linkedFrom;
+  // The side panel shows the source and model as text; never the placeholder.
+  const panelProposal = staff
+    ? {
+        ...proposal,
+        sourceUrl: sourceLink ?? `No link: ${staff.source === 'screenshot' ? 'staff screenshot or pasted text' : 'saved crawl history'}`,
+        extractionModel: `Ask CampFit${staff.model ? ` · ${staff.model}` : ''}`,
+      }
+    : proposal;
   const missingRequirements = await loadMissingRequirements(proposal.campId).catch((err) => {
     console.error('[admin/review] loadMissingRequirements failed:', err);
     return 'unavailable' as const;
@@ -175,7 +223,8 @@ export default async function ReviewDetailPage(
             {differentSource ? <>
               <ExternalSourceLink label="Original" url={proposal.sourceUrl} />
               <ExternalSourceLink label="Current" url={currentUrl} />
-            </> : <ExternalSourceLink url={proposal.sourceUrl} />}
+            </> : sourceLink ? <ExternalSourceLink url={sourceLink} />
+              : currentUrl ? <ExternalSourceLink label="Listing website" url={currentUrl} /> : null}
             <a href={campHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
               View camp data
             </a>
@@ -186,13 +235,27 @@ export default async function ReviewDetailPage(
             )}
           </div>
         </div>
-        <p className="flex flex-wrap gap-1 text-sm admin-text-muted">
-          Crawl from {formatCampDate(proposal.crawlCompletedAt ?? proposal.createdAt)}
-          {older && <strong> · Over 30 days old. Check the current season.</strong>}
-          {overallConfidence!==null && <> · {Math.round(overallConfidence*100)}% crawler confidence</>}
-        </p>
+        {staff ? (
+          <p className="flex flex-wrap gap-1 text-sm admin-text-muted" data-testid="staff-suggestion-origin">
+            Suggested in Ask CampFit {STAFF_FROM[staff.source]} on {formatCampDate(proposal.createdAt)}
+            {older && <strong> · Over 30 days old. Check the current season.</strong>}
+          </p>
+        ) : (
+          <p className="flex flex-wrap gap-1 text-sm admin-text-muted">
+            Crawl from {formatCampDate(proposal.crawlCompletedAt ?? proposal.createdAt)}
+            {older && <strong> · Over 30 days old. Check the current season.</strong>}
+            {overallConfidence!==null && <> · {Math.round(overallConfidence*100)}% crawler confidence</>}
+          </p>
+        )}
       </div>
-      {snapshotState !== 'available' && (
+      {staff ? (
+        <p role="status" data-testid="staff-suggestion-notice" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <strong>Staff suggestion, not a crawl.</strong>{' '}
+          These quotes were found {STAFF_FROM[staff.source]} and kept for review. They can’t verify the listing.
+          {' '}{STAFF_CHECK[staff.source]}
+          {' '}<a className="font-semibold underline" href="#review-actions">Go to recrawl</a>
+        </p>
+      ) : snapshotState !== 'available' && (
         <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           {snapshotState === 'missing'
             ? 'No snapshot was saved. Check the provider page before accepting changes. These excerpts cannot verify the camp.'
@@ -220,23 +283,37 @@ export default async function ReviewDetailPage(
           <MissingRequirementsPanel guidance={missingRequirements} />
         </details>
       )}
-      <ReviewPanel
+      {/* The conversation sits on the real review: Survey renders below it
+          unchanged, with the same queue controls. */}
+      <CampInvestigation
+        campId={proposal.campId}
+        campName={proposal.campName}
+        proposalId={proposal.id}
+        proposalFields={Object.keys(proposal.proposedChanges)}
+        freshDiscovery={!staff && isFreshDiscoveryProposal(proposal.proposedChanges)}
+        canInvestigate={auth.access.isAdmin}
+        originProposalId={originProposalId}
+        originCreated={Boolean(storedOrigin)}
+        viewer={auth.access.userId}
         key={proposal.id}
-        canManageHints={auth.access.isAdmin}
-        proposal={proposal}
-        trustDisplays={trustDisplays.fields}
-        surveyReviewSession={surveyReviewSessionRecord.snapshot}
-        surveyReviewSessionId={surveyReviewSessionRecord.id}
-        surveyReviewEvents={surveyReviewEvents}
-        queueContext={{
-          backHref,
-          campHref,
-          providerHref,
-          nextHref: queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null,
-          previousHref: queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null,
-        }}
-      />
-      <AdminCopilot inline entityType="CAMP" entityId={proposal.campId} />
+      >
+        <ReviewPanel
+          key={proposal.id}
+          canManageHints={auth.access.isAdmin}
+          proposal={panelProposal}
+          trustDisplays={trustDisplays.fields}
+          surveyReviewSession={surveyReviewSessionRecord.snapshot}
+          surveyReviewSessionId={surveyReviewSessionRecord.id}
+          surveyReviewEvents={surveyReviewEvents}
+          queueContext={{
+            backHref,
+            campHref,
+            providerHref,
+            nextHref: queue.nextId ? buildDetailHref(queue.nextId, searchParams) : null,
+            previousHref: queue.previousId ? buildDetailHref(queue.previousId, searchParams) : null,
+          }}
+        />
+      </CampInvestigation>
     </div>
   );
 }

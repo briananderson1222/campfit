@@ -1,0 +1,46 @@
+/**
+ * Shared contract for the admin operations chat (`/api/admin/chat`).
+ *
+ * The chat only ever reads one allowlisted live report per turn. A report's
+ * card is rendered as evidence next to the reply; its links come from the
+ * report, never from the model.
+ */
+
+export const TOOL_NAMES = ['health', 'work', 'failures', 'reviews', 'coverage', 'usage', 'listing'] as const;
+export type ToolName = (typeof TOOL_NAMES)[number];
+
+export type ChatCard = {
+  title: string;
+  metrics?: { label: string; value: string }[];
+  rows?: { title: string; detail: string; href?: string; campId?: string }[];
+  link?: { label: string; href: string };
+};
+
+export type ChatReport = { summary: string; card: ChatCard };
+
+export type ChatResponse = {
+  reply: string;
+  mode: 'model' | 'tools';
+  model?: string;
+  tool: ToolName;
+  card: ChatCard;
+};
+
+export type ChatHistoryEntry = { role: 'user' | 'assistant'; content: string };
+
+export type ChatModelChoice = 'standard' | 'retry';
+
+export type ChatRequest = {
+  message: string;
+  history?: ChatHistoryEntry[];
+  model?: ChatModelChoice;
+  tool?: ToolName;
+  query?: string;
+};
+
+/** GET /api/admin/chat. Model labels only; `retry` is omitted when identical to `standard`. */
+export type ChatAvailability = { available: boolean; standard: string; retry?: string };
+
+export function isToolName(value: unknown): value is ToolName {
+  return typeof value === 'string' && (TOOL_NAMES as readonly string[]).includes(value);
+}
