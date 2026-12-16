@@ -136,6 +136,7 @@ describe("server egress URL policy threat matrix", () => {
       newPage: vi.fn(async () => ({
         route: vi.fn(async () => undefined),
         goto: vi.fn(async () => ({ status: () => 200 })),
+        url: () => "https://safe.example/schedule",
         content: vi.fn(async () => "<html>pinned</html>"),
         close: vi.fn(async () => undefined),
       })),
@@ -149,6 +150,7 @@ describe("server egress URL policy threat matrix", () => {
     });
 
     expect(result.html).toBe("<html>pinned</html>");
+    expect(result.finalUrl).toBe("https://safe.example/schedule");
     expect(calls).toEqual(["safe.example"]);
     expect(launch).toHaveBeenCalledOnce();
     expect(launch.mock.calls[0]?.[0]?.args).toContain(

@@ -81,6 +81,12 @@ function startFixtureServer(): Promise<{ baseUrl: string; server: http.Server }>
   const server = http.createServer((req, res) => {
     const url = req.url ?? "";
 
+    if (url === "/old-program") {
+      res.writeHead(301, { Location: "/spa-page" });
+      res.end();
+      return;
+    }
+
     if (url === "/spa-page") {
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end(`<!doctype html>
@@ -186,6 +192,10 @@ async function testNetworkidleFallback(baseUrl: string) {
 
 async function testRenderImplSurfacesFallbackWarning(baseUrl: string) {
   const renderImpl = createCampfitRenderImpl({ testOnlyAllowedLoopbackOrigins: [baseUrl] });
+
+  const moved = await renderImpl(`${baseUrl}/old-program`, { userAgent: "fixture", timeoutMs: 5000 });
+  assert.equal(moved.finalUrl, `${baseUrl}/spa-page`);
+  assert.ok(moved.html.includes(HYDRATED_MARKER));
 
   const missing = await renderImpl(`${baseUrl}/missing-program`, { userAgent: "fixture", timeoutMs: 5000 });
   assert.equal(missing.status, 404);

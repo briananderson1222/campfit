@@ -74,6 +74,8 @@ export const DEFAULT_RENDER_TIMEOUT_MS = 30_000;
  * it in this file's imports.
  */
 export interface CampfitRenderTelemetry {
+  /** Address of the document that supplied the captured HTML. */
+  finalUrl: string;
   status: number;
   /** Error responses carry no page content. */
   html: string;
@@ -330,7 +332,8 @@ export async function renderPage(
     // and empty 2xx responses as successful documents.
     if (status >= 200 && status < 300 && status !== 200) throw new Error(`Incomplete browser response (HTTP ${status})`);
     const html = status === 200 ? await page.content() : "";
-    return { status, html, durationMs: Date.now() - start, usedNetworkidleFallback };
+    const finalUrl = page.url();
+    return { status, html, finalUrl, durationMs: Date.now() - start, usedNetworkidleFallback };
   } finally {
     await page?.close().catch(() => {});
     if (ownsBrowser) await browser.close().catch(() => {});
@@ -404,7 +407,7 @@ export function createCampfitRenderImpl(opts: CreateCampfitRenderImplOptions = {
       ? [`render: networkidle fallback used after networkidle timeout (${timeoutMs}ms)`]
       : undefined;
 
-    return { html: result.html, status: result.status, warnings };
+    return { html: result.html, status: result.status, finalUrl: result.finalUrl, warnings };
   };
 }
 

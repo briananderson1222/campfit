@@ -480,7 +480,10 @@ const schools = [
   ],
 ] as const;
 
-export function dateProgram(url: string, area: string, slug: string, name: string) {
+export function dateProgram(url: string, area: string, slug: string, storedName: string) {
+  // Match PUBLIC_NAME_SQL display spacing. The write guard still compares
+  // the original database value, so an edit during the read cancels the write.
+  const name = storedName.replace(/\s+/g, ' ').trim();
   if (area === 'boulder' && url === 'https://www.colorado.edu/sciencediscovery/summer-hub') {
     const grades = (['K-1', '2-3', '4-5', '6-8', '9-12'] as const).find(
       (group) =>

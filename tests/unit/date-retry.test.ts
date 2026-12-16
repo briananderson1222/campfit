@@ -56,6 +56,9 @@ it('only recovers the original URL guard for a reviewed provider journey', () =>
     latestError: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.',
   };
   expect(dateRetryProgram(row, 2027)?.heading).toBe(row.campName);
+  expect(dateRetryProgram({ ...row, campName: '  The Art  Garage • Summer Art Camps\n' }, 2027)?.heading)
+    .toBe(row.campName);
+  expect(dateRetryProgram({ ...row, campName: row.campName + ' West' }, 2027)).toBeUndefined();
   expect(dateRetryDecision({ ...row, requiresRender: true }, 2027).blocker).toBe('browserRequired');
   expect(dateRetryDecision({ ...row, pendingReview: true }, 2027).blocker).toBe('pendingReview');
   for (const change of [
