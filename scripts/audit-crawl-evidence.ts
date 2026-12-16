@@ -13,10 +13,14 @@ import {
   UPCOMING_CHANGE_SQL,
 } from '@/lib/admin/crawl-queue';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { enterPublicReporting, marginalCounts, publicCi } from './public-report';
 
 // Verify the same source identity, bytes and prepared text used during review.
 // Never send page contents, proposal values or backend errors to public CI.
-const log = console.log.bind(console);
+// Public CI also gets per-dimension totals only: a joined combination of
+// age, visibility, review state, source and failure can single out one
+// review. Local runs keep the combined breakdown.
+const log = enterPublicReporting();
 async function audit() {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
     throw new Error('No storage');
@@ -55,16 +59,16 @@ async function audit() {
   });
   const recent = summary();
   const older = summary();
-  const groups = new Map<string, number>();
+  const grouped: Record<string, string>[] = [];
   // Keep review history separate from identifiers, even for public listings.
   function group(row: (typeof rows)[number], reason: string) {
-    const key = [
-      reason,
-      row.aged ? 'older' : 'current',
-      row.visible ? 'public' : 'other',
-      !row.untouched ? 'reviewer-work' : row.opened ? 'opened' : 'untouched',
-      row.moved ? 'changed-source' : 'same-source',
-      !row.outstanding
+    grouped.push({
+      state: reason,
+      age: row.aged ? 'older' : 'current',
+      visibility: row.visible ? 'public' : 'other',
+      review: !row.untouched ? 'reviewer-work' : row.opened ? 'opened' : 'untouched',
+      source: row.moved ? 'changed-source' : 'same-source',
+      fields: !row.outstanding
         ? 'empty'
         : row.replaced
           ? 'all-edited'
@@ -75,11 +79,10 @@ async function audit() {
               : row.past
                 ? 'past-registration'
                 : 'outstanding',
-      row.failure
+      failure: row.failure
         ? (failureReason(row.failure)?.replaceAll(' ', '-') ?? classifyError(row.failure))
         : 'no-failure',
-    ].join('/');
-    groups.set(key, (groups.get(key) ?? 0) + 1);
+    });
   }
   const compare: typeof rows = [];
   await checkReviewEvidence(rows, store, (row, state) => {
@@ -90,7 +93,15 @@ async function audit() {
     if (state !== 'intact' || row.aged) group(row, state);
     if (state === 'intact' && row.upcoming) counts.upcoming++;
   });
-  for (const [key, count] of [...groups].sort()) log('Evidence review', key, count);
+  if (publicCi()) log('Evidence review', JSON.stringify(marginalCounts(grouped)));
+  else {
+    const combined = new Map<string, number>();
+    for (const entry of grouped) {
+      const key = Object.values(entry).join('/');
+      combined.set(key, (combined.get(key) ?? 0) + 1);
+    }
+    for (const [key, count] of [...combined].sort()) log('Evidence review', key, count);
+  }
   log('Evidence audit', JSON.stringify({ recent, older }));
   if (process.env.OPERATION === 'compare-reviews') {
     const dry = process.env.DRY_RUN !== 'false';
@@ -158,7 +169,6 @@ async function audit() {
     if (results.failed || results.unusable) process.exitCode = 1;
   }
 }
-if (process.env.GITHUB_ACTIONS === 'true') console.log = console.warn = console.error = () => {};
 audit()
   .catch(() => {
     log('Evidence audit unavailable');

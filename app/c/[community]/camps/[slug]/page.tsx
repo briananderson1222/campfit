@@ -22,7 +22,6 @@ import {
   CalendarPlus,
   DollarSign,
   Users,
-  ShieldCheck,
   Sunset,
 } from "lucide-react";
 import { getCampBySlug, getCampSlugs } from "@/lib/camp-repository";
@@ -49,6 +48,8 @@ import { routes } from "@/lib/routes";
 import { resolvePgConfig } from "@/lib/db-config";
 import { truncateAtWord, joinMetaDescription } from "@/lib/seo/meta-description";
 import { trustStatus } from "@/lib/trust";
+import { ListingConfidence } from "@/components/listing-confidence";
+import { dateCheckStale } from "@/lib/family-confidence";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,8 @@ export default async function CommunityDetailPage(
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const trust = trustStatus(camp);
   const checks = await publicDateChecks([camp]);
+  const dateChecks = checkedDays(camp, checks);
+  const someChecked = Object.keys(dateChecks).length > 0;
 
   const season = camp.schedules.filter(s => s.startDate.startsWith(SUMMER_YEAR+'-'))
     .sort((a,b) => a.startDate.localeCompare(b.startDate));
@@ -216,7 +219,7 @@ export default async function CommunityDetailPage(
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <span className={cn("badge badge-contrast", status.color)}>{status.label}</span>
-            <DateEvidence camp={{...camp, dateChecks:checkedDays(camp, checks)}} dates={camp.schedules} />
+            <DateEvidence camp={{...camp, dateChecks}} dates={camp.schedules} />
           </div>
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
@@ -226,6 +229,7 @@ export default async function CommunityDetailPage(
           <CompareButton slug={camp.slug} className="justify-center text-sm" />
           <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
         </div>
+        <ListingConfidence camp={{...camp, dateChecks}} className="mt-4" />
 
       </div>
       {/* Main content grid */}
@@ -313,11 +317,14 @@ export default async function CommunityDetailPage(
                           {[sessionRateLabel(session,p.label),p.ageQualifier,p.discountNotes].filter(Boolean).map((text,i)=>
                             <span key={i}> · {text}</span>)}
                         </p>)}
-                        {observed && (
+                        {observed ? (
                           <p className="mt-1 text-xs text-bark-500 dark:text-cream-300">
                             AI checked dates on <time dateTime={observed}>{formatCampDate(observed)}</time>
+                            {dateCheckStale([observed]) && <span className="font-semibold text-amber-800 dark:text-amber-200"> · over a month ago</span>}
                             {' · '}<Link href="/bot#date-checks" className="underline">What this covers</Link>
                           </p>
+                        ) : someChecked && !trust.verified && (
+                          <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">Dates not checked yet</p>
                         )}
                         {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
                         {latePickup && <p>Late pickup until {latePickup}</p>}
@@ -453,11 +460,6 @@ export default async function CommunityDetailPage(
                   value={formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, { month: "long", day: "numeric", year: "numeric" })}
                 />
               )}
-              <DetailRow
-                icon={<ShieldCheck className="w-4 h-4 text-pine-400" />}
-                label="Full listing verification"
-                value={trust.label}
-              />
             </div>
           </section>
 

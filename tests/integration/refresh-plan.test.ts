@@ -121,6 +121,9 @@ it('advances only measured standard cutoffs and keeps the independent date caden
         [JSON.stringify([{ ...entry, budget: { ...budget, ...change } }])]);
       expect((await refreshPlan())[0]).toMatchObject({ due: false, cutoffRetry: null });
     }
+    // A focused fact recheck asked for a smaller schema: never a cutoff retry.
+    await db.query(`UPDATE "CrawlRun" SET "campLog"=$1 WHERE id='retry-test'`, [JSON.stringify([{ ...entry, facts: ['pricing'] }])]);
+    expect((await refreshPlan())[0]).toMatchObject({ due: false, cutoffRetry: null });
     await db.query(`UPDATE "CrawlRun" SET "campLog"=$1 WHERE id='retry-test'`, [JSON.stringify([entry])]);
     await db.query(`INSERT INTO "CrawlRun"(id,status,"completedAt","campLog")
       VALUES ('shared-test','COMPLETED',now(),$1)`,

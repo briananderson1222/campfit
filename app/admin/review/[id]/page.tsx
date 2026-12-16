@@ -6,6 +6,7 @@ import { exactProposalSnapshot } from '@/lib/admin/review-apply';
 import { notFound } from 'next/navigation';
 import { getPendingProposalQueue, getProposal } from '@/lib/admin/review-repository';
 import { getAppliedChanges } from '@/lib/admin/changelog-repository';
+import type { CampChangeProposal } from '@/lib/admin/types';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { ReviewPanel } from './review-panel';
@@ -14,7 +15,11 @@ import Link from 'next/link';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { AdminCopilot } from '@/components/admin/admin-copilot';
 import { getSurveyReviewEvents } from '@/lib/admin/survey-review-events';
-import { getOrCreateSurveyReviewSessionForProposal } from '@/lib/admin/survey-review-sessions';
+import {
+  getOrCreateSurveyReviewSessionForProposal,
+  SurveyReviewProposalStatusChangedError,
+  type SurveyReviewSessionRecord,
+} from '@/lib/admin/survey-review-sessions';
 import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
 import { loadCampTrustDisplays } from '@/lib/admin/trust-display-read';
 import { ReviewDetailHeading } from './review-detail-heading';
@@ -73,12 +78,13 @@ export default async function ReviewDetailPage(
   const backHref = buildQueueHref(searchParams);
   const campHref = `/admin/camps/${proposal.campId}`;
   const providerHref = proposal.providerId ? `/admin/providers/${proposal.providerId}` : null;
-  if (proposal.status !== 'PENDING') {
-    const changes = await getAppliedChanges(proposal.id);
+  const closedView = async (closed: CampChangeProposal, notice?: string) => {
+    const changes = await getAppliedChanges(closed.id);
     return <div className="space-y-4">
       <Link className="underline" href={backHref}>Back to queue</Link>
-      <ReviewDetailHeading proposal={proposal} />
-      <p role="status">This proposal is closed. {proposal.status.toLowerCase()} {proposal.reviewedBy && `by ${proposal.reviewedBy}`}</p>
+      <ReviewDetailHeading proposal={closed} />
+      {notice && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{notice}</p>}
+      <p role="status">This proposal is closed. {closed.status.toLowerCase()} {closed.reviewedBy && `by ${closed.reviewedBy}`}</p>
       {changes.length > 0 && <section className="glass-panel p-4">
         <h2 className="font-semibold">Applied changes</h2>
         <dl className="divide-y divide-cream-200">
@@ -88,13 +94,34 @@ export default async function ReviewDetailPage(
           </div>)}
         </dl>
       </section>}
-      {proposal.reviewerNotes && <p>{proposal.reviewerNotes}</p>}
+      {closed.reviewerNotes && <p>{closed.reviewerNotes}</p>}
       <Link className="btn-secondary" href={campHref}>View camp data</Link>
     </div>;
+  };
+  if (proposal.status !== 'PENDING') return closedView(proposal);
+  let surveyReviewSessionRecord: SurveyReviewSessionRecord;
+  try {
+    surveyReviewSessionRecord = await getOrCreateSurveyReviewSessionForProposal(proposal, {
+      actorId: auth.access.email ?? auth.access.userId,
+    });
+  } catch (error) {
+    if (!(error instanceof SurveyReviewProposalStatusChangedError)) throw error;
+    // Closed (e.g. by an automatic check) while this page was opening.
+    // Nothing was opened or saved; show the read-only history instead.
+    const latest = error.currentStatus === null ? null : await getProposal(proposal.id);
+    if (!latest || latest.communitySlug !== proposal.communitySlug) notFound();
+    if (latest.status !== 'PENDING') {
+      return closedView(latest, 'This proposal was closed while the review was opening. No review was started and nothing was saved.');
+    }
+    return <div className="space-y-4">
+      <Link className="underline" href={backHref}>Back to queue</Link>
+      <ReviewDetailHeading proposal={latest} />
+      <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        This proposal changed while the review was opening. Nothing was saved.{' '}
+        <Link className="font-semibold underline" href={buildDetailHref(latest.id, searchParams)}>Reload the review</Link>
+      </p>
+    </div>;
   }
-  const surveyReviewSessionRecord = await getOrCreateSurveyReviewSessionForProposal(proposal, {
-    actorId: auth.access.email ?? auth.access.userId,
-  });
   const surveyReviewEvents = await getSurveyReviewEvents({
     proposalId: proposal.id,
     reviewSessionId: surveyReviewSessionRecord.id,

@@ -60,7 +60,7 @@ export interface StartRunOptions {
  * explicit outcome branches (`result.ok` true/false) `crawl-pipeline.ts`'s
  * per-camp loop previously inlined directly.
  */
-export type ItemOutcome = { budget?: CrawlCampLogEntry['budget']; calendarWarning?:string; scheduleDocuments?: string[] } & (
+export type ItemOutcome = { budget?: CrawlCampLogEntry['budget']; calendarWarning?:string; scheduleDocuments?: string[]; facts?: string[] } & (
   | {
       status: 'ok' | 'no_changes' | 'review_preserved';
       campId: string;
@@ -185,6 +185,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
       const entry: CrawlCampLogEntry = {
         ...(outcome.calendarWarning ? {calendarWarning:outcome.calendarWarning}:{}),
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
+        ...(outcome.facts?.length ? { facts: [...outcome.facts] } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: 'error', model: outcome.model,
         ...(outcome.preparedCharacters !== undefined ? { preparedCharacters: outcome.preparedCharacters } : {}),
@@ -202,6 +203,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
       const entry: CrawlCampLogEntry = {
         ...(outcome.calendarWarning ? {calendarWarning:outcome.calendarWarning}:{}),
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
+        ...(outcome.facts?.length ? { facts: [...outcome.facts] } : {}),
         campId: outcome.campId, campName: outcome.campName, url: outcome.url,
         status: outcome.status, model: outcome.model,
         proposals: outcome.status === 'ok' ? 1 : 0,

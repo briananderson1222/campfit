@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { cleanup, render } from '@testing-library/react';
+import { ConfirmLine, ListingConfidence, TrustLegend } from '@/components/listing-confidence';
+import { DateEvidence } from '@/components/date-evidence';
+import { denverDate, SUMMER_YEAR } from '@/lib/types';
+import type { BrowseCamp } from '@/lib/browse-camp';
+
+const daysAgo = (n: number) => denverDate(new Date(Date.now() - n * 86_400_000));
+const sessions = [
+  { id: 'a', startDate: `${SUMMER_YEAR}-06-07`, endDate: `${SUMMER_YEAR}-06-11` },
+  { id: 'b', startDate: `${SUMMER_YEAR}-06-14`, endDate: `${SUMMER_YEAR}-06-18` },
+] as unknown as BrowseCamp['schedules'];
+const camp = {
+  dataConfidence: 'PLACEHOLDER', lastVerifiedAt: null, registrationStatus: 'OPEN',
+  schedules: sessions, ageGroups: [{ label: 'Ages 6-10' }], pricing: [{ amount: 200, unit: 'PER_WEEK' }],
+} as unknown as BrowseCamp;
+
+afterEach(() => {
+  cleanup();
+  delete process.env.NEXT_PUBLIC_TRUST_DISPLAY;
+});
+
+describe('browse card cue', () => {
+  it('names what to confirm in one line, leaving out items the card already shows', () => {
+    const { container } = render(createElement(ConfirmLine, {
+      camp: { ...camp, pricing: [] }, sessions, omit: ['price'],
+    }));
+    expect(container.textContent).toBe('Check with provider: dates · open spots');
+  });
+
+  it('asks a verified listing only about open spots', () => {
+    const verified = { ...camp, dataConfidence: 'VERIFIED' as const, lastVerifiedAt: new Date().toISOString() };
+    const { container } = render(createElement(ConfirmLine, { camp: verified, sessions }));
+    expect(container.textContent).toBe('Check with provider: open spots');
+  });
+});
+
+describe('date evidence badge', () => {
+  it('keeps a recent AI check distinct from staff verification', () => {
+    const day = daysAgo(2);
+    const { container } = render(createElement(DateEvidence, {
+      camp: { ...camp, dateChecks: { a: day, b: day } }, dates: sessions,
+    }));
+    const badge = container.querySelector('[data-trust]')!;
+    expect(badge.getAttribute('data-trust')).toBe('unverified');
+    expect(badge.getAttribute('data-date-evidence')).toBe('checked');
+    expect(badge.textContent).toMatch(/^AI checked dates · .+, not staff verified$/);
+  });
+
+  it('dates an old AI check instead of presenting it as current', () => {
+    const { container } = render(createElement(DateEvidence, {
+      camp: { ...camp, dateChecks: { a: daysAgo(45), b: daysAgo(1) } }, dates: sessions,
+    }));
+    const badge = container.querySelector('[data-trust]')!;
+    expect(badge.getAttribute('data-date-evidence')).toBe('stale');
+    expect(badge.textContent).toMatch(/^Dates last checked \w{3} \d{1,2} by AI, not staff verified/);
+  });
+});
+
+describe('detail summary', () => {
+  it('separates what was checked from what to confirm and keeps the Unverified label', () => {
+    const { container, getByRole, getByText } = render(createElement(ListingConfidence, {
+      camp: { ...camp, dateChecks: { a: daysAgo(1) } },
+    }));
+    expect(getByRole('region', { name: 'How current is this listing?' })).toBeTruthy();
+    expect(getByText('Unverified', { exact: true })).toBeTruthy();
+    expect(container.textContent).toContain('AI matched 1 of 2 session dates');
+    expect(container.textContent).toContain('Staff haven’t verified them.');
+    expect([...container.querySelectorAll('[data-confirm-item]')].map((el) => el.getAttribute('data-confirm-item')))
+      .toEqual(['dates-partial', 'spots']);
+    expect(getByRole('link', { name: 'How CampFit checks listings' }).getAttribute('href')).toBe('/bot#date-checks');
+  });
+
+  it('says plainly when nothing has been verified', () => {
+    const { container } = render(createElement(ListingConfidence, { camp: { ...camp, schedules: [] } }));
+    expect(container.textContent).toContain('Staff haven’t verified these details yet.');
+    expect(container.textContent).toContain(`${SUMMER_YEAR} session dates aren’t posted yet.`);
+  });
+
+  it('shows a verified listing with its staff verification', () => {
+    const verified = { ...camp, dataConfidence: 'VERIFIED' as const, lastVerifiedAt: new Date().toISOString() };
+    const { container } = render(createElement(ListingConfidence, { camp: verified }));
+    expect(container.querySelector('[data-trust=verified]')).not.toBeNull();
+    expect(container.textContent).toContain('Staff verified the listing and session details');
+  });
+});
+
+it('renders nothing when the trust display rollback flag is off', () => {
+  process.env.NEXT_PUBLIC_TRUST_DISPLAY = 'off';
+  const { container } = render(createElement('div', null,
+    createElement(ConfirmLine, { camp, sessions }),
+    createElement(ListingConfidence, { camp }),
+    createElement(TrustLegend),
+    createElement(DateEvidence, { camp, dates: sessions })));
+  expect(container.textContent).toBe('');
+});
+
+it('explains the calendar markers', () => {
+  const { container } = render(createElement(TrustLegend));
+  expect(container.textContent).toBe('Staff verifiedNot verified yetConfirm dates and open spots with each provider.');
+});

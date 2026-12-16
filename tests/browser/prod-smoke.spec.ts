@@ -73,6 +73,8 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
     await expect(metric).toHaveAttribute('aria-pressed', 'true');
     await expect(day).toHaveValue('');
   }
+  await expectOutcomes(page);
+  await expectWorkLanes(page);
   await expectOkNavigation(page, '/admin/camps');
   const records = page.getByRole('list', { name: 'Camp records' });
   await expect(records).toBeVisible();
@@ -153,6 +155,44 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   expect(errors.requestFailures, 'unexpected request failures').toEqual([]);
   expect(blockedMutations, 'blocked first-party mutating requests').toEqual([]);
 });
+
+// Outcome metrics on the dashboard already loaded. Values change daily, so
+// only check that each always-present metric rendered a value.
+async function expectOutcomes(page: Page) {
+  const outcomes = page.getByRole('region', { name: 'Outcomes', exact: true });
+  await expect(outcomes).toBeVisible();
+  for (const id of ['metric-recovery', 'metric-repeat', 'metric-age', 'metric-corrections']) {
+    await expect(outcomes.getByTestId(id).getByRole('heading')).toBeVisible();
+    await expect(outcomes.getByTestId(id).locator('strong').first()).toHaveText(/\S/);
+  }
+}
+
+// Switch lanes with the board's own links (client navigations, read-only
+// GETs). Never follow a row's action link, which would open a real proposal
+// or record. Every lane may be empty.
+async function expectWorkLanes(page: Page) {
+  const work = page.getByRole('region', { name: 'Work', exact: true });
+  const lanes = work.getByRole('navigation', { name: 'Work status' });
+  const lanesShown = [
+    { key: 'needs', title: 'Needs you', empty: 'Nothing needs a decision right now.' },
+    { key: 'handled', title: 'Being handled', empty: 'No listings are waiting on automatic checks.' },
+    { key: 'resolved', title: 'Resolved', empty: 'No decisions or automatic fixes were recorded in the last 14 days.' },
+  ];
+  await expect(lanes.getByRole('link')).toHaveCount(lanesShown.length);
+  for (const [index, lane] of lanesShown.entries()) {
+    const link = lanes.getByRole('link', { name: new RegExp(lane.title + '$') });
+    if (index > 0) {
+      await link.click();
+      await expect(page).toHaveURL(new RegExp('[?&]work=' + lane.key + '(?:[&#]|$)'));
+    }
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    await expect(work.getByRole('heading', { level: 3, name: lane.title, exact: true })).toBeVisible();
+    const filled = lane.key === 'resolved'
+      ? work.getByText(/ by staff · \d+ automatic$/)
+      : work.getByRole('link', { name: 'Open queue', exact: true });
+    await expect(work.getByText(lane.empty, { exact: true }).or(filled).first()).toBeVisible();
+  }
+}
 
 async function signIn(page: Page) {
   const email = process.env.PLAYWRIGHT_ADMIN_EMAIL;

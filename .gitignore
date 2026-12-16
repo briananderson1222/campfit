@@ -20,3 +20,17 @@ playwright-report/
 # Traverse pilot local parity artifacts (Slice 1b)
 artifacts/
 .d1-replay-sample/
+
+# Local audit output, exports and key material. Also rejected when forced
+# with `git add -f` (pnpm check:content-boundary).
+.env.*
+!.env.example
+*.log
+*.har
+*.dump
+*.pem
+*.p12
+*.pfx
+exports/
+dumps/
+blob-report/

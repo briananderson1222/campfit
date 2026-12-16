@@ -4,6 +4,8 @@ import type { Sample } from '@/lib/ingestion/response-budget';
 
 // Bound the query and project only the anonymous usage counters and the
 // source key. Do not return page URLs or run logs to the settings client.
+// A focused fact recheck (any `facts` key) asked for a smaller schema, so it
+// never teaches the full read's limit or suggests one.
 export async function budgetHistory(db: Pick<PoolClient, 'query'> = getPool()): Promise<Sample[]> {
   const { rows } = await db.query<Sample>(`
     SELECT item->>'url' AS url,item->'budget' AS budget
@@ -12,7 +14,7 @@ export async function budgetHistory(db: Pick<PoolClient, 'query'> = getPool()): 
           ORDER BY "startedAt" DESC LIMIT 100) recent
     CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(recent."campLog")='array'
       THEN recent."campLog" ELSE '[]'::jsonb END) WITH ORDINALITY AS log(item,n)
-    WHERE jsonb_typeof(item->'budget')='object'
+    WHERE jsonb_typeof(item->'budget')='object' AND NOT item ? 'facts'
     ORDER BY recent."startedAt" DESC,n DESC LIMIT 2000`);
   return rows.filter(
     ({ url, budget }) =>

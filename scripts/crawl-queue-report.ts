@@ -2,18 +2,51 @@ import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { SAME_VALUE_SQL, UNSTARTED_REVIEW_SQL, OLDER_FOLLOW_UP_SQL } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summerYear } from '@/lib/types';
-import { coverageSummary, dailyBatch, refreshPlan } from '@/lib/admin/refresh-plan';
+import { coverageSummary, dailyBatch, refreshPlan, type RefreshRow } from '@/lib/admin/refresh-plan';
 import { CONTEXT_FIELDS_SQL, NEWER_FIELDS_SQL, PAST_REGISTRATION_SQL } from '@/lib/admin/review-conflicts';
 import { registrationDateInQuote } from '@/lib/ingestion/session-year';
 import { validRegistrationDay } from '@/lib/admin/proposal-classification';
 import { classifyError, failureReason } from '@/lib/admin/crawl-error-kind';
-import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
 import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { countCategories, DATE_HOLDS, DATE_READ_ERRORS, enterPublicReporting, publicErrorCode } from './public-report';
 
 // This runs in a public Actions job. Only emit aggregate counts and fixed
 // configuration values, never raw errors, site content or account details.
+// No slugs or slug hashes either: a deterministic hash of a public slug can
+// be reversed by hashing the public directory. Use the admin pages to see
+// which listings are affected. See docs/public-workflow-privacy.md.
+const isDirectRun = process.argv[1]?.endsWith('crawl-queue-report.ts');
+const log = isDirectRun ? enterPublicReporting() : () => {};
+
+// Fixed vocabularies from lib/ingestion/read-methods.ts readPlan and
+// @kontourai/directory releasePrediction. Anything else becomes `other`.
+export const READ_PREFERENCES = ['required', 'preferred', 'reprobe', 'reset', 'insufficient'] as const;
+export const RELEASE_STATUSES = ['predicted', 'observed', 'insufficient', 'conflicting'] as const;
+export const RELEASE_PHASES = ['before', 'within', 'after'] as const;
+
+type AdaptiveRow = Pick<RefreshRow, 'due'> & {
+  facts: { due: readonly string[]; held: readonly string[]; early: boolean } | null;
+  watch: Pick<RefreshRow['watch'], 'readPreference' | 'readOrder' | 'release'>;
+};
+
+// Marginal counts only, one dimension at a time. No hashes, field names,
+// per-record values, provider text or identities.
+export function adaptiveSchedulingSummary(plan: readonly AdaptiveRow[]) {
+  return {
+    readPreference: countCategories(plan.map((r) => r.watch.readPreference), READ_PREFERENCES),
+    browserFirst: plan.filter((r) => r.watch.readPreference === 'preferred' && r.watch.readOrder[0] === 'browser').length,
+    releaseWindows: countCategories(plan.map((r) => r.watch.release.status), RELEASE_STATUSES),
+    releasePhase: countCategories(plan.map((r) => r.watch.release.phase), RELEASE_PHASES),
+    factRechecks: {
+      scoped: plan.filter((r) => r.facts).length,
+      due: plan.filter((r) => r.due && r.facts?.early).length,
+      held: plan.filter((r) => r.facts?.held.length).length,
+    },
+  };
+}
+
 async function report() {
   const client = await getPool().connect();
   try {
@@ -22,7 +55,7 @@ async function report() {
       SELECT count(*) FILTER (WHERE table_name = 'Camp' AND column_name IN ('lastCrawlAttemptAt','lastExtractedContentDigest')) = 2 AS crawl,
         bool_or(table_name = 'SurveyReviewSession' AND column_name = 'binding') AS survey
       FROM information_schema.columns WHERE table_schema = 'public'`);
-    console.log('Schema readiness', JSON.stringify(schema));
+    log('Schema readiness', JSON.stringify(schema));
     const { rows: [directory] } = await client.query(`
       SELECT count(*)::int AS active, count(*) FILTER (WHERE ${WEBSITE_SQL})::int AS websites,
         count(DISTINCT c."websiteUrl")::int AS distinct_urls,
@@ -32,8 +65,8 @@ async function report() {
         count(*) FILTER (WHERE c."registrationStatus" = 'UNKNOWN')::int AS unknown_registration,
         count(*) FILTER (WHERE c."dataConfidence" = 'PLACEHOLDER')::int AS placeholders
       FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}`);
-    console.log('Directory', JSON.stringify(directory));
-    if (schema.crawl) console.log('Queue', JSON.stringify(await getQueueSummary(undefined, client)));
+    log('Directory', JSON.stringify(directory));
+    if (schema.crawl) log('Queue', JSON.stringify(await getQueueSummary(undefined, client)));
     const { rows: [reviews] } = await client.query(`
       SELECT count(*)::int AS proposals,
         count(*) FILTER (WHERE cardinality(${CONTEXT_FIELDS_SQL})>0)::int AS edited_since_crawl,
@@ -45,7 +78,7 @@ async function report() {
         count(*) FILTER (WHERE p."proposedChanges" ? 'pricing')::int AS with_prices
       FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
       WHERE p.status = 'PENDING' AND ${ACTIVE_CAMP_SQL}`);
-    console.log('Queue reviews', JSON.stringify(reviews));
+    log('Queue reviews', JSON.stringify(reviews));
     const { rows: [triage] } = await client.query(`
       WITH work AS (
         SELECT p.id, p."createdAt" < now()-interval '30 days' AS aged,
@@ -75,7 +108,7 @@ async function report() {
         count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields AND published)::int AS matchingPublic,
         count(*) FILTER (WHERE NOT aged AND untouched AND same AND crawl AND descriptive=fields AND NOT partial)::int AS candidates
       FROM work`);
-    console.log('Review triage',JSON.stringify(triage));
+    log('Review triage',JSON.stringify(triage));
     // Count each old review once. Never log proposed values, source addresses or draft identities.
     const { rows: aged } = await client.query(`
       WITH older AS (
@@ -92,7 +125,7 @@ async function report() {
         count(*) FILTER (WHERE changes ?| array['pricing','schedules','ageGroups','sessionHours'])::int AS lists,
         count(*) FILTER (WHERE changes - array['registrationOpenDate','registrationCloseDate','registrationStatus','registrationOpenTime']='{}'::jsonb)::int AS "onlyRegistration"
       FROM older GROUP BY reason ORDER BY reason`);
-    console.log('Older review follow-up', JSON.stringify(aged));
+    log('Older review follow-up', JSON.stringify(aged));
     // Distinguish a past opening that was already old at capture from a
     // review that aged in the queue. Do not publish the quote or listing.
     const { rows: openings } = await client.query<{ day: string; excerpt: string | null; observed: string }>(`
@@ -105,28 +138,26 @@ async function report() {
         AND p."proposedChanges" ? 'registrationOpenDate'
         AND NOT 'registrationOpenDate' = ANY(COALESCE(p."appliedFields",'{}'))`);
     const pastAtCapture = openings.filter(row => validRegistrationDay(row.day) && row.day < row.observed);
-    console.log('Registration evidence', JSON.stringify({
+    log('Registration evidence', JSON.stringify({
       pending: openings.length, pastAtCapture: pastAtCapture.length,
       pastWithoutExactQuote: pastAtCapture.filter(row => !registrationDateInQuote(row.excerpt ?? '', row.day)).length,
       invalid: openings.filter(row => !validRegistrationDay(row.day)).length,
     }));
-    const { rows: problems } = await client.query<{ slug: string; issue: string | null }>(`
-      SELECT c.slug, issue.error AS issue FROM "Camp" c
+    const { rows: problems } = await client.query<{ issue: string | null }>(`
+      SELECT issue.error AS issue FROM "Camp" c
       LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
       WHERE ${ACTIVE_CAMP_SQL} AND (NOT ${WEBSITE_SQL} OR issue.camp_id IS NOT NULL)`);
-    // Match public directory slugs offline without logging input text or URLs.
-    const groups = new Map<string, string[]>();
+    // Fixed categories only. Never log slugs, hashes of slugs, input text or URLs.
+    const kinds: Record<string, number> = {};
     const reasons: Record<string, number> = {};
     for (const row of problems) {
       const reason = row.issue && failureReason(row.issue);
       if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
       const kind = row.issue ? classifyError(row.issue) : 'INVALID_URL';
-      const hashes = groups.get(kind) ?? [];
-      hashes.push(createHash('sha256').update(row.slug).digest('hex').slice(0, 10));
-      groups.set(kind, hashes);
+      kinds[kind] = (kinds[kind] ?? 0) + 1;
     }
-    console.log('Extraction and matching issues', JSON.stringify(reasons));
-    for (const [kind, hashes] of groups) console.log('Queue issue', kind, hashes.length, hashes.join(','));
+    log('Extraction and matching issues', JSON.stringify(reasons));
+    log('Queue issues', JSON.stringify(kinds));
     const { rows: [sources] } = await client.query(`
       WITH sites AS (
         SELECT count(*) AS n, count(*) FILTER (WHERE ${PENDING_SQL}) AS previews
@@ -135,7 +166,7 @@ async function report() {
       SELECT count(*) AS sites, count(*) FILTER (WHERE n > 1) AS shared,
         sum(n) FILTER (WHERE n > 1) AS listings_on_shared_pages,
         sum(previews) FILTER (WHERE n > 1) AS pending_on_shared_pages FROM sites`);
-    console.log('Queue sites', JSON.stringify(sources));
+    log('Queue sites', JSON.stringify(sources));
     const { rows: [changes] } = await client.query(`
       SELECT count(*)::int AS proposed,
         count(*) FILTER (WHERE cp."snapshotRef" IS NOT NULL AND cp."snapshotBodyHash" IS NOT NULL)::int AS snapshots,
@@ -144,20 +175,20 @@ async function report() {
         count(*) FILTER (WHERE cp."proposedChanges" ? 'pricing')::int AS prices,
         count(*) FILTER (WHERE cp."proposedChanges" ? 'registrationStatus')::int AS registration
       FROM "CampChangeProposal" cp WHERE cp."createdAt" >= now() - interval '24 hours'`);
-    console.log('Queue last day', JSON.stringify(changes));
+    log('Queue last day', JSON.stringify(changes));
     const { rows: [schedule] } = await client.query(`
       SELECT enabled, "responseBudget"=0 AS adaptive, "updatedBy" IS NULL AS untouched, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
         "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);
-    console.log('Daily schedule', JSON.stringify(schedule));
+    log('Daily schedule', JSON.stringify(schedule));
     if (schema.crawl) {
       const plan = await refreshPlan(undefined, client);
-      console.log('Public coverage', JSON.stringify(coverageSummary(plan)));
+      log('Public coverage', JSON.stringify(coverageSummary(plan)));
+      log('Adaptive scheduling', JSON.stringify(adaptiveSchedulingSummary(plan)));
       const eligible = plan.filter(row => row.dateOnly && row.watch.slug);
       const browser = plan.filter(row => row.visible && row.problem && row.dates && row.watch.requiresRender && row.watch.slug);
-      console.log('Scheduled date recovery', JSON.stringify({
-        browserRequired: browser.map(row => createHash('sha256').update(row.watch.slug!).digest('hex').slice(0,10)),
+      log('Scheduled date recovery', JSON.stringify({
+        browserRequired: browser.length,
         eligible: eligible.length, due: eligible.filter(row => row.due).length,
-        keys: eligible.map(row => createHash('sha256').update(row.watch.slug!).digest('hex').slice(0,10)),
       }));
       const missing=plan.filter(r=>r.visible&&!r.dates);
       const groupCounts=(values:(string|null|undefined)[])=>{
@@ -169,7 +200,7 @@ async function report() {
       // observation or release announcement cannot clear a failed crawl.
       const failed = plan.filter(row => row.visible && row.problem);
       const season = summerYear(new Date());
-      console.log('Public failure follow-up', JSON.stringify({
+      log('Public failure follow-up', JSON.stringify({
         total: failed.length,
         pending: failed.filter(row => row.pending).length,
         next: groupCounts(failed.map(({ dates, dateOnly, watch }) => {
@@ -185,9 +216,10 @@ async function report() {
           return watch.observeOnly ? 'watchDuringReview' : 'watchForDates';
         })),
       }));
-      console.log('Adaptive cutoff retries by run', JSON.stringify(groupCounts(plan.map(row => row.cutoffRetry?.started))));
+      // Run start times only (the retry-cutoffs input). Counts, never listings.
+      log('Adaptive cutoff retries by run', JSON.stringify(groupCounts(plan.map(row => row.cutoffRetry?.started))));
       const monitored = missing.filter((r) => monitoredPage(r.watch.proof));
-      console.log(
+      log(
         'Program moves',
         JSON.stringify({
           due: missing.filter((r) => r.watch.monitorDue).length,
@@ -199,13 +231,13 @@ async function report() {
           failed: missing.filter((r) => r.watch.proof.some((p) => p.monitor && p.error)).length,
         }),
       );
-      console.log('Date discovery',JSON.stringify({
-        missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),
-        unreadable:groupCounts(missing.map(r=>r.watch.proof[0]?.error)),
+      log('Date discovery',JSON.stringify({
+        missing:missing.length, holds:countCategories(missing.map(r=>r.watch.hold),DATE_HOLDS),
+        unreadable:countCategories(missing.map(r=>r.watch.proof[0]?.error),DATE_READ_ERRORS),
         independentlyChecked:missing.filter(r=>r.watch.proof[0]?.error&&r.watch.reviewed).length,
         replacementPages:missing.filter(r=>r.watch.proof.some(p=>p.replacement&&p.ref&&!p.error)).length,
         moved:missing.filter(r=>r.watch.proof[0]?.movedHost).length,
-        secondary:groupCounts(missing.flatMap(r=>r.watch.proof.slice(1).map(p=>p.error))),
+        secondary:countCategories(missing.flatMap(r=>r.watch.proof.slice(1).map(p=>p.error)),DATE_READ_ERRORS),
         retry:missing.filter(r=>r.watch.retry).length,
         due:plan.filter(r=>r.watch.due||r.watch.observeDue).length,
         reviewOnly:missing.filter(r=>r.watch.observeOnly).length,
@@ -215,7 +247,7 @@ async function report() {
         leads:plan.filter(r=>!r.dates && r.visible && dateLeads(r.watch.proof,summerYear(new Date())).length).length,
         published:plan.filter(r=>r.watch.outcome==='publish').length,
       }));
-      if (schedule?.valid) console.log('Daily eligible batch', dailyBatch(plan, {
+      if (schedule?.valid) log('Daily eligible batch', dailyBatch(plan, {
         priority: schedule.never_only ? 'never_crawled' : 'stale', batchSize: schedule.batchSize,
       }).length);
     }
@@ -223,14 +255,15 @@ async function report() {
       SELECT "startedAt", "completedAt", "processedCamps", "errorCount", "newProposals",
         status = 'FAILED' AS failed, status = 'RUNNING' AS running, trigger = 'SCHEDULED' AS scheduled
       FROM "CrawlRun" ORDER BY "startedAt" DESC LIMIT 5`);
-    console.log('Recent runs', JSON.stringify(rows));
+    log('Recent runs', JSON.stringify(rows));
   } finally {
     await client.query('ROLLBACK');
     client.release();
   }
 }
 
-report().catch(error => {
-  console.error('Queue report failed', error.code ?? 'unknown');
-  process.exitCode = 1;
-}).finally(() => getPool().end());
+if (isDirectRun)
+  report().catch(error => {
+    log('Queue report failed', publicErrorCode(error));
+    process.exitCode = 1;
+  }).finally(() => getPool().end());

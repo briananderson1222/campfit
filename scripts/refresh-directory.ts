@@ -5,7 +5,7 @@ import { dateLeads } from '@/lib/ingestion/date-links';
 import { summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { dateReader, discoveryRoot } from '@/lib/ingestion/date-discovery';
 import { recordDateCheck, WatchConflict } from '@/lib/admin/date-watch';
-import { cutoffTargets, dateBatch, refreshPlan, scheduledTargets } from '@/lib/admin/refresh-plan';
+import { cutoffTargets, dateBatch, factTargets, refreshPlan, scheduledTargets } from '@/lib/admin/refresh-plan';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from '@/lib/ingestion/render-fetch';
 import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
@@ -20,9 +20,11 @@ import { programReader } from '@/lib/ingestion/date-programs';
 import { summerYear } from '@/lib/types';
 import { sectionReader } from '@/lib/ingestion/program-headings';
 import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
+import { enterPublicReporting, publicErrorCode } from './public-report';
 
 // Never print site content, model output, or account information to public CI.
-const log = console.log.bind(console);
+// No slugs, identifiers, URLs or raw errors either. See docs/public-workflow-privacy.md.
+const log = enterPublicReporting();
 async function refresh() {
   const retryDates = process.env.REFRESH_SCOPE === 'retry-dates';
   const scheduled = retryDates || process.env.REFRESH_SCOPE === 'daily' ? await getSchedule() : null;
@@ -59,6 +61,8 @@ async function refresh() {
     log('Date discovery',JSON.stringify({dry,requested:campSlugs?.length,selected:batch.length,alongsideReview:batch.filter(r=>r.pending).length}));
     if (!dry && batch.length) {
       if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
+      // retry-dates never gets a renderer, so a measured browser preference
+      // cannot launch one there. A required browser still fails closed.
       const read=dateReader(retryDates ? undefined : tryCreateCampfitRenderImpl());
       const counts = {
         monitored: 0,
@@ -89,6 +93,9 @@ async function refresh() {
               address: row.watch.address!,
             },
             row.watch.requiresRender,
+            // Measured order for the saved provider page only. The reader
+            // ignores it when a browser is required or none is available.
+            row.watch.readOrder,
           );
           counts.added += await recordDateCheck(row, pages);
           counts.checked++;
@@ -123,7 +130,9 @@ async function refresh() {
   const retryMatch = strictDates || process.env.REFRESH_SCOPE === 'retry-match';
   const recovery = cutoffRun ? cutoffTargets(await refreshPlan(), cutoffRun, limit) : undefined;
   if (recovery) {
-    log('Cutoff recovery', JSON.stringify(recovery.map(r => ({ from: r.retry.from, to: r.retry.to }))));
+    const steps: Record<string, number> = {};
+    for (const r of recovery) steps[`${r.retry.from}->${r.retry.to}`] = (steps[`${r.retry.from}->${r.retry.to}`] ?? 0) + 1;
+    log('Cutoff recovery', JSON.stringify({ selected: recovery.length, budgets: steps }));
     if (!dry && !recovery.length) throw Object.assign(new Error('No matching cutoffs'), { code: 'NO_MATCHING_CUTOFFS' });
   }
   const retry = !!recovery || retrySetup || retryEmpty || retryExtraction || retryMatch;
@@ -178,7 +187,9 @@ async function refresh() {
   for (const row of daily ?? []) if (row.dateOnly) dateIds.add(row.id);
   const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map(), stageAdditions:stageDates || !!scheduled } : undefined;
   const dateOnly = targets.filter(row=>dateIds.has(row.id)).length;
-  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retrySetup, retryEmpty, retryMatch }));
+  // Early scheduled rechecks ask only for their expired facts.
+  const factRechecks = daily ? factTargets(daily) : undefined;
+  log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, focused: factRechecks?.size ?? 0, limit, staleReviewsOnly, retryExtraction, retrySetup, retryEmpty, retryMatch }));
   if (strictDates && !exactDateSelection(campSlugs, targets, dateTargets)) {
     log('Date checks require every requested listing to remain eligible. No checks started.');
     process.exitCode = 1;
@@ -225,7 +236,7 @@ async function refresh() {
     }
     const result = await runCrawlPipeline({
       campIds: ids, ...scope, staleReviewUrls: staleReviewsOnly ? selectedUrls : undefined, retryUrls: retry || dateChecks ? selectedUrls : undefined,
-      dateChecks, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
+      dateChecks, pageCache, ...(factRechecks?.size ? { factRechecks } : {}), trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {
@@ -276,10 +287,7 @@ async function refresh() {
   if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
 }
 
-if (process.env.GITHUB_ACTIONS === 'true') {
-  console.log = console.warn = console.error = () => {};
-}
 refresh().finally(closeRenderBrowser).catch(error => {
-  log('Refresh failed', error.code ?? 'unknown');
+  log('Refresh failed', publicErrorCode(error));
   process.exitCode = 1;
 }).finally(() => getPool().end());

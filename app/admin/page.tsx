@@ -1,28 +1,32 @@
 import { OperationChart } from './operation-chart';
-import { OperationLinks, OperationSummary, Meter } from './operation-summary';
-import { operations } from '@/lib/admin/operations';
-import { getOpenFlagCount } from '@/lib/admin/flag-repository';
+import { Meter, OperationLinks, OperationSummary } from './operation-summary';
+import { OperationOutcomes } from './operation-outcomes';
+import { WorkBoard } from './work-board';
+import { operationDays } from '@/lib/admin/operations';
+import { coverageSummary, refreshPlan } from '@/lib/admin/refresh-plan';
+import { ageSummary, buildWork, parseLane, type WorkKind } from '@/lib/admin/work-queue';
+import {
+  deferredChecks,
+  failingSince,
+  openCorrections,
+  openFlags,
+  pendingProposals,
+  pendingProviderProposals,
+  recentResolutions,
+} from '@/lib/admin/work-repository';
+import { outcomeMetrics } from '@/lib/admin/outcome-metrics';
 import { AdminHeading } from '@/components/admin/workspace';
 import { sourceReviewIds } from '@/lib/admin/source-decisions';
 import { RunStatus } from '@/components/admin/queue-status';
 import { areaName } from '@/lib/communities';
+import { summerYear } from '@/lib/types';
 import { runOutcome } from './crawls/camp-log-view';
 import Link from 'next/link';
-import {
-  ArrowUpRight,
-  ChevronRight,
-  Flag,
-  Building2,
-  Inbox,
-  ListChecks,
-  MessageSquare,
-  PencilLine,
-  ShieldQuestion,
-} from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
+import { getSchedule } from '@/lib/admin/schedule-repository';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
-import { getPendingCount, getPendingReports, getUnverifiedCamps } from '@/lib/admin/review-repository';
-import { getPendingProviderProposalCount } from '@/lib/admin/provider-repository';
+import { getUnverifiedCamps } from '@/lib/admin/review-repository';
 import { activityLabels } from '@/lib/public-metrics';
 import {
   publicActivity,
@@ -36,35 +40,51 @@ import { digestReady } from '@/lib/weekly-digest';
 import { CrawlModal } from './crawl-modal';
 
 export const dynamic = 'force-dynamic';
+const RESOLVED_LIMIT = 60;
 
 export default async function AdminDashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string }>;
+  searchParams: Promise<{ period?: string; work?: string; all?: string }>;
 }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
-  const { period } = await searchParams;
+  const { period, work, all } = await searchParams;
   const days = period === '1' ? 1 : period === '7' ? 7 : 30;
+  // Moderators see only their assigned communities in every list and metric.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
   const [
+    plan,
+    history,
+    checks,
     proposals,
-    providers,
+    providerProposals,
     corrections,
+    flags,
+    deferred,
+    failing,
+    resolved,
+    outcomes,
     unverified,
     runs,
     coverage,
-    metrics,
+    quality,
     alerts,
     activity,
     traffic,
-    reviews,
-    flags,
-    system,
+    scheduled,
   ] = await Promise.all([
-    getPendingCount(scope),
-    getPendingProviderProposalCount(scope),
-    getPendingReports({ communitySlugs: scope, limit: 0 }),
+    refreshPlan(scope),
+    operationDays(scope),
+    sourceReviewIds(scope),
+    pendingProposals(scope),
+    pendingProviderProposals(scope),
+    openCorrections(scope),
+    openFlags(scope),
+    deferredChecks(scope),
+    failingSince(scope),
+    recentResolutions(scope, undefined, RESOLVED_LIMIT),
+    outcomeMetrics(scope),
     getUnverifiedCamps({ communitySlugs: scope, limit: 0 }),
     getRecentCrawlRuns(5, scope),
     getVerifiedCoverageMetric(scope),
@@ -72,32 +92,39 @@ export default async function AdminDashboard({
     auth.access.isAdmin ? registrationAlertSummary() : null,
     auth.access.isAdmin ? getParentActivity() : null,
     auth.access.isAdmin ? publicActivity(days) : null,
-    sourceReviewIds(scope),
-    getOpenFlagCount(scope),
-    operations(scope),
+    // Only the on/off flag. Batch size and model settings stay admin-only.
+    getSchedule().then((schedule) => schedule.enabled),
   ]);
 
+  // Same counts as operations(), from the plan already loaded for the work list.
+  const system = {
+    days: history,
+    coverage: coverageSummary(plan),
+    ready: plan.filter((r) => r.due).length,
+    automatic: plan.filter((r) => r.dateOnly && r.due).length,
+    unreadable: plan.filter((r) => r.visible && !r.dates && r.watch.proof[0]?.error).length,
+    failures: plan.filter((r) => r.problem).length,
+  };
+  const { needs, handled } = buildWork({
+    plan,
+    checks: new Set(checks),
+    year: summerYear(new Date()),
+    proposals,
+    providers: providerProposals,
+    corrections,
+    flags,
+    deferred,
+    failing,
+  });
   const searches = (traffic?.search_results ?? 0) + (traffic?.search_empty ?? 0);
-  const queues = [
-    ...(activity
-      ? [{ icon: Inbox, name: 'Private requests', count: activity.requests, href: '/admin/inbox' }]
-      : []),
-    {
-      icon: MessageSquare,
-      name: 'Listing corrections',
-      count: corrections.total,
-      href: '/admin/review?tab=reports',
-    },
-    { icon: Flag, name: 'Staff flags', count: flags, href: '/admin/trust' },
-    { icon: ListChecks, name: 'Listing checks', count: reviews.length, href: '/admin/crawl-failures' },
-    { icon: PencilLine, name: 'Camp changes', count: proposals, href: '/admin/review' },
-    { icon: Building2, name: 'Provider changes', count: providers, href: '/admin/provider-review' },
-    {
-      icon: ShieldQuestion,
-      name: 'Unverified camps',
-      count: unverified.total,
-      href: '/admin/review?tab=unverified',
-    },
+  // Every earlier dashboard destination stays one click away.
+  const links = [
+    ...(activity ? [{ label: 'Private requests', href: '/admin/inbox', count: activity.requests }] : []),
+    { label: 'Listing checks', href: '/admin/crawl-failures', count: checks.length },
+    { label: 'Unverified camps', href: '/admin/review?tab=unverified', count: unverified.total },
+    { label: 'Check session hours', href: '/admin/directory?filter=hours' },
+    { label: 'Add camp', href: '/admin/camps/new' },
+    { label: 'Add provider', href: '/admin/providers/new' },
   ];
 
   return (
@@ -112,101 +139,74 @@ export default async function AdminDashboard({
         <CrawlModal communities={scope} />
       </AdminHeading>
 
+      <WorkBoard
+        lane={parseLane(work)}
+        expanded={all as WorkKind | undefined}
+        period={period === '1' || period === '7' ? period : undefined}
+        needs={needs}
+        handled={handled}
+        resolved={resolved}
+        resolvedLimit={RESOLVED_LIMIT}
+        links={links}
+        scheduled={scheduled}
+      />
+
       <div className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           <OperationChart days={system.days} admin={auth.access.isAdmin} />
           <OperationSummary data={system} verified={coverage} />
         </div>
         <OperationLinks data={system} />
+        <OperationOutcomes metrics={outcomes} age={ageSummary(needs)} quality={quality} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <section className="glass-panel p-5">
-          <h2 className="font-display text-lg font-bold text-bark-700">Needs review</h2>
-          <div className="mt-3 divide-y divide-current/10">
-            {queues.map(({ name, href, count, icon: Icon }) => (
+      <section className="glass-panel p-5" aria-labelledby="crawls-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="crawls-heading" className="font-display text-lg font-bold text-bark-700">
+            Recent crawls
+          </h2>
+          <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
+            <Link href="/admin/crawl-failures?show=diagnostics" className="hover:underline">
+              Crawler diagnostics
+            </Link>
+            <Link href="/admin/crawls" className="hover:underline">
+              {scope ? 'Crawl monitor' : 'Monitor and schedule'}
+            </Link>
+          </div>
+        </div>
+        {!runs.length && <p className="mt-4 text-sm">No crawls recorded for these communities.</p>}
+        <div className="mt-2 divide-y divide-current/10">
+          {runs.map((run) => {
+            const outcome = runOutcome(run);
+            return (
               <Link
-                key={href}
-                href={href}
-                className="flex items-center gap-3 py-3 text-sm font-semibold hover:underline"
+                key={run.id}
+                href={`/admin/crawls?runId=${run.id}`}
+                className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-3 text-sm hover:underline"
               >
-                <Icon aria-hidden size={18} className={count ? 'text-pine-700' : 'text-bark-400'} />
-                <span className="flex-1">{name}</span>
-                <span className="hidden sm:block w-1/4">
-                  <Meter value={count} total={Math.max(...queues.map((q) => q.count))} tone="sky" />
+                <RunStatus {...outcome} />
+                <span className="col-span-2 row-start-2">
+                  {run.processedCamps}/{run.totalCamps} camps
+                  {run.newProposals > 0 && ` · ${run.newProposals} proposals`}
+                  {outcome.failed > 0 && ` · ${outcome.failed} errors`}
+                  {outcome.preserved > 0 && ` · ${outcome.preserved} preserved`}
                 </span>
-                <span
-                  className={
-                    count
-                      ? 'rounded-full bg-pine-100 px-2.5 py-1 tabular-nums text-pine-800'
-                      : 'text-bark-400'
-                  }
-                >
-                  {count || 'Clear'}
+                <span className="text-xs col-start-1 row-start-3">
+                  {new Date(run.startedAt).toLocaleString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    timeZone: 'America/Denver',
+                    timeZoneName: 'short',
+                  })}
                 </span>
-                <ChevronRight className="h-4 w-4 text-pine-600" />
+                <ArrowUpRight className="h-4 w-4 col-start-2 row-start-1" />
               </Link>
-            ))}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-pine-700">
-            <Link href="/admin/directory?filter=hours" className="hover:underline">
-              Check session hours
-            </Link>
-            <Link href="/admin/camps/new" className="hover:underline">
-              Add camp
-            </Link>
-            <Link href="/admin/providers/new" className="hover:underline">
-              Add provider
-            </Link>
-          </div>
-        </section>
-
-        <section className="glass-panel p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-bold text-bark-700">Recent crawls</h2>
-            <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
-              <Link href="/admin/crawl-failures?show=diagnostics" className="hover:underline">
-                Crawler diagnostics
-              </Link>
-              <Link href="/admin/crawls" className="hover:underline">
-                {scope ? 'Crawl monitor' : 'Monitor and schedule'}
-              </Link>
-            </div>
-          </div>
-          {!runs.length && <p className="mt-4 text-sm">No crawls recorded for these communities.</p>}
-          <div className="mt-2 divide-y divide-current/10">
-            {runs.map((run) => {
-              const outcome = runOutcome(run);
-              return (
-                <Link
-                  key={run.id}
-                  href={`/admin/crawls?runId=${run.id}`}
-                  className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 py-3 text-sm hover:underline"
-                >
-                  <RunStatus {...outcome} />
-                  <span className="col-span-2 row-start-2">
-                    {run.processedCamps}/{run.totalCamps} camps
-                    {run.newProposals > 0 && ` · ${run.newProposals} proposals`}
-                    {outcome.failed > 0 && ` · ${outcome.failed} errors`}
-                    {outcome.preserved > 0 && ` · ${outcome.preserved} preserved`}
-                  </span>
-                  <span className="text-xs col-start-1 row-start-3">
-                    {new Date(run.startedAt).toLocaleString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      timeZone: 'America/Denver',
-                      timeZoneName: 'short',
-                    })}
-                  </span>
-                  <ArrowUpRight className="h-4 w-4 col-start-2 row-start-1" />
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      </div>
+            );
+          })}
+        </div>
+      </section>
       {traffic && (
         <section id="activity" className="glass-panel p-5 text-sm scroll-mt-24" aria-label="Public activity">
           <div className="flex flex-wrap gap-3 justify-between items-center">
@@ -348,44 +348,6 @@ export default async function AdminDashboard({
         </section>
       )}
       {alerts && <MailStatus alerts={alerts} />}
-      {metrics && (
-        <details className="glass-panel p-5 text-sm">
-          <summary className="cursor-pointer font-semibold">
-            Review and extraction quality · Last 30 days
-          </summary>
-          <p className="my-3">
-            Fields approved{' '}
-            {metrics.approvalRate === null ? '—' : Math.round(metrics.approvalRate * 100) + '%'} · Average
-            extraction confidence{' '}
-            {metrics.avgConfidence === null ? '—' : Math.round(metrics.avgConfidence * 100) + '%'}
-          </p>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <h3 className="font-bold">Field rejection rates</h3>
-              {metrics.fieldRejectionRates.map((row) => (
-                <p key={row.field}>
-                  {row.field} · {Math.round(row.rejectionRate * 100)}% of {row.total}
-                  <Meter value={row.rejectionRate} total={1} tone="gold" />
-                </p>
-              ))}
-              {!metrics.fieldRejectionRates.length && <p>No reviews recorded.</p>}
-            </div>
-            <div>
-              <h3 className="font-bold">Crawl failures by website</h3>
-              <p className="mb-2 text-xs">
-                Includes pages that loaded but could not be read or matched to one camp.
-              </p>
-              {metrics.siteFailureRates.map((row) => (
-                <p key={row.host}>
-                  {row.host} · {Math.round(row.failureRate * 100)}% of {row.total}
-                  <Meter value={row.failureRate} total={1} tone="rust" />
-                </p>
-              ))}
-              {!metrics.siteFailureRates.length && <p>No website checks recorded.</p>}
-            </div>
-          </div>
-        </details>
-      )}
     </div>
   );
 }

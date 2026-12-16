@@ -41,6 +41,11 @@ export interface IngestionSourceConfig {
   /** Focus dense course catalogs on program identity and enrollment facts. */
   catalog?: boolean;
   /**
+   * An early scheduled recheck asks only for these review facts, plus the
+   * program name and enrollment link for matching (see fact-scope.ts).
+   */
+  facts?: readonly string[];
+  /**
    * Hard per-attempt render timeout (ms). Only consulted when `render` is
    * true — becomes `SourceConfig.timeoutMs`, which traverse forwards
    * verbatim as the `timeoutMs` hint passed to `renderImpl`. Defaults to

@@ -9,10 +9,13 @@ import { checkProgram, type DateCaptures } from '@/lib/ingestion/program-date-ch
 import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
 import { incompleteScheduleStatus, schedulePending } from '@/lib/ingestion/schedule-response';
 import { summerYear } from '@/lib/types';
+import { DATE_INSPECTION_REASONS, enterPublicReporting, inspectionReport } from './public-report';
 
 // Inspect a held schedule on the worker's network without touching crawl state.
 // Only report fixed categories and counts, never page content or backend errors.
-const log = console.log.bind(console);
+// Public CI prints totals per reason only; local runs add per-selection detail.
+const log = enterPublicReporting();
+const report = inspectionReport('Date inspection', DATE_INSPECTION_REASONS, log);
 function captureIssue(error: string | null | undefined) {
   if (error === schedulePending) return 'pending';
   if (error === changedRoute) return 'redirect';
@@ -45,7 +48,7 @@ async function inspect() {
       row.pendingReview ||
       !row.hasSeasonDates
     ) {
-      log('Date inspection', i + 1, 'ineligible');
+      report.record(i + 1, 'ineligible');
       process.exitCode = 1;
       continue;
     }
@@ -66,7 +69,7 @@ async function inspect() {
         stageAdditions: current,
         fetchOptions: createGuardedTraverseFetchOptions(undefined, 'storedCrawlTarget'),
         store,
-        onCapture: (details) => log('Schedule capture', i + 1, JSON.stringify(details)),
+        onCapture: report.detailed ? (details) => log('Schedule capture', i + 1, JSON.stringify(details)) : undefined,
       },
       program,
       pages,
@@ -83,22 +86,17 @@ async function inspect() {
             : program.reader === 'venues' && !result.scheduleDocuments?.length
               ? 'venue index'
               : 'schedule'));
-    log(
-      'Date inspection',
-      JSON.stringify({
-        position: i + 1,
-        reader: program.reader,
-        reason,
-        linked: result.scheduleDocuments?.length ?? 0,
-        dates: result.rawExtraction.dates,
-        additions: result.rawExtraction.additions,
-        previous: captureIssue(row.latestError) ?? 'other',
-      }),
-    );
+    report.record(i + 1, reason, {
+      reader: program.reader,
+      linked: result.scheduleDocuments?.length ?? 0,
+      dates: result.rawExtraction.dates,
+      additions: result.rawExtraction.additions,
+      previous: captureIssue(row.latestError) ?? 'other',
+    });
     if (!result.ok) process.exitCode = 1;
   }
+  report.finish();
 }
-if (process.env.GITHUB_ACTIONS === 'true') console.log = console.warn = console.error = () => {};
 inspect()
   .catch(() => {
     log('Date inspection unavailable');

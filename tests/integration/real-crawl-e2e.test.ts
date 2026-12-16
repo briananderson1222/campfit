@@ -27,6 +27,8 @@ const fixture = vi.hoisted(() => ({
   runtimes: [] as { requests: unknown[] }[],
   cutoff: false,
   providerFails: false,
+  /** The model call itself fails, after the meter counted it. */
+  modelFails: false,
   setupFails: false,
   /** Every provider call after the first fails: a multi-chunk page is read only in part. */
   failAfterFirstCall: false,
@@ -49,6 +51,7 @@ vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
     const runtime = createReplayRuntime(fixture.proposals, fixture.model);
     const provider = createRelayExtractionProvider({maxTokens, runtime:measured({
       ...runtime, async invoke(request) {
+        if (fixture.modelFails) throw new Error('fixture: model unavailable');
         const result = await runtime.invoke(request);
         return fixture.cutoff ? {...result,stopReason:'max_tokens'} : result;
       }
@@ -214,6 +217,7 @@ afterEach(async () => {
   fixture.runtimes = [];
   fixture.cutoff = false;
   fixture.providerFails = false;
+  fixture.modelFails = false;
   fixture.setupFails = false;
   fixture.failAfterFirstCall = false;
   fixture.model = 'gpt-6.1-sol';
@@ -252,6 +256,95 @@ it('learns from a cutoff without an extra request and changes the next limit onl
   expect(third.entry(id).budget).toMatchObject({mode:'auto',limit:4096,cutoffs:0,calls:1,peak:409});
   expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
     .toEqual([2048,2048,4096]);
+});
+
+it('rechecks only expired facts, logs their spend without learning from it, and leaves the next full read to extract', async () => {
+  const { budgetHistory } = await import('@/lib/admin/budget-history');
+  const pool = getTestPool();
+  const id = await seedCamp();
+  fixture.html = listingHtml();
+  fixture.proposals = listingFields;
+  await pool.query(`UPDATE "CrawlSchedule" SET "responseBudget"=0`);
+  const recheck = () => crawl([id], { dueOnly: true, factRechecks: new Map([[id, { url: CAMP_URL, facts: ['pricing'] }]]) });
+  // Each focused attempt below must be due on its own.
+  const again = async () => {
+    await pool.query(`DELETE FROM "CampChangeProposal" WHERE "campId"=$1`, [id]);
+    await pool.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=NULL,"lastCrawledAt"=NULL WHERE id=$1`, [id]);
+  };
+  // Provider matching suggests a candidate for an unlinked site.
+  const { parseDomain } = await import('@/lib/admin/onboarding-validation');
+  const domain = parseDomain(CAMP_URL);
+  await pool.query(`DELETE FROM "ProviderCandidate" WHERE domain=$1`, [domain]);
+  const providers = async () => (await pool.query<{ n: number }>(
+    `SELECT (SELECT count(*) FROM "Provider")+(SELECT count(*) FROM "ProviderCandidate" WHERE domain=$1) AS n`, [domain])).rows[0]!.n;
+
+  // A focused answer that hit its length limit: usage is logged, but it
+  // suggests nothing and teaches the full read nothing.
+  fixture.cutoff = true;
+  const cut = (await recheck()).entry(id);
+  expect(cut).toMatchObject({ facts: ['pricing'], budget: { mode: 'auto', limit: 2048, focused: false, calls: 1, cutoffs: 1, tokens: 409 } });
+  expect(cut.budget!.recommendation).toBeUndefined();
+  expect(campLogModelLine(cut)).not.toContain('suggested next limit');
+  expect(await budgetHistory()).toEqual([]);
+  fixture.cutoff = false;
+
+  // A failed focused attempt still reports its model calls.
+  await again();
+  fixture.modelFails = true;
+  const failed = (await recheck()).entry(id);
+  expect(failed).toMatchObject({ status: 'error', facts: ['pricing'] });
+  expect(failed.budget!.calls).toBeGreaterThan(0);
+  expect(failed.budget!.errors).toBe(failed.budget!.calls);
+  expect(await budgetHistory()).toEqual([]);
+  fixture.modelFails = false;
+
+  // A clean focused read asks for pricing plus the matching context only,
+  // proposes only pricing with its citation, and changes no identity.
+  await again();
+  const before = modelRequests();
+  const focused = (await recheck()).entry(id);
+  expect(focused).toMatchObject({ status: 'ok', facts: ['pricing'], fieldsChanged: ['pricing'],
+    budget: { mode: 'auto', limit: 2048, calls: 1, cutoffs: 0, tokens: 409 } });
+  expect((focused as { providerAction?: string }).providerAction).toBeUndefined();
+  const asked = fixture.runtimes.flatMap((r) => r.requests).slice(before);
+  expect(asked).toHaveLength(1);
+  const tools = JSON.stringify((asked[0] as { tools: unknown }).tools);
+  expect(tools).toContain('items[].pricing[].amount');
+  for (const other of ['items[].ageGroups', 'items[].schedules', 'items[].description', 'items[].registrationStatus'])
+    expect(tools).not.toContain(other);
+  const [proposal, ...rest] = await proposalsFor(id);
+  expect(rest).toEqual([]);
+  expect(proposal!.status).toBe('PENDING');
+  expect(Object.keys(proposal!.proposedChanges)).toEqual(['pricing']);
+  const raw = proposal!.rawExtraction as { factScope?: string[]; proposals: { fieldPath: string }[] };
+  expect(raw.factScope).toEqual(['pricing']);
+  expect(raw.proposals.some((p) => p.fieldPath.includes('.pricing['))).toBe(true);
+  expect(raw.proposals.every((p) => /^items\[\d*\]\.(applicationUrl$|pricing\[)/.test(p.fieldPath))).toBe(true);
+  const pricing = proposal!.proposedChanges.pricing!;
+  expect(pricing.excerpt).toContain('$3,850');
+  const parsed = parseSnapshotSourceRef(proposal!.snapshotRef!)!;
+  const snapshot = (await (fixture.store as SnapshotStore).get(parsed.sourceId, parsed.bodyHash))!;
+  const citation = resolveCitationText({ snapshotRef: proposal!.snapshotRef!, snapshot, preparedArtifact: proposal!.rawExtraction.preparedArtifact });
+  expect(citation.ok).toBe(true);
+  expect(resolveReviewExcerpt(pricing.excerpt!, (citation as { text: string }).text, pricing.locator).state).toBe('verified');
+  expect((await campRow(id)).lastExtractedContentDigest).toBeNull();
+  expect((await pool.query(`SELECT "providerId" FROM "Camp" WHERE id=$1`, [id])).rows[0]!.providerId).toBeNull();
+  expect(Number(await providers())).toBe(0);
+  expect(await budgetHistory()).toEqual([]);
+
+  // The next routine full read is not skipped as unchanged, keeps the
+  // baseline limit (the focused cutoff taught it nothing) and reads everything.
+  const full = (await crawl([id])).entry(id);
+  expect(modelRequests()).toBe(before + 2);
+  expect(full.skipped).toBeUndefined();
+  expect(full.facts).toBeUndefined();
+  expect(full).toMatchObject({ status: 'ok', budget: { mode: 'auto', limit: 2048, calls: 1, cutoffs: 0 } });
+  expect((full as { providerAction?: string }).providerAction).toMatch(/^suggested → /);
+  expect(Number(await providers())).toBe(1);
+  const [latest] = (await proposalsFor(id)).filter((p) => p.status === 'PENDING');
+  expect(Object.keys(latest!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing', 'schedules']);
+  expect((await campRow(id)).lastExtractedContentDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+  expect((await budgetHistory()).map((s) => s.budget.limit)).toEqual([2048]);
 });
 
 describe('program identity and citation checks before applying a proposal', () => {

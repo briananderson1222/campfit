@@ -53,6 +53,8 @@ export interface CrawlCampLogEntry {
   coverage?: { ranges: number; complete: number; unread: number; outputTruncated: number };
   /** The page was fetched and found unchanged, so no extraction ran: `not_modified` is an HTTP 304, `content_unchanged` is the same text as the last complete extraction. */
   skipped?: 'not_modified' | 'content_unchanged';
+  /** A scheduled early recheck that asked only for these review facts. Never a complete read. */
+  facts?: string[];
   durationMs: number;
   processedAt: string; // ISO
 }

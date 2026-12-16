@@ -36,6 +36,12 @@
  *   npx tsx scripts/scrape.ts                    # Run all sources
  *   npx tsx scripts/scrape.ts --dry-run           # Extract but don't write to DB
  *   npx tsx scripts/scrape.ts --source avid4      # Run a single source
+ *
+ * Public CI: the repository's Actions logs are public. When GITHUB_ACTIONS
+ * is "true", library logs are silenced (they carry URLs, camp names and raw
+ * errors) and only aggregate sweep totals are printed. The per-source report
+ * remains available locally, and the CrawlRun records keep the details.
+ * See docs/public-workflow-privacy.md.
  */
 
 import type { Pool } from "pg";
@@ -59,8 +65,15 @@ import {
   resolveFailureThreshold,
 } from "@/lib/ingestion/ingestion-runner";
 import { closeRenderBrowser, tryCreateCampfitRenderImpl } from "@/lib/ingestion/render-fetch";
+import { enterPublicReporting, publicCi, publicErrorCode, publicIngestionSummary } from "./public-report";
 
 loadLocalEnv();
+
+// This script's own lines. In public CI the direct-run block points both at
+// the one writer that survives silencing, so library console output stays
+// hidden while these fixed, aggregate lines still print.
+let say: (...args: unknown[]) => void = (...args) => console.log(...args);
+let warn: (...args: unknown[]) => void = (...args) => console.error(...args);
 
 // ─── Per-item current-value lookup (live mode only) ───────────────────────
 //
@@ -94,20 +107,23 @@ export async function main() {
     ? args[args.indexOf("--source") + 1]
     : null;
 
-  console.log(`\n🧭 CampFit Traverse Ingestion${dryRun ? " (DRY RUN)" : ""}\n`);
+  say(`\n🧭 CampFit Traverse Ingestion${dryRun ? " (DRY RUN)" : ""}\n`);
 
   const sources = onlySource
     ? INGESTION_SOURCES.filter((s) => s.key === onlySource)
     : INGESTION_SOURCES;
 
   if (sources.length === 0) {
-    console.error(`No source found matching: ${onlySource}`);
+    // Never echo the requested key. It is operator input.
+    warn("No configured source matches the requested key.");
     process.exit(1);
   }
 
   if (!dryRun && process.env.GITHUB_ACTIONS === 'true' &&
       (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL)) {
-    throw new Error('Live source sweeps require durable snapshot storage.');
+    throw Object.assign(new Error('Live source sweeps require durable snapshot storage.'), {
+      code: 'SNAPSHOT_STORAGE_REQUIRED',
+    });
   }
 
   // Resolved once up front (both dry-run and live) so a missing/invalid
@@ -122,13 +138,17 @@ export async function main() {
     provider = resolveExtractionProvider().provider;
   } catch (err) {
     if (err instanceof DatumError) {
-      console.error(`❌ Could not resolve an extraction provider (${err.code}): ${err.message}`);
-      console.error(`   export ZAI_API_KEY=... (or add it to .env.local) and retry.`);
+      warn(
+        publicCi()
+          ? `❌ Could not resolve an extraction provider (${publicErrorCode(err)}).`
+          : `❌ Could not resolve an extraction provider (${err.code}): ${err.message}`,
+      );
+      warn(`   export ZAI_API_KEY=... (or add it to .env.local) and retry.`);
       process.exit(1);
     }
     throw err;
   }
-  console.log(`Provider: ${provider.name}\n`);
+  say(`Provider: ${provider.name}\n`);
 
   let results: TraversePipelineSourceResult[];
 
@@ -139,7 +159,7 @@ export async function main() {
   // campfit#117; a raw call would throw here and abort the whole sweep.)
   const renderImpl = tryCreateCampfitRenderImpl();
   if (!renderImpl) {
-    console.log(
+    say(
       "⚠️  Render fallback unavailable in this context (no safe browser egress) — plain fetch only. render:true sources will not render until safe browser egress lands.\n",
     );
   }
@@ -208,10 +228,11 @@ export async function main() {
   const report = results.map(toIngestionReportEntry);
   const thresholdRatio = resolveFailureThreshold(process.env.SCRAPE_FAILURE_THRESHOLD);
   const summary = summarizeReport(report, thresholdRatio);
-  printReport(report, summary);
+  if (publicCi()) say("Ingestion sweep", JSON.stringify(publicIngestionSummary(report, summary)));
+  else printReport(report, summary);
 
   if (summary.shouldExitNonZero) {
-    console.error(`\n❌ Ingestion sweep failed: ${summary.reasonLine}`);
+    warn(`\n❌ Ingestion sweep failed: ${summary.reasonLine}`);
     process.exit(1);
   }
 }
@@ -221,8 +242,13 @@ export async function main() {
 // with mocked module boundaries without an unwanted real run firing at
 // import time (mirrors Node's `require.main === module` idiom for ESM).
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // In public CI keep one writer for the deliberate aggregate lines and
+  // silence everything else, including library logs.
+  const write = enterPublicReporting();
+  if (publicCi()) say = warn = write;
   main().catch((err) => {
-    console.error("Fatal:", err);
+    if (publicCi()) write("Fatal:", publicErrorCode(err));
+    else console.error("Fatal:", err);
     process.exit(1);
   });
 }

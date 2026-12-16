@@ -93,6 +93,7 @@ export async function dispatchKnownCampRecrawl(
 
 import { reviewEvidence } from '@/lib/admin/review-evidence';
 import { dateProgram, programReader } from './date-programs';
+import { specialReader, supportedFacts } from './fact-scope';
 import { createGuardedTraverseFetchOptions } from '@/lib/security/egress-url-policy';
 import { checkProgram, type DateCaptures } from './program-date-check';
 import { matchCampProvider } from './discovery/match-camp-provider';
@@ -270,6 +271,12 @@ export interface CrawlOptions {
   /** Explicit match retries only. One snapshot per page per job. */
   dateChecks?: { ids: ReadonlySet<string>; captures: DateCaptures; stageAdditions?: boolean };
   pageCache?: Map<string, import('./traverse-pipeline').TraverseCampFetchResult>;
+  /**
+   * Scheduled early rechecks: ask only for these facts on the URL the plan
+   * evaluated. A listing whose URL has since changed is left for its own
+   * ordinary read. See lib/admin/fact-rechecks.ts.
+   */
+  factRechecks?: ReadonlyMap<string, { url: string; facts: readonly string[] }>;
   providerIds?: string[];  // crawl all camps for these providers
   providerDiscoveryRoots?: Record<string, string>;
   limit?: number;
@@ -454,9 +461,19 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   }
 
   const selectedUrls = options.staleReviewsOnly ? options.staleReviewUrls : options.retryUrls;
-  const camps = selectedUrls
+  const focus = options.factRechecks;
+  const camps = (selectedUrls
     ? campsResult.rows.filter(camp => selectedUrls.get(camp.id) === camp.websiteUrl)
-    : campsResult.rows;
+    : campsResult.rows).filter(camp => {
+      // Never bridge a changed source, and never broaden or substitute a
+      // reviewed reader. Either way nothing is read now; the next plan
+      // decides the listing's ordinary read.
+      // Lookout reads the whole schema, so a recheck would become an extra
+      // full read; under Lookout the listing keeps its ordinary cadence.
+      const scope = focus?.get(camp.id);
+      return !scope || (!LOOKOUT_RECRAWL_ENABLED && scope.url === camp.websiteUrl &&
+        !specialReader({ websiteUrl: camp.websiteUrl, area: camp.communitySlug, slug: camp.slug, name: camp.name }));
+    });
 
   // A configuration failure belongs to the run. No page was requested,
   // so it must not replace a source issue or reset any listing's cooldown.
@@ -519,6 +536,12 @@ export function skipEligibleFingerprint(
 async function prepareKnownCrawl(options: CrawlOptions, camps: KnownCampRow[]) {
   if (options.dateChecks && (!options.retryUrls || options.retryExtraction)) {
     throw new Error('A date check requires a guarded retry without model extraction.');
+  }
+  const focus = options.factRechecks;
+  if (focus?.size && (options.trigger !== 'SCHEDULED' || !options.dueOnly || options.retryExtraction ||
+      options.staleReviewsOnly || options.replaceReview || options.forceExtract || options.discover ||
+      [...focus].some(([id, scope]) => !supportedFacts(scope.facts) || options.dateChecks?.ids.has(id)))) {
+    throw new Error('A fact recheck is only for a scheduled due read.');
   }
   const dates = options.dateChecks;
   const snapshotStore = crawlStore();
@@ -653,6 +676,13 @@ async function runKnownCampStrategy(
         let linkedSources: { calendarWarning?: string; scheduleDocuments?: string[] } = {};
         let extractedContentDigest: string | undefined;
         let dateWriteHandled = false;
+        // A focused read never stands for a complete one: it is logged with
+        // its facts and its spend (which budget learning and cutoff retries
+        // skip), never matches a provider, and clears the page digest so the
+        // next routine read always extracts.
+        let scoped: { facts?: string[] } = {};
+        let spent: { budget?: Attempt } = {};
+        let clearDigest = false;
         try {
           // Rebind after selection. A date-only retry must never fall through
           // to a paid extraction if a listing has since changed.
@@ -677,6 +707,10 @@ async function runKnownCampStrategy(
           // / Wave 2 Task 2.1).
           const fieldSources = (camp as unknown as { fieldSources: Record<string, { approvedAt?: string }> }).fieldSources ?? {};
           const focused = !!options.retryExtraction;
+          // Lookout targets were dropped at selection.
+          const scope = datesOnly || LOOKOUT_RECRAWL_ENABLED ? undefined : options.factRechecks?.get(camp.id);
+          const facts = scope ? supportedFacts(scope.facts) ?? undefined : undefined;
+          if (facts) scoped = { facts };
           const model = profile?.model ?? 'unknown';
           const mode = process.env.TRAVERSE_MAX_TOKENS ? 'environment' : setting === -1 ? 'learn' : setting === 0 ? 'auto' : 'fixed';
           const limit = mode === 'auto' ? responseLimit(history,camp.websiteUrl,model,focused) :
@@ -699,6 +733,7 @@ async function runKnownCampStrategy(
                 campName: camp.name,
                 sharedPage: camp.sharedPage,
                 catalog: options.retryExtraction,
+                ...(facts ? { facts } : {}),
                 responseLimit: limit,
                 pageCache,
                 current: camp as unknown as Camp,
@@ -715,7 +750,10 @@ async function runKnownCampStrategy(
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || (!!options.retryUrls && options.trigger !== 'SCHEDULED') || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
               }));
-          if (budget.calls) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);
+          // A focused read used a smaller schema, so it suggests no limit
+          // for the full one. Its usage is still logged, failures included.
+          if (budget.calls && !facts) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);
+          if (budget.calls) spent = { budget };
           const durationMs = Date.now() - startMs;
           displayModel = withModelOverrideNote(result.model, options.model);
           linkedSources = { calendarWarning: result.calendarWarning, scheduleDocuments: result.scheduleDocuments };
@@ -738,7 +776,7 @@ async function runKnownCampStrategy(
               ...linkedSources,
               model: displayModel, durationMs, error,
               preparedCharacters: result.preparedCharacters,
-              ...(budget.calls ? {budget} : {}),
+              ...spent, ...scoped,
               coverage: result.coverage,
               modelSource: result.modelSource,
             });
@@ -836,6 +874,7 @@ async function runKnownCampStrategy(
               confidence: result.overallConfidence,
               newProposalsDelta: 0,
               skipped: result.contentUnchanged ? 'content_unchanged' : 'not_modified',
+              ...scoped,
             });
             crawlCompleted = true;
           } else {
@@ -869,8 +908,9 @@ async function runKnownCampStrategy(
               newProposalsDelta = 1;
             }
 
-            // Provider matching — ensure camp is linked to a Provider by domain
-            const providerAction = await matchCampProvider(pool, {
+            // Provider matching — ensure camp is linked to a Provider by domain.
+            // A focused read never changes identity; the next full read does.
+            const providerAction = facts ? null : await matchCampProvider(pool, {
               id: camp.id,
               websiteUrl: camp.websiteUrl,
               communitySlug: camp.communitySlug,
@@ -901,7 +941,7 @@ async function runKnownCampStrategy(
               populatedListFields: result.populatedListFields,
               notProposedAgain: result.notProposedAgain,
               modelSource: result.modelSource,
-              ...(budget.calls ? {budget} : {}),
+              ...spent, ...scoped,
               coverage: result.coverage,
             });
             // Only now is this crawl's result durable (the proposal row, or
@@ -910,7 +950,8 @@ async function runKnownCampStrategy(
             // the next crawl and never retried. An incomplete read is never
             // recorded: the page was not fully extracted.
             crawlCompleted = true;
-            if (!result.incomplete) extractedContentDigest = result.contentFingerprint;
+            if (facts) clearDigest = true;
+            else if (!result.incomplete) extractedContentDigest = result.contentFingerprint;
           }
         } catch (err) {
           const error = err instanceof Error ? err.message : String(err);
@@ -918,7 +959,7 @@ async function runKnownCampStrategy(
             // The guard kept a review intact. This is neither a fetch failure
             // nor evidence of unchanged content. Do not advance freshness.
             await tracker.recordItemOutcome({
-              ...linkedSources,
+              ...linkedSources, ...spent, ...scoped,
               status: 'review_preserved', campId: camp.id, campName: camp.name, url: camp.websiteUrl,
               model: displayModel, durationMs: Date.now() - startMs, fieldsChanged: [],
               proposalId: null, confidence: 0, newProposalsDelta: 0,
@@ -936,6 +977,7 @@ async function runKnownCampStrategy(
             campId: camp.id,
             completed: crawlCompleted,
             ...(extractedContentDigest ? { extractedContentDigest } : {}),
+            ...(clearDigest ? { clearExtractedDigest: true } : {}),
           });
           if (!recorded) console.warn(`[crawl] crawl-attempt write skipped: camp ${camp.id} no longer exists`);
         } catch (err) {

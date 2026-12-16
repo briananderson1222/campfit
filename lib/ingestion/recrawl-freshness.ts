@@ -67,6 +67,11 @@ export interface RecordCrawlAttemptInput {
   completed: boolean;
   /** fingerprint to remember, only when a COMPLETE extraction read that text. Omit to keep the stored one. */
   extractedContentDigest?: string;
+  /**
+   * Forget the stored fingerprint. A focused read did not extract the whole
+   * page, so the next routine read must not be skipped as unchanged.
+   */
+  clearExtractedDigest?: boolean;
 }
 
 /**
@@ -78,9 +83,9 @@ export async function recordCrawlAttempt(pool: Pool, input: RecordCrawlAttemptIn
     `UPDATE "Camp"
         SET "lastCrawlAttemptAt" = COALESCE($1::timestamptz, now()),
             "lastCrawledAt" = CASE WHEN $2::boolean THEN COALESCE($1::timestamptz, now()) ELSE "lastCrawledAt" END,
-            "lastExtractedContentDigest" = COALESCE($3, "lastExtractedContentDigest")
+            "lastExtractedContentDigest" = CASE WHEN $5::boolean THEN NULL ELSE COALESCE($3, "lastExtractedContentDigest") END
       WHERE id = $4`,
-    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId]
+    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId, input.clearExtractedDigest === true]
   );
   return (result.rowCount ?? 0) > 0;
 }

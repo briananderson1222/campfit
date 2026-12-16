@@ -8,6 +8,7 @@ import { SUMMER_WEEKS, CATEGORY_LABELS, CampCategory, primaryCategory } from "@/
 import { cn } from "@/lib/utils";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
+import { TrustLegend } from "@/components/listing-confidence";
 import { routes } from "@/lib/routes";
 
 interface WeekCalendarProps {
@@ -33,6 +34,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
 
   return (
     <div className="lg:overflow-x-auto">
+      {camps.length > 0 && <TrustLegend className="mb-2 lg:sticky lg:left-0" />}
       <div className="lg:min-w-[880px]">
         {/* Header row */}
         <div className="hidden lg:flex items-end gap-0 mb-2">
