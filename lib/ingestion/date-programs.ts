@@ -182,6 +182,284 @@ const programs: [string, string, string, keyof typeof sources, string][] = [
   ['fabrics-and-fashion', 'Fabrics and Fashion', 'Fabrics and Fashion', 'Denver', '9-11'],
 ];
 
+const registrationTables = [
+  [
+    'avid-4-adventure-central-park',
+    'AVID 4 Adventure - Central Park',
+    'Denver',
+    'https://avid4.com/central-park-colorado-summer-camps',
+    'Central Park',
+  ],
+  [
+    'mountain-biking-camp',
+    'Avid4 Golden – Mountain Biking',
+    'Golden',
+    'https://avid4.com/summer-camp/colorado-golden-2nd-7th-mountain-biking',
+    'Golden',
+  ],
+  [
+    'knight-school-buchanan-recreation-center',
+    'The Knight School • Buchanan Recreation Center',
+    'Evergreen',
+    'https://tksdenver.jumbula.com/chess-camps',
+    'The Buchanan Recreation Center',
+  ],
+  [
+    'the-knight-school-denver',
+    'The Knight School • Capitol Heights',
+    'Denver',
+    'https://tksdenver.jumbula.com/chess-camps',
+    'Capitol Heights Presbyterian Church',
+  ],
+  [
+    'knight-school-fitzmorris-recreation-center',
+    'The Knight School • Fitzmorris Recreation Center',
+    'Arvada',
+    'https://tksdenver.jumbula.com/chess-camps',
+    'Fitzmorris Recreation Center',
+  ],
+  [
+    'knight-school-wulf-recreation-center',
+    'The Knight School • Wulf Recreation Center',
+    'Evergreen',
+    'https://tksdenver.jumbula.com/chess-camps',
+    'Wulf Recreation Center',
+  ],
+  [
+    'camp-blue-sky',
+    'Avid4 Blue Sky • 1 Week, Grades 1–2',
+    'Evergreen',
+    'https://avid4.com/summer-camp/colorado-mt-evans-1st-2nd',
+    'Camp Blue Sky',
+    '1st-2nd',
+  ],
+  [
+    'avid4-blue-sky-mini-camp-3-4',
+    'Avid4 Blue Sky • Mini Camp, Grades 3–4',
+    'Evergreen',
+    'https://avid4.com/summer-camp/colorado-blue-sky-3rd-4th-grade-mini-camp',
+    'Camp Blue Sky',
+    '3rd-4th',
+  ],
+  [
+    '1-week-overnight-camp-co-camp-windy-peak-6th-8th-grade',
+    'Avid4 Windy Peak • 1 Week, Grades 6–8',
+    'Bailey',
+    'https://avid4.com/summer-camp/colorado-windy-peak-6th-8th-one-week',
+    'Camp Windy Peak',
+    '6th-8th',
+  ],
+  [
+    'avid4-golden-path2-overnights',
+    'Avid4 Golden – Path2 Overnights',
+    'Golden',
+    'https://avid4.com/summer-camp/colorado-4th-6th-path2-overnights',
+    'Golden',
+  ],
+  [
+    'avid4-golden-girls-mountain-biking',
+    'Avid4 Golden – Girls Mountain Biking',
+    'Golden',
+    'https://avid4.com/summer-camp/colorado-golden-4th-7th-mountain-biking-girls',
+    'Golden',
+  ],
+  [
+    'avid4-golden-girls-rock-climbing',
+    'Avid4 Golden – Girls Rock Climbing',
+    'Golden',
+    'https://avid4.com/summer-camp/colorado-golden-4th-7th-rock-climbing-girls',
+    'Golden',
+  ],
+  [
+    '3-week-overnight-camp-co-camp-windy-peak-9th-12th-grade-leadership',
+    'Avid4 Windy Peak • Leadership 3 Weeks, Grades 9–12',
+    'Bailey',
+    'https://avid4.com/summer-camp/colorado-windy-peak-leadership-9th-12th-three-week',
+    'Camp Windy Peak',
+    '9th-12th',
+  ],
+] as const;
+
+const calendars = [
+  [
+    'denver-center-for-the-performing-arts',
+    'Denver Center for the Performing Arts',
+    'https://www.denvercenter.org/education/child-teen-acting-classes/',
+    'https://storage.googleapis.com/dcpa/pdf/EDU%20Education/EDU27%20Summer%20Camp%20Calendar_V5.pdf',
+    'View the Summer Camp Planning Calendar',
+  ],
+  [
+    'denver-museum-of-nature-and-science',
+    'Denver Museum of Nature and Science',
+    'https://www.dmns.org/programs-and-events/science-camps/summer-science-camp/',
+    'https://www.dmns.org/media/vl2jmrq1/summer-at-a-glance-2027.pdf',
+    '2027 Summer At A Glance',
+  ],
+] as const;
+
+const staticSchedules = [
+  [
+    'denver-botanic-gardens',
+    'Denver Botanic Gardens',
+    'Denver',
+    'https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids',
+  ],
+  [
+    'denver-botanic-gardens-spring-and-sprout',
+    'Denver Botanic Gardens – Spring and Sprout',
+    'Littleton',
+    'https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids',
+  ],
+  [
+    'denver-botanic-gardens-through-the-looking-glass',
+    'Denver Botanic Gardens – Through the Looking Glass',
+    'Denver',
+    'https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids',
+  ],
+  [
+    'botanic-garden-camps',
+    'Garden Camps at Chatfield Farms',
+    'Littleton',
+    'https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids',
+  ],
+  [
+    'life-on-the-farm-opea',
+    'Life on the Farm',
+    'Littleton',
+    'https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids',
+  ],
+  ['swimming-simply', 'Swimming Simply', 'Aurora', 'https://www.swimmingsimply.com/swim-camp'],
+  [
+    'swimming-simply-wheat-ridge',
+    'Swimming Simply – Wheat Ridge',
+    'Wheat Ridge',
+    'https://www.swimmingsimply.com/swim-camp',
+  ],
+  [
+    'wheat-ridge-martial-arts-school-break',
+    'Wheat Ridge Martial Arts • School Break',
+    'Wheat Ridge',
+    'https://wheatridgema.com/upcoming-events-camps/',
+  ],
+  [
+    'summer-camp',
+    'Wheat Ridge Martial Arts • Summer Camp',
+    'Wheat Ridge',
+    'https://wheatridgema.com/upcoming-events-camps/',
+  ],
+  [
+    'colvig-silver-camp-durango',
+    'Colvig Silver Camps',
+    'Durango',
+    'https://www.colvigsilvercamps.com/dates-rates',
+  ],
+  [
+    'camp-galileo-lowry',
+    'Camp Galileo – Lowry',
+    'Denver',
+    'https://galileo-camps.com/our-camps/locations/denver-lowry-2/',
+  ],
+  [
+    'sanborn-florissant',
+    'Sanborn Western Camps',
+    'Florissant',
+    'https://www.sanbornwesterncamps.com/dates-rates',
+  ],
+  [
+    'camp-granite-lake-mini-camp',
+    'Camp Granite Lake – Mini-Camp',
+    'Golden',
+    'https://www.campgranitelake.com/dates-rates/',
+  ],
+  [
+    'camp-granite-lake-traditional-camp',
+    'Camp Granite Lake – Traditional Camp',
+    'Golden',
+    'https://www.campgranitelake.com/dates-rates/',
+  ],
+  [
+    'annunciation-heights-base-camp',
+    'Annunciation Heights • Base Camp',
+    'Estes Park',
+    'https://www.annunciationheights.org/youth-camps/base-camp',
+  ],
+  [
+    'annunciation-heights-rustic-camp',
+    'Annunciation Heights • Rustic Camp',
+    'Estes Park',
+    'https://www.annunciationheights.org/youth-camps/rustic-camp',
+  ],
+  [
+    'jcc-winter-break',
+    'JCC Denver School’s Out! Camp',
+    'Denver',
+    'https://www.jccdenver.org/camps/schools-out-camp/',
+  ],
+  [
+    'curious-jane-aspen-academy',
+    'Curious Jane – Aspen Academy',
+    'Greenwood Village',
+    'https://curiousjane.fun/camp/locations/aspen-academy-2027',
+  ],
+  ['cheley-colorado-camps', 'Cheley Colorado Camps', 'Estes Park', 'https://www.cheley.com/about/rates'],
+] as const;
+
+const catalogUrls = {
+  lavner: 'https://www.lavnercampsandprograms.com/location/denver-co-summer-camps-tech-camps-stem-camps/',
+  garage: 'https://artgaragedenver.com/summer-camp',
+  tada: 'https://tadagymnastics.com/camps/',
+  animation: 'https://www.milehighanimation.com/denverartsummercamp',
+  soccer: 'https://fussbally.com/youth-summer-soccer-camps/',
+} as const;
+const catalogs = [
+  ['university-denver', 'Camp Tech Revolution • Auraria', 'Denver', 'lavner', '', false],
+  ['art-garage', 'The Art Garage • Summer Art Camps', 'Denver', 'garage', '', false],
+  ['tada-gymnastics-highlands', 'Ta Da Camps', 'Denver', 'tada', 'Highlands', false],
+  ['tada-gymnastics-broadway', 'Ta Da Gymnastics • Broadway', 'Englewood', 'tada', 'Broadway', false],
+  [
+    'tada-gymnastics-broadway-school-break',
+    'Ta Da School’s Out • Broadway',
+    'Englewood',
+    'tada',
+    'Broadway',
+    true,
+  ],
+  [
+    'tada-gymnastics-central-park-school-break',
+    'Ta Da School’s Out • Central Park',
+    'Denver',
+    'tada',
+    'Central Park',
+    true,
+  ],
+  [
+    'tada-gymnastics-highlands-school-break',
+    'Ta Da School’s Out • Highlands',
+    'Denver',
+    'tada',
+    'Highlands',
+    true,
+  ],
+  ['mile-high-animation', 'Mile High Animation', 'Denver', 'animation', '', false],
+  [
+    'fussbally',
+    'Fussbally Soccer • Northfield High School',
+    'Denver',
+    'soccer',
+    'Northfield High School',
+    false,
+  ],
+  ['fussbally-veterans-park', 'Fussbally Soccer • Veterans Park', 'Denver', 'soccer', 'Veterans Park', false],
+  [
+    'fussbally-westlands-park',
+    'Fussbally Soccer • Westlands Park',
+    'Greenwood Village',
+    'soccer',
+    'Westlands Park',
+    false,
+  ],
+] as const;
+
 const schools = [
   ['453/asbury', 'asbury-discovery-link-fee-based', 'Asbury', 'Asbury', 'Asbury'],
   ['458/bradley', 'bradley-discovery-link-fee-based-school-year-summer', 'Bradley', 'Bradley', 'Bradley'],
@@ -212,6 +490,46 @@ export function dateProgram(url: string, area: string, slug: string, name: strin
     if (grades) return { heading: name, city: 'Boulder', ages: grades, reader: 'cu' } as const;
   }
   if (area === 'denver') {
+    const calendar = calendars.find(([id, listing, page]) => slug === id && name === listing && url === page);
+    if (calendar)
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'calendar',
+        slug,
+        documentUrl: calendar[3],
+        label: calendar[4],
+      } as const;
+    const table = registrationTables.find(
+      ([id, listing, , page]) => slug === id && name === listing && url === page,
+    );
+    if (table)
+      return {
+        heading: name,
+        city: table[2],
+        ages: '',
+        reader: 'table',
+        venue: table[4],
+        grades: table[5],
+      } as const;
+    const pinned = staticSchedules.find(
+      ([id, listing, , page]) => slug === id && name === listing && url === page,
+    );
+    if (pinned) return { heading: name, city: pinned[2], ages: '', reader: 'static', slug } as const;
+    const catalog = catalogs.find(
+      ([id, listing, , source]) => slug === id && name === listing && url === catalogUrls[source],
+    );
+    if (catalog)
+      return {
+        heading: name,
+        city: catalog[2],
+        ages: '',
+        reader: 'catalog',
+        source: catalog[3],
+        venue: catalog[4],
+        school: catalog[5],
+      } as const;
     if (
       slug === 'du-pass-summer-camp' &&
       name === 'DU P.A.S.S. Summer Camp' &&

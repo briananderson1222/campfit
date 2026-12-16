@@ -1,3 +1,4 @@
+import { dateRetryProgram } from './date-retry';
 import registry from '../../.datum/config.json';
 import { budgetHistory } from './budget-history';
 import { responseLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
@@ -28,6 +29,7 @@ const day = 86400000;
 interface Source {
   cutoffRead?: { started: string; budget: Attempt } | null;
   slug?: string;
+  issueUrl?: string | null;
   providerSite?: string | null;
   requiresRender?: boolean;
   city?: string;
@@ -86,7 +88,17 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   const urgent = opens != null && opens >= now - 1.5 * day && opens <= now + 7 * day;
   const trend = sourceReadPattern(row.websiteUrl, problem, row.attempts ?? []);
   const quiet = !problem && trend.outcome === 'unchanged' && trend.streak >= 3;
+  // A failed full read may have a deterministic recovery. Keep the daily
+  // interval, opening checks and all review holds. The next normal refresh
+  // after a match must still examine the other fields.
+  const dateOnly = !!(row.visible && !urgent && !row.changed && !row.conflict && row.error && row.slug &&
+    dateRetryProgram({
+      requiresRender: !!row.requiresRender, pendingReview: row.pending, hasSeasonDates: row.dates,
+      hasWebsite: row.valid, websiteUrl: row.websiteUrl, latestUrl: row.issueUrl ?? null,
+      latestError: row.error, communitySlug: row.area, campSlug: row.slug, campName: row.name,
+    }, summerYear(new Date(now))));
   const manual =
+    !dateOnly &&
     problem &&
     !row.changed &&
     (['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
@@ -108,7 +120,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   // ceiling. Never shorten the independent date-check interval.
   const read = row.cutoffRead;
   const budget = read?.budget;
-  const nextBudget = !hold && !row.changed && row.tried && problem === 'EXTRACTION_FAILED' &&
+  const nextBudget = !dateOnly && !hold && !row.changed && row.tried && problem === 'EXTRACTION_FAILED' &&
     failureReason(row.error!) === 'Model output cut short' && row.websiteUrl &&
     budget?.mode === 'auto' && budget.focused === false && budget.cutoffs > 0 && budget.errors === 0 &&
     !process.env.TRAVERSE_MAX_TOKENS && !process.env.TRAVERSE_RUNTIME_PROFILES && !process.env.TRAVERSE_ROLE &&
@@ -225,8 +237,9 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     tried: row.tried,
     problem: problem ? (failureReason(row.error!) ?? crawlResultLabels[problem]) : null,
     due,
+    dateOnly,
     hold,
-    reason: retry && !waiting && !urgent ? 'Retry after output cutoff' : reason,
+    reason: dateOnly && !hold ? 'Compare saved dates without AI' : retry && !waiting && !urgent ? 'Retry after output cutoff' : reason,
     cutoffRetry: waiting ? null : retry,
     next: waiting && !hold ? dateTiming.next : timing.next,
     watch: {
@@ -306,7 +319,7 @@ export async function refreshPlan(
       (EXISTS (SELECT FROM "SavedCamp" s WHERE s."campId"=c.id)
         OR EXISTS (SELECT FROM "DirectoryFollow" f WHERE f."communitySlug"=c."communitySlug"
           AND f.filters->>'campId'=c.id AND f.filters->>'sessionYear'=$2::int::text)) AS interest,
-      issue.error, history.attempts, history.last_read AS "lastRead",
+      issue.error, issue.url AS "issueUrl", history.attempts, history.last_read AS "lastRead",
       CASE WHEN issue.run_id=history.attempts->0->>'id' AND issue.url=c."websiteUrl"
         AND history.finished >= c."lastCrawlAttemptAt" AND issue."startedAt" > now()-interval '30 days'
         AND history.attempts->0->>'status'='error' AND history.attempts->0->>'error'=issue.error
@@ -387,6 +400,7 @@ export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' 
   return dailyBatch(await refreshPlan(), settings).map((row) => ({
     id: row.id,
     websiteUrl: row.websiteUrl!,
+    dateOnly: row.dateOnly,
   }));
 }
 

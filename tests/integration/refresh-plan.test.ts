@@ -137,3 +137,16 @@ it('advances only measured standard cutoffs and keeps the independent date caden
     await db.query(`DELETE FROM "CrawlRun" WHERE id IN ('retry-test','shared-test')`);
   }
 });
+
+it('recovers a known failed schedule on the next due run and keeps urgent, stale and pending work separate',()=>{
+  const now=Date.parse('2026-12-15T12:00Z');
+  const url='https://artgaragedenver.com/summer-camp';
+  const row={id:'1',name:'The Art Garage • Summer Art Camps',slug:'art-garage',area:'denver',websiteUrl:url,issueUrl:url,
+    draft:false,visible:true,named:true,valid:true,eligible:true,changed:false,dates:true,interest:false,pending:false,
+    conflict:false,error:'no usable answer',opens:null,completed:null,tried:new Date('2026-11-01')};
+  expect(planSource(row,now)).toMatchObject({dateOnly:true,due:true});
+  for (const delta of [{issueUrl:null},{issueUrl:url+'/'},{pending:true},{conflict:true},{changed:true},
+    {dates:false},{opens:new Date(now)},{requiresRender:true},{error:null},{error:'robots-denied: blocked'}])
+    expect(planSource({...row,...delta},now).dateOnly).toBe(false);
+  expect(planSource({...row,tried:new Date(now)},now).due).toBe(false);
+});

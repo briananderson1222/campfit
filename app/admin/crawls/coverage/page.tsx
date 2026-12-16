@@ -80,9 +80,10 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   ];
   if (settings)
     filters.unshift(
-      ['batch', 'Full crawls', batch],
+      ['batch', 'Listing checks', batch],
       ['discovery', 'Date checks', dateBatch(plan, settings.batchSize)],
     );
+  if (view === 'automatic') filters.push(['automatic','Due without AI',plan.filter(r=>r.due&&r.dateOnly)]);
   if (view === 'replacements') filters.push(['replacements', 'Possible replacements', replacements]);
   if (view === 'links') filters.push(['links', 'Unreadable linked pages', partial]);
   if (view === 'unreadable') filters.push(['unreadable', 'Unreadable date sources', unreadable]);
@@ -112,7 +113,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
       {settings && (
         <p className="text-sm">
           Daily refresh is {settings.enabled ? 'on' : 'off'}. At 21:00 UTC the runner selects up to{' '}
-          {settings.batchSize} full crawls and {settings.batchSize} date checks. Temporary errors get a second
+          {settings.batchSize} listing checks and {settings.batchSize} searches for missing dates. Temporary errors get a second
           pass at 02:17 UTC.{' '}
           <Link className="underline" href="/admin/crawls#schedule">
             Manage schedule

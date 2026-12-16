@@ -94,7 +94,8 @@ async function refresh() {
     }
     log('Skipped retry targets', JSON.stringify(skipped));
   }
-  const targets = recovery ?? (scheduled ? await scheduledTargets(scheduled)
+  const daily = scheduled ? await scheduledTargets(scheduled) : undefined;
+  const targets = recovery ?? (daily ? daily
     : failuresToCheck
     ? failuresToCheck
         .filter(row => !blocker(row))
@@ -116,6 +117,7 @@ async function refresh() {
     }
   }
   const dateIds = new Set(dateTargets.keys());
+  for (const row of daily ?? []) if (row.dateOnly) dateIds.add(row.id);
   const dateChecks = dateIds.size ? { ids: dateIds, captures: new Map() } : undefined;
   const dateOnly = targets.filter(row=>dateIds.has(row.id)).length;
   log('Refresh selection', JSON.stringify({ dry, requested: campSlugs?.length, selected: targets.length, dateOnly, limit, staleReviewsOnly, retryExtraction, retrySetup, retryEmpty, retryMatch }));
@@ -155,15 +157,15 @@ async function refresh() {
         model === r.retry.model))
         throw Object.assign(new Error('Recheck selection'), { code: 'CUTOFF_RETRY_CHANGED' });
     }
-    if (retrySetup) {
+    if (retrySetup || strictDates) {
       const latest = await getUncrawlableCamps({ campSlugs, limit: 1000 });
       const valid = ids.every(id => latest.some(row => row.campId === id && !blocker(row)
         && row.websiteUrl === selectedUrls.get(id)
         && row.latestRunId === failuresToCheck?.find(item => item.campId === id)?.latestRunId));
-      if (!valid) throw Object.assign(new Error('Recheck selection'), { code: 'SETUP_RETRY_CHANGED' });
+      if (!valid) throw Object.assign(new Error('Recheck selection'), { code: strictDates ? 'DATE_RETRY_CHANGED' : 'SETUP_RETRY_CHANGED' });
     }
     const result = await runCrawlPipeline({
-      campIds: ids, ...scope, retryUrls: retry ? selectedUrls : undefined,
+      campIds: ids, ...scope, retryUrls: retry || dateChecks ? selectedUrls : undefined,
       dateChecks, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,

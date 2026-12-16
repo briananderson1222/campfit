@@ -2152,3 +2152,13 @@ it('checks the bound winter programs from one captured page without model calls,
   expect(changed.run.errorCount).toBe(1);
   expect(fixture.runtimes).toHaveLength(0);
 });
+
+it('refuses conflicting retry modes before setting up a paid provider', async()=>{
+  const id=await seedCamp();
+  fixture.setupFails=true;
+  await expect(crawl([id],{
+    dateChecks:{ids:new Set([id]),captures:new Map()},
+    retryExtraction:true,retryUrls:new Map([[id,CAMP_URL]]),
+  })).rejects.toThrow('without model extraction');
+  expect(modelRequests()).toBe(0);
+});

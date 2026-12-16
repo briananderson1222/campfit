@@ -14,12 +14,14 @@ import { classifyError, crawlResultLabels } from './crawl-error-kind';
 import { PRIOR_HEADING_SQL, OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL } from './crawl-queue';
 import { holdPublishedCamp } from './directory-actions';
 import { isValidHttpUrl } from './onboarding-validation';
-import { priorHeadingIssue, programMatchIssue } from './program-match-issue';
+import { priorHeadingIssue, programMatchIssue, scheduleIssue } from './program-match-issue';
 import { lockCampForClaimWrites } from './unreviewed-change';
 
 type Db = Pick<PoolClient, 'query'>;
 type Issue = {
   id: string;
+  slug: string;
+  hasSeasonDates: boolean;
   area: string;
   requiresRender: boolean;
   priorHeading?: string | null;
@@ -42,7 +44,10 @@ type Issue = {
 export async function sourceIssues(scope?: string[], id?: string, db: Db = getPool()) {
   const { rows } = await db.query<Issue>(
     `
- SELECT c.id,c.name,c.city,c."websiteUrl" AS website,c."communitySlug" AS area,c.xmin::text AS revision,
+ SELECT c.id,c.name,c.slug,c.city,
+   EXISTS (SELECT FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+     AND s."endDate">=make_date($3,1,1) AND s."startDate"<make_date($3+1,1,1)) AS "hasSeasonDates",
+   c."websiteUrl" AS website,c."communitySlug" AS area,c.xmin::text AS revision,
    coalesce(nullif(trim(c."organizationName"),''),CASE WHEN p."communitySlug"=c."communitySlug" THEN p.name END) AS provider,
    COALESCE(p."requiresRender",false) AS "requiresRender", ${PRIOR_HEADING_SQL} AS "priorHeading",
    coalesce(issue.run_id,d.run) AS run, coalesce(issue."startedAt",d.attempted)::text AS attempted,
@@ -58,15 +63,18 @@ export async function sourceIssues(scope?: string[], id?: string, db: Db = getPo
  AND ((issue.run_id IS NOT NULL AND NOT issue.preserved AND issue.run_id IS DISTINCT FROM d.run)
    OR (d.revisit IS NOT NULL AND NOT coalesce(issue.preserved,false)
      AND d.attempted > coalesce(c."lastCrawledAt",'-infinity')))
- ORDER BY d.revisit ASC NULLS LAST,
-   EXISTS (SELECT FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
-     AND s."endDate">=make_date($3,1,1) AND s."startDate"<make_date($3+1,1,1)),
+ ORDER BY d.revisit ASC NULLS LAST, "hasSeasonDates",
    issue."startedAt" DESC,c.name,c.id`,
     [scope ?? null, id ?? null, summerYear(new Date())],
   );
   return rows.filter(
     (row) =>
       row.due ||
+      (row.error && dateRetryProgram({
+        requiresRender: row.requiresRender, pendingReview: false, hasSeasonDates: row.hasSeasonDates,
+        hasWebsite: !!row.website && isValidHttpUrl(row.website), websiteUrl: row.website, latestUrl: row.url,
+        latestError: row.error, communitySlug: row.area, campSlug: row.slug, campName: row.name,
+      }, summerYear(new Date()))) ||
       ['AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'MISSING_PAGE', 'INVALID_URL'].includes(
         classifyError(row.error ?? ''),
       ),
@@ -111,12 +119,20 @@ function finding(row: Issue, website: string | null) {
       label: crawlResultLabels[kind],
       detail: 'Look for a new link on the provider’s site. A broken link alone doesn’t mean the camp closed.',
     };
+  if (kind === 'EXTRACTION_FAILED')
+    return {
+      title: 'Do the saved dates still match?',
+      label: 'Schedule unreadable',
+      detail: 'The full read failed. Compare the schedule separately or open the provider page.',
+    };
   if (kind === 'NO_ITEMS')
     return {
       title: 'Is this camp still offered?',
       label: 'No programs extracted',
       detail: 'Check for a different name or a new season page. The crawler couldn’t read any programs.',
     };
+  const delta=scheduleIssue(row.error??'');
+  if(delta)return {...delta,title:'Which sessions changed?'};
   if (kind === 'PROGRAM_MISMATCH')
     return {
       title: 'Is this the right program and season?',
@@ -177,13 +193,13 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
     area: row.area,
     run: row.run,
     canCheckDates: !!dateCheck,
-    scheduleUrl: dateCheck && dateCheck.reader === 'cu' ? boulderSchedule(dateCheck.ages).url : null,
+    scheduleUrl: dateCheck && dateCheck.reader === 'cu' ? boulderSchedule(dateCheck.ages).url : dateCheck && dateCheck.reader === 'calendar' ? dateCheck.documentUrl : null,
     canRetry:
       !!row.error &&
       !!websiteUrl &&
       isValidHttpUrl(websiteUrl) &&
       !row.requiresRender &&
-      (['AMBIGUOUS_MATCH', 'NO_ITEMS', 'PROGRAM_MISMATCH'].includes(classifyError(row.error)) ||
+      (!!dateCheck || ['AMBIGUOUS_MATCH', 'NO_ITEMS', 'PROGRAM_MISMATCH'].includes(classifyError(row.error)) ||
         (!!row.url && row.url !== websiteUrl)),
     attempted: row.attempted,
     location: [camp.organizationName || provider?.name, camp.city].filter(Boolean).join(' · '),

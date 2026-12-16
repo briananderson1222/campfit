@@ -41,6 +41,7 @@ export async function GET(request: Request) {
     const candidates = await scheduledTargets({priority:schedule.priority, batchSize:schedule.batchSize});
     if (!candidates.length) return NextResponse.json({ ran: false, reason: 'nothing_due' });
     const campIds = candidates.map((c) => c.id);
+    const dateIds = new Set(candidates.filter(c => c.dateOnly).map(c => c.id));
 
     // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
     // this is a Vercel serverless route, which cannot launch headless Chromium (see
@@ -49,6 +50,10 @@ export async function GET(request: Request) {
     // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
     const run = await runCrawlPipeline({
       campIds,
+      ...(dateIds.size ? {
+        dateChecks: { ids: dateIds, captures: new Map() },
+        retryUrls: new Map(candidates.map(c => [c.id, c.websiteUrl])),
+      } : {}),
       triggeredBy: 'cron:scheduled-crawl',
       dueOnly: true,
       trigger: 'SCHEDULED',

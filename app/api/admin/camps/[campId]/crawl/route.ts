@@ -48,8 +48,8 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
         failure.websiteUrl !== body.websiteUrl || camp.websiteUrl !== body.websiteUrl) {
       return NextResponse.json({ error: 'This failure, website or review changed. Reload the queue before retrying.' }, { status: 409 });
     }
-    retryExtraction = !fullRecrawl && canRetryExtraction(failure);
     match = !fullRecrawl && !!dateRetryProgram(failure, summerYear(new Date()));
+    retryExtraction = !fullRecrawl && !match && canRetryExtraction(failure);
   }
   if (body.datesOnly && !match) {
     return NextResponse.json({ error: 'Program changed. Reload the failure queue.' }, { status: 409 });

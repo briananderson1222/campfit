@@ -24,6 +24,7 @@ it('offers model-free checks only for supported, unchanged, dated programs with 
   expect(
     dateRetryProgram({ ...row, latestError: 'traverse-recrawl:ambiguous-multi-item' }, 2027),
   ).toBeTruthy();
+  expect(dateRetryProgram({ ...row, latestError: 'no usable answer' }, 2027)).toBeTruthy();
   expect(dateRetryProgram(row, 2028)).toBeUndefined();
   for (const change of [
     { pendingReview: true },

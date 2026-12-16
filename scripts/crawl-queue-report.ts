@@ -103,6 +103,11 @@ async function report() {
     if (schema.crawl) {
       const plan = await refreshPlan(undefined, client);
       console.log('Public coverage', JSON.stringify(coverageSummary(plan)));
+      const eligible = plan.filter(row => row.dateOnly && row.watch.slug);
+      console.log('Scheduled date recovery', JSON.stringify({
+        eligible: eligible.length, due: eligible.filter(row => row.due).length,
+        keys: eligible.map(row => createHash('sha256').update(row.watch.slug!).digest('hex').slice(0,10)),
+      }));
       const missing=plan.filter(r=>r.visible&&!r.dates);
       const groupCounts=(values:(string|null|undefined)[])=>{
         const counts:Record<string,number>={};
