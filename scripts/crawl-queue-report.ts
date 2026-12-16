@@ -9,7 +9,7 @@ import { classifyError, failureReason } from '@/lib/admin/crawl-error-kind';
 import { createHash } from 'node:crypto';
 import { getPool } from '@/lib/db';
 import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
-import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 
 // This runs in a public Actions job. Only emit aggregate counts and fixed
 // configuration values, never raw errors, site content or account details.
@@ -50,7 +50,7 @@ async function report() {
         SELECT p.id, p."createdAt" < now()-interval '30 days' AS aged,
           (${UNSTARTED_REVIEW_SQL}) AS untouched, p."sourceUrl"=c."websiteUrl" AS same,
           p."crawlRunId" IS NOT NULL AS crawl, p."rawExtraction" ? 'incomplete' AS partial,
-          count(*) AS fields, count(*) FILTER (WHERE ${SAME_VALUE_SQL}) AS matched,
+          (${PUBLIC_CAMP_SQL}) AS published, count(*) AS fields, count(*) FILTER (WHERE ${SAME_VALUE_SQL}) AS matched,
           count(*) FILTER (WHERE jsonb_typeof(f.value->'new')='array') AS lists,
           count(*) FILTER (WHERE f.key IN ('description','city','organizationName','category','campType')) AS descriptive,
           count(*) FILTER (WHERE f.key IN ('registrationOpenDate','registrationCloseDate') AND
@@ -70,14 +70,15 @@ async function report() {
         count(*) FILTER (WHERE descriptive=fields)::int AS descriptive,
         count(*) FILTER (WHERE lists>0)::int AS lists,
         count(*) FILTER (WHERE partial)::int AS partial,
-        count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields)::int AS redundant,
+        count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields)::int AS matchingUntouched,
+        count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields AND published)::int AS matchingPublic,
         count(*) FILTER (WHERE NOT aged AND untouched AND same AND crawl AND descriptive=fields AND NOT partial)::int AS candidates
       FROM work`);
     console.log('Review triage',JSON.stringify(triage));
     const { rows: fieldCounts } = await client.query(`
       SELECT CASE WHEN f.key IN ('name','campType','description','organizationName','category','city','websiteUrl',
         'schedules','ageGroups','pricing','registrationStatus','applicationUrl','address','lunchIncluded','registrationOpenDate',
-        'registrationCloseDate','contactPhone','contactEmail','neighborhood') THEN f.key ELSE 'other' END AS field,
+        'registrationCloseDate','contactPhone','contactEmail','neighborhood','socialLinks','state','zip','interestingDetails','campTypes','categories') THEN f.key ELSE 'other' END AS field,
         count(*)::int AS total, count(*) FILTER (WHERE ${SAME_VALUE_SQL})::int AS identical,
         count(*) FILTER (WHERE f.value->>'excerpt'=f.value->>'new')::int AS literal
       FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId" CROSS JOIN LATERAL jsonb_each(p."proposedChanges") f
@@ -165,7 +166,10 @@ async function report() {
         moved:missing.filter(r=>r.watch.proof[0]?.movedHost).length,
         secondary:groupCounts(missing.flatMap(r=>r.watch.proof.slice(1).map(p=>p.error))),
         retry:missing.filter(r=>r.watch.retry).length,
-        due:plan.filter(r=>r.watch.due).length, alongsideReview:plan.filter(r=>r.pending&&r.watch.due).length,
+        due:plan.filter(r=>r.watch.due||r.watch.observeDue).length,
+        reviewOnly:missing.filter(r=>r.watch.observeOnly).length,
+        reviewOnlyDue:missing.filter(r=>r.watch.observeDue).length,
+        alongsideReview:plan.filter(r=>r.pending&&(r.watch.due||r.watch.observeDue)).length,
         reminders:plan.filter(r=>r.watch.revisit).length, observed:plan.filter(r=>r.watch.checked).length,
         leads:plan.filter(r=>!r.dates && r.visible && dateLeads(r.watch.proof,summerYear(new Date())).length).length,
         published:plan.filter(r=>r.watch.outcome==='publish').length,

@@ -2170,3 +2170,33 @@ it('refuses conflicting retry modes before setting up a paid provider', async()=
   })).rejects.toThrow('without model extraction');
   expect(modelRequests()).toBe(0);
 });
+
+it('automatically skips only wholly redundant, untouched crawl proposals on published listings', async()=>{
+  const {resolveRedundantReviews}=await import('@/lib/admin/review-resolution');
+  const pool=getTestPool();
+  const run=await seedRun();
+  const make=async(slug:string,changes:CampChangeProposal['proposedChanges'])=>{
+    const campId=await seedCamp(slug);
+    return createProposal({campId,sourceUrl:CAMP_URL,rawExtraction:{},crawlRunId:run,extractionModel:'fixture',overallConfidence:0.5,proposedChanges:changes});
+  };
+  const same={name:{old:'Before',new:CAMP_NAME}};
+  const id=await make('matched',same);
+  await make('mixed',{...same,city:{old:'Florissant',new:'Denver'}});
+  await make('unknown',{id:{old:null,new:'unknown'}});
+  await make('empty',{});
+  await make('lists',{schedules:{old:[],new:[]}});
+  await make('draft',same);
+  await pool.query(`UPDATE "Camp" SET "directoryStatus"='DRAFT' WHERE slug='draft'`);
+  await make('changed',same);
+  await pool.query(`UPDATE "Camp" SET "websiteUrl"='https://other.example' WHERE slug='changed'`);
+  const opened=await make('opened',same);
+  await getOrCreateSurveyReviewSessionForProposal((await getProposal(opened))!,{actorId:REVIEWER});
+  const feedback=await make('feedback',same);
+  await pool.query(`UPDATE "CampChangeProposal" SET "feedbackTags"=ARRAY['review'] WHERE id=$1`,[feedback]);
+  expect(await resolveRedundantReviews(20,true)).toMatchObject({eligible:1,skipped:0});
+  expect((await getProposal(id))!.status).toBe('PENDING');
+  expect(await resolveRedundantReviews(20,false)).toMatchObject({eligible:1,skipped:1});
+  expect(await getProposal(id)).toMatchObject({status:'SKIPPED',reviewedBy:null,appliedFields:[]});
+  expect(await resolveRedundantReviews(20,false)).toMatchObject({eligible:0,skipped:0});
+  expect((await pool.query('SELECT * FROM "CampChangeLog"')).rows).toHaveLength(0);
+});

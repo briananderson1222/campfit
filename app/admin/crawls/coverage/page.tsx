@@ -61,6 +61,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
     ['manual', 'Source or name', plan.filter((r) => r.hold && !r.pending)],
     ['failed', 'Failed', plan.filter((r) => r.problem)],
     ['missing', 'Public without dates', missing],
+    ['observing', 'Watching during review', missing.filter(r=>r.watch.observeOnly)],
     [
       'leads',
       'Date leads',
@@ -276,6 +277,8 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
   const failedLinks = w.proof.slice(1).filter((p) => p.error).length;
   const state = published
     ? 'Automatically added'
+    : w.observeOnly
+      ? (w.observeDue ? 'Page check due · Review only' : 'Watching during review' + (w.next ? ' · ' + stamp.format(w.next) : ''))
     : w.hold
       ? 'Paused · ' + w.hold
       : w.due
@@ -297,6 +300,9 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
         {!published && leads.length > 0 && ' · ' + leads.length + (leads.length === 1 ? ' lead' : ' leads')}
       </summary>
       <div className="pb-3 space-y-3">
+        {(w.observeOnly || w.proof[0]?.reviewOnly) && (
+          <p>Checking the saved provider page for leads. Resolve the proposal before publishing dates.</p>
+        )}
         {w.reviewed && (
           <p>
             {w.reviewedByAI ? 'AI' : 'Staff'} page check · {stamp.format(w.reviewed)} · No session dates
@@ -357,7 +363,7 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
         )}
         <DateControls
           choices={
-            admin && !row.pending && !w.hold && !w.booking && !w.revisit && w.proof[0]?.error
+            admin && !row.pending && !w.hold && !w.proof[0]?.reviewOnly && !w.booking && !w.revisit && w.proof[0]?.error
               ? w.proof.slice(1).flatMap((p) => {
                   const url = replacementUrl(w.proof[0].url, w.providerSite, p);
                   return url &&
@@ -375,11 +381,11 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
           admin={admin}
           published={published}
           review={
-            w.outcome === 'check' && w.proof[0]?.error && !w.hold ? (w.reviewed ? 'checked' : 'open') : null
+            w.outcome === 'check' && w.proof[0]?.error && !w.proof[0].reviewOnly && !w.hold ? (w.reviewed ? 'checked' : 'open') : null
           }
           revisit={w.revisit ? denverDate(w.revisit) : null}
           booking={w.booking}
-          options={w.proof
+          options={w.observeOnly || w.proof[0]?.reviewOnly ? [] : w.proof
             .slice(1)
             .filter((p) => !p.replacement && p.ref && bookingPage(p.url))
             .map((p) => p.url)}

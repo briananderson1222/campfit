@@ -14,14 +14,14 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, inspect-dates, discover-dates]
+        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-dates, inspect-dates, discover-dates]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
         default: glm-5.2
         options: [glm-5.2, glm-5.4]
       limit:
-        description: "Maximum existing listings to refresh (1–300, up to 30 for discover-dates, compare-reviews or resolve-reviews)"
+        description: "Maximum existing listings to refresh (1–300, up to 30 for discover-dates, compare-reviews, observe-reviews or resolve-reviews)"
         type: number
         default: 5
       dry_run:
@@ -142,11 +142,11 @@ jobs:
 
       # Directory previews only select records. Source previews fetch real pages.
       - name: Install Chromium for source sweeps and live directory refreshes
-        if: (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') || inputs.operation == 'sources' || (!inputs.dry_run && (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'discover-dates'))
+        if: (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') || inputs.operation == 'sources' || (!inputs.dry_run && (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'discover-dates' || inputs.operation == 'observe-reviews'))
         run: pnpm exec playwright install chromium
 
       - name: Refresh existing listings
-        if: inputs.operation == 'resolve-reviews' || github.event.schedule == '17 2 * * *' || github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates'
+        if: inputs.operation == 'observe-reviews' || inputs.operation == 'resolve-reviews' || github.event.schedule == '17 2 * * *' || github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'check-dates' || inputs.operation == 'discover-dates'
         run: |
           # Keep the queue diagnostic even when all selected pages failed.
           refresh_status=0
@@ -161,7 +161,7 @@ jobs:
           REFRESH_LIMIT: ${{ inputs.limit }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ZAI_API_KEY: ${{ github.event.schedule != '17 2 * * *' && inputs.operation != 'check-dates' && inputs.operation != 'discover-dates' && inputs.operation != 'resolve-reviews' && secrets.ZAI_API_KEY || '' }}
+          ZAI_API_KEY: ${{ github.event.schedule != '17 2 * * *' && inputs.operation != 'check-dates' && inputs.operation != 'discover-dates' && inputs.operation != 'resolve-reviews' && inputs.operation != 'observe-reviews' && secrets.ZAI_API_KEY || '' }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}
