@@ -283,11 +283,9 @@ connection string *without* `sslmode=disable` at all — i.e. every real
 environment including the production Supabase instance — behaves exactly as
 before either way. `TEST_DATABASE_URL` gained `?sslmode=disable` against a
 loopback host (`127.0.0.1`/`localhost`) in both the local workflow above and
-`.github/workflows/ci.yml`'s new `review_apply_unit_tests` job (a
-`postgres:16` service container, gated `needs: validate`, running `npm run
-test:db:reset && npm run test`, additive alongside the existing
-`validate`/`build`/`survey_review_proof`/`verify_admin` jobs) — no change was
-needed there since it already used `localhost`.
+the `review_apply_unit_tests` job in `.github/workflows/ci.yml`. The job
+runs `npm run test:db:reset` and `npm run test` against a fresh PostgreSQL 16
+cluster on the runner. The admin verification job starts a separate cluster.
 
 ## Accepted gaps
 

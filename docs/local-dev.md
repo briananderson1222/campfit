@@ -1,6 +1,6 @@
 # Local development
 
-CampFit's data layer runs on vanilla PostgreSQL. The local environment deliberately uses the same `postgres:16` image as CI and does not install or run Supabase, the Supabase CLI, Supabase extensions, or database-side auth emulation.
+CampFit's data layer runs on vanilla PostgreSQL. Local development uses the `postgres:16` Docker image. CI uses the same major version preinstalled on Ubuntu. Neither needs a local Supabase installation.
 
 ## Tier 1: database-only development
 
@@ -59,8 +59,10 @@ Hosted authentication, OAuth callbacks and password recovery still require confi
 
 No `pull_request` or `push` job in `.github/workflows/ci.yml` receives the
 repo's `PG*` or `SUPABASE_SERVICE_ROLE_KEY` secrets. DB-backed jobs
-(`verify_admin`, `review_apply_unit_tests`) run against a throwaway `postgres:16`
-service container built from `prisma/migrations`, and `build` uses placeholder
+(`verify_admin`, `review_apply_unit_tests`) each run [ci-postgres.sh](../scripts/ci-postgres.sh)
+to initialize a PostgreSQL 16 cluster under the job's temporary directory,
+bind it to a free loopback port and remove it after the tests. Both use
+`prisma/migrations` for the schema. The build uses placeholder
 public Supabase values. The separate manual Survey browser proof needs hosted Supabase Auth and
 writes a decision onto a real pending proposal, so it runs only as the manual
 `survey_browser_proof` job (`workflow_dispatch`) and touches the live database.
