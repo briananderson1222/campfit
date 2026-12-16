@@ -75,16 +75,6 @@ async function report() {
         count(*) FILTER (WHERE NOT aged AND untouched AND same AND crawl AND descriptive=fields AND NOT partial)::int AS candidates
       FROM work`);
     console.log('Review triage',JSON.stringify(triage));
-    const { rows: fieldCounts } = await client.query(`
-      SELECT CASE WHEN f.key IN ('name','campType','description','organizationName','category','city','websiteUrl',
-        'schedules','ageGroups','pricing','registrationStatus','applicationUrl','address','lunchIncluded','registrationOpenDate',
-        'registrationCloseDate','contactPhone','contactEmail','neighborhood','socialLinks','state','zip','interestingDetails','campTypes','categories') THEN f.key ELSE 'other' END AS field,
-        count(*)::int AS total, count(*) FILTER (WHERE ${SAME_VALUE_SQL})::int AS identical,
-        count(*) FILTER (WHERE f.value->>'excerpt'=f.value->>'new')::int AS literal
-      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId" CROSS JOIN LATERAL jsonb_each(p."proposedChanges") f
-      WHERE p.status='PENDING' AND ${ACTIVE_CAMP_SQL} AND NOT f.key=ANY(coalesce(p."appliedFields",'{}'))
-      GROUP BY 1 ORDER BY 1`);
-    console.log('Review field totals',JSON.stringify(fieldCounts));
     // Distinguish a past opening that was already old at capture from a
     // review that aged in the queue. Do not publish the quote or listing.
     const { rows: openings } = await client.query<{ day: string; excerpt: string | null; observed: string }>(`
@@ -157,6 +147,24 @@ async function report() {
         for(const value of values) if(value)counts[value]=(counts[value]??0)+1;
         return counts;
       };
+      // Count each failed public listing once. A date lead, review-only
+      // observation or release announcement cannot clear a failed crawl.
+      const failed = plan.filter(row => row.visible && row.problem);
+      const season = summerYear(new Date());
+      console.log('Public failure follow-up', JSON.stringify({
+        total: failed.length,
+        pending: failed.filter(row => row.pending).length,
+        next: groupCounts(failed.map(({ dates, dateOnly, watch }) => {
+          if (dates) return dateOnly ? 'compareSavedDates' : 'checkPublishedDates';
+          if (watch.hold && !watch.observeOnly) return 'checkSource';
+          if (watch.observeDue) return 'observeDuringReview';
+          if (watch.due) return 'discoverDates';
+          if (watch.proof[0]?.error) return 'unreadable';
+          if (dateLeads(watch.proof, season).length) return 'checkDateLead';
+          if (watch.revisit || watch.proof.some(page => page.announcementYear === season)) return 'awaitRelease';
+          return watch.observeOnly ? 'watchDuringReview' : 'watchForDates';
+        })),
+      }));
       console.log('Adaptive cutoff retries by run', JSON.stringify(groupCounts(plan.map(row => row.cutoffRetry?.started))));
       console.log('Date discovery',JSON.stringify({
         missing:missing.length, holds:groupCounts(missing.map(r=>r.watch.hold)),

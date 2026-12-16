@@ -226,7 +226,7 @@ async function refresh() {
       break;
     }
   }
-  if (strictDates && (totals.processed !== targets.length || totals.errors)) process.exitCode = 1;
+  if (strictDates && (totals.processed !== targets.length || totals.errors || totals.preserved)) process.exitCode = 1;
   if (totals.processed && totals.errors === totals.processed) process.exitCode = 1;
 }
 
