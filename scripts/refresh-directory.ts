@@ -12,7 +12,7 @@ import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { getCrawlRun } from '@/lib/admin/crawl-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
-import { dateRetryProgram } from '@/lib/admin/date-retry';
+import { dateRetryDecision, dateRetryProgram } from '@/lib/admin/date-retry';
 import { programReader } from '@/lib/ingestion/date-programs';
 import { summerYear } from '@/lib/types';
 import { sectionReader } from '@/lib/ingestion/program-headings';
@@ -83,7 +83,7 @@ async function refresh() {
   const failuresToCheck = retry && !recovery ? await getUncrawlableCamps({ campSlugs, limit: 1000 }) : undefined;
   const year = summerYear(new Date());
   const blocker = (row: NonNullable<typeof failuresToCheck>[number]) =>
-    strictDates ? (dateRetryProgram(row, year) ? null : 'ineligibleDateCheck') : crawlRetryBlocker(row, expected);
+    strictDates ? dateRetryDecision(row, year).blocker : crawlRetryBlocker(row, expected);
   if (failuresToCheck && campSlugs) {
     const bySlug = new Map(failuresToCheck.map(row => [row.campSlug, row]));
     const skipped: Record<string, number> = {};

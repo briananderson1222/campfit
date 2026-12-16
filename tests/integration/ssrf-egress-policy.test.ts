@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { createInMemorySnapshotStore } from "@kontourai/traverse/fetch";
+import { createInMemorySnapshotStore, fetchSource } from "@kontourai/traverse/fetch";
 import { createStubProvider } from "@/tests/fixtures/traverse/stub-provider";
 
 import {
@@ -136,6 +136,7 @@ describe("server egress URL policy threat matrix", () => {
       newPage: vi.fn(async () => ({
         route: vi.fn(async () => undefined),
         goto: vi.fn(async () => ({ status: () => 200 })),
+        url: () => "https://safe.example/schedule",
         content: vi.fn(async () => "<html>pinned</html>"),
         close: vi.fn(async () => undefined),
       })),
@@ -149,6 +150,7 @@ describe("server egress URL policy threat matrix", () => {
     });
 
     expect(result.html).toBe("<html>pinned</html>");
+    expect(result.finalUrl).toBe("https://safe.example/schedule");
     expect(calls).toEqual(["safe.example"]);
     expect(launch).toHaveBeenCalledOnce();
     expect(launch.mock.calls[0]?.[0]?.args).toContain(
@@ -487,6 +489,27 @@ describe("Wave 2 E1-E5/E9 transport matrix", () => {
       await expect(options.fetch!("https://safe.example/start", init)).rejects.toBeInstanceOf(EgressUrlPolicyError);
     },
   );
+
+  it("leaves redirect provenance and destination robots checks to Traverse", async () => {
+    const start = "https://safe.example/start";
+    const end = "https://destination.example/final";
+    for (const deny of [false, true]) {
+      const options = createGuardedTraverseFetchOptions({ robotsCache: new Map() }, "storedCrawlTarget", {
+        resolver: resolver({ "safe.example": ["93.184.216.34"], "destination.example": ["93.184.216.35"] }),
+        responseOracle: oracle(
+          { urlSuffix: "/robots.txt", status: 404 },
+          { urlSuffix: "/start", status: 302, headers: { location: end } },
+          { urlSuffix: "/robots.txt", body: deny ? "User-agent: *\nDisallow: /final" : "" },
+          { urlSuffix: "/final", body: "Example" },
+        ),
+      });
+      const result = await fetchSource({ id: "fixture", url: start, minDelayMs: 0, retries: 0 }, options);
+      if (deny) {
+        expect(result.error?.kind).toBe("robots-denied");
+        expect(result.snapshot).toBeUndefined();
+      } else expect(result.snapshot).toMatchObject({ url: end, redirects: [start], body: "Example" });
+    }
+  });
 
   it("caller fetch injection is refused while non-network Traverse options survive", () => {
     const injected = vi.fn<typeof fetch>().mockResolvedValue(new Response("ok"));

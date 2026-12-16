@@ -4,7 +4,10 @@ import { compareRegistration } from '@/lib/ingestion/registration-tables';
 import { compareEvidenceDigest, linkedCalendar, scheduleDigest } from '@/lib/ingestion/schedule-evidence';
 import { scheduleEvidence } from '@/lib/ingestion/schedule-evidence-2027';
 import { dateProgram } from '@/lib/ingestion/date-programs';
-import { compareProgramDates } from '@/lib/ingestion/program-date-check';
+import { prepareAndChunk } from '@kontourai/traverse';
+import { createInMemorySnapshotStore } from '@kontourai/traverse/fetch';
+import { changedRoute } from '@/lib/ingestion/schedule-route';
+import { checkProgram, compareProgramDates } from '@/lib/ingestion/program-date-check';
 
 const session: import('@/lib/types').CampSchedule = {
   id: 'one',
@@ -212,4 +215,211 @@ it('requires the complete Art Garage season, including its shortened holiday wee
     page.replace(items[2], ''),
   ])
     expect(check(bad)).not.toBe(true);
+});
+
+it('requires every reviewed hop, including intermediate paths, and rejects unreviewed moves', async () => {
+  const { matchesScheduleRoute } = await import('@/lib/ingestion/schedule-route');
+  const start = 'https://tadagymnastics.com/camps/';
+  const via = 'https://tadagymnastics.com/camps';
+  const url = 'https://www.tadagymnastics.com/camps';
+  const redirects = [start, via];
+  expect(matchesScheduleRoute(start, { url, redirects })).toBe(true);
+  for (const snapshot of [
+    { url: start },
+    { url },
+    { url, redirects: [start] },
+    { url, redirects: [via, start] },
+    { url, redirects: [start, 'https://other.test/', via] },
+    { url: url + '?other=1', redirects },
+  ])
+    expect(matchesScheduleRoute(start, snapshot)).toBe(false);
+  const pdf = 'https://example.test/calendar.pdf';
+  expect(matchesScheduleRoute(pdf, { url: pdf })).toBe(true);
+  expect(matchesScheduleRoute(pdf, { url: pdf, redirects: [pdf] })).toBe(false);
+});
+
+it('binds a date check to the actual provider destination and holds a second move even with identical dates', async () => {
+  const websiteUrl = 'https://tadagymnastics.com/camps/';
+  const via = 'https://tadagymnastics.com/camps';
+  const finalUrl = 'https://www.tadagymnastics.com/camps';
+  const campId = 'tada-gymnastics-broadway';
+  const program = dateProgram(websiteUrl, 'denver', campId, '  Ta Da  Gymnastics • Broadway ')!;
+  const html = `<p>2027 Summer Camps</p><p>8:30 AM – 3:30 PM (Monday – Friday)</p>
+    <div class="summercampgrid"><b>Broadway Location (Week Of)</b>
+      <p class="w-dyn-item">Jun 07, 2027 : Gymnastics Camp</p>
+    </div>`;
+  for (const destination of [finalUrl, finalUrl + '/other']) {
+    const store = createInMemorySnapshotStore();
+    const result = await checkProgram(
+      {
+        campId,
+        websiteUrl,
+        store,
+        current: { city: 'Englewood', schedules: [session] },
+        fetchOptions: {
+          robotsCache: new Map(),
+          politenessState: new Map(),
+          sleep: async () => {},
+          fetch: async (url) => {
+            if (url.endsWith('/robots.txt')) return new Response('User-agent: *');
+            if (url === websiteUrl) return Response.redirect(via, 301);
+            if (url === via) return Response.redirect(destination, 302);
+            if (url !== destination) throw new Error('Unexpected request');
+            return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+          },
+        },
+      },
+      program,
+      new Map(),
+    );
+    expect(result).toMatchObject({ providerCalls: 0, proposedChanges: {} });
+    if (destination === finalUrl) {
+      expect(result).toMatchObject({ ok: true, rawExtraction: { dates: 1 } });
+      expect(await store.list(campId)).toMatchObject([{ url: finalUrl, redirects: [websiteUrl, via] }]);
+    } else {
+      expect(result).toMatchObject({ ok: false, error: changedRoute });
+      expect(await store.list(campId)).toEqual([]);
+    }
+  }
+});
+
+it('binds a linked camper calendar to the season heading and exact page in the main content', () => {
+  const root = 'https://www.blufflake.org/camp-1';
+  const program = dateProgram(root, 'denver', 'bluff-lake-camp', 'Bluff Lake Camp');
+  if (program?.reader !== 'calendar' || program.format !== 'html') throw new Error('Missing calendar');
+  const link = '<a href="/camp/dates-themes">Dates and Themes</a>';
+  const page = `<main>${program.seasonHeading}${link}</main>`;
+  const check = (html: string) =>
+    linkedCalendar(html, root, program.documentUrl, program.label, program.seasonHeading);
+  expect(check(page)).toBe(program.documentUrl);
+  for (const other of [
+    page.replace('2027', '2026') + '<footer>2027</footer>',
+    page.replace('dates-themes', 'junior-counselors'),
+    page.replace(link, '') + link,
+    page + 'Postponed',
+    page + page,
+  ])
+    expect(check(other)).toBeUndefined();
+});
+
+it('keeps the Fort Collins day camps and spring week distinct on the shared page', () => {
+  const url = 'https://fcmod.org/museum-camps/';
+  const name = 'Craft and Create · Fort Collins Museum of Discovery';
+  const program = dateProgram(url, 'northern-colorado', 'fcmod-craft-and-create', name);
+  expect(program).toMatchObject({ city: 'Fort Collins', reader: 'static' });
+  expect(dateProgram(url, 'denver', 'fcmod-craft-and-create', name)).toBeUndefined();
+  expect(dateProgram(url, 'northern-colorado', 'fcmod-museum-explorers', name)).toBeUndefined();
+});
+
+it('keeps break days separate from undated summer listings and other workshops', () => {
+  const horses = 'https://www.denverequestrians.com/horse-camps';
+  const zoo = 'https://denverzoo.org/safari-camps/';
+  expect(dateProgram(horses, 'denver', 'denver-equestrians', 'Denver Equestrians')).toBeUndefined();
+  expect(dateProgram(zoo, 'denver', 'denver-zoo', 'Denver Zoo')).toBeUndefined();
+  const slug = 'mile-high-animation-animation-workshop';
+  const { digest } = scheduleEvidence[slug];
+  const days = ['2027-01-04', '2027-02-26'].map((day) => ({
+    ...session,
+    label: 'Animation Workshop!',
+    startDate: day,
+    endDate: day,
+  }));
+  expect(compareEvidenceDigest(digest, slug, days)).toBe(2);
+  expect(
+    compareEvidenceDigest(digest, slug, [
+      ...days,
+      { ...session, label: 'Stop Motion Animation Workshop', startDate: '2027-01-23', endDate: '2027-01-23' },
+    ]),
+  ).toBeUndefined();
+});
+
+it('requires every linked campus, detects swapped links and refuses partial or extra dates', async () => {
+  const websiteUrl = 'https://curiousjane.fun/colorado/';
+  const campId = 'curious-jane';
+  const program = dateProgram(websiteUrl, 'denver', campId, 'Curious Jane');
+  if (program?.reader !== 'venues') throw new Error('Missing venues');
+  const bound = program;
+  const [first, second] = bound.venues;
+  const hubFor = (a: string, b: string) =>
+    'Summer 2027' +
+    [a, '/other-campus', b].map((url) => `<a href="${url}">${program.linkLabel}</a>`).join('');
+  const hub = hubFor(first.url, second.url);
+  const pages = ['<h1>2027 First</h1>', '<h1>2027 Second</h1>'];
+  const rows = program.venues.map((v) => ({ ...session, label: v.label }));
+  const fixtures = ['fixture-first', 'fixture-second'];
+  for (const [i, key] of fixtures.entries()) {
+    scheduleEvidence[key] = {
+      digest: scheduleDigest(pages[i])!,
+      sessions: [[rows[i].label, '06-07', '06-11']],
+    };
+  }
+  try {
+    async function check(root = hub, last = pages[1], schedules = rows) {
+      return checkProgram(
+        {
+          campId,
+          websiteUrl,
+          store: createInMemorySnapshotStore(),
+          current: { city: 'Denver', schedules },
+          fetchOptions: {
+            robotsCache: new Map(),
+            politenessState: new Map(),
+            sleep: async () => {},
+            fetch: async (url) => {
+              if (url.endsWith('/robots.txt')) return new Response('User-agent: *');
+              if (url === second.url) return Response.redirect(second.url + '/', 301);
+              const html =
+                url === websiteUrl
+                  ? root
+                  : url === first.url
+                    ? pages[0]
+                    : url === second.url + '/'
+                      ? last
+                      : undefined;
+              if (!html) throw new Error('Unexpected request');
+              return new Response(html, { headers: { 'Content-Type': 'text/html' } });
+            },
+          },
+        },
+        {
+          ...bound,
+          hubDigest: scheduleDigest(hub)!,
+          venues: [
+            { ...first, evidence: fixtures[0] },
+            { ...second, evidence: fixtures[1] },
+          ],
+        },
+        new Map(),
+      );
+    }
+    const exact = await check();
+    expect(exact).toMatchObject({
+      ok: true,
+      providerCalls: 0,
+      proposedChanges: {},
+      rawExtraction: { dates: 2 },
+      scheduleDocuments: [first.url, second.url],
+    });
+    expect(exact.rawExtraction.documents).toHaveLength(2);
+    expect((await check(hub.replace(first.url, second.url))).ok).toBe(false);
+    expect((await check(hubFor(second.url, first.url))).ok).toBe(false);
+    expect((await check(hub, pages[0])).ok).toBe(false);
+    expect((await check(hub, pages[1], rows.slice(0, 1))).ok).toBe(false);
+    expect((await check(hub, pages[1], [...rows, { ...session, label: 'Aspen Academy' }])).ok).toBe(false);
+  } finally {
+    for (const key of fixtures) delete scheduleEvidence[key];
+  }
+});
+
+it('requires Traverse to read the body module and detects changes to its table layout', () => {
+  const html = `<html><body><div id="vue-website-component-1" data-column-id="body"
+    data-component-type="content_module" data-options='{"content":"<table><tr><td>July 2027</td></tr></table>"}'></div></body></html>`;
+  const text = prepareAndChunk(html, 'html').fullText;
+  expect(text).toContain('July 2027');
+  const digest = scheduleDigest(html, 'body', text);
+  expect(digest).toBeTruthy();
+  expect(scheduleDigest(html)).toBeUndefined();
+  expect(scheduleDigest(html, 'body', 'Empty page')).toBeUndefined();
+  expect(scheduleDigest(html.replace('<td>', '<td colspan=2>'), 'body', text)).not.toBe(digest);
+  expect(scheduleDigest(html, 'body', text + ' Cancelled 2027')).not.toBe(digest);
 });

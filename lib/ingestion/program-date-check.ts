@@ -1,5 +1,12 @@
+import { changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareRegistration } from './registration-tables';
-import { linkedCalendar, compareEvidenceDigest, compareScheduleEvidence } from './schedule-evidence';
+import {
+  scheduleDigest,
+  hasVenueLinks,
+  linkedCalendar,
+  compareEvidenceDigest,
+  compareScheduleEvidence,
+} from './schedule-evidence';
 import { compareCatalog } from './catalog-schedules';
 import { compareBoulderSchedule, linkedBoulderSchedule } from './boulder-schedule';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
@@ -160,12 +167,16 @@ export function compareProgramDates(
   report?: (m: NonNullable<ReturnType<typeof compareCatalog>>) => void,
 ) {
   if (camp.city !== program.city) return;
-  if (program.reader === 'calendar') return;
+  if (program.reader === 'calendar' || program.reader === 'venues') return;
   if (program.reader === 'table') {
     const result = html && compareRegistration(html, program.venue, camp.schedules, program.grades);
     if (result) report?.(result);
     return result && result.exact ? result.matched : undefined;
   }
+  if (program.reader === 'modules')
+    return html
+      ? compareEvidenceDigest(scheduleDigest(html, 'body', text), program.slug, camp.schedules)
+      : undefined;
   if (program.reader === 'static')
     return html ? compareScheduleEvidence(html, program.slug, camp.schedules) : undefined;
   if (program.reader === 'catalog') {
@@ -199,35 +210,37 @@ export function compareProgramDates(
   return dates.length;
 }
 
-type DateRequest = Pick<
-  TraverseRecrawlOptions,
-  'campId' | 'websiteUrl' | 'store' | 'fetchOptions' | 'current'
->;
+type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions'> & {
+  current: Pick<Camp, 'city' | 'schedules'>;
+};
 
-async function capture(opts: DateRequest, pdfUrl?: string) {
-  const url = pdfUrl ?? opts.websiteUrl;
+async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | 'pdf' = 'html') {
+  const url = linkedUrl ?? opts.websiteUrl;
+  const pdf = format === 'pdf';
   const { snapshot, error } = await fetchSource(
     {
-      id: pdfUrl ? opts.campId + '-schedule' : opts.campId,
+      id: linkedUrl ? opts.campId + '-schedule' : opts.campId,
       url,
       userAgent: CAMPFIT_FETCH_USER_AGENT,
-      ...(pdfUrl ? { contentType: 'pdf' as const } : {}),
+      ...(pdf ? { contentType: 'pdf' as const } : {}),
     },
     opts.fetchOptions,
   );
   if (!snapshot || error)
     return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
+  if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };
   if (
-    snapshot.url !== url ||
-    snapshot.contentType !== (pdfUrl ? 'pdf' : 'html') ||
+    snapshot.contentType !== format ||
     snapshot.status !== 200 ||
-    (pdfUrl && (!snapshot.bodyBytes || snapshotIntegrityProblem(snapshot)))
+    (pdf && !snapshot.bodyBytes) ||
+    snapshotIntegrityProblem(snapshot)
   )
-    return { error: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.' };
+    return { error: 'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.' };
   await opts.store.put(snapshot);
   return {
-    text: pdfUrl ? '' : prepareAndChunk(snapshot.body, 'html').fullText,
+    text: pdf ? '' : prepareAndChunk(snapshot.body, 'html').fullText,
     html: snapshot.body,
+    finalUrl: snapshot.url,
     ref: buildSnapshotSourceRef(snapshot),
     hash: snapshot.bodyHash,
   };
@@ -249,22 +262,59 @@ export async function checkProgram(
   let differences: string | undefined;
   let document;
   let link;
+  const venueLinks: string[] = [];
+  const venueRefs: string[] = [];
+  let venueError: string | undefined;
   if (data.text && summerYear(new Date()) === 2027) {
-    if (program.reader === 'cu' || program.reader === 'calendar') {
+    if (program.reader === 'venues') {
+      if (opts.current.city === program.city && hasVenueLinks(data.html, data.finalUrl, program)) {
+        const saved = opts.current.schedules.filter((s) => s.startDate?.startsWith('2027-'));
+        let matched = 0;
+        let completed = 0;
+        for (const venue of program.venues) {
+          venueLinks.push(venue.url);
+          const page = pages.get(venue.url) ?? capture(opts, venue.url);
+          pages.set(venue.url, page);
+          const child = await page;
+          if (!child.html || !child.ref) {
+            venueError = child.error;
+            break;
+          }
+          venueRefs.push(child.ref);
+          const rows = saved.filter((s) => s.label === venue.label);
+          const exact = compareScheduleEvidence(child.html, venue.evidence, rows);
+          if (!exact) break;
+          matched += exact;
+          completed++;
+        }
+        // Never clear a partial read or ignore extra rows from another campus.
+        if (completed === program.venues.length && matched === saved.length) count = matched;
+      }
+    } else if (program.reader === 'cu' || program.reader === 'calendar') {
+      const format = program.reader === 'cu' ? 'pdf' : program.format;
       link =
         program.reader === 'cu'
           ? linkedBoulderSchedule(data.html, opts.websiteUrl, program.ages)?.url
-          : linkedCalendar(data.html, opts.websiteUrl, program.documentUrl, program.label);
+          : linkedCalendar(
+              data.html,
+              data.finalUrl,
+              program.documentUrl,
+              program.label,
+              program.format === 'html' ? program.seasonHeading : undefined,
+            );
       if (link) {
-        const pdf = pages.get(link) ?? capture(opts, link);
-        pages.set(link, pdf);
-        document = await pdf;
-        count =
-          program.reader === 'cu'
-            ? compareBoulderSchedule(program.ages, document.hash, opts.current)
-            : opts.current.city === program.city
-              ? compareEvidenceDigest(document.hash, program.slug, opts.current.schedules)
-              : undefined;
+        const linked = pages.get(link) ?? capture(opts, link, format);
+        pages.set(link, linked);
+        document = await linked;
+        if (program.reader === 'cu') {
+          count = compareBoulderSchedule(program.ages, document.hash, opts.current);
+        } else if (opts.current.city === program.city) {
+          if (program.format === 'pdf') {
+            count = compareEvidenceDigest(document.hash, program.slug, opts.current.schedules);
+          } else if (document.html) {
+            count = compareScheduleEvidence(document.html, program.slug, opts.current.schedules);
+          }
+        }
       }
     } else
       count = compareProgramDates(data.text, program, opts.current, data.html, (result) => {
@@ -277,6 +327,7 @@ export async function checkProgram(
   const error = count
     ? null
     : (data.error ??
+      venueError ??
       document?.error ??
       differences ??
       'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
@@ -287,8 +338,13 @@ export async function checkProgram(
     matchedItemName: count ? program.heading : null,
     snapshot: { ref: data.ref ?? null, bodyHash: data.hash ?? null },
     itemCount: count ? 1 : 0,
-    ...(link ? { scheduleDocuments: [link] } : {}),
-    rawExtraction: { via: programReader, dates: count, ...(document?.ref ? { document: document.ref } : {}) },
+    ...(link ? { scheduleDocuments: [link] } : venueLinks.length ? { scheduleDocuments: venueLinks } : {}),
+    rawExtraction: {
+      via: programReader,
+      dates: count,
+      ...(venueRefs.length ? { documents: venueRefs } : {}),
+      ...(document?.ref ? { document: document.ref } : {}),
+    },
     warnings: [],
     operatorWarnings: count
       ? [

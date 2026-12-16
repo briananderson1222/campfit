@@ -61,6 +61,17 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   await expectOkNavigation(page, '/admin');
   await expectMailPanel(page);
+  const history = page.getByRole('region', { name: 'Operations history' });
+  const day = history.getByLabel('Inspect a day');
+  await expect(day.locator('option')).toHaveCount(15);
+  await day.selectOption('13');
+  await expect(day).toHaveValue('13');
+  for (const name of ['Discovery', 'Reviews', 'AI usage', 'Crawls']) {
+    const metric = history.getByRole('button', { name, exact: true });
+    await metric.click();
+    await expect(metric).toHaveAttribute('aria-pressed', 'true');
+    await expect(day).toHaveValue('');
+  }
   await expectOkNavigation(page, '/admin/camps');
   const records = page.getByRole('list', { name: 'Camp records' });
   await expect(records).toBeVisible();

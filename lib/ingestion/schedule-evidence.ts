@@ -7,7 +7,7 @@ import { scheduleEvidence } from './schedule-evidence-2027';
 // Only for schedules published as static, visible HTML. Keep text order,
 // hierarchy, table layout, visibility and date attributes. Ignore tracking
 // nonces and scripts. A different page must be inspected, never auto-pinned.
-export function scheduleDigest(html: string, selector = 'body') {
+export function scheduleDigest(html: string, selector = 'body', preparedText?: string) {
   const $ = load(html);
   $('style,script,noscript').remove();
   const hash = createHash('sha256');
@@ -15,14 +15,25 @@ export function scheduleDigest(html: string, selector = 'body') {
   hash.update(JSON.stringify(clean($('title').text())));
   const sections = $(selector).filter('body,section');
   const body = sections[0];
-  if (sections.length !== 1 || !sections.text().includes('2027')) return;
+  if (sections.length !== 1) return;
+  if (preparedText !== undefined) {
+    // Traverse expands public body modules. Bind the extracted text AND
+    // the original module markup so cell changes cannot hide in flat text.
+    if (!preparedText.includes('2027') || !sections.find('div[data-column-id="body"][data-options]').length)
+      return;
+    hash.update(JSON.stringify(clean(preparedText)));
+  } else if (!sections.text().includes('2027')) return;
   function visit(el: typeof body) {
     if (el.type !== 'tag') return;
     const attrs = Object.entries(el.attribs)
-      .filter(([name]) =>
-        /^(?:class|style|hidden|title|aria-label|aria-hidden|alt|colspan|rowspan|datetime|data-.*(?:day|month|year|date|time|price|session).*)$/.test(
-          name,
-        ),
+      .filter(
+        ([name]) =>
+          (preparedText !== undefined &&
+            name === 'data-options' &&
+            el.attribs['data-column-id'] === 'body') ||
+          /^(?:class|style|hidden|title|aria-label|aria-hidden|alt|colspan|rowspan|datetime|data-.*(?:day|month|year|date|time|price|session).*)$/.test(
+            name,
+          ),
       )
       .sort();
     hash.update(JSON.stringify([el.tagName, attrs]));
@@ -43,7 +54,32 @@ export function compareScheduleEvidence(html: string, slug: string, schedules: C
   const selector = scheduleEvidence[slug]?.section ?? 'body';
   return compareEvidenceDigest(scheduleDigest(html, selector), slug, schedules);
 }
-export function linkedCalendar(html: string, base: string, documentUrl: string, label: string) {
+// A provider hub can use the same button text for several locations.
+// Verify the reviewed hub and each bound link before requesting child pages.
+export function hasVenueLinks(
+  html: string,
+  base: string,
+  program: { hubDigest: string; linkLabel: string; venues: readonly { url: string; linkIndex: number }[] },
+) {
+  if (scheduleDigest(html) !== program.hubDigest) return false;
+  const $ = load(html);
+  $('script,style,noscript').remove();
+  const links = $('a[href]')
+    .toArray()
+    .filter((a) => $(a).text().trim().replace(/\s+/g, ' ') === program.linkLabel)
+    .map((a) => URL.parse($(a).attr('href')!, base)?.href);
+  return program.venues.every(
+    ({ url, linkIndex }) => links[linkIndex] === url && links.filter((href) => href === url).length === 1,
+  );
+}
+
+export function linkedCalendar(
+  html: string,
+  base: string,
+  documentUrl: string,
+  label: string,
+  seasonHeading?: string,
+) {
   const $ = load(html);
   $('script,style,noscript').remove();
   if (
@@ -51,7 +87,14 @@ export function linkedCalendar(html: string, base: string, documentUrl: string, 
     !$('body').text().includes('2027')
   )
     return;
-  const links = $('a[href]').filter((_, el) => $(el).text().trim().replace(/\s+/g, ' ') === label);
+  if (
+    seasonHeading &&
+    ($('main').length !== 1 || !$('main').text().trim().replace(/\s+/g, ' ').startsWith(seasonHeading))
+  )
+    return;
+  const links = $(seasonHeading ? 'main a[href]' : 'a[href]').filter(
+    (_, el) => $(el).text().trim().replace(/\s+/g, ' ') === label,
+  );
   if (links.length === 1 && URL.parse(links.attr('href')!, base)?.href === documentUrl) return documentUrl;
 }
 export function compareEvidenceDigest(hash: string | undefined, slug: string, schedules: Camp['schedules']) {

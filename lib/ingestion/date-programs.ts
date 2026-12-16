@@ -299,6 +299,31 @@ const calendars = [
 
 const staticSchedules = [
   [
+    'denver-equestrians-break-days',
+    'Denver Equestrians Horse Day Camps',
+    'Littleton',
+    'https://www.denverequestrians.com/horse-camps',
+  ],
+  [
+    'mile-high-animation-animation-workshop',
+    'Mile High Animation – Animation Workshop',
+    'Denver',
+    'https://www.milehighanimation.com/digital-art-courses',
+  ],
+  ['denver-zoo-winter-safari', 'Denver Zoo • Winter Safari', 'Denver', 'https://denverzoo.org/safari-camps/'],
+  [
+    'montessori-school-of-denver',
+    'Montessori School of Denver Summer Camp',
+    'Denver',
+    'https://montessoridenver.org/student-life/summer-camp/',
+  ],
+  [
+    'dmns',
+    'Denver Museum of Nature & Science School Break Camps',
+    'Denver',
+    'https://www.dmns.org/programs-and-events/science-camps/school-break-science-camps/',
+  ],
+  [
     'denver-botanic-gardens',
     'Denver Botanic Gardens',
     'Denver',
@@ -480,7 +505,10 @@ const schools = [
   ],
 ] as const;
 
-export function dateProgram(url: string, area: string, slug: string, name: string) {
+export function dateProgram(url: string, area: string, slug: string, storedName: string) {
+  // Match PUBLIC_NAME_SQL display spacing. The write guard still compares
+  // the original database value, so an edit during the read cancels the write.
+  const name = storedName.replace(/\s+/g, ' ').trim();
   if (area === 'boulder' && url === 'https://www.colorado.edu/sciencediscovery/summer-hub') {
     const grades = (['K-1', '2-3', '4-5', '6-8', '9-12'] as const).find(
       (group) =>
@@ -489,7 +517,62 @@ export function dateProgram(url: string, area: string, slug: string, name: strin
     );
     if (grades) return { heading: name, city: 'Boulder', ages: grades, reader: 'cu' } as const;
   }
+  if (
+    area === 'northern-colorado' &&
+    url === 'https://fcmod.org/museum-camps/' &&
+    ((slug === 'fcmod-craft-and-create' && name === 'Craft and Create · Fort Collins Museum of Discovery') ||
+      (slug === 'fcmod-museum-explorers' &&
+        name === 'Museum Explorers Spring Break · Fort Collins Museum of Discovery'))
+  )
+    return { heading: name, city: 'Fort Collins', ages: '', reader: 'static', slug } as const;
   if (area === 'denver') {
+    if (
+      slug === 'rocky-mountain-quilt-museum-kids-kamp' &&
+      name === 'Rocky Mountain Quilt Museum Kids Kamp' &&
+      url === 'https://www.rmqm.org/kids-kamp---general-description.htm'
+    )
+      return { heading: name, city: 'Golden', ages: '', reader: 'modules', slug } as const;
+
+    if (slug === 'curious-jane' && name === 'Curious Jane' && url === 'https://curiousjane.fun/colorado/')
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'venues' as const,
+        hubDigest: '19eba5b9a8f861aee3fabf13f786fe62ee04059f145e7a28c8b26dc5a265ae9b',
+        linkLabel: 'view dates + register',
+        // Aspen Academy in Greenwood Village has its own listing.
+        venues: [
+          {
+            label: 'Montessori School of Denver',
+            url: 'https://curiousjane.fun/camp/locations/msd-summer-camp/',
+            linkIndex: 0,
+            evidence: 'curious-jane-msd',
+          },
+          {
+            label: 'Arise Church',
+            url: 'https://curiousjane.fun/camp/locations/camp-arise-church-2027',
+            linkIndex: 2,
+            evidence: 'curious-jane-arise',
+          },
+        ],
+      };
+    if (
+      slug === 'bluff-lake-camp' &&
+      name === 'Bluff Lake Camp' &&
+      url === 'https://www.blufflake.org/camp-1'
+    )
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'calendar',
+        format: 'html',
+        seasonHeading: 'BLUFF LAKE SUMMER CAMP 2027 Information and Links',
+        slug,
+        documentUrl: 'https://www.blufflake.org/camp/dates-themes',
+        label: 'Dates and Themes',
+      } as const;
     const calendar = calendars.find(([id, listing, page]) => slug === id && name === listing && url === page);
     if (calendar)
       return {
@@ -498,6 +581,7 @@ export function dateProgram(url: string, area: string, slug: string, name: strin
         ages: '',
         reader: 'calendar',
         slug,
+        format: 'pdf',
         documentUrl: calendar[3],
         label: calendar[4],
       } as const;

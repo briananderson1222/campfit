@@ -1,3 +1,5 @@
+import { dateProgram } from '@/lib/ingestion/date-programs';
+import { retryReviewedRoute } from '@/lib/ingestion/schedule-route';
 import { dateRetryProgram } from './date-retry';
 import { boulderSchedule } from '@/lib/ingestion/boulder-schedule';
 import { createHash } from 'node:crypto';
@@ -131,8 +133,15 @@ function finding(row: Issue, website: string | null) {
       label: 'No programs extracted',
       detail: 'Check for a different name or a new season page. The crawler couldn’t read any programs.',
     };
-  const delta=scheduleIssue(row.error??'');
-  if(delta)return {...delta,title:'Which sessions changed?'};
+  if (row.url === website && retryReviewedRoute(website, row.error ?? '')) {
+    return {
+      title: 'Do the dates match on the new page?',
+      label: 'Provider redirect',
+      detail: 'The earlier check stopped when the page moved. Compare the saved dates on the new page.',
+    };
+  }
+  const delta = scheduleIssue(row.error ?? '');
+  if (delta) return delta;
   if (kind === 'PROGRAM_MISMATCH')
     return {
       title: 'Is this the right program and season?',
@@ -164,6 +173,14 @@ export async function sourceReview(id: string, scope?: string[], db: Db = getPoo
   return row ? reviewForIssue(row, db) : null;
 }
 
+// Keep provider evidence accessible when an actual difference blocks automatic retries.
+function scheduleLinks(program: ReturnType<typeof dateProgram>) {
+  if (program?.reader === 'venues') return program.venues.map(({ label, url }) => ({ label, url }));
+  if (program?.reader === 'cu') return [{ label: '2027 schedule', url: boulderSchedule(program.ages).url }];
+  if (program?.reader === 'calendar') return [{ label: '2027 schedule', url: program.documentUrl }];
+  return [];
+}
+
 export async function reviewForIssue(row: Issue, db: Db = getPool()) {
   const { id } = row;
   const camp = await getAdminCampDetail(id, db);
@@ -193,7 +210,9 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
     area: row.area,
     run: row.run,
     canCheckDates: !!dateCheck,
-    scheduleUrl: dateCheck && dateCheck.reader === 'cu' ? boulderSchedule(dateCheck.ages).url : dateCheck && dateCheck.reader === 'calendar' ? dateCheck.documentUrl : null,
+    scheduleLinks: year === 2027 && websiteUrl && websiteUrl === row.url
+      ? scheduleLinks(dateProgram(websiteUrl, row.area, camp.slug, name))
+      : [],
     canRetry:
       !!row.error &&
       !!websiteUrl &&

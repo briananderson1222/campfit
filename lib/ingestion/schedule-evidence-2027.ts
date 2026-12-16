@@ -58,7 +58,110 @@ export const scheduleEvidence: Record<
       ['Summer Science Camp · grades K–6', '08-02', '08-06'],
     ],
   },
+  // Body module with a column per session. Includes Traverse's prepared text.
+  'rocky-mountain-quilt-museum-kids-kamp': {
+    digest: '54d8f89b7205281e898312f0446ddf6f527de3b19749a9b9067fc2a92ccb1d31',
+    sessions: [
+      ['Project Kamp', '06-02', '06-04'],
+      ['Base Kamp', '06-07', '06-11'],
+      ['Base Kamp', '06-14', '06-18'],
+      ['Beyond the Basics', '06-28', '06-30'],
+      ['Base Kamp', '07-12', '07-16'],
+    ],
+  },
   // Static HTML schedules. The digest covers the normalized document.
+  'curious-jane-msd': {
+    digest: '1000d79f548cb8ece08dc369b32eb505638f4a44a75e9238a95b59a71d1a88bb',
+    sessions: [
+      ['Montessori School of Denver', '06-14', '06-17'],
+      ['Montessori School of Denver', '06-21', '06-25'],
+      ['Montessori School of Denver', '06-28', '07-02'],
+      ['Montessori School of Denver', '07-12', '07-16'],
+      ['Montessori School of Denver', '07-19', '07-23'],
+      ['Montessori School of Denver', '07-26', '07-30'],
+    ],
+  },
+  'curious-jane-arise': {
+    digest: 'c060d0b4f05d5a8347492dafa55f7cb341dab66dbd587567ac83d464696ddde9',
+    sessions: [
+      ['Arise Church', '06-28', '07-02'],
+      ['Arise Church', '07-06', '07-09'],
+      ['Arise Church', '07-12', '07-16'],
+      ['Arise Church', '07-19', '07-23'],
+      ['Arise Church', '07-26', '07-30'],
+      ['Arise Church', '08-02', '08-06'],
+    ],
+  },
+  // Only the camper grid. The adjacent junior counselor sessions have distinct dates.
+  'bluff-lake-camp': {
+    digest: 'af6fb9b402e968514662cb174a85ec589efdb89dfe34207b3236083e00251f36',
+    sessions: [
+      ['Future Scientists', '06-07', '06-11'],
+      ['Colorado Wildlife', '06-14', '06-18'],
+      ['Outdoor Skills', '06-21', '06-25'],
+      ['Legends and Lore', '06-28', '07-02'],
+      ['Future Scientists', '07-12', '07-16'],
+      ['Colorado Wildlife', '07-19', '07-23'],
+      ['Outdoor Skills', '07-26', '07-30'],
+      ['Legends and Lore', '08-02', '08-06'],
+      ['Best of Bluff Lake', '08-09', '08-13'],
+      ['Best of Bluff Lake', '08-16', '08-20'],
+    ],
+  },
+  // Individual break days only. Excludes summer programs and Stop Motion.
+  'denver-equestrians-break-days': {
+    digest: '5efe36dd748714582c1125bdf11ba48b2536656b1750b1d6aa074f2fb37f43d8',
+    sessions: [
+      ['Horse day camp · January 4', '01-04', '01-04'],
+      ['Horse day camp · Feb 15', '02-15', '02-15'],
+      ['Horse day camp · March 15', '03-15', '03-15'],
+      ['Horse day camp · March 16', '03-16', '03-16'],
+      ['Horse day camp · March 17', '03-17', '03-17'],
+      ['Horse day camp · March 18', '03-18', '03-18'],
+      ['Horse day camp · March 19', '03-19', '03-19'],
+      ['Horse day camp · March 22', '03-22', '03-22'],
+      ['Horse day camp · March 23', '03-23', '03-23'],
+      ['Horse day camp · March 24', '03-24', '03-24'],
+      ['Horse day camp · March 25', '03-25', '03-25'],
+      ['Horse day camp · March 26', '03-26', '03-26'],
+    ],
+  },
+  'mile-high-animation-animation-workshop': {
+    digest: 'ebd8e7835fd0c66c73ac61251fed299509962590ea767e6ee6a95a7efd3dae42',
+    sessions: [
+      ['Animation Workshop!', '01-04', '01-04'],
+      ['Animation Workshop!', '02-26', '02-26'],
+    ],
+  },
+  'denver-zoo-winter-safari': {
+    digest: '74714b8530a7dc4e5dc2a84224f301d0b3487a90b2b750915e0feb7463f59aa4',
+    sessions: [['Critter Kids', '01-04', '01-04']],
+  },
+  'montessori-school-of-denver': {
+    digest: 'c2a4cd9e85c044e4c9a64e56106a4af5e15aed499e1887c80dda2f0c38d82b47',
+    sessions: [
+      ['Toddler and Primary · no camp June 18', '06-14', '07-02'],
+      ['Toddler and Primary', '07-12', '07-30'],
+      ['Elementary theater · no camp June 18', '06-14', '06-25'],
+      ['Intro to Elementary', '07-19', '07-30'],
+    ],
+  },
+  'fcmod-craft-and-create': {
+    digest: '0cd889a6dff0c11df30f585c866adafec279791415534a147fe122b4a0dd010f',
+    sessions: [
+      ['Craft and Create', '01-04', '01-04'],
+      ['Craft and Create', '02-12', '02-12'],
+    ],
+  },
+  'fcmod-museum-explorers': {
+    digest: '0cd889a6dff0c11df30f585c866adafec279791415534a147fe122b4a0dd010f',
+    sessions: [['Museum Explorers Spring Break', '03-15', '03-19']],
+  },
+  // The December camps on this page precede the 2027 spring break.
+  dmns: {
+    digest: 'bdf35928f5882244f44af216a0eacfd5edd90343d8720bc71929afc5a1507dda',
+    sessions: [['Spring Break Science Camp', '03-29', '04-02']],
+  },
 
   'denver-botanic-gardens': {
     digest: 'ed935570f4759951143d014330d667660622c0f6ba87033bd6406df628771acd',

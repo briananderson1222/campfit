@@ -232,11 +232,11 @@ function Review({
               </h4>
               <strong className="mt-1 text-sm sm:text-base">{camp.finding.label}</strong>
               <p className="mb-1 text-bark-500">Crawl · {formatCampDate(camp.attempted)}</p>
-              {camp.scheduleUrl && (
-                <a className={link} href={camp.scheduleUrl} target="_blank" rel="noopener noreferrer">
-                  2027 schedule (PDF) <ExternalLink size={14} />
+              {camp.scheduleLinks.map(({ label, url }) => (
+                <a key={url} className={link} href={url} target="_blank" rel="noopener noreferrer">
+                  {label}{url.endsWith('.pdf') ? ' (PDF)' : ''} <ExternalLink size={14} />
                 </a>
-              )}
+              ))}
               {website ? (
                 <a className={link + ' mt-auto'} href={website} target="_blank" rel="noopener noreferrer">
                   Open provider <ExternalLink size={14} />

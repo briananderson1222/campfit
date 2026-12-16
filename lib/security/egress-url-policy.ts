@@ -333,7 +333,7 @@ export function createGuardedFetch(options: {
       catch (error) {
         fail(error instanceof ResponseTooLarge ? "RESPONSE_TOO_LARGE" : "CONNECT_FAILED", profile, evaluated.url.hostname);
       }
-      if (options.manualRedirects || ![301, 302, 303, 307, 308].includes(response.status)) return response;
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
       if (hop >= maxRedirects) fail("REDIRECT_LIMIT", profile, evaluated.url.hostname);
       const location = response.headers.get("location");
       if (!location) return response;
@@ -341,6 +341,13 @@ export function createGuardedFetch(options: {
       try { next = new URL(location, evaluated.url); } catch { fail("REDIRECT_INVALID", profile, evaluated.url.hostname); }
       if (evaluated.url.protocol === "https:" && next.protocol === "http:") {
         fail("REDIRECT_DOWNGRADE", profile, next.hostname);
+      }
+      if (options.manualRedirects) {
+        await evaluateEgressUrl(next, profile, {
+          resolver: options.resolver,
+          testOnlyAllowedLoopbackOrigins: options.testOnlyAllowedLoopbackOrigins,
+        });
+        return response;
       }
       let headers = new Headers(request.headers);
       if (next.origin !== evaluated.url.origin) {
@@ -382,6 +389,9 @@ export function createGuardedTraverseFetchOptions(
   // may supply only declarative response records; the guard still owns URL
   // evaluation, redirect handling, request construction, and observations.
   const guarded = createGuardedFetch({
+    // Traverse owns each hop, including robots checks and snapshot provenance.
+    // Keep our preflight on Location and pin the next request independently.
+    manualRedirects: true,
     profile,
     resolver: deps.resolver ?? fixture?.egressResolver,
     responseOracle: deps.responseOracle ?? fixture?.egressResponseOracle,

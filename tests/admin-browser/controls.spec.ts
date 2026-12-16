@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { expectCrawlFollowUp, expectRefreshFilters } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
-import { SUMMER_WEEKS } from '../../lib/types';
+import { SUMMER_WEEKS, SUMMER_YEAR } from '../../lib/types';
 import { expect, test, type Page } from '@playwright/test';
 import { assertTestDatabase, getTestPool, closeTestPool } from '../integration/test-db';
 
@@ -3295,5 +3295,36 @@ test('compact staff and discovery lists restore search and keep terms visible on
     await expect(page.getByLabel('Search sources')).toHaveValue('Boulder');
   } finally {
     await db.query(`DELETE FROM "AggregatorSource" WHERE id='mobile-source'`);
+  }
+});
+
+
+test('a moderator can inspect both Denver schedules on a phone after a mismatch', async ({ page }) => {
+  test.skip(SUMMER_YEAR !== 2027, 'The two provider schedules are specific to 2027.');
+  const db = getTestPool();
+  const url = 'https://curiousjane.fun/colorado/';
+  const campId = 'denver-venues';
+  const error = 'traverse-recrawl:program-mismatch: sessions 11/1/0/0';
+  try {
+    await db.query(`INSERT INTO "Camp" (id,slug,name,"websiteUrl","communitySlug","campType",category,"directoryStatus")
+      VALUES ($1,'curious-jane','Curious Jane',$2,'denver','SUMMER_DAY','ARTS','PUBLISHED')`, [campId, url]);
+    await db.query(`INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate")
+      VALUES ($1,'Arise Church','2027-07-06','2027-07-09')`, [campId]);
+    await db.query(`INSERT INTO "CrawlRun" (id,"campIds",status,"errorLog") VALUES ('venue-check',$1,'FAILED',$2)`,
+      [[campId], JSON.stringify([{ campId, url, error }])]);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await login(page, 'moderator', '/admin/crawl-failures?campId=' + campId);
+    const main = page.locator('main').last();
+    await expect(main.getByRole('link', { name: 'Montessori School of Denver' })).toHaveAttribute(
+      'href', 'https://curiousjane.fun/camp/locations/msd-summer-camp/',
+    );
+    await expect(main.getByRole('link', { name: 'Arise Church' })).toHaveAttribute(
+      'href', 'https://curiousjane.fun/camp/locations/camp-arise-church-2027',
+    );
+    await expect(main.getByRole('button', { name: 'Check dates without AI' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  } finally {
+    await db.query(`DELETE FROM "CrawlRun" WHERE id='venue-check'`);
+    await db.query(`DELETE FROM "Camp" WHERE id=$1`, [campId]);
   }
 });
