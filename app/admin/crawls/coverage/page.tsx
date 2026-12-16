@@ -205,7 +205,9 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                 : r.due
                   ? 'Full crawl due'
                   : r.next && 'Full crawl eligible ' + stamp.format(r.next)}
-              {!r.hold && ' · Check every ' + r.interval + (r.interval === 1 ? ' day' : ' days')}
+              {r.cutoffRetry
+                ? ` · Next limit ${r.cutoffRetry.from.toLocaleString('en-US')} → ${r.cutoffRetry.to.toLocaleString('en-US')} tokens`
+                : !r.hold && ' · Check every ' + r.interval + (r.interval === 1 ? ' day' : ' days')}
             </p>
             {r.visible && (!r.dates || r.watch.outcome === 'publish') && (
               <DateDetails row={r} admin={admin} year={year} />

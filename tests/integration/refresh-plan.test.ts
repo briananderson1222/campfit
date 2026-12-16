@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
-import { coverageSummary, dailyBatch, refreshPlan, planSource } from '@/lib/admin/refresh-plan';
+import { coverageSummary, cutoffTargets, dailyBatch, refreshPlan, planSource } from '@/lib/admin/refresh-plan';
 
 beforeAll(assertTestDatabase);
 afterAll(closeTestPool);
@@ -85,4 +85,55 @@ it('requires independent consecutive evidence for one URL and protects priority 
   expect(planSource(quiet,Date.now()).interval).toBe(21);
   expect(planSource({...quiet,interest:true},Date.now()).interval).toBe(7);
   expect(planSource({...quiet,opens:new Date()},Date.now()).interval).toBe(1);
+});
+
+it('advances only measured standard cutoffs and keeps the independent date cadence', async () => {
+  const db = getTestPool();
+  const started = new Date(Date.now() - 26 * 3600000).toISOString();
+  const url = 'https://program.example/summer';
+  const error = 'No usable answer. The response reached its length limit.';
+  const log = { campId: 'cutoff', url, error };
+  const budget = { model: 'glm-5.2', mode: 'auto', focused: false, limit: 2048, calls: 2,
+    errors: 0, cutoffs: 1, tokens: 2671, reported: 2, peak: 2048 };
+  const entry = { ...log, status: 'error', budget };
+  const { rows: [schedule] } = await db.query('SELECT "responseBudget" FROM "CrawlSchedule"');
+  try {
+    await db.query('UPDATE "CrawlSchedule" SET "responseBudget"=0');
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"websiteUrl","lastCrawlAttemptAt")
+      VALUES ('cutoff','cutoff','Music','denver','SUMMER_DAY','NATURE',$1,$2)`, [url,started]);
+    await db.query(`INSERT INTO "CrawlRun"(id,status,"startedAt","completedAt","errorLog","campLog")
+      VALUES ('retry-test','FAILED',$1,$1::timestamptz+interval '1 minute',$2,$3)`,
+      [started,JSON.stringify([log]),JSON.stringify([entry])]);
+    const plan = await refreshPlan();
+    expect(plan[0]).toMatchObject({ due: true, interval: 7, reason: 'Retry after output cutoff',
+      cutoffRetry: { started, from: 2048, to: 4096 } });
+    expect(cutoffTargets(plan, started, 1).map(row => row.id)).toEqual(['cutoff']);
+    expect(cutoffTargets(plan, new Date().toISOString(), 1)).toEqual([]);
+    expect(() => cutoffTargets(plan, 'yesterday', 1)).toThrow();
+    expect(() => cutoffTargets([...plan, ...plan], started, 1)).toThrow();
+    await db.query(`UPDATE "Camp" SET "websiteUrl"='https://program.example/new'`);
+    expect((await refreshPlan())[0].cutoffRetry).toBeNull();
+    await db.query('UPDATE "Camp" SET "websiteUrl"=$1',[url]);
+    for (const change of [{ mode: 'learn' }, { focused: true }, { model: 'other' },
+      { limit: 8192 }, { cutoffs: 0 }, { errors: 1 }, { calls: 0 }]) {
+      await db.query(`UPDATE "CrawlRun" SET "campLog"=$1 WHERE id='retry-test'`,
+        [JSON.stringify([{ ...entry, budget: { ...budget, ...change } }])]);
+      expect((await refreshPlan())[0]).toMatchObject({ due: false, cutoffRetry: null });
+    }
+    await db.query(`UPDATE "CrawlRun" SET "campLog"=$1 WHERE id='retry-test'`, [JSON.stringify([entry])]);
+    await db.query(`INSERT INTO "CrawlRun"(id,status,"completedAt","campLog")
+      VALUES ('shared-test','COMPLETED',now(),$1)`,
+      [JSON.stringify([{ campId: 'another', url, status: 'ok', budget: { ...budget, cutoffs: 0 } }])]);
+    expect((await refreshPlan())[0].cutoffRetry).toBeNull();
+    await db.query(`DELETE FROM "CrawlRun" WHERE id='shared-test'`);
+    await db.query('UPDATE "CrawlSchedule" SET "responseBudget"=4096');
+    expect((await refreshPlan())[0].cutoffRetry).toBeNull();
+    await db.query('UPDATE "CrawlSchedule" SET "responseBudget"=0');
+    await db.query(`INSERT INTO "CampChangeProposal" ("campId","sourceUrl","proposedChanges","overallConfidence","extractionModel",priority)
+      VALUES ('cutoff',$1,'{}',0.9,'test',1)`, [url]);
+    expect((await refreshPlan())[0]).toMatchObject({ due: false, cutoffRetry: null, hold: 'Finish review' });
+  } finally {
+    await db.query('UPDATE "CrawlSchedule" SET "responseBudget"=$1',[schedule.responseBudget]);
+    await db.query(`DELETE FROM "CrawlRun" WHERE id IN ('retry-test','shared-test')`);
+  }
 });

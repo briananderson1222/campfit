@@ -1,3 +1,6 @@
+import registry from '../../.datum/config.json';
+import { budgetHistory } from './budget-history';
+import { responseLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
 import { discoveryRoot, unrelatedSchedule } from '@/lib/ingestion/date-links';
 import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader } from '@/lib/ingestion/program-headings';
@@ -23,6 +26,7 @@ import type { CrawlSchedule } from './schedule-repository';
 
 const day = 86400000;
 interface Source {
+  cutoffRead?: { started: string; budget: Attempt } | null;
   slug?: string;
   providerSite?: string | null;
   requiresRender?: boolean;
@@ -74,7 +78,7 @@ function limitedRead(read: Source['lastRead']) {
   return null;
 }
 
-export function planSource(row: Source, now: number) {
+export function planSource(row: Source, now: number, usage: Sample[] = []) {
   const lastAttempt = row.tried?.getTime() ?? null;
   const opens = row.opens?.getTime();
   const issue = row.error === null ? null : classifyError(row.error);
@@ -100,6 +104,21 @@ export function planSource(row: Source, now: number) {
         : !row.valid || manual
           ? 'Check source'
           : null;
+  // Retry only an actual standard-read cutoff that can learn a larger
+  // ceiling. Never shorten the independent date-check interval.
+  const read = row.cutoffRead;
+  const budget = read?.budget;
+  const nextBudget = !hold && !row.changed && row.tried && problem === 'EXTRACTION_FAILED' &&
+    failureReason(row.error!) === 'Model output cut short' && row.websiteUrl &&
+    budget?.mode === 'auto' && budget.focused === false && budget.cutoffs > 0 && budget.errors === 0 &&
+    !process.env.TRAVERSE_MAX_TOKENS && !process.env.TRAVERSE_RUNTIME_PROFILES && !process.env.TRAVERSE_ROLE &&
+    budget.model === (process.env.TRAVERSE_MODEL || registry.roles['extraction-default'].split('@')[0])
+    ? responseLimit(usage, row.websiteUrl, budget.model, false)
+    : 0;
+  const retry = read && budget && row.websiteUrl && [2048, 4096].includes(budget.limit) && nextBudget > budget.limit &&
+    nextBudget === responseLimit([{ url: row.websiteUrl, budget }], row.websiteUrl, budget.model, false)
+    ? { started: new Date(read.started).toISOString(), from: budget.limit, to: nextBudget, model: budget.model }
+    : null;
   const interval = !row.visible
     ? 30
     : urgent
@@ -116,7 +135,7 @@ export function planSource(row: Source, now: number) {
   const timing = refreshWindow({
     now,
     lastAttempt: row.changed ? null : lastAttempt,
-    interval: interval * day,
+    interval: retry ? day : interval * day,
     opening: urgent ? opens : undefined,
     cooldown: 2 * 3600000,
     hold: !!hold,
@@ -207,7 +226,8 @@ export function planSource(row: Source, now: number) {
     problem: problem ? (failureReason(row.error!) ?? crawlResultLabels[problem]) : null,
     due,
     hold,
-    reason,
+    reason: retry && !waiting && !urgent ? 'Retry after output cutoff' : reason,
+    cutoffRetry: waiting ? null : retry,
     next: waiting && !hold ? dateTiming.next : timing.next,
     watch: {
       slug: row.slug,
@@ -251,12 +271,15 @@ export async function refreshPlan(
     .query<Source>(
       `
     WITH attempts AS (
-      SELECT e->>'campId' AS camp, r.id, e, row_number() OVER
+      SELECT e->>'campId' AS camp, r.id, r."completedAt", e, row_number() OVER
         (PARTITION BY e->>'campId' ORDER BY r."startedAt" DESC, r.id DESC) AS seq
       FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."campLog") e
       WHERE r."startedAt" >= now() - interval '45 days'
     ), history AS (
-      SELECT camp, json_agg(json_build_object('id', id, 'url', e->>'url', 'error', e->>'error',
+      SELECT camp,
+        (array_agg("completedAt") FILTER (WHERE seq=1))[1] AS finished,
+        (array_agg(e->'budget') FILTER (WHERE seq=1))[1] AS budget,
+        json_agg(json_build_object('id', id, 'url', e->>'url', 'error', e->>'error',
         'status', e->>'status', 'skipped', e->>'skipped') ORDER BY seq) FILTER (WHERE seq <= 4) AS attempts,
         (array_agg(json_build_object('model', e->>'model', 'partial', e->>'incomplete' IS NOT NULL)
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read
@@ -284,6 +307,13 @@ export async function refreshPlan(
         OR EXISTS (SELECT FROM "DirectoryFollow" f WHERE f."communitySlug"=c."communitySlug"
           AND f.filters->>'campId'=c.id AND f.filters->>'sessionYear'=$2::int::text)) AS interest,
       issue.error, history.attempts, history.last_read AS "lastRead",
+      CASE WHEN issue.run_id=history.attempts->0->>'id' AND issue.url=c."websiteUrl"
+        AND history.finished >= c."lastCrawlAttemptAt" AND issue."startedAt" > now()-interval '30 days'
+        AND history.attempts->0->>'status'='error' AND history.attempts->0->>'error'=issue.error
+        AND history.attempts->0->>'url'=issue.url AND jsonb_typeof(history.budget)='object'
+        AND (SELECT "responseBudget" FROM "CrawlSchedule" WHERE id='default')=0
+        THEN json_build_object('started',issue."startedAt",'budget',history.budget)
+      END AS "cutoffRead",
       reviews.pending, coalesce(reviews.conflict,false) AS conflict
     FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
     LEFT JOIN "Provider" provider ON provider.id=c."providerId" AND provider."communitySlug"=c."communitySlug"
@@ -305,8 +335,11 @@ export async function refreshPlan(
     .catch((error: unknown) => {
       throw asCrawlSchemaError(error);
     });
+  // Shared pages can have newer evidence from a different listing. Use
+  // the same bounded history as execution, including its fallback ceiling.
+  const usage = rows.some(row => row.cutoffRead?.budget?.cutoffs) ? await budgetHistory(db) : [];
   return rows
-    .map((row) => planSource(row, now.getTime()))
+    .map((row) => planSource(row, now.getTime(), usage))
     .sort(
       (a, b) =>
         Number(b.due) - Number(a.due) ||
@@ -315,6 +348,15 @@ export async function refreshPlan(
         a.interval - b.interval ||
         a.id.localeCompare(b.id),
     );
+}
+
+// A manual recovery is pinned to a single historical batch. Reject stale
+// selections rather than filling their places with unrelated listings.
+export function cutoffTargets(plan: RefreshRow[], started: string, limit: number) {
+  const rows = plan.filter(r => r.cutoffRetry?.started === started);
+  if (!Number.isFinite(Date.parse(started)) || new Date(started).toISOString() !== started || rows.length > limit)
+    throw Object.assign(new Error('Check batch timestamp and limit'), { code: 'INVALID_CUTOFF_BATCH' });
+  return rows.map(r => ({ id: r.id, websiteUrl: r.websiteUrl!, retry: r.cutoffRetry! }));
 }
 
 export function dailyBatch(plan: RefreshRow[], schedule: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
