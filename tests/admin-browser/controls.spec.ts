@@ -21,7 +21,7 @@ test('trust review, editors and family pages meet accessibility checks in both t
   await login(page);
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const path of ['/admin/trust', '/admin/trust?view=history', '/admin/camps/clay', '/admin/providers/arts',
+    for (const path of ['/admin','/admin/trust', '/admin/trust?view=history', '/admin/camps/clay', '/admin/providers/arts',
       '/admin/crawl-failures', '/c/denver', '/c/denver/camps/print', '/calendar']) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
@@ -84,6 +84,43 @@ test('Staff flags identify records, update counts and reach older flags on a pho
   } finally {
     await db.query(`DELETE FROM "ReviewFlag" WHERE id LIKE 'paging-%'`);
   }
+});
+
+test('operations charts work on phones and restrict budget data to admins', async ({page,context})=>{
+  const pool=getTestPool();
+  await pool.query(`INSERT INTO "CrawlRun" (id,"startedAt",status,"campLog")
+    SELECT 'ops-'||i,now()-i*interval '1 day','COMPLETED',
+      (SELECT jsonb_agg(jsonb_build_object('campId','ops','status',CASE WHEN j%5=0 THEN 'error' ELSE 'no_changes' END,
+        'budget',jsonb_build_object('calls',2,'cutoffs',1))) FROM generate_series(1,(i*7%13)+1) j)
+      FROM generate_series(0,13) i`);
+  try{
+    await login(page);
+    const chart=page.getByRole('region',{name:'Operations history'});
+    for(const width of [1280,390,320]){
+      await page.setViewportSize({width,height:850});
+      await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),width!==1280);
+      await expect(chart.getByRole('button',{name:'Crawls'})).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const days=chart.getByRole('group',{name:'Choose a day to inspect'}).getByRole('button');
+      await expect(days).toHaveCount(14);
+      await days.last().click();
+      await expect(days.last()).toHaveAttribute('aria-pressed','true');
+      await expect(chart.getByLabel('Inspect a day')).toHaveValue('13');
+      await chart.getByLabel('Inspect a day').selectOption('');
+      for(const name of ['Discovery','Reviews','AI usage','Crawls']){
+        await chart.getByRole('button',{name,exact:true}).click();
+        await expect(chart.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');
+      }
+      await page.evaluate(()=>window.scrollTo(0,0));
+      if(process.env.CAMPFIT_AUDIT_IMAGES)await page.screenshot({path:process.env.CAMPFIT_AUDIT_IMAGES+'/ops'+width+'.png'});
+    }
+    await page.getByRole('navigation',{name:'Refresh queue'}).getByRole('link',{name:/Due without AI/}).click();
+    await expect(page.getByRole('heading',{name:'Due without AI',exact:true})).toBeVisible();
+    await context.clearCookies();
+    await login(page,'moderator');
+    await expect(chart).toBeVisible();
+    await expect(chart.getByRole('button',{name:'AI usage'})).toHaveCount(0);
+  }finally{await pool.query(`DELETE FROM "CrawlRun" WHERE id LIKE 'ops-%'`)}
 });
 
 test('empty browser posts count once in public activity and honor opt-outs', async ({ page }) => {
