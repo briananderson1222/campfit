@@ -249,6 +249,7 @@ async function capture(
   sitemap: boolean,
   renderImpl?: RenderImpl,
   requiresRender = false,
+  store = createCampfitSnapshotStore(),
 ): Promise<Omit<DatePage, 'url'> & { html?: string; moved?: string }> {
   let moved: string | undefined;
   let failure: string | undefined;
@@ -295,7 +296,7 @@ async function capture(
   )
     return { moved, error: failure ?? (error?.kind === 'invalid-config' && error.message.includes('renderImpl')
       ? 'browser' : dateReadError(error?.kind, error?.status ?? snapshot?.status)) };
-  await createCampfitSnapshotStore().put(snapshot);
+  await store.put(snapshot);
   return {
     final: snapshot.url,
     ...(snapshot.rendered ? { rendered: true } : {}),
@@ -305,6 +306,13 @@ async function capture(
     at: snapshot.fetchedAt,
   };
 }
+// Reuse the same robots, origin, redirect, content and size restrictions
+// for a single comparison page. Never follow booking or discovery links.
+export async function captureComparison(id: string, url: string, store: ReturnType<typeof createCampfitSnapshotStore>) {
+  if (!id.startsWith('comparison-') || discoveryRoot(url) !== url) return {error:'policy'};
+  return capture(id,url,false,undefined,false,store);
+}
+
 export function dateReader(renderImpl?: RenderImpl) {
   const cache = new Map<string, ReturnType<typeof capture>>();
   function read(id: string, url: string, sitemap = false, renderer?: RenderImpl, force = false) {

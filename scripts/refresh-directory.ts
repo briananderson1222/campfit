@@ -95,7 +95,16 @@ async function refresh() {
     log('Skipped retry targets', JSON.stringify(skipped));
   }
   const daily = scheduled ? await scheduledTargets(scheduled) : undefined;
-  const targets = recovery ?? (daily ? daily
+  // Fetch one extra candidate so a duplicate slug cannot hide at the limit.
+  const staleTargets = staleReviewsOnly && campSlugs
+    ? await resolveCrawlCandidates({ priority: 'stale', ...scope, limit: campSlugs.length + 1, campSlugs })
+    : undefined;
+  if (staleTargets && !exactDateSelection(campSlugs, staleTargets, new Map(staleTargets.map(t=>[t.id,t.slug])))) {
+    log('One or more older reviews changed, have reviewer work or are not due. No refresh started.');
+    process.exitCode = 1;
+    return;
+  }
+  const targets = staleTargets ?? recovery ?? (daily ? daily
     : failuresToCheck
     ? failuresToCheck
         .filter(row => !blocker(row))
@@ -165,7 +174,7 @@ async function refresh() {
       if (!valid) throw Object.assign(new Error('Recheck selection'), { code: strictDates ? 'DATE_RETRY_CHANGED' : 'SETUP_RETRY_CHANGED' });
     }
     const result = await runCrawlPipeline({
-      campIds: ids, ...scope, retryUrls: retry || dateChecks ? selectedUrls : undefined,
+      campIds: ids, ...scope, staleReviewUrls: staleReviewsOnly ? selectedUrls : undefined, retryUrls: retry || dateChecks ? selectedUrls : undefined,
       dateChecks, pageCache, trigger: scheduled ? 'SCHEDULED' : 'MANUAL', triggeredBy: scheduled ? 'daily-directory' : 'directory-refresh',
       discover: false, concurrency: 3,
       fetchOptions: renderImpl ? { renderImpl } : undefined,

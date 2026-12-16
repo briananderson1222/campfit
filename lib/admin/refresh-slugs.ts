@@ -2,7 +2,7 @@
 export function parseRefreshSlugs(input: string | undefined, operation: string | undefined, limit: number) {
   if (!input && operation !== 'retry-empty' && operation !== 'retry-match' && operation !== 'check-dates' && operation !== 'discover-dates') return undefined;
   const slugs = [...new Set((input ?? '').split(',').map(value => value.trim()))];
-  if ((operation !== 'refresh' && operation !== 'retry-setup' && operation !== 'retry-extraction' && operation !== 'retry-empty' && operation !== 'retry-match' && operation !== 'check-dates' && operation !== 'discover-dates') || slugs.length > limit ||
+  if ((operation !== 'refresh' && operation !== 'stale-reviews' && operation !== 'retry-setup' && operation !== 'retry-extraction' && operation !== 'retry-empty' && operation !== 'retry-match' && operation !== 'check-dates' && operation !== 'discover-dates') || slugs.length > limit ||
       slugs.some(slug => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
     throw Object.assign(new Error('Check camp slugs, operation and limit'), { code: 'INVALID_REFRESH_SELECTION' });
   }
