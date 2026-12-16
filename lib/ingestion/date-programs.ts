@@ -526,6 +526,13 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
   )
     return { heading: name, city: 'Fort Collins', ages: '', reader: 'static', slug } as const;
   if (area === 'denver') {
+    if (
+      slug === 'rocky-mountain-quilt-museum-kids-kamp' &&
+      name === 'Rocky Mountain Quilt Museum Kids Kamp' &&
+      url === 'https://www.rmqm.org/kids-kamp---general-description.htm'
+    )
+      return { heading: name, city: 'Golden', ages: '', reader: 'modules', slug } as const;
+
     if (slug === 'curious-jane' && name === 'Curious Jane' && url === 'https://curiousjane.fun/colorado/')
       return {
         heading: name,

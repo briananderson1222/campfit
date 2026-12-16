@@ -7,7 +7,7 @@ import { scheduleEvidence } from './schedule-evidence-2027';
 // Only for schedules published as static, visible HTML. Keep text order,
 // hierarchy, table layout, visibility and date attributes. Ignore tracking
 // nonces and scripts. A different page must be inspected, never auto-pinned.
-export function scheduleDigest(html: string, selector = 'body') {
+export function scheduleDigest(html: string, selector = 'body', preparedText?: string) {
   const $ = load(html);
   $('style,script,noscript').remove();
   const hash = createHash('sha256');
@@ -15,14 +15,25 @@ export function scheduleDigest(html: string, selector = 'body') {
   hash.update(JSON.stringify(clean($('title').text())));
   const sections = $(selector).filter('body,section');
   const body = sections[0];
-  if (sections.length !== 1 || !sections.text().includes('2027')) return;
+  if (sections.length !== 1) return;
+  if (preparedText !== undefined) {
+    // Traverse expands public body modules. Bind the extracted text AND
+    // the original module markup so cell changes cannot hide in flat text.
+    if (!preparedText.includes('2027') || !sections.find('div[data-column-id="body"][data-options]').length)
+      return;
+    hash.update(JSON.stringify(clean(preparedText)));
+  } else if (!sections.text().includes('2027')) return;
   function visit(el: typeof body) {
     if (el.type !== 'tag') return;
     const attrs = Object.entries(el.attribs)
-      .filter(([name]) =>
-        /^(?:class|style|hidden|title|aria-label|aria-hidden|alt|colspan|rowspan|datetime|data-.*(?:day|month|year|date|time|price|session).*)$/.test(
-          name,
-        ),
+      .filter(
+        ([name]) =>
+          (preparedText !== undefined &&
+            name === 'data-options' &&
+            el.attribs['data-column-id'] === 'body') ||
+          /^(?:class|style|hidden|title|aria-label|aria-hidden|alt|colspan|rowspan|datetime|data-.*(?:day|month|year|date|time|price|session).*)$/.test(
+            name,
+          ),
       )
       .sort();
     hash.update(JSON.stringify([el.tagName, attrs]));

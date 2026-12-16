@@ -1,6 +1,7 @@
 import { changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareRegistration } from './registration-tables';
 import {
+  scheduleDigest,
   hasVenueLinks,
   linkedCalendar,
   compareEvidenceDigest,
@@ -172,6 +173,10 @@ export function compareProgramDates(
     if (result) report?.(result);
     return result && result.exact ? result.matched : undefined;
   }
+  if (program.reader === 'modules')
+    return html
+      ? compareEvidenceDigest(scheduleDigest(html, 'body', text), program.slug, camp.schedules)
+      : undefined;
   if (program.reader === 'static')
     return html ? compareScheduleEvidence(html, program.slug, camp.schedules) : undefined;
   if (program.reader === 'catalog') {

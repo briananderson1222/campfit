@@ -4,6 +4,7 @@ import { compareRegistration } from '@/lib/ingestion/registration-tables';
 import { compareEvidenceDigest, linkedCalendar, scheduleDigest } from '@/lib/ingestion/schedule-evidence';
 import { scheduleEvidence } from '@/lib/ingestion/schedule-evidence-2027';
 import { dateProgram } from '@/lib/ingestion/date-programs';
+import { prepareAndChunk } from '@kontourai/traverse';
 import { createInMemorySnapshotStore } from '@kontourai/traverse/fetch';
 import { changedRoute } from '@/lib/ingestion/schedule-route';
 import { checkProgram, compareProgramDates } from '@/lib/ingestion/program-date-check';
@@ -408,4 +409,17 @@ it('requires every linked campus, detects swapped links and refuses partial or e
   } finally {
     for (const key of fixtures) delete scheduleEvidence[key];
   }
+});
+
+it('requires Traverse to read the body module and detects changes to its table layout', () => {
+  const html = `<html><body><div id="vue-website-component-1" data-column-id="body"
+    data-component-type="content_module" data-options='{"content":"<table><tr><td>July 2027</td></tr></table>"}'></div></body></html>`;
+  const text = prepareAndChunk(html, 'html').fullText;
+  expect(text).toContain('July 2027');
+  const digest = scheduleDigest(html, 'body', text);
+  expect(digest).toBeTruthy();
+  expect(scheduleDigest(html)).toBeUndefined();
+  expect(scheduleDigest(html, 'body', 'Empty page')).toBeUndefined();
+  expect(scheduleDigest(html.replace('<td>', '<td colspan=2>'), 'body', text)).not.toBe(digest);
+  expect(scheduleDigest(html, 'body', text + ' Cancelled 2027')).not.toBe(digest);
 });

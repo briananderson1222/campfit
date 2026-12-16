@@ -58,6 +58,17 @@ export const scheduleEvidence: Record<
       ['Summer Science Camp · grades K–6', '08-02', '08-06'],
     ],
   },
+  // Body module with a column per session. Includes Traverse's prepared text.
+  'rocky-mountain-quilt-museum-kids-kamp': {
+    digest: '54d8f89b7205281e898312f0446ddf6f527de3b19749a9b9067fc2a92ccb1d31',
+    sessions: [
+      ['Project Kamp', '06-02', '06-04'],
+      ['Base Kamp', '06-07', '06-11'],
+      ['Base Kamp', '06-14', '06-18'],
+      ['Beyond the Basics', '06-28', '06-30'],
+      ['Base Kamp', '07-12', '07-16'],
+    ],
+  },
   // Static HTML schedules. The digest covers the normalized document.
   'curious-jane-msd': {
     digest: '1000d79f548cb8ece08dc369b32eb505638f4a44a75e9238a95b59a71d1a88bb',
