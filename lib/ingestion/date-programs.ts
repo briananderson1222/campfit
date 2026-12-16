@@ -299,6 +299,18 @@ const calendars = [
 
 const staticSchedules = [
   [
+    'young-americans-center-for-financial-education-young-ameritowne-internationaltow',
+    'Young Americans Center for Financial Education- Young AmeriTowne, InternationalTowne, YouthBiz, Money Matters',
+    'Denver',
+    'https://yacenter.org/summer-camp/',
+  ],
+  [
+    'kent-denver-summer',
+    'Kent Denver Summer',
+    'Englewood',
+    'https://www.kentdenver.org/summer/class-offerings',
+  ],
+  [
     'denver-equestrians-break-days',
     'Denver Equestrians Horse Day Camps',
     'Littleton',
@@ -526,6 +538,18 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
   )
     return { heading: name, city: 'Fort Collins', ages: '', reader: 'static', slug } as const;
   if (area === 'denver') {
+    if (
+      url === 'https://www.shredderski.com/holiday-camps' &&
+      ((slug === 'shredder' && name === 'Shredder Denver • Winter Break') ||
+        (slug === 'shredder-indoor-skiing' && name === 'Shredder Denver • School Days Off'))
+    )
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'holiday',
+        winter: slug === 'shredder',
+      } as const;
     if (
       slug === 'rocky-mountain-quilt-museum-kids-kamp' &&
       name === 'Rocky Mountain Quilt Museum Kids Kamp' &&

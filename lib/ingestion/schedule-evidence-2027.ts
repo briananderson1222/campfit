@@ -5,6 +5,41 @@ export const scheduleEvidence: Record<
   string,
   { digest: string; section?: string; sessions: [string, string, string][] }
 > = {
+  // Denver only. Each card identifies its rising grades for 2027–28.
+  // Two ranges continue the same card's explicitly dated 2027 sequence.
+  'young-americans-center-for-financial-education-young-ameritowne-internationaltow': {
+    section: 'section.towne-explorer-slider',
+    digest: '8789b3066a03b808c70fbe31fbd564e5b0ae3f1b2adaffbc0ad3b87d58735de3',
+    sessions: [
+      ['Girls Can · grades 6–7', '06-14', '06-18'],
+      ['International Towne · grades 6–7', '06-07', '06-11'],
+      ['International Towne · grades 6–7', '06-28', '07-02'],
+      ['Junior Money Matters · grades 3–4', '06-07', '06-11'],
+      ['Junior Money Matters · grades 3–4', '07-12', '07-16'],
+      ['Just Start It · grades 5–6', '07-12', '07-16'],
+      ['Make it app’en · grades 6–8', '06-21', '06-25'],
+      ['Make it app’en · grades 6–8', '07-19', '07-23'],
+      ['Running Your Own Biz · grades 4–5', '06-14', '06-18'],
+      ['Running Your Own Biz · grades 4–5', '06-28', '07-02'],
+      ['Young AmeriTowne · grades 5–6', '06-21', '06-25'],
+      ['Young AmeriTowne · grades 5–6', '07-06', '07-09'],
+      ['Young AmeriTowne · grades 5–6', '07-19', '07-23'],
+      ['Young AmeriTowne 2 · grades 6–7', '07-26', '07-30'],
+    ],
+  },
+  // Program weeks only. The 2027 course catalog excludes July 5–9.
+  'kent-denver-summer': {
+    digest: '8b16057173ba208a5c7a3d8c8fc6e4ea2a878fca07f0cac9cbcc336aeabeffcf',
+    sessions: [
+      ['Week 1 · Hours vary by program', '06-07', '06-11'],
+      ['Week 2 · Hours vary by program', '06-14', '06-18'],
+      ['Week 3 · Hours vary by program', '06-21', '06-25'],
+      ['Week 4 · Hours vary by program', '06-28', '07-02'],
+      ['Week 5 · Hours vary by program', '07-12', '07-16'],
+      ['Week 6 · Hours vary by program', '07-19', '07-23'],
+      ['Week 7 · Hours vary by program', '07-26', '07-30'],
+    ],
+  },
   // Linked planning calendars. The digest covers the original PDF bytes.
   'denver-center-for-the-performing-arts': {
     digest: '56d4d6363cdef6dc8db602a81f1bd431afd670dcf9134f5c64e5a6bdf58c5dfd',
