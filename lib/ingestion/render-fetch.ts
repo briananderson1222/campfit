@@ -54,7 +54,8 @@
  */
 
 import { RENDER_USER_AGENT } from "./crawler-identity";
-import { chromium, errors as playwrightErrors, type Browser, type Page } from "@playwright/test";
+import { incompleteScheduleError } from "./schedule-response";
+import { chromium, errors as playwrightErrors, type Browser, type Page, type Response as BrowserResponse } from "@playwright/test";
 import type { RenderImpl, RenderResult } from "@kontourai/traverse/fetch";
 import { isIP } from "node:net";
 import {
@@ -253,6 +254,26 @@ export async function installGuardedPageNetwork(
   });
 }
 
+// Chromium emits the navigation response for 204/205 but aborts goto()
+// without committing a new page. Only recover that exact no-content case.
+async function navigate(page: Page, url: string, waitUntil: "networkidle" | "domcontentloaded", timeout: number) {
+  let empty: BrowserResponse | undefined;
+  const observe = (response: BrowserResponse) => {
+    if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) {
+      empty = [204, 205].includes(response.status()) ? response : undefined;
+    }
+  };
+  page.on("response", observe);
+  try {
+    return await page.goto(url, { waitUntil, timeout });
+  } catch (err) {
+    if (empty && err instanceof Error && err.message.includes("net::ERR_ABORTED")) return empty;
+    throw err;
+  } finally {
+    page.off("response", observe);
+  }
+}
+
 /**
  * Fetches `url`'s fully-rendered HTML via headless Chromium.
  *
@@ -314,25 +335,27 @@ export async function renderPage(
     const navigationUrl = pinnedNavigation?.url.href ?? url;
     let response;
     try {
-      response = await page.goto(navigationUrl, { waitUntil: "networkidle", timeout: timeoutMs });
+      response = await navigate(page, navigationUrl, "networkidle", timeoutMs);
     } catch (err) {
       if (!isTimeoutError(err)) throw err;
       usedNetworkidleFallback = true;
       console.warn(
         `[render-fetch] networkidle wait timed out for ${url} after ${timeoutMs}ms; retrying with domcontentloaded`
       );
-      response = await page.goto(navigationUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+      response = await navigate(page, navigationUrl, "domcontentloaded", timeoutMs);
     }
 
     // Playwright resolves goto() for error pages. Traverse would otherwise
     // store their HTML as a successful rendered snapshot.
     if (!response) throw new Error("Browser navigation returned no response");
     const status = response.status();
-    // Traverse rejects non-2xx via RenderResult.status, but accepts partial
-    // and empty 2xx responses as successful documents.
-    if (status >= 200 && status < 300 && status !== 200) throw new Error(`Incomplete browser response (HTTP ${status})`);
+    // Traverse 5.1.4 preserves pending, empty and partial statuses as HTTP
+    // errors. Keep rejecting other unexpected 2xx responses here.
+    if (status > 200 && status < 300 && status !== 202 && !incompleteScheduleError(status)) {
+      throw new Error(`Incomplete browser response (HTTP ${status})`);
+    }
     const html = status === 200 ? await page.content() : "";
-    const finalUrl = page.url();
+    const finalUrl = status === 204 || status === 205 ? response.url() : page.url();
     return { status, html, finalUrl, durationMs: Date.now() - start, usedNetworkidleFallback };
   } finally {
     await page?.close().catch(() => {});

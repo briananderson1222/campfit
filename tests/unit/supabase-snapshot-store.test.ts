@@ -205,6 +205,17 @@ describe("createSupabaseSnapshotStore", () => {
     expect(await store.get(older.sourceId, older.bodyHash.slice(0, 16))).toEqual(newer);
   });
 
+  it.each([202, 204, 205, 206])("keeps a historical HTTP %i capture out of review even with identical bytes", async (status) => {
+    const store = createSupabaseSnapshotStore({ storage: new InMemoryStorageClient() });
+    const old = snapshot("2026-07-12T10:00:00.000Z", { status, body: "Summer sessions" });
+    const current = snapshot("2026-07-13T10:00:00.000Z", { body: old.body });
+    await store.put(old);
+    await store.put(current);
+    expect(await store.list(old.sourceId)).toContainEqual(old);
+    expect(await getReviewSnapshot(store, old)).toBeUndefined();
+    expect(await getReviewSnapshot(store, current)).toEqual(current);
+  });
+
   it("returns undefined or an empty list when the bucket or snapshot is missing", async () => {
     const storage = new InMemoryStorageClient();
     const store = createSupabaseSnapshotStore({ storage });

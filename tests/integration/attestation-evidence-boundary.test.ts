@@ -92,11 +92,14 @@ describe('exported attestation evidence boundary', () => {
     expect(recordEvidenceOnLockedClient).not.toHaveBeenCalled();
   });
 
-  it('rejects a stored snapshot whose body no longer hashes to its reference', async () => {
+  it.each([
+    ['rewritten', { body: `${snapshot.body} (rewritten)` }],
+    ['partial', { status: 206 }],
+    ['pending', { status: 202 }],
+  ] as const)('rejects a %s capture even when the excerpt is present', async (_reason, change) => {
     const excerpt = 'exact source excerpt';
     const start = snapshot.body.indexOf(excerpt);
-    // Same reference, same excerpt present, but the stored text was rewritten.
-    snapshotGet.mockResolvedValueOnce({ ...snapshot, body: `${snapshot.body} (rewritten)` });
+    snapshotGet.mockResolvedValueOnce({ ...snapshot, ...change });
     await expect(
       recordCampAttestationEvidence({
         campId: 'camp-1',

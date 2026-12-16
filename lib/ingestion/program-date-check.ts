@@ -1,4 +1,5 @@
-import { changedFormat, changedRoute, matchesScheduleRoute, schedulePending } from './schedule-route';
+import { incompleteScheduleError, schedulePending } from './schedule-response';
+import { changedFormat, changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
@@ -259,7 +260,10 @@ async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | '
   }
   // A pending response can arrive before the normal redirect. Check status
   // first on either transport so a 202 never implies a moved schedule.
-  if ((error?.status ?? snapshot?.status) === 202) return { error: schedulePending };
+  const responseStatus = error?.status ?? snapshot?.status;
+  if (responseStatus === 202) return { error: schedulePending };
+  const incomplete = incompleteScheduleError(responseStatus);
+  if (incomplete) return { error: incomplete };
   if (!snapshot || error) {
     const status = error?.kind === 'http-error' && error.status ? 'HTTP ' + error.status + '. ' : '';
     return { error: (error?.kind ?? 'no-snapshot') + ': ' + status + 'Could not read the program page.' };

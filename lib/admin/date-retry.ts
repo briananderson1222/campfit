@@ -1,9 +1,5 @@
-import {
-  changedFormat,
-  changedRoute,
-  retryReviewedRoute,
-  schedulePending,
-} from '@/lib/ingestion/schedule-route';
+import { incompleteScheduleStatus, schedulePending } from '@/lib/ingestion/schedule-response';
+import { changedFormat, changedRoute, retryReviewedRoute } from '@/lib/ingestion/schedule-route';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { classifyError } from './crawl-error-kind';
 import type { UncrawlableCampRow } from './crawl-failure-repository';
@@ -33,7 +29,10 @@ export function dateRetryDecision(row: RetryRow, year: number, mode: 'manual' | 
   // A moderator can repeat a failed capture, never accept a new route or
   // format. The worker still requires all original evidence on the new read.
   const repeatCapture =
-    mode === 'manual' && (row.latestError === changedRoute || row.latestError === changedFormat);
+    mode === 'manual' &&
+    (row.latestError === changedRoute ||
+      row.latestError === changedFormat ||
+      incompleteScheduleStatus(row.latestError) !== undefined);
   const kind = classifyError(row.latestError);
   if (
     kind !== 'AMBIGUOUS_MATCH' &&

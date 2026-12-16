@@ -56,3 +56,11 @@ it('does not store an empty browser document as a successful read', async () => 
   expect(result.error?.kind).toBe('invalid-config');
   expect(result.snapshot).toBeUndefined();
 });
+
+it.each([202, 204, 205, 206])('rejects HTTP %i during shell rendering without accepting the loader', async (status) => {
+  const renderImpl = vi.fn(async () => ({ html: page, status }));
+  const result = await fetchProgramPage(source, { fetch, sleep, renderImpl });
+  expect(renderImpl).toHaveBeenCalledOnce();
+  expect(result.error).toMatchObject({ kind: 'http-error', status });
+  expect(result.snapshot).toBeUndefined();
+});

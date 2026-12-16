@@ -5,12 +5,21 @@ import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { checkProgram, type DateCaptures } from '@/lib/ingestion/program-date-check';
-import { changedFormat, changedRoute, schedulePending } from '@/lib/ingestion/schedule-route';
+import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
+import { incompleteScheduleStatus, schedulePending } from '@/lib/ingestion/schedule-response';
 import { summerYear } from '@/lib/types';
 
 // Inspect a held schedule on the worker's network without touching crawl state.
 // Only report fixed categories and counts, never page content or backend errors.
 const log = console.log.bind(console);
+function captureIssue(error: string | null | undefined) {
+  if (error === schedulePending) return 'pending';
+  if (error === changedRoute) return 'redirect';
+  if (error === changedFormat) return 'document';
+  const status = incompleteScheduleStatus(error ?? '');
+  if (status !== undefined) return status === 206 ? 'partial' : 'empty';
+}
+
 async function inspect() {
   const limit = Number(process.env.REFRESH_LIMIT);
   if (!Number.isInteger(limit) || limit < 1 || limit > 30 || summerYear(new Date()) !== 2027)
@@ -61,17 +70,14 @@ async function inspect() {
     );
     const reason = result.ok
       ? 'match'
-      : result.error === schedulePending
-        ? 'pending'
-        : result.error === changedRoute
-          ? 'redirect'
-          : !result.snapshot?.ref
-            ? 'capture'
-            : current.city !== program.city
-              ? 'city'
-              : program.reader === 'venues' && !result.scheduleDocuments?.length
-                ? 'venue index'
-                : 'schedule';
+      : captureIssue(result.error) ??
+        (!result.snapshot?.ref
+          ? 'capture'
+          : current.city !== program.city
+            ? 'city'
+            : program.reader === 'venues' && !result.scheduleDocuments?.length
+              ? 'venue index'
+              : 'schedule');
     log(
       'Date inspection',
       JSON.stringify({
@@ -80,12 +86,7 @@ async function inspect() {
         reason,
         linked: result.scheduleDocuments?.length ?? 0,
         dates: result.rawExtraction.dates,
-        previous:
-          row.latestError === changedRoute
-            ? 'redirect'
-            : row.latestError === changedFormat
-              ? 'document'
-              : 'other',
+        previous: captureIssue(row.latestError) ?? 'other',
       }),
     );
     if (!result.ok) process.exitCode = 1;

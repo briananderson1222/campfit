@@ -81,6 +81,13 @@ function startFixtureServer(): Promise<{ baseUrl: string; server: http.Server }>
   const server = http.createServer((req, res) => {
     const url = req.url ?? "";
 
+    if (/^\/(202|204|205|206)$/.test(url)) {
+      const status = Number(url.slice(1));
+      res.writeHead(status, { "Content-Type": "text/html" });
+      res.end(status === 204 || status === 205 ? "" : "<main>Summer sessions</main>");
+      return;
+    }
+
     if (url === "/old-program") {
       res.writeHead(301, { Location: "/spa-page" });
       res.end();
@@ -200,6 +207,14 @@ async function testRenderImplSurfacesFallbackWarning(baseUrl: string) {
   const missing = await renderImpl(`${baseUrl}/missing-program`, { userAgent: "fixture", timeoutMs: 5000 });
   assert.equal(missing.status, 404);
   assert.equal(missing.html, "");
+
+  for (const status of [202, 204, 205, 206]) {
+    const url = `${baseUrl}/${status}`;
+    const incomplete = await renderImpl(url, { userAgent: "fixture", timeoutMs: 5000 });
+    assert.equal(incomplete.status, status);
+    assert.equal(incomplete.finalUrl, url);
+    assert.equal(incomplete.html, "");
+  }
 
   const fallbackResult = await renderImpl(`${baseUrl}/hang-page`, {
     userAgent: "unused-by-campfit-renderer",
