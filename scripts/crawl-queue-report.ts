@@ -1,3 +1,4 @@
+import { SAME_VALUE_SQL, UNSTARTED_REVIEW_SQL } from '@/lib/admin/review-resolution';
 import { dateLeads } from '@/lib/ingestion/date-links';
 import { summerYear } from '@/lib/types';
 import { coverageSummary, dailyBatch, refreshPlan } from '@/lib/admin/refresh-plan';
@@ -44,6 +45,45 @@ async function report() {
       FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
       WHERE p.status = 'PENDING' AND ${ACTIVE_CAMP_SQL}`);
     console.log('Queue reviews', JSON.stringify(reviews));
+    const { rows: [triage] } = await client.query(`
+      WITH work AS (
+        SELECT p.id, p."createdAt" < now()-interval '30 days' AS aged,
+          (${UNSTARTED_REVIEW_SQL}) AS untouched, p."sourceUrl"=c."websiteUrl" AS same,
+          p."crawlRunId" IS NOT NULL AS crawl, p."rawExtraction" ? 'incomplete' AS partial,
+          count(*) AS fields, count(*) FILTER (WHERE ${SAME_VALUE_SQL}) AS matched,
+          count(*) FILTER (WHERE jsonb_typeof(f.value->'new')='array') AS lists,
+          count(*) FILTER (WHERE f.key IN ('description','city','organizationName','category','campType')) AS descriptive,
+          count(*) FILTER (WHERE f.key IN ('registrationOpenDate','registrationCloseDate') AND
+             f.value->>'new' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND
+             f.value->>'new' < to_char(p."createdAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD')) AS expired,
+          count(*) FILTER (WHERE EXISTS (SELECT FROM "CampChangeLog" e WHERE e."campId"=p."campId"
+            AND e."proposalId" IS DISTINCT FROM p.id AND e."changedAt">p."createdAt" AND e."fieldName"=f.key)) AS superseded
+        FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId"
+        CROSS JOIN LATERAL jsonb_each(p."proposedChanges") f
+        WHERE p.status='PENDING' AND ${ACTIVE_CAMP_SQL} AND NOT f.key=ANY(coalesce(p."appliedFields",'{}'))
+        GROUP BY p.id, c.id
+      )
+      SELECT count(*)::int AS outstanding, count(*) FILTER (WHERE NOT untouched)::int AS protected,
+        count(*) FILTER (WHERE matched=fields)::int AS identical,
+        count(*) FILTER (WHERE superseded=fields)::int AS superseded,
+        count(*) FILTER (WHERE expired=fields)::int AS expired,
+        count(*) FILTER (WHERE descriptive=fields)::int AS descriptive,
+        count(*) FILTER (WHERE lists>0)::int AS lists,
+        count(*) FILTER (WHERE partial)::int AS partial,
+        count(*) FILTER (WHERE untouched AND same AND crawl AND matched=fields)::int AS redundant,
+        count(*) FILTER (WHERE NOT aged AND untouched AND same AND crawl AND descriptive=fields AND NOT partial)::int AS candidates
+      FROM work`);
+    console.log('Review triage',JSON.stringify(triage));
+    const { rows: fieldCounts } = await client.query(`
+      SELECT CASE WHEN f.key IN ('name','campType','description','organizationName','category','city','websiteUrl',
+        'schedules','ageGroups','pricing','registrationStatus','applicationUrl','address','lunchIncluded','registrationOpenDate',
+        'registrationCloseDate','contactPhone','contactEmail','neighborhood') THEN f.key ELSE 'other' END AS field,
+        count(*)::int AS total, count(*) FILTER (WHERE ${SAME_VALUE_SQL})::int AS identical,
+        count(*) FILTER (WHERE f.value->>'excerpt'=f.value->>'new')::int AS literal
+      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId" CROSS JOIN LATERAL jsonb_each(p."proposedChanges") f
+      WHERE p.status='PENDING' AND ${ACTIVE_CAMP_SQL} AND NOT f.key=ANY(coalesce(p."appliedFields",'{}'))
+      GROUP BY 1 ORDER BY 1`);
+    console.log('Review field totals',JSON.stringify(fieldCounts));
     // Distinguish a past opening that was already old at capture from a
     // review that aged in the queue. Do not publish the quote or listing.
     const { rows: openings } = await client.query<{ day: string; excerpt: string | null; observed: string }>(`
