@@ -1,4 +1,4 @@
-import { changedFormat, changedRoute, matchesScheduleRoute } from './schedule-route';
+import { changedFormat, changedRoute, matchesScheduleRoute, schedulePending } from './schedule-route';
 import { compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
@@ -257,13 +257,16 @@ async function capture(opts: DateRequest, linkedUrl?: string, format: 'html' | '
       intact: snapshot && !integrity,
     });
   }
+  // A pending response can arrive before the normal redirect. Check status
+  // first on either transport so a 202 never implies a moved schedule.
+  if ((error?.status ?? snapshot?.status) === 202) return { error: schedulePending };
   if (!snapshot || error) {
     const status = error?.kind === 'http-error' && error.status ? 'HTTP ' + error.status + '. ' : '';
     return { error: (error?.kind ?? 'no-snapshot') + ': ' + status + 'Could not read the program page.' };
   }
-  if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };
   if (snapshot.contentType !== format || snapshot.status !== 200 || (pdf && !snapshot.bodyBytes) || integrity)
     return { error: changedFormat };
+  if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };
   await opts.store.put(snapshot);
   return {
     text: pdf ? '' : prepareAndChunk(snapshot.body, 'html').fullText,

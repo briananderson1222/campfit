@@ -1,4 +1,9 @@
-import { changedFormat, changedRoute, retryReviewedRoute } from '@/lib/ingestion/schedule-route';
+import {
+  changedFormat,
+  changedRoute,
+  retryReviewedRoute,
+  schedulePending,
+} from '@/lib/ingestion/schedule-route';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { classifyError } from './crawl-error-kind';
 import type { UncrawlableCampRow } from './crawl-failure-repository';
@@ -34,6 +39,7 @@ export function dateRetryDecision(row: RetryRow, year: number, mode: 'manual' | 
     kind !== 'AMBIGUOUS_MATCH' &&
     kind !== 'NO_ITEMS' &&
     kind !== 'EXTRACTION_FAILED' &&
+    row.latestError !== schedulePending &&
     !repeatCapture &&
     !retryReviewedRoute(row.websiteUrl, row.latestError)
   )

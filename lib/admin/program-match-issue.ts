@@ -1,6 +1,13 @@
-import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
+import { changedFormat, changedRoute, schedulePending } from '@/lib/ingestion/schedule-route';
 
 export function scheduleIssue(error: string) {
+  if (error === schedulePending)
+    return {
+      title: 'Is the schedule available now?',
+      label: 'Page not ready',
+      detail:
+        'The provider accepted the request but returned no completed schedule. Try again later. No dates were compared.',
+    };
   if (error === changedFormat)
     return {
       title: 'Can you open the schedule?',

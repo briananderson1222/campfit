@@ -5,7 +5,7 @@ import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { checkProgram, type DateCaptures } from '@/lib/ingestion/program-date-check';
-import { changedFormat, changedRoute } from '@/lib/ingestion/schedule-route';
+import { changedFormat, changedRoute, schedulePending } from '@/lib/ingestion/schedule-route';
 import { summerYear } from '@/lib/types';
 
 // Inspect a held schedule on the worker's network without touching crawl state.
@@ -61,15 +61,17 @@ async function inspect() {
     );
     const reason = result.ok
       ? 'match'
-      : result.error === changedRoute
-        ? 'redirect'
-        : !result.snapshot?.ref
-          ? 'capture'
-          : current.city !== program.city
-            ? 'city'
-            : program.reader === 'venues' && !result.scheduleDocuments?.length
-              ? 'venue index'
-              : 'schedule';
+      : result.error === schedulePending
+        ? 'pending'
+        : result.error === changedRoute
+          ? 'redirect'
+          : !result.snapshot?.ref
+            ? 'capture'
+            : current.city !== program.city
+              ? 'city'
+              : program.reader === 'venues' && !result.scheduleDocuments?.length
+                ? 'venue index'
+                : 'schedule';
     log(
       'Date inspection',
       JSON.stringify({

@@ -108,3 +108,23 @@ it('allows a deliberate capture retry while keeping route and document failures 
       expect(manualDateRetryProgram({ ...row, ...change }, 2027)).toBeUndefined();
   }
 });
+
+it('keeps a temporary 202 on the date-only path with no fallback to paid extraction', async () => {
+  const { schedulePending } = await import('@/lib/ingestion/schedule-route');
+  const websiteUrl = 'https://curiousjane.fun/colorado/';
+  const row = {
+    latestError: schedulePending,
+    websiteUrl,
+    latestUrl: websiteUrl,
+    communitySlug: 'denver',
+    campSlug: 'curious-jane',
+    campName: 'Curious Jane',
+    hasSeasonDates: true,
+    hasWebsite: true,
+    requiresRender: false,
+    pendingReview: false,
+  };
+  expect(dateRetryProgram(row, 2027)?.reader).toBe('venues');
+  expect(dateRetryProgram({ ...row, latestError: 'http-error: HTTP 403.' }, 2027)).toBeUndefined();
+  expect(dateRetryProgram({ ...row, pendingReview: true }, 2027)).toBeUndefined();
+});
