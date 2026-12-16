@@ -85,6 +85,7 @@ export type DatePage = {
   at?: string;
   dates?: string[];
   season?: boolean;
+  announcementYear?: number;
   hints?: string[];
   widgetDays?: string[];
   conflict?: boolean;
@@ -149,7 +150,15 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
     .filter((t) => /HOLIDAY_CAMP_DAYS/.test(t))
     .join(' ');
   $('script,style,noscript,footer').remove();
-  const text = $('body').text().replace(/\s+/g, ' ') + ' ' + widget;
+  const visible = $('body').text().replace(/\s+/g, ' ');
+  const text = visible + ' ' + widget;
+  // An announcement may cover one track on a shared page. It can block
+  // unattended publication, never suppress discovery or imply closure.
+  const announcement = new RegExp(
+    '(?:' + year + ' (?:summer )?(?:camp )?(?:dates|details|program information|registration and themes) coming soon' +
+    '|summer camp ' + year + ' *dates (?:will be announced|TBD)' +
+    '|dates *TBD.{0,40}(?:June|July|August) ' + year + ' [(]est[.][)])', 'i',
+  ).test(visible);
   const visibleDates = [
     ...new Set(
       text.match(
@@ -173,6 +182,7 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
     conflict,
     ...(weeks?.flags.length ? { warnings: weeks.flags } : {}),
     season: text.includes(String(year)),
+    ...(announcement ? {announcementYear: year} : {}),
     hints,
     widgetDays,
   };
@@ -195,6 +205,7 @@ export function agreedDates(root: string, booking: string | null, pages: DatePag
         // The browser records the requested URL but cannot attest the
         // final navigation URL. Keep rendered dates as review leads.
         p.rendered ||
+        p.announcementYear === summerYear(new Date(now)) ||
         (p.final && p.final !== p.url) ||
         p.error ||
         p.conflict ||

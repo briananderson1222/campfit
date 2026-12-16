@@ -338,6 +338,9 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
                             ? year + ' mentioned · Check program dates'
                             : 'No ' + year + ' dates found'}
                 </p>
+                {p.announcementYear === year && (
+                  <p className="font-semibold">The provider says some {year} details are still coming. Check which program the notice covers.</p>
+                )}
                 {p.movedHost && <p>Redirect to {p.movedHost}. Confirm the provider owns this domain.</p>}
                 {p.replacement && !p.error && <p>Check the program and venue before updating the listing.</p>}
                 {p.warnings?.length ? (

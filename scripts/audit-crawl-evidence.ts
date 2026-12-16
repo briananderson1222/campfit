@@ -4,7 +4,6 @@ import { captureComparison } from '@/lib/ingestion/date-discovery';
 import { checkReviewEvidence } from '@/lib/admin/review-evidence';
 import { getPool } from '@/lib/db';
 import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
-import { createHash } from 'node:crypto';
 import { classifyError, failureReason } from '@/lib/admin/crawl-error-kind';
 import { NEWER_FIELDS_SQL, PAST_REGISTRATION_SQL } from '@/lib/admin/review-conflicts';
 import {
@@ -28,7 +27,7 @@ async function audit() {
       c."websiteUrl", c."providerId", p."snapshotRef", p."snapshotBodyHash", jsonb_build_object('preparedArtifact',p."rawExtraction"->'preparedArtifact') AS "rawExtraction",
       p."createdAt" >= now() - interval '24 hours' AS recent,
       (${UPCOMING_CHANGE_SQL}) AS upcoming,
-      c.slug, (${PUBLIC_CAMP_SQL}) AS visible, issue.error AS failure,
+      (${PUBLIC_CAMP_SQL}) AS visible, issue.error AS failure,
       p."createdAt" < now() - interval '30 days' AS aged,
       p."sourceUrl" IS DISTINCT FROM c."websiteUrl" AS moved,
       (${PAST_REGISTRATION_SQL}) AS past,
@@ -56,9 +55,8 @@ async function audit() {
   });
   const recent = summary();
   const older = summary();
-  const groups = new Map<string, string[]>();
-  // Cross-check age and availability separately. Limit diagnostics to fixed
-  // categories and the same public slug fingerprints as the queue report.
+  const groups = new Map<string, number>();
+  // Keep review history separate from identifiers, even for public listings.
   function group(row: (typeof rows)[number], reason: string) {
     const key = [
       reason,
@@ -81,9 +79,7 @@ async function audit() {
         ? (failureReason(row.failure)?.replaceAll(' ', '-') ?? classifyError(row.failure))
         : 'no-failure',
     ].join('/');
-    const keys = groups.get(key) ?? [];
-    keys.push(row.visible ? createHash('sha256').update(row.slug).digest('hex').slice(0, 10) : '');
-    groups.set(key, keys);
+    groups.set(key, (groups.get(key) ?? 0) + 1);
   }
   const compare: typeof rows = [];
   await checkReviewEvidence(rows, store, (row, state) => {
@@ -94,8 +90,7 @@ async function audit() {
     if (state !== 'intact' || row.aged) group(row, state);
     if (state === 'intact' && row.upcoming) counts.upcoming++;
   });
-  for (const [key, keys] of [...groups].sort())
-    log('Evidence review', key, keys.length, keys.filter(Boolean).sort().join(','));
+  for (const [key, count] of [...groups].sort()) log('Evidence review', key, count);
   log('Evidence audit', JSON.stringify({ recent, older }));
   if (process.env.OPERATION === 'compare-reviews') {
     const dry = process.env.DRY_RUN !== 'false';

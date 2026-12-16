@@ -793,7 +793,7 @@ async function runKnownCampStrategy(
             let newProposalsDelta: 0 | 1 = 0;
             if (changesFound > 0) {
               // Re-open the actual durable object before taking database locks.
-              if (options.staleReviewsOnly && (!snapshotStore || await reviewEvidence({
+              if ((options.staleReviewsOnly || options.replaceReview) && (!snapshotStore || await reviewEvidence({
                 snapshotRef: result.snapshot.ref, snapshotBodyHash: result.snapshot.bodyHash,
                 rawExtraction: result.rawExtraction,
               }, snapshotStore) !== 'intact')) {

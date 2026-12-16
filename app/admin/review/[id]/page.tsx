@@ -1,3 +1,5 @@
+import { reviewComparison } from '@/lib/admin/review-comparison';
+import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
 import { ReviewNavigation } from '@/components/admin/workspace';
 import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
 import { exactProposalSnapshot } from '@/lib/admin/review-apply';
@@ -116,7 +118,12 @@ export default async function ReviewDetailPage(
   if (live) {
     proposal.campData = {...proposal.campData, schedules:live.schedules, pricing:live.pricing, ageGroups:live.ageGroups};
   }
+  const currentUrl = typeof proposal.campData?.websiteUrl === 'string' ? safeExternalHref(proposal.campData.websiteUrl) : null;
+  const differentSource = currentUrl && currentUrl !== safeExternalHref(proposal.sourceUrl);
   const older = Date.now() - Date.parse(proposal.createdAt) > 30 * 86400000;
+  const comparison = older && !snapshot && currentUrl
+    ? await reviewComparison(proposal, proposal.campData?.websiteUrl, createCampfitSnapshotStore()).catch(() => undefined)
+    : undefined;
   const overallConfidence = reportedOverallConfidence(proposal);
   const missingRequirements = await loadMissingRequirements(proposal.campId).catch((err) => {
     console.error('[admin/review] loadMissingRequirements failed:', err);
@@ -138,7 +145,10 @@ export default async function ReviewDetailPage(
         <div>
           <ReviewDetailHeading proposal={proposal} />
           <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
-            <ExternalSourceLink url={proposal.sourceUrl} />
+            {differentSource ? <>
+              <ExternalSourceLink label="Original" url={proposal.sourceUrl} />
+              <ExternalSourceLink label="Current" url={currentUrl} />
+            </> : <ExternalSourceLink url={proposal.sourceUrl} />}
             <a href={campHref} className="inline-flex items-center gap-1 text-bark-400 hover:text-pine-600">
               View camp data
             </a>
@@ -160,7 +170,20 @@ export default async function ReviewDetailPage(
           {snapshotState === 'missing'
             ? 'No snapshot was saved. Check the provider page before accepting changes. These excerpts cannot verify the camp.'
             : 'The saved snapshot could not be verified. Reload or recrawl before accepting cited changes.'}
+          {' '}<a className="font-semibold underline" href="#review-actions">Go to recrawl</a>
         </p>
+      )}
+      {comparison && (
+        <section className="admin-surface mb-3 space-y-2 rounded-xl p-3 text-sm" aria-label="Current provider page">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
+            <a className="underline" href={comparison.url} target="_blank" rel="noopener noreferrer">Compare provider page ↗</a>
+            <span className="admin-text-muted">{formatCampDate(comparison.at)}</span>
+          </div>
+          <p>Separate page check only. The original evidence is still missing.</p>
+          {comparison.missing.length > 0 && <p><strong>Quote missing or repeated</strong> · {comparison.missing.map(humanizeFieldName).join(', ')}</p>}
+          {comparison.unquoted.length > 0 && <p><strong>Check manually</strong> · {comparison.unquoted.map(humanizeFieldName).join(', ')}</p>}
+          {comparison.found.length > 0 && <p><strong>Quote still present</strong> · {comparison.found.map(humanizeFieldName).join(', ')}</p>}
+        </section>
       )}
       <ExtractionNotices rawExtraction={proposal.rawExtraction} />
 
@@ -191,11 +214,11 @@ export default async function ReviewDetailPage(
   );
 }
 
-function ExternalSourceLink({ url }: { url: string }) {
+function ExternalSourceLink({ url, label }: { url: string; label?: string }) {
   const safeHref = safeExternalHref(url);
   const content = (
     <>
-      {displayExternalUrl(url)}
+      <span>{label && <strong>{label} </strong>}{displayExternalUrl(url)}</span>
       <ExternalLink className="w-3.5 h-3.5" />
     </>
   );
@@ -205,7 +228,7 @@ function ExternalSourceLink({ url }: { url: string }) {
   }
 
   return (
-    <a href={safeHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-pine-500 hover:text-pine-600">
+    <a href={safeHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 max-w-full items-center gap-1 [overflow-wrap:anywhere] text-pine-600 hover:underline">
       {content}
     </a>
   );

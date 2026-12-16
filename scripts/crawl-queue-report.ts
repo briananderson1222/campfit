@@ -38,7 +38,7 @@ async function report() {
         count(*) FILTER (WHERE cardinality(${NEWER_FIELDS_SQL})>0)::int AS conflicting,
         count(*) FILTER (WHERE ${PAST_REGISTRATION_SQL})::int AS past_registration,
         count(*) FILTER (WHERE p."createdAt" < now() - interval '30 days')::int AS older_than_month,
-        count(*) FILTER (WHERE p."snapshotRef" IS NULL)::int AS missing_snapshot_ref,
+        count(*) FILTER (WHERE p."snapshotRef" IS NULL OR p."snapshotBodyHash" IS NULL)::int AS missing_snapshot_ref,
         count(*) FILTER (WHERE p."proposedChanges" ? 'schedules')::int AS with_dates,
         count(*) FILTER (WHERE p."proposedChanges" ? 'pricing')::int AS with_prices
       FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"

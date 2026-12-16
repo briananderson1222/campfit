@@ -2076,6 +2076,14 @@ describe('directory-wide refresh', () => {
     await getTestPool().query(`UPDATE "CampChangeProposal" SET "appliedFields" = ARRAY['city'] WHERE id = $1`, [id]);
     await expect(createProposal({ ...input, refreshGuard: 'manual' })).rejects.toThrow('review-preserved');
     await getTestPool().query(`UPDATE "CampChangeProposal" SET "appliedFields" = '{}' WHERE id = $1`, [id]);
+    const candidates = () => resolveCrawlCandidates({priority:'all',limit:2,staleReviewsOnly:true});
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "feedbackTags"=ARRAY['check'] WHERE id=$1`,[id]);
+    expect(await candidates()).toEqual([]);
+    await expect(createProposal(stale)).rejects.toThrow('review-preserved');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "feedbackTags"=NULL,"sourceUrl"='https://other.example/' WHERE id=$1`,[id]);
+    expect(await candidates()).toEqual([]);
+    await expect(createProposal(stale)).rejects.toThrow('review-preserved');
+    await getTestPool().query(`UPDATE "CampChangeProposal" SET "sourceUrl"=$2 WHERE id=$1`,[id,CAMP_URL]);
     const fresh = await createProposal(stale);
     expect((await getProposal(id))!.status).toBe('SKIPPED');
     expect((await getProposal(fresh))!.status).toBe('PENDING');

@@ -248,6 +248,8 @@ export default async function ReviewQueuePage(
               ) : (
                 <div className="glass-panel divide-y divide-current/10 overflow-hidden">
                   {needsReview.map(proposal => {
+                    const started = proposal.reviewOpened || proposal.reviewerNotes || proposal.feedbackTags?.length ||
+                      proposal.appliedFields?.length || proposal.reviewedBy || proposal.reviewedAt;
                     const changeCount = Object.keys(proposal.proposedChanges).length;
                     const cautions = Object.entries(proposal.proposedChanges)
                       .filter(([field, diff]) => reviewCaution(field, diff)).map(([field]) => humanizeFieldName(field));
@@ -277,10 +279,23 @@ export default async function ReviewQueuePage(
                           </p>
                           <div className="mb-2 flex flex-wrap gap-2 empty:hidden">
                             {storedExtractionIncompleteness(proposal.rawExtraction) && <QueueStatus state="attention"><strong>Partial read</strong></QueueStatus>}
-                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash) && <QueueStatus state="attention">No saved page</QueueStatus>}
+                            {(!proposal.snapshotRef || !proposal.snapshotBodyHash)
+                              ? <QueueStatus state="attention">No saved page</QueueStatus>
+                              : proposal.evidenceState === 'intact'
+                                ? <QueueStatus state="done">Saved page readable</QueueStatus>
+                                : proposal.evidenceState && <QueueStatus state="blocked">Saved page unavailable</QueueStatus>}
+                            {proposal.aged && proposal.differentSource && <QueueStatus state="attention">Different source</QueueStatus>}
+                            {proposal.aged && !!started && <QueueStatus state="review">Review started</QueueStatus>}
                           </div>
+                          {proposal.evidenceState && proposal.evidenceState !== 'intact' && (
+                            <p className="mb-2 text-sm font-semibold admin-text-strong">
+                              {proposal.differentSource ? 'Compare the original and current links'
+                                : started ? 'Resume review against the provider page'
+                                  : 'Check the provider or recrawl for fresh evidence'}
+                            </p>
+                          )}
                           {!!proposal.contextFields?.length && <p className="text-sm font-semibold text-amber-800 mb-2">
-                            Edited since crawl · {proposal.newerFields?.length===changeCount?'All suggestions superseded':
+                            Edited since crawl · {proposal.newerFields?.length===changeCount?'All suggestions need rechecking':
                               proposal.newerFields?.length ? proposal.newerFields.length+' protected' : 'Check related changes'}
                           </p>}
                           {cautions.length > 0 && <p className="mb-2 text-sm font-semibold">Check with provider · {cautions.join(', ')}</p>}

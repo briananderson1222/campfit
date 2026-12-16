@@ -224,3 +224,19 @@ it('keeps a year-heading schedule for review and flags contradictory numbered we
   expect(readDatePage(raw.replace('2027', '2026'), subject, now).hints).toEqual([]);
   expect(readDatePage('2027 Summer Camp Dates Week 1 - July 5-10, 2026', subject, now).hints).toEqual([]);
 });
+
+it('shows an explicit pending-season notice without treating it as evidence for a session', () => {
+  for (const notice of [
+    '2027 summer camp details coming soon!',
+    'Summer Camp 2027Dates will be announced soon!',
+    'DatesTBD — two weeks in July 2027 (est.)',
+    '2027 Registration and themes coming soon!',
+  ]) {
+    const page = readDatePage(notice,subject,now);
+    expect(page.announcementYear).toBe(2027);
+    expect(page.dates).toEqual([]);
+    expect(agreedDates(root,booking,[{...pages[0],announcementYear:page.announcementYear},pages[1]],+now)).toEqual([]);
+  }
+  for (const text of ['2026 dates coming soon', 'Summer 2027. Merch coming soon', '<script>2027 dates coming soon</script>'])
+    expect(readDatePage(text,subject,now).announcementYear).toBeUndefined();
+});
