@@ -1,3 +1,4 @@
+import { refreshAction } from '@/lib/admin/refresh-action';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { coverageSummary, cutoffTargets, dailyBatch, refreshPlan, planSource } from '@/lib/admin/refresh-plan';
@@ -149,4 +150,28 @@ it('recovers a known failed schedule on the next due run and keeps urgent, stale
     {dates:false},{opens:new Date(now)},{requiresRender:true},{error:null},{error:'robots-denied: blocked'}])
     expect(planSource({...row,...delta},now).dateOnly).toBe(false);
   expect(planSource({...row,tried:new Date(now)},now).due).toBe(false);
+});
+
+it('routes a listing to a single next decision and keeps saved work ahead of a source failure', async () => {
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"websiteUrl")
+      VALUES ('routing','routing','Arts','denver','SUMMER_DAY','ARTS','https://example.org/summer');
+    INSERT INTO "CampChangeProposal"(id,"campId","sourceUrl","proposedChanges","appliedFields")
+      VALUES ('first','routing','https://example.org/summer','{"pricing":{"new":[]},"city":{"new":"Denver"}}','{city}')`);
+  const read = async () => (await refreshPlan(['denver']))[0];
+  const row = await read();
+  expect(row).toMatchObject({ singleReview: 'first', reviewFields: ['pricing'] });
+  expect(refreshAction(row, true, 2027)).toEqual({ group:'review', action:'review', reason:'Pricing' });
+  await db.query(`INSERT INTO "CampChangeProposal"(id,"campId","sourceUrl","proposedChanges")
+    VALUES ('second','routing','https://example.org/summer','{"schedules":{"new":[]}}')`);
+  expect(await read()).toMatchObject({ singleReview:null, reviewFields:['pricing','schedules'] });
+  await db.query(`UPDATE "CampChangeProposal" SET status='SKIPPED' WHERE "campId"='routing'`);
+  const clear=await read();
+  expect(refreshAction(clear,true,2027).action).toBe('source');
+  expect(refreshAction(clear,false,2027).group).toBe('routine');
+  const page={url:'https://example.org/summer',error:'timeout'};
+  const withError={...clear,watch:{...clear.watch,proof:[page]}};
+  expect(refreshAction(withError,false,2027).group).toBe('check');
+  expect(refreshAction({...withError,watch:{...withError.watch,retry:true}},false,2027).group).toBe('routine');
 });

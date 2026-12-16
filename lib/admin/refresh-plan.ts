@@ -38,6 +38,7 @@ interface Source {
   binding?: string;
   version?: string;
   fields?: string[][] | null;
+  singleReview?: string | null;
   reviewVersion?: string | null;
   listedAges?: string | null;
   policy?: string | null;
@@ -260,6 +261,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     visible: row.visible,
     dates: row.dates,
     pending: row.pending,
+    singleReview: row.singleReview ?? null,
+    reviewFields: [...new Set(row.fields?.flat() ?? [])].sort(),
     conflict: row.conflict,
     recent: !!row.completed && row.completed.getTime() >= now - 30 * day,
     limited: row.completed ? limitedRead(row.lastRead) : null,
@@ -343,7 +346,7 @@ export async function refreshPlan(
       obs.happened AS checked, obs.kind AS outcome, obs.proof,
       ARRAY(SELECT w.proof->0->>'error' FROM "DateWatch" w
         WHERE w.camp=c.id AND w.binding=subject.binding AND w.id<obs.id AND w.kind<>'policy'
-        ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,reviews.version AS "reviewVersion",
+        ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,reviews.version AS "reviewVersion",reviews."singleReview",
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
       (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
@@ -374,7 +377,7 @@ export async function refreshPlan(
     LEFT JOIN LATERAL (SELECT w.happened,w.actor,w.proof FROM "DateWatch" w
       WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind='policy' AND w.id>obs.id
         AND w.proof->0->>'observation'=obs.id::text ORDER BY w.id DESC LIMIT 1) review ON true
-    CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,
+    CROSS JOIN LATERAL (SELECT count(*)>0 AS pending,CASE WHEN count(*)=1 THEN min(p.id) END AS "singleReview",
       md5(string_agg(p.id || ':' || p.xmin::text, ',' ORDER BY p.id)) AS version,
       json_agg(ARRAY(SELECT k FROM jsonb_object_keys(p."proposedChanges") AS keys(k)
         WHERE NOT k=ANY(coalesce(p."appliedFields",'{}')))) AS fields,
