@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      provision_crawl_key:
+        description: "Create the missing production ZAI_API_KEY from CampFit's Actions secret. Never overwrite."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,6 +59,17 @@ jobs:
         with:
           node-version: "22"
           cache: "pnpm"
+
+      - name: Provision missing production crawl credential
+        # A release can opt in once by pinning the exact pre-merge main SHA.
+        # Never recreate a revoked secret on subsequent pushes.
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.provision_crawl_key) ||
+          (github.event_name == 'push' && github.event.before != '' &&
+           vars.CAMPFIT_CRAWL_KEY_BOOTSTRAP_BASE == github.event.before)
+        env:
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+        run: node scripts/provision-crawl-key.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
