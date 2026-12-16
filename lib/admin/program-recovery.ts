@@ -144,7 +144,7 @@ export async function recoverProgramFacts(
   const scheduled = 'dailyIds' in selection;
   const allowed = programRules.map((rule) => rule.slug);
   const slugs = scheduled ? allowed : selection.slugs;
-  if (!slugs.length || slugs.length > 10 || slugs.some((s) => !allowed.includes(s)))
+  if (!scheduled && (!slugs.length || slugs.length > 10 || slugs.some((s) => !allowed.includes(s))))
     throw new Error('Invalid program selection');
   if (!dry && (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL))
     throw new Error('Storage unavailable');
@@ -165,7 +165,7 @@ export async function recoverProgramFacts(
     throw new Error('Program selection changed');
   }
   const store = dry ? createInMemorySnapshotStore() : createCampfitSnapshotStore();
-  for (const row of rows) {
+  for (const row of rows.slice(0, 10)) {
     const started = Date.now();
     const rule = programRules.find((r) => r.slug === row.slug && r.page === row.page);
     if (

@@ -202,6 +202,7 @@ async function refresh() {
   const failures: Record<string, number> = {};
   const selectedUrls = new Map(targets.map(c => [c.id, c.websiteUrl]));
   const failedPages = new Set<string>();
+  const failedIds = new Set<string>();
   let modelAnswered = false;
   // Take one bounded selection, then recheck eligibility between batches.
   // A missing attempt write must never keep us selecting the same target.
@@ -229,6 +230,7 @@ async function refresh() {
       fetchOptions: renderImpl ? { renderImpl } : undefined,
       onProgress(event) {
         if (event.type === 'camp_error') {
+          failedIds.add(event.campId);
           const kind = classifyError(event.error);
           failures[kind] = (failures[kind] ?? 0) + 1;
           if (kind === 'EXTRACTION_FAILED') failedPages.add(selectedUrls.get(event.campId) ?? event.campId);
@@ -266,8 +268,8 @@ async function refresh() {
     }
   }
   // Only try the bounded fallback after an ordinary daily read actually failed.
-  if (scheduled && totals.errors) {
-    const result = await recoverProgramFacts({dailyIds:targets.map(t=>t.id)},false);
+  if (scheduled && failedIds.size) {
+    const result = await recoverProgramFacts({dailyIds:[...failedIds]},false);
     log('Program facts',JSON.stringify(result));
   }
   if (strictDates && (totals.processed !== targets.length || totals.errors || totals.preserved)) process.exitCode = 1;
