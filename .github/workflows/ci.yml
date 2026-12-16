@@ -158,6 +158,9 @@ jobs:
       - name: Build app
         run: npm run build
 
+      - name: Load the model SDK from isolated serverless bundles
+        run: node scripts/check-model-bundle.mjs
+
   # Pure contract checks (no DB, no network, no secrets). The browser proof that
   # used to run here moved to `survey_browser_proof`, which is manual-only.
   survey_review_proof:

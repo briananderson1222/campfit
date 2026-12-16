@@ -1,6 +1,14 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // The static import traces the SDK's dependencies under Turbopack's
+  // hashed alias. Relay also needs the original package name at runtime.
+  // Include the manifest to preserve pnpm's symlink without copying the
+  // SDK's full source tree into each function.
+  serverExternalPackages: ['@anthropic-ai/sdk'],
+  outputFileTracingIncludes: {
+    '/api/{admin,cron}/**': ['./node_modules/@anthropic-ai/sdk/package.json'],
+  },
   // Keep the browser suite's local auth settings out of the normal build.
   distDir: process.env.CAMPFIT_BROWSER_AUDIT === '1' ? '.next/audit' : '.next',
   // Dev-only: allow serving the dev app across the owner's tailnet

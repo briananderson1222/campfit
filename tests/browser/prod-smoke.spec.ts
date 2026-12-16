@@ -174,6 +174,13 @@ test.describe('opt-in chat model probe', () => {
     check(status.available, 'Chat model is available');
 
     const answer = await chatPost(page, { message: 'Is daily refresh running? Give a brief site health summary.' }, 90_000);
+    // Distinguish the two common failures without printing a live reply.
+    if (answer.mode === 'tools') {
+      check(!answer.reply.startsWith('Model unavailable (the request failed or timed out)'),
+        'Model request completed without a transport error or timeout');
+      check(!answer.reply.startsWith('Model unavailable (it returned an unusable answer)'),
+        'Model returned usable output');
+    }
     check(answer.mode === 'model', 'Typed question answered by the model');
     check(answer.model === status.standard, 'Answer names the configured standard model');
     check(answer.reply.trim().length >= 40, 'Model reply has substance');
