@@ -2,6 +2,7 @@
 
 import type { OperationDay } from '@/lib/admin/operations';
 import { useState } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 
@@ -64,6 +65,7 @@ function label(iso: string) {
 }
 
 export function OperationChart({ days, admin }: { days: OperationDay[]; admin: boolean }) {
+  const ready = useHydrated();
   const [mode, setMode] = useState(0);
   const [index, select] = useState<number | null>(null);
   const view = views[mode];
@@ -94,6 +96,7 @@ export function OperationChart({ days, admin }: { days: OperationDay[]; admin: b
           i === 3 && !admin ? null : (
             <button
               key={option.name}
+              disabled={!ready}
               type="button"
               aria-pressed={mode === i}
               onClick={() => {
@@ -116,6 +119,7 @@ export function OperationChart({ days, admin }: { days: OperationDay[]; admin: b
         </div>
         <select
           aria-label="Inspect a day"
+          disabled={!ready}
           value={index ?? ''}
           onChange={(e) => select(e.target.value === '' ? null : Number(e.target.value))}
           className="min-h-10 rounded-lg border border-current/25 bg-transparent px-2 text-xs font-semibold"
@@ -134,6 +138,7 @@ export function OperationChart({ days, admin }: { days: OperationDay[]; admin: b
             {data.map(({ day, total, values }, i) => (
               <button
                 key={day}
+                disabled={!ready}
                 type="button"
                 aria-pressed={index === i}
                 aria-label={
