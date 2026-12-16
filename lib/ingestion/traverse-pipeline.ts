@@ -102,6 +102,7 @@ import { priorCalendar, priorSeasonHeading, scheduleDocuments } from "./schedule
 import { assembleItems, multiProgramWarning, type AssembledItem } from "./traverse-item-grouping";
 import { CAMPFIT_FETCH_USER_AGENT } from "./traverse-snapshot-store";
 import type { IngestionSourceConfig } from "./sources";
+import { sentWithFacts, supportedFacts } from "./fact-scope";
 
 /**
  * Sane default hard timeout for a single rendered source (~30s) — matches
@@ -390,9 +391,14 @@ function summarizeEmbeddedState(embedded: EmbeddedState | undefined): TraverseEm
 // reaching the individual courses. Keep the same indexed paths and evidence.
 export function extractionRequest(src: IngestionSourceConfig, deps: Pick<TraversePipelineDeps, "extraFieldHints"> = {}) {
   const fieldHints = mergeFieldHints(deps);
-  if (!src.catalog) return { targetSchema: CAMP_TARGET_SCHEMA, fieldHints };
-  const targetSchema = CAMP_TARGET_SCHEMA.filter(({ path }) =>
-    /^items\[\]\.(name$|ageGroups|schedules|pricing|registration|applicationUrl)/.test(path));
+  if (src.facts !== undefined) {
+    // Never combine scopes or fall back to a broader request.
+    const facts = supportedFacts(src.facts);
+    if (!facts || src.catalog) throw new Error("Unsupported fact recheck scope");
+  } else if (!src.catalog) return { targetSchema: CAMP_TARGET_SCHEMA, fieldHints };
+  const targetSchema = CAMP_TARGET_SCHEMA.filter(({ path }) => src.facts
+    ? sentWithFacts(path, src.facts)
+    : /^items\[\]\.(name$|ageGroups|schedules|pricing|registration|applicationUrl)/.test(path));
   const paths = new Set(targetSchema.map(field => field.path));
   return {
     targetSchema,

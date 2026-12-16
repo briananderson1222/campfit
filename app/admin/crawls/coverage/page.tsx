@@ -1,4 +1,10 @@
-import { refreshAction } from '@/lib/admin/refresh-action';
+import {
+  adaptiveNotes,
+  refreshAction,
+  refreshKind,
+  refreshEvidenceAnchor,
+  refreshTarget,
+} from '@/lib/admin/refresh-action';
 import { areaName } from '@/lib/communities';
 import { QueueStatus } from '@/components/admin/queue-status';
 import {
@@ -37,16 +43,23 @@ const stamp = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
 });
 
-export default async function CoveragePage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function CoveragePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; campId?: string | string[] }>;
+}) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
   const admin = auth.access.isAdmin;
-  const [plan, settings, { view }, reviews] = await Promise.all([
+  const [plan, schedule, { view, campId }, reviews] = await Promise.all([
     refreshPlan(admin ? undefined : auth.access.communities),
-    admin ? getSchedule() : null,
+    getSchedule(),
     searchParams,
     sourceReviewIds(admin ? undefined : auth.access.communities),
   ]);
+  // Moderators learn only whether the daily refresh is on, never its settings.
+  const settings = admin ? schedule : null;
+  const scheduled = schedule.enabled;
   const checks = new Set(reviews);
   const summary = coverageSummary(plan);
   const batch = settings ? dailyBatch(plan, settings) : [];
@@ -124,7 +137,13 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const finding = filters.find(([key]) => key === view);
   const group =
     primary.find((item) => item.key === view) ?? primary.find((item) => item.items.length) ?? primary[0];
-  const [selected, label, rows] = finding ?? [group.key, group.title, group.items];
+  // A direct link opens one listing's evidence. An unknown, stale or
+  // out-of-scope id shows nothing rather than an unrelated listing.
+  const scoped = campId !== undefined;
+  const only = typeof campId === 'string' ? plan.find((r) => r.id === campId) : undefined;
+  const [selected, label, rows] = scoped
+    ? (['listing', 'Selected listing', only ? [only] : []] as const)
+    : (finding ?? [group.key, group.title, group.items]);
   const href = (key: string) => '/admin/crawls/coverage?view=' + key;
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -228,9 +247,9 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
             Proposals over 30 days old
           </Link>
         )}
-        {finding && (
+        {(finding || scoped) && (
           <Link href="/admin/crawls/coverage" className="underline text-sm py-3">
-            Clear filter
+            {scoped ? 'Show all listings' : 'Clear filter'}
           </Link>
         )}
       </div>
@@ -283,32 +302,31 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           and availability. A listed date alone does not confirm a place is available.
         </p>
       )}
-      {!rows.length && <p>No listings in this group.</p>}
+      {!rows.length && (
+        <p>
+          {scoped
+            ? 'This listing is not in your refresh queue. It may have been resolved or removed.'
+            : 'No listings in this group.'}
+        </p>
+      )}
       <ul className="glass-panel divide-y divide-current/10 empty:hidden">
         {rows.map((r) => {
           const decision = actions.get(r.id)!;
           const id = encodeURIComponent(r.id);
           const edit = '/admin/camps/' + id;
-          // Opening a proposal starts a review session. Keep this link out of prefetch.
-          const review =
-            (r.singleReview ? '/admin/review/' + encodeURIComponent(r.singleReview) : '/admin/review') +
-            '?campId=' +
-            id;
           const diagnostic = '/admin/crawl-failures?show=diagnostics&campId=' + id;
           const source = '/admin/crawl-failures?campId=' + id;
-          const target =
-            decision.action === 'review'
-              ? ['Review evidence', review]
-              : decision.action === 'source'
-                ? ['Check this listing', source]
-                : decision.action === 'edit'
-                  ? ['Edit listing', edit]
-                  : decision.action === 'diagnostics'
-                    ? ['View diagnostics', diagnostic]
-                    : null;
+          // Opening a proposal starts a review session. Keep this link out of prefetch.
+          const direct = refreshTarget(r, decision);
+          const target = direct && ([direct.label, direct.href] as const);
           const hasWatch = r.visible && (!r.dates || r.watch.outcome === 'publish');
+          const notes = adaptiveNotes(r);
           return (
-            <li key={r.id} className="space-y-1 p-3 sm:p-4 text-sm wrap-anywhere">
+            <li
+              key={r.id}
+              id={refreshEvidenceAnchor(r.id)}
+              className="scroll-mt-4 space-y-1 p-3 sm:p-4 text-sm wrap-anywhere"
+            >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="flex-1 min-w-[min(100%,14rem)] space-y-1">
                   <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
@@ -352,7 +370,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                   </Link>
                 )}
               </div>
-              <details key={selected} open={selected === 'moves' || undefined} className="group">
+              <details
+                key={selected}
+                open={selected === 'moves' || selected === 'listing' || undefined}
+                className="group"
+              >
                 <summary className="cursor-pointer flex min-h-11 items-center gap-2 text-pine-700 font-semibold">
                   <ChevronDown className="shrink-0 group-open:rotate-180" size={16} aria-hidden />
                   {hasWatch ? <DateSummary row={r} year={year} /> : 'Check history and controls'}
@@ -371,14 +393,20 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                   </p>
                   <p className="font-semibold">
                     {r.hold
-                      ? 'Full crawl paused · ' + r.hold
-                      : r.due
-                        ? 'Full crawl due'
-                        : r.next && 'Full crawl eligible ' + stamp.format(r.next)}
+                      ? refreshKind(r) + ' on hold · ' + r.hold
+                      : (scheduled ? '' : 'Paused · ') +
+                        (r.due
+                          ? refreshKind(r) + ' due'
+                          : r.next
+                            ? refreshKind(r) + ' eligible ' + stamp.format(r.next)
+                            : '')}
                     {r.cutoffRetry
                       ? ` · Next limit ${r.cutoffRetry.from.toLocaleString('en-US')} → ${r.cutoffRetry.to.toLocaleString('en-US')} tokens`
                       : !r.hold && ' · Check every ' + r.interval + (r.interval === 1 ? ' day' : ' days')}
                   </p>
+                  {notes.map((note) => (
+                    <p key={note}>{note}</p>
+                  ))}
                   <div className="flex gap-x-4 flex-wrap">
                     {target?.[1] !== edit && (
                       <Link prefetch={false} className="underline py-3" href={edit}>

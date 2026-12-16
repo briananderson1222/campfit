@@ -23,6 +23,7 @@ import {
 import { cn, priceUnit, formatCurrency, lowestRate, getAgeRangeSummary } from "@/lib/utils";
 import { CompareButton } from "@/components/compare-button";
 import { DateEvidence } from "./date-evidence";
+import { ConfirmLine } from "./listing-confidence";
 import { seasonSessions } from "@/lib/season-coverage";
 import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
@@ -70,6 +71,9 @@ export function CampCard({ camp, dates, weeklyOnly }: {
             <DateEvidence camp={camp} dates={dates} />
           </div>
         </Link>
+        {/* The card already says when dates, ages, price or registration are missing. */}
+        <ConfirmLine camp={camp} sessions={dates} className="-mt-1 mb-3"
+          omit={["dates-pending", "ages", "price", "registration"]} />
 
         {pending && <Link href={detail+'#watch-dates'} prefetch={false}
           className="mb-3 rounded-xl bg-cream-100 dark:bg-pine-500/10 p-3 text-sm">

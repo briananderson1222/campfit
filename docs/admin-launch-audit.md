@@ -4,6 +4,30 @@ December 2026 · Local Chromium and PostgreSQL 16 · Synthetic Denver and Boulde
 
 The browser suite drives the Next.js app with a site admin, a Denver moderator and a parent. A local stand-in answers Supabase Auth requests. The app handles cookies, role checks, data entry, database writes and calendar downloads. The mail tests exercise the cron handler and email template with a simulated Resend client. No hosted records or inboxes are needed.
 
+## Start with Work
+
+The dashboard opens on **Work**. It replaces the old **Needs review** list and splits outstanding work by who moves it next.
+
+- **Needs you** lists every open camp proposal individually, provider changes, listing corrections, open staff flags and listing checks the crawler cannot settle alone. Registration openings this week come first, then the oldest items. Each row gives the reason, the last automated attempt and a direct action. **Show all** expands one kind on the dashboard. **Open queue** goes to the full queue.
+- **Being handled** lists active listings that need no decision now. Each row names the next automatic step, such as the next daily refresh, a date check or a staff reminder, with its earliest Mountain time. Daily limits still apply.
+- **Resolved** is an audit trail for the last 14 days. It shows staff decisions on proposals, corrections, flags and listing checks, crawls that succeeded after a failure without staff action, and dates added automatically and not undone. Each entry names who or what resolved it and links to the evidence and the decision record. A proposal superseded by a newer crawl and a **Check later** reminder are not resolutions. Correction decisions record no reviewer name.
+
+Moderators see only their communities in every lane. Private requests, people flags and model usage stay with site admins. The links under the lanes keep the earlier dashboard destinations, including **Unverified camps** and **Check session hours**.
+
+### Outcomes
+
+Below the operations chart, **Outcomes** covers the last 30 days. Open-work age is a current snapshot.
+
+| Measure | Counts | Missing data |
+| --- | --- | --- |
+| Crawl failures recovered without staff | Each listing once, from its first failed crawl in the period. Staff stepped in when a listing check decision, a manual crawl or a website or name edit came before the next success. Preserved reviews are neither. | Shows — when nothing failed. Notes a later start of crawl records. |
+| Repeat provider failures | Providers, or websites for listings without a provider, that failed in two or more crawl runs. Retries in one run count once. | Lists none when no provider failed. |
+| Unresolved work age | Median and oldest age of everything under **Needs you**, and how many are older than 7 and 30 days. | Listing checks without a recorded failure are counted separately rather than treated as new. |
+| Reviewer corrections to suggestions | Field decisions on crawl and assistant proposals, once per field per proposal: corrected, accepted as suggested, or kept the current value. Includes batch approvals. | Corrections were first recorded separately on December 12, 2026. Earlier decisions are left out. |
+| Cost per successful extraction | Site admins only. Measured output tokens from every metered attempt, including failures, divided by the successful reads that called a model. | Pricing is not configured, so no currency is shown. Input tokens are not metered. Calls without a usage report make the figure a minimum. |
+
+**Review and extraction quality** moved into Outcomes for site admins.
+
 ## Which queue should I use?
 
 | When you see | Go to | What to do |
@@ -22,6 +46,7 @@ Staff flags replace the old Maintenance list. Closing a flag only changes the no
 
 | Area | Actions and expected outcome |
 | --- | --- |
+| Work and outcomes | Open each lane, expand one kind and follow a proposal link. Check a resolved decision and an automatic recovery link to their evidence and audit trail. Confirm a moderator sees only Denver items and no model usage at 320 pixels in dark and light themes with axe checks. |
 | Admin navigation | Load admin routes and tabs at six widths from 320 to 1280 pixels. Check headings, layout overflow and page exceptions. Open the phone menu as a moderator. A signed-in parent who visits the admin area returns to the dashboard. |
 | Survey review | Change a proposed waitlist status to closed. Fail the first save, retry, reload and apply two fields. Check the actual camp, human evidence and locked fields. Keep a third field, resolve and revisit the closed proposal. |
 | Batch approval | Accept two city changes on separate proposals. Check the remaining description stays pending across reload, finish it in Survey and check that each field was written once. |
@@ -137,7 +162,7 @@ In GitHub Actions, choose **Camp directory refresh and weekly sources**, select 
 | `evidence` | Read and check stored captures and citation text for up to 1,000 recent pending proposals. Logs separate age, missing references, unreadable captures, reviewer activity and changed sources. |
 | `compare-reviews` | Compare up to 30 current provider pages with older proposals whose original evidence cannot be read. Dry runs fetch pages in memory. A live run stores separate private captures for comparison. Open **Proposals → Over 30 days old** and select a listing to see which quotes still appear. Comparisons expire from view after seven days and never count as citations, approvals or completed listing crawls. |
 | `refresh` | Preview due existing camps. A live job skips pending reviews and attempts in the last 24 hours unless a website has since been corrected. Corrections do not override pending reviews. |
-| `resolve-reviews` | Skip an untouched crawl proposal only when every proposed scalar already equals the published value, the provider URL matches and no competing proposal exists. Recheck under lock. Keep drafts, lists, feedback and review sessions. No fields or verification records change. |
+| `resolve-reviews` | Preview with **Dry run**. `eligible` counts exact matches. `retirable` counts proposals at least one hour old where staff later decided one or more fields and every other field already matches. A live run records the two skip counts as `skipped` and `retired`. Open **Resolved** to see why each proposal closed. No listing values or verification records change. |
 | `observe-reviews` | Look for date leads while proposals block publication. Check the saved provider page and its discovery links. These observations stay private and cannot authorize a booking link, a replacement URL or publication. |
 | `stale-reviews` | Revisit untouched proposals older than 30 days after the 24-hour cooldown. Pass specific camp slugs to limit the run. All requested slugs must qualify. Skip changed URLs, feedback and open Survey sessions. Require a complete, readable new capture covering every outstanding field. Only a later edit to the same field retires an old suggestion. A change during the crawl preserves the review. |
 | `retry-extraction` | Retry failed extractions with a smaller set of fields on unchanged URLs without pending reviews. Use a small limit and check whether it helps before repeating. |
@@ -163,6 +188,8 @@ Compare recent successful checks against public listings. The daily preview uses
 
 Use **Registration this week** to check public openings in the previous 36 hours and next seven days. **Limited checks** shows recent successes that examined selected fields or read only part of the page. The scope appears beside the last success even after a newer failure. A date comparison leaves the next full extraction eligible.
 
+To audit a scheduling change, start with **Adaptive scheduling** in the aggregate queue report. Open **Work → Open date evidence** for a specific finding. The details explain when a check tries the browser first, probes the ordinary request again or uses an estimated release window. A required browser stays mandatory. The browser preference needs two complete reads and a recent unsuccessful ordinary request. An estimate needs two independent seasons with consistent release timing. A check on another listing identity or source resets the evidence for both. An estimated window can change when CampFit checks again. It never adds dates to the calendar.
+
 The queue puts registration openings first and then works through overdue checks. The usual intervals are one day near an opening, three days for saved or watched camps awaiting dates, seven days for other saved or undated listings, fourteen days for other public listings and thirty days for drafts. After three consecutive unchanged reads, the normal fourteen-day interval extends to twenty-one days. Two consecutive blocks, ambiguous matches, program mismatches, empty results or browser requirements of the same kind on the same URL pause automatic attempts for staff review. A different failure, a successful read or a changed source breaks the streak. The daily cap can delay a check. The first check after an opening can run early, with a two-hour minimum between attempts. Pending reviews and source problems remain visible for staff. Booking links are leads to inspect. A failed check by itself leaves publication and verification unchanged.
 
 Use **Visibility** to hold a misleading listing until corrected. Keep useful providers with pending dates available when their remaining details are reliable. Families can follow a specific camp for the season in Saved. A date watch uses one of twenty follows and no camp save. Staff can see aggregate watch counts separately from area and search follows. The public activity panel counts actions, including repeat visits. A provider click gives no evidence that a registration was completed.
@@ -174,6 +201,12 @@ Use **Moved sites** to compare a redirected program with its saved listing. A re
 To target **refresh**, **retry-extraction**, **retry-match**, **check-facts**, **check-dates**, **stage-dates**, **inspect-dates**, **inspect-sources**, **discover-dates** or **retry-empty**, copy the last part of each public camp URL into **camp_slugs**, separated by commas. Set **limit** at least as high as the number of unique slugs. Check the requested and selected counts in the dry run. For **check-dates** and **stage-dates**, both counts must also equal **dateOnly**. Use this operation to avoid a paid retry. A general **retry-match** can still use the model for other listings. An unknown or ineligible camp leaves its spot empty. Clear the field before choosing any other operation.
 
 The daily worker can try **check-facts** on up to ten listings that just failed extraction. It leaves blocked requests, redirects, changed content, near-term openings and dated listings alone. A page change or expired rule needs a new comparison against the program and season. Keep individual dates on watch. A limited match clears the old failure from the active queue and preserves its history for the next full read.
+
+After a limited read, the daily worker can bring one read forward for the facts it did not confirm (dates, ages, prices, registration status and dates, description). That read asks the model only for those facts, plus the program name and enrollment link to find the listing. It proposes nothing else, including identity, and never links or suggests a provider. It is labeled **Rechecked expired facts only** and never counts as a full crawl. The next routine full read still happens on its normal interval and always extracts. A routine or opening read that is already due reads everything and is not labeled early. Pending reviews, cooldowns and failures still hold it. Only the newest uninterrupted reads of the current website count: a read of another address ends the evidence, so switching away and back never revives an older full read. Ties or malformed history leave the ordinary interval in place, and a focused recheck never leads to another early read. The worker skips a listing whose website changed after planning and never brings forward a reviewed heading or venue reader. With `LOOKOUT_RECRAWL=1`, nothing is brought forward and the ordinary interval stands.
+
+The crawl log records a focused read's model calls, cutoffs and output tokens, including failed attempts, so run totals stay accurate. Those entries carry the facts they asked for. They never suggest a response limit, never teach the automatic limit and never select a cutoff retry, because they used a smaller request than a full read. See [fact-rechecks.ts](../lib/admin/fact-rechecks.ts) and [fact-scope.ts](../lib/ingestion/fact-scope.ts).
+
+**Automatic review checks** require a single untouched crawl proposal on a published listing with the same source. Feedback, notes, partial approvals, opened review sessions and changes to lists all require a person. A later staff decision counts only for a proposed field whose latest logged value still matches the listing. Identity changes, unrelated edits and automated edits block that route. The worker rechecks the decision under lock. Opening a review at the same time either protects the review or shows its closed history.
 
 **Older review follow-up** groups work by next step. Resume staff work, handle unpublished listings separately and inspect mixed changes field by field. Only an explicitly reviewed replacement page can retire an old registration suggestion from a logged URL change. It must be the sole untouched proposal, with no original capture, no current or future proposed dates and no other fields. The proposal stays in history as skipped with the crawl ID. No values are applied.
 

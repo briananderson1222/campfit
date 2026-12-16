@@ -52,6 +52,7 @@ import { primaryCampType, summerYear, type Camp } from "@/lib/types";
 import type { ProposedChanges } from "@/lib/admin/types";
 import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
 import { venueHeading, venueProgramProvider, completeVenueProgram } from "./venue-programs";
+import { sentWithFacts, supportedFacts, unindexedPath } from "./fact-scope";
 import { providerHeading, sectionReader, venueReader } from "./program-headings";
 import { completeProgramAges, priorGuideProvider } from "./prior-guide-provider";
 import { itemDisplayName } from "./traverse-extractor";
@@ -78,6 +79,12 @@ export interface TraverseRecrawlOptions {
   /** A provider page already linked to several listings needs a positive name match. */
   sharedPage?: boolean;
   catalog?: boolean;
+  /**
+   * Early scheduled recheck: ask only for these review facts and propose
+   * nothing else, including identity. Never combined with `catalog` or a
+   * reviewed deterministic reader.
+   */
+  facts?: readonly string[];
   responseLimit?: number;
   /** Only within one refresh, never between jobs. */
   pageCache?: Map<string, TraverseCampFetchResult>;
@@ -473,10 +480,16 @@ export async function runTraverseRecrawlForCamp(
     url: opts.websiteUrl,
     render: opts.requiresRender,
     catalog: opts.catalog,
+    ...(opts.facts ? { facts: opts.facts } : {}),
   };
 
   const venue = venueHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
   const heading = venue ?? providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  // A focused read is never broadened. The caller has already excluded these.
+  const facts = opts.facts ? supportedFacts(opts.facts) : null;
+  if (opts.facts && (!facts || opts.catalog || heading || opts.askAgain)) {
+    throw new Error("Unsupported fact recheck scope");
+  }
   const extraFieldHints = buildExtraFieldHints(heading ? {
     ...opts,
     siteHints: [...(opts.siteHints ?? []),
@@ -485,7 +498,8 @@ export async function runTraverseRecrawlForCamp(
   // The orchestrator serializes work on the same domain. Capture once for
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
-  const key = JSON.stringify([src.url, src.render, src.catalog, venue ? venueReader : opts.provider.name, opts.responseLimit, extraFieldHints]);
+  // Different scopes never share a read, in either direction.
+  const key = JSON.stringify([src.url, src.render, src.catalog, facts, venue ? venueReader : opts.provider.name, opts.responseLimit, extraFieldHints]);
   const cached = cache?.get(key);
   // The admin route has 300 seconds for fetch, model calls and persistence.
   // Relay forwards this signal to the SDK or CLI process group. Start the
@@ -634,7 +648,7 @@ export async function runTraverseRecrawlForCamp(
   // headings often omit the venue. Flag differences in the crawl log and
   // leave any rename to a full crawl or the editor.
   let keptName = false;
-  if ((opts.catalog || heading) && opts.current.name?.trim()) {
+  if ((opts.catalog || heading || facts) && opts.current.name?.trim()) {
     const extractedName = typeof extracted.name === "string" ? extracted.name.trim() : "";
     keptName = !!extractedName && opts.current.name.trim().toLowerCase() !== extractedName.toLowerCase();
     delete extracted.name;
@@ -652,6 +666,13 @@ export async function runTraverseRecrawlForCamp(
   const preserveEligibility = (agesOnly || !!venue) && (opts.current.ageGroups.length > 1 ||
     opts.current.ageGroups.some(group => group.minGrade != null || group.maxGrade != null));
   if (preserveEligibility) delete extracted.ageGroups;
+  // A focused read proposes only the facts it was asked for. Identity,
+  // contacts and every other field wait for the next full read.
+  if (facts) {
+    for (const field of Object.keys(extracted)) {
+      if (!facts.includes(field)) delete (extracted as Record<string, unknown>)[field];
+    }
+  }
   const withheld = withholdListChangesFromIncompleteRun(
     computeDiff(
       opts.current,
@@ -674,6 +695,7 @@ export async function runTraverseRecrawlForCamp(
     ? { changes: withheld.changes, decided: [], warnings: [] }
     : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint, opts.campId);
   const proposedChanges = decided.changes;
+  if (facts) for (const field of Object.keys(proposedChanges)) if (!facts.includes(field)) delete proposedChanges[field];
   // Keep a prior-season link with the fields it can affect. A reviewer
   // opening the proposal directly may never see the original crawl log.
   // The municipal guide can still advertise last summer as open.
@@ -700,6 +722,7 @@ export async function runTraverseRecrawlForCamp(
     ...(held.length ? ['Kept existing season details. The source does not confirm the upcoming season for ' + held.join(', ') + '.'] : []),
     ...(heading ? [`Matched the provider heading “${heading}” and kept the listing name.`] : []),
     ...(keptName && !heading ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
+    ...(facts ? ["Rechecked only " + facts.join(", ") + ". The next full read checks everything else."] : []),
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),
     ...withheld.warnings,
     ...decided.warnings,
@@ -724,7 +747,12 @@ export async function runTraverseRecrawlForCamp(
       itemIndex: item.itemIndex,
       itemName: itemDisplayName(item),
       itemCount: fetchResult.items.length,
-      proposals: item.allProposals,
+      // A focused read keeps the cited evidence for its own facts and the
+      // matching context. Anything else the model volunteered is dropped.
+      proposals: facts
+        ? item.allProposals.filter((p) => sentWithFacts(unindexedPath(p.fieldPath), facts))
+        : item.allProposals,
+      ...(facts ? { factScope: facts } : {}),
       itemWarnings: item.warnings,
       warnings: fetchResult.warnings,
       ...(fetchResult.incomplete ? { incomplete: fetchResult.incomplete } : {}),

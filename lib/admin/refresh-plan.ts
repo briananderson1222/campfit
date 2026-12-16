@@ -25,6 +25,10 @@ import {
 import { SUPERSEDED_FIELDS_SQL, PAST_REGISTRATION_SQL } from './review-conflicts';
 import { asCrawlSchemaError } from './crawl-repository';
 import type { CrawlSchedule } from './schedule-repository';
+import { readPlan, type WatchRead } from '@/lib/ingestion/read-methods';
+import { releaseTiming, type ReleaseCheck } from './release-timing';
+import { factRecheck, identityFields, type CrawlRead } from './fact-rechecks';
+import { specialReader, supportedFacts } from '@/lib/ingestion/fact-scope';
 
 const day = 86400000;
 interface Source {
@@ -66,8 +70,11 @@ interface Source {
   pending: boolean;
   conflict: boolean;
   error: string | null;
-  lastRead?: { model: string; partial: boolean } | null;
+  lastRead?: { model: string; partial: boolean; facts?: string[] | null } | null;
   attempts?: SourceAttempt[] | null;
+  reads?: CrawlRead[] | null;
+  watchReads?: WatchRead[] | null;
+  releases?: ReleaseCheck[] | null;
   opens: Date | null;
   openingDate?: string | null;
   openingTime?: string | null;
@@ -78,6 +85,7 @@ interface Source {
 function limitedRead(read: Source['lastRead']) {
   if (!read) return null;
   if (read.partial) return 'Only part of the page was read';
+  if (read.facts) return 'Rechecked expired facts only';
   const fact = factLabel(read.model);
   if (fact) return fact;
   if (read.model === 'traverse:' + programReader) return 'Program heading and 2027 dates only';
@@ -150,7 +158,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
             : 14;
   // The SQL eligibility check is repeated under the pipeline's normal
   // safeguards. A source correction invalidates the old URL's cooldown.
-  const timing = refreshWindow({
+  const regular = refreshWindow({
     now,
     lastAttempt: row.changed ? null : lastAttempt,
     interval: retry ? day : interval * day,
@@ -158,25 +166,31 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     cooldown: 2 * 3600000,
     hold: !!hold,
   });
+  // A limited or partial read must not postpone the facts it did not
+  // confirm. Bounded to one extra full read, at least a day apart, only
+  // after a clean limited read and never past a hold or failure.
+  // A reviewed deterministic reader answers only its own fields, so it is
+  // never brought forward. Lookout reads the whole schema, so under
+  // LOOKOUT_RECRAWL=1 the ordinary cadence stands.
+  const facts = row.visible && !hold && !problem && !row.changed && !dateOnly && !retry && lastAttempt != null &&
+    process.env.LOOKOUT_RECRAWL !== '1' &&
+    !specialReader({ websiteUrl: row.websiteUrl, area: row.area, slug: row.slug, name: row.name })
+    ? factRecheck({ reads: row.reads, url: row.websiteUrl, now, maxAge: interval * day, reviews: row.fields ?? [] })
+    : null;
+  const early = facts && regular.next != null ? Math.max(facts.from + interval * day, lastAttempt! + day) : null;
+  // A routine read that is already due is never relabeled as early.
+  const timing = early != null && !regular.due && early < regular.next! ? { due: early <= now, next: early } : regular;
+  const expired = timing !== regular;
+  // Only a read that is due solely because facts expired is narrowed to
+  // them. Any ordinary reason to read (routine interval, opening) reads
+  // everything.
+  const focus = expired && timing.due && !regular.due && !urgent ? supportedFacts(facts!.fields) : null;
   // Discovery never goes through createProposal, which replaces pending work.
   // Date holds and the last attempt are independent of a full page extraction.
   const overlap =
     row.pending &&
     (!row.fields?.length ||
-      !canObserveFields(['schedules', 'sessionHours'], row.fields, [
-        'name',
-        'organizationName',
-        'providerId',
-        'websiteUrl',
-        'applicationUrl',
-        'address',
-        'city',
-        'state',
-        'zip',
-        'communitySlug',
-        'campType',
-        'campTypes',
-      ]));
+      !canObserveFields(['schedules', 'sessionHours'], row.fields, identityFields));
   const blocked =
     !row.changed &&
     problem &&
@@ -202,11 +216,15 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   const errors = [row.proof?.[0]?.error, ...(row.previousErrors ?? [])];
   const end = errors.findIndex((e) => !e || !['network', 'timeout', 'temporary', 'unreadable'].includes(e));
   const failures = end < 0 ? errors.length : end;
+  // Two or more independent, agreeing past seasons can bring one check
+  // forward to the expected release and tighten checks inside that window.
+  // Holds, cooldowns, retries and staff revisit dates still win.
+  const release = releaseTiming(row.releases, now);
   const dateTiming = announcedRefresh({
     now,
     lastAttempt: row.checked?.getTime() ?? null,
-    interval: interval * day,
-    opening: urgent ? opens : undefined,
+    interval: (release.within ? Math.min(interval, 3) : interval) * day,
+    opening: urgent ? opens : (release.opening ?? undefined),
     cooldown: failures === 1 ? 15 * 60000 : 7200000,
     retry: { failures, delays: [15 * 60000, day] },
     hold: !!dateHold && !observeOnly,
@@ -243,7 +261,9 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
         ? 'Updated source'
         : urgent
           ? 'Registration opening'
-          : !row.tried
+          : expired
+            ? 'Recheck expired facts'
+            : !row.tried
             ? 'First attempt'
             : !row.visible
               ? 'Unpublished'
@@ -274,12 +294,20 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     hold,
     reason: dateOnly && !hold ? 'Compare saved dates without AI' : retry && !waiting && !urgent ? 'Retry after output cutoff' : reason,
     cutoffRetry: waiting ? null : retry,
+    facts: facts ? { due: facts.fields, held: facts.held, early: expired } : null,
+    focus,
     next: waiting && !hold ? dateTiming.next : timing.next,
     watch: {
       slug: row.slug,
       listedAges: row.listedAges,
       providerSite: row.providerSite,
       requiresRender: row.requiresRender === true,
+      ...(() => {
+        const plan = readPlan({ root: discoveryRoot(row.websiteUrl), requiresRender: row.requiresRender === true,
+          history: row.watchReads, now });
+        return { readOrder: plan.order, readPreference: plan.status };
+      })(),
+      release: { status: release.status, phase: release.phase, within: release.within },
       city: row.city,
       address: row.address,
       binding: row.binding,
@@ -322,18 +350,23 @@ export async function refreshPlan(
     .query<Source>(
       `
     WITH attempts AS (
-      SELECT e->>'campId' AS camp, r.id, r."completedAt", e, row_number() OVER
+      SELECT e->>'campId' AS camp, r.id, r."startedAt", r."completedAt", e, row_number() OVER
         (PARTITION BY e->>'campId' ORDER BY r."startedAt" DESC, r.id DESC) AS seq
       FROM "CrawlRun" r CROSS JOIN LATERAL jsonb_array_elements(r."campLog") e
       WHERE r."startedAt" >= now() - interval '45 days'
     ), history AS (
       SELECT camp,
         (array_agg("completedAt") FILTER (WHERE seq=1))[1] AS finished,
-        (array_agg(e->'budget') FILTER (WHERE seq=1))[1] AS budget,
+        -- A focused fact recheck never selects a cutoff retry of the full read.
+        (array_agg(e->'budget') FILTER (WHERE seq=1 AND NOT e ? 'facts'))[1] AS budget,
         json_agg(json_build_object('id', id, 'url', e->>'url', 'error', e->>'error',
         'status', e->>'status', 'skipped', e->>'skipped') ORDER BY seq) FILTER (WHERE seq <= 4) AS attempts,
-        (array_agg(json_build_object('model', e->>'model', 'partial', e->>'incomplete' IS NOT NULL)
-          ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read
+        (array_agg(json_build_object('model', e->>'model', 'partial', e->>'incomplete' IS NOT NULL,
+          'facts', CASE WHEN jsonb_typeof(e->'facts')='array' THEN e->'facts' END)
+          ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read,
+        json_agg(json_build_object('at', "startedAt", 'status', e->>'status', 'model', e->>'model',
+          'partial', e->>'incomplete' IS NOT NULL, 'url', e->>'url',
+          'facts', CASE WHEN jsonb_typeof(e->'facts')='array' THEN e->'facts' END) ORDER BY seq) FILTER (WHERE seq <= 8) AS reads
       FROM attempts GROUP BY camp
     )
     SELECT (SELECT CASE WHEN count(*)=1 THEN min(a."minAge")::text || '–' || max(a."maxAge")::text END
@@ -359,7 +392,41 @@ export async function refreshPlan(
       (EXISTS (SELECT FROM "SavedCamp" s WHERE s."campId"=c.id)
         OR EXISTS (SELECT FROM "DirectoryFollow" f WHERE f."communitySlug"=c."communitySlug"
           AND f.filters->>'campId'=c.id AND f.filters->>'sessionYear'=$2::int::text)) AS interest,
-      issue.error, issue.url AS "issueUrl", history.attempts, history.last_read AS "lastRead",
+      issue.error, issue.url AS "issueUrl", history.attempts, history.last_read AS "lastRead", history.reads,
+      -- Method records on the saved page for this binding, newest 24 in 90 days,
+      -- since any record on another binding (A->B->A starts over).
+      (SELECT json_agg(json_build_object('at', w.happened, 'source', w.proof->0->>'readSource',
+          'reads', w.proof->0->'reads') ORDER BY w.id)
+        FROM (SELECT * FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind<>'policy'
+          AND w.id > coalesce((SELECT max(b.id) FROM "DateWatch" b
+            WHERE b.camp=c.id AND b.binding<>subject.binding), 0)
+          AND w.happened >= now()-interval '90 days' AND jsonb_typeof(w.proof)='array'
+          AND jsonb_typeof(w.proof->0->'reads')='array' ORDER BY w.id DESC LIMIT 24) w) AS "watchReads",
+      -- Complete saved-page checks on this binding, since any record on another
+      -- binding, that either found season dates in a captured page or
+      -- immediately precede one that did.
+      (SELECT json_agg(json_build_object('at', k.at, 'found', k.found, 'clean', k.clean) ORDER BY k.at, k.id)
+        FROM (SELECT q.*, lead(q.found) OVER (ORDER BY q.at, q.id) AS after FROM (
+          SELECT w.id, w.happened AS at, (SELECT json_agg(json_build_object('year', y.year, 'hash', y.hash))
+            FROM (SELECT DISTINCT ON (t.year) t.year, t.hash FROM (
+              SELECT p.i, p.v->>'hash' AS hash, p.v->>'announcementYear' AS announced,
+                substring(x.label from '20[0-9][0-9]')::int AS year
+              FROM jsonb_array_elements(w.proof) WITH ORDINALITY p(v, i)
+              CROSS JOIN LATERAL jsonb_array_elements_text(CASE
+                WHEN jsonb_typeof(p.v->'dates')='array' AND p.v->'dates'->0 IS NOT NULL THEN p.v->'dates'
+                WHEN jsonb_typeof(p.v->'hints')='array' AND p.v->'hints'->1 IS NOT NULL THEN p.v->'hints'
+                ELSE '[]'::jsonb END) x(label)
+              WHERE jsonb_typeof(p.v)='object' AND p.v ? 'ref' AND p.v ? 'hash' AND NOT p.v ? 'error'
+                AND p.v->'monitor' IS DISTINCT FROM 'true'::jsonb AND NOT p.v ? 'replacement') t
+              WHERE t.year IS NOT NULL AND t.announced IS DISTINCT FROM t.year::text
+              ORDER BY t.year, t.i) y) AS found,
+            NOT EXISTS (SELECT FROM jsonb_array_elements(w.proof) p(v) WHERE jsonb_typeof(p.v)<>'object' OR p.v ? 'error') AS clean
+          FROM "DateWatch" w WHERE w.camp=c.id AND w.binding=subject.binding AND w.kind<>'policy'
+            AND w.id > coalesce((SELECT max(b.id) FROM "DateWatch" b
+              WHERE b.camp=c.id AND b.binding<>subject.binding), 0)
+            AND w.happened >= now()-interval '7 years' AND jsonb_typeof(w.proof)='array'
+            AND w.proof->0 ? 'ref' AND w.proof->0 ? 'hash' AND NOT w.proof->0 ? 'error') q) k
+        WHERE k.found IS NOT NULL OR k.after IS NOT NULL) AS releases,
       CASE WHEN issue.run_id=history.attempts->0->>'id' AND issue.url=c."websiteUrl"
         AND history.finished >= c."lastCrawlAttemptAt" AND issue."startedAt" > now()-interval '30 days'
         AND history.attempts->0->>'status'='error' AND history.attempts->0->>'error'=issue.error
@@ -438,11 +505,21 @@ export function coverageSummary(plan: RefreshRow[]) {
 }
 
 export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
-  return dailyBatch(await refreshPlan(), settings).map((row) => ({
+  return dailyBatch(await refreshPlan(), settings).map(scheduledTarget);
+}
+
+export function scheduledTarget(row: RefreshRow) {
+  return {
     id: row.id,
     websiteUrl: row.websiteUrl!,
     dateOnly: row.dateOnly,
-  }));
+    ...(row.focus && !row.dateOnly && row.websiteUrl ? { facts: row.focus } : {}),
+  };
+}
+
+/** Focused early rechecks for runCrawlPipeline, bound to the planned URL. */
+export function factTargets(targets: readonly ReturnType<typeof scheduledTarget>[]) {
+  return new Map(targets.flatMap((t) => (t.facts ? [[t.id, { url: t.websiteUrl, facts: t.facts }] as const] : [])));
 }
 
 export function dateBatch(plan: RefreshRow[], limit: number, retriesOnly = false) {
@@ -452,6 +529,7 @@ export function dateBatch(plan: RefreshRow[], limit: number, retriesOnly = false
       (a, b) =>
         Number(b.watch.announced) - Number(a.watch.announced) ||
         Number(b.urgent) - Number(a.urgent) ||
+        Number(b.watch.release.within) - Number(a.watch.release.within) ||
         Number(!!a.watch.checked) - Number(!!b.watch.checked) ||
         (a.watch.next ?? 0) - (b.watch.next ?? 0) ||
         a.id.localeCompare(b.id),

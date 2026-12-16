@@ -5,7 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { getSchedule } from '@/lib/admin/schedule-repository';
-import { scheduledTargets } from '@/lib/admin/refresh-plan';
+import { factTargets, scheduledTargets } from '@/lib/admin/refresh-plan';
 import { CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 
 export const maxDuration = 300; // same ceiling as the five existing re-crawl routes
@@ -42,6 +42,8 @@ export async function GET(request: Request) {
     if (!candidates.length) return NextResponse.json({ ran: false, reason: 'nothing_due' });
     const campIds = candidates.map((c) => c.id);
     const dateIds = new Set(candidates.filter(c => c.dateOnly).map(c => c.id));
+    // Early rechecks ask only for their expired facts, on the planned URL.
+    const factRechecks = factTargets(candidates);
 
     // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
     // this is a Vercel serverless route, which cannot launch headless Chromium (see
@@ -54,6 +56,7 @@ export async function GET(request: Request) {
         dateChecks: { ids: dateIds, captures: new Map() },
         retryUrls: new Map(candidates.map(c => [c.id, c.websiteUrl])),
       } : {}),
+      ...(factRechecks.size ? { factRechecks } : {}),
       triggeredBy: 'cron:scheduled-crawl',
       dueOnly: true,
       trigger: 'SCHEDULED',

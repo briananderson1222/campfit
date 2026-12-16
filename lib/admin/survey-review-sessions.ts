@@ -46,6 +46,50 @@ export class SurveyReviewSessionStaleError extends Error {
   }
 }
 
+/**
+ * The proposal's committed status no longer matches the status the caller
+ * loaded — typically an automatic skip/retirement, an apply or a newer crawl
+ * closed it while the review page was opening. Nothing was created, replaced
+ * or deleted. `currentStatus` is `null` when the proposal no longer exists.
+ * Extends the stale error so every existing route keeps surfacing it the
+ * same way.
+ */
+export class SurveyReviewProposalStatusChangedError extends SurveyReviewSessionStaleError {
+  readonly proposalId: string;
+  readonly expectedStatus: string;
+  readonly currentStatus: string | null;
+
+  constructor(opts: { proposalId: string; expectedStatus: string; currentStatus: string | null }) {
+    super(opts.currentStatus === null
+      ? 'This proposal no longer exists. No review session was opened.'
+      : `This proposal changed from ${opts.expectedStatus} to ${opts.currentStatus} while the review was opening. No review session was opened.`);
+    this.name = 'SurveyReviewProposalStatusChangedError';
+    this.proposalId = opts.proposalId;
+    this.expectedStatus = opts.expectedStatus;
+    this.currentStatus = opts.currentStatus;
+  }
+}
+
+/**
+ * Open (or reuse) the proposal's survey review session.
+ *
+ * Concurrency: the caller's `proposal` was read before any lock and may be
+ * stale. Every create/replace therefore happens only after, in order,
+ *   1. the per-session advisory lock (serializes openers), then
+ *   2. a `FOR SHARE` lock on the proposal row, then
+ *   3. a fresh read of the proposal in a statement that starts after (2).
+ * `FOR SHARE` conflicts with every status writer — apply and survey-event
+ * saves (`FOR UPDATE`), automatic exact-match skips and retirement
+ * (`FOR UPDATE` then `UPDATE`), and supersession by a newer crawl — so the
+ * status cannot change between the check and the insert. Those writers take
+ * the proposal lock before touching any session row and never take this
+ * advisory lock, so the order cannot deadlock against them.
+ *
+ * If the committed status differs from the caller's, nothing is written and
+ * `SurveyReviewProposalStatusChangedError` is thrown. Otherwise the existing
+ * session is judged and, if replaced, rebuilt against the committed proposal
+ * — never the caller's copy — so stale input cannot delete a current journal.
+ */
 export async function getOrCreateSurveyReviewSessionForProposal(
   proposal: CampChangeProposal,
   opts: { readonly actorId: string },
@@ -56,6 +100,7 @@ export async function getOrCreateSurveyReviewSessionForProposal(
     sessionName,
   });
 
+  // Read-only fast path: returns an existing row, never writes.
   if (existing && isSurveyReviewSessionFresh(existing, proposal)) {
     return existing;
   }
@@ -65,10 +110,22 @@ export async function getOrCreateSurveyReviewSessionForProposal(
   try {
     await client.query('BEGIN');
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`survey-session:${proposal.id}:${sessionName}`]);
+    await client.query(`SELECT id FROM "CampChangeProposal" WHERE id = $1 FOR SHARE`, [proposal.id]);
+
+    // A new statement after the lock: sees every status change that
+    // committed while this transaction waited.
+    const current = await readCommittedProposal(client, proposal);
+    if (!current || current.status !== proposal.status) {
+      throw new SurveyReviewProposalStatusChangedError({
+        proposalId: proposal.id,
+        expectedStatus: proposal.status,
+        currentStatus: current?.status ?? null,
+      });
+    }
 
     const lockedExisting = await findSurveyReviewSession({ proposalId: proposal.id, sessionName }, client);
 
-    if (lockedExisting && isSurveyReviewSessionFresh(lockedExisting, proposal)) {
+    if (lockedExisting && isSurveyReviewSessionFresh(lockedExisting, current)) {
       await client.query('COMMIT');
       return lockedExisting;
     }
@@ -77,7 +134,7 @@ export async function getOrCreateSurveyReviewSessionForProposal(
       await client.query(`DELETE FROM "SurveyReviewSession" WHERE id = $1`, [lockedExisting.id]);
     }
 
-    const snapshot = buildCampSurveyReviewQueueSession(proposal, {
+    const snapshot = buildCampSurveyReviewQueueSession(current, {
       actorId: opts.actorId,
       includeAppliedFields: true,
     });
@@ -93,17 +150,47 @@ export async function getOrCreateSurveyReviewSessionForProposal(
        VALUES ($1, $2, $3::jsonb, $4, $5::jsonb, $6, $7)
        RETURNING id, "proposalId", "sessionName", snapshot, "snapshotHash", binding, "proposalStatus",
                  "createdBy", "createdAt", "updatedAt", "appliedAt"`,
-      [proposal.id, sessionName, JSON.stringify(snapshot), snapshotHash, JSON.stringify(binding), proposal.status, opts.actorId],
+      [proposal.id, sessionName, JSON.stringify(snapshot), snapshotHash, JSON.stringify(binding), current.status, opts.actorId],
     );
 
     await client.query('COMMIT');
     return toSurveyReviewSessionRecord(inserted.rows[0]);
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw error;
   } finally {
     client.release();
   }
+}
+
+/**
+ * The caller's proposal overlaid with the committed values of every column
+ * the review snapshot is built from (the same columns `getProposal` reads).
+ * Display-only extras the caller loaded (campData, timeline, …) are kept;
+ * they never enter the snapshot.
+ */
+async function readCommittedProposal(
+  client: PoolClient,
+  proposal: CampChangeProposal,
+): Promise<CampChangeProposal | null> {
+  const result = await client.query(
+    `SELECT p.*, c.name AS "campName", c.slug AS "campSlug", c."communitySlug",
+            r."completedAt" AS "crawlCompletedAt"
+     FROM "CampChangeProposal" p
+     JOIN "Camp" c ON c.id = p."campId"
+     LEFT JOIN "CrawlRun" r ON r.id = p."crawlRunId"
+     WHERE p.id = $1`,
+    [proposal.id],
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    ...proposal,
+    ...row,
+    createdAt: toIsoString(row.createdAt),
+    reviewedAt: row.reviewedAt ? toIsoString(row.reviewedAt) : null,
+    crawlCompletedAt: row.crawlCompletedAt ? toIsoString(row.crawlCompletedAt) : null,
+  } as CampChangeProposal;
 }
 
 export async function getSurveyReviewSessionForProposal(opts: {

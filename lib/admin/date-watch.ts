@@ -6,6 +6,7 @@ import { campfitSessionVocabulary as vocabulary } from '@/lib/trust-vocabulary';
 import { agreedDates, bookingPage, discoveryRoot, type DatePage } from '@/lib/ingestion/date-discovery';
 import { refreshPlan, type RefreshRow } from './refresh-plan';
 import { replacementUrl } from '@/lib/ingestion/date-recovery';
+import { readSource, recoveryReads } from '@/lib/ingestion/read-methods';
 import { updateLockedCampFields, clearApprovedPageFingerprints } from './camp-repository';
 import { writeChangeLogs } from './changelog-repository';
 import { recordEvidenceOnLockedClient } from './claim-store';
@@ -106,7 +107,14 @@ export function recordDateCheck(selected: RefreshRow, pages: DatePage[]) {
     if ((!row.watch.due && !row.watch.observeDue) || !root || root !== pages[0]?.url ||
         selected.watch.observeOnly !== row.watch.observeOnly)
       throw new WatchConflict('Date check no longer due.');
-    const observations = row.watch.observeOnly || pages.some(p=>p.monitor) ? pages.map(page => ({...page, reviewOnly:true})) : pages;
+    // Method records steer later reads of this page only. Keep them only when
+    // they describe this page and its current browser requirement.
+    const [first, ...rest] = pages;
+    const reads = first.readSource === readSource(root, row.watch.requiresRender) &&
+      recoveryReads([{ at: new Date(), source: first.readSource, reads: first.reads }]).length === first.reads?.length;
+    const { readSource: _source, reads: _reads, ...plain } = first;
+    const checked = [reads ? first : plain, ...rest.map(({ readSource: _s, reads: _r, ...page }) => page)];
+    const observations = row.watch.observeOnly || pages.some(p=>p.monitor) ? checked.map(page => ({...page, reviewOnly:true})) : checked;
     const dates = agreedDates(root, row.watch.booking, observations, Date.now());
     const added: CampSchedule[] = [];
     if (dates.length && !row.pending && !row.hold && (await canAdd(db, row.id))) {

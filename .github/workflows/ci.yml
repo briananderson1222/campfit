@@ -272,34 +272,25 @@ jobs:
       - name: Verify Survey browser integration
         run: npm run verify:survey-browser
 
-  # Runs against a throwaway Postgres container: schema from the repo's
-  # migrations, rows from scripts/sql/ci-verify-admin-fixture.sql. No PG*
-  # secrets; DATABASE_URL is loopback with sslmode=disable.
+  # Runs against a throwaway PostgreSQL 16 cluster that scripts/ci-postgres.sh
+  # creates from the binaries preinstalled on ubuntu-24.04. That avoids Docker
+  # Hub pulls, which hit rate limits. Schema comes from the repo's migrations
+  # and rows from scripts/sql/ci-verify-admin-fixture.sql. No PG* secrets.
+  # DATABASE_URL is loopback with sslmode=disable.
   verify_admin:
     name: Verify admin platform
-    # Keep Chromium on the Ubuntu release supported by Playwright 1.60.
+    # Keep Chromium on the Ubuntu release supported by Playwright 1.60. Also
+    # provides the preinstalled PostgreSQL 16.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: validate
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: campfit_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/campfit_ci?sslmode=disable
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Start disposable PostgreSQL 16
+        run: bash scripts/ci-postgres.sh start campfit_ci DATABASE_URL
 
       # Reads the exact pnpm version from package.json's packageManager field.
       - name: Setup pnpm
@@ -324,37 +315,30 @@ jobs:
         run: npm run verify:admin
 
       - name: Exercise staff and family controls against isolated PostgreSQL
-        env:
-          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/campfit_audit_test?sslmode=disable
         run: |
+          : "${CAMPFIT_CI_PGPORT:?disposable PostgreSQL was not started}"
+          export TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:${CAMPFIT_CI_PGPORT}/campfit_audit_test?sslmode=disable"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE campfit_audit_test'
           pnpm exec playwright install chromium
           npm run test:admin-browser
 
+      - name: Stop disposable PostgreSQL 16
+        if: always()
+        run: bash scripts/ci-postgres.sh stop
+
   review_apply_unit_tests:
     name: Review Apply module tests (vitest, throwaway Postgres)
-    runs-on: ubuntu-latest
+    # Pinned because scripts/ci-postgres.sh uses this image's PostgreSQL 16.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: validate
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: campfit_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/campfit_test?sslmode=disable
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Start disposable PostgreSQL 16
+        run: bash scripts/ci-postgres.sh start campfit_test TEST_DATABASE_URL
 
       # Reads the exact pnpm version from package.json's packageManager field.
       - name: Setup pnpm
@@ -374,3 +358,7 @@ jobs:
 
       - name: Run vitest integration suite
         run: npm run test
+
+      - name: Stop disposable PostgreSQL 16
+        if: always()
+        run: bash scripts/ci-postgres.sh stop

@@ -1,0 +1,283 @@
+import { humanizeFieldName } from './survey-presentation';
+import type { RefreshRow } from './refresh-plan';
+import { lastAttempt, refreshAction, refreshNext, type NextStep } from './refresh-action';
+
+// One starting point for staff. Outstanding work is split by who moves it
+// next: a person (needs) or the scheduler (handled). Resolutions are a
+// separate audit trail and never count toward outstanding work.
+export const lanes = ['needs', 'handled', 'resolved'] as const;
+export type Lane = (typeof lanes)[number];
+export const laneTitles: Record<Lane, string> = {
+  needs: 'Needs you',
+  handled: 'Being handled',
+  resolved: 'Resolved',
+};
+
+export type WorkKind = 'proposal' | 'provider' | 'correction' | 'flag' | 'listing' | 'monitor';
+export const kindTitles: Record<WorkKind, string> = {
+  proposal: 'Camp changes',
+  provider: 'Provider changes',
+  correction: 'Listing corrections',
+  flag: 'Staff flags',
+  listing: 'Listing checks',
+  monitor: 'Monitored listings',
+};
+// Full queues for each kind. These keep the existing deep links.
+export const kindQueues: Record<WorkKind, string> = {
+  proposal: '/admin/review',
+  provider: '/admin/provider-review',
+  correction: '/admin/review?tab=reports',
+  flag: '/admin/trust',
+  listing: '/admin/crawls/coverage?view=check',
+  monitor: '/admin/crawls/coverage?view=routine',
+};
+
+export type WorkItem = {
+  key: string;
+  kind: WorkKind;
+  title: string;
+  area: string | null;
+  why: string;
+  /** When the item became outstanding. Null when no time was recorded. */
+  since: Date | null;
+  last: { at: Date; label: string } | null;
+  next: NextStep;
+  urgent?: boolean;
+  /** A reviewer has already saved decisions on this item. */
+  started?: boolean;
+};
+
+export type PendingProposal = {
+  id: string;
+  campId: string;
+  name: string;
+  area: string;
+  createdAt: Date;
+  fields: string[];
+  started: boolean;
+  runStarted: Date | null;
+};
+export type PendingProviderProposal = {
+  id: string;
+  providerId: string;
+  name: string;
+  area: string | null;
+  createdAt: Date;
+  fields: string[];
+};
+export type OpenCorrection = {
+  id: string;
+  campId: string;
+  name: string;
+  area: string;
+  type: string;
+  createdAt: Date;
+};
+export type OpenFlag = {
+  id: string;
+  entityType: string;
+  name: string | null;
+  area: string | null;
+  comment: string;
+  createdAt: Date;
+  href: string | null;
+};
+export type Deferred = { camp: string; revisit: Date; actor: string };
+
+export type Resolution = {
+  key: string;
+  kind: 'proposal' | 'provider' | 'correction' | 'flag' | 'source' | 'recovery' | 'dates';
+  title: string;
+  area: string | null;
+  outcome: string;
+  by: string;
+  automatic: boolean;
+  at: Date;
+  detail: string | null;
+  evidence: { label: string; href: string } | null;
+  trail: { label: string; href: string };
+};
+
+export type WorkInput = {
+  plan: RefreshRow[];
+  checks: Set<string>;
+  year: number;
+  proposals: PendingProposal[];
+  providers: PendingProviderProposal[];
+  corrections: OpenCorrection[];
+  flags: OpenFlag[];
+  deferred: Deferred[];
+  /** Start of each listing's current run of failed crawls, when recorded. */
+  failing: Map<string, Date>;
+};
+
+const reportTypes: Record<string, string> = {
+  WRONG_INFO: 'Family reported wrong information',
+  MISSING_INFO: 'Family reported missing information',
+  CAMP_CLOSED: 'Family reported the camp closed',
+  OTHER: 'Family sent a correction',
+};
+
+const listingReasons = new Set(['Ages differ on the new site', 'Provider moved', 'Evidence changed or expired']);
+
+function fieldList(fields: string[]) {
+  const names = fields.map(humanizeFieldName);
+  if (!names.length) return 'Proposed changes';
+  return names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '');
+}
+
+function byUrgencyThenAge(a: WorkItem, b: WorkItem) {
+  return (
+    Number(!!b.urgent) - Number(!!a.urgent) ||
+    (a.since?.getTime() ?? Infinity) - (b.since?.getTime() ?? Infinity) ||
+    a.key.localeCompare(b.key)
+  );
+}
+
+function byNextAuto(a: WorkItem, b: WorkItem) {
+  const at = (item: WorkItem) => (item.next.kind === 'auto' ? (item.next.at?.getTime() ?? 0) : 0);
+  return at(a) - at(b) || a.key.localeCompare(b.key);
+}
+
+/**
+ * Classify every outstanding item exactly once. Every open proposal is listed
+ * individually, even when one listing carries several. A listing with pending
+ * proposals is represented by those proposals rather than a second row.
+ */
+export function buildWork(input: WorkInput) {
+  const decisions = new Map(input.plan.map((row) => [row.id, refreshAction(row, input.checks.has(row.id), input.year)]));
+  const rows = new Map(input.plan.map((row) => [row.id, row]));
+  const deferred = new Map(input.deferred.map((d) => [d.camp, d]));
+  const needs: WorkItem[] = [];
+  const handled: WorkItem[] = [];
+
+  for (const p of input.proposals) {
+    const row = rows.get(p.campId);
+    const decision = decisions.get(p.campId);
+    // The listing-level reason explains conflicts and moves. Field names
+    // explain an ordinary proposal.
+    const why =
+      decision?.group === 'review' && listingReasons.has(decision.reason)
+        ? decision.reason + ' · ' + fieldList(p.fields)
+        : fieldList(p.fields);
+    needs.push({
+      key: 'proposal:' + p.id,
+      kind: 'proposal',
+      title: p.name,
+      area: p.area,
+      why,
+      since: p.createdAt,
+      last: row ? lastAttempt(row) : p.runStarted ? { at: p.runStarted, label: 'Crawl proposed changes' } : null,
+      next: {
+        kind: 'action',
+        label: p.started ? 'Continue review' : 'Review evidence',
+        href: '/admin/review/' + encodeURIComponent(p.id) + '?campId=' + encodeURIComponent(p.campId),
+      },
+      urgent: row?.urgent,
+      started: p.started,
+    });
+  }
+
+  for (const p of input.providers)
+    needs.push({
+      key: 'provider:' + p.id,
+      kind: 'provider',
+      title: p.name,
+      area: p.area,
+      why: fieldList(p.fields),
+      since: p.createdAt,
+      last: null,
+      next: { kind: 'action', label: 'Review provider change', href: '/admin/provider-review/' + encodeURIComponent(p.id) },
+    });
+
+  for (const c of input.corrections)
+    needs.push({
+      key: 'correction:' + c.id,
+      kind: 'correction',
+      title: c.name,
+      area: c.area,
+      why: reportTypes[c.type] ?? reportTypes.OTHER,
+      since: c.createdAt,
+      last: rows.get(c.campId) ? lastAttempt(rows.get(c.campId)!) : null,
+      next: { kind: 'action', label: 'Investigate correction', href: '/admin/review?tab=reports' },
+    });
+
+  for (const f of input.flags)
+    needs.push({
+      key: 'flag:' + f.id,
+      kind: 'flag',
+      title: f.name ?? 'Deleted record',
+      area: f.area,
+      why: f.comment.length > 140 ? f.comment.slice(0, 139) + '…' : f.comment,
+      since: f.createdAt,
+      last: null,
+      next: { kind: 'action', label: 'Resolve flag', href: '/admin/trust' },
+    });
+
+  for (const row of input.plan) {
+    const decision = decisions.get(row.id)!;
+    if (decision.group === 'review') continue;
+    const later = deferred.get(row.id);
+    const item: WorkItem = {
+      key: 'listing:' + row.id,
+      kind: decision.group === 'check' ? 'listing' : 'monitor',
+      title: row.name || 'Unnamed listing',
+      area: row.area,
+      why: decision.reason,
+      // Only a recorded failure dates a check. Unknown starts stay undated.
+      since: decision.group === 'check' ? (input.failing.get(row.id) ?? null) : null,
+      last: lastAttempt(row),
+      next: refreshNext(row, decision),
+      urgent: row.urgent,
+    };
+    // A staff reminder is a scheduled return, not an automatic fix.
+    if (decision.group === 'routine' && later && later.revisit.getTime() > Date.now()) {
+      item.why = 'Staff asked to check later · ' + decision.reason;
+      item.next = { kind: 'auto', label: 'Returns to Listing checks', at: later.revisit };
+    }
+    (decision.group === 'check' ? needs : handled).push(item);
+  }
+
+  return { needs: needs.sort(byUrgencyThenAge), handled: handled.sort(byNextAuto) };
+}
+
+export function groupByKind(items: WorkItem[]) {
+  const groups = new Map<WorkKind, WorkItem[]>();
+  for (const item of items) groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
+  return [...groups].map(([kind, list]) => ({ kind, items: list }));
+}
+
+const day = 86400000;
+
+/**
+ * Current age of outstanding work. This is a snapshot, not history. Items
+ * without a recorded start are reported separately rather than as new.
+ */
+export function ageSummary(items: WorkItem[], now = Date.now()) {
+  const dated = items.filter((item) => item.since);
+  const ages = dated.map((item) => Math.max(0, (now - item.since!.getTime()) / day)).sort((a, b) => a - b);
+  const median = ages.length
+    ? ages.length % 2
+      ? ages[(ages.length - 1) / 2]
+      : (ages[ages.length / 2 - 1] + ages[ages.length / 2]) / 2
+    : null;
+  const kinds = groupByKind(dated).map(({ kind, items: list }) => ({
+    kind,
+    count: list.length,
+    oldest: Math.max(...list.map((item) => (now - item.since!.getTime()) / day)),
+  }));
+  return {
+    open: items.length,
+    dated: ages.length,
+    undated: items.length - ages.length,
+    median,
+    oldest: ages.length ? ages[ages.length - 1] : null,
+    over7: ages.filter((age) => age > 7).length,
+    over30: ages.filter((age) => age > 30).length,
+    kinds: kinds.sort((a, b) => b.oldest - a.oldest),
+  };
+}
+
+export function parseLane(value: string | undefined): Lane {
+  return (lanes as readonly string[]).includes(value ?? '') ? (value as Lane) : 'needs';
+}

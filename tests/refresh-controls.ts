@@ -88,3 +88,38 @@ export async function expectCrawlFollowUp(page: Page) {
     await expect(shared.first()).toBeVisible();
   }
 }
+
+// The dashboard starting point. Lanes are links, so they work before
+// hydration and keep the activity period.
+export async function openWorkLane(page: Page, name: 'Needs you' | 'Being handled' | 'Resolved') {
+  const lanes = page.getByRole('navigation', { name: 'Work status' });
+  const lane = lanes.getByRole('link', { name: new RegExp('^\\d+\\+? ?' + name + '$') });
+  await lane.click();
+  await expect(lane).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('region', { name: 'Work', exact: true }).getByRole('heading', { name, exact: true })).toBeVisible();
+}
+
+// Every outstanding row explains itself and names who moves it next: a
+// single staff action link, or the automatic step, never both and never a
+// repeated text copy of the action.
+export async function expectWorkRows(page: Page) {
+  const work = page.getByRole('region', { name: 'Work', exact: true });
+  const rows = work.locator('li[data-work-kind]');
+  for (const row of (await rows.all()).slice(0, 12)) {
+    await expect(row.locator('dt', { hasText: 'Why' })).toBeVisible();
+    await expect(row.locator('dt', { hasText: 'Why' }).locator('xpath=following-sibling::dd[1]')).toHaveText(/\S/);
+    await expect(row.locator('dt', { hasText: 'Last attempt' })).toBeVisible();
+    await expect(row).not.toContainText('Needs a person');
+    const auto = row.locator('dt', { hasText: 'Automatic next step' });
+    const actions = row.getByRole('link');
+    if (await auto.count()) {
+      await expect(auto.locator('xpath=following-sibling::dd[1]')).toHaveText(/\S/);
+      await expect(actions).toHaveCount(0);
+    } else {
+      await expect(actions).toHaveCount(1);
+      await expect(actions).toHaveAttribute('href', /^\/admin\//);
+      expect((await actions.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+  }
+  return rows.count();
+}

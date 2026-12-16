@@ -8,6 +8,7 @@ import { buildSnapshotSourceRef, fetchSource, type RenderImpl, type RobotsRules 
 import { createGuardedFetch, EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 import { denverDate, summerYear } from '@/lib/types';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
+import { browserFallback, browserOutcome, readSource, staticOutcome, type MethodRead, type ReadMethod } from './read-methods';
 import { CAMPFIT_FETCH_USER_AGENT, createCampfitSnapshotStore } from './traverse-snapshot-store';
 
 import {
@@ -95,6 +96,9 @@ export type DatePage = {
   hints?: string[];
   widgetDays?: string[];
   conflict?: boolean;
+  // Saved provider page only: how it was read, for later method preference.
+  readSource?: string;
+  reads?: MethodRead[];
 };
 function same(a: unknown, b: string) {
   return !!b.trim() && typeof a === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -364,20 +368,45 @@ export function dateReader(renderImpl?: RenderImpl, store = createCampfitSnapsho
     if (cache.size > 12) cache.delete(cache.keys().next().value!);
     return pending;
   }
-  return async (id: string, root: string, booking: string | null, subject: Subject, requiresRender = false) => {
+  // `order` comes from the bound read history in the refresh plan. It only
+  // changes which method tries the saved provider page first. A required
+  // browser, robots and every guard on discovered links are unchanged.
+  async function provider(sourceId: string, url: string, requiresRender: boolean, order?: readonly ReadMethod[]) {
+    if (requiresRender || !renderImpl || order?.[0] !== 'browser') {
+      const result = await read(sourceId, url, false, renderImpl, requiresRender);
+      return { result, reads: requiresRender ? browserOutcome(result) : staticOutcome(result, !!renderImpl) };
+    }
+    const first = await read(sourceId, url, false, renderImpl, true);
+    const reads = browserOutcome(first);
+    if (!browserFallback(first.error)) return { result: first, reads };
+    // One ordinary request, without a second browser attempt.
+    const result = await read(sourceId, url);
+    return { result, reads: [...reads, ...staticOutcome(result, false)] };
+  }
+  return async (
+    id: string,
+    root: string,
+    booking: string | null,
+    subject: Subject,
+    requiresRender = false,
+    order?: readonly ReadMethod[],
+  ) => {
     const urls = [root],
       pages: DatePage[] = [];
     let replacement: DatePage['replacement'];
     for (const url of urls) {
       // Browser access is for the saved provider only, never a discovered link.
-      const provider = url === root && !bookingPage(url);
-      const { html, moved, ...meta } = await read(
-        'dates-' + id + '-' + pages.length, url, false, provider ? renderImpl : undefined, provider && requiresRender,
-      );
+      const saved = url === root && !bookingPage(url);
+      const sourceId = 'dates-' + id + '-' + pages.length;
+      const { result, reads } = saved
+        ? await provider(sourceId, url, requiresRender, order)
+        : { result: await read(sourceId, url), reads: undefined };
+      const { html, moved, ...meta } = result;
       const redirect = moved && url === root ? movedPage(root, moved, subject.provider) : undefined;
       pages.push({
         url,
         ...meta,
+        ...(reads ? { readSource: readSource(root, requiresRender), reads } : {}),
         replacement,
         movedHost: redirect?.host,
         ...(redirect && monitorEligible(root,subject,Date.now(),redirect.host) ? { moveChecked: true } : {}),

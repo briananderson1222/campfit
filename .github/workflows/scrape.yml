@@ -56,6 +56,39 @@ jobs:
       cancel-in-progress: false
 
     steps:
+      # Public logs print each step's env block. Mask every free-text input
+      # (camp slugs, source and cutoff run) before any later step receives
+      # it. Read the event file directly so this step never echoes a value,
+      # and register each line and each comma-separated item. A mask covers
+      # one line only, so a multi-line value is masked line by line and then
+      # rejected before any step can print it. Scheduled runs have no inputs
+      # and pass through. See docs/public-workflow-privacy.md.
+      - name: Mask operator selections
+        run: |
+          set -eo pipefail
+          mask() {
+            local value="${1//%/%25}"
+            if [[ -n "${value//[[:space:]]/}" ]]; then echo "::add-mask::$value"; fi
+          }
+          multiline=0
+          for key in camp_slugs source cutoff_run; do
+            lines="$(jq -r --arg key "$key" '.inputs[$key] // "" | tostring | gsub("\r\n?"; "\n") | split("\n") | length' "$GITHUB_EVENT_PATH")"
+            if (( lines > 1 )); then multiline=1; fi
+            while IFS= read -r line; do
+              mask "$line"
+              IFS=',' read -ra items <<< "$line"
+              for item in "${items[@]}"; do
+                item="${item#"${item%%[![:space:]]*}"}"
+                item="${item%"${item##*[![:space:]]}"}"
+                mask "$item"
+              done
+            done < <(jq -r --arg key "$key" '.inputs[$key] // "" | tostring | gsub("\r\n?"; "\n")' "$GITHUB_EVENT_PATH")
+          done
+          if (( multiline )); then
+            echo "::error::Camp slugs, source and cutoff run must each be one line."
+            exit 1
+          fi
+
       - name: Validate cutoff selection
         if: >-
           (inputs.operation == 'retry-cutoffs' && inputs.cutoff_run == '') ||

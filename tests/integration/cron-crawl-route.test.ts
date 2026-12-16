@@ -29,8 +29,11 @@ vi.mock('@/lib/admin/schedule-repository', () => ({
   getSchedule: (...args: unknown[]) => getSchedule(...args),
 }));
 
+// Partial mock: only the DB-backed resolver is stubbed. `factTargets` stays
+// the real helper so the route's fact-recheck wiring is exercised for real.
 const scheduledTargets = vi.fn();
-vi.mock('@/lib/admin/refresh-plan', () => ({
+vi.mock('@/lib/admin/refresh-plan', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/refresh-plan')>()),
   scheduledTargets: (...args: unknown[]) => scheduledTargets(...args),
 }));
 
@@ -146,6 +149,10 @@ describe('GET /api/cron/crawl', () => {
     expect(opts.campIds).toEqual(candidates.map((c) => c.id));
     expect(opts.campIds).toHaveLength(5);
     expect(opts.limit).toBe(5);
+    // Ordinary targets only: no date-only or fact-recheck scoping is attached.
+    expect(opts).not.toHaveProperty('dateChecks');
+    expect(opts).not.toHaveProperty('retryUrls');
+    expect(opts).not.toHaveProperty('factRechecks');
 
     expect(data).toEqual({
       ran: true,
@@ -155,6 +162,51 @@ describe('GET /api/cron/crawl', () => {
       errorCount: 0,
       newProposals: 3,
     });
+  });
+
+  it('scopes a mixed scheduled set exactly: ordinary stays unscoped, date-only gets date checks, fact targets get facts bound to their planned URL', async () => {
+    getSchedule.mockResolvedValue({
+      id: 'default',
+      enabled: true,
+      priority: 'stale',
+      batchSize: 3,
+      updatedAt: '2026-07-06T00:00:00.000Z',
+      updatedBy: null,
+    });
+    scheduledTargets.mockResolvedValue([
+      { id: 'camp-plain', websiteUrl: 'https://plain.example.com/', dateOnly: false },
+      { id: 'camp-dates', websiteUrl: 'https://dates.example.com/calendar', dateOnly: true },
+      { id: 'camp-facts', websiteUrl: 'https://facts.example.com/programs/summer', dateOnly: false, facts: ['pricing', 'ageGroups'] },
+    ]);
+    runCrawlPipeline.mockResolvedValue({
+      id: 'run-mixed', status: 'COMPLETED', processedCamps: 3, errorCount: 0, newProposals: 0,
+    });
+
+    const res = await GET(cronRequest());
+    expect(res.status).toBe(200);
+
+    expect(runCrawlPipeline).toHaveBeenCalledTimes(1);
+    const [opts] = runCrawlPipeline.mock.calls[0];
+    expect(opts.campIds).toEqual(['camp-plain', 'camp-dates', 'camp-facts']);
+    expect(opts.trigger).toBe('SCHEDULED');
+    expect(opts.dueOnly).toBe(true);
+    expect(opts.limit).toBe(3);
+
+    // Only the date-only target is scoped to date checks.
+    expect(opts.dateChecks.ids).toEqual(new Set(['camp-dates']));
+    expect(opts.dateChecks.captures).toEqual(new Map());
+    // Retry URLs bind each candidate to its own planned URL.
+    expect(opts.retryUrls).toEqual(new Map([
+      ['camp-plain', 'https://plain.example.com/'],
+      ['camp-dates', 'https://dates.example.com/calendar'],
+      ['camp-facts', 'https://facts.example.com/programs/summer'],
+    ]));
+    // Only the fact target is narrowed, to its expired facts on its planned URL.
+    expect(opts.factRechecks).toEqual(new Map([
+      ['camp-facts', { url: 'https://facts.example.com/programs/summer', facts: ['pricing', 'ageGroups'] }],
+    ]));
+    expect(opts.factRechecks.has('camp-plain')).toBe(false);
+    expect(opts.factRechecks.has('camp-dates')).toBe(false);
   });
 
   it('passes through the schedule\'s own priority/batchSize (never_crawled, batchSize 10) unchanged to the resolver', async () => {
