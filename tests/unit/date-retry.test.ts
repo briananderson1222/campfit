@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { dateRetryProgram } from '@/lib/admin/date-retry';
+import { dateRetryDecision, dateRetryProgram } from '@/lib/admin/date-retry';
 
 it('offers model-free checks only for supported, unchanged, dated programs with no open review', () => {
   const url = 'https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration';
@@ -37,6 +37,35 @@ it('offers model-free checks only for supported, unchanged, dated programs with 
     { campName: 'Another program' },
     { communitySlug: 'boulder' },
     { latestError: 'timeout' },
+  ])
+    expect(dateRetryProgram({ ...row, ...change }, 2027)).toBeUndefined();
+});
+
+it('only recovers the original URL guard for a reviewed provider journey', () => {
+  const url = 'https://artgaragedenver.com/summer-camp';
+  const row = {
+    campName: 'The Art Garage • Summer Art Camps',
+    campSlug: 'art-garage',
+    communitySlug: 'denver',
+    hasSeasonDates: true,
+    pendingReview: false,
+    requiresRender: false,
+    hasWebsite: true,
+    websiteUrl: url,
+    latestUrl: url,
+    latestError: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.',
+  };
+  expect(dateRetryProgram(row, 2027)?.heading).toBe(row.campName);
+  expect(dateRetryDecision({ ...row, requiresRender: true }, 2027).blocker).toBe('browserRequired');
+  expect(dateRetryDecision({ ...row, pendingReview: true }, 2027).blocker).toBe('pendingReview');
+  for (const change of [
+    { pendingReview: true },
+    { requiresRender: true },
+    { latestUrl: url + '/' },
+    { latestError: 'traverse-recrawl:program-mismatch: sessions 1/2/0/0' },
+    { latestError: 'traverse-recrawl:program-mismatch: Schedule page moved.' },
+    { latestError: 'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.' },
+    { campName: 'New Camp' },
   ])
     expect(dateRetryProgram({ ...row, ...change }, 2027)).toBeUndefined();
 });

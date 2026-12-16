@@ -213,3 +213,24 @@ it('requires the complete Art Garage season, including its shortened holiday wee
   ])
     expect(check(bad)).not.toBe(true);
 });
+
+it('requires every reviewed hop, including intermediate paths, and rejects unreviewed moves', async () => {
+  const { matchesScheduleRoute } = await import('@/lib/ingestion/schedule-route');
+  const start = 'https://tadagymnastics.com/camps/';
+  const via = 'https://tadagymnastics.com/camps';
+  const url = 'https://www.tadagymnastics.com/camps';
+  const redirects = [start, via];
+  expect(matchesScheduleRoute(start, { url, redirects })).toBe(true);
+  for (const snapshot of [
+    { url: start },
+    { url },
+    { url, redirects: [start] },
+    { url, redirects: [via, start] },
+    { url, redirects: [start, 'https://other.test/', via] },
+    { url: url + '?other=1', redirects },
+  ])
+    expect(matchesScheduleRoute(start, snapshot)).toBe(false);
+  const pdf = 'https://example.test/calendar.pdf';
+  expect(matchesScheduleRoute(pdf, { url: pdf })).toBe(true);
+  expect(matchesScheduleRoute(pdf, { url: pdf, redirects: [pdf] })).toBe(false);
+});

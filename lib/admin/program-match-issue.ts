@@ -1,9 +1,24 @@
-export function scheduleIssue(error:string){
-  const counts=/^traverse-recrawl:program-mismatch: sessions (\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(error);
-  if(!counts)return;
-  const [,same,added,missing,changed]=counts;
-  return {label:'Schedule differs',detail:
-    [same+' matched',added+' provider only',missing+' listing only',changed+' changed'].join(' · ')+'. Check both schedules before editing. A renamed session can appear on both sides.'};
+import { changedRoute } from '@/lib/ingestion/schedule-route';
+
+export function scheduleIssue(error: string) {
+  if (error === changedRoute)
+    return {
+      title: 'Where is the schedule now?',
+      label: 'Schedule link moved',
+      detail:
+        'Open the provider site and confirm the new page lists this program and location before saving its link.',
+    };
+  const counts = /^traverse-recrawl:program-mismatch: sessions (\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(error);
+  if (!counts) return;
+  const [, same, added, missing, changed] = counts;
+  return {
+    title: 'Which sessions changed?',
+    label: 'Schedule differs',
+    detail:
+      [same + ' matched', added + ' provider only', missing + ' listing only', changed + ' changed'].join(
+        ' · ',
+      ) + '. Check both schedules before editing. A renamed session can appear on both sides.',
+  };
 }
 
 // Historical errors can contain arbitrary source text. Only expose known

@@ -104,7 +104,9 @@ async function report() {
       const plan = await refreshPlan(undefined, client);
       console.log('Public coverage', JSON.stringify(coverageSummary(plan)));
       const eligible = plan.filter(row => row.dateOnly && row.watch.slug);
+      const browser = plan.filter(row => row.visible && row.problem && row.dates && row.watch.requiresRender && row.watch.slug);
       console.log('Scheduled date recovery', JSON.stringify({
+        browserRequired: browser.map(row => createHash('sha256').update(row.watch.slug!).digest('hex').slice(0,10)),
         eligible: eligible.length, due: eligible.filter(row => row.due).length,
         keys: eligible.map(row => createHash('sha256').update(row.watch.slug!).digest('hex').slice(0,10)),
       }));

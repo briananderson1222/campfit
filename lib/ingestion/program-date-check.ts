@@ -1,3 +1,4 @@
+import { changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareRegistration } from './registration-tables';
 import { linkedCalendar, compareEvidenceDigest, compareScheduleEvidence } from './schedule-evidence';
 import { compareCatalog } from './catalog-schedules';
@@ -217,17 +218,18 @@ async function capture(opts: DateRequest, pdfUrl?: string) {
   );
   if (!snapshot || error)
     return { error: (error?.kind ?? 'no-snapshot') + ': Could not read the program page.' };
+  if (!matchesScheduleRoute(url, snapshot)) return { error: changedRoute };
   if (
-    snapshot.url !== url ||
     snapshot.contentType !== (pdfUrl ? 'pdf' : 'html') ||
     snapshot.status !== 200 ||
     (pdfUrl && (!snapshot.bodyBytes || snapshotIntegrityProblem(snapshot)))
   )
-    return { error: 'traverse-recrawl:program-mismatch: Check the provider URL and page format.' };
+    return { error: 'traverse-recrawl:program-mismatch: Schedule format or document integrity changed.' };
   await opts.store.put(snapshot);
   return {
     text: pdfUrl ? '' : prepareAndChunk(snapshot.body, 'html').fullText,
     html: snapshot.body,
+    finalUrl: snapshot.url,
     ref: buildSnapshotSourceRef(snapshot),
     hash: snapshot.bodyHash,
   };
@@ -254,7 +256,7 @@ export async function checkProgram(
       link =
         program.reader === 'cu'
           ? linkedBoulderSchedule(data.html, opts.websiteUrl, program.ages)?.url
-          : linkedCalendar(data.html, opts.websiteUrl, program.documentUrl, program.label);
+          : linkedCalendar(data.html, data.finalUrl, program.documentUrl, program.label);
       if (link) {
         const pdf = pages.get(link) ?? capture(opts, link);
         pages.set(link, pdf);

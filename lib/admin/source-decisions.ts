@@ -132,7 +132,7 @@ function finding(row: Issue, website: string | null) {
       detail: 'Check for a different name or a new season page. The crawler couldn’t read any programs.',
     };
   const delta=scheduleIssue(row.error??'');
-  if(delta)return {...delta,title:'Which sessions changed?'};
+  if (delta) return delta;
   if (kind === 'PROGRAM_MISMATCH')
     return {
       title: 'Is this the right program and season?',
