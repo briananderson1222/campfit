@@ -25,7 +25,8 @@ import {
   Users,
   Sunset,
 } from "lucide-react";
-import { getCampBySlug, getCampSlugs } from "@/lib/camp-repository";
+import { getCampBySlug, getCampSlugs, getProviderListings } from "@/lib/camp-repository";
+import { ProviderListings } from "@/components/provider-listings";
 import {
   CATEGORY_LABELS,
   STATUS_CONFIG,
@@ -110,6 +111,7 @@ export default async function CommunityDetailPage(
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const everySession = (await loadEverySession(params.slug))?.schedules ?? camp.schedules;
   const trust = trustStatus(camp);
+  const siblings = await getProviderListings(camp);
   // Include the sessions the calendar is not offering: their dates were read too.
   const checks = await publicDateChecks([{ ...camp, schedules: everySession }]);
   const dateChecks = checkedDays(camp, checks);
@@ -390,6 +392,8 @@ export default async function CommunityDetailPage(
               </div>
             </section>
           )}
+
+          {siblings && <ProviderListings camp={camp} provider={siblings.provider} listings={siblings.listings} />}
         </div>
 
         {/* Right column — sidebar */}

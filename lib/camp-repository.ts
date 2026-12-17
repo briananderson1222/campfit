@@ -106,6 +106,29 @@ export async function getCampBySlug(slug: string, everySession = false): Promise
 }
 
 /**
+ * A provider's other public listings in the same community, so its summer
+ * and school-break programs read as one provider without being one record.
+ */
+export async function getProviderListings(
+  camp: Pick<Camp, 'id' | 'providerId' | 'communitySlug'>,
+): Promise<{ provider: string; listings: Camp[] } | null> {
+  if (!camp.providerId || !camp.communitySlug) return null;
+  const pool = getPool();
+  const [owner, result] = await Promise.all([
+    pool.query<{ name: string }>(
+      `SELECT trim(name) AS name FROM "Provider" WHERE id = $1 AND "communitySlug" = $2 AND "archivedAt" IS NULL`,
+      [camp.providerId, camp.communitySlug]),
+    pool.query<Camp>(
+      `${CAMPS_WITH_RELATIONS_SQL} AND c."providerId" = $1 AND c."communitySlug" = $2 AND c.id <> $3
+       GROUP BY c."id" ORDER BY c."name", c."id"`,
+      [camp.providerId, camp.communitySlug, camp.id]),
+  ]);
+  const provider = owner.rows[0]?.name;
+  if (!provider || !result.rows.length) return null;
+  return { provider, listings: result.rows.map(row => publicAvailability(row)) };
+}
+
+/**
  * Fetch camps filtered by community, category and/or camp type.
  * Full-text and age filtering is done client-side after fetching.
  */
