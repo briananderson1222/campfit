@@ -1,4 +1,4 @@
-import { aftercareLabel, pickupTimes } from './aftercare';
+import { aftercareLabel, isPickupTime } from './aftercare';
 import { areas, areaName } from './communities';
 import { selectedValues, parseSelection } from '@kontourai/directory';
 import { AGE_RANGES, CATEGORY_LABELS, CAMP_TYPE_LABELS, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks, type CampFilters } from './types';
@@ -20,7 +20,7 @@ export function parsePreferences(input: unknown, options: ReturnType<typeof brow
     campType: options.campTypes.map(([key]) => key as keyof typeof CAMP_TYPE_LABELS),
     city: options.cities,
     neighborhood: options.locations,
-    aftercare: pickupTimes,
+    aftercare: isPickupTime(rest.aftercare) ? [rest.aftercare] : [],
     dayHours: ['09-16'] as const,
     grade: AGE_RANGES.map(range => range.minGrade),
     maxCost: [200, 300, 500],

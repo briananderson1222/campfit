@@ -1,3 +1,4 @@
+import { priorityLead } from '@/lib/admin/aftercare-drafts';
 import { leadReview } from '@/lib/admin/provider-lead-review';
 import { QueueStatus } from '@/components/admin/queue-status';
 import { AdminHeading } from '@/components/admin/workspace';
@@ -10,7 +11,7 @@ import { venueCity } from '@/lib/venue';
 import { directory, areaName, staffAreas } from '@/lib/communities';
 import { QueueFilters } from '@/components/admin/queue-filters';
 import { requireAdminAccess } from '@/lib/admin/access';
-import { getDirectory, getDirectoryHistory, type DirectoryRecord } from '@/lib/admin/directory-repository';
+import { getDirectory, getDirectoryHistory, missingPickupSessions, type DirectoryRecord } from '@/lib/admin/directory-repository';
 import { pendingSessionSourceChecks, type SessionSourceCheck } from '@/lib/admin/session-source-checks';
 import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { safeExternalHref } from '@/lib/admin/safe-url';
@@ -33,6 +34,7 @@ const filters = {
   verified: 'Verified',
   dates: 'Missing dates',
   hours: 'Missing hours',
+  care: 'Check aftercare',
   ages: 'Missing ages or grades',
   stale: 'No crawl in 30 days',
   retries: 'Repeated crawl problems',
@@ -247,6 +249,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const sourceChecks = tab === 'season' && filter === 'sources'
     ? await pendingSessionSourceChecks(scope, year)
     : new Map<string, SessionSourceCheck[]>();
+  const care = tab==='season' ? await missingPickupSessions(scope,year) : new Map<string,string[]>();
   const groups = {
     sources: live.filter(r => !r.verified && sourceChecks.has(r.id)).sort((a, b) =>
       Number(!!a.reviews) - Number(!!b.reviews) || impact(a,b)),
@@ -255,6 +258,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
     verification: live.filter(r => !r.verified).sort((a, b) =>
       Number(!!b.upcoming) - Number(!!a.upcoming) || impact(a,b)),
     dates: live.filter((r) => !r.upcoming),
+    care: live.filter(r=>care.has(r.id)).sort(impact),
     hours: live.filter(r => r.missingHours > 0).sort((a,b) =>
       b.missingHours - a.missingHours || impact(a,b)),
     ages: live.filter(r=>!r.ages),
@@ -335,6 +339,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
         : tab === 'providers'
           ? candidates
               .filter((c) => matches(c.name, c.city, c.websiteUrl, c.sourceLabel))
+              .sort((a,b)=>Number(priorityLead(b))-Number(priorityLead(a)))
               .map((c) => (
                 <article key={c.id} className="space-y-2">
                   <p className="font-bold">
@@ -344,6 +349,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                     {c.sourceLabel} · <Source url={c.websiteUrl} />
                   </p>
                   {c.provenanceExcerpt && <p>{c.provenanceExcerpt}</p>}
+                  {priorityLead(c) && <p className="font-semibold">Aftercare until 5 PM · Two location drafts prepared for staff review after onboarding.</p>}
                   <LeadNotes lead={c} />
                   {c.possibleDuplicateOfName && (
                     <p className="text-amber-800">Possible duplicate of {c.possibleDuplicateOfName}</p>
@@ -406,6 +412,9 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                       </Link>
                     )}
                     {!r.draft && <DecisionForm id={r.id} kind="camp" version={r.version} action="hold" />}
+                    {filter==='care' && care.has(r.id) && <a className="btn-secondary text-xs" href={editor('camp',r.id)+'#schedule-'+encodeURIComponent(care.get(r.id)![0])}>
+                      Check pickup times ({care.get(r.id)!.length})
+                    </a>}
                     {filter === 'hours' && r.firstMissingHours ? (
                       <a className="btn-secondary text-xs"
                         href={editor('camp', r.id) + '#schedule-' + encodeURIComponent(r.firstMissingHours)}>
@@ -475,6 +484,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
             Check the program address and drop-off city against the provider page. An overnight camp can serve
             families from another area. Keep the venue city accurate even when the directory area differs.
           </p>}
+          {filter==='care' && <p className="text-sm">Only day programs with sessions missing a usable late pickup time are shown. Check the source for each track. Leave the time blank if care is unavailable or uncertain.</p>}
           {filter === 'hours' && <p className="text-sm">
             {missingHours} {missingHours === 1 ? 'session has' : 'sessions have'} no start or end time.
             Camps marked Sleepaway are excluded. Sessions with several tracks or overnight guidance may still need review. Check regular hours with the provider.

@@ -1,5 +1,6 @@
 "use client";
 
+import { aftercareEnd, pickupOptions } from '@/lib/aftercare';
 import { AftercareFilter } from './aftercare-filter';
 import { PlacesPicker } from './places-picker';
 import { placesPath, type Places } from '@/lib/places';
@@ -88,6 +89,13 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   }, [camps, effective, search, sort, near]);
 
   const inRange = useMemo(() => near ? withinRadius(camps, near, camp => camp).matches : camps, [camps, near]);
+  const pickupChoices = useMemo(() => {
+    // Derive the choices before applying pickup so a later choice never hides earlier ones.
+    const rows = effective.aftercare
+      ? searchCamps(inRange, { ...effective, query: search, aftercare: undefined })
+      : results;
+    return pickupOptions(rows.flatMap(row => row.dates.map(aftercareEnd)), effective.aftercare);
+  }, [inRange, effective, search, results]);
   const filtered = !!near || !!query.trim() || Object.values(filters).some(v => v !== undefined);
   const calendarRows = useMemo(() => calendar
     ? results.slice(0, limit).map(({camp, dates}) => calendarCamp({...camp,schedules:dates})) : [],
@@ -184,7 +192,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
               className={cn(chip(filters.category === key), options.categories.length > 5 && "hidden md:inline-flex")}>{label}</button>
           ))}
         </div>
-        <AftercareFilter disabled={!ready || pending} value={filters.aftercare} change={aftercare => setFilters(f => ({...f, aftercare}))} />
+        <AftercareFilter options={pickupChoices} disabled={!ready || pending} value={filters.aftercare} change={aftercare => setFilters(f => ({...f, aftercare}))} />
         {filters.dayHours && <p className="my-3 text-sm">Only sessions with listed hours starting by 9 AM and ending at or after 4 PM. Check individual days and breaks. Optional care is excluded.</p>}
         <CampFiltersPanel options={options} weeks={weeks} filters={filters} statewide={!!initialPlaces}
           onFiltersChange={setFilters}/>

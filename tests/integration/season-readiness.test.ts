@@ -41,8 +41,12 @@ it('applies sourced tuition and new listings once, leaves mismatches out and rec
     await applyColoradoRelease(db, client);
     await applyColoradoRelease(db, client);
     expect((await db.query('SELECT * FROM "CampPricing" WHERE "campId" LIKE \'cu-%\'')).rowCount).toBe(76);
-    expect((await db.query('SELECT * FROM "CampPricing" WHERE "campId" NOT LIKE \'cu-%\'')).rowCount).toBe(28);
-    expect((await db.query('SELECT * FROM "CampSchedule" WHERE "campId" NOT LIKE \'cu-%\'')).rowCount).toBe(30);
+    expect((await db.query('SELECT * FROM "CampPricing" WHERE "campId" NOT LIKE \'cu-%\'')).rowCount).toBe(
+      28,
+    );
+    expect((await db.query('SELECT * FROM "CampSchedule" WHERE "campId" NOT LIKE \'cu-%\'')).rowCount).toBe(
+      30,
+    );
     expect(
       (
         await db.query(
@@ -66,7 +70,13 @@ it('applies sourced tuition and new listings once, leaves mismatches out and rec
   }
 });
 
-const admin = { userId: 'staff', email: 'staff@example.test', isAdmin: true, isModerator: false, communities: [] };
+const admin = {
+  userId: 'staff',
+  email: 'staff@example.test',
+  isAdmin: true,
+  isModerator: false,
+  communities: [],
+};
 const member = { id: 'rep', name: '', email: 'rep@camp.test' };
 it('rejects self approval, mismatched sites, changed accounts and stale listing permissions', async () => {
   const db = getTestPool();
@@ -79,7 +89,8 @@ it('rejects self approval, mismatched sites, changed accounts and stale listing 
   expect(await decideListing({ ...admin, userId: member.id }, id, 'approve', source)).toBe(false);
   expect(await decideListing(admin, id, 'approve', 'https://camp.test.other.test/')).toBe(false);
   expect(await decideListing(admin, id, 'approve', source)).toBe(true);
-  const change = (email = member.email) => suggestChange('studio', member.id, email, 'Winter week dates', source);
+  const change = (email = member.email) =>
+    suggestChange('studio', member.id, email, 'Winter week dates', source);
   expect(await change('new@example.test')).toBe(false);
   expect(await change()).toBe(true);
   expect(await change()).toBe(false);
@@ -135,7 +146,9 @@ it('publishes distinct Brighton weeks once and keeps provider leads and staff ed
     expect(
       rows.every((r) => r.city === 'Brighton' && r.registrationOpenTime === null && r.unit === 'PER_WEEK'),
     ).toBe(true);
-    expect((await db.query(`SELECT FROM "SurfaceVerificationEvent" WHERE status='proposed'`)).rowCount).toBe(4);
+    expect((await db.query(`SELECT FROM "SurfaceVerificationEvent" WHERE status='proposed'`)).rowCount).toBe(
+      4,
+    );
   } finally {
     client.release();
   }
@@ -230,4 +243,113 @@ it('limits website checks per camp and binds feedback to the current authorized 
   await decideListing(admin, id, 'close', '');
   expect((await get())?.proposals).toEqual([]);
   expect((await plan()).interval).toBe(14);
+});
+
+it('only accepts fresh missing details with active access and surfaces the report in the correct scope', async () => {
+  const db = getTestPool();
+  const { listingFor } = await import('@/lib/listing-access');
+  const { getPendingReports } = await import('@/lib/admin/review-repository');
+  const { openCorrections } = await import('@/lib/admin/work-repository');
+  await db.query(`INSERT INTO "Camp"(id,slug,name,category,"campType","communitySlug","websiteUrl")
+    VALUES ('gap','gap','Studio','STEM','SUMMER_DAY','denver','https://camp.test/');
+    INSERT INTO "CampReport"("campId",type,description) VALUES('gap','MISSING_INFO','Missing details including aftercare')`);
+  const details = async () => (await listingFor('gap', member.id, member.email))!.details;
+  await requestListing('gap', member);
+  expect(await details()).toBeNull();
+  const [{ id }] = await listingRequests(admin);
+  expect(await decideListing(admin, id, 'approve', 'https://camp.test/team')).toBe(true);
+  const first = (await details())!;
+  const submit = (version: string, key = 'pickup', value = 'Until 5 PM', source = 'https://camp.test/care') =>
+    suggestChange('gap', member.id, member.email, '', source, {
+      kind: 'missing',
+      version,
+      answers: [[key, value]],
+    });
+  expect(await submit(first.version, 'notes')).toBe(false);
+  expect(await submit(first.version, 'pickup', 'no\nsource')).toBe(false);
+  expect(await submit(first.version, 'pickup', '5 PM', 'https://other.test/')).toBe(false);
+  await db.query(`UPDATE "Camp" SET description='Now filled in' WHERE id='gap'`);
+  expect(await submit(first.version)).toBe(false);
+  const current = (await details())!;
+  expect(await submit(current.version, 'description')).toBe(false);
+  expect(await submit(current.version)).toBe(true);
+  expect(await submit(current.version)).toBe(false);
+  expect(await openCorrections(['boulder'])).toHaveLength(0);
+  expect((await openCorrections(['denver'])).filter((r) => r.provider && r.pickup)).toHaveLength(1);
+  const filtered = await getPendingReports({ origin: 'missing', communitySlugs: ['denver'] });
+  expect(filtered.total).toBe(1);
+  expect(filtered.reports[0].description).toContain('Until 5 PM');
+  expect(
+    (
+      await getPendingReports({
+        origin: 'provider',
+        report: filtered.reports[0].id,
+        communitySlugs: ['boulder'],
+      })
+    ).total,
+  ).toBe(0);
+  expect((await getPendingReports({})).reports[0].id).toBe(filtered.reports[0].id);
+  expect((await db.query(`SELECT FROM "CampSchedule" WHERE "campId"='gap'`)).rowCount).toBe(0);
+});
+
+it('prepares four private source-bound locations only after provider approval and preserves duplicate and archived work', async () => {
+  const db = getTestPool();
+  const { careDrafts, createCareDraft, availableCareDrafts } = await import('@/lib/admin/aftercare-drafts');
+  const { missingPickupSessions } = await import('@/lib/admin/directory-repository');
+  expect(careDrafts.map((d) => d.sessions.length)).toEqual([13, 13, 18, 6]);
+  expect(careDrafts.flatMap((d) => d.sessions.map((s) => s.latePickup)).filter(Boolean)).toHaveLength(38);
+  for (const draft of careDrafts) {
+    const key = draft.category;
+    const site = {
+      id: key,
+      name: draft.provider,
+      domain: new URL(draft.site).hostname,
+      websiteUrl: draft.site,
+      communitySlug: 'denver',
+    };
+    await db.query(
+      `INSERT INTO "Provider"(id,slug,name,domain,"websiteUrl","communitySlug") VALUES ($1,$1,$2,$3,$4,'denver') ON CONFLICT DO NOTHING`,
+      [key, draft.provider, new URL(draft.site).hostname, draft.site],
+    );
+    expect(await createCareDraft({ ...admin, isAdmin: false }, key, draft.slug)).toBeNull();
+    const lead = await db.query(
+      `INSERT INTO "ProviderCandidate"(name,"normalizedName","websiteUrl","sourceKey","sourceLabel","retrievedAt") VALUES ($1,$1,$2,'denver-camp-programs','Sources',now()) RETURNING id`,
+      [draft.provider, draft.site],
+    );
+    await db.query(`UPDATE "ProviderCandidate" SET status='PENDING' WHERE name=$1`, [draft.provider]);
+    expect(await availableCareDrafts(site)).toEqual([]);
+    expect(await createCareDraft(admin, key, draft.slug)).toBeNull();
+    await db.query(`UPDATE "ProviderCandidate" SET status='APPROVED',"approvedProviderId"=$1 WHERE id=$2`, [
+      key,
+      lead.rows[0].id,
+    ]);
+    expect(await availableCareDrafts(site)).toContainEqual(draft);
+    const created = await Promise.all([
+      createCareDraft(admin, key, draft.slug),
+      createCareDraft(admin, key, draft.slug),
+    ]);
+    expect(created.filter(Boolean)).toHaveLength(1);
+    expect(await availableCareDrafts(site)).not.toContainEqual(draft);
+  }
+  expect(
+    (
+      await db.query(
+        `SELECT FROM "Camp" WHERE "directoryStatus"='DRAFT' AND "dataConfidence"='PLACEHOLDER' AND "lastVerifiedAt" IS NULL`,
+      )
+    ).rowCount,
+  ).toBe(4);
+  expect(
+    (await db.query(`SELECT FROM "CampSchedule" WHERE "latePickup"='5:00 PM' AND "endTime"='4:00 PM'`))
+      .rowCount,
+  ).toBe(38);
+  expect(
+    (await db.query(`SELECT FROM "CampSchedule" WHERE "endTime"='12:00 PM' AND "latePickup" IS NOT NULL`))
+      .rowCount,
+  ).toBe(0);
+  expect((await missingPickupSessions(undefined, 2027)).size).toBe(0);
+  await db.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED' WHERE category='STEM'`);
+  expect((await missingPickupSessions(['denver'], 2027)).size).toBe(2);
+  expect((await missingPickupSessions(['boulder'], 2027)).size).toBe(0);
+  await db.query(`UPDATE "Camp" SET "archivedAt"=now()`);
+  expect(await createCareDraft(admin, 'SPORTS', careDrafts[0].slug)).toBeNull();
 });

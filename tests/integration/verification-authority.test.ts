@@ -1239,6 +1239,7 @@ describe("AC6 stable-sessions", () => {
       { label: "Session A", startDate: "2026-07-06", endDate: "2026-07-10", startTime: "09:00", endTime: "15:00" },
     ]);
 
+    await pool.query(`UPDATE "CampSchedule" SET "earlyDropOff"='8 AM', "latePickup"='5:45 PM' WHERE id=$1`, [scheduleIds[0]]);
     const incoming: IncomingScheduleSnapshot[] = [
       { label: "Session A", startDate: "2026-07-06", endDate: "2026-07-10", startTime: "10:00", endTime: "16:00", earlyDropOff: null, latePickup: null },
     ];
@@ -1255,13 +1256,13 @@ describe("AC6 stable-sessions", () => {
     expect(result.createdIds).toEqual([]);
     expect(result.orphaned).toEqual([]);
 
-    const rows = await pool.query<{ id: string; startTime: string | null; archivedAt: string | null }>(
-      `SELECT id, "startTime", "archivedAt" FROM "CampSchedule" WHERE "campId" = $1`,
+    const rows = await pool.query<{ id: string; startTime: string | null; earlyDropOff: string; latePickup: string; archivedAt: string | null }>(
+      `SELECT id, "startTime", "earlyDropOff", "latePickup", "archivedAt" FROM "CampSchedule" WHERE "campId" = $1`,
       [campId],
     );
     // Same id, updated startTime, not archived — a matched row is updated in
     // place, never rewritten with a fresh id.
-    expect(rows.rows).toEqual([{ id: scheduleIds[0], startTime: "10:00", archivedAt: null }]);
+    expect(rows.rows).toEqual([{ id: scheduleIds[0], startTime: "10:00", earlyDropOff: "8 AM", latePickup: "5:45 PM", archivedAt: null }]);
   });
 
   it("removing a schedule in a new approval archives it (archivedAt set), doesn't delete it", async () => {

@@ -27,10 +27,10 @@ export async function deleteRequest(id: string) {
   await getPool().query('DELETE FROM "PrivateRequest" WHERE id::text=$1', [id]);
 }
 
-export async function openRequests() {
+export async function openRequests(providerOnly=false) {
   const { rows } = await getPool().query<{
     id: string; email: string; topic: string; message: string; createdAt: Date;
   }>(`SELECT id,email,topic,message,"createdAt" FROM "PrivateRequest"
-      WHERE "createdAt" >= now() - interval '30 days' ORDER BY "createdAt" LIMIT 50`);
+      WHERE "createdAt" >= now() - interval '30 days' AND (NOT $1::boolean OR topic='Provider') ORDER BY "createdAt" LIMIT 50`,[providerOnly]);
   return rows;
 }

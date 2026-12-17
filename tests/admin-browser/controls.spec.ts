@@ -181,7 +181,13 @@ test('empty browser posts count once in public activity and honor opt-outs', asy
     expect(counted.status()).toBe(204);
   }
   await login(page);
+  await page.getByRole('link', { name: 'Traffic analytics' }).click();
+  await expect(page).toHaveURL(/admin#activity$/);
   const traffic = page.getByRole('region', {name:'Public activity'});
+  await expect(traffic.getByRole('heading', { name: 'Public activity' })).toBeInViewport();
+  await expect(traffic.getByRole('link', { name: /Open Vercel Web Analytics/ })).toHaveAttribute(
+    'href', 'https://vercel.com/briananderson1222-2849s-projects/camp.fit/analytics',
+  );
   await expect(traffic).toContainText('50% of 2 searches returned no camps.');
   await expect(traffic.locator('dl > div').filter({ hasText: 'Successful saves' }).locator('dd')).toHaveText('1');
   await expect(traffic.locator('dl > div').filter({ hasText: 'Provider clicks' }).locator('dd')).toHaveText('1');
@@ -2338,6 +2344,7 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   await login(page, 'moderator');
   await expect(page.getByRole('region', { name: 'Parent activity' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Public activity' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Traffic analytics' })).toHaveCount(0);
   expect((await page.request.get(url)).status()).toBe(403);
   await page.goto('/admin/directory?community=boulder');
   await expect(page.getByText('Choose an assigned community')).toBeVisible();

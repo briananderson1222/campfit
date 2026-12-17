@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ChevronDown, ClipboardList, Database, ExternalLink, LayoutDashboard, LogOut,
+  ChartNoAxesCombined, ChevronDown, ClipboardList, Database, ExternalLink, LayoutDashboard, LogOut,
   Menu, MessageSquareText, RefreshCw, Settings, X, type LucideIcon,
 } from "lucide-react";
 import { areaName } from "@/lib/communities";
@@ -77,6 +77,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
         className={cn("flex items-center gap-2 rounded-xl px-3 text-sm min-h-11",
           current ? "bg-pine-100 text-pine-900 font-bold" : "text-pine-100 hover:bg-pine-600 hover:text-white")}>
         {href === '/admin' && <LayoutDashboard size={17} aria-hidden />}
+        {href === '/admin#activity' && <ChartNoAxesCombined size={17} aria-hidden />}
         {label}
         {!!count && <span className={cn("ml-auto rounded-full min-w-6 px-1.5 py-0.5 text-center text-xs font-bold",
           current ? "bg-pine-700 text-white" : "bg-pine-100 text-pine-900")}>
@@ -120,6 +121,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
     </div>
     <nav key={activePath} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
       {link({ href: '/admin', label: 'Dashboard' })}
+      {isAdmin && link({ href: '/admin#activity', label: 'Traffic analytics' })}
       <button type="button" disabled={!hydrated} onClick={openAsk} aria-controls={chat ? ADMIN_CHAT_ID : undefined}
         aria-expanded={chat ? chat.open : undefined}
         className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-pine-100 hover:bg-pine-600 hover:text-white">

@@ -54,6 +54,8 @@ function prioritizedFields(fields: string[]) {
 }
 
 function buildReviewHref(params: {
+  origin?:string;
+  report?:string;
   tab?: string;
   community?: string;
   page?: number | string;
@@ -65,6 +67,8 @@ function buildReviewHref(params: {
   const qs = new URLSearchParams();
   if (params.community) qs.set('community', params.community);
   if (params.tab) qs.set('tab', params.tab);
+  if (params.tab==='reports' && params.origin) qs.set('origin',params.origin);
+  if (params.tab==='reports' && params.report) qs.set('report',params.report);
   if (params.page) qs.set('page', String(params.page));
   if (params.campId) qs.set('campId', params.campId);
   if (params.runId) qs.set('runId', params.runId);
@@ -93,7 +97,7 @@ function buildDetailHref(proposalId: string, params: {
 
 export default async function ReviewQueuePage(
   props: {
-    searchParams: Promise<{ community?: string; page?: string; tab?: string; campId?: string; providerId?: string; runId?: string; focus?: string }>;
+    searchParams: Promise<{ origin?:string; report?:string; community?: string; page?: string; tab?: string; campId?: string; providerId?: string; runId?: string; focus?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -110,7 +114,9 @@ export default async function ReviewQueuePage(
   const focus = tab === 'proposals' && typeof searchParams.focus === 'string' && Object.hasOwn(proposalViews,searchParams.focus)
     ? searchParams.focus : undefined;
   const scope = community ? [community] : auth.access.isAdmin ? undefined : auth.access.communities;
-  const filters = { campId, providerId, runId, focus, community };
+  const origin = tab==='reports' && (searchParams.origin==='provider'||searchParams.origin==='missing') ? searchParams.origin : undefined;
+  const report = origin && typeof searchParams.report==='string' ? searchParams.report : undefined;
+  const filters = { campId, providerId, runId, focus, community, origin, report };
   const limit = 25;
   const offset = (page - 1) * limit;
 
@@ -128,6 +134,7 @@ export default async function ReviewQueuePage(
         communitySlugs: scope,
       }),
       getPendingReports({
+        origin,report,
         limit,
         offset,
         communitySlugs: scope,
@@ -363,6 +370,10 @@ export default async function ReviewQueuePage(
         )
       )}
 
+      {tab === 'reports' && <nav aria-label="Correction filters" className="mb-4 flex flex-wrap gap-2">
+        {([['','All corrections'],['provider','Provider reports'],['missing','Missing provider details']] as const).map(([key,label])=><Link key={key} href={buildReviewHref({tab,community,origin:key})}
+          className={(origin??'')===key && !report?'btn-primary':'btn-secondary'}>{label}</Link>)}
+      </nav>}
       {tab === 'reports' && (
         reports.length === 0 ? (
           <div className="glass-panel p-16 text-center">
@@ -388,6 +399,7 @@ export default async function ReviewQueuePage(
                       {REPORT_TYPES[report.type] ?? report.type}
                     </span>
                   </div>
+                  {report.listingAccess && report.type==='MISSING_INFO' && <p className="font-bold mt-2">{report.pickup?'Provider supplied aftercare details':'Provider supplied missing details'}</p>}
                   <p className="text-sm text-bark-500 mt-1.5 leading-relaxed whitespace-pre-wrap">{report.description}</p>
                   <p className="text-xs text-bark-300 mt-2">
                     {report.listingAccess?'Approved provider submission':report.userEmail ?? 'Anonymous'} ·{' '}

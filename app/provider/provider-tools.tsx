@@ -6,13 +6,13 @@ import type { providerListings } from '@/lib/listing-access';
 import { submitCamp } from './actions';
 
 type Listings = Awaited<ReturnType<typeof providerListings>>;
-function ListingsList({ items }: { items: Listings }) {
+function ListingsList({ items, preview }: { items: Listings; preview?: string }) {
   return (
     <ul className="divide-y divide-pine-500/20">
       {items.map((item) => (
         <li key={item.id}>
           <Link
-            href={'/provider/' + encodeURIComponent(item.id)}
+            href={(preview ? preview + '&camp=' : '/provider/') + encodeURIComponent(item.id)}
             prefetch={false}
             className="flex flex-wrap gap-2 items-center justify-between py-4 group"
           >
@@ -36,7 +36,7 @@ function ListingsList({ items }: { items: Listings }) {
     </ul>
   );
 }
-export function ProviderTools({ listings }: { listings: Listings }) {
+export function ProviderTools({ listings, preview }: { listings: Listings; preview?: string }) {
   const [query, setQuery] = useState('');
   const [status, send, busy] = useActionState(submitCamp, '');
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -53,7 +53,7 @@ export function ProviderTools({ listings }: { listings: Listings }) {
       {mine.length > 0 && (
         <section className="glass-panel p-5">
           <h2 className="text-xl font-bold">My listings</h2>
-          <ListingsList items={mine} />
+          <ListingsList preview={preview} items={mine} />
         </section>
       )}
       <section className="glass-panel p-5 space-y-3">
@@ -79,13 +79,13 @@ export function ProviderTools({ listings }: { listings: Listings }) {
                 ? `${found.length} matching listings`
                 : 'No matches. Try a shorter name or request a new listing below.'}
             </p>
-            <ListingsList items={found} />
+            <ListingsList preview={preview} items={found} />
           </>
         ) : (
           matches.length > 0 && (
             <>
               <h3 className="font-semibold">Matches your email domain</h3>
-              <ListingsList items={matches} />
+              <ListingsList preview={preview} items={matches} />
             </>
           )
         )}
@@ -106,49 +106,54 @@ export function ProviderTools({ listings }: { listings: Listings }) {
               Send a private request to CampFit staff. Include only public program details. We remove requests
               when resolved or after 30 days.
             </p>
-            <form action={send} className="space-y-4">
-              {(
-                [
-                  ['organization', 'Organization', 150],
-                  ['camp', 'Camp name', 150],
-                  ['city', 'City', 100],
-                  ['website', 'Official HTTPS page without tracking parameters', 1000],
-                  ['season', 'Season and dates, including year', 200],
-                  ['hours', 'Daily hours, aftercare pickup and fees (optional)', 300],
-                ] as const
-              ).map(([name, label, max]) => (
-                <label key={name} className="block font-semibold">
-                  {label}
-                  <input
-                    name={name}
-                    value={draft[name] ?? ''}
-                    onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
-                    className="input-field mt-1 w-full"
-                    type={name === 'website' ? 'url' : 'text'}
-                    required={name !== 'hours'}
-                    maxLength={max}
+            <form
+              action={preview ? undefined : send}
+              onSubmit={preview ? (event) => event.preventDefault() : undefined}
+            >
+              <fieldset disabled={!!preview} className="space-y-4 min-w-0">
+                {(
+                  [
+                    ['organization', 'Organization', 150],
+                    ['camp', 'Camp name', 150],
+                    ['city', 'City', 100],
+                    ['website', 'Official HTTPS page without tracking parameters', 1000],
+                    ['season', 'Season and dates, including year', 200],
+                    ['hours', 'Daily hours, aftercare pickup and fees (optional)', 300],
+                  ] as const
+                ).map(([name, label, max]) => (
+                  <label key={name} className="block font-semibold">
+                    {label}
+                    <input
+                      name={name}
+                      value={draft[name] ?? ''}
+                      onChange={(e) => setDraft({ ...draft, [name]: e.target.value })}
+                      className="input-field mt-1 w-full"
+                      type={name === 'website' ? 'url' : 'text'}
+                      required={name !== 'hours'}
+                      maxLength={max}
+                    />
+                  </label>
+                ))}
+                <label className="block font-semibold">
+                  Ages, tuition and other details (optional)
+                  <textarea
+                    name="notes"
+                    value={draft.notes ?? ''}
+                    onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                    rows={3}
+                    maxLength={900}
+                    className="input-field w-full mt-1"
                   />
                 </label>
-              ))}
-              <label className="block font-semibold">
-                Ages, tuition and other details (optional)
-                <textarea
-                  name="notes"
-                  value={draft.notes ?? ''}
-                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                  rows={3}
-                  maxLength={900}
-                  className="input-field w-full mt-1"
-                />
-              </label>
-              <label className="block">
-                <input type="checkbox" name="confirm" required /> I represent this program and have left out
-                private family information.
-              </label>
-              {status && <p role="alert">{status}</p>}
-              <button disabled={busy} className="btn-primary">
-                {busy ? 'Sending…' : 'Send camp for review'}
-              </button>
+                <label className="block">
+                  <input type="checkbox" name="confirm" required /> I represent this program and have left out
+                  private family information.
+                </label>
+                {status && <p role="alert">{status}</p>}
+                <button disabled={busy} className="btn-primary">
+                  {busy ? 'Sending…' : 'Send camp for review'}
+                </button>
+              </fieldset>
             </form>
           </>
         )}
