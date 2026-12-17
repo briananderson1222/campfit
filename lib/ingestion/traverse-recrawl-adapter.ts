@@ -363,6 +363,12 @@ function singleProgramWithRepeatedHeading(items: AssembledItem[]): AssembledItem
   return program;
 }
 
+/** A heading staff copied from the provider's page, or nothing usable. */
+export function staffHeading(value: string | null | undefined) {
+  const heading = value?.trim();
+  return heading && normalizeItemName(heading) ? heading : undefined;
+}
+
 type ItemSelectionFailureReason = "no-items" | "ambiguous-multi-item" | "program-mismatch";
 
 type ItemSelection =
@@ -488,7 +494,10 @@ export async function runTraverseRecrawlForCamp(
   };
 
   const venue = venueHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
-  const heading = venue ?? providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  // A reviewed reader binds an exact page, listing and heading.
+  const reviewed = venue ?? providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  // Otherwise staff may have copied this program's heading from the page.
+  const heading = reviewed ?? staffHeading(opts.current.programHeading);
   // A focused read is never broadened. The caller has already excluded these.
   const facts = opts.facts ? supportedFacts(opts.facts) : null;
   if (opts.facts && (!facts || opts.catalog || heading || opts.askAgain)) {
@@ -497,7 +506,8 @@ export async function runTraverseRecrawlForCamp(
   const extraFieldHints = buildExtraFieldHints(heading ? {
     ...opts,
     siteHints: [...(opts.siteHints ?? []),
-      "Each named camp heading is a separate item. Copy its exact name and cite the heading. Keep ages under their own heading. Do not combine programs or carry a prior summer’s registration, fees or dates forward."],
+      "Each named camp heading is a separate item. Copy its exact name and cite the heading. Keep ages under their own heading. Do not combine programs or carry a prior summer’s registration, fees or dates forward.",
+      ...(reviewed ? [] : [`One program on this page is headed “${heading}”. Report it as its own item under exactly that name.`])],
   } : opts);
   // The orchestrator serializes work on the same domain. Capture once for
   // identical jobs, retain the real snapshot reference and count spend once.
@@ -532,7 +542,7 @@ export async function runTraverseRecrawlForCamp(
     // RENDER). Reuses `opts.store` (the existing filesystem SnapshotStore) for
     // the prior-snapshot validator lookup; no new cache.
     revalidate: true,
-    selectProvider: venue ? venueProgramProvider : heading ? priorGuideProvider : undefined,
+    selectProvider: venue ? venueProgramProvider : reviewed ? priorGuideProvider : undefined,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,
     extraFieldHints,
@@ -711,7 +721,7 @@ export async function runTraverseRecrawlForCamp(
     for (const field of ['registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'registrationOpenTime', 'schedules', 'pricing']) {
       const diff = proposedChanges[field];
       if (!diff) continue;
-      if (fetchResult.pastSeasonOnly || heading && !diff.excerpt?.match(/\b20\d{2}\b/g)?.includes(String(season))) {
+      if (fetchResult.pastSeasonOnly || reviewed && !diff.excerpt?.match(/\b20\d{2}\b/g)?.includes(String(season))) {
         held.push(field);
         delete proposedChanges[field];
       } else {

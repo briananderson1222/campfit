@@ -42,8 +42,9 @@ export function unindexedPath(path: string) {
 
 // Reviewed deterministic readers select their own fields and cannot answer
 // an arbitrary subset. Those listings keep their ordinary schedule.
-export function specialReader(row: { websiteUrl: string | null; area?: string | null; slug?: string | null; name: string }) {
-  if (!row.websiteUrl) return true;
+// A listing matched by a staff heading is read whole for the same reason.
+export function specialReader(row: { websiteUrl: string | null; area?: string | null; slug?: string | null; name: string; heading?: string | null }) {
+  if (!row.websiteUrl || row.heading?.trim()) return true;
   // Both match an exact community, page, slug and listing name.
   const [area, slug] = [row.area ?? '', row.slug ?? ''];
   return !!(venueHeading(row.websiteUrl, area, slug, row.name) || providerHeading(row.websiteUrl, area, slug, row.name));

@@ -7,7 +7,7 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug, getProviderCommunitySlug } from '@/lib/admin/community-access';
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
-import { ADMIN_CAMP_EDITABLE_FIELDS as EDITABLE_FIELDS, updateAdminCampFields } from '@/lib/admin/camp-repository';
+import { ADMIN_CAMP_EDITABLE_FIELDS as EDITABLE_FIELDS, programHeadingInput, updateAdminCampFields } from '@/lib/admin/camp-repository';
 
 // `dataConfidence`/`lastVerifiedAt` are deliberately excluded: they are
 // derived, cache-only columns whose sole writer is
@@ -44,6 +44,11 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
     if (url != null && (typeof url !== 'string' || !isValidHttpUrl(url))) {
       return NextResponse.json({ error: 'Enter a full http or https website address.' }, { status: 400 });
     }
+  }
+  if ('programHeading' in body) {
+    const heading = programHeadingInput(body.programHeading);
+    if (heading === undefined) return NextResponse.json({ error: 'Copy one heading from the provider’s page, up to 120 characters.' }, { status: 400 });
+    body.programHeading = heading;
   }
   for (const [list, primary, labels] of [['campTypes', 'campType', CAMP_TYPE_LABELS], ['categories', 'category', CATEGORY_LABELS]] as const) {
     const values = body[list];

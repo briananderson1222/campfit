@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
 import { getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { summerYear } from '@/lib/types';
+import { DUE_SQL } from '@/lib/admin/crawl-queue';
+import { getDirectoryCamps } from '@/lib/camp-repository';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import {
   decideSource,
@@ -136,6 +138,22 @@ it('validates corrections and records them with the real moderator', async () =>
   );
   expect(await sourceReviewIds()).not.toContain('farm');
   expect(await sourceHistory()).toMatchObject([{ outcome: 'corrected', actor: staff }]);
+});
+
+it('saves the provider heading, keeps the listing name and makes the listing due again', async () => {
+  const db = getTestPool();
+  await db.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=now()-interval '1 hour' WHERE id='farm'`);
+  const cmd = { ...(await review()), outcome: 'corrected', name: 'Garden Club', websiteUrl: 'https://farm.example/summer' };
+  await expect(decideSource(cmd, staff, scope)).rejects.toMatchObject({ status: 400 });
+  await expect(decideSource({ ...cmd, heading: 'x'.repeat(121) }, staff, scope)).rejects.toMatchObject({ status: 400 });
+  await decideSource({ ...cmd, heading: ' Summer on the Farm ' }, staff, scope);
+  expect((await db.query(`SELECT name,"programHeading" FROM "Camp" WHERE id='farm'`)).rows[0]).toEqual({
+    name: 'Garden Club', programHeading: 'Summer on the Farm',
+  });
+  expect((await sourceHistory())[0]).toMatchObject({ outcome: 'corrected', note: 'Updated page heading.' });
+  // The heading is the correction. The next scheduled run reads the page again.
+  expect((await db.query(`SELECT (${DUE_SQL}) AS due FROM "Camp" c WHERE c.id='farm'`)).rows[0].due).toBe(true);
+  expect(JSON.stringify(await getDirectoryCamps('denver'))).not.toContain('Summer on the Farm');
 });
 
 it('keeps technical failures, drafts and protected reviews out of the decision queue', async () => {
