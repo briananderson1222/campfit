@@ -1,3 +1,4 @@
+import { CareDrafts } from './care-drafts';
 import { BackLink } from '@/components/admin/workspace';
 import { notFound } from 'next/navigation';
 import { formatReportedConfidence, reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
@@ -91,7 +92,7 @@ function StatusBadge({ value }: { value: RegistrationStatus }) {
 export default async function ProviderDetailPage(
   props: {
     params: Promise<{ providerId: string }>;
-    searchParams: Promise<{ archived?: string; created?: string }>;
+    searchParams: Promise<{ archived?: string; created?: string; draft?:string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -171,11 +172,16 @@ export default async function ProviderDetailPage(
         </div>
       </div>
         <div className="mt-4 flex flex-wrap gap-4 text-sm">
+          {auth.access.isAdmin && !provider.archivedAt && (
+            <Link href={`/provider/preview/${encodeURIComponent(provider.id)}`} prefetch={false} className="btn-secondary">View as provider</Link>
+          )}
           <Link href={`/admin/directory?tab=history&entity=${provider.id}`} className="underline">Decision history</Link>
           <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}`} className="underline">Check duplicates</Link>
         </div>
       </div>
 
+      {searchParams.draft==='conflict' && <p role="alert">Draft unavailable. Check for existing listings or a change to the provider source.</p>}
+      {auth.access.isAdmin && !provider.archivedAt && <CareDrafts provider={provider} />}
       {shouldOfferFirstCrawl && <FirstCrawlOffer providerId={provider.id} />}
 
       {/* ── Rollup stats ── */}

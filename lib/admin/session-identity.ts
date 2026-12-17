@@ -197,13 +197,14 @@ export async function applyScheduleReconciliation(
     existingId: (row) => row.id,
   });
 
+  // Crawl proposals have citations for regular hours only. Leave each matched
+  // session's care fields untouched, including any edits since the crawl.
   for (const { id, incoming: schedule } of matched) {
     await client.query(
       `UPDATE "CampSchedule"
-       SET label = $2, "startDate" = $3::date, "endDate" = $4::date, "startTime" = $5, "endTime" = $6,
-           "earlyDropOff" = $7, "latePickup" = $8
+       SET label = $2, "startDate" = $3::date, "endDate" = $4::date, "startTime" = $5, "endTime" = $6
        WHERE id = $1`,
-      [id, schedule.label, schedule.startDate, schedule.endDate, schedule.startTime, schedule.endTime, schedule.earlyDropOff, schedule.latePickup],
+      [id, schedule.label, schedule.startDate, schedule.endDate, schedule.startTime, schedule.endTime],
     );
   }
 

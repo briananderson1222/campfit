@@ -1,3 +1,4 @@
+import { providerReport, pickupReport } from './provider-attention';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
@@ -56,7 +57,8 @@ export async function pendingProviderProposals(scope?: string[], db: Db = getPoo
 
 export async function openCorrections(scope?: string[], db: Db = getPool()) {
   const { rows } = await db.query<OpenCorrection>(
-    `SELECT r.id, r."campId", c.name, c."communitySlug" AS area, r.type::text AS type, r."createdAt"
+    `SELECT r.id, r."campId", c.name, c."communitySlug" AS area, r.type::text AS type, r."createdAt",
+       ${providerReport} AS provider, ${pickupReport} AS pickup, r."recrawlRequest", r."providerProposal" IS NOT NULL AS feedback
      FROM "CampReport" r JOIN "Camp" c ON c.id=r."campId"
      WHERE r.status='PENDING' AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))
      ORDER BY r."createdAt", r.id`,

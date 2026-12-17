@@ -77,12 +77,32 @@ export function keepUnstatedSessionTimes(currentItems: readonly unknown[], extra
     const key = keyOf(row);
     stored.set(key, [...(stored.get(key) ?? []), row]);
   }
+  const incomingCounts = new Map<string, number>();
+  for (const row of extractedRows) {
+    const key = keyOf(row);
+    incomingCounts.set(key, (incomingCounts.get(key) ?? 0) + 1);
+  }
   return extractedRows.map((row) => {
-    if (!isPlainObject(row) || row.startTime != null || row.endTime != null) return row;
-    const matches = stored.get(keyOf(row)) ?? [];
+    if (!isPlainObject(row)) return row;
+    const key = keyOf(row);
+    const matches = stored.get(key) ?? [];
     const only = matches.length === 1 ? matches[0]! : null;
-    if (!only || typeof only.startTime !== 'string' || typeof only.endTime !== 'string' || !only.startTime.trim() || !only.endTime.trim()) return row;
-    return { ...row, startTime: only.startTime, endTime: only.endTime };
+    const result = { ...row };
+    if (row.startTime == null && row.endTime == null && only && typeof only.startTime === 'string' &&
+      typeof only.endTime === 'string' && only.startTime.trim() && only.endTime.trim()) {
+      result.startTime = only.startTime;
+      result.endTime = only.endTime;
+    }
+    // Carry care hours only for the same session, never across simultaneous tracks.
+    const same = only && incomingCounts.get(key) === 1 ? [only] : matches.filter(candidate =>
+      candidate.startTime === row.startTime && candidate.endTime === row.endTime && row.startTime && row.endTime);
+    if (same.length === 1) {
+      for (const field of ['earlyDropOff', 'latePickup']) {
+        const value = same[0]![field];
+        if (result[field] == null && typeof value === 'string' && value.trim()) result[field] = value;
+      }
+    }
+    return result;
   });
 }
 

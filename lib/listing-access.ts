@@ -1,3 +1,4 @@
+import { missingDetails, describeDetails, type detailAnswers } from './provider-details';
 import { getPool } from './db';
 import { lockCampClaims } from './admin/unreviewed-change';
 import { PUBLIC_CAMP_SQL } from './public-camp';
@@ -38,12 +39,93 @@ export async function providerListings(member: string, email: string) {
   }));
 }
 
+const visibleProposal = `p.status='PENDING' AND p."sourceUrl"=c."websiteUrl" AND p."crawlRunId" IS NOT NULL
+  AND COALESCE(p."rawExtraction"->>'source','')<>'admin-assistant' AND p."extractionModel" NOT LIKE 'staff-investigation:%' AND p."extractionModel"<>'admin-assistant'`;
+
+// Simulate an access state without reading a representative's account, grants, or feedback.
+// Only public programs belonging to the selected provider can be simulated as approved.
+export async function providerPreview(
+  admin: AdminAccess,
+  providerId: string,
+  state: 'new' | 'pending' | 'approved',
+  camp?: string,
+) {
+  if (!admin.isAdmin) return null;
+  const db = getPool();
+  const {
+    rows: [provider],
+  } = await db.query<{ name: string; domain: string | null; website: string | null }>(
+    `
+    SELECT name,domain,"websiteUrl" AS website FROM "Provider" WHERE id=$1 AND "archivedAt" IS NULL`,
+    [providerId],
+  );
+  if (!provider) return null;
+  const domain = providerHost('https://' + (provider.domain || '')) || providerHost(provider.website || '');
+  const email = domain ? 'preview@' + domain : '';
+  const owned = `JOIN "Provider" owner ON owner.id=c."providerId" AND owner."communitySlug"=c."communitySlug"
+    WHERE owner.id=$1 AND c."websiteUrl" ~* '^https?://' AND ${PUBLIC_CAMP_SQL}`;
+  const { rows } = await db.query<{
+    id: string;
+    name: string;
+    city: string | null;
+    organization: string | null;
+    site: string;
+    held: boolean;
+  }>(
+    `
+    SELECT c.id,c.name,c.city,c."organizationName" AS organization,c."websiteUrl" AS site,${recrawlHeld} AS held
+    FROM "Camp" c ${owned} ORDER BY c.name,c.id`,
+    [providerId],
+  );
+  const approved = state === 'approved';
+  const requested = state !== 'new';
+  const listings = rows.map(({ site, id, name, city, organization }) => ({
+    id,
+    name,
+    city,
+    organization,
+    host: providerHost(site),
+    match: domainMatches(email, site),
+    approved,
+    requested,
+    pending: false,
+  }));
+  const row = rows.find((item) => item.id === camp);
+  if (camp !== undefined && !row) return null;
+  const proposals =
+    row && approved
+      ? (
+          await db.query<ProposalRow>(
+            `
+    SELECT p.id,p."proposedChanges",p."appliedFields",false AS sent FROM "CampChangeProposal" p
+    JOIN "Camp" c ON c.id=p."campId" ${owned} AND c.id=$2 AND c."websiteUrl"=$3 AND ${visibleProposal}
+    ORDER BY p."createdAt" DESC`,
+            [providerId, row.id, row.site],
+          )
+        ).rows
+      : [];
+  return {
+    name: provider.name,
+    listings,
+    listing: row && {
+      name: row.name,
+      website: row.site,
+      approved,
+      requested,
+      pending: false,
+      held: row.held,
+      details: approved ? await missingDetails(db, row.id) : null,
+      match: domainMatches(email, row.site),
+      proposals: proposals.map(providerProposal).filter((p) => p !== null),
+    },
+  };
+}
+
 const proposalSql = `SELECT p.id,p."proposedChanges",p."appliedFields",
   EXISTS (SELECT FROM "CampReport" r WHERE r."providerProposal"=p.id AND r."listingAccess"=a.id AND r.status='PENDING') AS sent
   FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId" JOIN "ListingAccess" a ON a.camp=c.id
   WHERE a.member=$1 AND a.email=$2 AND c.id=$3 AND a.approved IS NOT NULL AND ${active} AND ${sameListing}
-  AND p.status='PENDING' AND p."sourceUrl"=c."websiteUrl" AND p."crawlRunId" IS NOT NULL
-  AND COALESCE(p."rawExtraction"->>'source','')<>'admin-assistant' AND p."extractionModel" NOT LIKE 'staff-investigation:%' AND p."extractionModel"<>'admin-assistant'`;
+  AND ${visibleProposal}`;
 
 export async function listingFor(camp: string, member: string, email: string) {
   const params = [member, email, camp];
@@ -67,7 +149,11 @@ export async function listingFor(camp: string, member: string, email: string) {
   const proposals = listing.approved
     ? (await getPool().query<ProposalRow>(proposalSql + ' ORDER BY p."createdAt" DESC', params)).rows
     : [];
-  return { ...listing, proposals: proposals.map(providerProposal).filter((p) => p !== null) };
+  return {
+    ...listing,
+    details: listing.approved ? await missingDetails(getPool(), camp) : null,
+    proposals: proposals.map(providerProposal).filter((p) => p !== null),
+  };
 }
 
 export async function requestListing(camp: string, account: { id: string; email: string; name: string }) {
@@ -170,6 +256,7 @@ export async function decideListing(admin: AdminAccess, id: string, decision: st
 
 type Submission =
   | { kind: 'update' }
+  | { kind: 'missing'; version: string; answers: ReturnType<typeof detailAnswers> }
   | { kind: 'recrawl' }
   | { kind: 'feedback'; proposal: string; version: string; verdict: string };
 export async function suggestChange(
@@ -184,7 +271,7 @@ export async function suggestChange(
   try {
     await db.query('BEGIN');
     // Serialize proposal feedback with refresh, retirement and staff edits before any row lock.
-    if (submission.kind === 'feedback') await lockCampClaims(db, camp);
+    if (submission.kind === 'feedback' || submission.kind === 'missing') await lockCampClaims(db, camp);
     const reject = async () => {
       await db.query('ROLLBACK');
       return false;
@@ -227,7 +314,16 @@ export async function suggestChange(
       description = `Provider feedback · ${submission.verdict}\n${description}`.trim();
     } else {
       const evidence = sourcePage(source, record.website);
-      if (submission.kind !== 'update' || !evidence || description.length < 10) return await reject();
+      if (!evidence) return await reject();
+      if (submission.kind === 'missing') {
+        const additions = describeDetails(
+          await missingDetails(db, camp),
+          submission.version,
+          submission.answers,
+        );
+        if (!additions) return await reject();
+        description = [additions, description].filter(Boolean).join('\n');
+      } else if (submission.kind !== 'update' || description.length < 10) return await reject();
       description += '\nSource ' + evidence;
     }
     const result = await db.query(
@@ -235,7 +331,14 @@ export async function suggestChange(
       SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS(SELECT FROM "CampReport"
         WHERE "listingAccess"=$4 AND "providerProposal" IS NOT DISTINCT FROM $5 AND "recrawlRequest"=$6
         AND (status='PENDING' OR "createdAt">now()-interval '10 minutes'))`,
-      [camp, recrawl || proposal ? 'OTHER' : 'WRONG_INFO', description, record.id, proposal, recrawl],
+      [
+        camp,
+        recrawl || proposal ? 'OTHER' : submission.kind === 'missing' ? 'MISSING_INFO' : 'WRONG_INFO',
+        description,
+        record.id,
+        proposal,
+        recrawl,
+      ],
     );
     await db.query('COMMIT');
     return result.rowCount === 1;

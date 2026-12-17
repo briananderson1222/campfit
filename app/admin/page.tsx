@@ -1,3 +1,5 @@
+import { ProviderAttention } from './provider-attention';
+import { privateProviderCounts } from '@/lib/admin/provider-attention';
 import { OperationChart } from './operation-chart';
 import { Meter, OperationLinks, OperationSummary } from './operation-summary';
 import { OperationOutcomes } from './operation-outcomes';
@@ -73,6 +75,7 @@ export default async function AdminDashboard({
     activity,
     traffic,
     scheduled,
+    providerInbox,
   ] = await Promise.all([
     refreshPlan(scope),
     operationDays(scope),
@@ -94,6 +97,7 @@ export default async function AdminDashboard({
     auth.access.isAdmin ? publicActivity(days) : null,
     // Only the on/off flag. Batch size and model settings stay admin-only.
     getSchedule().then((schedule) => schedule.enabled),
+    auth.access.isAdmin ? privateProviderCounts() : null,
   ]);
 
   // Same counts as operations(), from the plan already loaded for the work list.
@@ -122,6 +126,7 @@ export default async function AdminDashboard({
     ...(activity ? [{ label: 'Private requests', href: '/admin/inbox', count: activity.requests }] : []),
     { label: 'Listing checks', href: '/admin/crawl-failures', count: checks.length },
     { label: 'Unverified camps', href: '/admin/review?tab=unverified', count: unverified.total },
+    { label: 'Check aftercare', href: '/admin/directory?filter=care' },
     { label: 'Check session hours', href: '/admin/directory?filter=hours' },
     { label: 'Add camp', href: '/admin/camps/new' },
     { label: 'Add provider', href: '/admin/providers/new' },
@@ -139,6 +144,7 @@ export default async function AdminDashboard({
         <CrawlModal communities={scope} />
       </AdminHeading>
 
+      <ProviderAttention corrections={corrections} inbox={providerInbox} />
       <WorkBoard
         lane={parseLane(work)}
         expanded={all as WorkKind | undefined}
@@ -225,6 +231,18 @@ export default async function AdminDashboard({
               ))}
             </nav>
           </div>
+          <div className="my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-cream-100 p-3 dark:bg-white/5">
+            <div>
+              <h3 className="font-semibold">Visitors, browsers and countries</h3>
+              <p>See estimated visitors, devices and referral sources with your Vercel sign-in.</p>
+            </div>
+            <a className="btn-secondary text-sm" target="_blank" rel="noopener noreferrer"
+              href="https://vercel.com/briananderson1222-2849s-projects/camp.fit/analytics">
+              Open Vercel Web Analytics ↗
+            </a>
+          </div>
+          <h3 className="font-semibold">CampFit events</h3>
+          <p>Repeat views count again. Totals use Denver time. Counting began late on December 13, 2026.</p>
           <div className="my-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
             {(
               [
@@ -285,8 +303,7 @@ export default async function AdminDashboard({
               once.
             </p>
             <p>
-              Denver time, including today. Counting started late on December 13, 2026. Repeat views count
-              again. Empty searches count the first suggestion that would work, checking cities before weeks.
+              Periods include today. Empty searches count the first suggestion that would work, checking cities before weeks.
               Recovery counts a later filtered search with results on the same page. Provider clicks don’t
               confirm bookings. Browsers with tracking disabled may be missing.
             </p>

@@ -51,7 +51,12 @@ test('provider hub suggests matches and keeps additions, feedback and rechecks i
     await page.getByLabel(/I represent/).check();
     await page.getByRole('button', { name: 'Request listing access' }).click();
     await expect(page.getByText(/awaiting review/)).toBeVisible();
-    await login(admin, 'admin', '/admin/inbox');
+    await login(admin, 'admin', '/admin');
+    const attention = admin.getByRole('region', { name: /Provider requests/ });
+    await expect(attention.getByRole('link', { name: /Access requests/ })).toBeVisible();
+    await attention.getByRole('link', { name: /New camp requests/ }).click();
+    await expect(admin.getByText(/New winter camp/)).toBeVisible();
+    await admin.getByRole('link', { name: 'Show all private requests' }).click();
     await expect(admin.getByText(/New winter camp/)).toBeVisible();
     const request = admin.locator('form').filter({ hasText: 'Provider Arts' });
     await request.getByLabel(/Official page/).fill('https://www.campfit.test/contact');
@@ -74,10 +79,34 @@ test('provider hub suggests matches and keeps additions, feedback and rechecks i
     await page.getByRole('button', { name: 'Request recheck' }).click();
     await expect(page.getByText(/A recheck was requested/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    await admin.goto('/admin/review?tab=reports');
+    await page
+      .getByLabel('Aftercare pickup time, sessions and fees')
+      .fill('July afternoons until 5:45 PM, $25');
+    await page.getByLabel('Ages or grades').fill('Grades 2 through 6');
+    await page.locator('form').filter({ hasText: 'Submit update' }).getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Submit update' }).click();
+    await expect(page.getByText('Update sent for review.')).toBeVisible();
+    await admin.goto('/admin');
+    await expect(attention.getByText(/including 1 with aftercare/)).toBeVisible();
+    await attention.getByRole('link', { name: /Provider Arts · Aftercare/ }).click();
+    await expect(admin.getByRole('article')).toHaveCount(1);
+    await expect(admin.getByText(/July afternoons until 5:45 PM/)).toBeVisible();
+    await admin.goto('/admin');
+    await attention.getByRole('link', { name: /Missing details/ }).click();
+    await expect(admin.getByText('Provider supplied aftercare details')).toBeVisible();
+    await expect(admin.getByText(/July afternoons until 5:45 PM/)).toBeVisible();
+    await expect(admin.getByText('Review website recheck request')).toHaveCount(0);
+    await admin.getByRole('link', { name: 'Provider reports', exact: true }).click();
     await expect(admin.getByText('Review website recheck request')).toBeVisible();
     await admin.getByText('Check proposed changes', { exact: true }).click();
     await expect(admin.getByText(/We moved to Lakewood/)).toBeVisible();
+    await admin.goto('/admin/review?tab=reports&origin=missing');
+    await admin.getByRole('button', { name: 'Mark reviewed' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(admin.getByText(/July afternoons until 5:45 PM/)).toHaveCount(0);
+    await admin.goto('/admin');
+    await expect(attention.getByRole('link', { name: /Missing details/ })).toHaveCount(0);
+    await expect(attention.getByRole('link', { name: /All provider reports/ })).toBeVisible();
     expect((await db.query(`SELECT city FROM "Camp" WHERE id='hub' OR name='New winter camp'`)).rows).toEqual(
       [{ city: 'Denver' }],
     );
@@ -98,22 +127,29 @@ test('aftercare search links to the matching session on local and statewide cale
     );
     await db.query(
       `INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate","endTime","latePickup") VALUES
-      ('regular','late','Regular program',$1,$2,'6 PM',null),('care','late','Afternoon club',$1,$2,'4 PM','5:30 PM')`,
+      ('regular','late','Regular program',$1,$2,'6 PM',null),('care','late','Afternoon club',$1,$2,'4 PM','17:45')`,
       [SUMMER_WEEKS[1].start, SUMMER_WEEKS[1].end],
     );
     for (const path of ['/c/denver', '/c/denver/calendar', '/c/colorado', '/c/colorado/calendar']) {
       await page.goto(path);
       await page.getByTitle('Toggle filters').click();
       const filter = page.getByRole('combobox', { name: 'Aftercare' });
-      await filter.selectOption('5:30 PM');
+      await expect(filter.locator('option[value=\"6:00 PM\"]')).toHaveCount(0);
+      await filter.selectOption('5:45 PM');
       await expect(page.getByText('Late Studio', { exact: true }).first()).toBeVisible();
       if (path.endsWith('calendar'))
         await expect(page.locator('a[href$="#session-care"]').first()).toBeVisible();
-      else await expect(page.getByText('Aftercare until 5:30 PM', { exact: true })).toBeVisible();
+      else await expect(page.getByText('Aftercare until 5:45 PM', { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-      await filter.selectOption('6:00 PM');
+      await page.getByRole('searchbox').first().fill('no such studio');
+      await expect(filter).toHaveValue('5:45 PM');
       await expect(page.getByText('Late Studio', { exact: true })).toHaveCount(0);
+      await filter.selectOption('');
+      await expect(filter).toBeDisabled();
     }
+    await login(page, 'admin', '/admin/directory?filter=care');
+    await expect(page.locator('a[href$="#schedule-regular"]')).toHaveText('Check pickup times (1)');
+    await expect(page.locator('a[href$="#schedule-care"]')).toHaveCount(0);
   } finally {
     await db.query(`DELETE FROM "Camp" WHERE id='late'`);
   }
@@ -126,7 +162,8 @@ test('staff can see dated source notes on matching provider leads without approv
   try {
     await db.query(`INSERT INTO "ProviderCandidate" (id,name,"normalizedName","websiteUrl","sourceKey","sourceLabel","retrievedAt")
     VALUES ('hub-lead','SNÖBAHN','snobahn','https://snobahn.com/summer-camps-2027/','denver-camp-programs','Programs',now())`);
-    await login(page, 'admin', '/admin/directory?tab=providers&community=denver');
+    await login(page, 'admin', '/admin');
+    await page.getByRole('link', { name: /Review aftercare leads/ }).click();
     await expect(page.getByText('AI source review · December 16, 2026')).toBeVisible();
     await expect(page.getByText(/Optional care runs 4–5 PM/)).toBeVisible();
     expect(
@@ -134,5 +171,56 @@ test('staff can see dated source notes on matching provider leads without approv
     ).toBe('PENDING');
   } finally {
     await db.query(`DELETE FROM "ProviderCandidate" WHERE id='hub-lead'`);
+  }
+});
+
+test('site admins can preview provider states and real public proposals without grants or writes', async ({
+  page,
+  browser,
+}) => {
+  const db = getTestPool();
+  const denied = await browser.newPage();
+  const path = '/provider/preview/arts';
+  try {
+    await db.query(`INSERT INTO "CrawlRun"(id) VALUES ('preview-run');
+      INSERT INTO "CampChangeProposal"(id,"campId","crawlRunId","sourceUrl","proposedChanges","overallConfidence","extractionModel","reviewerNotes") VALUES
+      ('preview-proposal','clay','preview-run','https://arts.example/clay','{"city":{"new":"Northglenn","excerpt":"Private excerpt"}}',0.9,'fixture','Staff memo')`);
+    await login(page, 'admin', '/admin/providers/arts');
+    await page.getByRole('link', { name: 'View as provider' }).click();
+    await expect(page.getByText('Read-only preview · Maple Arts')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send camp for review' })).toBeDisabled();
+    await expect(page.getByText('Forest School')).toHaveCount(0);
+    await page.getByRole('link', { name: /Clay Explorers/ }).click();
+    await expect(page.getByText('Northglenn')).toBeVisible();
+    await expect(page.getByLabel('Aftercare pickup time, sessions and fees')).toBeDisabled();
+    await expect(page.getByLabel('Program description')).toHaveCount(0);
+    await expect(page.getByText(/Private excerpt|Staff memo/)).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const name of ['Submit update', 'Request recheck', 'Send feedback'])
+      await expect(page.getByRole('button', { name })).toBeDisabled();
+    await expect(page.locator('article form')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.getByRole('link', { name: 'Before request' }).click();
+    await expect(page.getByRole('button', { name: 'Request listing access' })).toBeDisabled();
+    await expect(page.getByText('Northglenn')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Access pending' }).click();
+    await expect(page.getByText(/Your request is awaiting/)).toBeVisible();
+    await page.getByRole('link', { name: 'Exit preview' }).click();
+    await expect(page).toHaveURL(/admin\/providers\/arts$/);
+    await page.goto(path + '?camp=trees');
+    await expect(page.getByText(/Read-only preview|Forest School/)).toHaveCount(0);
+    await login(denied, 'moderator', '/admin/providers/arts');
+    await expect(denied.getByText('View as provider')).toHaveCount(0);
+    const response = await denied.goto(path + '?camp=clay');
+    expect(await response!.text()).not.toContain('Northglenn');
+    await expect(denied.getByText(/Read-only preview/)).toHaveCount(0);
+    expect(
+      (await db.query(`SELECT FROM "ListingAccess" WHERE camp='clay' AND member='admin'`)).rowCount,
+    ).toBe(0);
+  } finally {
+    await denied.close();
+    await db.query(
+      `DELETE FROM "CampChangeProposal" WHERE id='preview-proposal'; DELETE FROM "CrawlRun" WHERE id='preview-run'`,
+    );
   }
 });

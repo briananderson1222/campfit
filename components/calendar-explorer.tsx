@@ -7,7 +7,7 @@ import { venueCities } from "@/lib/venue";
 import { useSearchOutcome } from "./site-metrics";
 import Link from "next/link";
 import { AftercareFilter } from './aftercare-filter';
-import { aftercareLabel, type PickupTime } from '@/lib/aftercare';
+import { aftercareLabel, pickupOptions, type PickupTime } from '@/lib/aftercare';
 import { calendarAftercare, type CalendarCamp } from "@/lib/browse-camp";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
@@ -51,14 +51,20 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [expanded,setExpanded] = useState({ key:"",limit:20 });
   const [restoredSearch,setRestoredSearch] = useState("");
   const search = useDeferredValue(query.trim().toLowerCase());
-  const { matches: filteredCamps, unknown } = useMemo(() => {
+  const { filteredCamps, unknown, pickupChoices } = useMemo(() => {
     const filters = {
       category: selectedCategory === "ALL" ? undefined : selectedCategory,
       campType: selectedType === "ALL" ? undefined : selectedType,
       ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
     };
-    return withinRadius(calendarAftercare(camps, aftercare).filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
-      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search))), near, camp => camp);
+    const eligible = camps.filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
+      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search)));
+    const options = withinRadius(eligible, near, camp => camp);
+    const pickupChoices = pickupOptions(options.matches.flatMap(camp =>
+      camp.care?.filter(session => index < 0 || session.weeks.includes(index)).map(session => session.until) ?? []), aftercare);
+    const filtered = aftercare ? withinRadius(calendarAftercare(eligible, aftercare)
+      .filter(camp => index < 0 || camp.anchors[index]), near, camp => camp) : options;
+    return { filteredCamps: filtered.matches, unknown: filtered.unknown, pickupChoices };
   }, [camps, selectedCategory, selectedAge, selectedType, index, search, city, near, aftercare]);
   const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city,near,aftercare]);
   const limit = expanded.key === resultKey ? expanded.limit : 20;
@@ -137,7 +143,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             </select>
           </label>}
         </div>
-        <AftercareFilter disabled={!ready} value={aftercare} change={setAftercare} />
+        <AftercareFilter options={pickupChoices} disabled={!ready} value={aftercare} change={setAftercare} />
         <div className="space-y-4">
           <div>
             <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">

@@ -1,5 +1,6 @@
+import { aftercareEnd } from '@/lib/aftercare';
 import { getPool } from '@/lib/db';
-import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
+import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { WEBSITE_SQL } from './crawl-queue';
 import { parseDomain } from './onboarding-validation';
 
@@ -219,4 +220,20 @@ export async function getDraftStatus(id: string) {
     [id],
   );
   return rows[0];
+}
+
+export async function missingPickupSessions(scope:string[]|undefined,year:number) {
+  const result=await getPool().query<{camp:string;id:string;endTime:string|null;latePickup:string|null}>(`
+    SELECT c.id AS camp,s.id,COALESCE(s."endTime", h.guidance->>'end') AS "endTime",s."latePickup"
+    FROM "Camp" c JOIN "CampSchedule" s ON s."campId"=c.id LEFT JOIN "SessionHours" h ON h.session=s.id
+    WHERE ${PUBLIC_CAMP_SQL} AND c."campType" NOT IN ('SLEEPAWAY','VIRTUAL') AND s."archivedAt" IS NULL
+      AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1)) AND s."startDate">=make_date($2,1,1) AND s."startDate"<make_date($2+1,1,1)
+    ORDER BY s."startDate",s.id`, [scope??null,year]);
+  const gaps=new Map<string,string[]>();
+  for(const row of result.rows) {
+    if(aftercareEnd(row)) continue;
+    if(!gaps.has(row.camp)) gaps.set(row.camp,[]);
+    gaps.get(row.camp)!.push(row.id);
+  }
+  return gaps;
 }

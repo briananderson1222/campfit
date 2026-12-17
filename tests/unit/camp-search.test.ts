@@ -142,3 +142,27 @@ it('requires listed late pickup on the same session and preserves exact matches 
   expect(describePreferences(filter)).toContain('5:30 PM');
   expect(parsePreferences({aftercare:'maybe'},browseOptions([camp]))).toBeNull();
 });
+
+it('offers only actual afternoon times, ordered by clock, including nonstandard minutes and saved preferences', async () => {
+  const {pickupOptions}=await import('@/lib/aftercare');
+  const {parsePreferences}=await import('@/lib/follow-filters');
+  expect(pickupOptions([null,'3:00 AM','4:00 PM','4:00 PM','12:45 PM','5:45 PM','10:00 PM'])).toEqual(['listed','12:45 PM','4:00 PM','5:45 PM','10:00 PM']);
+  expect(pickupOptions([])).toEqual([]);
+  expect(pickupOptions([], '4:30 PM')).toEqual(['listed','4:30 PM']);
+  expect(pickupOptions([null],'listed')).toEqual(['listed']);
+  for (const aftercare of ['listed','5:45 PM','4:00 PM','6:10 PM'])
+    expect(parsePreferences({aftercare},browseOptions([camp]))).toEqual({aftercare});
+  for (const aftercare of ['5PM','17:45','1:61 PM','12:00 PM','8:00 AM','4:00 PM ',null,[],true])
+    expect(parsePreferences({aftercare},browseOptions([camp]))).toBeNull();
+});
+
+it('does not treat a crawl omitting care as a removal or copy it to a different track', async()=>{
+  const {keepUnstatedSessionTimes}=await import('@/lib/ingestion/diff-engine');
+  const pm={...camp.schedules[0],startTime:'1:00 PM',endTime:'4:00 PM',latePickup:'5:45 PM'};
+  const am={...pm,startTime:'9:00 AM',endTime:'12:00 PM',latePickup:null,earlyDropOff:'8:00 AM'};
+  const read={...pm,latePickup:null};
+  expect(keepUnstatedSessionTimes([pm],[read])).toEqual([pm]);
+  expect(keepUnstatedSessionTimes([am,pm],[read,{...am,earlyDropOff:null}])).toEqual([pm,am]);
+  expect(keepUnstatedSessionTimes([pm],[am,read])).toEqual([am,pm]);
+  expect(keepUnstatedSessionTimes([pm],[{...read,label:'Other'}])).toEqual([{...read,label:'Other'}]);
+});

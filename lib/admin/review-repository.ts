@@ -1,3 +1,4 @@
+import { providerReport, missingReport, pickupReport } from './provider-attention';
 import { OLDER_FOLLOW_UP_SQL, type olderInstructions } from './review-resolution';
 import { recordProgramDateMatch } from '@/lib/ingestion/recrawl-freshness';
 import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
@@ -823,6 +824,7 @@ export async function providerFeedback(proposal: string, camp: string) {
 }
 
 export interface CampReport {
+  pickup?:boolean;
   providerProposal?:string|null;
   recrawlRequest?:boolean;
   listingAccess?:string|null;
@@ -841,6 +843,8 @@ export interface CampReport {
 }
 
 export async function getPendingReports(opts: {
+  origin?: 'provider'|'missing';
+  report?: string;
   limit?: number;
   offset?: number;
   communitySlugs?: string[];
@@ -849,22 +853,27 @@ export async function getPendingReports(opts: {
   const { limit = 25, offset = 0, communitySlugs } = opts;
   const communityScope = communityScopeSql(communitySlugs, `c."communitySlug"`, 1);
 
+  const origin = opts.origin==='missing' ? missingReport : opts.origin==='provider' ? providerReport : 'true';
+  const where = `r.status='PENDING'${communityScope.clause} AND ${origin}` +
+    (opts.report ? ` AND r.id=$${communityScope.values.length+1}` : '');
+  const values = [...communityScope.values, ...(opts.report ? [opts.report] : [])];
   const [rows, countRow] = await Promise.all([
     pool.query(
-      `SELECT r.*, c.name AS "campName", c.slug AS "campSlug", c."communitySlug"
+      `SELECT r.*, ${pickupReport} AS pickup, c.name AS "campName", c.slug AS "campSlug", c."communitySlug"
        FROM "CampReport" r
        JOIN "Camp" c ON c.id = r."campId"
-       WHERE r.status = 'PENDING'${communityScope.clause}
-       ORDER BY r."createdAt" DESC
-       LIMIT $${communityScope.values.length + 1} OFFSET $${communityScope.values.length + 2}`,
-      [...communityScope.values, limit, offset]
+       WHERE ${where}
+       ORDER BY ${missingReport} DESC, (${providerReport}) DESC,
+         CASE WHEN ${providerReport} THEN r."createdAt" END ASC, r."createdAt" DESC, r.id
+       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      [...values, limit, offset]
     ),
     pool.query(
       `SELECT COUNT(*)
        FROM "CampReport" r
        JOIN "Camp" c ON c.id = r."campId"
-       WHERE r.status = 'PENDING'${communityScope.clause}`,
-      communityScope.values,
+       WHERE ${where}`,
+      values,
     ),
   ]);
 

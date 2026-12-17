@@ -66,6 +66,10 @@ export type PendingProviderProposal = {
   fields: string[];
 };
 export type OpenCorrection = {
+  provider?:boolean;
+  pickup?:boolean;
+  recrawlRequest?:boolean;
+  feedback?:boolean;
   id: string;
   campId: string;
   name: string;
@@ -196,10 +200,14 @@ export function buildWork(input: WorkInput) {
       kind: 'correction',
       title: c.name,
       area: c.area,
-      why: reportTypes[c.type] ?? reportTypes.OTHER,
+      why: c.provider ? c.pickup ? 'Provider supplied aftercare details' : c.type==='MISSING_INFO' ? 'Provider supplied missing details'
+        : c.recrawlRequest ? 'Provider requested a website recheck' : c.feedback ? 'Provider responded to a proposal' : 'Provider sent a correction'
+        : reportTypes[c.type] ?? reportTypes.OTHER,
+      urgent: !!c.provider,
       since: c.createdAt,
       last: rows.get(c.campId) ? lastAttempt(rows.get(c.campId)!) : null,
-      next: { kind: 'action', label: 'Investigate correction', href: '/admin/review?tab=reports' },
+      next: { kind: 'action', label: c.provider ? 'Review provider submission' : 'Investigate correction',
+        href: c.provider ? '/admin/review?tab=reports&origin=provider&report='+encodeURIComponent(c.id) : '/admin/review?tab=reports' },
     });
 
   for (const f of input.flags)

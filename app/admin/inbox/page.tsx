@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { domainMatches } from '@/lib/provider';
 import { AdminHeading } from '@/components/admin/workspace';
 import { decideListing, listingRequests } from '@/lib/listing-access';
@@ -25,16 +26,20 @@ async function decide(form:FormData) {
   if('error' in auth || !auth.access.isAdmin || form.get('confirm')!=='on') notFound();
   const ok=await decideListing(auth.access,String(form.get('id')),String(form.get('action')),String(form.get('source')));
   revalidatePath('/admin/inbox');
+  revalidatePath('/admin');
   redirect('/admin/inbox?decision='+(ok?'saved':'error'));
 }
 
-export default async function Inbox({searchParams}:{searchParams:Promise<{decision?:string}>}) {
+export default async function Inbox({searchParams}:{searchParams:Promise<{decision?:string;view?:string}>}) {
   const auth = await requireAdminAccess();
   if ('error' in auth || !auth.access.isAdmin) notFound();
-  const [rows,access,{decision}]=await Promise.all([openRequests(),listingRequests(auth.access),searchParams]);
+  const {decision,view}=await searchParams;
+  const [rows,requests]=await Promise.all([view==='access'?[]:openRequests(view==='provider'),view==='provider'?[]:listingRequests(auth.access)]);
+  const access=view==='access'?requests.filter(request=>!request.approved):requests;
   return <section className="space-y-5">
     <AdminHeading title="Private requests" description="Admins only · Review access and reply to messages." />
     <div className="max-w-3xl space-y-4">
+    {(view==='provider'||view==='access') && <p>{view==='provider'?'New camp requests and inquiries':'Pending access requests'} · <Link className="underline" href="/admin/inbox">Show all private requests</Link></p>}
     {decision==='error' && <p role="alert">Decision failed. Use a public HTTPS page on the listed host without query parameters. You cannot approve yourself.</p>}
     {decision==='saved' && <p role="status">Access updated.</p>}
     {access.map(a=><form key={a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere">

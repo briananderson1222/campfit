@@ -1,10 +1,12 @@
-import { pickupTimes, type PickupTime } from '@/lib/aftercare';
+import type { PickupTime } from '@/lib/aftercare';
 
 export function AftercareFilter({
+  options,
   value,
   change,
   disabled,
 }: {
+  options: PickupTime[];
   value?: PickupTime;
   change: (next?: PickupTime) => void;
   disabled: boolean;
@@ -16,17 +18,22 @@ export function AftercareFilter({
         <select
           className="input-field min-h-11 max-w-full text-base font-normal"
           value={value ?? ''}
-          disabled={disabled}
-          onChange={(e) => change(pickupTimes.find((time) => time === e.target.value))}
+          disabled={disabled || !options.length}
+          onChange={(e) => change(options.find((time) => time === e.target.value))}
         >
-          <option value="">No preference</option>
-          {pickupTimes.map((time) => (
+          <option value="">{options.length ? 'No preference' : 'No listed pickup times'}</option>
+          {options.map((time) => (
             <option key={time} value={time}>
               {time === 'listed' ? 'Any listed pickup time' : `${time} or later`}
             </option>
           ))}
         </select>
       </label>
+      {!disabled && !options.length && (
+        <p className="text-sm">
+          No pickup times are listed for this search. Ask the provider about aftercare.
+        </p>
+      )}
       {value && (
         <p className="text-sm">
           Only sessions with a listed late pickup time match. Many camps haven’t listed aftercare hours. Check
