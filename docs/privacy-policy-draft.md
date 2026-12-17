@@ -114,9 +114,10 @@ turning any such collection on.
 If enabled, Google Analytics runs only after opt-in on public browsing pages.
 We remember the choice in this browser for 180 days. Google uses first-party
 cookies for up to 180 days to estimate repeat visits and processes the request
-IP to estimate a city. We send the referring origin, page category and selected
-actions. The tag excludes account IDs, private pages, search text, ZIP codes
-and device coordinates. Google signals and ads personalization are disabled.
+IP to estimate a city. We send the public page address (an area, its calendar
+or a camp listing), campaign tags from the link or ad, the linking page without
+its query string, and selected actions. The tag excludes account IDs, private
+pages, search text, filters, ZIP codes and device coordinates. Google signals and ads personalization are disabled.
 Changing your choice in Privacy clears those cookies if you decline. We honor
 Global Privacy Control and Do Not Track. We do not use session replay.
 
@@ -145,7 +146,7 @@ only for the purposes above. Each is bound by its own privacy commitments:
 | [Google](https://policies.google.com/privacy) | "Sign in with Google" (optional) | Handles Google sign-in; shares your email and name with us |
 | [Stripe](https://stripe.com/privacy) | Payment processing (Premium) | Your email, CampFit account ID, and card details you enter on Stripe |
 | [Resend](https://resend.com/legal/privacy-policy) | Email delivery | Email addresses, camp alert details and messages sent to CampFit |
-| [Google Analytics](https://policies.google.com/technologies/partner-sites) | Optional audience reporting | Browser identifiers, device details, request IP, referring origin, page categories and actions after opt-in |
+| [Google Analytics](https://policies.google.com/technologies/partner-sites) | Optional audience reporting | Browser identifiers, device details, request IP, public page address, campaign tags, linking page and actions after opt-in |
 | [Vercel](https://vercel.com/legal/privacy-policy) | Website hosting and cookieless Web Analytics | Standard request data (e.g., IP, browser) and aggregate analytics |
 
 We also use AI providers (Anthropic, Google Gemini, and Z.AI) **only** to help

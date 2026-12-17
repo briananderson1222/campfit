@@ -105,8 +105,8 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
     await controls.getByText('Allow analytics').click();
     await expect(controls).toContainText('Google Analytics is on');
     expect(tags).toEqual([]);
-    await page.goto('/c/denver?search=PRIVATE&zip=80222#TOKEN', {
-      referer: 'https://example.org/invite/PRIVATE?token=secret',
+    await page.goto('/c/denver?search=PRIVATE&zip=80222&utm_source=spring-flyer&utm_medium=cpc&gclid=click-1#TOKEN', {
+      referer: 'https://example.org/groups/parents?token=secret',
     });
     await expect.poll(() => tags.length).toBe(1);
     const frame = page.frames().find((f) => f.url().endsWith('audience-frame.html'))!;
@@ -140,7 +140,13 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
     expect(commands).toContainEqual([
       'event',
       'open_filters',
-      expect.objectContaining({ page_title: 'directory', page_referrer: 'https://example.org/' }),
+      expect.objectContaining({
+        page_title: 'directory',
+        content_group: 'directory',
+        area: 'denver',
+        page_location: 'http://127.0.0.1:3198/c/denver?utm_source=spring-flyer&utm_medium=cpc&gclid=click-1',
+        page_referrer: expect.stringMatching(/^https:\/\/example\.org\/(groups\/parents)?$/),
+      }),
     ]);
     expect(JSON.stringify(commands)).not.toMatch(/PRIVATE|TOKEN|80222|secret/);
     if (real) {
@@ -148,7 +154,7 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
       await expect.poll(() => requests.join(' ')).toContain('en=open_filters');
       expect(requests.join(' ').match(/en=page_view\b/g)).toHaveLength(1);
       expect(requests.join(' ')).not.toMatch(/PRIVATE|TOKEN|80222|secret|audience-frame/);
-      expect(requests.join(' ')).toContain('dl=http://127.0.0.1:3198/directory');
+      expect(requests.join(' ')).toContain('dl=http://127.0.0.1:3198/c/denver?utm_source=spring-flyer');
     }
     await expect
       .poll(async () => (await context.cookies()).some((cookie) => cookie.name.startsWith('cfstats_')))

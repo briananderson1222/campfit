@@ -33,7 +33,7 @@ const processors: { name: string; href: string; role: string; receives: string }
     name: "Google Analytics",
     href: "https://policies.google.com/technologies/partner-sites",
     role: "Optional audience reports on public camp pages",
-    receives: "After opt-in, cookie identifiers, device and browser information, request IP for approximate location, referral origin, page categories and selected actions",
+    receives: "After opt-in, cookie identifiers, device and browser information, request IP for approximate location, the public page address, campaign tags, the linking page and selected actions",
   },
   {
     name: "Stripe",
@@ -129,7 +129,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Optional Google Analytics. When enabled, we ask before loading Google Analytics on the home page, directory, calendar, comparison and camp pages. We remember your choice in this browser for 180 days. If you agree, Google can use first-party cookies for up to 180 days to estimate returning visitors. Google processes your IP address to estimate your city. We send page categories and actions such as successful searches, saves and provider clicks, along with the referring site’s origin. We exclude search text, private pages and account IDs. Advertising personalization and Google signals are disabled. Change your choice at the top of this page. Declining clears these analytics cookies. We honor Global Privacy Control and Do Not Track.",
+          "Optional Google Analytics. When enabled, we ask before loading Google Analytics on the home page, directory, calendar, comparison and camp pages. We remember your choice in this browser for 180 days. If you agree, Google can use first-party cookies for up to 180 days to estimate returning visitors. Google processes your IP address to estimate your city. We send the address of the public page you view (an area, its calendar or a camp listing), campaign tags from the link or ad that brought you (such as utm_source or an ad click ID), the address of the linking page without its query string, and actions such as successful searches, saves and provider clicks. We exclude search text, filters, ZIP codes, private pages and account IDs. Advertising personalization and Google signals are disabled. Change your choice at the top of this page. Declining clears these analytics cookies. We honor Global Privacy Control and Do Not Track.",
       },
       {
         kind: "p",
