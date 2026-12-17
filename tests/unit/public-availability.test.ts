@@ -136,3 +136,17 @@ it('keeps saved cards and reminder exports aligned even with an old closed statu
   expect(upcomingOpening(conflict, now)).toBeNull();
   expect(publicAvailability(conflict, now).registrationOpenDate).toBeNull();
 });
+
+it('plans around sessions the provider calendar offers and reads an unknown status as open when one is', () => {
+  const session = (id: string, bookable?: boolean) =>
+    ({ id, label: id, ...future, startTime: '13:00', endTime: '16:00', ...(bookable === undefined ? {} : { booking: { bookable, observed: today } }) });
+  const listing = { ...camp, registrationStatus: 'UNKNOWN', registrationOpenDate: null, schedules: [session('full', false), session('open', true), session('plain')] } as unknown as Camp;
+  const shown = publicAvailability(listing, now);
+  expect(shown.schedules.map((s) => s.id)).toEqual(['open', 'plain']);
+  expect(shown.registrationStatus).toBe('OPEN');
+  expect(publicAvailability(listing, now, true).schedules).toHaveLength(3);
+  // Nothing offered leaves the status unknown. A stated status is never overridden.
+  const none = { ...listing, schedules: [session('full', false), session('plain')] } as unknown as Camp;
+  expect(publicAvailability(none, now).registrationStatus).toBe('UNKNOWN');
+  expect(publicAvailability({ ...listing, registrationStatus: 'WAITLIST' } as Camp, now).registrationStatus).toBe('WAITLIST');
+});

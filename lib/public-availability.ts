@@ -70,6 +70,9 @@ export function publicAvailability(camp: Camp, now = new Date(), everySession = 
     status = 'UNKNOWN';
   }
   if (!schedules.length && status === 'OPEN') status = 'UNKNOWN';
+  // The provider's own calendar offers at least one coming session. That is
+  // stronger than an unknown listing-wide status, and still no seat count.
+  if (status === 'UNKNOWN' && schedules.some((s) => s.booking?.bookable)) status = 'OPEN';
   const showOpening = upcomingOpening(camp, now);
   return {
     ...camp,
