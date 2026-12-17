@@ -763,6 +763,42 @@ async function runCoreFetchAndExtract(
     }
   }
 
+  // The model sometimes returns a field it has not tied to a program or a
+  // row. That answer cannot be used at all, and asking again about the same
+  // stored page usually comes back clean. Ask once more: same page, no second
+  // fetch. A second unusable answer is final. Both answers are paid for, so
+  // the one that is not kept is still counted below.
+  let unusedTokens = 0;
+  let unusedCalls = 0;
+  const firstAnswer = far.extraction;
+  const page = far.fetch.snapshot;
+  if (firstAnswer && page && far.sourceRef && !deps.selectProvider && invalidRowPositions(firstAnswer)) {
+    const startedAt = now();
+    const secondAnswer = await extract({
+      content: page.bodyBytes ?? page.body,
+      contentType: page.contentType,
+      sourceRef: far.sourceRef,
+      ...extractionRequest(src, deps),
+      provider: deps.provider,
+      maxContentChars: deps.maxContentChars,
+      chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(process.env, src.catalog),
+      maxProviderCalls: deps.maxProviderCalls ?? DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE,
+      maxTotalTokens: deps.maxTotalTokens ?? DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE,
+      preparedArtifact: { sourceSnapshotRef: far.sourceRef },
+    });
+    totalLatencyMs += now() - startedAt;
+    const recovered = !secondAnswer.error && !invalidRowPositions(secondAnswer);
+    const unused = recovered ? firstAnswer : secondAnswer;
+    unusedTokens = unused.totalTokensUsed ?? 0;
+    unusedCalls = unused.providerCalls;
+    if (recovered) {
+      rememberPreparedText(secondAnswer, page.bodyBytes ?? page.body, page.contentType);
+      far = { ...far, extraction: secondAnswer };
+      core.warnings.push("The first answer left fields without a program or row number. Asked once more and used the second answer.");
+    }
+    log(`[traverse-pipeline] ${src.key}: unassigned fields in the first answer; second answer ${recovered ? "used" : "also unusable"}`);
+  }
+
   core.latencyMs = totalLatencyMs;
 
   core.warnings.push(...(far.fetch.warnings ?? []));
@@ -829,8 +865,8 @@ async function runCoreFetchAndExtract(
   // never undefined, even on a zero-call early return. Reading
   // `raw.tokensUsed` here (pre-0.8.0) undercounted any multi-chunk page: it
   // is only the LAST chunk's response.
-  core.tokensUsed = far.extraction.totalTokensUsed;
-  core.providerCalls = far.extraction.providerCalls;
+  core.tokensUsed = unusedCalls ? (far.extraction.totalTokensUsed ?? 0) + unusedTokens : far.extraction.totalTokensUsed;
+  core.providerCalls = far.extraction.providerCalls + unusedCalls;
   core.model = far.extraction.raw?.model ?? null;
   if (far.extraction.raw?.modelSource) core.modelSource = far.extraction.raw.modelSource;
   if (far.extraction.coverage) core.coverage = far.extraction.coverage;

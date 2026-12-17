@@ -14,6 +14,7 @@ import { canonicalTime, textStatesTime, timesStatedIn } from '@/lib/ingestion/se
 import { CAMP_TARGET_SCHEMA } from '@/lib/ingestion/traverse-schema';
 import { runTraverseExtraction } from '@/lib/ingestion/traverse-extractor';
 import { assembleItems } from '@/lib/ingestion/traverse-item-grouping';
+import { fillEmptySessionList } from '@/lib/ingestion/traverse-recrawl-adapter';
 import { assembledItemToDiffInputs } from '@/lib/ingestion/traverse-diff-inputs';
 import { preparedTextOf } from '@/lib/ingestion/prepared-text';
 import { computeDiff, keepUnstatedSessionTimes } from '@/lib/ingestion/diff-engine';
@@ -167,6 +168,40 @@ describe('a crawled session time', () => {
     ]);
     expect(item.schedules.map((s) => [s.startTime, s.endTime])).toEqual([[null, null], [null, null]]);
     expect(item.operatorWarnings.join('\n')).toContain('different time ranges outside the session lines');
+  });
+});
+
+describe('a session list with an entry that could not be read', () => {
+  it('fills a listing that has no sessions, and never replaces one that has', async () => {
+    const UNDATED = 'Week 3: June 28 - July 2';
+    const { item } = await extract([DATES_W1, DATES_W2, UNDATED], [
+      ...SESSION_DATES,
+      answer('items[].schedules[].startDate', 'June 28', UNDATED),
+      answer('items[].schedules[].endDate', 'July 2', UNDATED),
+    ]);
+    // As before: the list is withheld whole.
+    expect(item.schedules).toEqual([]);
+    expect(item.partialSchedules?.map((s) => s.startDate)).toEqual(['2027-06-14', '2027-06-21']);
+    expect(item.operatorWarnings.some((w) => w.startsWith('sessions change withheld:'))).toBe(true);
+
+    const filled = fillEmptySessionList(item, { schedules: [] });
+    expect(filled.schedules.map((s) => [s.startDate, s.endDate])).toEqual([['2027-06-14', '2027-06-18'], ['2027-06-21', '2027-06-25']]);
+    expect(filled.operatorWarnings.some((w) => w.startsWith('sessions change withheld:'))).toBe(false);
+    expect(filled.operatorWarnings).toContain('2 session(s) proposed for a listing that had none. Another entry was dropped, so the list may be missing one.');
+    expect(filled.operatorWarnings.some((w) => w.includes('session entry dropped'))).toBe(true);
+    expect(filled.droppedEntries.at(-1)).toMatch(/^sessions: 2 proposed, but at least one more entry on the page was left out/);
+    const inputs = assembledItemToDiffInputs(filled);
+    const empty = { schedules: [], pricing: [], ageGroups: [], campTypes: [], categories: [] } as unknown as Camp;
+    const diff = computeDiff(empty, { schedules: inputs.extracted.schedules }, inputs.confidence, inputs.excerpts);
+    expect(diff.schedules?.mode).toBe('populate');
+    expect(diff.schedules?.new).toHaveLength(2);
+
+    const stored = [{ id: 's1', label: 'Week 1', startDate: '2027-06-14', endDate: '2027-06-18', startTime: null, endTime: null, earlyDropOff: null, latePickup: null }];
+    expect(fillEmptySessionList(item, { schedules: stored })).toBe(item);
+    // A complete list is left alone.
+    const whole = (await extract([DATES_W1, DATES_W2], SESSION_DATES)).item;
+    expect(whole.partialSchedules).toBeUndefined();
+    expect(fillEmptySessionList(whole, { schedules: [] })).toBe(whole);
   });
 });
 
