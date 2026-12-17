@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { cn } from '@/lib/utils';
-import { adminTheme } from './theme';
+import { ChevronDown } from 'lucide-react';
 
 /** A catalog model id: `model@provider`, e.g. `glm-5.2@zai`. */
 export type CustomChatModel = `${string}@${string}`;
@@ -111,7 +110,7 @@ export function ChatModelPicker({
           : '';
 
   return (
-    <div className="min-w-0 shrink">
+    <div className="relative min-w-0 shrink">
       <label htmlFor={`${id}-select`} className="sr-only">
         Chat model
       </label>
@@ -129,11 +128,7 @@ export function ChatModelPicker({
           const next = event.target.value;
           if (isChatModelPickerValue(next) && next !== value) onChange(next);
         }}
-        className={cn(
-          adminTheme.input,
-          adminTheme.text,
-          'block h-11 min-h-11 w-[min(42vw,166px)] max-w-full truncate rounded-lg py-0 pr-4 pl-2 text-xs disabled:cursor-not-allowed disabled:opacity-60',
-        )}
+        className="chat-model-select block h-11 w-[min(43vw,10rem)] max-w-full cursor-pointer appearance-none truncate rounded-full border border-pine-700/15 bg-pine-50 pl-3 pr-8 text-xs font-semibold text-pine-800 hover:bg-pine-100 focus-visible:outline-2 focus-visible:outline-pine-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-pine-200/20 dark:bg-[var(--night-panel)] dark:text-pine-100"
       >
         <option value="standard">Crawler default</option>
         {value === 'retry' && <option value="retry">Crawler retry</option>}
@@ -148,6 +143,7 @@ export function ChatModelPicker({
           </optgroup>
         )}
       </select>
+      <ChevronDown aria-hidden size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-pine-700 dark:text-pine-200" />
       {note && (
         <span id={`${id}-note`} className="sr-only" role={catalog.state === 'error' ? 'status' : undefined}>
           {note}

@@ -4,6 +4,7 @@ import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { checkFinding, consistentFindings, normalizeSpace, registrationDatesInOrder } from '@/lib/ingestion/investigate-facts';
 import type { AdminAccess } from './access';
+import { parseChatAction } from './chat-action-tools';
 import { isAvailableChatModel } from './chat-models';
 import { lockCampClaims } from './unreviewed-change';
 import type { FieldDiff, ProposedChanges } from './types';
@@ -394,8 +395,16 @@ export async function actionableFacts(
   return candidates.filter((f) => !pending.has(f.field)).slice(0, INVESTIGATE_LIMITS.facts);
 }
 
-/** Bounded, display-only copy of the investigation text. */
-export function boundedInvestigation(investigation: Investigation, facts: Finding[]): Investigation {
+/**
+ * Bounded, display-only copy of the investigation text. An action survives
+ * only when it parses again for this person's role and this request's
+ * review (`proposal`: the route checked a pending review of this listing).
+ */
+export function boundedInvestigation(
+  investigation: Investigation,
+  facts: Finding[],
+  scope: { isAdmin: boolean; proposal: boolean } = { isAdmin: false, proposal: false },
+): Investigation {
   const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text);
   const details = Array.isArray(investigation.details)
     ? investigation.details
@@ -411,6 +420,16 @@ export function boundedInvestigation(investigation: Investigation, facts: Findin
     ? ` ${facts.length} of ${found} suggestions can be staged now; the others are already filled, already waiting in a review, or failed a check.`
     : ` None of ${found === 1 ? 'it' : `the ${found} suggestions`} can be staged now: already filled, already waiting in a review, or failed a check.`;
   const reply = String(investigation.reply ?? '').replace(UNSAFE_G, ' ').trim() + note;
+  const offered = investigation.action;
+  const action =
+    offered && typeof offered === 'object'
+      ? parseChatAction(
+          offered.name,
+          offered.command === undefined ? {} : { command: offered.command },
+          scope.isAdmin === true,
+          scope.proposal === true,
+        )
+      : null;
   return {
     reply: clip(reply, INVESTIGATE_LIMITS.replyChars),
     facts,
@@ -419,6 +438,7 @@ export function boundedInvestigation(investigation: Investigation, facts: Findin
       ? { model: clip(investigation.model, INVESTIGATE_LIMITS.modelChars) }
       : {}),
     ...(details?.length ? { details } : {}),
+    ...(action ? { action } : {}),
   };
 }
 

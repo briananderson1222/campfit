@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
  *
  * The review page renders its decision card (Survey, notes and the apply,
  * keep, next and reject buttons) once, inside a host element. When staff
- * choose "Review changes" in Ask CampFit, that same host element is moved into
+ * ask to see the proposed changes, that same host element is moved into
  * the chat; when they go back to the page, close the chat or switch it away
  * from this review, it is moved home again. React keeps rendering the card
  * where it always did, so nothing remounts: unsaved corrections, notes, saved
@@ -53,8 +53,17 @@ type ChatReview = {
 
 const Context = createContext<ChatReview | null>(null);
 
-// Where staff last chose to review. Survives the page remounting on Apply & Next.
-let rememberChat = false;
+export function useReviewInChat() {
+  return useContext(Context)?.placement === 'chat';
+}
+
+/** Only open the workbench in response to an action for this proposal. */
+export function useOpenChatReview(proposalId?: string) {
+  const review = useContext(Context);
+  return () => {
+    if (proposalId && review?.cardProposalId === proposalId) review.show('chat');
+  };
+}
 
 function moveInto(parent: HTMLElement, node: HTMLElement) {
   if (node.parentNode !== parent) parent.appendChild(node);
@@ -62,12 +71,11 @@ function moveInto(parent: HTMLElement, node: HTMLElement) {
 
 /**
  * Wraps the review page (CampInvestigation and ReviewPanel) so the chat and
- * the page share one decision card. Keep it unkeyed so a preference to review
- * in the chat carries on to the next proposal.
+ * the page share one decision card.
  */
 export function ChatReviewProvider({ children }: { children: ReactNode }) {
   const chat = useAdminChat();
-  const [wanted, setWanted] = useState(() => rememberChat);
+  const [wanted, setWanted] = useState(false);
   const [card, setCard] = useState<Card | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [status, setStatusState] = useState<{ proposalId: string; text: string | null } | null>(null);
@@ -83,7 +91,6 @@ export function ChatReviewProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback(
     (where: Placement) => {
-      rememberChat = where === 'chat';
       pendingFocus.current = where;
       setWanted(where === 'chat');
       // On narrow screens the chat covers the page, so step aside for it.
@@ -93,7 +100,6 @@ export function ChatReviewProvider({ children }: { children: ReactNode }) {
   );
 
   const hide = useCallback(() => {
-    rememberChat = false;
     pendingFocus.current = 'slot';
     setWanted(false);
   }, []);

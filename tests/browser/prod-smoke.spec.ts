@@ -249,6 +249,7 @@ async function expectOperationsChat(page: Page) {
   const launcher = askLauncher(page);
   await expect(launcher).toBeVisible();
   await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+  await expect(launcher).toBeEnabled({ timeout: 15_000 });
   await launcher.click();
   const ask = page.getByRole('dialog', { name: 'Ask CampFit', exact: true });
   await expect(ask).toBeVisible();
@@ -273,7 +274,7 @@ async function expectOperationsChat(page: Page) {
     'Configured chat choices contain only model and provider labels');
   const guide = await chatPost(page, { message: 'What can you help with?' }, 30_000);
   check(guide.mode === 'tools' && !guide.model && guide.card.title === 'What Ask CampFit can do'
-    && guide.reply.includes('Edit listing'), 'Chat explains available admin actions without inference');
+    && guide.reply.includes('preview a change') && guide.reply.includes('recrawl'), 'Chat explains available admin actions without inference');
   const health = await chatPost(page, { tool: 'health', message: 'Site health' }, 30_000);
   check(health.mode === 'tools', 'Site health report answers from live tools');
   check(health.model === undefined, 'Site health report names no model');

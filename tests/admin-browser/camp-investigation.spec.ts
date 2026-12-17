@@ -454,7 +454,8 @@ test('typed changes need an explicit preview and confirmation, even with no mode
     const writes: string[] = [];
     page.on('request', (req) => {
       if (req.method() === 'POST' && req.url().includes('/api/admin/chat')) {
-        writes.push(req.postDataJSON().action ?? 'unexpected model request');
+        const data = req.postDataJSON();
+        writes.push(data.action ?? data.params?.name ?? 'unexpected model request');
       }
     });
     await page.route('**/api/admin/chat', route => route.fulfill({ json: { available: false, standard: 'fixture' } }));
@@ -468,7 +469,7 @@ test('typed changes need an explicit preview and confirmation, even with no mode
     await submit.click();
     const card = ask.getByTestId('chat-edit-card');
     await expect(card.getByLabel('New city')).toHaveValue('Boulder');
-    expect(writes).toEqual([]);
+    expect(writes).toEqual(['edit_listing']);
     await card.getByRole('button', { name: 'Preview edit' }).click();
     await expect(card.getByTestId('chat-edit-current')).toHaveText('Denver');
     await expect(card.getByTestId('chat-edit-proposed')).toHaveText('Boulder');
@@ -485,7 +486,7 @@ test('typed changes need an explicit preview and confirmation, even with no mode
     await expect(ask.getByRole('log')).toContainText('Change saved');
     expect(await city()).toBe('Boulder');
     await expect(page.locator('#camp-city dd').first()).toContainText('Boulder');
-    expect(writes).toEqual(['preview', 'preview', 'commit']);
+    expect(writes).toEqual(['edit_listing', 'preview', 'edit_listing', 'preview', 'commit']);
   } finally {
     await getTestPool().query(`DELETE FROM "AiActionLog" WHERE "entityId"='inv-lab'`);
     await cleanup();
