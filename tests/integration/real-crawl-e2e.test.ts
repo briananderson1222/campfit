@@ -127,7 +127,7 @@ import { resolveCitationText } from '@/lib/admin/citation-text';
 import { isBatchSelectableFieldClaim } from '@/lib/admin/proposal-classification';
 import { resolveReviewExcerpt } from '@/lib/admin/review-excerpt-resolution';
 import { resolveProposalSnapshot } from '@/lib/admin/shadow-auto-accept-read';
-import { storedRefusedValues } from '@/lib/admin/proposal-extraction-status';
+import { storedDroppedEntries, storedRefusedValues } from '@/lib/admin/proposal-extraction-status';
 import { campLogHeldBackLabel, campLogModelLine, campLogOutcomeNote } from '@/app/admin/crawls/camp-log-view';
 import { campfitVocabulary } from '@/lib/trust-vocabulary';
 import type { CampChangeProposal } from '@/lib/admin/types';
@@ -1165,10 +1165,14 @@ describe('values outside a field\'s schema are flagged, never proposed, never re
     expect(entry(campId).warnings).toContain(
       'campTypes: "DAY_CAMP", "DAY" not proposed — not one of the allowed values (SUMMER_DAY, SLEEPAWAY, FAMILY, VIRTUAL, WINTER_BREAK, SCHOOL_BREAK)',
     );
-    // A session with no year is not a date. With some sessions unusable the
-    // whole list change waits, so approving cannot archive the others.
-    expect(proposal!.proposedChanges.schedules).toBeUndefined();
-    expect(entry(campId).warnings?.some((w) => w.startsWith('sessions change withheld: 4 complete session(s)'))).toBe(true);
+    // A session with no year is not a date. This listing has no sessions, so
+    // nothing can be archived: the four that were read are proposed, and the
+    // reviewer is told an entry was left out.
+    expect(proposal!.proposedChanges.schedules).toMatchObject({ old: [], mode: 'populate' });
+    expect(proposal!.proposedChanges.schedules!.new).toHaveLength(4);
+    expect(entry(campId).warnings).toContain('4 session(s) proposed for a listing that had none. Another entry was dropped, so the list may be missing one.');
+    expect(entry(campId).warnings?.some((w) => w.startsWith('sessions change withheld:'))).toBe(false);
+    expect(storedDroppedEntries(proposal!.rawExtraction).some((note) => note.startsWith('sessions: 4 proposed, but at least one more entry'))).toBe(true);
     // Capitalised platform names are the declared ones; they are kept.
     expect(proposal!.proposedChanges.socialLinks!.new).toEqual({
       instagram: 'https://www.instagram.com/pineridgecamps/',
@@ -1180,6 +1184,23 @@ describe('values outside a field\'s schema are flagged, never proposed, never re
     expect(applied.appliedFields).not.toContain('campTypes');
     expect((await campRow(campId)).campTypes).toEqual([]);
     expect((await campRow(campId)).registrationStatus).toBe('OPEN');
+  });
+
+  it('still withholds the whole session list when the listing already has sessions', async () => {
+    const campId = await seedCamp();
+    await getTestPool().query(
+      `INSERT INTO "CampSchedule" ("campId", label, "startDate", "endDate") VALUES ($1, 'Earlier term', '2027-08-02', '2027-08-06')`,
+      [campId],
+    );
+    fixture.proposals = [...listingFields, ...recorded.invalidValues];
+    fixture.html = listingHtml();
+
+    const { entry } = await crawl([campId]);
+    const [proposal] = await proposalsFor(campId);
+    // With some sessions unusable the whole list change waits, so approving cannot archive the stored one.
+    expect(proposal!.proposedChanges.schedules).toBeUndefined();
+    expect(entry(campId).warnings?.some((w) => w.startsWith('sessions change withheld: 4 complete session(s)'))).toBe(true);
+    expect((await listRows(campId)).sessions).toEqual([{ start: '2027-08-02', end: '2027-08-06' }]);
   });
 
   it('refuses an approved campTypes value outside the allowed set (422) instead of reporting it applied', async () => {
