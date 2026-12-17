@@ -189,3 +189,18 @@ it('does not call a listing coming soon while the calendar offers a day before t
   for (const schedules of [[day('winter', '2026-12-21')], [day('winter', '2026-12-21', false)], [day('spring', '2027-03-29', true)]])
     expect(publicAvailability({ ...listing, schedules } as unknown as Camp, now).registrationStatus).toBe('COMING_SOON');
 });
+
+it('shows a status of coming soon recorded for this season before any date or session is posted', () => {
+  const listing = { ...camp, campType: 'SUMMER_DAY', campTypes: ['SUMMER_DAY'], schedules: [], dataConfidence: 'PLACEHOLDER',
+    registrationStatus: 'COMING_SOON', registrationOpenDate: null, registrationOpenTime: null } as unknown as Camp;
+  const shown = (changes: Partial<Camp>) => publicAvailability({ ...listing, ...changes }, now).registrationStatus;
+  expect(shown({ registrationSeason: 2027 })).toBe('COMING_SOON');
+  expect(shown({ registrationSeason: 2028 })).toBe('COMING_SOON');
+  // Untagged or from a finished season: still unknown, as before.
+  expect(shown({})).toBe('UNKNOWN');
+  expect(shown({ registrationSeason: 2026 })).toBe('UNKNOWN');
+  // Only "coming soon" is taken on trust. An opening that has passed is not.
+  expect(shown({ registrationSeason: 2027, registrationStatus: 'OPEN' })).toBe('UNKNOWN');
+  expect(shown({ registrationSeason: 2027, registrationStatus: 'FULL' })).toBe('UNKNOWN');
+  expect(shown({ registrationSeason: 2027, registrationOpenDate: '2026-11-01' })).toBe('UNKNOWN');
+});

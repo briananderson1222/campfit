@@ -82,7 +82,11 @@ export function publicAvailability(saved: Camp, now = new Date(), everySession =
   let status = registrationStatus(camp, today, now);
   // A past opening date on its own cannot establish availability this season.
   const hasWindow = (opening && opening >= today) || (closing && closing >= today);
-  if (!schedules.length && !hasWindow && status !== 'CLOSED' &&
+  // "Coming soon" recorded for this season is the provider's current word
+  // even before it posts a date or a session. Untagged, it may be last year's.
+  const announced = status === 'COMING_SOON' && !opening &&
+    camp.registrationSeason != null && camp.registrationSeason >= registrationSeason(today, camp);
+  if (!schedules.length && !hasWindow && status !== 'CLOSED' && !announced &&
       (camp.dataConfidence !== 'VERIFIED' || camp.schedules.length || opening)) {
     status = 'UNKNOWN';
   }
