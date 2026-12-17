@@ -7,7 +7,22 @@ import { pageActivity } from '@/lib/public-metrics';
 import { optedOut } from './site-metrics';
 
 type Stream = { stream: string; version: number };
-const preference = 'cf:analytics:v1';
+// v2: the choice now covers the public page address and campaign tags.
+// An answer given under the narrower v1 wording is not carried over.
+const preference = 'cf:analytics:v2';
+const campaignTags = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'utm_id',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'fbclid',
+  'msclkid',
+];
 const lifetime = 180 * 86400;
 const milestones = new Set([
   'search_results',
@@ -63,15 +78,28 @@ function clearCookies() {
   }
 }
 
+// The linking page without its query or fragment, where other sites keep tokens.
 function referrer() {
   try {
     const previous = new URL(document.referrer);
     return /^https?:$/.test(previous.protocol) && previous.origin !== location.origin
-      ? previous.origin + '/'
+      ? (previous.origin + previous.pathname).slice(0, 300)
       : '';
   } catch {
     return '';
   }
+}
+
+// Campaign tags only. Searches, filters, ZIP codes and invite codes stay out.
+function campaign() {
+  const from = new URLSearchParams(location.search);
+  const kept = new URLSearchParams();
+  for (const tag of campaignTags) {
+    const value = from.get(tag)?.trim();
+    if (value) kept.set(tag, value.slice(0, 150));
+  }
+  const query = kept.toString();
+  return query ? '?' + query : '';
 }
 
 // Unmounting the document stops automatic tag listeners when visiting a private route.
@@ -91,11 +119,16 @@ function start(config: Stream, path: string) {
     const child = frame.contentWindow as (Window & { gtag?: (...args: unknown[]) => void }) | null;
     if (!child?.gtag) return;
     const tag = child.gtag;
-    // Pass only the public page type, never an actual URL, title, query or fragment.
+    // `path` already matched a public page pattern: home, an area, its
+    // calendar or comparison, or a camp. Never the title, search or fragment.
+    const [, , area, , camp] = path.split('/');
     const fields = {
-      page_location: location.origin + '/' + page,
+      page_location: location.origin + path.replace(/\/$/, '') + campaign(),
       page_title: page,
       page_referrer: referrer(),
+      content_group: page,
+      ...(area ? { area } : {}),
+      ...(camp ? { camp } : {}),
     };
     const settings = {
       ...fields,
@@ -144,6 +177,11 @@ export function Audience() {
 
     async function refresh() {
       clearLegacyCookies();
+      try {
+        localStorage.removeItem('cf:analytics:v1');
+      } catch {
+        /* Blocked storage. */
+      }
       if (optedOut()) {
         clearCookies();
         setState(null);
@@ -238,7 +276,8 @@ export function Audience() {
               : 'Allow optional analytics cookies?'}
           </p>
           <p>
-            Google Analytics helps us understand repeat visits, browser types and approximate cities. You can
+            Google Analytics helps us understand repeat visits, which camp pages are viewed, approximate cities
+            and which links or ads bring visitors. You can
             change your choice in{' '}
             {privacy ? (
               'this section'
