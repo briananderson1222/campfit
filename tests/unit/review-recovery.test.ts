@@ -115,6 +115,19 @@ it('isolates Central Park breaks and checks the complete feed including separate
     changed: 1,
     exact: false,
   });
+  // Winter break starts in December. An open day before January is part of
+  // the same listing, and last season's sessions are not.
+  const december = { ...slot, date: '2026-12-28' };
+  const season = html
+    .replace('"days":[', '"days":[' + JSON.stringify(december) + ',')
+    .replace('"days":[{"date":"2027-01-04"}', '"days":[{"date":"2026-12-28"},{"date":"2027-01-04"}');
+  expect(check(season)).toMatchObject({ matched: 1, added: 1, exact: false });
+  const both = [
+    saved,
+    { ...saved, id: 'dec', startDate: december.date, endDate: december.date },
+    { ...saved, id: 'old', startDate: '2026-01-05', endDate: '2026-01-05' },
+  ];
+  expect(compareHolidayCalendar(season, true, both)).toMatchObject({ matched: 2, exact: true });
   for (const bad of [
     html + html,
     html + 'Canceled',

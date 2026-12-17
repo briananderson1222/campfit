@@ -76,11 +76,15 @@ export function compareHolidayCalendar(html: string, winter: boolean, schedules:
     }
     const feed = calendarOccurrences(calendar, availability);
     if (!feed) return;
+    // The feed runs through one school year, so winter break starts in
+    // December. Compare every published day. Saved sessions from before the
+    // feed begins belong to an earlier year and stay out of the comparison.
+    const first = calendar.map((day) => day.date).sort()[0];
     const observed = feed
-      .filter((s) => s.start.startsWith('2027-') && (s.program === 'Winter Break') === winter)
+      .filter((s) => (s.program === 'Winter Break') === winter)
       .map((s) => ({ ...s, key: s.program + ' · ' + s.key }));
     const saved = schedules
-      .filter((s) => s.startDate?.startsWith('2027-'))
+      .filter((s) => s.startDate && s.startDate >= first)
       .map((s) => ({
         key: s.label,
         start: s.startDate,
