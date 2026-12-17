@@ -53,6 +53,8 @@ export interface HoursGuide {
 
 export interface CampSchedule {
   hoursGuide?: HoursGuide | null;
+  /** Whether the provider's calendar offered this session when last read (Denver date). Not a seat count. */
+  booking?: { bookable: boolean; observed: string } | null;
   id: string;
   label: string;
   startDate: string;

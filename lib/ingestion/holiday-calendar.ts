@@ -13,9 +13,21 @@ function denver(lines: string[], variable: string) {
   if (JSON.stringify(data) === raw) return data.denver;
 }
 
+export type HolidaySession = {
+  key: string;
+  start: string;
+  end: string;
+  from: string;
+  to: string;
+  /** The provider's calendar offers this half day for booking right now. */
+  bookable: boolean;
+};
+
+// Every half day on a day the provider runs camp, with whether it can be
+// booked now. The feed does not say why a half day is not offered.
 // `winter` selects the Winter Break days or every other break. A listing
-// that holds both, after the two were merged, is compared with the whole feed.
-export function compareHolidayCalendar(html: string, winter: boolean, schedules: Camp['schedules']) {
+// that holds both, after the two were merged, gets the whole feed.
+export function holidaySessions(html: string, winter: boolean, schedules: Camp['schedules']) {
   const $ = load(html);
   const lines = $('script:not([src])')
     .toArray()
@@ -61,6 +73,7 @@ export function compareHolidayCalendar(html: string, winter: boolean, schedules:
       }
     }
     const availability = [];
+    const open = new Set<string>();
     const booking = /^https:\/\/www\.hisawyer\.com\/shredder-stapleton\/schedules\/activity-set\/\d+$/;
     for (const day of data.days) {
       if (
@@ -71,10 +84,15 @@ export function compareHolidayCalendar(html: string, winter: boolean, schedules:
         !booking.test(day.pmUrl)
       )
         return;
-      const slots = [];
-      if (day.am) slots.push({ key: 'Morning', from: '09:00', to: '12:00' });
-      if (day.pm) slots.push({ key: 'Afternoon', from: '13:00', to: '16:00' });
-      availability.push({ date: day.date, slots });
+      if (day.am) open.add(day.date + '/Morning');
+      if (day.pm) open.add(day.date + '/Afternoon');
+      availability.push({
+        date: day.date,
+        slots: [
+          { key: 'Morning', from: '09:00', to: '12:00' },
+          { key: 'Afternoon', from: '13:00', to: '16:00' },
+        ],
+      });
     }
     const feed = calendarOccurrences(calendar, availability);
     if (!feed) return;
@@ -84,19 +102,29 @@ export function compareHolidayCalendar(html: string, winter: boolean, schedules:
     const first = calendar.map((day) => day.date).sort()[0];
     const current = schedules.filter((s) => s.startDate && s.startDate >= first);
     const merged = !winter && current.some((s) => s.label.startsWith('Winter Break · '));
-    const observed = feed
+    const sessions: HolidaySession[] = feed
       .filter((s) => merged || (s.program === 'Winter Break') === winter)
-      .map((s) => ({ ...s, key: s.program + ' · ' + s.key }));
-    const saved = current
-      .map((s) => ({
-        key: s.label,
-        start: s.startDate,
-        end: s.endDate,
-        from: s.startTime,
-        to: s.endTime,
+      .map(({ program, key, start, end, from, to }) => ({
+        key: program + ' · ' + key,
+        start,
+        end,
+        from: from!,
+        to: to!,
+        bookable: open.has(start + '/' + key),
       }));
-    return compareOccurrences(saved, observed, { complete: true });
+    const saved = current.map((s) => ({
+      key: s.label,
+      start: s.startDate,
+      end: s.endDate,
+      from: s.startTime,
+      to: s.endTime,
+    }));
+    return { sessions, result: compareOccurrences(saved, sessions, { complete: true }) };
   } catch {
     return;
   }
+}
+
+export function compareHolidayCalendar(html: string, winter: boolean, schedules: Camp['schedules']) {
+  return holidaySessions(html, winter, schedules)?.result;
 }

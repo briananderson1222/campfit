@@ -53,7 +53,13 @@ import { dateCheckStale } from "@/lib/family-confidence";
 
 export const dynamic = "force-dynamic";
 
-const loadCamp = cache(getCampBySlug);
+// The session list shows every day the provider runs, including ones its
+// calendar is not offering. Everything else on the page plans around the rest.
+const loadEverySession = cache((slug: string) => getCampBySlug(slug, true));
+const loadCamp = async (slug: string) => {
+  const camp = await loadEverySession(slug);
+  return camp && { ...camp, schedules: camp.schedules.filter((s) => s.booking?.bookable !== false) };
+};
 const BASE_URL = directory.origin;
 
 export async function generateMetadata(
@@ -101,6 +107,7 @@ export default async function CommunityDetailPage(
 
   if (!camp || camp.communitySlug !== params.community) notFound();
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
+  const everySession = (await loadEverySession(params.slug))?.schedules ?? camp.schedules;
   const trust = trustStatus(camp);
   const checks = await publicDateChecks([camp]);
   const dateChecks = checkedDays(camp, checks);
@@ -290,17 +297,19 @@ export default async function CommunityDetailPage(
             </section>
           )}
 
-          {camp.schedules.length > 0 && (
+          {everySession.length > 0 && (
             <section className="glass-panel p-6" aria-labelledby="session-heading">
               <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
                 Session dates
               </h2>
               <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
                 {trust.verified ? trust.detail : "Check with the provider for available spots in each session."}
+                {everySession.some(s => s.booking) && " “Bookable” means the provider’s calendar offered the session when CampFit last read it. It can fill at any time."}
               </p>
               <ul className="divide-y divide-pine-200/50 dark:divide-pine-700/50">
-                {camp.schedules.map((session) => {
+                {everySession.map((session) => {
                   const { startDate, endDate, earlyDropOff, latePickup } = session;
+                  const offered = session.booking?.bookable !== false;
                   const dates = endDate && endDate !== startDate
                     ? `${formatCampDate(startDate, { month: "short", day: "numeric", ...(startDate.slice(0, 4) !== endDate.slice(0, 4) && { year: "numeric" }) })} – ${formatCampDate(endDate)}`
                     : formatCampDate(startDate);
@@ -312,6 +321,14 @@ export default async function CommunityDetailPage(
                       <div className="min-w-0 break-words text-sm">
                         <p className="font-semibold text-bark-700 dark:text-cream-100">{label}</p>
                         <p className="text-bark-500 dark:text-cream-300">{dates}{hours && ` · ${hours}`}</p>
+                        {session.booking && (
+                          <p className={session.booking.bookable
+                            ? "font-semibold text-pine-700 dark:text-pine-200"
+                            : "font-semibold text-bark-500 dark:text-cream-300"}>
+                            {session.booking.bookable ? "Bookable" : "Not bookable"} on the provider’s calendar as of{' '}
+                            <time dateTime={session.booking.observed}>{formatCampDate(session.booking.observed)}</time>
+                          </p>
+                        )}
                         {camp.pricing.filter(p=>p.scheduleId===session.id).map(p=><p className="font-bold" key={p.id}>
                           {formatCurrency(p.amount)}{priceUnit[p.unit]}
                           {[sessionRateLabel(session,p.label),p.ageQualifier,p.discountNotes].filter(Boolean).map((text,i)=>
@@ -329,7 +346,7 @@ export default async function CommunityDetailPage(
                         {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
                         {latePickup && <p>Late pickup until {latePickup}</p>}
                       </div>
-                      <a
+                      {offered && <a
                         data-metric="calendar_export" href={`${routes.campCalendarApi(camp.slug)}?session=${encodeURIComponent(session.id)}`}
                         download
                         aria-label={`Add ${label}, ${dates}${hours && `, ${hours}`} to calendar`}
@@ -337,7 +354,7 @@ export default async function CommunityDetailPage(
                         title="Download this session (.ics)"
                       >
                         <CalendarPlus className="h-5 w-5" />
-                      </a>
+                      </a>}
                     </li>
                   );
                 })}

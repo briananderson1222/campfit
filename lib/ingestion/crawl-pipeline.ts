@@ -51,6 +51,7 @@ import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal, type ReviewVersion } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordProgramDateMatch, recordRecrawlFreshness } from './recrawl-freshness';
+import { syncHolidaySessions } from '../admin/holiday-sync';
 import { recordExtractionMetrics } from '@/lib/admin/metrics-repository';
 import { buildDiscoveryFieldSources, discoverCampsFromUrl } from './llm-discovery';
 import { runLookoutListingDiscovery } from './lookout-discovery';
@@ -817,7 +818,17 @@ async function runKnownCampStrategy(
                 snapshotBodyHash: result.snapshot.bodyHash,
               });
             }
-            const matched = staged || (await recordProgramDateMatch(pool, camp));
+            // The provider's booking calendar: add its new half days and
+            // record which ones it offers today. Null when the listing changed.
+            const synced =
+              result.calendarSessions && result.snapshot.bodyHash
+                ? await syncHolidaySessions(pool, camp, result.calendarSessions, {
+                    url: camp.websiteUrl,
+                    hash: result.snapshot.bodyHash,
+                    at: new Date().toISOString(),
+                  })
+                : undefined;
+            const matched = staged || (result.calendarSessions ? synced : await recordProgramDateMatch(pool, camp));
             const entry = {
               ...linkedSources,
               campId: camp.id,
@@ -830,8 +841,8 @@ async function runKnownCampStrategy(
               matched
                 ? {
                     ...entry,
-                    status: staged ? 'ok' : 'no_changes',
-                    fieldsChanged: Object.keys(changes),
+                    status: staged || synced?.added ? 'ok' : 'no_changes',
+                    fieldsChanged: synced?.added ? ['schedules'] : Object.keys(changes),
                     proposalId: staged,
                     confidence: 0,
                     newProposalsDelta: staged ? 1 : 0,

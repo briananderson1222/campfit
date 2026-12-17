@@ -7,7 +7,7 @@ import {
 } from '@kontourai/traverse/fetch';
 import { comparisonTarget, reviewComparison } from '@/lib/admin/review-comparison';
 import { reviewEvidence } from '@/lib/admin/review-evidence';
-import { compareHolidayCalendar } from '@/lib/ingestion/holiday-calendar';
+import { compareHolidayCalendar, holidaySessions } from '@/lib/ingestion/holiday-calendar';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 
 const url = 'https://example.org/camps';
@@ -108,10 +108,25 @@ it('isolates Central Park breaks and checks the complete feed including separate
     latePickup: null,
   };
   const check = (page: string) => compareHolidayCalendar(page, true, [saved]);
-  expect(check(html)?.exact).toBe(true);
-  expect(check(html.replace('"am":false', '"am":true'))).toMatchObject({ added: 1, exact: false });
+  // Every half day on a camp day is a session. The feed says which can be booked.
+  const morning = { ...saved, id: 'am', label: 'Winter Break · Morning', startTime: '09:00', endTime: '12:00' };
+  expect(check(html)).toMatchObject({ matched: 1, added: 1, missing: 0, changed: 0, exact: false });
+  expect(compareHolidayCalendar(html, true, [saved, morning])?.exact).toBe(true);
+  const half = (key: string, bookable: boolean, from = '13:00', to = '16:00') => ({
+    key,
+    start: date,
+    end: date,
+    from,
+    to,
+    bookable,
+  });
+  expect(holidaySessions(html, true, [saved])?.sessions).toEqual([
+    half('Winter Break · Morning', false, '09:00', '12:00'),
+    half('Winter Break · Afternoon', true),
+  ]);
+  expect(holidaySessions(html.replace('"am":false', '"am":true'), true, [saved])?.sessions[0].bookable).toBe(true);
   // A winter session on the other listing means the two were merged: compare every break.
-  expect(compareHolidayCalendar(html, false, [saved])).toMatchObject({ matched: 1, added: 2, missing: 0, exact: false });
+  expect(compareHolidayCalendar(html, false, [saved])).toMatchObject({ matched: 1, added: 3, missing: 0, exact: false });
   expect(compareHolidayCalendar(html, false, [{ ...saved, label: 'Spring Break · Afternoon' }])).toMatchObject({
     added: 2,
     missing: 1,
@@ -121,23 +136,23 @@ it('isolates Central Park breaks and checks the complete feed including separate
     changed: 1,
     exact: false,
   });
-  // Winter break starts in December. An open day before January is part of
-  // the same listing, and last season's sessions are not.
+  // Winter break starts in December. A day before January is part of the
+  // same listing, and last season's sessions are not.
   const december = { ...slot, date: '2026-12-28' };
   const season = html
     .replace('"days":[', '"days":[' + JSON.stringify(december) + ',')
     .replace('"days":[{"date":"2027-01-04"}', '"days":[{"date":"2026-12-28"},{"date":"2027-01-04"}');
-  expect(check(season)).toMatchObject({ matched: 1, added: 1, exact: false });
+  expect(check(season)).toMatchObject({ matched: 1, added: 3, exact: false });
   const both = [
     saved,
     { ...saved, id: 'dec', startDate: december.date, endDate: december.date },
     { ...saved, id: 'old', startDate: '2026-01-05', endDate: '2026-01-05' },
   ];
-  expect(compareHolidayCalendar(season, true, both)).toMatchObject({ matched: 2, exact: true });
+  expect(compareHolidayCalendar(season, true, both)).toMatchObject({ matched: 2, added: 2, missing: 0 });
   // After the two listings are merged, one listing holds every break.
   const mlk = { ...saved, id: 'mlk', startDate: '2027-01-18', endDate: '2027-01-18' };
   const all = [...both, { ...mlk, label: 'MLK Day · Afternoon' }, { ...mlk, id: 'am', label: 'MLK Day · Morning', startTime: '09:00', endTime: '12:00' }];
-  expect(compareHolidayCalendar(season, false, all)).toMatchObject({ matched: 4, exact: true });
+  expect(compareHolidayCalendar(season, false, all)).toMatchObject({ matched: 4, added: 2, missing: 0 });
   for (const bad of [
     html + html,
     html + 'Canceled',

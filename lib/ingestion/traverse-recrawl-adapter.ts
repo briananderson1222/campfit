@@ -232,6 +232,8 @@ export interface TraverseRecrawlResult {
    * stable vocabulary instead of collapsing everything into OTHER.
    */
   error: string | null;
+  /** Every half day on the provider's booking calendar, when it only adds to the listing (holiday-calendar.ts). */
+  calendarSessions?: import('./holiday-calendar').HolidaySession[];
   proposedChanges: ProposedChanges;
   overallConfidence: number;
   /** `traverse:<model>` — mirrors `traverse-extractor.ts`'s `extractionModel` convention. */

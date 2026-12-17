@@ -52,9 +52,14 @@ export function publicAddress(address: string | null): string {
 
 /** Project the recorded history into the information a family can use today.
  * Staff review and ingestion always work from the full original record. */
-export function publicAvailability(camp: Camp, now = new Date()): Camp {
+// Search, calendars and exports plan around sessions a family can book. A
+// session the provider's calendar is not offering appears only on the camp's
+// own page (`everySession`), marked as such.
+export function publicAvailability(camp: Camp, now = new Date(), everySession = false): Camp {
   const today = denverDate(now);
-  const schedules = currentSessions(camp.schedules, today);
+  const schedules = currentSessions(camp.schedules, today).filter(
+    (s) => everySession || s.booking?.bookable !== false,
+  );
   const opening = camp.registrationOpenDate;
   const closing = camp.registrationCloseDate ?? null;
   let status = registrationStatus(camp, today, now);
@@ -103,9 +108,17 @@ export function regularHours(session: Hours) {
   };
 }
 
+// Calendar feeds store a 24-hour clock. Families read "1:00 PM".
+function clock(time: string | null) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time ?? '');
+  if (!match) return time;
+  const hour = Number(match[1]);
+  return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
 export function sessionHours(session: Hours): string {
   if (session.hoursGuide) return session.hoursGuide.note;
-  const { startTime, endTime } = session;
+  const startTime = clock(session.startTime), endTime = clock(session.endTime);
   if (!startTime) return endTime ? `Ends at ${endTime}` : '';
   return endTime ? `${startTime} – ${endTime}` : startTime;
 }
