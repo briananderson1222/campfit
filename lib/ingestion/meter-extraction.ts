@@ -17,7 +17,8 @@ export function measured(runtime: ModelRuntime): ModelRuntime {
       try {
         const result = await runtime.invoke(request, options);
         if (result.stopReason === 'max_tokens' || result.stopReason === 'max_output_tokens') stats.cutoffs++;
-        const { outputTokens } = result.usage;
+        const { outputTokens, inputTokens } = result.usage;
+        if (inputTokens !== undefined) stats.input = (stats.input ?? 0) + inputTokens;
         if (outputTokens !== undefined) {
           stats.reported++;
           stats.tokens += outputTokens;

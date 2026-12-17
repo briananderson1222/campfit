@@ -15,6 +15,8 @@ export type Attempt = {
   tokens: number;
   peak: number;
   errors: number;
+  /** Input tokens the provider reported, summed over the calls. Absent on reads logged before it was recorded. */
+  input?: number;
   recommendation?: number;
 };
 export type Sample = { url: string; budget: Attempt };
