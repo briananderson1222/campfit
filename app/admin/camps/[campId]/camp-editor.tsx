@@ -438,7 +438,7 @@ function RegistrationSeasonField({ camp }: { camp: Camp }) {
         </select>
         <p id="registration-season-note" className="mt-1 text-xs text-bark-400 dark:text-cream-400">
           {ended
-            ? 'That season is over. Save the current status, or choose the current season if it still applies.'
+            ? 'That season is over. Families see “Check Website” until you save the current status or choose the current season.'
             : 'Set when the status or dates are saved or approved.'}
         </p>
         {error && <p role="alert" className="text-xs text-red-600">{error}</p>}

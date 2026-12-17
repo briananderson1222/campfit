@@ -66,8 +66,14 @@ export function publicAddress(address: string | null): string {
 // Search, calendars and exports plan around sessions a family can book. A
 // session the provider's calendar is not offering appears only on the camp's
 // own page (`everySession`), marked as such.
-export function publicAvailability(camp: Camp, now = new Date(), everySession = false): Camp {
+export function publicAvailability(saved: Camp, now = new Date(), everySession = false): Camp {
   const today = denverDate(now);
+  // Last season's status says nothing about this one. The saved values stay
+  // for staff; families see "check the website" until someone confirms them.
+  const camp: Camp = registrationEnded(saved, now)
+    ? { ...saved, registrationStatus: 'UNKNOWN', registrationOpenDate: null, registrationOpenTime: null,
+        registrationCloseDate: null, registrationSeason: null }
+    : saved;
   const schedules = currentSessions(camp.schedules, today).filter(
     (s) => everySession || s.booking?.bookable !== false,
   );

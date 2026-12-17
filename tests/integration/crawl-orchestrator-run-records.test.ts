@@ -249,6 +249,25 @@ afterAll(async () => {
 });
 
 describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () => {
+  it('reads a status saved for a finished season as unknown, so a fresh read proposes the current one', async () => {
+    const ended = await seedCamp({ name: 'Last Season Camp', websiteUrl: 'https://ended.example.test/' });
+    const live = await seedCamp({ name: 'This Season Camp', websiteUrl: 'https://live.example.test/' });
+    await pool.query(
+      `UPDATE "Camp" SET "registrationStatus"='FULL', "registrationCloseDate"='2020-08-01', "registrationSeason"=2020 WHERE id=$1`, [ended]);
+    await pool.query(`UPDATE "Camp" SET "registrationStatus"='FULL' WHERE id=$1`, [live]);
+    const seen = new Map<string, unknown>();
+    runTraverseRecrawlForCamp.mockImplementation(async (options: { campId: string; current: Record<string, unknown> }) => {
+      const { registrationStatus, registrationOpenDate, registrationCloseDate } = options.current;
+      seen.set(options.campId, { registrationStatus, registrationOpenDate, registrationCloseDate });
+      return errorRecrawlResult('fixture-stop-after-hydration');
+    });
+    await runCrawlPipeline({ triggeredBy: 'test:season', trigger: 'MANUAL', campIds: [ended, live], concurrency: 1 });
+    expect(seen.get(ended)).toEqual({ registrationStatus: 'UNKNOWN', registrationOpenDate: null, registrationCloseDate: null });
+    expect(seen.get(live)).toMatchObject({ registrationStatus: 'FULL' });
+    // The saved values are untouched. Only the reading changes.
+    expect((await pool.query(`SELECT "registrationStatus" AS status FROM "Camp" WHERE id=$1`, [ended])).rows[0].status).toBe('FULL');
+  });
+
   it('campfit#109 D0 hydrates all current relation families before recrawl diffing', async () => {
     const campId = await seedCamp({ name: 'Hydration Camp', websiteUrl: 'https://hydration.example.test/' });
     await pool.query(

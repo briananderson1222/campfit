@@ -32,7 +32,7 @@
  *    selection layered on top of `campIds`/`providerIds`/`limit`, or with a
  *    curated `sources` batch; #92 does not need a new seam, just this one.
  */
-import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, STALE_REVIEW_SQL } from '@/lib/admin/crawl-queue';
+import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, REGISTRATION_ENDED_SQL, STALE_REVIEW_SQL } from '@/lib/admin/crawl-queue';
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
@@ -372,7 +372,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     resolvedCampIds !== undefined
       ? `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
-               c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
+               ${SEASON_REGISTRATION_SQL}, c."lunchIncluded",
                c.address, c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
                c."interestingDetails", c."providerId", c."organizationName", c."programHeading",
                COALESCE((SELECT json_agg(jsonb_build_object(
@@ -406,7 +406,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
            ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
-               c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
+               ${SEASON_REGISTRATION_SQL}, c."lunchIncluded",
                c.address, c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
                c."interestingDetails", c."providerId", c."organizationName", c."programHeading",
                COALESCE((SELECT json_agg(jsonb_build_object(
@@ -508,6 +508,11 @@ const SHARED_PAGE_SQL = `EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.
   AND other."archivedAt" IS NULL
   AND split_part(other."websiteUrl", '#', 1) = split_part(c."websiteUrl", '#', 1))`;
 
+// A status saved for a season that is over is unknown for this one. Reading
+// it as unknown lets a fresh read propose the current status for review.
+const SEASON_REGISTRATION_SQL = `CASE WHEN ${REGISTRATION_ENDED_SQL} THEN 'UNKNOWN' ELSE c."registrationStatus" END AS "registrationStatus",
+               CASE WHEN ${REGISTRATION_ENDED_SQL} THEN NULL ELSE c."registrationOpenDate" END AS "registrationOpenDate",
+               CASE WHEN ${REGISTRATION_ENDED_SQL} THEN NULL ELSE c."registrationCloseDate" END AS "registrationCloseDate"`;
 type KnownCampRow = Camp & { sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
 
 /**
