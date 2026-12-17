@@ -21,11 +21,15 @@ const sample = (fields: Partial<Attempt> = {}) => ({
 
 it('uses real cutoffs on the same URL, model and schema only, with a bounded step', () => {
   const read = [sample({ cutoffs: 1 })];
+  // An older read cut off at 2,048 moves to the starting limit, not past it.
   expect(responseLimit(read, 'one', 'glm-5.2', false)).toBe(4096);
-  expect(responseLimit(read, 'other', 'glm-5.2', false)).toBe(2048);
-  expect(responseLimit(read, 'one', 'glm-5.4', false)).toBe(2048);
+  expect(responseLimit([sample({ limit: 4096, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(8192);
+  // A page, model or schema with no history of its own starts at 4,096.
+  expect(responseLimit([], 'one', 'glm-5.2', false)).toBe(4096);
+  expect(responseLimit(read, 'other', 'glm-5.2', false)).toBe(4096);
+  expect(responseLimit(read, 'one', 'glm-5.4', false)).toBe(4096);
   expect(responseLimit([sample({ limit: 8192, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(8192);
-  expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(2048);
+  expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(4096);
   expect(responseLimit([], 'one', 'glm-5.4', true)).toBe(4096);
 });
 it('requires three low peaks with complete reporting before stepping down', () => {
@@ -33,6 +37,9 @@ it('requires three low peaks with complete reporting before stepping down', () =
   const limit = (changes: Partial<Attempt>) =>
     responseLimit([sample({ limit: 8192, ...changes }), low, low], 'one', 'glm-5.2', false);
   expect(limit({})).toBe(4096);
+  // The starting limit is the floor: low use there never steps below it.
+  const floor = sample({ limit: 4096 });
+  expect(responseLimit([floor, floor, floor], 'one', 'glm-5.2', false)).toBe(4096);
   expect(limit({ reported: 0 })).toBe(8192);
   expect(limit({ errors: 1, reported: 0 })).toBe(8192);
   expect(limit({ peak: 4000 })).toBe(8192);
@@ -72,8 +79,9 @@ it('isolates concurrent model calls, records usage on cutoffs and counts missing
 it('switching to automatic uses measured demand instead of inheriting a manual ceiling', () => {
   for (const mode of ['environment', 'fixed'] as const) {
     const read = sample({ mode, limit: 16384 });
-    expect(responseLimit([read], 'one', 'glm-5.2', false)).toBe(2048);
+    expect(responseLimit([read], 'one', 'glm-5.2', false)).toBe(4096);
     expect(responseLimit([sample({ mode, limit: 16384, peak: 3000 })], 'one', 'glm-5.2', false)).toBe(4096);
+    expect(responseLimit([sample({ mode, limit: 16384, peak: 5000 })], 'one', 'glm-5.2', false)).toBe(8192);
   }
 });
 it('counts only the latest recommendation per page and profile', () => {
@@ -81,5 +89,7 @@ it('counts only the latest recommendation per page and profile', () => {
   expect(budgetSuggestions([limited, limited, { ...limited, url: 'two' }])).toEqual([
     { model: 'glm-5.2', focused: false, from: 2048, to: 4096, pages: 2 },
   ]);
-  expect(budgetSuggestions([sample(), limited])).toEqual([]);
+  // A complete read at the starting limit needs no change. One recorded at the old 2,048 start does.
+  expect(budgetSuggestions([sample({ limit: 4096 }), limited])).toEqual([]);
+  expect(budgetSuggestions([sample(), limited])).toEqual([{ model: 'glm-5.2', focused: false, from: 2048, to: 4096, pages: 1 }]);
 });

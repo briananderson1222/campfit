@@ -28,8 +28,10 @@
  * datum-native mechanisms (`DATUM_ROLE_*`, `DATUM_BASEURL_*`, or just editing
  * `.datum/config.json`) for anything more than a one-off override.
  *
- * `TRAVERSE_MAX_TOKENS` overrides the per-call response budget. Keep the
- * standard 2048 cap on full-schema reads (see docs/cutover-report-2026-07.md).
+ * `TRAVERSE_MAX_TOKENS` overrides the per-call response budget. Full-schema
+ * reads start at 4096 (response-budget.ts has the production numbers behind
+ * that). The July 2026 cutover found a 2048 cap helped one long listing
+ * finish (docs/cutover-report-2026-07.md); 2048 is still a fixed setting.
  * A focused retry asks for fewer fields with 6000 character input chunks.
  * In the December 2026 GLM-5.2 benchmark the four-program fixture truncated
  * at 2048 and matched all dates and weekly fees at both 4096 and 8192.

@@ -46,7 +46,7 @@ vi.mock('next/server', async (importOriginal) => ({
 }));
 
 vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
-  resolveExtractionProvider: (focused=false,maxTokens=focused ? 4096 : 2048) => {
+  resolveExtractionProvider: (focused=false,maxTokens=4096) => {
     if (fixture.setupFails) throw Object.assign(new Error('private fixture detail'), { code: 'MISSING_ENV' });
     const runtime = createReplayRuntime(fixture.proposals, fixture.model);
     const provider = createRelayExtractionProvider({maxTokens, runtime:measured({
@@ -246,16 +246,16 @@ it('learns from a cutoff without an extra request and changes the next limit onl
   fixture.proposals = listingFields;
   fixture.cutoff = true;
   const first = await crawl([id]);
-  expect(first.entry(id).budget).toMatchObject({mode:'learn',limit:2048,cutoffs:1,calls:1,recommendation:4096});
-  expect(campLogModelLine(first.entry(id))).toContain('suggested next limit 4096');
+  expect(first.entry(id).budget).toMatchObject({mode:'learn',limit:4096,cutoffs:1,calls:1,recommendation:8192});
+  expect(campLogModelLine(first.entry(id))).toContain('suggested next limit 8192');
   const second = await crawl([id],{forceExtract:true});
-  expect(second.entry(id).budget).toMatchObject({mode:'learn',limit:2048,cutoffs:1,calls:1});
+  expect(second.entry(id).budget).toMatchObject({mode:'learn',limit:4096,cutoffs:1,calls:1});
   fixture.cutoff = false;
   await getTestPool().query(`UPDATE "CrawlSchedule" SET "responseBudget"=0`);
   const third = await crawl([id],{forceExtract:true});
-  expect(third.entry(id).budget).toMatchObject({mode:'auto',limit:4096,cutoffs:0,calls:1,peak:409});
+  expect(third.entry(id).budget).toMatchObject({mode:'auto',limit:8192,cutoffs:0,calls:1,peak:409});
   expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
-    .toEqual([2048,2048,4096]);
+    .toEqual([4096,4096,8192]);
 });
 
 it('rechecks only expired facts, logs their spend without learning from it, and leaves the next full read to extract', async () => {
@@ -282,7 +282,7 @@ it('rechecks only expired facts, logs their spend without learning from it, and 
   // suggests nothing and teaches the full read nothing.
   fixture.cutoff = true;
   const cut = (await recheck()).entry(id);
-  expect(cut).toMatchObject({ facts: ['pricing'], budget: { mode: 'auto', limit: 2048, focused: false, calls: 1, cutoffs: 1, tokens: 409 } });
+  expect(cut).toMatchObject({ facts: ['pricing'], budget: { mode: 'auto', limit: 4096, focused: false, calls: 1, cutoffs: 1, tokens: 409 } });
   expect(cut.budget!.recommendation).toBeUndefined();
   expect(campLogModelLine(cut)).not.toContain('suggested next limit');
   expect(await budgetHistory()).toEqual([]);
@@ -304,7 +304,7 @@ it('rechecks only expired facts, logs their spend without learning from it, and 
   const before = modelRequests();
   const focused = (await recheck()).entry(id);
   expect(focused).toMatchObject({ status: 'ok', facts: ['pricing'], fieldsChanged: ['pricing'],
-    budget: { mode: 'auto', limit: 2048, calls: 1, cutoffs: 0, tokens: 409 } });
+    budget: { mode: 'auto', limit: 4096, calls: 1, cutoffs: 0, tokens: 409 } });
   expect((focused as { providerAction?: string }).providerAction).toBeUndefined();
   const asked = fixture.runtimes.flatMap((r) => r.requests).slice(before);
   expect(asked).toHaveLength(1);
@@ -338,13 +338,13 @@ it('rechecks only expired facts, logs their spend without learning from it, and 
   expect(modelRequests()).toBe(before + 2);
   expect(full.skipped).toBeUndefined();
   expect(full.facts).toBeUndefined();
-  expect(full).toMatchObject({ status: 'ok', budget: { mode: 'auto', limit: 2048, calls: 1, cutoffs: 0 } });
+  expect(full).toMatchObject({ status: 'ok', budget: { mode: 'auto', limit: 4096, calls: 1, cutoffs: 0 } });
   expect((full as { providerAction?: string }).providerAction).toMatch(/^suggested → /);
   expect(Number(await providers())).toBe(1);
   const [latest] = (await proposalsFor(id)).filter((p) => p.status === 'PENDING');
   expect(Object.keys(latest!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing', 'schedules']);
   expect((await campRow(id)).lastExtractedContentDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
-  expect((await budgetHistory()).map((s) => s.budget.limit)).toEqual([2048]);
+  expect((await budgetHistory()).map((s) => s.budget.limit)).toEqual([4096]);
 });
 
 describe('program identity and citation checks before applying a proposal', () => {
@@ -961,7 +961,7 @@ describe('program identity and citation checks before applying a proposal', () =
     // Model identity and coverage are recorded for every extraction.
     expect(entry(campId).modelSource).toBe('configured');
     expect(entry(campId).coverage).toEqual({ ranges: 1, complete: 1, unread: 0, outputTruncated: 0 });
-    expect(campLogModelLine(entry(campId))).toBe('Model: traverse:gpt-6.1-sol (configured id; the provider did not report one) · read 1 of 1 text range(s) · 2048 tokens per answer · 0/1 cut off · peak 409 output tokens');
+    expect(campLogModelLine(entry(campId))).toBe('Model: traverse:gpt-6.1-sol (configured id; the provider did not report one) · read 1 of 1 text range(s) · 4096 tokens per answer · 0/1 cut off · peak 409 output tokens');
 
     const [proposal] = await proposalsFor(campId);
     expect(Object.keys(proposal!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing', 'schedules']);

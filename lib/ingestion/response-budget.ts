@@ -2,7 +2,11 @@ import { recommendResponseLimit } from '@kontourai/traverse';
 
 // Learn only is the default. Automatic and fixed ceilings are opt-in.
 export const budgets = [-1, 0, 2048, 4096, 8192, 16384] as const;
-export const standardLimit = 2048;
+// A full read of an ordinary one-program page answers in about 1,900 to
+// 2,500 tokens. Starting at 2,048 cut off 15 of 42 standard reads in one
+// day of production runs (Dec 17, 2026), and a cut-off answer is paid for
+// and thrown away. 2,048 stays available as a fixed setting.
+export const standardLimit = 4096;
 export const retryLimit = 4096;
 export type Attempt = {
   model: string;
@@ -28,7 +32,7 @@ export function responseLimit(history: Sample[], url: string, model: string, foc
     .filter((s) => s.url === url && s.budget.model === model && s.budget.focused === focused && s.budget.calls > 0)
     .map((s) => s.budget);
   return recommendResponseLimit(
-    focused ? [retryLimit, 8192] : [standardLimit, 4096, 8192],
+    focused ? [retryLimit, 8192] : [standardLimit, 8192],
     previous.map(s => ({ ...s, manual: s.mode === 'fixed' || s.mode === 'environment' })),
   );
 }

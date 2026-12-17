@@ -214,9 +214,9 @@ export function SchedulePanel() {
           </label>
         </div>
         <p role="status">{saving?'Saving…':schedule.responseBudget===0?
-          'Automatic starts at 2,048 tokens, or 4,096 for focused retries. After a cutoff, the next limit can rise to 8,192. Failed standard reads can retry after 24 hours within the daily batch. Three low-use reads lower the limit one step.':
+          'Automatic starts every read at 4,096 tokens. After a cutoff, the next limit rises to 8,192. Failed standard reads can retry after 24 hours within the daily batch. Three low-use reads lower the limit one step.':
           (schedule.responseBudget ?? -1)===-1?
-          'Learn only records usage and suggests limits in the run log. Standard reads get 2,048 tokens and focused retries get 4,096. No extra requests.':
+          'Learn only records usage and suggests limits in the run log. Standard reads and focused retries get 4,096 tokens. No extra requests.':
           'Fixed applies the same limit to every section, including retries. Larger answers can take longer and cost more.'}</p>
         {(panelState.data.override || panelState.data.customModel) && <p>Server overrides take precedence on this deployment. Other runners may have different settings.</p>}
         <details>

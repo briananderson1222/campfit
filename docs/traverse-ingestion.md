@@ -72,8 +72,8 @@ Survey review workflow (human review; unchanged)
   Claude Code, Codex, OpenCode, or hosted execution. Multiple candidates opt
   into Dispatch fallback, budgets, and optional secret-free receipts.
   `TRAVERSE_MAX_TOKENS` overrides the extraction output token budget (default
-  2048 — see the module doc
-  for why raising it made glm-5.2-via-Z.AI extraction *worse*, not better).
+  4096 — see `lib/ingestion/response-budget.ts` for the production numbers
+  behind that, and the module doc for the one long listing a 2048 cap helped).
 
 ## Running it
 
