@@ -76,6 +76,8 @@ jobs:
 
       - name: Apply account migrations and verify private table access
         env:
+          # Public measurement ID for CampFit Web. Only used before the first admin change.
+          CAMPFIT_INITIAL_GA4_STREAM: G-B2FZ10RW3Y
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
           PGDATABASE: ${{ secrets.PGDATABASE }}

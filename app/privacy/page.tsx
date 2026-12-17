@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata = publicMetadata('/privacy', 'Privacy Policy',
   'How CampFit collects, uses and protects your information. Draft under review.');
 
-const LAST_UPDATED = "DRAFT — 2026-12-13";
+const LAST_UPDATED = "DRAFT — 2026-12-16";
 
 type Block =
   | { kind: "p"; text: string }
@@ -28,6 +28,12 @@ const processors: { name: string; href: string; role: string; receives: string }
     href: "https://policies.google.com/privacy",
     role: "Sign in with Google (optional)",
     receives: "Handles Google sign-in and shares your email and name with us",
+  },
+  {
+    name: "Google Analytics",
+    href: "https://policies.google.com/technologies/partner-sites",
+    role: "Optional audience reports on public camp pages",
+    receives: "After opt-in, cookie identifiers, device and browser information, request IP for approximate location, referral origin, page categories and selected actions",
   },
   {
     name: "Stripe",
@@ -123,7 +129,12 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "We do not ask for children’s names or birth dates to follow searches. Nearby search uses a ZIP code or, with your permission, your device’s location. CampFit calculates distances in your browser. We do not send your location or ZIP to our servers or analytics, save it to your account or use session replay.",
+          "Optional Google Analytics. When enabled, we ask before loading Google Analytics on the home page, directory, calendar, comparison and camp pages. We remember your choice in this browser for 180 days. If you agree, Google can use first-party cookies for up to 180 days to estimate returning visitors. Google processes your IP address to estimate your city. We send page categories and actions such as successful searches, saves and provider clicks, along with the referring site’s origin. We exclude search text, private pages and account IDs. Advertising personalization and Google signals are disabled. Change your choice at the top of this page. Declining clears these analytics cookies. We honor Global Privacy Control and Do Not Track.",
+      },
+      {
+        kind: "p",
+        text:
+          "We do not ask for children’s names or birth dates to follow searches. Nearby search uses a ZIP code or, with your permission, your device’s location. CampFit calculates distances in your browser. We do not send your device coordinates or ZIP to our servers or analytics, save it to your account or use session replay.",
       },
     ],
   },

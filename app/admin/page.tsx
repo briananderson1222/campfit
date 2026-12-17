@@ -1,3 +1,4 @@
+import { AudienceSettings } from './audience-settings';
 import { ProviderAttention } from './provider-attention';
 import { privateProviderCounts } from '@/lib/admin/provider-attention';
 import { OperationChart } from './operation-chart';
@@ -47,11 +48,11 @@ const RESOLVED_LIMIT = 60;
 export default async function AdminDashboard({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; work?: string; all?: string }>;
+  searchParams: Promise<{ analytics?: string; period?: string; work?: string; all?: string }>;
 }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
-  const { period, work, all } = await searchParams;
+  const { analytics, period, work, all } = await searchParams;
   const days = period === '1' ? 1 : period === '7' ? 7 : 30;
   // Moderators see only their assigned communities in every list and metric.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
@@ -241,6 +242,7 @@ export default async function AdminDashboard({
               Open Vercel Web Analytics ↗
             </a>
           </div>
+          <AudienceSettings result={analytics} />
           <h3 className="font-semibold">CampFit events</h3>
           <p>Repeat views count again. Totals use Denver time. Counting began late on December 13, 2026.</p>
           <div className="my-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">

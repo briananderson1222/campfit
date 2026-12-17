@@ -7,7 +7,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { pageActivity, publicEvent, type Activity } from "@/lib/public-metrics";
 
-function optedOut() {
+export function optedOut() {
   return navigator.webdriver || navigator.doNotTrack === '1' ||
     ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true);
 }
@@ -46,6 +46,7 @@ export function conversion(event:'search_save'|'search_provider'|'search_plan'|'
 }
 
 function send(event:Activity) {
+  window.dispatchEvent(new CustomEvent('cf:milestone',{detail:event}));
   void fetch('/api/activity', {
     method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
     headers: { 'X-CampFit-Action': event },
@@ -96,8 +97,9 @@ export function SiteMetrics() {
         track(action);
       }
     }
-    document.addEventListener('click', onClick);
-    return () => document.removeEventListener('click', onClick);
+    // React removes the filter-open marker as soon as the panel opens. Read it first.
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
   }, [path]);
 
   if (!pageActivity(path)) return null;

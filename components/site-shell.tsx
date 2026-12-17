@@ -7,6 +7,7 @@ import { useCompare, CompareProvider } from "@/lib/compare-context";
 import { CommunityProvider } from "@/lib/community-context";
 import { useParams, usePathname } from "next/navigation";
 import { useCampFitInstall } from "./install-campfit";
+import { Audience } from './audience';
 import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { CompareBar } from "@/components/compare-bar";
@@ -27,6 +28,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <CommunityProvider slug={community} displayName={community}>
         <CompareProvider key={community} community={community}>
           <Nav install={install} />
+          <Audience key={pathname} />
           <main className="flex-1">{children}</main>
           <Footer install={install} />
           {(pathname==='/' || pathname.startsWith('/c/') || pathname==='/plan' || pathname==='/dashboard') &&
