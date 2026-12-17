@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { IntakeRow, IntakeScore } from '@/lib/admin/link-intake';
+import type { IntakeRow, IntakeScore } from '@/lib/admin/link-intake-report';
 
 export type LinkState = 'waiting' | 'reading' | 'added' | 'listed' | 'queued' | 'failed';
 

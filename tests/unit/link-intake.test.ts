@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { cleanLink, extractLinks, linkKey } from '@/lib/admin/link-text';
 import { pageIdentity, siteNameFromTitle } from '@/lib/ingestion/page-identity';
 import { campsOnPage, providerNameFor, readPrograms } from '@/lib/admin/discover-programs';
-import { scoreIntake } from '@/lib/admin/link-intake';
+import { scoreIntake } from '@/lib/admin/link-intake-report';
 import { intakeSummary } from '@/components/admin/link-intake';
 import type { DiscoveredCampStub, DiscoveryResult } from '@/lib/ingestion/llm-discovery';
 

@@ -6,7 +6,7 @@ import { CircleAlert, CircleCheck, Clock, Image as ImageIcon, LoaderCircle } fro
 import { areaName, staffAreas } from '@/lib/communities';
 import { extractLinks, MAX_INTAKE_LINKS } from '@/lib/admin/link-text';
 import { checkScreenshot, OcrCancelled, readScreenshotText, ScreenshotProblem, type OcrJob } from '@/lib/admin/screenshot-ocr';
-import { scoreIntake, type IntakeCampState, type IntakeRow } from '@/lib/admin/link-intake';
+import { scoreIntake, type IntakeCampState, type IntakeRow } from '@/lib/admin/link-intake-report';
 import { cn } from '@/lib/utils';
 import { useLinkIntake, type LinkResult } from './use-link-intake';
 
