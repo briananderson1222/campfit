@@ -45,3 +45,11 @@ it('keeps adjacent blocks apart and caps the list', () => {
   expect(found).toHaveLength(8);
   expect(found[0]).toBe('June 1, 2027');
 });
+
+it('reads the page title block itself: a header in the main content that holds the h1 (Traverse 5.1.6)', () => {
+  const html = page('<header><h1>Way Back Weeks</h1><p>June 14-18, 2027 Ages 5-8</p><p>July 12-14, 2027 Ages 9-12</p></header>');
+  const text = read(html);
+  expect(text).toContain('# Way Back Weeks');
+  expect(text).toContain('June 14-18, 2027 Ages 5-8');
+  expect(unreadDates(html, text, now)).toEqual([]);
+});
