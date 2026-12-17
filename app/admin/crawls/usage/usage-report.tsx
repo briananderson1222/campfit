@@ -47,7 +47,7 @@ function Totals({ usage }: { usage: UsageSummary }) {
     ['Answer tokens, 30 days', n(total.output), `${n(total.calls)} model calls over ${n(total.reads)} reads`],
     ['Typical read', n(usual), 'Median answer tokens for one listing'],
     ['Reads cut off', share(total.cutReads, total.reads), `${n(total.cutReads)} of ${n(total.reads)} hit their answer limit`],
-    [`${day(month.label + '-15').split(' ')[0]} so far`, n(month.output), `About ${n(month.projectedOutput)} by month end at this pace`],
+    [`${day(month.label + '-15').split(' ')[0]} so far`, n(month.output), `About ${n(month.projectedOutput)} by month end at the pace of the last ${month.measuredDays} ${month.measuredDays === 1 ? 'day' : 'days'}`],
   ];
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
