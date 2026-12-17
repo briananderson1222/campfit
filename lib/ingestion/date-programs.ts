@@ -518,7 +518,10 @@ const schools = [
 ] as const;
 
 /** Provider booking calendars CampFit follows on every scheduled run (holiday-calendar.ts). */
-export const calendarPages = ['https://www.shredderski.com/holiday-camps'];
+export const calendarPages = [
+  'https://www.shredderski.com/holiday-camps',
+  'https://aerialcirqueoverdenver.com/aerial-camps/',
+];
 
 export function dateProgram(url: string, area: string, slug: string, storedName: string) {
   // Match PUBLIC_NAME_SQL display spacing. The write guard still compares
@@ -553,6 +556,19 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
         ages: '',
         reader: 'holiday',
         winter: slug === 'shredder',
+      } as const;
+    if (
+      slug === 'aerial-cirque-over-denver' &&
+      name === 'Aerial Cirque Over Denver' &&
+      url === 'https://aerialcirqueoverdenver.com/aerial-camps/'
+    )
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'momence',
+        // Host, the Denver studio and its "Summer camp" tag in the page's booking widget.
+        feed: { host: 45747, location: 40159, tag: 104986, site: 'DENVER' },
       } as const;
     if (
       slug === 'rocky-mountain-quilt-museum-kids-kamp' &&

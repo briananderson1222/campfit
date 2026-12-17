@@ -234,6 +234,8 @@ export interface TraverseRecrawlResult {
   error: string | null;
   /** Every half day on the provider's booking calendar, when it only adds to the listing (holiday-calendar.ts). */
   calendarSessions?: import('./holiday-calendar').HolidaySession[];
+  /** The booking feed those sessions were read from, when it is not the provider page itself. */
+  calendarSource?: { url: string; hash: string };
   proposedChanges: ProposedChanges;
   overallConfidence: number;
   /** `traverse:<model>` — mirrors `traverse-extractor.ts`'s `extractionModel` convention. */

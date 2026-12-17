@@ -823,8 +823,8 @@ async function runKnownCampStrategy(
             const synced =
               result.calendarSessions && result.snapshot.bodyHash
                 ? await syncHolidaySessions(pool, camp, result.calendarSessions, {
-                    url: camp.websiteUrl,
-                    hash: result.snapshot.bodyHash,
+                    url: result.calendarSource?.url ?? camp.websiteUrl,
+                    hash: result.calendarSource?.hash ?? result.snapshot.bodyHash,
                     at: new Date().toISOString(),
                   })
                 : undefined;

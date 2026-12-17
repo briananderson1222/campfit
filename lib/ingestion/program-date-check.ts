@@ -1,6 +1,9 @@
 import { incompleteScheduleError, schedulePending } from './schedule-response';
 import { changedFormat, changedRoute, matchesScheduleRoute } from './schedule-route';
 import { compareHolidayCalendar, holidaySessions, type HolidaySession } from './holiday-calendar';
+import { embedsMomence, readMomence } from './momence-calendar';
+import { compareOccurrences } from '@kontourai/directory';
+import { createGuardedFetch } from '@/lib/security/egress-url-policy';
 import { stageChessOptions, compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
@@ -23,6 +26,17 @@ import type { TraverseRecrawlOptions, TraverseRecrawlResult } from './traverse-r
 import { dateProgram, programReader } from './date-programs';
 
 type Program = NonNullable<ReturnType<typeof dateProgram>>;
+
+// The booking feed is a second, fixed public host. Same guard as any link
+// CampFit follows from a provider page, with the bot's own name.
+const fetchFeed = createGuardedFetch({ profile: 'discoveredLink', maxBytes: 2000000 });
+async function feedText(url: string) {
+  const response = await fetchFeed(url, {
+    headers: { 'user-agent': CAMPFIT_FETCH_USER_AGENT, accept: 'application/json' },
+    signal: AbortSignal.timeout(12000),
+  }).catch(() => undefined);
+  return response?.status === 200 ? response.text().catch(() => undefined) : undefined;
+}
 const months = [
   'january',
   'february',
@@ -169,7 +183,7 @@ export function compareProgramDates(
   report?: (m: NonNullable<ReturnType<typeof compareCatalog>>) => void,
 ) {
   if (camp.city !== program.city) return;
-  if (program.reader === 'calendar' || program.reader === 'venues') return;
+  if (program.reader === 'calendar' || program.reader === 'venues' || program.reader === 'momence') return;
   if (program.reader === 'holiday') {
     const result = html && compareHolidayCalendar(html, program.winter, camp.schedules);
     if (result) report?.(result);
@@ -220,6 +234,8 @@ export function compareProgramDates(
 type DateRequest = Pick<TraverseRecrawlOptions, 'campId' | 'websiteUrl' | 'store' | 'fetchOptions'> & {
   current: Pick<Camp, 'city' | 'schedules'>;
   stageAdditions?: Camp;
+  /** Test seam for a booking feed. Production reads through the guarded fetch. */
+  readFeed?: (url: string) => Promise<string | undefined>;
   onCapture?: (details: {
     linked: boolean;
     status?: number;
@@ -303,6 +319,7 @@ export async function checkProgram(
   let count: number | undefined;
   let differences: string | undefined;
   let calendarSessions: HolidaySession[] | undefined;
+  let calendarSource: { url: string; hash: string } | undefined;
   let document;
   let link;
   const venueLinks: string[] = [];
@@ -362,15 +379,36 @@ export async function checkProgram(
     } else {
       // A booking calendar that only adds to the listing can be followed
       // without staff: the listing keeps every session it has.
-      const read =
-        program.reader === 'holiday' && data.html && opts.current.city === program.city
-          ? holidaySessions(data.html, program.winter, opts.current.schedules)
-          : undefined;
+      let read: { sessions: HolidaySession[]; result: ReturnType<typeof compareOccurrences> } | undefined;
+      if (program.reader === 'holiday' && data.html && opts.current.city === program.city)
+        read = holidaySessions(data.html, program.winter, opts.current.schedules);
+      if (
+        program.reader === 'momence' &&
+        data.html &&
+        opts.current.city === program.city &&
+        embedsMomence(data.html, program.feed)
+      ) {
+        const feed = await readMomence(opts.readFeed ?? feedText, program.feed);
+        if (feed) {
+          // Compare the season the feed covers. Earlier years stay as they are.
+          const first = feed.sessions.map((s) => s.start).sort()[0];
+          const saved = opts.current.schedules
+            .filter((s) => s.startDate && s.startDate >= first)
+            .map((s) => ({ key: s.label, start: s.startDate, end: s.endDate, from: s.startTime, to: s.endTime }));
+          read = { sessions: feed.sessions, result: compareOccurrences(saved, feed.sessions, { complete: true }) };
+          calendarSource = { url: feed.url, hash: feed.hash };
+          if (!read.result.exact && !read.result.invalid && !read.result.duplicates)
+            differences =
+              'traverse-recrawl:program-mismatch: sessions ' +
+              [read.result.matched, read.result.added, read.result.missing, read.result.changed].join('/');
+        }
+      }
       const r = read?.result;
       if (read && r && r.complete && !r.invalid && !r.duplicates && !r.missing && !r.changed && read.sessions.length) {
         calendarSessions = read.sessions;
         count = read.sessions.length;
-      } else
+        differences = undefined;
+      } else if (program.reader !== 'momence')
         count = compareProgramDates(data.text, program, opts.current, data.html, (result) => {
           if (!result.exact && !result.invalid && !result.duplicates)
             differences =
@@ -432,12 +470,16 @@ export async function checkProgram(
             program.heading +
               ' · ' +
               count +
-              (program.reader === 'holiday' ? ' matching school-break days.' : ' matching 2027 date ranges.') +
+              (program.reader === 'holiday'
+                ? ' matching school-break days.'
+                : program.reader === 'momence'
+                  ? ' matching sessions on the booking calendar.'
+                  : ' matching 2027 date ranges.') +
               ' Check hours, fees and registration separately.',
           ]
         : [],
     proposedChanges: additions?.changes ?? {},
-    ...(calendarSessions ? { calendarSessions } : {}),
+    ...(calendarSessions ? { calendarSessions, ...(calendarSource ? { calendarSource } : {}) } : {}),
     overallConfidence: 0,
     providerCalls: 0,
     tokensUsed: null,
