@@ -2,13 +2,26 @@
  * lib/ingestion/discovery/index.ts — the discovery-source registry (I22 / #52).
  *
  * Mirrors lib/ingestion/sources.ts's INGESTION_SOURCES pattern: a flat registry
- * the CLI resolves a `--source` key against. One curated source ships today;
- * live-page sources (I23) register here by adding an entry.
+ * the CLI resolves a `--source` key against. Curated sources are selected independently.
  */
 import { denverRecCenterSource } from "./sources/denver-rec-centers";
+import programs from '@/data/discovery/denver-camp-programs.json';
 import type { DiscoverySource } from "./types";
 
-export const DISCOVERY_SOURCES: DiscoverySource[] = [denverRecCenterSource];
+const denverPrograms: DiscoverySource = {
+  key: "denver-camp-programs",
+  label: "Denver metro camp programs",
+  communitySlug: "denver",
+  async discover() {
+    return {
+      candidates: programs.map(entry => ({ ...entry })),
+      discoveryQuery: "Official camp program pages checked December 16, 2026 after a CampUp directory comparison",
+      retrievedAt: new Date(),
+    };
+  },
+};
+
+export const DISCOVERY_SOURCES: DiscoverySource[] = [denverRecCenterSource, denverPrograms];
 
 export function getDiscoverySource(key: string): DiscoverySource | undefined {
   return DISCOVERY_SOURCES.find((s) => s.key === key);

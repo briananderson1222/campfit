@@ -1,3 +1,4 @@
+import type { VenuePoint } from './geo/nearby';
 import { venueCity } from './venue';
 import { type Camp, SUMMER_WEEKS } from './types';
 
@@ -19,14 +20,14 @@ export function browseCamp(camp: Camp) {
   };
 }
 
-export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' | 'communitySlug'> & { communitySlug?: string } & Pick<Camp, 'organizationName'> & { dateChecks?: Record<string,string> };
+export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' | 'communitySlug'> & { communitySlug?: string } & Pick<Camp, 'organizationName'> & { location?: VenuePoint; dateChecks?: Record<string,string> };
 
 // Only the first linked session in each week is rendered in the calendar.
 // Resolve the anchors once on the server instead of shipping every schedule.
 export function calendarCamp(camp: BrowseCamp) {
   const { id, slug, name, category, categories, campType, campTypes, dataConfidence, lastVerifiedAt } = camp;
   return {
-    id, slug, name, organizationName: camp.organizationName, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
+    location: camp.location, id, slug, name, organizationName: camp.organizationName, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
     ageGroups: camp.ageGroups.map(({minAge,maxAge,minGrade,maxGrade}) => ({minAge,maxAge,minGrade,maxGrade})),
     anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s =>
       s.startDate && s.startDate <= week.end && (s.endDate || s.startDate) >= week.start)?.id ?? null),

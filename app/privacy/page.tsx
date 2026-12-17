@@ -123,7 +123,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "We do not ask for children’s names or birth dates to follow searches. We do not collect precise geolocation or use session replay.",
+          "We do not ask for children’s names or birth dates to follow searches. Nearby search uses a ZIP code or, with your permission, your device’s location. CampFit calculates distances in your browser. We do not send your location or ZIP to our servers or analytics, save it to your account or use session replay.",
       },
     ],
   },

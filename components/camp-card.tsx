@@ -1,5 +1,6 @@
 "use client";
 
+import { distanceLabel, type Nearby } from '@/lib/geo/nearby';
 import { ProviderName } from "./provider-name";
 
 import { venueLabel } from "@/lib/venue";
@@ -29,7 +30,8 @@ import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
 import { routes } from "@/lib/routes";
 
-export function CampCard({ camp, dates, weeklyOnly }: {
+export function CampCard({ near, camp, dates, weeklyOnly }: {
+  near?: Nearby;
   camp: BrowseCamp; dates: BrowseCamp["schedules"]; weeklyOnly?: boolean;
 }) {
   const { slug: communitySlug } = useCommunity();
@@ -60,6 +62,7 @@ export function CampCard({ camp, dates, weeklyOnly }: {
             {venueLabel(camp) && <span className="inline-flex items-center gap-1">
               <MapPin aria-hidden size={15} className="shrink-0 text-pine-600"/>{venueLabel(camp)}
             </span>}
+            {near && camp.location && <span className="font-semibold text-pine-700 dark:text-pine-200">{distanceLabel(near, camp.location)}</span>}
             <span>{CATEGORY_LABELS[campCategory]} · {CAMP_TYPE_LABELS[campTypeVal]}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 mb-3">

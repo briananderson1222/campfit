@@ -39,6 +39,16 @@ Select a summer week to see sessions that overlap it. **Covers 9 AM–4 PM** req
 
 Age, grade and pricing records apply to the camp and can vary by session. **Lowest weekly price** sorts by the lowest listed weekly rate and puts camps without a weekly rate last. A weekly price limit excludes those camps. CampFit does not convert day rates into weekly estimates.
 
+### Find camps nearby
+
+Enter a Colorado ZIP on the home page for a statewide search within 10 miles. On a camp list or summer calendar choose **Near me** to adjust the radius, enter a different ZIP or request the device location once. The radius intersects the current area and other filters. Choose **Clear distance** to see camps without a usable position or follow a search. Distance is calculated in the browser. Location stays in tab memory for navigation and clears on reload.
+
+The list starts with the closest matches. Distances are straight-line estimates. Confirm the actual drop-off address for the selected session, especially for camps with several venues. Displayed distances can use a ZIP area center at either end.
+
+- The 527 Colorado ZIP area points in [colorado-zips.json](../lib/geo/colorado-zips.json) use the latitude and longitude of the internal point from the [2024 Census ZCTA Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip), rounded to five decimal places. These represent geographic areas and omit some mailing codes.
+- The 63 [venue estimates](../lib/geo/venue-points.json) come from the [Census Geocoder](https://geocoding.geo.census.gov/geocoder/) public address ranges, checked December 16, 2026. Only public camp street addresses with a single matching Colorado municipality were included. Match the complete lowercased city and listed address when maintaining this table. An address change stops matching the old entry. Keep material about families and searches out of this table.
+- Use listing coordinates first, then a matching street estimate, then a Colorado venue ZIP. A city alone cannot qualify. Only the point and its precision are added to browse results.
+
 ## Measure activity
 
 Parents can follow a community or a filtered search from the directory. Each account can follow 20 searches for free. Follows do not spend a camp save or earn referral credit. The initial matching IDs establish a baseline. A newly published camp or a previously unmatched listing that gains matching dates can appear as new. A change to a listing that already matched does not qualify. New matches appear in Saved. Registration email preferences remain separate.
