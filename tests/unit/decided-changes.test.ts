@@ -74,6 +74,10 @@ describe('plainLabel', () => {
     expect(plainLabel('15 Day Sessions\n*Ages 8 - 10*\n**$3,850**')).toBe('15 Day Sessions Ages 8 - 10 $3,850');
     expect(plainLabel('## [Pine Ridge Junior Camp](/camps/juniors-ages-8-10)')).toBe('Pine Ridge Junior Camp');
     expect(plainLabel('Ages 8 - 10')).toBe('Ages 8 - 10');
+    // Escapes the page preparation added, as stored for a real provider's weeks.
+    expect(plainLabel('**Week 2** \\- June 14-19')).toBe('Week 2 - June 14-19');
+    expect(plainLabel('1\\. Session One \\(Ages 5\\-8\\) \\| \\$450')).toBe('1. Session One (Ages 5-8) | \\$450');
+    expect(plainLabel('Camp A\\\\B')).toBe('Camp A\\B');
     // Not emphasis: a lone asterisk, a multiplication, an underscore inside a word.
     expect(plainLabel('$450 per week * sibling discount')).toBe('$450 per week * sibling discount');
     expect(plainLabel('2 * 3 sessions, see camp_fees')).toBe('2 * 3 sessions, see camp_fees');
