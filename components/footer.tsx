@@ -46,6 +46,7 @@ export function Footer({ install }: { install: InstallOptions }) {
               Company
             </h3>
             <div className="flex flex-col gap-2.5">
+              <FooterLink href="/provider">Add or manage a camp</FooterLink>
               <FooterLink href="/contact">Contact CampFit</FooterLink>
               <FooterLink href="/privacy">Privacy Policy</FooterLink>
             </div>

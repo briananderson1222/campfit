@@ -6,7 +6,9 @@ import { useListHistory } from "@/lib/use-list-history";
 import { venueCities } from "@/lib/venue";
 import { useSearchOutcome } from "./site-metrics";
 import Link from "next/link";
-import type { CalendarCamp } from "@/lib/browse-camp";
+import { AftercareFilter } from './aftercare-filter';
+import { aftercareLabel, type PickupTime } from '@/lib/aftercare';
+import { calendarAftercare, type CalendarCamp } from "@/lib/browse-camp";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 import { memo, useDeferredValue, useState, useMemo } from "react";
@@ -43,6 +45,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedWeek, setSelectedWeek] = useState("");
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
+  const [aftercare, setAftercare] = useState<PickupTime>();
   const [near, setNear] = useNearby();
   const {query, setQuery, inputRef} = useSearchInput();
   const [expanded,setExpanded] = useState({ key:"",limit:20 });
@@ -54,16 +57,16 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       campType: selectedType === "ALL" ? undefined : selectedType,
       ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
     };
-    return withinRadius(camps.filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
+    return withinRadius(calendarAftercare(camps, aftercare).filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
       matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search))), near, camp => camp);
-  }, [camps, selectedCategory, selectedAge, selectedType, index, search, city, near]);
-  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city,near]);
+  }, [camps, selectedCategory, selectedAge, selectedType, index, search, city, near, aftercare]);
+  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city,near,aftercare]);
   const limit = expanded.key === resultKey ? expanded.limit : 20;
   useListHistory("calendar:"+slug+":"+SUMMER_YEAR,
-    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city,mode,near}, saved => {
+    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city,mode,near,aftercare}, saved => {
       const age = AGE_FILTERS.find(a => a.label === saved.selectedAge.label) ?? AGE_FILTERS[0];
       const key = JSON.stringify([saved.selectedCategory,saved.selectedType,age.label,
-        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase(),saved.city,saved.near]);
+        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase(),saved.city,saved.near,saved.aftercare]);
       setMode(saved.mode ?? "search");
       setCity(saved.city);
       setSelectedCategory(saved.selectedCategory);
@@ -71,19 +74,20 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       setSelectedAge(age);
       setSelectedWeek(saved.selectedWeek);
       setNear(saved.near);
+      setAftercare(saved.aftercare);
       setQuery(saved.query);
       setExpanded({key,limit:saved.limit});
       setRestoredSearch(key);
     });
   const pending = search !== query.trim().toLowerCase();
-  useSearchOutcome(!!near || !!search || !!city || selectedCategory !== "ALL" || selectedType !== "ALL" ||
+  useSearchOutcome(!!aftercare || !!near || !!search || !!city || selectedCategory !== "ALL" || selectedType !== "ALL" ||
     selectedAge !== AGE_FILTERS[0] || index >= 0, pending, resultKey, filteredCamps.length > 0, restoredSearch);
   const options = useMemo(() => classifications(camps), [camps]);
   const categories = [["ALL", "All Categories"], ...options.categories];
   const campTypes = [["ALL", "All Types"], ...options.campTypes];
 
   const activeFilters = [
-    city, SUMMER_WEEKS[index]?.label,
+    city, SUMMER_WEEKS[index]?.label, aftercare && aftercareLabel(aftercare),
     selectedCategory !== "ALL" && categories.find(([key]) => key === selectedCategory)?.[1],
     selectedType !== "ALL" && campTypes.find(([key]) => key === selectedType)?.[1],
     selectedAge !== AGE_FILTERS[0] && selectedAge.label,
@@ -91,6 +95,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
 
   function resetFilters() {
     setNear(undefined);
+    setAftercare(undefined);
     setCity("");
     setSelectedCategory("ALL");
     setSelectedType("ALL");
@@ -132,6 +137,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             </select>
           </label>}
         </div>
+        <AftercareFilter disabled={!ready} value={aftercare} change={setAftercare} />
         <div className="space-y-4">
           <div>
             <label className="text-xs font-semibold text-bark-400 uppercase tracking-wider mb-2 block">
@@ -239,6 +245,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
               No camps match your filters
             </p>
             <p className="text-sm mt-1">Try broadening your search</p>
+            {aftercare && <button className="btn-secondary mt-3" onClick={()=>setAftercare(undefined)}>Remove aftercare filter</button>}
           </div>
         ) : (
           <CalendarRows near={near} limit={limit} onMore={() => setExpanded({key:resultKey,limit:limit+20})}

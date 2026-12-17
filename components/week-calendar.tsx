@@ -83,6 +83,8 @@ export function WeekCalendar({ near, camps, selectedWeek }: WeekCalendarProps) {
                 {/* Week cells */}
                 {SUMMER_WEEKS.map((week,index) => {
                   const first = camp.anchors[index];
+                  const pickup = camp.care?.find(session => session.id === first)?.until;
+                  const care = pickup ? ` · Aftercare until ${pickup}` : '';
 
                   return (
                     <div
@@ -96,12 +98,12 @@ export function WeekCalendar({ near, camps, selectedWeek }: WeekCalendarProps) {
                           data-metric="open_session"
                           href={routes.campDetail(camp.communitySlug ?? communitySlug, camp.slug) + "#session-" + encodeURIComponent(first)}
                           prefetch={false}
-                          aria-label={`View ${camp.name} sessions for ${week.label}`}
-                          title={`${camp.name} — ${week.label}`}
+                          aria-label={`View ${camp.name} sessions for ${week.label}${care}`}
+                          title={`${camp.name} — ${week.label}${care}`}
                           className="flex min-h-11 items-center gap-2 rounded-lg border border-pine-200 px-2 text-sm font-semibold hover:ring-2 focus-visible:ring-2 focus-visible:ring-pine-700 lg:border-0 lg:px-0"
                         >
                           <span aria-hidden="true" className={cn("h-2 w-2 rounded-full lg:h-11 lg:w-full lg:rounded-lg lg:opacity-80", barColor)} />
-                          <span className="lg:hidden">{week.label}</span>
+                          <span className="lg:hidden">{week.label}{care}</span>
                         </Link>
                       ) : <div className="h-8 sm:h-10 rounded-lg bg-cream-200/30" />}
                     </div>

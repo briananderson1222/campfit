@@ -9,7 +9,7 @@ import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
 const pool = createPool(migrationPgConfig());
 const client = await pool.connect();
 try {
-  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch']) {
+  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback']) {
     await runner({
       dbClient: client, dir: MIGRATIONS_DIR, migrationsTable: MIGRATIONS_TABLE,
       direction: 'up', file, checkOrder: false, verbose: false,

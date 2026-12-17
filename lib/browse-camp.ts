@@ -1,3 +1,4 @@
+import { aftercareEnd, coversPickup, type PickupTime } from './aftercare';
 import type { VenuePoint } from './geo/nearby';
 import { venueCity } from './venue';
 import { type Camp, SUMMER_WEEKS } from './types';
@@ -26,7 +27,16 @@ export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' 
 // Resolve the anchors once on the server instead of shipping every schedule.
 export function calendarCamp(camp: BrowseCamp) {
   const { id, slug, name, category, categories, campType, campTypes, dataConfidence, lastVerifiedAt } = camp;
+  // A later session in the same week can offer care even if the first one doesn't.
+  const care = camp.schedules.flatMap(session => {
+    const until = aftercareEnd(session);
+    if (!until) return [];
+    const weeks = SUMMER_WEEKS.flatMap((week, index) => session.startDate && session.startDate <= week.end &&
+      (session.endDate || session.startDate) >= week.start ? [index] : []);
+    return weeks.length ? [{ id: session.id, until, weeks }] : [];
+  });
   return {
+    ...(care.length ? { care } : {}),
     location: camp.location, id, slug, name, organizationName: camp.organizationName, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
     ageGroups: camp.ageGroups.map(({minAge,maxAge,minGrade,maxGrade}) => ({minAge,maxAge,minGrade,maxGrade})),
     anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s =>
@@ -34,3 +44,13 @@ export function calendarCamp(camp: BrowseCamp) {
   };
 }
 export type CalendarCamp = ReturnType<typeof calendarCamp>;
+
+export function calendarAftercare(camps: CalendarCamp[], minimum?: PickupTime): CalendarCamp[] {
+  if (!minimum) return camps;
+  return camps.flatMap(camp => {
+    const sessions = camp.care?.filter(s => coversPickup(s.until, minimum));
+    if (!sessions?.length) return [];
+    const anchors = camp.anchors.map((_, index) => sessions.find(s => s.weeks.includes(index))?.id ?? null);
+    return [{ ...camp, anchors }];
+  });
+}

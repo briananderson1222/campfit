@@ -85,6 +85,11 @@ export async function createProposal(opts: {
     // with it over the Camp and proposal rows.
     await lockCampClaims(client, opts.campId);
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`camp-proposal:${opts.campId}`]);
+    // A new representative response can arrive during the crawl, including
+    // after a reviewer explicitly requested a replacement. Preserve it.
+    const feedback = await client.query(`SELECT FROM "CampReport" r JOIN "CampChangeProposal" p
+      ON p.id=r."providerProposal" WHERE p."campId"=$1 AND p.status='PENDING' AND r.status='PENDING' LIMIT 1`,[opts.campId]);
+    if (feedback.rowCount) throw new Error('review-preserved: provider feedback is awaiting review.');
     if (opts.refreshGuard === 'stale' || typeof opts.refreshGuard === 'object') {
       // Even an untouched queue entry can have a newer listing under it.
       // Never replace it with a capture made while staff were editing.
@@ -811,7 +816,15 @@ export async function getPendingCount(communitySlugs?: string[]): Promise<number
   return parseInt(result.rows[0].count);
 }
 
+export async function providerFeedback(proposal: string, camp: string) {
+  return (await getPool().query<{description:string}>(`
+    SELECT description FROM "CampReport" WHERE "providerProposal"=$1 AND "campId"=$2
+    AND status<>'DISMISSED' ORDER BY "createdAt" DESC`,[proposal,camp])).rows;
+}
+
 export interface CampReport {
+  providerProposal?:string|null;
+  recrawlRequest?:boolean;
   listingAccess?:string|null;
   id: string;
   campId: string;

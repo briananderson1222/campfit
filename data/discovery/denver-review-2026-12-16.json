@@ -1,0 +1,99 @@
+[
+  {
+    "sourceKey": "denver-camp-referrals",
+    "websiteUrl": "https://www.chabaddenvernorth.com/wintercamp",
+    "name": "Chabad Denver North",
+    "title": "Prepare separate winter and summer drafts",
+    "note": "Mile High CGI Winter Camp lists December 21–25, 9 AM–4 PM, ages 5–12 and $350 including trips. Confirm the year, address and availability before releasing dates. Summer hours are 9 AM–3 PM. Its 2026 handbook and sign-up page disagree on the upper age. Keep summer dates pending for 2027. Camp Alef belongs to the early childhood program and needs separate eligibility and tuition checks.",
+    "links": [
+      {
+        "label": "Summer program",
+        "url": "https://www.chabaddenvernorth.com/camp"
+      },
+      {
+        "label": "Alef Academy calendar",
+        "url": "https://www.alef.academy/school-calendar"
+      }
+    ]
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://extension.colostate.edu/jefferson/offering/enor-environmental-discovery-camp/",
+    "name": "Jefferson County CSU Extension — ENOR Environmental Discovery Camp",
+    "title": "Prepare four summer 2027 weeks",
+    "note": "ENOR serves students entering grades 4–8. Weeks start June 14, June 21, June 28 and July 12. Skip July 5–9. Tuition is $350 per week. Drop-off at Jefferson County Fairgrounds, Barn 1, in Golden is 8–8:30 AM. Regular pickup is 4–4:30 PM. Leave optional aftercare blank.",
+    "links": []
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://lighthousewriters.org/summer-camps",
+    "name": "Lighthouse Writers Workshop",
+    "title": "Separate in-person and online sessions",
+    "note": "Registration opens January 7, 2027. The catalog covers ages 7–18 with different bands by session. Use the meeting place for each class. For example, the June 7–11 nature writing class for ages 7–10 meets at City Park from 9:30 AM to 12:30 PM. Check the price per class.",
+    "links": [
+      {
+        "label": "2027 catalog",
+        "url": "https://lighthousewriters.org/sites/default/files/2027%20Summer%20Camps%20Catalog.pdf"
+      }
+    ]
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://siliconstemacademy.com/summer-camps/",
+    "name": "Silicon STEM Academy",
+    "title": "Prepare two locations with 5 PM late pickup",
+    "note": "The 2027 pages list Wash Park in Denver and Platte River Academy in Highlands Ranch. Morning camps run 9 AM–noon and afternoon camps 1–4 PM. Combining both covers lunch, which campers bring. Both sites list 8 AM early drop-off and 5 PM late pickup. Verify care fees and the applicable session before attaching hours. No Aurora site confirmed.",
+    "links": [
+      {
+        "label": "Wash Park",
+        "url": "https://siliconstemacademy.com/summer-camps/summer-camps-main-location/"
+      },
+      {
+        "label": "Platte River Academy",
+        "url": "https://siliconstemacademy.com/summer-camps/platte-river-academy/"
+      }
+    ]
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://snobahn.com/summer-camps-2027/",
+    "name": "SNÖBAHN",
+    "title": "Prepare separate Centennial and Thornton calendars",
+    "note": "Both sites list 13 weeks from May 24 through August 20, 2027, from 9 AM to 4 PM. June 1–4 is a four-day week. Ages 5–13, with snowboarding starting at 8. Optional care runs 4–5 PM at $20 per day or $80 per week. Standard tuition is $625 per five-day week and $500 for the holiday week. Early rates vary by site and end February 28.",
+    "links": []
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://csuspur.org/camps/",
+    "name": "CSU Spur",
+    "title": "Keep summer 2027 dates pending",
+    "note": "CSU Spur says registration will open in January. The program examples, spring break hours and prices are for 2026. Revisit in January and check each program operator separately.",
+    "links": []
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://wingsmuseum.org/education/camp/",
+    "name": "Wings Over the Rockies Air & Space Museum",
+    "title": "Prepare winter 2026 only",
+    "note": "The Lowry Air & Space Museum lists Sky Explorers on December 21–23 and Aerospace Makers Lab on December 28–30. Both run 9 AM–3 PM for ages 8–12 at $239 per three-day camp. No before or aftercare. Check availability first. Leave summer 2027 and other venues pending.",
+    "links": [
+      {
+        "label": "Winter program",
+        "url": "https://wingsmuseum.org/education/winter-camp-2026/"
+      }
+    ]
+  },
+  {
+    "sourceKey": "denver-camp-programs",
+    "websiteUrl": "https://clubgreenwood.com/kids-youth-activity-club/camps/",
+    "name": "Club Greenwood",
+    "title": "Keep 2027 session dates pending",
+    "note": "Camp Greenwood in Greenwood Village serves ages 5–12 and includes lunch. The broader 3–15 range spans other programs. The linked registration packet is for 2026 and the program page says to check back. Confirm dates, tuition and membership terms for the new season.",
+    "links": [
+      {
+        "label": "Camp Greenwood",
+        "url": "https://clubgreenwood.com/programs/camp-greenwood/"
+      }
+    ]
+  }
+]

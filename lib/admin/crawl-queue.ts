@@ -9,6 +9,7 @@ export const PENDING_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
   WHERE proposal."campId" = c.id AND proposal.status = 'PENDING')`;
 export const NO_REVIEW_WORK_SQL = `proposal.status = 'PENDING'
   AND proposal."reviewedAt" IS NULL AND proposal."reviewedBy" IS NULL
+  AND NOT EXISTS (SELECT FROM "CampReport" feedback WHERE feedback."providerProposal"=proposal.id AND feedback.status='PENDING')
   AND COALESCE(cardinality(proposal."feedbackTags"), 0) = 0
   AND COALESCE(proposal."reviewerNotes", '') = '' AND cardinality(proposal."appliedFields") = 0
   AND NOT EXISTS (SELECT 1 FROM "SurveyReviewEvent" e WHERE e."proposalId" = proposal.id)`;

@@ -394,6 +394,8 @@ export default async function ReviewQueuePage(
                     {new Date(report.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
                   </p>
                 </div>
+                {report.providerProposal && <Link className="underline" href={'/admin/review/'+encodeURIComponent(report.providerProposal)}>Check proposed changes</Link>}
+                {report.recrawlRequest && <Link className="underline" href={'/admin/camps/'+encodeURIComponent(report.campId)+'#investigate'}>Review website recheck request</Link>}
                 <ReportActions reportId={report.id} campName={report.campName} campSlug={report.campSlug}
                   communitySlug={report.communitySlug} description={report.description} />
               </article>

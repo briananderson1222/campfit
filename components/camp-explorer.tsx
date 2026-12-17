@@ -1,5 +1,6 @@
 "use client";
 
+import { AftercareFilter } from './aftercare-filter';
 import { PlacesPicker } from './places-picker';
 import { placesPath, type Places } from '@/lib/places';
 import { WeekCalendar } from './week-calendar';
@@ -72,7 +73,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   const pending = effective.dateView === "pending";
   const activeFilters = [filters.week, filters.city || filters.neighborhood, filters.cities, filters.areas,
     filters.ageGroup, filters.campType, filters.maxCost, filters.category,
-    filters.dayHours, filters.dateView || filters.sessionYear].filter(Boolean).length;
+    filters.aftercare, filters.dayHours, filters.dateView || filters.sessionYear].filter(Boolean).length;
   const { matches: results, unknown } = useMemo(() => {
     const { matches: rows, unknown } = withinRadius(searchCamps(camps, { ...effective, query: search }), near, row => row.camp);
     if (sort === "name") rows.sort((a, b) => a.camp.name.localeCompare(b.camp.name, 'en'));
@@ -155,7 +156,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
                 const yearOnly = e.target.value === "year";
                 const dateView = yearOnly ? undefined : e.target.value as CampFilters["dateView"] || undefined;
                 setFilters(f => ({ ...f, dateView, sessionYear: yearOnly || dateView === "summer" ? coverage.year : undefined,
-                  ...(dateView === "pending" ? { week: undefined, dayHours: undefined } : {}) }));
+                  ...(dateView === "pending" ? { week: undefined, aftercare: undefined, dayHours: undefined } : {}) }));
               }}>
               <option value="">All schedules</option>
               <option value="year">Any {coverage.year} date</option>
@@ -183,6 +184,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
               className={cn(chip(filters.category === key), options.categories.length > 5 && "hidden md:inline-flex")}>{label}</button>
           ))}
         </div>
+        <AftercareFilter disabled={!ready || pending} value={filters.aftercare} change={aftercare => setFilters(f => ({...f, aftercare}))} />
         {filters.dayHours && <p className="my-3 text-sm">Only sessions with listed hours starting by 9 AM and ending at or after 4 PM. Check individual days and breaks. Optional care is excluded.</p>}
         <CampFiltersPanel options={options} weeks={weeks} filters={filters} statewide={!!initialPlaces}
           onFiltersChange={setFilters}/>
@@ -228,6 +230,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
               <button className="btn-primary" onClick={() => setFilters({...filters,city:undefined,cities:undefined,areas:undefined})}>Try all cities</button>}
             {widenWeek &&
               <button onClick={() => setFilters({ ...filters, week: undefined })} className="btn-primary mx-2">Try any week</button>}
+            {filters.aftercare && <button className="btn-primary my-2" onClick={()=>setFilters({...filters,aftercare:undefined})}>Remove aftercare filter</button>}
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
         ) : calendar ? <>
