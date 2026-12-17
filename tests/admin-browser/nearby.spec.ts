@@ -2,6 +2,22 @@ import { expect, test } from '@playwright/test';
 import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/test-db';
 import { SUMMER_WEEKS } from '../../lib/types';
 
+// A timestamp, request ID or history key can contain the ZIP by chance.
+// Check the raw value and decode ASCII escapes even in mixed form/JSON data.
+function containsLocation(value: string) {
+  const location = /(?<!\d)80206(?!\d)|39\.73037|104\.95251/;
+  return location.test(value) || location.test(value.replace(/%([\da-f]{2})/gi,
+    (_, hex) => String.fromCharCode(parseInt(hex, 16))));
+}
+
+test('location check distinguishes ZIPs and coordinates from timestamps', () => {
+  expect(containsLocation('?dt=1797475580206')).toBe(false);
+  for (const value of ['?zip=80206', '/80206/', 'Denver%2080206', 'zip=%38%30%32%30%36',
+    '{"lat":39.73037}', 'lng=-104%2E95251']) {
+    expect(containsLocation(value), value).toBe(true);
+  }
+});
+
 test.beforeAll(assertTestDatabase);
 test.afterAll(closeTestPool);
 
@@ -19,8 +35,20 @@ test('nearby search stays local from the home page through both lists and calend
     [SUMMER_WEEKS[1].start,SUMMER_WEEKS[1].end]);
     const leaks: string[] = [];
     page.on('request', request => {
-      if (/80206|39\.73037/.test(request.url() + request.postData())) leaks.push(request.resourceType());
+      const parts = { url: request.url(), body: request.postData(), headers: JSON.stringify(request.headers()) };
+      for (const [part, value] of Object.entries(parts)) {
+        if (value && containsLocation(value)) {
+          leaks.push(`${request.method()} ${new URL(request.url()).origin} ${request.resourceType()} ${part}`);
+        }
+      }
     });
+    // Observe even blocked requests, without loading third-party scripts on the test origin.
+    await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
+    const assertLocal = async () => {
+      const state = await page.evaluate(() => JSON.stringify([location.href, localStorage, sessionStorage, history.state]));
+      expect(containsLocation(state)).toBe(false);
+      expect(leaks).toEqual([]);
+    };
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto('/');
     await page.getByLabel('Search your city').fill('80206');
@@ -53,8 +81,7 @@ test('nearby search stays local from the home page through both lists and calend
     await expect(near).toHaveText(/25 mi/);
     await expect(page.locator('.calendar-row').first()).toContainText('Nearby Studio');
     await expect(page.locator('body')).not.toContainText('Nearby Mystery');
-    expect(await page.evaluate(() => JSON.stringify([localStorage,sessionStorage,history.state]))).not.toMatch(/80206|39\.73037/);
-    expect(leaks).toEqual([]);
+    await assertLocal();
     await page.getByRole('button', { name: 'Clear distance' }).click();
     await expect(page.getByText('Nearby Mystery', {exact:true})).toBeVisible();
 
@@ -68,11 +95,12 @@ test('nearby search stays local from the home page through both lists and calend
       await expect(near).toHaveText(/my location/);
       await expect(page.getByText('Nearby Studio',{exact:true}).first()).toBeVisible();
       await expect(page.getByText('Nearby Mountain',{exact:true})).toHaveCount(0);
+      await assertLocal();
       await page.reload();
       await expect(page.getByRole('button',{name:'Near me',exact:true})).toBeEnabled();
       await expect(page.getByText('Nearby Mountain',{exact:true}).first()).toBeVisible();
     }
-    expect(leaks).toEqual([]);
+    await assertLocal();
   } finally {
     await clean();
   }
