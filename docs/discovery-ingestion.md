@@ -97,3 +97,13 @@ DDL. After merge, append the migration to `SCHEMA_FILES` ordered after 012.
   AC1 metro boundary, AC2 dedupe (re-run idempotency, domain match, name match,
   near-duplicate surfacing, intra-run dedupe), AC3 approval gate (no Provider
   without approval; single-use approve; reject), AC4 provenance.
+
+## Links handed over by staff
+
+Staff can hand CampFit links to camps and providers it does not list yet. See [Add camps from links](admin-launch-audit.md#add-camps-from-links) for the staff steps.
+
+`POST /api/admin/crawl/onboard-url` reads one link with `discoverPrograms` ([discover-programs.ts](../lib/admin/discover-programs.ts)). It asks the model three things: who runs the page, whether the whole page is about one camp, and which separately registered camps it lists ([discovery-schema.ts](../lib/ingestion/discovery-schema.ts), `INTAKE_TARGET_SCHEMA`). A listing that comes back short is read once more, with the retry model when Crawl settings name one, and both answers are kept. Camps are saved as drafts under the provider that owns the domain, then crawled.
+
+Each link is recorded in `LinkIntake` (migration 045) with its outcome. `GET` on the same route returns recent links and how each drafted camp's first crawl went. Ask CampFit reads the same record for its **Added links** report.
+
+A link the website cannot read without a browser is recorded as `queued`. `scripts/intake-links.ts` reads waiting links with Chromium during the daily refresh, or on demand with the `links` operation in the directory refresh workflow. Public logs show counts only.

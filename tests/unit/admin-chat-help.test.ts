@@ -186,7 +186,7 @@ describe('deterministic help', () => {
 
   it('drops admin-only page reports for a moderator', async () => {
     const response = await answerChat(MODERATOR, { message: 'what is this page for?', page: 'crawl-monitor' }, deps(null));
-    expect(response.reply).toContain('For this page, try Site health or Recent failures,');
+    expect(response.reply).toContain('For this page, try Site health, Recent failures or Added links,');
     expect(response.reply).not.toMatch(/Model usage/);
   });
 
@@ -262,7 +262,7 @@ describe('page requests', () => {
     const { runtime, requests } = stubRuntime(choose({ tool: 'health' }), result({ outputText: 'Runs look fine.' }));
     await answerChat(MODERATOR, { message: 'Anything wrong here?', page: 'crawl-monitor' }, deps(runtime));
     const select = String(requests[0]!.messages[0]!.content);
-    expect(select).toContain('choose from: "health", "failures".');
+    expect(select).toContain('choose from: "health", "failures", "links".');
     expect(select).not.toContain('"usage"');
     expect(JSON.stringify(requests[0]!.tools)).not.toContain('"usage"');
 

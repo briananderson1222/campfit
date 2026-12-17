@@ -8,7 +8,7 @@
 import type { ChatModelChoice } from './chat-models';
 import type { ChatPageKey } from './chat-page';
 
-export const TOOL_NAMES = ['health', 'work', 'failures', 'reviews', 'coverage', 'usage', 'listing'] as const;
+export const TOOL_NAMES = ['health', 'work', 'failures', 'reviews', 'coverage', 'links', 'usage', 'listing'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 export type ChatCard = {
@@ -20,12 +20,20 @@ export type ChatCard = {
 
 export type ChatReport = { summary: string; card: ChatCard };
 
+/**
+ * An action the page offers after a reply. The chat never performs it: the
+ * person checks it and confirms on the page, through the normal staff route.
+ * `add_links` hands the links in the message to link intake.
+ */
+export type ChatOffer = { name: 'add_links'; links: string[] };
+
 export type ChatResponse = {
   reply: string;
   mode: 'model' | 'tools';
   model?: string;
   tool: ToolName;
   card: ChatCard;
+  offer?: ChatOffer;
 };
 
 export type ChatHistoryEntry = { role: 'user' | 'assistant'; content: string };

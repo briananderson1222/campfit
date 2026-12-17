@@ -434,7 +434,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
           <button onClick={fetchRuns} className="btn-secondary text-sm gap-2">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
-          <CrawlModal communities={communities} onClose={() => { void fetchRuns(); }} />
+          <CrawlModal links communities={communities} onClose={() => { void fetchRuns(); }} />
       </AdminHeading>
 
       {queue ? (

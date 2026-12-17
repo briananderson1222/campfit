@@ -32,9 +32,13 @@ import {
 } from '@/lib/admin/chat-types';
 import { pageTools, type ChatPage } from '@/lib/admin/chat-page';
 import { useAdminChat } from '@/components/admin/admin-chat';
+import { LinkIntake } from '@/components/admin/link-intake';
+import { extractLinks } from '@/lib/admin/link-text';
 import { cn } from '@/lib/utils';
 
 const MAX_INPUT = 600;
+/** A pasted list of links may run longer. Only the links are used from the extra text. */
+const MAX_LINK_INPUT = 4000;
 const MAX_QUERY = 80;
 const MIN_REASON = 3;
 const MAX_REASON = 1000;
@@ -49,6 +53,10 @@ type Turn = {
   state: 'pending' | 'done' | 'error' | 'cancelled';
   response?: ChatResponse;
   error?: string;
+  /** A screenshot of links, read on this device by the intake panel. */
+  screenshot?: Blob;
+  /** What link intake reported when it finished, for follow-up questions. */
+  outcome?: string;
 };
 
 const labels: Record<ToolName, string> = {
@@ -57,6 +65,7 @@ const labels: Record<ToolName, string> = {
   failures: 'Recent failures',
   reviews: 'Review queue',
   coverage: 'Coverage',
+  links: 'Added links',
   usage: 'Model usage',
   listing: 'Listing lookup',
 };
@@ -67,6 +76,7 @@ const FOLLOW_UPS: Record<ToolName, ToolName[]> = {
   failures: ['health', 'work'],
   reviews: ['work', 'coverage'],
   coverage: ['health', 'reviews'],
+  links: ['reviews', 'failures'],
   usage: ['health', 'failures'],
   listing: ['failures', 'reviews'],
 };
@@ -423,7 +433,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
       .filter((turn) => turn.state === 'done' && turn.response && (replaceId === undefined || turn.id < replaceId))
       .flatMap((turn) => [
         { role: 'user' as const, content: turn.request.message },
-        { role: 'assistant' as const, content: turn.response!.reply },
+        { role: 'assistant' as const, content: turn.outcome ?? turn.response!.reply },
       ])
       .slice(-HISTORY_MESSAGES)
       .map((message) => ({ ...message, content: message.content.slice(0, HISTORY_CHARS) }));
@@ -439,7 +449,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
         headers: { 'Content-Type': 'application/json' },
         signal: abort.signal,
         body: JSON.stringify({
-          message: request.message.slice(0, MAX_INPUT),
+          message: request.message.slice(0, extractLinks(request.message).links.length ? MAX_LINK_INPUT : MAX_INPUT),
           history,
           ...(request.tool ? { tool: request.tool } : {}),
           ...(request.query ? { query: request.query } : {}),
@@ -484,9 +494,25 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
     run({ message: labels[tool], tool, page: context });
   }
 
+  /** A screenshot of links opens link intake, which reads it on this device. */
+  function takeScreenshot(file: Blob) {
+    if (pending) return;
+    const id = nextId.current++;
+    setTurns((all) => [...all, {
+      id, state: 'done', screenshot: file,
+      request: { message: 'Add the camps from this screenshot', page: context },
+      response: {
+        reply: 'I’ll read the links from your screenshot on this device. Check them against the image, choose the community and confirm.',
+        mode: 'tools', tool: 'links', card: { title: 'Added links' }, offer: { name: 'add_links', links: [] },
+      },
+    }]);
+    setAnnouncement('Reading links from the screenshot.');
+  }
+
   function submit(event?: FormEvent) {
     event?.preventDefault();
-    const message = input.trim().slice(0, MAX_INPUT);
+    const linked = extractLinks(input).links.length > 0;
+    const message = input.trim().slice(0, linked ? MAX_LINK_INPUT : MAX_INPUT);
     if (!message || pending) return;
     setInput('');
     run({ message, page: context, model: chat?.model === 'standard' ? undefined : chat?.model });
@@ -658,7 +684,19 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
                       </p>
                       {guide && <h3 className="mb-1 font-display font-bold">{response.card.title}</h3>}
                       <Reply text={response.reply} />
-                      {!guide && <ResultCard card={response.card} isAdmin={isAdmin} onFollow={followLink} />}
+                      {response.offer?.name === 'add_links' ? (
+                        <div data-testid="admin-chat-link-intake" className="mt-2 rounded-2xl border border-cream-400/60 bg-white/70 p-3">
+                          <LinkIntake
+                            compact
+                            initialText={response.offer.links.join('\n')}
+                            initialFile={turn.screenshot}
+                            onFollow={followLink}
+                            onDone={(summary) => { finish(turn.id, { outcome: summary }); notify?.(); }}
+                          />
+                        </div>
+                      ) : (
+                        !guide && <ResultCard card={response.card} isAdmin={isAdmin} onFollow={followLink} />
+                      )}
                       {(stronger || latest) && (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           {latest &&
@@ -702,10 +740,23 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
             aria-label="Ask CampFit"
             aria-describedby={note}
             rows={1}
-            maxLength={MAX_INPUT}
+            maxLength={MAX_LINK_INPUT}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={(event) => {
+              const image = [...event.clipboardData.files].find((file) => file.type.startsWith('image/'));
+              if (!image) return;
+              event.preventDefault();
+              takeScreenshot(image);
+            }}
+            onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
+            onDrop={(event) => {
+              const image = [...event.dataTransfer.files].find((file) => file.type.startsWith('image/'));
+              if (!image) return;
+              event.preventDefault();
+              takeScreenshot(image);
+            }}
             placeholder={
               turns.length
                 ? 'Ask a follow-up…'
@@ -724,9 +775,9 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
             <SendHorizontal size={17} aria-hidden />
           </button>
         </form>
-        {input.length > MAX_INPUT - 100 && (
+        {input.length > MAX_INPUT - 100 && !extractLinks(input).links.length && (
           <p className="mt-1 text-right text-xs tabular-nums text-bark-500" aria-live="polite">
-            {input.length}/{MAX_INPUT} characters
+            {Math.min(input.length, MAX_INPUT)}/{MAX_INPUT} characters{input.length > MAX_INPUT ? '. The rest will be left out.' : ''}
           </p>
         )}
 
@@ -779,6 +830,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
             : status || statusFailed
               ? 'AI answers are off right now, so typed questions get the closest live report.'
               : 'Typed questions are answered by the crawler model, using those reports.'}{' '}
+          Paste camp links or a screenshot of them to add new camps.{' '}
           Don’t include family names, emails or other personal details. Chat history clears when you reload.
         </p>
       </div>

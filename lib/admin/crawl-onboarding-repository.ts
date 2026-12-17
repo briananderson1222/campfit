@@ -3,6 +3,7 @@ import { getPool } from '@/lib/db';
 import { buildDiscoveryFieldSources, filterNewDiscoveries, type DiscoveredCampStub } from '@/lib/ingestion/llm-discovery';
 import { parseDomain } from './onboarding-validation';
 import { createProvider, findProviderByDomain } from './provider-repository';
+import { linkKey } from './link-text';
 
 interface ProgramListing {
   domain: string;
@@ -36,15 +37,34 @@ export async function storeDiscoveredPrograms({ domain, name, url, communitySlug
       return { error: 'Provider unavailable in this community.', status: 409 } as const;
     }
 
-    const { rows } = await client.query<{ name: string; providerId: string | null; websiteUrl: string | null }>(
-      `SELECT name, "providerId", "websiteUrl" FROM "Camp"
+    const { rows } = await client.query<{ id: string; name: string; providerId: string | null; websiteUrl: string | null }>(
+      `SELECT id, name, "providerId", "websiteUrl" FROM "Camp"
        WHERE "communitySlug" = $1 AND ("providerId" = $2 OR ("providerId" IS NULL AND "websiteUrl" IS NOT NULL))`,
       [communitySlug, providerId],
     );
-    const names = rows.filter(row => row.providerId === providerId || parseDomain(row.websiteUrl) === domain).map(row => row.name);
-    const newStubs = new Set(filterNewDiscoveries(stubs, names));
-    const skippedNames = stubs.filter(stub => !newStubs.has(stub)).map(stub => stub.name);
+    // Archived and merged listings count too, so a draft staff turned down does not come back.
+    const listed = rows.filter(row => row.providerId === providerId || parseDomain(row.websiteUrl) === domain);
+    const newStubs = new Set(filterNewDiscoveries(stubs, listed.map(row => row.name)));
+    // A camp read from its own page is already listed when a listing has that
+    // page, whatever each is called. A shared listing page proves nothing.
+    const pages = new Map<string, typeof listed>();
+    for (const row of listed) {
+      if (!row.websiteUrl) continue;
+      const key = linkKey(row.websiteUrl);
+      pages.set(key, [...(pages.get(key) ?? []), row]);
+    }
+    const ownPage = (stub: DiscoveredCampStub) => {
+      const matches = pages.get(linkKey(stub.detailUrl ?? url)) ?? [];
+      return (stub.detailUrl || stubs.length === 1) && matches.length === 1 ? matches[0] : undefined;
+    };
+    for (const stub of [...newStubs]) if (ownPage(stub)) newStubs.delete(stub);
+    const skippedCamps = stubs.filter(stub => !newStubs.has(stub)).map(stub => {
+      const match = ownPage(stub) ?? listed.find(row => filterNewDiscoveries([stub], [row.name]).length === 0);
+      return { name: stub.name, ...(match ? { campId: match.id, listedAs: match.name } : {}) };
+    });
+    const skippedNames = skippedCamps.map(camp => camp.name);
     const createdNames: string[] = [];
+    const createdCamps: { id: string; name: string; url: string }[] = [];
     const newCampIds: string[] = [];
     for (const stub of newStubs) {
       const base = stub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'camp';
@@ -57,13 +77,16 @@ export async function storeDiscoveredPrograms({ domain, name, url, communitySlug
       );
       newCampIds.push(camp.id);
       createdNames.push(stub.name);
+      createdCamps.push({ id: camp.id, name: stub.name, url: stub.detailUrl ?? url });
     }
+    const { rows: [named] } = await client.query<{ name: string }>(`SELECT name FROM "Provider" WHERE id = $1`, [providerId]);
     await client.query('COMMIT');
     return {
       newCampIds,
       outcome: {
-        providerId, providerCreated, discovered: stubs.length,
-        created: createdNames.length, createdNames, skipped: skippedNames.length, skippedNames,
+        providerId, providerName: named?.name ?? name, providerCreated, discovered: stubs.length,
+        created: createdNames.length, createdNames, createdCamps,
+        skipped: skippedNames.length, skippedNames, skippedCamps,
       },
     };
   } catch (error) {

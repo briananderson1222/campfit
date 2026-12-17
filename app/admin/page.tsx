@@ -142,7 +142,7 @@ export default async function AdminDashboard({
         <Link href="/admin/directory" className="btn-secondary">
           Directory review
         </Link>
-        <CrawlModal communities={scope} />
+        <CrawlModal links communities={scope} />
       </AdminHeading>
 
       <ProviderAttention corrections={corrections} inbox={providerInbox} />

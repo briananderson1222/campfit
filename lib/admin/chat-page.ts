@@ -70,7 +70,7 @@ export const CHAT_PAGES = {
   'new-camp': {
     label: 'New camp form',
     about: 'Adding a new camp record by hand.',
-    tools: ['coverage', 'work'],
+    tools: ['coverage', 'work', 'links'],
   },
   camp: {
     label: 'Camp record',
@@ -81,12 +81,12 @@ export const CHAT_PAGES = {
   providers: {
     label: 'Providers',
     about: 'Camp provider records and their pending changes.',
-    tools: ['reviews', 'work'],
+    tools: ['reviews', 'work', 'links'],
   },
   'new-provider': {
     label: 'New provider form',
     about: 'Adding a new provider record by hand.',
-    tools: ['reviews', 'work'],
+    tools: ['reviews', 'work', 'links'],
   },
   provider: {
     label: 'Provider record',
@@ -96,7 +96,7 @@ export const CHAT_PAGES = {
   'crawl-monitor': {
     label: 'Crawl monitor',
     about: 'Recent crawl runs, their outcomes and model spend.',
-    tools: ['health', 'failures', 'usage'],
+    tools: ['health', 'failures', 'links', 'usage'],
   },
   'refresh-queue': {
     label: 'Refresh queue (coverage)',

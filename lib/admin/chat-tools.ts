@@ -18,6 +18,7 @@ import {
 import { sourceReviewIds } from './source-decisions';
 import { extractionCost, providerFailures, recoveryMetric, share, tokensPerSuccess } from './outcome-metrics';
 import { getSchedule } from './schedule-repository';
+import { recentIntake, scoreIntake } from './link-intake';
 import { getRecentCrawlRuns } from './crawl-repository';
 import { getVerifiedCoverageMetric } from './metrics-repository';
 import { runOutcome } from '@/app/admin/crawls/camp-log-view';
@@ -126,6 +127,8 @@ export async function runChatTool(access: AdminAccess, tool: ToolName, query?: s
       return reviews(scope);
     case 'coverage':
       return coverage(scope);
+    case 'links':
+      return links(scope);
     case 'usage':
       // Model usage is site-wide. Checked here too, whatever the caller did.
       if (!access.isAdmin)
@@ -615,5 +618,60 @@ async function listing(scope: string[] | undefined, query: string | undefined): 
     metrics: [{ label: 'Matches', value: String(total) }],
     rows: out,
     link: { label: 'Open directory', href: '/admin/directory' },
+  });
+}
+
+/** Links staff handed over, newest first, and how each drafted camp's first crawl went. */
+async function links(scope: string[] | undefined): Promise<ChatReport> {
+  const rows = await recentIntake(scope, 40).catch(() => null);
+  if (!rows) return report('The record of handed-over links is unavailable right now.', { title: 'Added links' });
+  const score = scoreIntake(rows);
+  if (!rows.length) {
+    return report(
+      'No camp links have been handed over yet. Paste links into this chat, or use Add camps from links on the crawl monitor.',
+      { title: 'Added links', link: { label: 'Open crawl monitor', href: '/admin/crawls' } },
+    );
+  }
+  const site = (url: string) => {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'a link'; }
+  };
+  const summary =
+    `Of the last ${plural(score.links, 'link')} handed over in ${scopeLabel(scope)}: ${score.added} added camps, ` +
+    `${score.listed} were already listed, ${score.queued} wait for the browser crawler and ${score.failed} could not be read. ` +
+    (score.camps
+      ? `${plural(score.camps, 'drafted camp')}: ${score.review} with details ready for review, ${score.read} read with nothing new, ` +
+        `${score.campFailed} failed their first crawl and ${score.waiting} not crawled yet.`
+      : 'No camps were drafted.');
+  return report(summary, {
+    title: 'Added links',
+    metrics: [
+      { label: 'Links', value: String(score.links) },
+      { label: 'Camps drafted', value: String(score.camps) },
+      { label: 'Ready for review', value: String(score.review) },
+      { label: 'First crawl failed', value: String(score.campFailed) },
+      { label: 'Waiting for browser', value: String(score.queued) },
+      { label: 'Could not be read', value: String(score.failed) },
+    ],
+    rows: rows.slice(0, MAX_ROWS).map(item => {
+      const live = item.camps.filter(camp => !camp.archived);
+      const failed = live.filter(camp => camp.state === 'failed').length;
+      const ready = live.filter(camp => camp.state === 'review').length;
+      return row(
+        cleanName(item.providerName, site(item.url)),
+        joinDetail([
+          item.status === 'added' ? plural(live.length, 'camp') + ' drafted'
+            : item.status === 'listed' ? 'already listed'
+            : item.status === 'queued' ? 'waiting for the browser crawler'
+            : 'could not be read',
+          ready ? `${ready} ready for review` : null,
+          failed ? `${failed} failed first crawl` : null,
+          item.status === 'failed' && item.detail ? item.detail : null,
+          site(item.url),
+          shortDate(item.submitted),
+        ]),
+        item.provider ? `/admin/providers/${item.provider}` : '/admin/crawls',
+      );
+    }),
+    link: { label: 'Open camp drafts', href: '/admin/directory?tab=drafts' },
   });
 }

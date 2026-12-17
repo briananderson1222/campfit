@@ -1,7 +1,8 @@
 /** Traverse-backed listing discovery. */
 import type { ExtractionProvider } from "@kontourai/traverse";
 import { parseAnySnapshotSourceRef, type FetchMode, type FetchSourceOptions, type SnapshotStore } from "@kontourai/traverse/fetch";
-import { DISCOVERY_FIELD_HINTS, DISCOVERY_TARGET_SCHEMA } from "./discovery-schema";
+import { DISCOVERY_FIELD_HINTS, DISCOVERY_TARGET_SCHEMA, INTAKE_FIELD_HINTS, INTAKE_TARGET_SCHEMA } from "./discovery-schema";
+import { pageIdentity, type PageIdentity } from "./page-identity";
 import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { groupDiscoveryItems } from "./discovery-item-grouping";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
@@ -36,6 +37,20 @@ export interface DiscoveryResult {
   sourceRef?: string;
   /** Present when the listing extraction did not read all of the page's text. */
   incomplete?: ExtractionIncompleteness;
+  /** Staff intake only: who runs the page and, for a page about one camp, that camp. */
+  page?: DiscoveredPage;
+  /** The page shows its content only after JavaScript runs, and no browser read it. */
+  needsBrowser?: boolean;
+  /** Camp names the model gave that could not be matched to the page's text. */
+  unverifiedNames?: number;
+}
+
+/** A name the model quoted from the page, with where it was quoted from. */
+export interface QuotedName { name: string; excerpt: string; locator: string }
+
+export interface DiscoveredPage extends PageIdentity {
+  providerName?: QuotedName;
+  campName?: QuotedName;
 }
 
 export interface DiscoveryOptions {
@@ -48,16 +63,34 @@ export interface DiscoveryOptions {
   maxProviderCalls?: number;
   maxTotalTokens?: number;
   egressProfile?: EgressPolicyProfile;
+  /** Staff link intake: also ask who runs the page and whether it is one camp. */
+  intake?: boolean;
 }
 
-export async function discoverCampsFromUrl(url: string, options: DiscoveryOptions): Promise<DiscoveryResult> {
+const SHELL = "js-shell-suspected";
+
+function quoted(proposals: readonly import("@kontourai/traverse").ExtractionProposal[], path: string): QuotedName | undefined {
+  for (const proposal of proposals) {
+    if (proposal.fieldPath !== path) continue;
+    const name = String(proposal.candidateValue ?? "").replace(/\s+/g, " ").trim();
+    const excerpt = proposal.provenance.excerpt ?? "";
+    const locator = proposal.provenance.locator ?? "";
+    // The same verbatim rule a listed program's name must pass.
+    if (name && name.length <= 120 && excerpt.replace(/\s+/g, " ").includes(name) && /^chars:\d+-\d+$/.test(locator)) {
+      return { name, excerpt, locator };
+    }
+  }
+  return undefined;
+}
+
+export async function discoverCampsFromUrl(url: string, options: DiscoveryOptions, render = false): Promise<DiscoveryResult> {
   const model = options.provider.name;
   try {
     const result = await fetchAndExtractWithRevalidation(
-      { id: `campfit-discovery:${url}`, url, contentType: "html", userAgent: CAMPFIT_FETCH_USER_AGENT },
+      { id: `campfit-discovery:${url}`, url, contentType: "html", userAgent: CAMPFIT_FETCH_USER_AGENT, ...(render ? { render: true } : {}) },
       {
-        targetSchema: DISCOVERY_TARGET_SCHEMA,
-        fieldHints: DISCOVERY_FIELD_HINTS,
+        targetSchema: options.intake ? INTAKE_TARGET_SCHEMA : DISCOVERY_TARGET_SCHEMA,
+        fieldHints: options.intake ? INTAKE_FIELD_HINTS : DISCOVERY_FIELD_HINTS,
         provider: options.provider,
         store: options.store,
         mode: options.mode ?? "live-with-capture",
@@ -81,6 +114,11 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
     if (result.fetch.error || !result.fetch.snapshot) {
       return { isListingPage: false, stubs: [], model, error: "Upstream provider request failed" };
     }
+    // An empty JavaScript shell has nothing to read. Say so instead of
+    // reporting an empty page. The caller opens it in a browser when it has one.
+    const shell = !render && options.intake && [...(result.fetch.warnings ?? []), ...(result.extraction?.warnings ?? [])]
+      .some((warning) => warning.startsWith(SHELL));
+    if (shell) return { isListingPage: false, stubs: [], model, needsBrowser: true, warnings: result.fetch.warnings };
     if (!result.extraction) {
       return { isListingPage: false, stubs: [], model, error: "Extraction failed: no extraction result" };
     }
@@ -98,6 +136,11 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
     const grouped = groupDiscoveryItems(result.extraction.proposals, sourceUrl);
     const incomplete = extractionIncompleteness(result.extraction);
     const stubs = grouped.items.map((item) => ({ ...item, sourceUrl, sourceRef: result.sourceRef! }));
+    const page: DiscoveredPage | undefined = options.intake ? {
+      ...pageIdentity(result.fetch.snapshot.body),
+      providerName: quoted(result.extraction.proposals, "providerName"),
+      campName: quoted(result.extraction.proposals, "campName"),
+    } : undefined;
     return {
       isListingPage: stubs.length >= 2,
       stubs,
@@ -111,6 +154,9 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
       proposals: result.extraction.proposals,
       sourceRef: result.sourceRef,
       ...(incomplete ? { incomplete } : {}),
+      ...(page ? { page } : {}),
+      ...(options.intake ? { unverifiedNames: [...(result.extraction.warnings ?? []), ...grouped.warnings]
+        .filter((warning) => /items\[\]\.name|missing verified name provenance/.test(warning)).length } : {}),
     };
   } catch (error) {
     return { isListingPage: false, stubs: [], model, error: `Discovery failed: ${error instanceof Error ? error.message : String(error)}` };
