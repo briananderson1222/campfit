@@ -40,10 +40,6 @@
  * `ExtractionProvider` (tests/fixtures/traverse/stub-provider.ts), so CI needs
  * no datum config and no key.
  */
-// Relay loads its optional SDK with Function("m", "return import(m)").
-// Keep a static dependency so Next traces the external package for every
-// serverless route that uses the crawler model, including both chat routes.
-import '@anthropic-ai/sdk';
 import { measured } from './meter-extraction';
 import { standardLimit, retryLimit } from './response-budget';
 import { appendFileSync, mkdirSync } from "node:fs";

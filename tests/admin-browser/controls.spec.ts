@@ -888,9 +888,12 @@ test('phone navigation respects moderator scope and reject needs confirmation', 
   await expect(button(page, 'Open admin menu')).toBeFocused();
   await button(page, 'Open admin menu').click();
   await drawer.getByRole('link', { name: /Camp changes/ }).click();
+  // The dashboard work queue can show the same heading and proposal, but
+  // its link returns to a single camp instead of the paginated review queue.
+  await expect(page).toHaveURL(/\/admin\/review\/?$/);
   await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
   await expect(page.getByText('Forest School')).toHaveCount(0);
-  await page.locator('a[href^="/admin/review/paint-review"]:visible').first().click();
+  await page.locator('a[href="/admin/review/paint-review?page=1"]:visible').first().click();
   await expect(page.getByTestId('review-field')).toBeVisible();
   page.once('dialog', (d) => d.dismiss());
   await button(page, 'Reject All').click();
@@ -2616,7 +2619,7 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     const date = field('registrationOpenDate');
     await expect(date).toContainText('A linked calendar opens in 2026.');
     await expect(date).toContainText('This date has passed');
-    await expect(date).toContainText('was already past when this crawl ran');
+    await expect(date).toContainText('was already past when this review was created');
     await expect(date.getByTestId('use-proposed')).toBeDisabled();
     await date.getByRole('checkbox', {name:/I checked that Jan 7, 2026/}).check();
     await date.getByTestId('use-proposed').click();

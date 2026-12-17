@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, useTransition, useEffect } from 'react';
 import { useHydrated } from '@/lib/use-hydrated';
+import { ReviewRecrawl } from '@/components/admin/chat-recrawl';
 import { useCrawl } from '../../use-crawl';
 import { approveOutcome } from './approve-outcome';
 import { useRouter } from 'next/navigation';
@@ -247,8 +248,9 @@ export function ReviewPanel({
   const handleKeep = () => callApprove(true);
   const handleApproveAndNext = () => callApprove(false, true);
 
-  const recrawl = () => {
-    if (hasReviewWork && !window.confirm('Recrawl this listing? A complete new proposal will replace the remaining choices. Applied changes stay on the listing. If the crawl fails or finds nothing new, this review stays open.')) return;
+  const recrawl = (confirmed = false) => {
+    if (blocked || !surveyReviewSessionId) return;
+    if (!confirmed && hasReviewWork && !window.confirm('Recrawl this listing? A complete new proposal will replace the remaining choices. Applied changes stay on the listing. If the crawl fails or finds nothing new, this review stays open.')) return;
     setErrorMessage(null);
     return crawl.start(`/api/admin/camps/${proposal.campId}/crawl`, {
       replaceReview: { id: proposal.id, reviewSessionId: surveyReviewSessionId,
@@ -384,6 +386,14 @@ export function ReviewPanel({
 
   return (
     <div className="space-y-6">
+      <ReviewRecrawl
+        proposalId={proposal.id}
+        name={proposal.campName || 'this listing'}
+        crawl={crawl}
+        blocked={blocked || !surveyReviewSessionId}
+        revision={JSON.stringify([surveyReviewSessionId, persistedSurveyEvents.length, [...alreadyApplied]])}
+        start={() => void recrawl(true)}
+      />
       {/* The decision card. Ask CampFit can show this same card (never a copy)
           in its panel; see ChatReviewHost. */}
       <ChatReviewHost
@@ -449,7 +459,7 @@ export function ReviewPanel({
         </span>
         <button
           disabled={blocked}
-          onClick={recrawl}
+          onClick={() => recrawl()}
           className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-cream-300 disabled:opacity-40 admin-chip"
         >
           {crawl.state === 'running' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}

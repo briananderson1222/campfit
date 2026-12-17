@@ -8,7 +8,11 @@
  *   passed on as unverified conversation; ask never returns facts. The
  *   listing is checked again after the investigation; if it or the review
  *   changed meanwhile, nothing is returned. A ticket is issued only to a site
- *   admin, only when there are facts that could be staged.
+ *   admin, only when there are facts that could be staged. An ask may also
+ *   return `action` ({ name, command? }, lib/admin/chat-action-tools.ts): an
+ *   offer checked against the session's role and the request's review, for the
+ *   browser to prepare and the person to confirm through the signed-in action
+ *   routes. Nothing is run or written here.
  * POST { action: 'stage', campId, proposalId?, ticket, fields, confirmed: true }
  *   → { ok: true, proposalId }. Site admins only. Creates a separate PENDING
  *   proposal for the normal Survey review; never applies a value.
@@ -125,6 +129,8 @@ async function investigate(access: AdminAccess, input: InvestigateRequest, reque
         ...(input.message ? { message: input.message } : {}),
         ...(input.context ? { context: input.context } : {}),
         ...(input.model ? { model: input.model } : {}),
+        // From the session, never the request body: decides which actions an ask may offer.
+        isAdmin: access.isAdmin === true,
         signal,
       });
     } catch {
@@ -133,7 +139,9 @@ async function investigate(access: AdminAccess, input: InvestigateRequest, reque
     }
 
     // An answer to a question is conversation only: it never carries facts.
+    // Only an ask may offer an action, and the offer is prepared and confirmed elsewhere.
     if (input.action === 'ask') result = { ...result, facts: [] };
+    else if (result.action) result = { ...result, action: undefined };
 
     // The listing may have moved out of scope or changed while the investigation ran.
     const after = await loadCampContext(access, input.campId, input.proposalId);
@@ -143,7 +151,8 @@ async function investigate(access: AdminAccess, input: InvestigateRequest, reque
 
     const facts = await actionableFacts(result, after.context, { text: input.text });
     const ticket = await issueStageTicket(access, after.context, result, facts);
-    return json({ ...boundedInvestigation(result, facts), ...(ticket ? { ticket } : {}) });
+    const scope = { isAdmin: access.isAdmin === true, proposal: !!after.context.proposal };
+    return json({ ...boundedInvestigation(result, facts, scope), ...(ticket ? { ticket } : {}) });
   } catch {
     return fail('Could not investigate this listing right now.', 500);
   } finally {

@@ -14,6 +14,7 @@ import {
 import { usePathname } from 'next/navigation';
 import { Sparkles, X } from 'lucide-react';
 import { chatPageForPath, type ChatPage } from '@/lib/admin/chat-page';
+import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 import type { ChatModelChoice } from '@/lib/admin/chat-types';
 import { ChatModelPicker } from './chat-model-picker';
@@ -84,6 +85,7 @@ export function AdminChatProvider({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const hydrated = useHydrated();
   const context = useMemo(() => chatPageForPath(pathname ?? ''), [pathname]);
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState<ChatModelChoice>('standard');
@@ -236,6 +238,7 @@ export function AdminChatProvider({
 
         <button
           ref={launcher}
+          disabled={!hydrated}
           type="button"
           hidden={open}
           onClick={() => openChat()}

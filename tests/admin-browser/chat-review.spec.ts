@@ -9,8 +9,7 @@ test.beforeAll(assertTestDatabase);
 test.afterAll(closeTestPool);
 
 const ORIGIN = 'http://127.0.0.1:3198';
-const CAMP = 'chatrev-camp';
-const PROPOSAL = 'chatrev-review';
+
 
 async function login(page: Page) {
   await page.goto('/admin');
@@ -25,10 +24,15 @@ async function cleanup() {
     DELETE FROM "SurveyReviewEvent" WHERE "proposalId" LIKE 'chatrev-%';
     DELETE FROM "SurveyReviewSession" WHERE "proposalId" LIKE 'chatrev-%';
     DELETE FROM "CampChangeProposal" WHERE id LIKE 'chatrev-%';
+    DELETE FROM "CrawlRun" WHERE id LIKE 'chatrev-run-%';
     DELETE FROM "Camp" WHERE id LIKE 'chatrev-%';`);
 }
 
 async function seed() {
+  // Applied evidence is immutable. Each review needs a fresh identity even on a retry.
+  const id = crypto.randomUUID();
+  const CAMP = 'chatrev-camp-' + id;
+  const PROPOSAL = 'chatrev-review-' + id;
   await cleanup();
   await getTestPool().query(`
     INSERT INTO "Camp"(id,slug,name,"communitySlug","campType",category,"websiteUrl",city,description) VALUES
@@ -38,6 +42,7 @@ async function seed() {
         '{"description":{"old":"Old description","new":"Wheel throwing for ages 9 to 13.","excerpt":"Wheel throwing for ages 9 to 13.","confidence":0.9},
           "city":{"old":"Denver","new":"Englewood","excerpt":"Our studio is in Englewood.","confidence":0.8}}',
         0.85,'fixture',0,'{}');`);
+  return { CAMP, PROPOSAL };
 }
 
 function launcher(page: Page) {
@@ -50,6 +55,15 @@ async function openAsk(page: Page) {
   await launcher(page).click();
   await expect(panel(page)).toBeVisible();
   return panel(page);
+}
+async function requestReview(page: Page) {
+  const ask = panel(page);
+  const review = ask.getByRole('button', { name: /^Review changes/ });
+  await expect(review).toHaveCount(0);
+  await ask.getByRole('textbox', { name: 'Ask CampFit about this camp' }).fill('Show me the proposed changes');
+  await ask.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expectInChat(page);
+  return review;
 }
 async function closeAsk(page: Page) {
   await panel(page).getByRole('button', { name: /^Close/ }).click();
@@ -85,7 +99,7 @@ async function expectInChat(page: Page) {
 }
 
 test('staff decide, correct and apply a review inside Ask CampFit without losing work between chat and page', async ({ page }) => {
-  await seed();
+  const { CAMP, PROPOSAL } = await seed();
   const modelCalls: string[] = [];
   try {
     await page.route('**/api/admin/chat', (route) =>
@@ -93,13 +107,15 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
         ? route.fulfill({ json: { available: true, standard: 'crawler-std' } })
         : route.fallback());
     await page.route('**/api/admin/chat/investigate', (route) => {
-      modelCalls.push(route.request().url());
-      return route.fulfill({ status: 500, json: { error: 'Not expected in this test' } });
+      if (route.request().postDataJSON().message !== 'Show me the proposed changes') modelCalls.push(route.request().url());
+      return route.fulfill({ json: { reply: 'Here are the changes.', action: { name: 'review_changes' }, source: 'history', facts: [] } });
     });
     await login(page);
     await page.goto(`/admin/review/${PROPOSAL}`);
 
     // The review starts on the page, as always.
+    await expect(page.getByText(/^Review created on /)).toBeVisible();
+    await expect(page.getByText(/^Crawl from /)).toHaveCount(0);
     await expect(page.getByTestId('real-proposal-survey-workbench')).toHaveCount(1);
     await expectOnPage(page);
     await markCard(page);
@@ -108,10 +124,8 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
     const ask = await openAsk(page);
     await expect(ask.getByRole('group', { name: 'Chat about' }).getByRole('button', { name: 'This review' }))
       .toHaveAttribute('aria-pressed', 'true');
-    const reviewChanges = ask.getByRole('button', { name: /^Review changes/ });
-    await expect(reviewChanges).toContainText('0 of 2 decisions saved');
-    await reviewChanges.click();
-    await expectInChat(page);
+    const reviewChanges = await requestReview(page);
+    await expect(ask).toContainText('0 of 2 decisions saved');
     await expect(ask.getByRole('heading', { name: /^Review changes/ })).toBeFocused();
     // The page says where the card went and offers it back. Still one card, the same node.
     await expect(page.getByTestId('chat-review-away')).toBeVisible();
@@ -187,6 +201,162 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
     expect((await db.query(`SELECT 1 FROM "SurveyReviewEvent" WHERE "proposalId"=$1`, [PROPOSAL])).rowCount)
       .toBeGreaterThanOrEqual(2);
     expect(modelCalls).toEqual([]);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('the sandboxed Survey card only requests a decision and the signed-in reviewer confirms it', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  const actors = async () =>
+    (await db.query('SELECT actor FROM "SurveyReviewEvent" WHERE "proposalId"=$1 ORDER BY sequence', [PROPOSAL]))
+      .rows.map((row) => row.actor);
+  const guestRequests: string[] = [];
+  const saves: number[] = [];
+  try {
+    await login(page);
+    await page.goto(`/admin/review/${PROPOSAL}`);
+    await expect(field(page, 'city').getByTestId('use-proposed')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open Survey card' })).toHaveCount(0);
+    const ask = await openAsk(page);
+    await requestReview(page);
+    await page.setViewportSize({ width: 320, height: 740 });
+    page.on('request', (request) => {
+      if (request.frame() !== page.mainFrame()) guestRequests.push(request.url());
+    });
+    page.on('response', (response) => {
+      if (response.url().endsWith('/survey-events') && response.request().method() === 'PUT') saves.push(response.status());
+    });
+    const city = field(ask, 'city');
+    const confirmation = ask.getByTestId('hosted-review-confirmation');
+    const openCard = async (name: string) => {
+      const row = field(ask, name);
+      await row.getByRole('button', { name: 'Open Survey card' }).click();
+      const iframe = row.getByTestId('hosted-review-frame');
+      await expect(iframe).toHaveAttribute('sandbox', 'allow-scripts');
+      await expect(iframe).not.toHaveAttribute('inert');
+      return iframe.contentFrame();
+    };
+    const frame = await openCard('city');
+    const accept = frame.getByRole('button', { name: 'Accept proposed value' });
+    await expect(accept).toBeVisible();
+    await expect(frame.locator('body')).toContainText('Englewood');
+    expect(await frame.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await ask.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+
+    // Even a well-shaped request cannot come from the parent, and the real
+    // frame cannot ask for a decision with a different binding.
+    const message = await frame.locator('main').evaluate((el) => ({
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'survey_review_request_decision', arguments: {
+        binding: el.dataset.binding, itemName: el.dataset.itemName, decision: 'accept',
+      } },
+    }));
+    await accept.focus();
+    await page.evaluate((msg) => window.postMessage(msg, '*'), message);
+    await accept.evaluate((_, msg) => {
+      msg.params.arguments.binding = 'wrong-binding';
+      window.parent.postMessage(msg, '*');
+    }, message);
+    await expect(accept).toBeVisible();
+    await accept.click();
+    await expect(confirmation).toContainText('Kiln Club');
+    await expect(confirmation.getByTestId('hosted-review-current')).toHaveText('Denver');
+    await expect(confirmation.getByTestId('hosted-review-proposed')).toHaveText('Englewood');
+    await expect(ask.locator('iframe')).toHaveCount(0);
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    expect(await actors()).toEqual([]);
+    expect(saves).toEqual([]);
+
+    // An unconfirmed request cannot follow a reviewer between contexts.
+    await (await openCard('city')).getByRole('button', { name: 'Accept proposed value' }).click();
+    await expect(confirmation).toBeVisible();
+    await ask.getByRole('button', { name: 'Operations' }).click();
+    await expectOnPage(page);
+    await ask.getByRole('button', { name: 'This review' }).click();
+    await expectInChat(page);
+    await expect(confirmation).toHaveCount(0);
+    expect(await actors()).toEqual([]);
+
+    await (await openCard('city')).getByRole('button', { name: 'Accept proposed value' }).click();
+    await confirmation.getByRole('button', { name: 'Confirm · Use suggestion' }).click();
+    await expect(ask).toContainText('1 of 2 decisions saved');
+    await expect(city.getByTestId('field-chip')).toHaveText('Use suggestion');
+    await expect(ask.getByRole('button', { name: 'Apply & Resolve' })).toBeDisabled();
+    expect(await actors()).toEqual(['admin@campfit.test']);
+
+    await (await openCard('description')).getByRole('button', { name: 'Keep current value' }).click();
+    await confirmation.getByRole('button', { name: 'Confirm · Keep current' }).click();
+    await expect(ask).toContainText('2 of 2 decisions saved');
+    expect(await actors()).toEqual(['admin@campfit.test', 'admin@campfit.test']);
+    expect(saves).toEqual([200, 200]);
+    expect(guestRequests).toEqual([]);
+    const listing = async () => (await db.query('SELECT city, description FROM "Camp" WHERE id=$1', [CAMP])).rows[0];
+    expect(await listing()).toEqual({ city: 'Denver', description: 'Old description' });
+    await ask.getByRole('button', { name: 'Apply & Resolve' }).click();
+    await expect(page).toHaveURL(/\/admin\/review$/);
+    expect(await listing()).toEqual({ city: 'Englewood', description: 'Old description' });
+  } finally {
+    await cleanup();
+  }
+});
+
+test('asking for another crawl prepares only this review, waits for confirmation and reports the job', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const starts: unknown[] = [];
+  const tools: string[] = [];
+  try {
+    // The run predates the log search window. The proposal itself still
+    // proves a crawl happened, even without any retained log entries.
+    const runId = 'chatrev-run-' + crypto.randomUUID();
+    await getTestPool().query(
+      `INSERT INTO "CrawlRun" (id,status,"startedAt","completedAt",trigger)
+       VALUES ($1,'COMPLETED','2026-03-12T17:00:00Z','2026-03-12T18:00:00Z','SCHEDULED')`,
+      [runId],
+    );
+    await getTestPool().query(
+      `UPDATE "CampChangeProposal" SET "crawlRunId"=$1, "createdAt"='2026-03-12T18:00:00Z' WHERE id=$2`,
+      [runId, PROPOSAL],
+    );
+    await login(page);
+    await page.goto(`/admin/review/${PROPOSAL}`);
+    await expect(page.getByText(/^Crawl from Mar 12, 2026/)).toBeVisible();
+    await page.route(`**/api/admin/camps/*/crawl`, (route) => {
+      starts.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+      return route.fulfill({ json: { runId: 'chat-test-run' } });
+    });
+    await page.route('**/api/admin/crawl/chat-test-run/status-json', (route) => route.fulfill({
+      json: { status: 'COMPLETED', processedCamps: 1, totalCamps: 1, newProposals: 1, errorCount: 0 },
+    }));
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/admin/chat/mcp')) tools.push(request.postDataJSON().params.name);
+    });
+    const ask = await openAsk(page);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const question = ask.getByRole('textbox', { name: 'Ask CampFit about this camp' });
+    const request = async () => {
+      await question.fill('So no record of a crawl.. yet the proposal came from a crawl? can we do another crawl?');
+      await ask.getByRole('button', { name: 'Ask', exact: true }).click();
+      await expect(ask.getByRole('heading', { name: 'Recrawl Kiln Club?' })).toBeVisible();
+    };
+    await expect(ask.getByRole('button', { name: /^Review changes/ })).toHaveCount(0);
+    await request();
+    await expect(ask.getByRole('log')).toContainText('The open review from Mar 12, 2026 came from a crawl run');
+    await expect(ask.getByRole('button', { name: 'Start recrawl' })).toBeInViewport();
+    expect(tools).toEqual(['prepare_recrawl']);
+    expect(starts).toEqual([]);
+    await ask.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(ask.getByRole('log')).toContainText('No job was started');
+    expect(starts).toEqual([]);
+    await request();
+    await ask.getByRole('button', { name: 'Start recrawl' }).click();
+    await expect(ask.getByRole('log')).toContainText('Checking the website for Kiln Club');
+    await expect(ask.getByRole('link', { name: 'Open new suggestions' })).toHaveAttribute('href', '/admin/review?runId=chat-test-run');
+    expect(starts).toEqual([{ path: `/api/admin/camps/${CAMP}/crawl`, body: { replaceReview: {
+      id: PROPOSAL, reviewSessionId: expect.any(String), expectedEventCount: 0, appliedFields: [],
+    } } }]);
+    expect(tools).toEqual(['prepare_recrawl', 'prepare_recrawl']);
   } finally {
     await cleanup();
   }

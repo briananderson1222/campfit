@@ -7,7 +7,12 @@
  * data, reviews or crawl freshness. Facts are suggestions only: each one is a
  * new value for a field that is still empty, with the exact source text it
  * was copied from. Staff decide whether to stage any of them.
+ *
+ * An `ask` may also return one `action` (lib/admin/chat-action-tools.ts): an
+ * offer the browser hands to the signed-in tool route for preparation and
+ * then trusted confirmation. It is never run here.
  */
+import type { ChatAction } from './chat-action-tools';
 
 export const INVESTIGATE_ACTIONS = ['diagnose', 'read', 'extract', 'ask'] as const;
 export type InvestigateAction = (typeof INVESTIGATE_ACTIONS)[number];
@@ -51,6 +56,12 @@ export type Investigation = {
   model?: string;
   /** Short supporting lines: observed diagnostics, evidence for prices, ages or dates, and next steps. */
   details?: string[];
+  /**
+   * `ask` only: one action the staff member asked for, already checked
+   * against their role and this chat's context. An offer to prepare, never a
+   * result: nothing has run.
+   */
+  action?: ChatAction;
 };
 
 /**
@@ -80,6 +91,11 @@ export type InvestigateInput = {
    */
   context?: InvestigateContext;
   model?: InvestigateModelChoice;
+  /**
+   * Set only by the authenticated route from the session: true for a site
+   * admin. Decides which actions an `ask` may offer. Absent means not an admin.
+   */
+  isAdmin?: boolean;
   signal?: AbortSignal;
 };
 

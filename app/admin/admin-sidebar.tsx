@@ -8,6 +8,7 @@ import {
   Menu, MessageSquareText, RefreshCw, Settings, X, type LucideIcon,
 } from "lucide-react";
 import { areaName } from "@/lib/communities";
+import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { createClient } from "@/lib/supabase/client";
@@ -43,6 +44,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
   const activePath = pathname === checks && ['diagnostics', 'failed', 'preserved'].includes(show ?? '') ? diagnostics : pathname;
   const router = useRouter();
   const chat = useAdminChat();
+  const hydrated = useHydrated();
   const [signOutFailed, setSignOutFailed] = useState(false);
   const groups: Group[] = [
     { name: "Reviews", icon: ClipboardList, links: [
@@ -118,7 +120,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
     </div>
     <nav key={activePath} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
       {link({ href: '/admin', label: 'Dashboard' })}
-      <button type="button" onClick={openAsk} aria-controls={chat ? ADMIN_CHAT_ID : undefined}
+      <button type="button" disabled={!hydrated} onClick={openAsk} aria-controls={chat ? ADMIN_CHAT_ID : undefined}
         aria-expanded={chat ? chat.open : undefined}
         className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-pine-100 hover:bg-pine-600 hover:text-white">
         <MessageSquareText size={17} aria-hidden /> Ask CampFit

@@ -9,9 +9,12 @@ import { ArrowLeft, ChevronDown, ChevronUp, FileSearch, Globe, ImagePlus, Loader
 import { cn } from '@/lib/utils';
 import { adminTheme } from './theme';
 import { ADMIN_CHAT_ID, useAdminChat } from './admin-chat';
-import { ChatReviewSlot } from './chat-review';
+import { ChatReviewSlot, useOpenChatReview } from './chat-review';
+import { ReviewCrawlTarget, CampRecrawl } from './chat-recrawl';
+import { prepareChatAction } from '@/lib/admin/chat-mcp-client';
+import type { ChatAction } from '@/lib/admin/chat-action-tools';
 import { ChatEditCard } from './chat-edit-card';
-import { isChatEditRequest } from '@/lib/admin/chat-edit';
+import { isChatEditRequest, parseChatEdit } from '@/lib/admin/chat-edit';
 import type { ChatModelChoice as ModelChoice } from '@/lib/admin/chat-types';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import {
@@ -52,6 +55,7 @@ type Turn =
       id: string;
       role: 'assistant';
       action: Action;
+      tool?: ChatAction;
       reply: string;
       source: Source;
       model?: string;
@@ -205,6 +209,7 @@ export function CampInvestigation({
   // The conversation lives in the Ask CampFit panel. Outside the admin shell it
   // falls back to opening under the card.
   const chat = useAdminChat();
+  const openReview = useOpenChatReview(proposalId);
   const registerPage = chat?.registerPage;
   const openChat = chat?.openChat;
   const notify = chat?.notify;
@@ -215,6 +220,8 @@ export function CampInvestigation({
   const [busy, setBusy] = useState<Action | 'stage' | null>(null);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [pastedFile, setPastedFile] = useState<File>();
+  const [crawlTarget, setCrawlTarget] = useState<HTMLDivElement | null>(null);
+  const [crawlTurn, setCrawlTurn] = useState<string>();
   const [edit, setEdit] = useState<string | null>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   const [availability, setAvailability] = useState<Availability | null | undefined>(undefined);
@@ -273,6 +280,8 @@ export function CampInvestigation({
   const choice = chat?.model ?? 'standard';
   const selectedModel = choice === 'standard' ? availability?.standard : choice.split('@')[0];
   const modelOff = availability?.available === false && choice === 'standard';
+  const latestTurn = turns.at(-1);
+  const latestTool = latestTurn?.role === 'assistant' ? latestTurn.tool : undefined;
   const lastRead = [...turns].reverse().find((turn): turn is AssistantTurn => turn.role === 'assistant' && turn.action === 'read');
 
   const intro = proposalId
@@ -307,7 +316,28 @@ export function CampInvestigation({
         if (action === 'ask' && extra.message) setMessage(extra.message);
         return;
       }
-      append({ id: nextId(), role: 'assistant', action, ...result });
+      const id = nextId();
+      const suggestion = action === 'ask' ? (data as { action?: ChatAction }).action : undefined;
+      let tool: ChatAction | undefined;
+      if (suggestion) {
+        try {
+          tool = await prepareChatAction(suggestion, campId, proposalId, canInvestigate, controller.signal);
+        } catch {
+          if (controller.signal.aborted) return;
+          append({ id, role: 'error', text: 'I couldn’t prepare that action for this listing. Reload the page and try again.' });
+          setMessage(userText);
+          return;
+        }
+        if (controller.signal.aborted) return;
+        if (tool.name === 'review_changes') openReview();
+        if (tool.name === 'prepare_recrawl') setCrawlTurn(id);
+        if (tool.name === 'edit_listing' && canInvestigate) setEdit(tool.command ?? '');
+        if (tool.name === 'add_evidence' && canInvestigate) {
+          setMessage(userText);
+          setEvidenceOpen(true);
+        }
+      }
+      append({ id, role: 'assistant', ...result, action, tool });
       if (action === 'extract' && result.model) {
         setMessage('');
         closeEvidence();
@@ -331,16 +361,25 @@ export function CampInvestigation({
     if (!text || busy) return;
     // Only a staff member's own typed request can open an edit preview.
     // Model replies, history and pasted evidence never pass through this parser.
-    if (canInvestigate && isChatEditRequest(text)) {
-      setEdit(text);
+    if (canInvestigate && isChatEditRequest(text) && parseChatEdit(text)) {
+      const controller = new AbortController();
+      abort.current = controller;
+      setBusy('ask');
+      append({ id: nextId(), role: 'user', text });
+      void prepareChatAction({ name: 'edit_listing', command: text }, campId, proposalId, true, controller.signal)
+        .then(() => { if (!controller.signal.aborted) setEdit(text); })
+        .catch(() => {
+          if (!controller.signal.aborted) append({ id: nextId(), role: 'error', text: 'I couldn’t prepare this edit. Reload the listing and try again.' });
+        })
+        .finally(() => { if (abort.current === controller) setBusy(null); });
       return;
     }
     setMessage('');
     if (/^(?:help|what can you (?:do|help (?:me )?with)|what can i do here)[?!.]*$/i.test(text)) {
       append({ id: nextId(), role: 'user', text }, { id: nextId(), role: 'note', text:
-        (proposalId ? 'Choose Review changes to compare fields and apply your Survey decisions. ' : '') +
+        (proposalId ? 'Ask me to show the proposed changes or recrawl this listing. ' : '') +
         (canInvestigate
-          ? 'I can check the crawl history, read the saved website or extract missing details from a screenshot. Try “Set registration status to waitlist” to preview a change before saving.'
+          ? 'I can check crawl history, start a recrawl after confirmation, read the saved website or extract details from a screenshot. Try “Set registration status to waitlist” to preview a change before saving.'
           : 'I can explain the crawl history and help identify missing details. Site admins can read the website or add screenshot evidence.') });
       return;
     }
@@ -410,7 +449,14 @@ export function CampInvestigation({
     append({ id: nextId(), role: 'note', text: 'No review created. Nothing changed.' });
   }
 
+  function cancelCrawl() {
+    setCrawlTurn(undefined);
+    append({ id: nextId(), role: 'note', text: 'Recrawl cancelled. No job was started.' });
+  }
+
   function clear() {
+    setCrawlTurn(undefined);
+    setMessage('');
     abort.current?.abort();
     setBusy(null);
     setTurns([]);
@@ -456,15 +502,18 @@ export function CampInvestigation({
         tabIndex={0}
         data-chat-autofocus="2"
         className={cn(
-          'space-y-2 overflow-y-auto overscroll-contain rounded-xl p-2.5',
+          'space-y-2 overflow-y-auto overscroll-contain rounded-xl bg-cream-100/60 p-2.5',
           inPanel ? 'min-h-24 flex-1' : 'max-h-[min(28rem,55dvh)]',
-          adminTheme.surface,
+          'admin-surface border border-cream-300',
         )}
       >
         <Bubble>
           <p>{intro}</p>
-          <p className={cn('mt-1 text-xs', adminTheme.textMuted)}>{roleNote}</p>
-          <p className={cn('mt-1 text-xs', adminTheme.textMuted)} data-testid="investigation-retention">{keptNote}</p>
+          <details className={cn('mt-1 text-xs', adminTheme.textMuted)}>
+            <summary className="cursor-pointer py-1 underline">Actions and privacy</summary>
+            <p>{roleNote}</p>
+            <p className={cn('mt-1 text-xs', adminTheme.textMuted)} data-testid="investigation-retention">{keptNote}</p>
+          </details>
         </Bubble>
         {turns.map((turn) => {
           if (turn.role === 'user') return (
@@ -492,6 +541,16 @@ export function CampInvestigation({
                 <ul className={cn('mt-1.5 list-disc space-y-0.5 pl-4 text-xs', adminTheme.textMuted)}>
                   {turn.details.map((detail, index) => <li key={index}>{detail}</li>)}
                 </ul>
+              )}
+              {turn.id === crawlTurn && turn.tool?.name === 'prepare_recrawl' && (
+                <div className="mt-2 border-t border-current/10 pt-2" ref={setCrawlTarget}>
+                  {!proposalId && <CampRecrawl campId={campId} name={campName || 'this camp'} cancel={cancelCrawl} />}
+                </div>
+              )}
+              {latestTurn === turn && turn.tool?.name === 'read_website' && canInvestigate && (
+                <button type="button" className="btn-secondary mt-2 min-h-11 text-sm" disabled={disabled || modelOff} onClick={() => read(choice)}>
+                  Read saved website
+                </button>
               )}
               {turn.facts.length > 0 && (
                 <FactPicker
@@ -524,29 +583,25 @@ export function CampInvestigation({
             router.refresh();
           }} />
         ) : <>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Next steps" hidden={evidenceOpen}>
-          {proposalId && <ChatReviewSlot proposalId={proposalId} campName={campName} />}
-          <Chip disabled={disabled} onClick={() => void run('diagnose', diagnoseLabel)}>
+        <div className="flex flex-wrap gap-1.5 empty:hidden" role="group" aria-label="Next steps" hidden={evidenceOpen}>
+          {proposalId && latestTool?.name === 'review_changes' && <ChatReviewSlot proposalId={proposalId} campName={campName} />}
+          {!turns.length && <Chip disabled={disabled} onClick={() => void run('diagnose', diagnoseLabel)}>
             <FileSearch aria-hidden className="h-3.5 w-3.5" /> {diagnoseLabel}
-          </Chip>
+          </Chip>}
           {canInvestigate && (
             <>
-              <Chip disabled={disabled || modelOff} onClick={() => read(choice)}>
+              {latestTurn?.role === 'assistant' && latestTurn.action === 'diagnose' && <Chip disabled={disabled || modelOff} onClick={() => read(choice)}>
                 <Globe aria-hidden className="h-3.5 w-3.5" /> Read saved website
-              </Chip>
-              {lastRead && availability?.retry && (
+              </Chip>}
+              {lastRead && lastRead === latestTurn && availability?.retry && (
                 <Chip disabled={disabled || modelOff} onClick={() => read('retry')}>
                   <RotateCcw aria-hidden className="h-3.5 w-3.5" /> Retry with {availability.retry}
                 </Chip>
               )}
-              <Chip disabled={disabled || modelOff} onClick={() => setEvidenceOpen(true)}>
-                <ImagePlus aria-hidden className="h-3.5 w-3.5" /> Screenshot or paste
-              </Chip>
-              {!evidenceOpen && <Chip disabled={disabled} onClick={() => setEdit('')}>Edit listing</Chip>}
             </>
           )}
         </div>
-        {canInvestigate && !evidenceOpen && (
+        {canInvestigate && !evidenceOpen && (modelOff || (latestTurn?.role === 'assistant' && latestTurn.action === 'diagnose')) && (
           <p className={cn('text-xs', adminTheme.textMuted)}>
             {modelOff
               ? 'Model reading is off. You can still diagnose this record or preview an edit.'
@@ -590,14 +645,21 @@ export function CampInvestigation({
             maxLength={MESSAGE_MAX}
             rows={2}
             disabled={disabled}
-            placeholder={proposalId ? 'Why is the session list empty?' : 'Which facts still need a source?'}
-            className={cn('block w-full resize-y rounded-xl', adminTheme.input)}
+            placeholder={proposalId ? 'Ask about this review or request a change…' : 'Ask about this camp or request a change…'}
+            className={cn('block w-full resize-y rounded-xl border-cream-400 bg-white', adminTheme.input)}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" disabled={disabled || !message.trim()} className="btn-secondary min-h-9 text-sm">
+            {canInvestigate && (
+              <button type="button" aria-label="Screenshot or paste" title="Screenshot or paste"
+                disabled={disabled || modelOff} onClick={() => setEvidenceOpen(true)}
+                className="admin-link grid size-11 shrink-0 place-items-center rounded-full hover:bg-pine-50 disabled:opacity-50">
+                <ImagePlus aria-hidden size={19} />
+              </button>
+            )}
+            <button type="submit" disabled={disabled || !message.trim()} className="btn-primary min-h-11 text-sm disabled:opacity-60">
               Ask
             </button>
-            <span className={cn('text-xs tabular-nums', adminTheme.textMuted)} aria-live="off">
+            <span className={cn('text-xs tabular-nums max-[365px]:sr-only', adminTheme.textMuted)} aria-live="off">
               {message.length}/{MESSAGE_MAX}
             </span>
             {turns.length > 0 && (
@@ -673,7 +735,12 @@ export function CampInvestigation({
       </section>
       {inPanel && chat?.slot && createPortal(conversation, chat.slot)}
 
-      {children && <div data-testid="investigation-review-card">{children}</div>}
+      {children && (
+        <ReviewCrawlTarget.Provider value={proposalId && crawlTarget && crawlTurn
+          ? { proposalId, element: crawlTarget, cancel: cancelCrawl } : null}>
+          <div data-testid="investigation-review-card">{children}</div>
+        </ReviewCrawlTarget.Provider>
+      )}
     </div>
   );
 }

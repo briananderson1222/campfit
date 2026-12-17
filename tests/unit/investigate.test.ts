@@ -83,20 +83,101 @@ const PAGE = `<html><body><main>
 </main></body></html>`;
 
 describe('diagnose', () => {
-  it('says when no crawl has tried the listing yet', async () => {
+  it('never claims a listing was never crawled when no history is kept', async () => {
     const d = deps(evidence({}, { lastCrawlAttemptAt: null, lastCrawledAt: null }));
     const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, d);
     expect(out.source).toBe('history');
     expect(out.facts).toEqual([]);
-    expect(out.reply).toContain('No crawl has tried this listing yet');
+    expect(out.reply).toContain('I found no log for this listing in the last 120 days');
+    expect(out.reply).toContain('An earlier crawl is still possible');
+    expect(out.reply).not.toMatch(/No crawl has tried|never been crawled/);
     expect(out.details).toContain('There is no open review for this listing.');
     expect(d.capture).not.toHaveBeenCalled();
     expect(d.model).not.toHaveBeenCalled();
   });
 
+  it('uses a crawl review as proof of a crawl when its log is older than the kept window', async () => {
+    // The reported case: a March crawl proposal, no crawl date on the listing and no recent log.
+    const ev = evidence(
+      {
+        proposal: {
+          id: 'p-march',
+          status: 'PENDING',
+          createdAt: '2026-03-12T18:00:00Z',
+          hasSnapshot: false,
+          fields: [{ field: 'description', cited: true, hasNew: true }],
+          raw: null,
+          origin: 'crawl',
+          crawlRun: { at: '2026-03-12T17:00:00Z', trigger: 'SCHEDULED' },
+        },
+      },
+      { lastCrawlAttemptAt: null, lastCrawledAt: null },
+    );
+    const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(ev));
+    expect(out.reply).not.toContain('No crawl has tried');
+    expect(out.reply).toContain('I found no log for this listing in the last 120 days.');
+    expect(out.reply).toContain('It came from a crawl run on Mar 12, 2026. No copy of the page was saved with it');
+    // Said once, in the provenance, not again in the details.
+    expect(out.details?.join('\n')).not.toContain('No copy of the page is saved with this review');
+  });
+
+  it('finds an older crawl review of any status when no review is open', async () => {
+    const ev = evidence({ lastCrawlProposal: { at: '2026-03-02T12:00:00Z', status: 'APPROVED' } }, { lastCrawlAttemptAt: null, lastCrawledAt: null });
+    const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(ev));
+    expect(out.reply).toContain('A crawl created a review for this listing on Mar 2, 2026');
+  });
+
+  it('does not count a staff-staged review as a crawl, and marks first-read reviews', async () => {
+    const staged = evidence(
+      {
+        proposal: {
+          id: 'p-staff',
+          status: 'PENDING',
+          createdAt: '2026-12-10T12:00:00Z',
+          hasSnapshot: false,
+          fields: [{ field: 'zip', cited: true, hasNew: true }],
+          raw: null,
+          origin: 'staff-investigation',
+          crawlRun: null,
+        },
+      },
+      { lastCrawlAttemptAt: null, lastCrawledAt: null },
+    );
+    const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(staged));
+    expect(out.reply).toContain('I found no log for this listing');
+    expect(out.reply).toContain('staged by staff from an admin chat investigation, not by a crawl');
+
+    const discovered = evidence({
+      proposal: {
+        id: 'p-first',
+        status: 'PENDING',
+        createdAt: '2026-12-01T12:00:00Z',
+        hasSnapshot: true,
+        fields: [{ field: 'description', cited: true, hasNew: true }],
+        raw: null,
+        origin: 'crawl',
+        crawlRun: { at: '2026-12-01T11:00:00Z', trigger: 'MANUAL' },
+        populateOnly: true,
+      },
+    });
+    const first = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(discovered));
+    expect(first.reply).toContain('It came from a manual crawl run on Dec 1, 2026. A copy of the page is saved with it.');
+    expect(first.reply).toContain('as a first read of a newly discovered listing does');
+  });
+
+  it('keeps next steps short and never repeats one', async () => {
+    const ev = evidence({ logs: [log({ status: 'error', error: 'fetch-failure: timeout after 20000ms' })] });
+    const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(ev));
+    const next = (out.details ?? []).filter((line) => line.startsWith('Next: '));
+    expect(next.length).toBeGreaterThan(0);
+    expect(next.length).toBeLessThanOrEqual(2);
+    expect(next.filter((line) => /read the website now/i.test(line))).toHaveLength(1);
+    expect(new Set(out.details).size).toBe(out.details!.length);
+  });
+
   it('distinguishes an attempt with no kept log from no attempt', async () => {
     const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(evidence()));
-    expect(out.reply).toContain('no log from it is kept');
+    expect(out.reply).toContain('no log for this listing');
     expect(out.reply).not.toContain('No crawl has tried');
   });
 
@@ -440,7 +521,7 @@ describe('ask', () => {
   it('falls back to the deterministic diagnosis without a model', async () => {
     const out = await investigateCamp({ campId: 'camp-1', action: 'ask', message: 'What happened?' }, deps(evidence()));
     expect(out.reply).toContain('model is not available');
-    expect(out.reply).toContain('no log from it is kept');
+    expect(out.reply).toContain('no log for this listing');
     expect(out.model).toBeUndefined();
   });
 

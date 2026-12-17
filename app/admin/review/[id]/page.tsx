@@ -177,6 +177,8 @@ export default async function ReviewDetailPage(
   }
   const currentUrl = typeof proposal.campData?.websiteUrl === 'string' ? safeExternalHref(proposal.campData.websiteUrl) : null;
   const staff = staffSuggestion(proposal.rawExtraction);
+  const assistant = proposal.extractionModel === 'admin-assistant' || proposal.rawExtraction?.source === 'admin-assistant';
+  const fromCrawl = proposal.crawlRunId && !assistant && !proposal.extractionModel?.startsWith('staff-investigation:');
   // Only a website re-read has a real source address; the others store a placeholder.
   const sourceLink = staff && staff.source !== 'website' ? null : proposal.sourceUrl;
   const differentSource = sourceLink && currentUrl && currentUrl !== safeExternalHref(sourceLink);
@@ -243,9 +245,11 @@ export default async function ReviewDetailPage(
           </p>
         ) : (
           <p className="flex flex-wrap gap-1 text-sm admin-text-muted">
-            Crawl from {formatCampDate(proposal.crawlCompletedAt ?? proposal.createdAt)}
+            {fromCrawl
+              ? `Crawl from ${formatCampDate(proposal.crawlStartedAt ?? proposal.crawlCompletedAt ?? proposal.createdAt)}`
+              : `${assistant ? 'Admin assistant suggestion' : 'Review created'} on ${formatCampDate(proposal.createdAt)}`}
             {older && <strong> · Over 30 days old. Check the current season.</strong>}
-            {overallConfidence!==null && <> · {Math.round(overallConfidence*100)}% crawler confidence</>}
+            {fromCrawl && overallConfidence!==null && <> · {Math.round(overallConfidence*100)}% crawler confidence</>}
           </p>
         )}
       </div>

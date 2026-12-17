@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState, useRef } from 'react';
+import { useMemo, useState, useRef, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import { useReviewInChat } from './chat-review';
 import { useHydrated } from '@/lib/use-hydrated';
 import type { ReviewItem, ReviewSessionEvent } from '@kontourai/survey';
 import {
@@ -29,6 +31,11 @@ import { formatCampDate } from '@/lib/date-format';
 import { FieldTimelineNote } from './field-timeline';
 import { CampFieldValue } from './camp-field-controls';
 import { RowCitations } from '@/app/admin/review/[id]/row-citations';
+
+const HostedReviewCard = dynamic(() => import('./hosted-review-card').then((m) => m.HostedReviewCard), {
+  ssr: false,
+  loading: () => <p role="status">Loading review card…</p>,
+});
 
 type Journal = readonly ReviewSessionEvent[];
 type Props = {
@@ -74,6 +81,7 @@ export function ProposalFields({
   const [buildError, setBuildError] = useState('');
   const latest = useRef(initialEvents);
   const hydrated = useHydrated();
+  const inChat = useReviewInChat();
   const store = useRef<ReturnType<typeof createPersistentReviewSessionEventStore> | null>(null);
   function getStore() {
     return (store.current ??= createPersistentReviewSessionEventStore({
@@ -154,7 +162,7 @@ export function ProposalFields({
       {buildError && <p role="alert">{buildError}</p>}
       {conflicts.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 space-y-2">
-          <strong>Updated since this crawl</strong>
+          <strong>Updated since this review was created</strong>
           <p>
             {conflicts.map(label).join(', ')}. The newer values are protected. Keeping them replaces any older
             selections for these fields only.
@@ -198,6 +206,7 @@ export function ProposalFields({
             edited={replay.editedValuesByItemName?.[name]}
             initialNote={replay.notesByItemName[name] ?? ''}
             disabled={failure === 'conflict'}
+            cardRevision={inChat && !failure ? reviewSessionId + ':' + events.length : undefined}
             choose={(change) => decide([change])}
           />
         );
@@ -208,6 +217,44 @@ export function ProposalFields({
         </a>
       )}
     </div>
+  );
+}
+
+// Mount only for the lifetime of one eligible field and journal revision.
+// Switching back to the page or changing any decision discards an open request.
+function ReviewCardOption({
+  item, campName, label, current, proposed, record, children,
+}: {
+  item: ReviewItem;
+  campName: string;
+  label: string;
+  current: unknown;
+  proposed: unknown;
+  record: (decision: Choice) => void;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  if (open) return (
+    <HostedReviewCard
+      item={item}
+      campName={campName}
+      label={label}
+      current={current}
+      proposed={proposed}
+      onClose={() => setOpen(false)}
+      onDecision={(decision) => {
+        setOpen(false);
+        record(decision === 'accept' ? 'accept-proposed' : 'keep-current');
+      }}
+    />
+  );
+  return (
+    <>
+      <button type="button" className="min-h-11 underline" onClick={() => setOpen(true)}>
+        Open Survey card
+      </button>
+      {children}
+    </>
   );
 }
 
@@ -222,6 +269,7 @@ function Field({
   edited,
   initialNote,
   disabled,
+  cardRevision,
   choose,
 }: {
   item: ReviewItem;
@@ -234,6 +282,7 @@ function Field({
   edited: unknown;
   initialNote: string;
   disabled: boolean;
+  cardRevision?: string;
   choose: (change: Change) => void;
 }) {
   const field = item.spec.target,
@@ -283,6 +332,16 @@ function Field({
           ? 'Newer edit'
           : 'Needs review';
   const modified = showInput && raw !== String(diff.new ?? '');
+  // The compact two-choice card cannot collect corrections, attestations or notes.
+  // Only show it when both displayed values still match the Survey candidates.
+  const candidates = item.spec.candidates;
+  const canUseCard =
+    cardRevision && !decision && !changed && !applied && !unavailable && !caution &&
+    !diff.contradictsRecentApproval && !related.length && !diff.rowCitations?.length &&
+    !descriptor && !date && !editing && !wrong && !showNote && !note && edited === undefined &&
+    typeof diff.new === 'string' && diff.new.trim() && (current == null || typeof current === 'string') &&
+    candidates.length === 2 && candidates.some((c) => c.role === 'current' && (c.value ?? null) === (current ?? null)) &&
+    candidates.some((c) => c.role === 'proposed' && c.value === diff.new);
   const record = (decision: Choice | null) => {
     setError('');
     if (decision === 'could-not-confirm' && !note.trim()) {
@@ -325,6 +384,74 @@ function Field({
     className: 'input-field mt-1 w-full min-w-0 text-base',
   };
   const state = applied ? 'applied' : decision === 'accept-proposed' ? 'accepted' : decision ? 'kept' : 'review';
+  const controls = (!decision || conflict) && !applied && (
+    <fieldset disabled={disabled} className="space-y-2 min-w-0">
+      {!changed && (
+        <div className="flex flex-wrap gap-x-4">
+          <button className="underline min-h-10" onClick={() => setShowNote(!showNote)}>
+            {showNote ? 'Hide note' : 'Add a note'}
+          </button>
+          <label className="inline-flex items-center gap-2 min-h-10">
+            <input type="checkbox" checked={wrong} onChange={(e) => setWrong(e.target.checked)} />
+            Suggestion is incorrect
+          </label>
+        </div>
+      )}
+      {showNote && (
+        <label className="block">
+          Reviewer note
+          <textarea
+            className="input-field w-full"
+            data-testid="reviewer-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
+      )}
+      {past && !changed && (
+        <label className="flex items-center gap-2 min-h-11">
+          <input
+            type="checkbox"
+            checked={confirmedDate === raw}
+            onChange={(e) => {
+              setConfirmedDate(e.target.checked ? raw : '');
+              setError('');
+            }}
+          />
+          I checked that {formatCampDate(raw)} applies to this season
+        </label>
+      )}
+      {error && (
+        <p role="alert" data-testid="value-error">
+          {error}
+        </p>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button
+          data-testid="keep-current"
+          className="btn-secondary"
+          onClick={() => record(wrong ? 'reject-proposed' : 'keep-current')}
+        >
+          {wrong ? 'Keep and flag' : 'Keep current'}
+        </button>
+        {!changed && (
+          <button
+            data-testid="use-proposed"
+            disabled={wrong || (past && confirmedDate !== raw) || (unavailable && !modified)}
+            className="btn-primary disabled:opacity-50"
+            onClick={() => record('accept-proposed')}
+          >
+            {modified ? 'Use correction' : past ? 'Use past date' : 'Use proposed'}
+          </button>
+        )}
+      </div>
+      {!changed && (
+        <button className="underline py-2" onClick={() => record('could-not-confirm')}>
+          Could not confirm
+        </button>
+      )}
+    </fieldset>
+  );
   return (
     <article
       className="scroll-mt-20 rounded-xl border border-cream-400 p-3 sm:p-4 space-y-3 admin-surface"
@@ -360,7 +487,7 @@ function Field({
           )}
           {changed && (
             <p className="text-sm font-semibold">
-              Updated after the crawl. Keep the newer value or edit it in{' '}
+              Updated after this suggestion. Keep the newer value or edit it in{' '}
               <a className="underline" href={'/admin/camps/' + proposal.campId}>
                 camp data
               </a>
@@ -379,11 +506,11 @@ function Field({
           )}
           {date && (
             <div className="rounded-lg p-3 bg-cream-100 space-y-1 admin-surface">
-              {observed && <p>Crawled {formatCampDate(observed)}</p>}
+              {observed && <p>{proposal.crawlRunId ? 'Crawled' : 'Review created'} {formatCampDate(observed)}</p>}
               {typeof diff.seasonWarning === 'string' && <p className="font-semibold">{diff.seasonWarning}</p>}
               {proposal.nextSessionDate && <p>Next listed session · {formatCampDate(proposal.nextSessionDate)}</p>}
               {outdated && (
-                <p className="font-semibold">{formatCampDate(raw)} was already past when this crawl ran.</p>
+                <p className="font-semibold">{formatCampDate(raw)} was already past when {proposal.crawlRunId ? 'this crawl ran' : 'this review was created'}.</p>
               )}
               {past && (
                 <p>This date has passed. A camp may open early. Check the season and year with the provider.</p>
@@ -446,7 +573,7 @@ function Field({
               )}
               {(modified || edited !== undefined || (date && !validRegistrationDay(String(diff.new)))) && (
                 <div className="mt-1 text-xs">
-                  Crawler suggested <Value field={field} value={diff.new} />
+                  Original suggestion <Value field={field} value={diff.new} />
                 </div>
               )}
             </div>
@@ -458,7 +585,7 @@ function Field({
                 {displayExternalUrl(source, 50)} ↗
               </a>
             )}
-            {typeof diff.confidence === 'number' && (
+            {proposal.crawlRunId && typeof diff.confidence === 'number' && (
               <span className="text-xs"> · {Math.round(diff.confidence * 100)}% crawler confidence</span>
             )}
           </div>
@@ -495,74 +622,19 @@ function Field({
           </button>
         </div>
       ) : null}
-      {(!decision || conflict) && !applied && (
-        <fieldset disabled={disabled} className="space-y-2 min-w-0">
-          {!changed && (
-            <div className="flex flex-wrap gap-x-4">
-              <button className="underline min-h-10" onClick={() => setShowNote(!showNote)}>
-                {showNote ? 'Hide note' : 'Add a note'}
-              </button>
-              <label className="inline-flex items-center gap-2 min-h-10">
-                <input type="checkbox" checked={wrong} onChange={(e) => setWrong(e.target.checked)} />
-                Suggestion is incorrect
-              </label>
-            </div>
-          )}
-          {showNote && (
-            <label className="block">
-              Reviewer note
-              <textarea
-                className="input-field w-full"
-                data-testid="reviewer-note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-          )}
-          {past && !changed && (
-            <label className="flex items-center gap-2 min-h-11">
-              <input
-                type="checkbox"
-                checked={confirmedDate === raw}
-                onChange={(e) => {
-                  setConfirmedDate(e.target.checked ? raw : '');
-                  setError('');
-                }}
-              />
-              I checked that {formatCampDate(raw)} applies to this season
-            </label>
-          )}
-          {error && (
-            <p role="alert" data-testid="value-error">
-              {error}
-            </p>
-          )}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button
-              data-testid="keep-current"
-              className="btn-secondary"
-              onClick={() => record(wrong ? 'reject-proposed' : 'keep-current')}
-            >
-              {wrong ? 'Keep and flag' : 'Keep current'}
-            </button>
-            {!changed && (
-              <button
-                data-testid="use-proposed"
-                disabled={wrong || (past && confirmedDate !== raw) || (unavailable && !modified)}
-                className="btn-primary disabled:opacity-50"
-                onClick={() => record('accept-proposed')}
-              >
-                {modified ? 'Use correction' : past ? 'Use past date' : 'Use proposed'}
-              </button>
-            )}
-          </div>
-          {!changed && (
-            <button className="underline py-2" onClick={() => record('could-not-confirm')}>
-              Could not confirm
-            </button>
-          )}
-        </fieldset>
-      )}
+      {canUseCard ? (
+        <ReviewCardOption
+          key={cardRevision}
+          item={item}
+          campName={proposal.campName || 'Unnamed camp'}
+          label={label}
+          current={current}
+          proposed={diff.new}
+          record={record}
+        >
+          {controls}
+        </ReviewCardOption>
+      ) : controls}
     </article>
   );
 }

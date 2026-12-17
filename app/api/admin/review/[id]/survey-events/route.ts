@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { requireAdminAccess } from '@/lib/admin/access';
+import { isParentRequest } from '@/lib/parent-request';
 import { getProposalCommunityScope } from '@/lib/admin/community-access';
 import { getProposal } from '@/lib/admin/review-repository';
 import {
@@ -30,6 +31,7 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
 }
 
 export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  if (!isParentRequest(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const params = await props.params;
   const scope = await getProposalCommunityScope(params.id);
   if (!scope) return NextResponse.json({ error: 'Proposal not found.' }, { status: 404 });
