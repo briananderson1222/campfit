@@ -40,6 +40,7 @@
  * `ExtractionProvider` (tests/fixtures/traverse/stub-provider.ts), so CI needs
  * no datum config and no key.
  */
+import { citingExactSpaces } from "./quote-spaces";
 import { measured } from './meter-extraction';
 import { standardLimit, retryLimit } from './response-budget';
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -155,13 +156,15 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   // is a different extractor. Traverse refuses a provider name outside
   // `[A-Za-z0-9._:@/+~-]` before any model call, so the list is joined with
   // `/` and `+` (brackets and commas made every Dispatch crawl fail).
-  const provider = createRelayExtractionProvider({
+  // The model's quotes are matched to the page's own spacing before the
+  // citation check sees them (quote-spaces.ts). The name is unchanged.
+  const provider = citingExactSpaces(createRelayExtractionProvider({
     runtime:measured(runtime),
     maxTokens,
     ...(dispatched
       ? { name: `relay-extraction-provider:${runtime.id}/${profileSpecs.map((spec) => `${spec.profile}:${spec.model}`).join("+")}` }
       : {}),
-  });
+  }));
 
   return { provider, ref, datumProvider: resolved?.provider ?? profileSpecs[0]!.profile, model, baseUrl, maxTokens };
 }
