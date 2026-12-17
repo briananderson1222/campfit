@@ -6,12 +6,14 @@
  */
 import { denverRecCenterSource } from "./sources/denver-rec-centers";
 import programs from '@/data/discovery/denver-camp-programs.json';
+import referrals from '@/data/discovery/denver-camp-referrals.json';
 import type { DiscoverySource } from "./types";
 
 const denverPrograms: DiscoverySource = {
   key: "denver-camp-programs",
   label: "Denver metro camp programs",
   communitySlug: "denver",
+  respectPriorDecisions: true,
   async discover() {
     return {
       candidates: programs.map(entry => ({ ...entry })),
@@ -21,7 +23,21 @@ const denverPrograms: DiscoverySource = {
   },
 };
 
-export const DISCOVERY_SOURCES: DiscoverySource[] = [denverRecCenterSource, denverPrograms];
+const denverReferrals: DiscoverySource = {
+  key: "denver-camp-referrals",
+  label: "Denver camp referrals",
+  communitySlug: "denver",
+  respectPriorDecisions: true,
+  async discover() {
+    return {
+      candidates: referrals.map(entry => ({ ...entry })),
+      discoveryQuery: "Provider program pages, registration forms and handbook checked December 16, 2026",
+      retrievedAt: new Date(),
+    };
+  },
+};
+
+export const DISCOVERY_SOURCES: DiscoverySource[] = [denverRecCenterSource, denverPrograms, denverReferrals];
 
 export function getDiscoverySource(key: string): DiscoverySource | undefined {
   return DISCOVERY_SOURCES.find((s) => s.key === key);

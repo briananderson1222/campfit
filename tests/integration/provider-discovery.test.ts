@@ -355,3 +355,42 @@ it("previews the Denver program leads, skips existing domains and only queues ca
   expect((await runDiscovery(source, { pool })).skippedDuplicate).toBe(7);
   expect(await providerCount(pool)).toBe(1);
 });
+
+it('keeps the winter and summer Camp Gan Israel evidence on one pending referral', async () => {
+  const source = getDiscoverySource('denver-camp-referrals')!;
+  const options = { pool, expectedCount: 1 };
+  await expect(runDiscovery(source, { pool, expectedCount: 2 })).rejects.toThrow('Unexpected provider selection');
+  expect(await runDiscovery(source, { ...options, dryRun: true })).toMatchObject({ enqueuedNew: 1 });
+  expect(await getPendingCandidates('denver', pool)).toHaveLength(0);
+  await runDiscovery(source, options);
+  const rows = await getPendingCandidates('denver', pool);
+  expect(rows).toMatchObject([{
+    name: 'Chabad Denver North', neighborhood: 'Central Park', status: 'PENDING',
+    websiteUrl: 'https://www.chabaddenvernorth.com/wintercamp',
+    provenanceExcerpt: expect.stringContaining('https://www.chabaddenvernorth.com/camp '),
+  }]);
+  expect(rows[0].provenanceExcerpt).toContain('Verify the year');
+  expect(rows[0].provenanceExcerpt).toContain('Camp Alef');
+  expect((await runDiscovery(source, options)).skippedDuplicate).toBe(1);
+  await rejectProviderCandidate(rows[0].id, { reviewedBy: REVIEWER }, pool);
+  expect((await runDiscovery(source, options)).skippedDuplicate).toBe(1);
+  expect(await getPendingCandidates('denver', pool)).toHaveLength(0);
+  expect(await providerCount(pool)).toBe(0);
+});
+
+it('leaves archived providers and camps without a linked provider alone', async () => {
+  const source = getDiscoverySource('denver-camp-referrals')!;
+  const id = await insertProvider(pool, { name: 'Archived site', domain: 'chabaddenvernorth.com' });
+  await pool.query('UPDATE "Provider" SET "archivedAt" = now() WHERE id = $1', [id]);
+  expect((await runDiscovery(source, { pool })).skippedDuplicate).toBe(1);
+  await pool.query('DELETE FROM "Provider" WHERE id = $1', [id]);
+  try {
+    await pool.query(`INSERT INTO "Camp" (id,slug,name,"communitySlug","campType",category,"websiteUrl")
+      VALUES ('camp-referral-test','camp-referral-test','Existing camp','denver','SUMMER_DAY','ARTS',
+      'https://chabaddenvernorth.com/camp')`);
+    expect((await runDiscovery(source, { pool })).skippedDuplicate).toBe(1);
+    expect(await getPendingCandidates('denver', pool)).toHaveLength(0);
+  } finally {
+    await pool.query(`DELETE FROM "Camp" WHERE id = 'camp-referral-test'`);
+  }
+});

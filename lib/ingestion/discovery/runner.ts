@@ -16,7 +16,7 @@
 import type { Pool } from "pg";
 
 import { getPool } from "@/lib/db";
-import { classifyCandidate, normalizeDomain } from "./dedupe";
+import { classifyCandidate, normalizeDomain, normalizeName } from "./dedupe";
 import { directory } from "../../communities";
 import {
   enqueueCandidate,
@@ -55,6 +55,8 @@ export interface DiscoverySummary {
 export interface RunDiscoveryOptions {
   /** When true, classify and report but write nothing. */
   dryRun?: boolean;
+  /** A manual workflow must match the exact number of leads on the selected source. */
+  expectedCount?: number;
   pool?: Pool;
 }
 
@@ -67,10 +69,14 @@ export async function runDiscovery(
 
   const result = await source.discover();
 
-  // Idempotent — creates the empty queue table if the additive migration 013
-  // has not been applied yet. Safe in dry-run too (no rows are written); it
-  // lets dry-run read the existing queue to report accurate dispositions.
-  await ensureProviderCandidateSchema(pool);
+  // Production already has the queue. Only local callers may bootstrap legacy databases.
+  if (options.expectedCount !== undefined) {
+    if (!source.respectPriorDecisions || !result.candidates.length || result.candidates.length !== options.expectedCount) {
+      throw new Error("Unexpected provider selection");
+    }
+  } else {
+    await ensureProviderCandidateSchema(pool);
+  }
 
   // Dedupe targets are loaded once up front; near-duplicate matching stays
   // against the onboarded-provider snapshot, while exact matching also folds in
@@ -81,11 +87,27 @@ export async function runDiscovery(
   // Provider domains are unique across areas. Never attach names or IDs
   // from another moderator's territory to a local suggestion.
   const domains = result.candidates.map(c => normalizeDomain(c.websiteUrl)).filter(Boolean);
-  const elsewhere = new Set((await pool.query<{ domain: string }>(
+  const coveredDomains = new Set((await pool.query<{ domain: string }>(
     `SELECT domain FROM "Provider" WHERE "communitySlug" <> $1 AND domain = ANY($2::text[])
      UNION SELECT domain FROM "ProviderCandidate" WHERE "communitySlug" <> $1
        AND domain = ANY($2::text[]) AND status = 'PENDING'`, [source.communitySlug, domains],
   )).rows.map(row => row.domain));
+
+  // A camp can exist without a linked provider. Treat even archived sites and
+  // reviewed candidates as covered, without surfacing records from another area.
+  const priorNames = new Set<string>();
+  if (source.respectPriorDecisions) {
+    const prior = await pool.query<{ name: string; domain: string | null; url: string | null }>(`
+      SELECT name, domain, "websiteUrl" AS url FROM "Provider" WHERE "archivedAt" IS NOT NULL
+      UNION ALL SELECT name, domain, "websiteUrl" FROM "ProviderCandidate" WHERE status <> 'PENDING'
+      UNION ALL SELECT name, NULL, "websiteUrl" FROM "Camp"`);
+    for (const row of prior.rows) {
+      const host = normalizeDomain(row.url);
+      if (row.domain) coveredDomains.add(row.domain);
+      if (host) coveredDomains.add(host);
+      priorNames.add(normalizeName(row.name));
+    }
+  }
 
   const summary: DiscoverySummary = {
     sourceKey: source.key,
@@ -116,12 +138,12 @@ export async function runDiscovery(
 
     // (2) Dedupe classification.
     const domain = normalizeDomain(raw.websiteUrl);
-    if (domain && elsewhere.has(domain)) {
+    if ((domain && coveredDomains.has(domain)) || priorNames.has(normalizeName(raw.name))) {
       summary.skippedDuplicate++;
       summary.outcomes.push({
         candidate: raw,
         disposition: "skipped-duplicate",
-        detail: "Website already in the directory or review queue. Ask an administrator to check coverage.",
+        detail: "An existing record or prior decision matched. Ask an administrator to check coverage.",
       });
       continue;
     }
@@ -158,6 +180,7 @@ export async function runDiscovery(
           communitySlug: source.communitySlug,
           sourceKey: source.key,
           sourceLabel: source.label,
+          provenanceExcerpt: raw.provenanceExcerpt,
           discoveryQuery: result.discoveryQuery,
           retrievedAt: result.retrievedAt,
           possibleDuplicateOfProviderId: nearMatch ? nearMatch.matched.id : null,

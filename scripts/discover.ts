@@ -26,7 +26,9 @@ import {
 } from "@/lib/ingestion/discovery";
 import { runDiscovery, type DiscoverySummary } from "@/lib/ingestion/discovery/runner";
 import { loadLocalEnv } from "./load-env";
+import { enterPublicReporting, publicCi, publicErrorCode } from "./public-report";
 
+const report = enterPublicReporting();
 loadLocalEnv();
 
 function parseArgs(argv: string[]) {
@@ -81,6 +83,12 @@ function printSummary(summary: DiscoverySummary, dryRun: boolean): void {
 async function main() {
   const { dryRun, sourceKey } = parseArgs(process.argv.slice(2));
 
+  if (publicCi() && (process.env.GITHUB_REF !== "refs/heads/main" ||
+      process.env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
+      !["denver-camp-referrals", "denver-camp-programs"].includes(sourceKey) ||
+      process.env.DRY_RUN !== String(dryRun))) {
+    throw new Error("Invalid provider discovery dispatch");
+  }
   const source = getDiscoverySource(sourceKey);
   if (!source) {
     console.error(
@@ -95,14 +103,23 @@ async function main() {
   // dry-run, so a DB connection is always needed; dry-run only suppresses writes.
   const pool = buildPool();
   try {
-    const summary = await runDiscovery(source, { dryRun, pool });
-    printSummary(summary, dryRun);
+    const summary = await runDiscovery(source, {
+      dryRun, pool, expectedCount: publicCi() ? Number(process.env.REFRESH_LIMIT) : undefined,
+    });
+    if (publicCi()) {
+      report("Provider discovery", {
+        dryRun, discovered: summary.discovered, newCandidates: summary.enqueuedNew,
+        possibleDuplicates: summary.enqueuedNearDuplicate, skipped: summary.skippedDuplicate,
+        excluded: summary.excludedOutOfMetro,
+      });
+    } else printSummary(summary, dryRun);
   } finally {
     await pool.end();
   }
 }
 
 main().catch((err) => {
-  console.error("Fatal:", err);
+  if (publicCi()) report("Provider discovery failed", publicErrorCode(err));
+  else console.error("Fatal:", err);
   process.exit(1);
 });

@@ -55,6 +55,20 @@ The optional `denver-camp-programs` source uses [seven provider program pages](.
 
 Run `pnpm discover --source denver-camp-programs --dry-run` to preview duplicate checks. Omit `--dry-run` to send eligible leads to staff review. This source is independent of the default municipal seed. It creates no published listing or provider approval.
 
+### Denver camp referrals
+
+The independent [referral list](../data/discovery/denver-camp-referrals.json) keeps related programs together under one provider. Staff see the source notes in Directory → Providers. The notes do not populate listing fields or schedules.
+
+For Chabad Denver North, check these programs separately.
+
+- [Mile High CGI winter camp](https://www.chabaddenvernorth.com/wintercamp) lists December 21–25 without a year. Confirm the year and location before adding sessions.
+- [Mile High CGI summer camp](https://www.chabaddenvernorth.com/camp) links to a registration form and a 2026 handbook. The handbook says ages 5–11 while the page and form say 5–12. The summer pricing and venue need fresh confirmation for 2027.
+- [Alef Academy](https://www.alef.academy/) is a division of Chabad Denver North. Its [school calendar](https://www.alef.academy/school-calendar) shows Camp Alef beginning June 2 and ending August 11, 2027. June 11, June 18 and July 5 are closed. Verify individual sessions and whether enrollment is open to other families.
+
+### Manual intake on main
+
+In the directory refresh workflow, choose `provider-leads` and specify either `denver-camp-referrals` (limit 1) or `denver-camp-programs` (limit 7). The limit must match the full selected file. Preview with `dry_run=true` before dispatching with `dry_run=false` on the same main revision. Only aggregate counts appear in public logs. The job uses the existing queue and does not crawl sites, invoke a model, approve providers or publish camps. Both curated sources skip matches with past decisions, archived providers and existing camp sites.
+
 ## Running it
 
 ```sh
