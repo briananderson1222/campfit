@@ -1,3 +1,4 @@
+import { domainMatches } from '@/lib/provider';
 import { AdminHeading } from '@/components/admin/workspace';
 import { decideListing, listingRequests } from '@/lib/listing-access';
 import { safeExternalHref } from '@/lib/admin/safe-url';
@@ -39,7 +40,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
     {access.map(a=><form key={a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere">
       <h2 className="font-bold">{a.approved?'Approved representative':'Listing access request'} · {a.name} · {a.area}</h2>
       <input type="hidden" name="id" value={a.id}/>
-      <p>{a.email} · <a className="underline" href={safeExternalHref(a.website)} target="_blank" rel="noopener noreferrer">Check official site</a></p>
+      <p>{a.email} · {domainMatches(a.email,a.website) ? 'Email domain matches site' : 'No direct domain match'} · <a className="underline" href={safeExternalHref(a.website)} target="_blank" rel="noopener noreferrer">Check official site</a></p>
       {!a.approved && <label className="block">Official page identifying this contact (required for approval)
         <input className="input-field w-full" name="source" type="url" maxLength={1000} /></label>}
       <label className="block"><input type="checkbox" name="confirm" required/> {a.approved?'Remove access to submit updates':'I checked the provider’s published contact details independently'}</label>

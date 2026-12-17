@@ -7,6 +7,7 @@ import { venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import type { BrowseCamp } from "@/lib/browse-camp";
 import { sessionDateRange, formatRegistrationDate } from "@/lib/date-format";
+import { aftercareEnd } from '@/lib/aftercare';
 import { scheduleSummary, sessionHours } from "@/lib/public-availability";
 import {
   MapPin,
@@ -42,9 +43,10 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
   const status = STATUS_CONFIG[effectiveStatus];
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
-  const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek(camp, week)).length;
+  const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek({ schedules: dates }, week)).length;
   const summary = scheduleSummary(dates);
   const next = dates[0];
+  const pickup = next && aftercareEnd(next);
   const detail = routes.campDetail(camp.communitySlug ?? communitySlug, camp.slug);
 
   return (
@@ -90,6 +92,7 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
               {sessionDateRange(next.startDate, next.endDate || next.startDate)}
             </span>
             <span className="block">{[next.label !== camp.name && next.label, sessionHours(next)].filter(Boolean).join(' · ')}</span>
+            {pickup && <span className="block font-semibold">Aftercare until {pickup}</span>}
             {dates.length > 1 && <span className="block mt-1 text-xs">+ {dates.length - 1} more {dates.length === 2 ? 'session' : 'sessions'}</span>}
           </Link>
         )}

@@ -157,3 +157,77 @@ it('respects a previous provider decision and does not recreate a declined lead'
     client.release();
   }
 });
+
+it('limits website checks per camp and binds feedback to the current authorized crawl without publishing', async () => {
+  const { listingFor, providerListings } = await import('@/lib/listing-access');
+  const { refreshPlan } = await import('@/lib/admin/refresh-plan');
+  const { providerFeedback, createProposal } = await import('@/lib/admin/review-repository');
+  const db = getTestPool();
+  await db.query(`INSERT INTO "Camp"(id,slug,name,category,"campType","communitySlug","websiteUrl","lastCrawledAt")
+    VALUES ('studio','studio','Studio','STEM','SUMMER_DAY','denver','https://camp.test/',now()-interval '15 days');
+    INSERT INTO "CampSchedule"("campId",label,"startDate","endDate") VALUES ('studio','One',make_date(extract(year from current_date + interval '4 months')::int,6,1),make_date(extract(year from current_date + interval '4 months')::int,12,31));
+    INSERT INTO "CrawlRun"(id) VALUES ('run');`);
+  const get = () => listingFor('studio', member.id, member.email);
+  const plan = async () => (await refreshPlan(undefined, db, 'studio'))[0];
+  expect(await requestListing('studio', member)).toBe(true);
+  expect((await plan()).interval).toBe(14);
+  const [{ id }] = await listingRequests(admin);
+  const ask = () =>
+    suggestChange('studio', member.id, member.email, 'New dates on our site', '', { kind: 'recrawl' });
+  expect(await ask()).toBe(false);
+  expect(await decideListing(admin, id, 'approve', 'https://camp.test/team')).toBe(true);
+  expect((await providerListings(member.id, member.email))[0]).toMatchObject({ approved: true, match: true });
+  expect((await providerListings('other', member.email))[0].approved).toBe(false);
+  expect(await plan()).toMatchObject({ interval: 28, due: false });
+  await db.query(`UPDATE "User" SET email='changed@camp.test' WHERE id='rep'`);
+  expect((await plan()).interval).toBe(14);
+  await db.query(`UPDATE "User" SET email='rep@camp.test' WHERE id='rep'`);
+  expect((await Promise.all([ask(), ask()])).sort()).toEqual([false, true]);
+  await db.query(`UPDATE "CampReport" SET status='REVIEWED'`);
+  expect(await ask()).toBe(false);
+  await db.query(`UPDATE "CampReport" SET "createdAt"=now()-interval '8 days'`);
+  expect(await ask()).toBe(true);
+  await db.query(`INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","crawlRunId","proposedChanges","createdAt") VALUES
+    ('prop','studio','https://camp.test/','run','{"city":{"new":"Golden"}}',now()-interval '40 days'),
+    ('staff','studio','https://camp.test/',null,'{"city":{"new":"Private"}}',now()),
+    ('other','studio','https://elsewhere.test/','run','{"city":{"new":"Private"}}',now())`);
+  expect((await listingFor('studio', member.id, 'changed@camp.test'))?.proposals).toEqual([]);
+  const proposals = (await get())!.proposals;
+  expect(proposals).toHaveLength(1);
+  const submit = (version: string, proposal = 'prop') =>
+    suggestChange('studio', member.id, member.email, 'Actually in Denver', '', {
+      kind: 'feedback',
+      proposal,
+      version,
+      verdict: 'Needs a correction',
+    });
+  expect(await submit(proposals[0].version, 'staff')).toBe(false);
+  await db.query(
+    `UPDATE "CampChangeProposal" SET "proposedChanges"='{"city":{"new":"Arvada"}}' WHERE id='prop'`,
+  );
+  expect(await submit(proposals[0].version)).toBe(false);
+  const current = (await get())!.proposals[0];
+  expect(await submit(current.version)).toBe(true);
+  expect(await submit(current.version)).toBe(false);
+  expect((await get())!.proposals[0].sent).toBe(true);
+  expect((await providerFeedback('prop', 'studio'))[0].description).toContain('Actually in Denver');
+  expect(await resolveCrawlCandidates({ priority: 'all', limit: 5, staleReviewsOnly: true })).toEqual([]);
+  await expect(
+    createProposal({
+      campId: 'studio',
+      crawlRunId: 'run',
+      sourceUrl: 'https://camp.test/',
+      rawExtraction: {},
+      proposedChanges: {},
+      overallConfidence: 0.8,
+      extractionModel: 'fixture',
+    }),
+  ).rejects.toThrow('provider feedback');
+  expect((await db.query(`SELECT status FROM "CampChangeProposal" WHERE id='prop'`)).rows[0].status).toBe(
+    'PENDING',
+  );
+  expect((await db.query('SELECT count(*)::int AS n FROM "CrawlRun"')).rows[0].n).toBe(1);
+  await decideListing(admin, id, 'close', '');
+  expect((await get())?.proposals).toEqual([]);
+  expect((await plan()).interval).toBe(14);
+});

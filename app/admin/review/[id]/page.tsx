@@ -1,3 +1,4 @@
+import { providerFeedback } from '@/lib/admin/review-repository';
 import { reviewComparison } from '@/lib/admin/review-comparison';
 import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
 import { ReviewNavigation } from '@/components/admin/workspace';
@@ -156,7 +157,8 @@ export default async function ReviewDetailPage(
     proposalId: proposal.id,
     reviewSessionId: surveyReviewSessionRecord.id,
   });
-  const [live, trustDisplays, snapshot] = await Promise.all([
+  const [feedback, live, trustDisplays, snapshot] = await Promise.all([
+    providerFeedback(proposal.id,proposal.campId),
     ['pricing','schedules','ageGroups'].some(field=>field in proposal.proposedChanges)
       ? getAdminCampDetail(proposal.campId) : null,
     loadCampTrustDisplays(proposal.campId),
@@ -210,6 +212,11 @@ export default async function ReviewDetailPage(
 
   return (
     <div>
+      {feedback.length > 0 && <section className="glass-panel p-4 mb-4 space-y-2 wrap-anywhere">
+        <h2 className="font-bold">Provider feedback</h2>
+        {feedback.map((report,index)=><p key={index} className="whitespace-pre-wrap">{report.description}</p>)}
+        <p>Check the official evidence before applying changes. <Link className="underline" href="/admin/review?tab=reports">Open reports</Link></p>
+      </section>}
       <ReviewNavigation
         backHref={backHref}
         backLabel="Back to queue"

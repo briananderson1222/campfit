@@ -1,13 +1,14 @@
+import { aftercareLabel, pickupTimes } from './aftercare';
 import { areas, areaName } from './communities';
 import { selectedValues, parseSelection } from '@kontourai/directory';
 import { AGE_RANGES, CATEGORY_LABELS, CAMP_TYPE_LABELS, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks, type CampFilters } from './types';
 import type { browseOptions } from './camp-search';
 
-export type Preferences = Pick<CampFilters, 'category' | 'campType' | 'areas' | 'cities' | 'city' | 'neighborhood' | 'week' | 'dayHours' | 'sessionYear' | 'dateView' | 'maxCost'> & { grade?: number; campId?: string; updates?: true };
+export type Preferences = Pick<CampFilters, 'category' | 'campType' | 'areas' | 'cities' | 'city' | 'neighborhood' | 'week' | 'aftercare' | 'dayHours' | 'sessionYear' | 'dateView' | 'maxCost'> & { grade?: number; campId?: string; updates?: true };
 
 export function preferences(f: CampFilters): Preferences {
   return { areas:f.areas, cities:f.cities, dateView: f.dateView, category: f.category, campType: f.campType, city: f.city, neighborhood: f.neighborhood,
-    week: f.week, dayHours: f.dayHours, sessionYear: f.sessionYear, maxCost: f.maxCost, grade: f.ageGroup?.minGrade };
+    week: f.week, aftercare: f.aftercare, dayHours: f.dayHours, sessionYear: f.sessionYear, maxCost: f.maxCost, grade: f.ageGroup?.minGrade };
 }
 
 export function parsePreferences(input: unknown, options: ReturnType<typeof browseOptions>): Preferences | null {
@@ -19,6 +20,7 @@ export function parsePreferences(input: unknown, options: ReturnType<typeof brow
     campType: options.campTypes.map(([key]) => key as keyof typeof CAMP_TYPE_LABELS),
     city: options.cities,
     neighborhood: options.locations,
+    aftercare: pickupTimes,
     dayHours: ['09-16'] as const,
     grade: AGE_RANGES.map(range => range.minGrade),
     maxCost: [200, 300, 500],
@@ -46,6 +48,7 @@ export function describePreferences(p: Preferences) {
     p.category && CATEGORY_LABELS[p.category], p.campType && CAMP_TYPE_LABELS[p.campType],
     p.areas?.map(slug => slug === 'denver' ? 'Denver metro' : areaName(slug) + ' area').join(', '), p.cities?.join(', '), p.city, p.neighborhood, AGE_RANGES.find(a => a.minGrade === p.grade)?.label,
     p.dateView === 'pending' && SUMMER_YEAR + ' dates pending', p.dateView === 'summer' && 'Summer', p.dateView === 'upcoming' && 'Upcoming dates',
+    p.aftercare && aftercareLabel(p.aftercare),
     p.dayHours && '9 AM to 4 PM covered',
     p.maxCost && 'Under $' + p.maxCost + '/week',
     p.week ? summerWeeks(Number(p.week.slice(0, 4))).find(w => w.start === p.week)?.label + ', ' + p.week.slice(0,4) : p.sessionYear,

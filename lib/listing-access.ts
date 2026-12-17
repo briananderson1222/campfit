@@ -1,22 +1,73 @@
 import { getPool } from './db';
+import { lockCampClaims } from './admin/unreviewed-change';
 import { PUBLIC_CAMP_SQL } from './public-camp';
 import { upsertSaveUser } from './save-repository';
 import type { AdminAccess } from './admin/access';
 
-const sameListing = `a.website=c."websiteUrl" AND a.area=c."communitySlug"
-  AND a.provider IS NOT DISTINCT FROM c."providerId" AND ${PUBLIC_CAMP_SQL}`;
-const active = `a.closed IS NULL AND (a.approved > now()-interval '1 year'
-  OR (a.approved IS NULL AND a.requested > now()-interval '30 days'))`;
+import { active, sameListing } from './listing-scope';
+import { providerHost, domainMatches } from './provider';
+import { providerProposal, type ProposalRow } from './provider-proposals';
+
+const ownListing = `LEFT JOIN "ListingAccess" a ON a.camp=c.id AND a.member=$1 AND a.email=$2 AND ${active} AND ${sameListing}`;
+const pendingUpdate = `EXISTS (SELECT FROM "CampReport" r WHERE r."listingAccess"=a.id AND r.status='PENDING'
+  AND NOT r."recrawlRequest" AND r."providerProposal" IS NULL)`;
+const recrawlHeld = `EXISTS (SELECT FROM "CampReport" r WHERE r."campId"=c.id AND r."recrawlRequest"
+  AND (r.status='PENDING' OR r."createdAt">now()-interval '7 days'))`;
+
+export async function providerListings(member: string, email: string) {
+  const { rows } = await getPool().query<{
+    id: string;
+    name: string;
+    organization: string | null;
+    city: string | null;
+    site: string;
+    approved: boolean;
+    requested: boolean;
+    pending: boolean;
+  }>(
+    `
+    SELECT c.id,c.name,c."organizationName" AS organization,c.city,c."websiteUrl" AS site,
+      a.approved IS NOT NULL AS approved,a.requested IS NOT NULL AS requested,${pendingUpdate} AS pending
+    FROM "Camp" c ${ownListing} WHERE c."websiteUrl" ~* '^https?://' AND ${PUBLIC_CAMP_SQL} ORDER BY c.name,c.id`,
+    [member, email],
+  );
+  return rows.map(({ site, ...row }) => ({
+    ...row,
+    host: providerHost(site),
+    match: domainMatches(email, site),
+  }));
+}
+
+const proposalSql = `SELECT p.id,p."proposedChanges",p."appliedFields",
+  EXISTS (SELECT FROM "CampReport" r WHERE r."providerProposal"=p.id AND r."listingAccess"=a.id AND r.status='PENDING') AS sent
+  FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId" JOIN "ListingAccess" a ON a.camp=c.id
+  WHERE a.member=$1 AND a.email=$2 AND c.id=$3 AND a.approved IS NOT NULL AND ${active} AND ${sameListing}
+  AND p.status='PENDING' AND p."sourceUrl"=c."websiteUrl" AND p."crawlRunId" IS NOT NULL
+  AND COALESCE(p."rawExtraction"->>'source','')<>'admin-assistant' AND p."extractionModel" NOT LIKE 'staff-investigation:%' AND p."extractionModel"<>'admin-assistant'`;
 
 export async function listingFor(camp: string, member: string, email: string) {
-  const result = await getPool().query<{ name: string; approved: Date | null; requested: Date | null }>(
+  const params = [member, email, camp];
+  const {
+    rows: [listing],
+  } = await getPool().query<{
+    name: string;
+    website: string;
+    approved: Date | null;
+    requested: Date | null;
+    pending: boolean;
+    held: boolean;
+  }>(
     `
-    SELECT c.name,a.approved,a.requested FROM "Camp" c
-    LEFT JOIN "ListingAccess" a ON a.camp=c.id AND a.member=$2 AND a.email=$3 AND ${active} AND ${sameListing}
-    WHERE c.id=$1 AND c."websiteUrl" ~* '^https?://' AND ${PUBLIC_CAMP_SQL}`,
-    [camp, member, email],
+    SELECT c.name,c."websiteUrl" AS website,a.approved,a.requested,${pendingUpdate} AS pending,
+      (a.approved IS NOT NULL AND ${recrawlHeld}) AS held FROM "Camp" c ${ownListing}
+    WHERE c.id=$3 AND c."websiteUrl" ~* '^https?://' AND ${PUBLIC_CAMP_SQL}`,
+    params,
   );
-  return result.rows[0];
+  if (!listing) return null;
+  const proposals = listing.approved
+    ? (await getPool().query<ProposalRow>(proposalSql + ' ORDER BY p."createdAt" DESC', params)).rows
+    : [];
+  return { ...listing, proposals: proposals.map(providerProposal).filter((p) => p !== null) };
 }
 
 export async function requestListing(camp: string, account: { id: string; email: string; name: string }) {
@@ -117,10 +168,28 @@ export async function decideListing(admin: AdminAccess, id: string, decision: st
   );
 }
 
-export async function suggestChange(camp: string, member: string, email: string, detail: string, source: string) {
+type Submission =
+  | { kind: 'update' }
+  | { kind: 'recrawl' }
+  | { kind: 'feedback'; proposal: string; version: string; verdict: string };
+export async function suggestChange(
+  camp: string,
+  member: string,
+  email: string,
+  detail: string,
+  source: string,
+  submission: Submission = { kind: 'update' },
+) {
   const db = await getPool().connect();
   try {
     await db.query('BEGIN');
+    // Serialize proposal feedback with refresh, retirement and staff edits before any row lock.
+    if (submission.kind === 'feedback') await lockCampClaims(db, camp);
+    const reject = async () => {
+      await db.query('ROLLBACK');
+      return false;
+    };
+    // Serialize requests by camp, including two different representatives.
     const {
       rows: [record],
     } = await db.query(
@@ -129,16 +198,44 @@ export async function suggestChange(camp: string, member: string, email: string,
       AND a.approved IS NOT NULL FOR UPDATE OF a,c`,
       [camp, member, email],
     );
-    const evidence = record && sourcePage(source, record.website);
-    if (!evidence || detail.trim().length < 10 || detail.length > 900) {
-      await db.query('ROLLBACK');
-      return false;
+    if (!record || detail.length > 900 || detail.includes('\0')) return await reject();
+    const recrawl = submission.kind === 'recrawl';
+    let proposal: string | null = null;
+    let description = detail.trim();
+    if (recrawl) {
+      if (description.length < 10) return await reject();
+      const busy = await db.query(`SELECT FROM "Camp" c WHERE c.id=$1 AND ${recrawlHeld}`, [camp]);
+      if (busy.rowCount) return await reject();
+      description = 'Website recheck requested. No crawl has started.\n' + description;
+    } else if (submission.kind === 'feedback') {
+      if (
+        !['Looks accurate', 'Needs a correction', 'Unsure'].includes(submission.verdict) ||
+        (submission.verdict !== 'Looks accurate' && description.length < 10)
+      )
+        return await reject();
+      const {
+        rows: [row],
+      } = await db.query<ProposalRow>(proposalSql + ' AND p.id=$4 FOR UPDATE OF p', [
+        member,
+        email,
+        camp,
+        submission.proposal,
+      ]);
+      const preview = row && providerProposal(row);
+      if (!preview || preview.sent || preview.version !== submission.version) return await reject();
+      proposal = preview.id;
+      description = `Provider feedback · ${submission.verdict}\n${description}`.trim();
+    } else {
+      const evidence = sourcePage(source, record.website);
+      if (submission.kind !== 'update' || !evidence || description.length < 10) return await reject();
+      description += '\nSource ' + evidence;
     }
     const result = await db.query(
-      `INSERT INTO "CampReport" ("campId",type,description,"listingAccess")
-      SELECT $1,'WRONG_INFO',$2,$3 WHERE NOT EXISTS(SELECT FROM "CampReport"
-        WHERE "listingAccess"=$3 AND (status='PENDING' OR "createdAt">now()-interval '10 minutes'))`,
-      [camp, detail.trim() + '\nSource ' + evidence, record.id],
+      `INSERT INTO "CampReport" ("campId",type,description,"listingAccess","providerProposal","recrawlRequest")
+      SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS(SELECT FROM "CampReport"
+        WHERE "listingAccess"=$4 AND "providerProposal" IS NOT DISTINCT FROM $5 AND "recrawlRequest"=$6
+        AND (status='PENDING' OR "createdAt">now()-interval '10 minutes'))`,
+      [camp, recrawl || proposal ? 'OTHER' : 'WRONG_INFO', description, record.id, proposal, recrawl],
     );
     await db.query('COMMIT');
     return result.rowCount === 1;

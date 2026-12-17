@@ -169,6 +169,20 @@ const row = (extra: Record<string, unknown> = {}) => ({
   error: null, opens: null, completed: new Date(ago(1.5)), tried: new Date(ago(1.5)), ...extra,
 });
 
+it('spaces only successful routine reads for approved provider listings', () => {
+  const managed = { managed: true, tried: new Date(ago(15)), completed: new Date(ago(15)) };
+  const plan = (extra: Record<string,unknown>) => planSource(row({...managed,...extra}),now);
+  expect(plan({})).toMatchObject({interval:28,due:false});
+  expect(plan({tried:new Date(ago(29)),completed:new Date(ago(29))}).due).toBe(true);
+  expect(plan({interest:true}).interval).toBe(7);
+  expect(plan({opens:new Date(now+day)}).interval).toBe(1);
+  expect(plan({dates:false}).interval).toBe(7);
+  expect(plan({tried:new Date(ago(5))}).interval).toBe(14);
+  expect(plan({lastRead:{model:'gpt',partial:true}}).interval).toBe(14);
+  expect(plan({pending:true}).due).toBe(false);
+  expect(plan({changed:true}).interval).toBe(14);
+});
+
 describe('focused recheck planning', () => {
   it('narrows only a read that is due solely for expired facts', () => {
     const plan = planSource(row({ reads: [ages(1.5), full(20)] }), now);

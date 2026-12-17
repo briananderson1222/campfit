@@ -1,3 +1,4 @@
+import { leadReview } from '@/lib/admin/provider-lead-review';
 import { QueueStatus } from '@/components/admin/queue-status';
 import { AdminHeading } from '@/components/admin/workspace';
 import { SlidersHorizontal, ChevronDown, Plus, Layers } from 'lucide-react';
@@ -55,6 +56,16 @@ function Source({ url }: { url?: string | null }) {
       Check source ↗
     </a>
   ) : null;
+}
+function LeadNotes({lead}:{lead:Parameters<typeof leadReview>[0]}) {
+  const review = leadReview(lead);
+  if (!review) return null;
+  return <div className="space-y-2 rounded-xl border border-pine-500/30 p-4">
+    <p className="text-sm">AI source review · December 16, 2026</p>
+    <h3 className="font-semibold">{review.title}</h3>
+    <p>{review.note}</p>
+    <div className="flex flex-wrap gap-3">{review.links.map(link=><a key={link.url} href={safeExternalHref(link.url)} className="underline" target="_blank" rel="noopener noreferrer">{link.label} ↗</a>)}</div>
+  </div>;
 }
 function DecisionDetails({ details }: { details: string }) {
   let values;
@@ -333,6 +344,7 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                     {c.sourceLabel} · <Source url={c.websiteUrl} />
                   </p>
                   {c.provenanceExcerpt && <p>{c.provenanceExcerpt}</p>}
+                  <LeadNotes lead={c} />
                   {c.possibleDuplicateOfName && (
                     <p className="text-amber-800">Possible duplicate of {c.possibleDuplicateOfName}</p>
                   )}

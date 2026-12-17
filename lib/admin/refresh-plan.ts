@@ -1,3 +1,4 @@
+import { managedListing } from '@/lib/listing-scope';
 import { monitorEligible } from '@/lib/ingestion/program-moves';
 import { dateRetryProgram } from './date-retry';
 import registry from '../../.datum/config.json';
@@ -61,6 +62,7 @@ interface Source {
   websiteUrl: string | null;
   draft: boolean;
   visible: boolean;
+  managed?: boolean;
   named: boolean;
   valid: boolean;
   eligible: boolean;
@@ -145,7 +147,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     nextBudget === responseLimit([{ url: row.websiteUrl, budget }], row.websiteUrl, budget.model, false)
     ? { started: new Date(read.started).toISOString(), from: budget.limit, to: nextBudget, model: budget.model }
     : null;
-  const interval = !row.visible
+  const standardInterval = !row.visible
     ? 30
     : urgent
       ? 1
@@ -156,6 +158,10 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
           : quiet
             ? 21
             : 14;
+  // Only relax routine reads. Keep the original age limit for incomplete evidence.
+  const managedRoutine = row.managed && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
+    !urgent && !row.changed && !issue && !hold && !limitedRead(row.lastRead);
+  const interval = managedRoutine ? 28 : standardInterval;
   // The SQL eligibility check is repeated under the pipeline's normal
   // safeguards. A source correction invalidates the old URL's cooldown.
   const regular = refreshWindow({
@@ -175,9 +181,9 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   const facts = row.visible && !hold && !problem && !row.changed && !dateOnly && !retry && lastAttempt != null &&
     process.env.LOOKOUT_RECRAWL !== '1' &&
     !specialReader({ websiteUrl: row.websiteUrl, area: row.area, slug: row.slug, name: row.name })
-    ? factRecheck({ reads: row.reads, url: row.websiteUrl, now, maxAge: interval * day, reviews: row.fields ?? [] })
+    ? factRecheck({ reads: row.reads, url: row.websiteUrl, now, maxAge: standardInterval * day, reviews: row.fields ?? [] })
     : null;
-  const early = facts && regular.next != null ? Math.max(facts.from + interval * day, lastAttempt! + day) : null;
+  const early = facts && regular.next != null ? Math.max(facts.from + standardInterval * day, lastAttempt! + day) : null;
   // A routine read that is already due is never relabeled as early.
   const timing = early != null && !regular.due && early < regular.next! ? { due: early <= now, next: early } : regular;
   const expired = timing !== regular;
@@ -269,9 +275,11 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
               ? 'Unpublished'
               : !row.dates
                 ? 'Waiting for dates'
-                : quiet && !row.interest
-                  ? 'Three unchanged reads'
-                  : 'Routine check');
+                : managedRoutine
+                  ? 'Provider-managed listing'
+                  : quiet && !row.interest
+                    ? 'Three unchanged reads'
+                    : 'Routine check');
   return {
     id: row.id,
     name: row.name,
@@ -381,7 +389,7 @@ export async function refreshPlan(
         WHERE w.camp=c.id AND w.binding=subject.binding AND w.id<obs.id AND w.kind<>'policy'
         ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,reviews.version AS "reviewVersion",reviews."singleReview",
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
-      (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
+      ${managedListing} AS managed, (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
       c."registrationOpenDate"::text AS "openingDate", c."registrationOpenTime" AS "openingTime",
       CASE WHEN c."directoryStatus" ='PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')

@@ -14,6 +14,7 @@ export default async function ContactPage() {
   return (
     <article className="mx-auto max-w-xl px-5 py-12 space-y-5 text-bark-700 dark:text-cream-200">
       <h1 className="font-display text-3xl font-bold">Contact CampFit</h1>
+      <p>Run a camp? <Link className="underline font-semibold" href="/provider">Add or manage a camp</Link> with your work email.</p>
       <p>Ask about your account, your privacy rights or a provider website. Your message and account email
         go to site admins in a private inbox. Messages are removed after 30 days or when resolved. Leave out passwords, booking details and children’s names.</p>
       {showInbox && <p>You can also email <a className="underline" href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.</p>}

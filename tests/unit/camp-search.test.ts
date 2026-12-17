@@ -118,3 +118,27 @@ it('combines cities and overlapping areas across owners before applying the othe
   expect(filterCamps(input,{...selection,campType:'SLEEPAWAY'})).toEqual([]);
   expect(requestedPlaces({city:['Golden','unknown']},browseOptions(input).cities)).toBeNull();
 });
+
+it('requires listed late pickup on the same session and preserves exact matches in calendars and follows', async () => {
+  const {calendarCamp,calendarAftercare}=await import('@/lib/browse-camp');
+  const {aftercareEnd}=await import('@/lib/aftercare');
+  const {preferences,parsePreferences,describePreferences}=await import('@/lib/follow-filters');
+  const early={...camp.schedules[0], startTime:'9 AM',endTime:'4 PM',latePickup:'5 PM'};
+  const late={...early,id:'late',label:'Late group',startTime:'10 AM',latePickup:'5:30 p.m.'};
+  const regular={...camp.schedules[1],endTime:'6 PM'};
+  const listing={...camp,schedules:[early,late,regular]};
+  const filter={aftercare:'5:30 PM'} as const;
+  expect(matchingSessions(listing,filter)).toEqual([late]);
+  for (const constraint of [{dayHours:'09-16' as const},{dateView:'pending' as const},{week:second.start},{query:'river'}])
+    expect(filterCamps([listing],{...filter,...constraint})).toEqual([]);
+  expect(matchingSessions(listing,{aftercare:'listed'})).toEqual([early,late]);
+  expect(aftercareEnd({...late,latePickup:'17:30'})).toBe('5:30 PM');
+  for(const latePickup of ['5:30','4 PM','3 PM','5 AM','12 PM','call','25:00',null]) expect(aftercareEnd({...late,latePickup})).toBeNull();
+  const calendar=calendarCamp(listing);
+  expect(calendar.anchors.slice(0,2)).toEqual(['river','rock']);
+  expect(calendarAftercare([calendar],filter.aftercare)[0].anchors.slice(0,2)).toEqual(['late',null]);
+  expect(calendarAftercare([calendar],'6:00 PM')).toEqual([]);
+  expect(parsePreferences(JSON.parse(JSON.stringify(preferences(filter))),browseOptions([camp]))).toEqual(filter);
+  expect(describePreferences(filter)).toContain('5:30 PM');
+  expect(parsePreferences({aftercare:'maybe'},browseOptions([camp]))).toBeNull();
+});

@@ -6,6 +6,7 @@ import {
   type Camp, type CampFilters, CATEGORY_LABELS, CAMP_TYPE_LABELS,
   scheduledInWeek, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks,
 } from "./types";
+import { aftercareEnd, coversPickup } from './aftercare';
 import { regularHours } from './public-availability';
 import { seasonSessions } from './season-coverage';
 import { lowestRate, matchesAgeGroup } from "./utils";
@@ -69,12 +70,12 @@ export function searchCamps<T extends BrowseCamp>(camps: T[], filters: CampFilte
       if (!weekly || weekly.amount >= filters.maxCost) continue;
     }
     if (filters.dateView === 'pending') {
-      if (week || filters.dayHours || seasonSessions(camp, filters.sessionYear ?? SUMMER_YEAR).length) continue;
+      if (week || filters.aftercare || filters.dayHours || seasonSessions(camp, filters.sessionYear ?? SUMMER_YEAR).length) continue;
       if (!query || matchesListing(camp, query)) rows.push({ camp, dates: [] });
       continue;
     }
     const dates = matchingSessions(camp, filters, query, week);
-    if (!dates.length && (week || filters.dateView || filters.sessionYear || filters.dayHours || (query && !matchesListing(camp, query)))) continue;
+    if (!dates.length && (week || filters.dateView || filters.sessionYear || filters.aftercare || filters.dayHours || (query && !matchesListing(camp, query)))) continue;
     rows.push({ camp, dates });
   }
   return rows;
@@ -99,6 +100,8 @@ export function matchingSessions(camp: BrowseCamp, filters: CampFilters,
     dates = dates.filter(s => weeks.some(w => scheduledInWeek({ schedules: [s] }, w)));
   }
   if (week) dates = dates.filter(s => scheduledInWeek({ schedules: [s] }, week));
+  const pickup = filters.aftercare;
+  if (pickup) dates = dates.filter(s => coversPickup(aftercareEnd(s), pickup));
   if (filters.dayHours) dates = dates.filter(s => {
     const { start, end } = regularHours(s);
     return start !== null && end !== null && start <= 9 * 60 && end >= 16 * 60;

@@ -310,6 +310,7 @@ export interface CampFilters {
   areas?: string[];
   city?: string;
   dayHours?: '09-16';
+  aftercare?: import('./aftercare').PickupTime;
   sessionYear?: number;
   dateView?: 'summer' | 'upcoming' | 'pending';
   query?: string;

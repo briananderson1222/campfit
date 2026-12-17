@@ -237,7 +237,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Provider access requests record the confirmed work email, listing, decision and official evidence. Pending requests expire after 30 days. Approved access lasts up to a year. The access record drops the email on closure or during daily cleanup after expiry. We keep the account reference and decision for auditing. Local reviewers receive proposed changes and their public sources. Site admins receive privacy and provider requests in a private inbox with your confirmed email address. We remove these records on resolution or during daily cleanup after 30 days. We also use Resend to forward a copy to the owner when configured. Keep private account details out of public listing corrections.",
+          "We compare your confirmed email domain with public camp websites to suggest listings. Staff independently check your authority for each listing. Provider access requests record the confirmed work email, listing, decision and official evidence. Pending requests expire after 30 days. Approved access lasts up to a year. The access record drops the email on closure or during daily cleanup after expiry. We keep the account reference and decision for auditing. Local reviewers receive proposed changes, comments on proposed details, website check requests and public sources. Site admins handle new camp requests privately. Site admins receive privacy and provider requests in a private inbox with your confirmed email address. We remove these records on resolution or during daily cleanup after 30 days. We also use Resend to forward a copy to the owner when configured. Keep private account details out of public listing corrections.",
       },
     ],
   },
