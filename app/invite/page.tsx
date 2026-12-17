@@ -27,7 +27,7 @@ export default async function InvitePage({ searchParams }: { searchParams: Param
   const ref = typeof params.ref === 'string' ? params.ref : '';
   const supabase = await createClient();
   const [{ data: { user } }, results] = await Promise.all([
-    supabase.auth.getUser(), Promise.all(slugs.map(getCampBySlug)),
+    supabase.auth.getUser(), Promise.all(slugs.map((slug) => getCampBySlug(slug))),
   ]);
   const camps = results.filter(camp => camp !== null)
     .filter((camp, index, all) => all.findIndex(other => other.id === camp.id) === index);

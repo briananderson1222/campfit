@@ -90,6 +90,8 @@ const ALLOWED_CALLER_FILES = new Set([
   'lib/admin/season-editor.ts',
   // A staff merge or its undo moves sessions between two listings. Refresh only.
   'lib/admin/directory-actions.ts',
+  // Half days read from a provider's booking calendar: a proposed AI date check per added session, then a refresh.
+  'lib/admin/holiday-sync.ts',
   // Date checks append proposed observations and refresh the cache on add/undo.
   'lib/admin/date-watch.ts',
   // The standalone refresh, which runs the in-transaction writer under its own lock.

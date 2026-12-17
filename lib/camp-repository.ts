@@ -31,8 +31,12 @@ export const CAMP_COLLECTIONS_SQL = `
         'startTime', s."startTime", 'endTime', s."endTime",
         'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
       ) || CASE WHEN h.session IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('hoursGuide', h.guidance) END
+        || CASE WHEN b.session IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('booking', jsonb_build_object(
+          'bookable', b.bookable, 'observed', to_char(b.observed AT TIME ZONE 'America/Denver', 'YYYY-MM-DD'))) END
       ORDER BY s."startDate" ASC NULLS LAST, s."label" ASC)
-      FROM "CampSchedule" s LEFT JOIN "SessionHours" h ON h.session=s.id WHERE s."campId" = c."id" AND s."archivedAt" IS NULL
+      FROM "CampSchedule" s LEFT JOIN "SessionHours" h ON h.session=s.id LEFT JOIN "SessionBooking" b ON b.session=s.id
+        AND b.observed >= now() - interval '3 days'
+      WHERE s."campId" = c."id" AND s."archivedAt" IS NULL
     ), '[]') AS "schedules",
     COALESCE((
       SELECT json_agg(jsonb_build_object(
@@ -87,7 +91,7 @@ export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
 /**
  * Fetch a single camp by slug, with all related data.
  */
-export async function getCampBySlug(slug: string): Promise<Camp | null> {
+export async function getCampBySlug(slug: string, everySession = false): Promise<Camp | null> {
   const pool = getPool();
   const result = await pool.query<Camp>(
     `${CAMPS_WITH_RELATIONS_SQL} AND (c."slug" = $1 OR c.id = (
@@ -96,7 +100,7 @@ export async function getCampBySlug(slug: string): Promise<Camp | null> {
         AND old."directoryStatus" = 'PUBLISHED')) GROUP BY c."id"`,
     [slug]
   );
-  return result.rows[0] ? publicAvailability(result.rows[0]) : null;
+  return result.rows[0] ? publicAvailability(result.rows[0], new Date(), everySession) : null;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { incompleteScheduleError, schedulePending } from './schedule-response';
 import { changedFormat, changedRoute, matchesScheduleRoute } from './schedule-route';
-import { compareHolidayCalendar } from './holiday-calendar';
+import { compareHolidayCalendar, holidaySessions, type HolidaySession } from './holiday-calendar';
 import { stageChessOptions, compareRegistration } from './registration-tables';
 import {
   scheduleDigest,
@@ -302,6 +302,7 @@ export async function checkProgram(
   const data = await page;
   let count: number | undefined;
   let differences: string | undefined;
+  let calendarSessions: HolidaySession[] | undefined;
   let document;
   let link;
   const venueLinks: string[] = [];
@@ -358,13 +359,25 @@ export async function checkProgram(
           }
         }
       }
-    } else
-      count = compareProgramDates(data.text, program, opts.current, data.html, (result) => {
-        if (!result.exact && !result.invalid && !result.duplicates)
-          differences =
-            'traverse-recrawl:program-mismatch: sessions ' +
-            [result.matched, result.added, result.missing, result.changed].join('/');
-      });
+    } else {
+      // A booking calendar that only adds to the listing can be followed
+      // without staff: the listing keeps every session it has.
+      const read =
+        program.reader === 'holiday' && data.html && opts.current.city === program.city
+          ? holidaySessions(data.html, program.winter, opts.current.schedules)
+          : undefined;
+      const r = read?.result;
+      if (read && r && r.complete && !r.invalid && !r.duplicates && !r.missing && !r.changed && read.sessions.length) {
+        calendarSessions = read.sessions;
+        count = read.sessions.length;
+      } else
+        count = compareProgramDates(data.text, program, opts.current, data.html, (result) => {
+          if (!result.exact && !result.invalid && !result.duplicates)
+            differences =
+              'traverse-recrawl:program-mismatch: sessions ' +
+              [result.matched, result.added, result.missing, result.changed].join('/');
+        });
+    }
   }
   const additions =
     !count &&
@@ -424,6 +437,7 @@ export async function checkProgram(
           ]
         : [],
     proposedChanges: additions?.changes ?? {},
+    ...(calendarSessions ? { calendarSessions } : {}),
     overallConfidence: 0,
     providerCalls: 0,
     tokensUsed: null,
