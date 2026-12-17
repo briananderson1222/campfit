@@ -116,7 +116,7 @@ it('advances only measured standard cutoffs and keeps the independent date caden
     expect((await refreshPlan())[0].cutoffRetry).toBeNull();
     await db.query('UPDATE "Camp" SET "websiteUrl"=$1',[url]);
     for (const change of [{ mode: 'learn' }, { focused: true }, { model: 'other' },
-      { limit: 8192 }, { cutoffs: 0 }, { errors: 1 }, { calls: 0 }]) {
+      { limit: 16384 }, { cutoffs: 0 }, { errors: 1 }, { calls: 0 }]) {
       await db.query(`UPDATE "CrawlRun" SET "campLog"=$1 WHERE id='retry-test'`,
         [JSON.stringify([{ ...entry, budget: { ...budget, ...change } }])]);
       expect((await refreshPlan())[0]).toMatchObject({ due: false, cutoffRetry: null });

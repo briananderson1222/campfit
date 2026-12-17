@@ -98,6 +98,7 @@ export function campLogModelLine(entry: Pick<CrawlCampLogEntry, 'model' | 'model
     : '';
   const budget = entry.budget;
   const usage = budget ? ` · ${budget.limit} tokens per answer · ${budget.cutoffs}/${budget.calls} cut off`
+    + (budget.raisedFrom?.length ? ` · asked again after a cut-off at ${budget.raisedFrom.join(', ')}` : '')
     + (budget.reported ? ` · peak ${budget.peak} output tokens` : '')
     + (budget.recommendation && budget.recommendation !== budget.limit && budget.mode !== 'environment' && !(budget.cutoffs && budget.recommendation < budget.limit) ? ` · suggested next limit ${budget.recommendation}` : '') : '';
   return `Model: ${entry.model}${source}${coverage}${usage}`;

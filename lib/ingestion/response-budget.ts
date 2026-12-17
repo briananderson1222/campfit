@@ -8,6 +8,10 @@ export const budgets = [-1, 0, 2048, 4096, 8192, 16384] as const;
 // and thrown away. 2,048 stays available as a fixed setting.
 export const standardLimit = 4096;
 export const retryLimit = 4096;
+// The limit is only a stop for an answer that runs away. The model does not
+// aim under it, and an answer it cuts off is unusable. A read that is cut off
+// asks again at once with this much room (crawl-pipeline.ts).
+export const largestLimit = 16384;
 export type Attempt = {
   model: string;
   limit: number;
@@ -22,6 +26,8 @@ export type Attempt = {
   /** Input tokens the provider reported, summed over the calls. Absent on reads logged before it was recorded. */
   input?: number;
   recommendation?: number;
+  /** Smaller limits tried first in the same read, each cut off. Their calls and tokens are counted in this attempt. */
+  raisedFrom?: number[];
 };
 export type Sample = { url: string; budget: Attempt };
 
@@ -32,7 +38,7 @@ export function responseLimit(history: Sample[], url: string, model: string, foc
     .filter((s) => s.url === url && s.budget.model === model && s.budget.focused === focused && s.budget.calls > 0)
     .map((s) => s.budget);
   return recommendResponseLimit(
-    focused ? [retryLimit, 8192] : [standardLimit, 8192],
+    focused ? [retryLimit, 8192, largestLimit] : [standardLimit, 8192, largestLimit],
     previous.map(s => ({ ...s, manual: s.mode === 'fixed' || s.mode === 'environment' })),
   );
 }

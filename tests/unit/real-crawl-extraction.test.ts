@@ -5,7 +5,7 @@
  */
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { providerHeading } from "@/lib/ingestion/program-headings";
-import { selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
+import { combineOwnPageItems, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
 import { describe, expect, it } from "vitest";
 import { buildRelayExtractionSchema } from "@kontourai/traverse/relay";
 import { enumFieldsLeftUnrestricted } from "@kontourai/traverse/anthropic";
@@ -287,6 +287,78 @@ describe("repeated single-program headings on long pages", () => {
     expect(items).toHaveLength(2);
     expect(selectTargetItem(items, "Pine Ridge Day Camps")).toEqual({ item: items[1] });
     expect(selectTargetItem(items, "Pine Ridge", true)).toHaveProperty("reason", "ambiguous-multi-item");
+  });
+
+  describe("a page that is one camp's alone", () => {
+    const fact = (id: string, index: number, fieldPath: string, value: unknown, excerpt: string, row?: number): ExtractionProposal => ({
+      fieldPath, pathIndices: row === undefined ? [index] : [index, row], candidateValue: value,
+      provenance: { excerpt, locator: "chars:20-40" }, extractor: "test",
+      producedBy: { model: "fixture", requestDigest: `sha256:${id.repeat(64)}` },
+    });
+    const session = (id: string, index: number, start: string, end: string, text: string) => [
+      fact(id, index, "items[].schedules[].startDate", start, text, 0),
+      fact(id, index, "items[].schedules[].endDate", end, text, 0),
+    ];
+
+    it("reads named sessions of the camp as its sessions, each under its own name", () => {
+      const items = assembleItems([
+        name("a", 0, "Winter Camp A"), fact("a", 0, "items[].city", "Denver", "Denver"),
+        ...session("a", 0, "2026-12-21", "2026-12-23", "December 21-23, 2026"),
+        name("a", 1, "Winter Camp B"), fact("a", 1, "items[].city", "Denver", "Denver"),
+        fact("a", 1, "items[].description", "Museum trips", "Museum trips"),
+        ...session("a", 1, "2026-12-28", "2026-12-31", "December 28-31, 2026"),
+        name("a", 2, "Winter Camp 2"), fact("a", 2, "items[].description", "School based", "School based"),
+        ...session("a", 2, "2026-12-28", "2026-12-31", "December 28-31, 2026"),
+      ]);
+      expect(items).toHaveLength(3);
+      const selection = selectTargetItem(items, "Winter Camp");
+      if (!("item" in selection)) throw new Error(selection.detail);
+      const { item } = selection;
+      expect(item.schedules.map(row => [row.displayLabel, row.startDate, row.endDate])).toEqual([
+        ["Winter Camp A", "2026-12-21", "2026-12-23"],
+        ["Winter Camp B", "2026-12-28", "2026-12-31"],
+        ["Winter Camp 2", "2026-12-28", "2026-12-31"],
+      ]);
+      // What the sessions agree on is the camp's. What they state differently is left for the reviewer.
+      expect(item.scalars.city?.candidateValue).toBe("Denver");
+      expect(item.scalars.description).toBeUndefined();
+      expect(item.conflictingValues.description).toEqual(["Museum trips", "School based"]);
+      expect(item.scalars.name).toBeUndefined();
+      expect(item.droppedEntries.join(" ")).toContain("3 named sessions of this camp");
+      expect(item.allProposals).toHaveLength(items.flatMap(entry => entry.allProposals).length);
+      // The same page shared with other listings is still not guessed at.
+      expect(selectTargetItem(items, "Winter Camp", true)).toHaveProperty("reason", "ambiguous-multi-item");
+    });
+
+    it("joins one camp read in parts of a long page, the first statement standing", () => {
+      const camp = "Nike Basketball Camp Regis University";
+      const items = assembleItems([
+        name("a", 0, camp), fact("a", 0, "items[].description", "Complete Skills Camp", "Complete Skills Camp"),
+        fact("a", 0, "items[].city", "Denver", "Denver"),
+        name("b", 0, camp), fact("b", 0, "items[].description", "For athletes ages 8-15", "For athletes ages 8-15"),
+        fact("b", 0, "items[].contactPhone", "1-800-645-3226", "1-800-645-3226"),
+        ...session("b", 0, "2027-06-14", "2027-06-17", "June 14-17, 2027"),
+      ]);
+      const selection = selectTargetItem(items, camp);
+      if (!("item" in selection)) throw new Error(selection.detail);
+      expect(selection.item.scalars.description?.candidateValue).toBe("Complete Skills Camp");
+      expect(selection.item.scalars.contactPhone?.candidateValue).toBe("1-800-645-3226");
+      expect(selection.item.scalars.name?.candidateValue).toBe(camp);
+      expect(selection.item.schedules).toMatchObject([{ startDate: "2027-06-14", endDate: "2027-06-17" }]);
+      expect(selection.item.schedules[0].displayLabel).toBeUndefined();
+      expect(selection.item.conflictingValues).toEqual({});
+    });
+
+    it("matches a name through a year or a plural, and never a different program", () => {
+      const bands = assembleItems([
+        name("a", 0, "3rd-5th Grades | Junior Chef Summer Camp"), name("a", 1, "6th-8th Grades | Junior Chef Summer Camp"),
+      ]);
+      expect(combineOwnPageItems(bands, "Junior Chef Summer Camps 2025")).toBeDefined();
+      const mixed = assembleItems([name("a", 0, "Winter Camp A"), name("a", 1, "Spring Break Camp")]);
+      expect(combineOwnPageItems(mixed, "Winter Camp")).toBeUndefined();
+      expect(selectTargetItem(mixed, "Winter Camp")).toHaveProperty("reason", "ambiguous-multi-item");
+      expect(combineOwnPageItems(assembleItems([name("a", 0, "Winter Camp A")]), "Winter Camp")).toBeUndefined();
+    });
   });
 
   it("keeps ambiguous programs apart even when their headings match", () => {
