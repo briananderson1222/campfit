@@ -4,7 +4,8 @@ import { areaName, staffAreas } from '@/lib/communities';
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { Button, Checkbox, Dialog, Field, Input, Select } from '@kontourai/ui/react';
-import { Play } from 'lucide-react';
+import { Link2, Play } from 'lucide-react';
+import { LinkIntake } from '@/components/admin/link-intake';
 import type { CrawlPriority, CrawlPreviewCamp } from '@/app/api/admin/crawl/preview/route';
 import { useCrawl } from './use-crawl';
 
@@ -12,7 +13,7 @@ type Strategy = Exclude<CrawlPriority, 'stale'> | 'onboard_url';
 const strategies: Record<Strategy, string> = {
   ready: 'Ready to crawl', all: 'All eligible websites', missing: 'Missing information',
   coming_soon: 'Registration opening soon', never_crawled: 'Never crawled',
-  specific: 'Choose camps by name', onboard_url: 'Discover programs from a website',
+  specific: 'Choose camps by name', onboard_url: 'Add camps from links',
 };
 
 interface Props {
@@ -20,16 +21,17 @@ interface Props {
   retryWithCampIds?: string[];
   forceOpen?: boolean;
   onClose?: () => void;
+  /** Also show an "Add camps from links" button that opens straight to link intake. */
+  links?: boolean;
 }
 
-export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }: Props) {
+export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, links }: Props) {
   const id = useId();
   const [open, setOpen] = useState(!!forceOpen);
   const [priority, setPriority] = useState<Strategy>(retryWithCampIds?.length ? 'specific' : 'ready');
   const [community, setCommunity] = useState(communities?.[0] ?? '');
   const [limit, setLimit] = useState(10);
   const [query, setQuery] = useState('');
-  const [url, setUrl] = useState('');
   const [discover, setDiscover] = useState(false);
   const [selected, setSelected] = useState<CrawlPreviewCamp[]>([]);
   const [retryIds, setRetryIds] = useState(retryWithCampIds);
@@ -105,11 +107,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
   }
 
   function run() {
-    if (onboarding) {
-      void start('/api/admin/crawl/onboard-url', { url: url.trim(), communitySlug: community });
-    } else {
-      void start('/api/admin/crawl/start', { campIds: camps.map(c => c.id), discover, dueOnly: priority === 'ready' });
-    }
+    void start('/api/admin/crawl/start', { campIds: camps.map(c => c.id), discover, dueOnly: priority === 'ready' });
   }
 
   function toggle(camp: CrawlPreviewCamp) {
@@ -118,18 +116,23 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
 
   return (
     <>
+      {!forceOpen && links && (
+        <button onClick={() => { setPriority('onboard_url'); setOpen(true); }} className="btn-secondary gap-2">
+          <Link2 className="w-4 h-4" />Add camps from links
+        </button>
+      )}
       {!forceOpen && (
-        <button onClick={() => setOpen(true)} className="btn-primary gap-2">
+        <button onClick={() => { if (priority === 'onboard_url' && state === 'idle') setPriority('ready'); setOpen(true); }} className="btn-primary gap-2">
           <Play className="w-4 h-4" />{state === 'running' ? 'Crawl progress' : 'Run crawl'}
         </button>
       )}
       {open && (
-        <Dialog open onClose={close} title={retryWithCampIds?.length ? 'Retry crawl' : 'Run crawl'}
-          actions={state === 'idle' ? <>
+        <Dialog open onClose={close} title={retryWithCampIds?.length ? 'Retry crawl' : onboarding ? 'Add camps from links' : 'Run crawl'}
+          actions={onboarding ? <Button onClick={close}>Close</Button> : state === 'idle' ? <>
             <Button onClick={close}>Cancel</Button>
-            <Button variant="primary" disabled={setup !== '' || (onboarding ? !url.trim() || !community : loading || !camps.length)}
+            <Button variant="primary" disabled={setup !== '' || loading || !camps.length}
               onClick={run}>
-              {onboarding ? 'Discover programs' : `Crawl ${camps.length} camp${camps.length === 1 ? '' : 's'}`}
+              {`Crawl ${camps.length} camp${camps.length === 1 ? '' : 's'}`}
             </Button>
           </> : <>
             {logHref && <Link onClick={close} href={logHref} className="text-sm underline">View crawl log</Link>}
@@ -154,20 +157,17 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose }
                   {Object.entries(strategies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </Select>
               </Field>
+              {onboarding ? (
+                <LinkIntake communities={communities} disabled={setup || undefined} onFollow={close} />
+              ) : <>
               <Field label="Community" htmlFor={id + '-scope'}>
                   <Select id={id + '-scope'} value={community} onChange={e => {
                     setCommunity(e.target.value); setResults([]); setSelected([]); setRetryIds(undefined); setRetryWarning('');
                   }}>
-                    {!communities && <option value="">{onboarding ? 'Choose a community' : 'All communities'}</option>}
+                    {!communities && <option value="">All communities</option>}
                     {(communities ?? staffAreas()).map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
                   </Select>
                 </Field>
-
-              {onboarding ? (
-                <Field label="Program listing URL" htmlFor={id + '-url'} hint="We’ll add new programs and crawl them for review.">
-                  <Input id={id + '-url'} type="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.org/camps" />
-                </Field>
-              ) : <>
                 {specific ? <>
                   <Field label="Search camps" htmlFor={id + '-search'}>
                     <Input id={id + '-search'} type="search" disabled={hasRetry && loading} value={query}

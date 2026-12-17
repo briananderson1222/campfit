@@ -16,6 +16,16 @@ The **Chat model** menu in the panel header starts on **Crawler default**. Choos
 
 For general questions the panel can send a predefined page category, such as **Listing checks**, to help pick a report. It does not read form inputs, copy page text or send a browsing URL. Private requests, camp staff and user accounts have no page context. On a saved camp or pending proposal, the record tools use that specific record after checking staff access.
 
+### Add camps from links
+
+Paste camp links into Ask CampFit, or paste a screenshot of them. An email or a list works as it is. CampFit picks out up to 25 links and offers **Add camps from links**. Choose the community and confirm. The same form opens from **Add camps from links** on the dashboard and the crawl monitor.
+
+Links are read one at a time. For each one CampFit decides whether the page is about one camp or lists several. A page about one camp becomes that camp, however many sessions, themes or age groups it describes. A listing becomes each camp families sign up for separately, with its own page to crawl where it has one. A new provider is named from the site and can be corrected on its record. Camps already listed are skipped and linked. Every new camp is a draft, and its first crawl starts at once. Nothing is public until you review the proposed details and publish the draft.
+
+The website has no browser. A page that only shows its camps after JavaScript runs is saved, and the daily refresh opens it in a browser. That browser loads files from the page's own site only, so a page built from another host's scripts stays blank. Those links end as **could not be read**, and the camp is added by hand.
+
+Ask “How did those links go?” or choose **Added links** to see each link, the camps it drafted and how each first crawl went. No model reads the links you paste.
+
 ### Correct a listing
 
 On a camp or camp proposal, site admins can type “Change the city to Boulder” or ask for an update in your own words. Choose **Preview edit** to compare the old and new values and see pending reviews. Check the confirmation and save. The change affects the record immediately, leaves its publication status alone and withdraws verification for the field. Another edit to the record invalidates the preview. Each preview is logged with the proposed value and expires in 15 minutes.

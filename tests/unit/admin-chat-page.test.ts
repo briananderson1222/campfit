@@ -75,7 +75,7 @@ describe('page keys', () => {
 
   it('drops admin-only reports for people who cannot read them', () => {
     const moderator = TOOL_NAMES.filter(tool => tool !== 'usage');
-    expect(pageTools('crawl-monitor' as ChatPageKey, [...TOOL_NAMES])).toEqual(['health', 'failures', 'usage']);
-    expect(pageTools('crawl-monitor', moderator)).toEqual(['health', 'failures']);
+    expect(pageTools('crawl-monitor' as ChatPageKey, [...TOOL_NAMES])).toEqual(['health', 'failures', 'links', 'usage']);
+    expect(pageTools('crawl-monitor', moderator)).toEqual(['health', 'failures', 'links']);
   });
 });

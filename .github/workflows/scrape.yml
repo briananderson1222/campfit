@@ -14,7 +14,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, provider-leads, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-facts, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates, icons]
+        options: [sources, provider-leads, links, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-facts, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates, icons]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
@@ -198,7 +198,7 @@ jobs:
 
       # Directory previews only select records. Source previews fetch real pages.
       - name: Install Chromium for source sweeps and live directory refreshes
-        if: (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') || inputs.operation == 'sources' || (!inputs.dry_run && (inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'discover-dates' || inputs.operation == 'observe-reviews'))
+        if: (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') || inputs.operation == 'sources' || (!inputs.dry_run && (inputs.operation == 'links' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match' || inputs.operation == 'discover-dates' || inputs.operation == 'observe-reviews'))
         run: pnpm exec playwright install chromium
 
       - name: Refresh existing listings
@@ -247,6 +247,23 @@ jobs:
           # the ENTIRE ingestion sweep (it used to only need PG creds for the
           # CSS-selector scrapers), so this secret must exist in the repo.
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+
+      # Staff hand links to the website. Pages it cannot read without a browser
+      # wait in the queue for this step. Counts only reach the log.
+      - name: Read waiting links in a browser
+        if: ${{ !cancelled() && (github.event.schedule == '0 21 * * *' || inputs.operation == 'links') }}
+        run: pnpm exec tsx scripts/intake-links.ts
+        env:
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          INTAKE_LIMIT: ${{ github.event_name == 'schedule' && '10' || inputs.limit }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
       # Copies each provider's site icon so listings can show it from CampFit.
       # No model, no browser. Runs even when the refresh above reported failures.

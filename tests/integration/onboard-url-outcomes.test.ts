@@ -88,7 +88,8 @@ vi.mock('@/lib/security/egress-url-policy', async (importOriginal) => {
 });
 
 import { POST as crawlProvider } from '@/app/api/admin/providers/[providerId]/crawl/route';
-import { POST } from '@/app/api/admin/crawl/onboard-url/route';
+import { GET, POST } from '@/app/api/admin/crawl/onboard-url/route';
+import { recentIntake, scoreIntake, settleIntake, waitingLinks } from '@/lib/admin/link-intake';
 import { EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 
 function postRequest(body: Record<string, unknown>): Request {
@@ -140,7 +141,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await pool.query(`TRUNCATE "Camp", "Provider" CASCADE`);
+  await pool.query(`TRUNCATE "Camp", "Provider", "LinkIntake" CASCADE`);
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
@@ -305,14 +306,18 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
     expect((await res.json()).error).toMatch(/Could not read programs/);
   });
 
-  it('suggests a programs page for an empty discovery result', async () => {
+  it('saves a page with no readable camps for the browser crawler instead of dropping it', async () => {
     discoverCampsFromUrl.mockResolvedValue({ isListingPage: false, model: 'test', stubs: [] });
     const res = await POST(postRequest({ url: 'https://empty-domain.example/programs' }));
 
-    expect(res.status).toBe(422);
-    expect(await res.json()).toEqual({
-      error: 'No camps found on that page. Try the camp\'s programs or schedule page.',
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      status: 'queued',
+      reason: 'No camps found on that page. Try the camp\'s programs or schedule page.',
     });
+    expect(runCrawlPipeline).not.toHaveBeenCalled();
+    expect((await pool.query('SELECT id FROM "Provider"')).rows).toHaveLength(0);
+    expect((await pool.query('SELECT id FROM "Camp"')).rows).toHaveLength(0);
   });
 
   it('returns 422 before provider, discovery, or crawl work when egress policy rejects the URL', async () => {
@@ -381,4 +386,127 @@ it('rolls back the provider and all new camps if one camp cannot be saved', asyn
   } finally {
     log.mockRestore();
   }
+});
+
+describe('handing over a link', () => {
+  const REF = ROUTE_FIXTURE_SNAPSHOT_REF;
+  const quoted = (name: string) => ({ name, excerpt: name, locator: 'chars:0-10' });
+  const linked = (name: string, detailUrl: string) => ({
+    name, detailUrl, snippet: null, excerpt: name, locator: 'chars:0-10', nameExcerpt: name, nameLocator: 'chars:0-10',
+    detailUrlExcerpt: `[${name}](${detailUrl})`, detailUrlLocator: 'chars:0-10', sourceUrl: 'https://fixture.example/programs', sourceRef: REF,
+  });
+
+  it('drafts a page about one camp as that camp, under a provider named by the site', async () => {
+    discoverCampsFromUrl.mockResolvedValue({
+      isListingPage: false, model: 'test', stubs: [], sourceRef: REF,
+      page: { siteName: 'Shwayder Camp', title: 'Shwayder Camp', campName: quoted('Shwayder Camp') },
+    });
+    const data = await (await POST(postRequest({ url: 'https://www.shwayder.example/' }))).json();
+
+    expect(data).toMatchObject({
+      status: 'added', runId: 'test-run-id', pageKind: 'camp', providerCreated: true, providerName: 'Shwayder Camp',
+      createdCamps: [{ name: 'Shwayder Camp', url: 'https://www.shwayder.example/' }],
+    });
+    const { rows } = await pool.query(`SELECT name, "websiteUrl", "directoryStatus" FROM "Camp"`);
+    expect(rows).toEqual([{ name: 'Shwayder Camp', websiteUrl: 'https://www.shwayder.example/', directoryStatus: 'DRAFT' }]);
+    expect((await pool.query(`SELECT name, "crawlRootUrl" FROM "Provider"`)).rows)
+      .toEqual([{ name: 'Shwayder Camp', crawlRootUrl: 'https://www.shwayder.example/' }]);
+  });
+
+  it('recognises a camp already listed at that page, whatever each is called', async () => {
+    const providerId = await insertProvider(pool, { name: 'Invent', domain: 'invent.example' });
+    const campId = await insertCamp(pool, {
+      name: 'Summer Invention Program', providerId, websiteUrl: 'https://www.invent.example/programs/camp-invention?fbclid=abc',
+    });
+    discoverCampsFromUrl.mockResolvedValue({
+      isListingPage: false, model: 'test', stubs: [], sourceRef: REF, page: { campName: quoted('Camp Invention') },
+    });
+    const data = await (await POST(postRequest({ url: 'https://invent.example/programs/camp-invention/' }))).json();
+
+    expect(data).toMatchObject({
+      status: 'listed', created: 0, providerCreated: false,
+      skippedCamps: [{ name: 'Camp Invention', campId, listedAs: 'Summer Invention Program' }],
+    });
+    expect(data.runId).toBeUndefined();
+    expect(await campCountForProvider(pool, providerId)).toBe(1);
+    expect(runCrawlPipeline).not.toHaveBeenCalled();
+  });
+
+  it('drafts each camp on a listing once, with its own page to crawl, and skips ones already listed', async () => {
+    const providerId = await insertProvider(pool, { name: 'Dream Big', domain: 'dream.example' });
+    await insertCamp(pool, { name: 'Old name for cooking', providerId, websiteUrl: 'https://dream.example/programs/cooking-camp/' });
+    discoverCampsFromUrl.mockResolvedValue({
+      isListingPage: true, model: 'test', sourceRef: REF, page: { siteName: 'Dream Big Day Camp' },
+      stubs: [
+        linked('Baseball Camp', 'https://dream.example/programs/baseball-camp/'),
+        linked('Baseball', 'https://dream.example/programs/baseball-camp'),
+        linked('Cooking Camp', 'https://dream.example/programs/cooking-camp'),
+        linked('Summer Camp', 'https://us06web.zoom.us/meeting/register/abc'),
+      ],
+    });
+    const data = await (await POST(postRequest({ url: 'https://dream.example/' }))).json();
+
+    expect(data).toMatchObject({ status: 'added', pageKind: 'listing', providerName: 'Dream Big', created: 2 });
+    expect(data.skippedCamps).toMatchObject([{ name: 'Cooking Camp', listedAs: 'Old name for cooking' }]);
+    const { rows } = await pool.query(`SELECT name, "websiteUrl" FROM "Camp" WHERE "directoryStatus" = 'DRAFT' ORDER BY name`);
+    expect(rows).toEqual([
+      { name: 'Baseball Camp', websiteUrl: 'https://dream.example/programs/baseball-camp/' },
+      // A meeting sign-up is not the camp's page, so the listing is crawled for it.
+      { name: 'Summer Camp', websiteUrl: 'https://dream.example/' },
+    ]);
+  });
+
+  it('does not bring back a draft staff already turned down', async () => {
+    const providerId = await insertProvider(pool, { name: 'Curious', domain: 'curious.example' });
+    const campId = await insertCamp(pool, { name: 'Toy Design', providerId, websiteUrl: 'https://curious.example/camp/' });
+    await pool.query(`UPDATE "Camp" SET "archivedAt" = now() WHERE id = $1`, [campId]);
+    discoverCampsFromUrl.mockResolvedValue({ isListingPage: true, model: 'test', sourceRef: REF, stubs: [{ name: 'Toy Design', detailUrl: null }] });
+    const data = await (await POST(postRequest({ url: 'https://curious.example/themes' }))).json();
+    expect(data).toMatchObject({ status: 'listed', created: 0, skippedNames: ['Toy Design'] });
+    expect(await campCountForProvider(pool, providerId)).toBe(1);
+  });
+
+  it('keeps a page it cannot open waiting once, and lets the browser crawler settle it', async () => {
+    discoverCampsFromUrl.mockResolvedValue({ isListingPage: false, model: 'test', stubs: [], needsBrowser: true });
+    const first = await (await POST(postRequest({ url: 'www.gnome.example/summer-camps.' }))).json();
+    await POST(postRequest({ url: 'https://www.gnome.example/summer-camps' }));
+
+    expect(first).toMatchObject({ status: 'queued', reason: 'This page only shows its camps in a browser.' });
+    expect(first.message).toMatch(/browser crawler/);
+    const waiting = await waitingLinks(10);
+    expect(waiting).toMatchObject([{ url: 'https://www.gnome.example/summer-camps', area: 'denver', actor: 'admin@campfit.test' }]);
+    expect((await pool.query('SELECT id FROM "Provider"')).rows).toHaveLength(0);
+
+    await settleIntake(waiting[0].id, { status: 'failed', detail: 'No camps found.' });
+    expect(await waitingLinks(10)).toEqual([]);
+    const [row] = await recentIntake(undefined);
+    expect(row).toMatchObject({ status: 'failed', browser: true, detail: 'No camps found.', camps: [] });
+  });
+
+  it('reports how each drafted camp fared, for the page and for Ask CampFit', async () => {
+    discoverCampsFromUrl.mockResolvedValue({
+      isListingPage: true, model: 'test', sourceRef: REF, page: { siteName: 'Regis University' },
+      stubs: [linked('Research Camp', 'https://regis.example/research'), linked('Health Camp', 'https://regis.example/health'), linked('Leadership Academy', 'https://regis.example/lead')],
+    });
+    const posted = await (await POST(postRequest({ url: 'https://regis.example/summer-camps/' }))).json();
+    const ids = Object.fromEntries(posted.createdCamps.map((camp: { id: string; name: string }) => [camp.name, camp.id]));
+    await pool.query(`UPDATE "Camp" SET "lastCrawlAttemptAt" = now() WHERE id = ANY($1::text[])`, [[ids['Health Camp'], ids['Leadership Academy']]]);
+    await pool.query(`UPDATE "Camp" SET "lastCrawledAt" = now() WHERE id = $1`, [ids['Leadership Academy']]);
+    await pool.query(`UPDATE "Camp" SET "archivedAt" = now() WHERE id = $1`, [ids['Leadership Academy']]);
+
+    const response = await GET();
+    expect(response.status).toBe(200);
+    const { links, score } = await response.json();
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({
+      url: 'https://regis.example/summer-camps/', status: 'added', run: 'test-run-id', providerName: 'Regis University', browser: false,
+      camps: [
+        { name: 'Health Camp', state: 'failed', archived: false },
+        { name: 'Leadership Academy', state: 'read', archived: true },
+        { name: 'Research Camp', state: 'waiting', archived: false },
+      ],
+    });
+    expect(score).toEqual(scoreIntake(links));
+    expect(score).toMatchObject({ links: 1, added: 1, camps: 2, campFailed: 1, waiting: 1, read: 0 });
+  });
 });

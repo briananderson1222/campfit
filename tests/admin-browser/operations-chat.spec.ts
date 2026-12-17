@@ -252,7 +252,7 @@ test('typed questions carry short history, show the model and never render model
     const ask = await openAsk(page);
     await expect(ask).toContainText('Typed questions are answered by crawler-standard, the crawler model');
     const field = ask.getByRole('textbox', { name: 'Ask CampFit' });
-    await expect(field).toHaveAttribute('maxlength', '600');
+    await expect(field).toHaveAttribute('maxlength', '4000');
     await field.fill('Which camps need dates?');
     await field.press('Enter');
 
