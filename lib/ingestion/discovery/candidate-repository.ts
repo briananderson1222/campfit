@@ -112,7 +112,7 @@ export interface ProviderCandidateRow {
   reviewedBy: string | null;
   reviewerNotes: string | null;
   createdAt: Date;
-  /** campfit#93: aggregator-sourced candidates only (null for curated-source candidates). */
+  /** campfit#93: optional provenance, including curated review notes. */
   locale: string | null;
   aggregatorSourceId: string | null;
   provenanceExcerpt: string | null;
@@ -134,7 +134,7 @@ export interface EnqueueCandidateInput {
   possibleDuplicateOfProviderId?: string | null;
   possibleDuplicateOfName?: string | null;
   duplicateReason?: string | null;
-  /** campfit#93: set only by the aggregator-discovery lane. */
+  /** campfit#93: optional discovery provenance. */
   locale?: string | null;
   aggregatorSourceId?: string | null;
   provenanceExcerpt?: string | null;

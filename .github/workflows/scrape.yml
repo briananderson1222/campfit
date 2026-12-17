@@ -14,14 +14,14 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-facts, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates]
+        options: [sources, provider-leads, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-facts, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
         default: glm-5.2
         options: [glm-5.2, glm-5.4]
       limit:
-        description: "Maximum existing listings to refresh (1–300, up to 30 for inspect-sources, discover-dates, compare-reviews, observe-reviews or resolve-reviews)"
+        description: "Exact source size for provider-leads. Otherwise maximum existing listings to refresh (1–300, up to 30 for inspect-sources, discover-dates, compare-reviews, observe-reviews or resolve-reviews)"
         type: number
         default: 5
       dry_run:
@@ -37,7 +37,7 @@ on:
         type: string
         required: false
       source:
-        description: "Run a specific source (e.g. 'avid4')"
+        description: "Source key (provider-leads requires denver-camp-referrals or denver-camp-programs)"
         type: string
         required: false
 
@@ -47,7 +47,7 @@ permissions:
 jobs:
   scrape:
     name: Scrape camp sites
-    if: github.ref == 'refs/heads/main' || (inputs.dry_run && inputs.operation != 'enable-daily')
+    if: github.ref == 'refs/heads/main' || (inputs.dry_run && inputs.operation != 'enable-daily' && inputs.operation != 'provider-leads')
     # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event.schedule == '0 21 * * *' || inputs.operation == 'refresh' || inputs.operation == 'stale-reviews' || inputs.operation == 'retry-setup' || inputs.operation == 'retry-cutoffs' || inputs.operation == 'retry-extraction' || inputs.operation == 'retry-empty' || inputs.operation == 'retry-match') && 330 || 30 }}
@@ -120,6 +120,23 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Preview or queue curated provider leads for staff review
+        if: inputs.operation == 'provider-leads'
+        run: |
+          bash scripts/check-release-head.sh
+          args=(--source "$SOURCE")
+          if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
+          pnpm exec tsx scripts/discover.ts "${args[@]}"
+        env:
+          SOURCE: ${{ inputs.source }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REFRESH_LIMIT: ${{ inputs.limit }}
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
       # Fixed public fixtures only. No database, snapshot bucket or user input.
       - name: Compare model response limits

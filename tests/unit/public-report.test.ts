@@ -237,6 +237,7 @@ describe('public workflow scripts', () => {
     'scripts/inspect-sources.ts',
     'scripts/refresh-directory.ts',
     'scripts/scrape.ts',
+    'scripts/discover.ts',
   ];
 
   it.each(scripts)('%s publishes through the public reporting helper', (file) => {

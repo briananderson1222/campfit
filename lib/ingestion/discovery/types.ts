@@ -28,6 +28,8 @@ export interface RawProviderCandidate {
   city: string | null;
   /** Optional finer-grained locality. */
   neighborhood?: string | null;
+  /** Source details for staff review, never applied as listing fields. */
+  provenanceExcerpt?: string;
 }
 
 /** The result of running one discovery source once, with shared provenance. */
@@ -47,5 +49,7 @@ export interface DiscoverySource {
   label: string;
   /** Metro/community this source is scoped to. Each source has one geographic boundary. */
   communitySlug: string;
+  /** Curated program lists should never reopen archived or reviewed sites. */
+  respectPriorDecisions?: boolean;
   discover(): Promise<DiscoverySourceResult>;
 }
