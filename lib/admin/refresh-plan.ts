@@ -72,6 +72,8 @@ interface Source {
   interest: boolean;
   pending: boolean;
   conflict: boolean;
+  /** Coming sessions in one numbered series overlap: the provider's page may be wrong, so look again soon. */
+  overlap?: boolean;
   error: string | null;
   lastRead?: { model: string; partial: boolean; facts?: string[] | null } | null;
   attempts?: SourceAttempt[] | null;
@@ -96,6 +98,21 @@ function limitedRead(read: Source['lastRead']) {
   if (read.model === 'traverse:' + venueReader) return 'Venue, ages, dates, hours and weekly rate only';
   return null;
 }
+
+// Two coming sessions of one numbered series ("Week 3", "Week 4") at the same
+// hours share days without being the same days. Keep in step with
+// overlappingSeries in lib/session-overlap.ts.
+const numbered = (alias: string) => `substring(lower(btrim(${alias}.label)) from '^(?:week|wk|session|camp|block|term|part|round)[[:space:]]*#?[[:space:]]*[0-9]+')`;
+const word = (alias: string) => `regexp_replace(${numbered(alias)},'[^a-z]','','g')`;
+const count = (alias: string) => `regexp_replace(${numbered(alias)},'[^0-9]','','g')::numeric`;
+export const OVERLAPPING_SERIES_SQL = `EXISTS (SELECT FROM "CampSchedule" a JOIN "CampSchedule" b ON b."campId"=a."campId" AND b.id>a.id
+        WHERE a."campId"=c.id AND a."archivedAt" IS NULL AND b."archivedAt" IS NULL
+          AND coalesce(a."endDate",a."startDate") >= (now() AT TIME ZONE 'America/Denver')::date
+          AND coalesce(b."endDate",b."startDate") >= (now() AT TIME ZONE 'America/Denver')::date
+          AND ${word('a')} = ${word('b')} AND ${count('a')} <> ${count('b')}
+          AND a."startTime" IS NOT DISTINCT FROM b."startTime" AND a."endTime" IS NOT DISTINCT FROM b."endTime"
+          AND a."startDate" <= coalesce(b."endDate",b."startDate") AND b."startDate" <= coalesce(a."endDate",a."startDate")
+          AND (a."startDate",coalesce(a."endDate",a."startDate")) IS DISTINCT FROM (b."startDate",coalesce(b."endDate",b."startDate")))`;
 
 export function planSource(row: Source, now: number, usage: Sample[] = []) {
   const lastAttempt = row.tried?.getTime() ?? null;
@@ -155,6 +172,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     ? 30
     : urgent
       ? 1
+      : row.overlap
+        ? 3
       : row.interest && !row.dates
         ? 3
         : !row.dates || row.interest
@@ -163,7 +182,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
             ? 21
             : 14;
   // Only relax routine reads. Keep the original age limit for incomplete evidence.
-  const managedRoutine = row.managed && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
+  const managedRoutine = row.managed && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
     !urgent && !row.changed && !issue && !hold && !limitedRead(row.lastRead);
   const interval = managedRoutine ? 28 : standardInterval;
   // The SQL eligibility check is repeated under the pipeline's normal
@@ -279,6 +298,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
               ? 'Unpublished'
               : !row.dates
                 ? 'Waiting for dates'
+                : row.overlap
+                  ? 'Recheck overlapping dates'
                 : managedRoutine
                   ? 'Provider-managed listing'
                   : quiet && !row.interest
@@ -446,7 +467,7 @@ export async function refreshPlan(
         AND (SELECT "responseBudget" FROM "CrawlSchedule" WHERE id='default')=0
         THEN json_build_object('started',issue."startedAt",'budget',history.budget)
       END AS "cutoffRead",
-      reviews.pending, coalesce(reviews.conflict,false) AS conflict
+      reviews.pending, coalesce(reviews.conflict,false) AS conflict, ${OVERLAPPING_SERIES_SQL} AS overlap
     FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
     LEFT JOIN "Provider" provider ON provider.id=c."providerId" AND provider."communitySlug"=c."communitySlug"
     LEFT JOIN history ON history.camp = c.id
