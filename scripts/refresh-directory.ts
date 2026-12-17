@@ -40,7 +40,7 @@ async function followCalendars(dry: boolean, slugs?: string[]) {
   );
   const targets = rows.filter((row) => {
     const program = dateProgram(row.url, row.area, row.slug, row.name);
-    return program && 'reader' in program && program.reader === 'holiday';
+    return program && 'reader' in program && (program.reader === 'holiday' || program.reader === 'momence');
   });
   log('Provider calendars', JSON.stringify({ dry, requested: slugs?.length, selected: targets.length }));
   if (slugs && targets.length !== slugs.length) return false;

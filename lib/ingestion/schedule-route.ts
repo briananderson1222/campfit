@@ -4,6 +4,10 @@ const routes = new Map<string, string[]>([
   ['https://www.shredderski.com/holiday-camps', ['https://shredderski.com/holiday-camps']],
   ['https://artgaragedenver.com/summer-camp', ['https://www.artgaragedenver.com/summer-camp']],
   [
+    'https://aerialcirqueoverdenver.com/aerial-camps/',
+    ['https://aerialcirqueoverdenver.com/aerial-dance-summer-camp/'],
+  ],
+  [
     'https://tadagymnastics.com/camps/',
     ['https://tadagymnastics.com/camps', 'https://www.tadagymnastics.com/camps'],
   ],
