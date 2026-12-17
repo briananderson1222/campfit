@@ -419,7 +419,8 @@ export async function checkProgram(
             program.heading +
               ' · ' +
               count +
-              ' matching 2027 date ranges. Check hours, fees and registration separately.',
+              (program.reader === 'holiday' ? ' matching school-break days.' : ' matching 2027 date ranges.') +
+              ' Check hours, fees and registration separately.',
           ]
         : [],
     proposedChanges: additions?.changes ?? {},
