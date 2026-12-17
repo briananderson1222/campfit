@@ -43,6 +43,7 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { DateEvidence } from "@/components/date-evidence";
 import { checkedDays } from "@/lib/listing-evidence";
 import { ProviderName } from "@/components/provider-name";
+import { registrationSeasonLabel } from "@/lib/registration-season";
 import { WatchDates } from "@/components/follows";
 import { ReportButton } from "@/components/report-button";
 import { AdminCampBar } from "@/components/admin-camp-bar";
@@ -484,7 +485,9 @@ export default async function CommunityDetailPage(
               {camp.registrationOpenDate && (
                 <DetailRow
                   icon={<Calendar className="w-4 h-4 text-pine-400" />}
-                  label="Registration Opens"
+                  label={camp.registrationSeason
+                    ? registrationSeasonLabel(camp.registrationSeason, camp) + " registration opens"
+                    : "Registration Opens"}
                   value={formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, { month: "long", day: "numeric", year: "numeric" })}
                 />
               )}

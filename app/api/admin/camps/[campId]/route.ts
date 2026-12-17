@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { CAMP_TYPE_LABELS, CATEGORY_LABELS } from '@/lib/types';
 import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
 import { requireAdminAccess } from '@/lib/admin/access';
+import { registrationSeasonInput } from '@/lib/registration-season';
 import { getCampCommunitySlug, getProviderCommunitySlug } from '@/lib/admin/community-access';
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
@@ -49,6 +50,11 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
     const heading = programHeadingInput(body.programHeading);
     if (heading === undefined) return NextResponse.json({ error: 'Copy one heading from the provider’s page, up to 120 characters.' }, { status: 400 });
     body.programHeading = heading;
+  }
+  if ('registrationSeason' in body) {
+    const season = registrationSeasonInput(body.registrationSeason);
+    if (season === undefined) return NextResponse.json({ error: 'Choose the season these registration details describe.' }, { status: 400 });
+    body.registrationSeason = season;
   }
   for (const [list, primary, labels] of [['campTypes', 'campType', CAMP_TYPE_LABELS], ['categories', 'category', CATEGORY_LABELS]] as const) {
     const values = body[list];

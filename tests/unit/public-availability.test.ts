@@ -150,3 +150,16 @@ it('plans around sessions the provider calendar offers and reads an unknown stat
   expect(publicAvailability(none, now).registrationStatus).toBe('UNKNOWN');
   expect(publicAvailability({ ...listing, registrationStatus: 'WAITLIST' } as Camp, now).registrationStatus).toBe('WAITLIST');
 });
+
+it('does not call a listing coming soon while the calendar offers a day before that opening', () => {
+  const day = (id: string, startDate: string, bookable?: boolean) => ({ id, label: id, startDate, endDate: startDate,
+    startTime: null, endTime: null, ...(bookable === undefined ? {} : { booking: { bookable, observed: today } }) });
+  const listing = { ...camp, campType: 'SCHOOL_BREAK', campTypes: ['SCHOOL_BREAK'], registrationSeason: 2027,
+    registrationStatus: 'COMING_SOON', registrationOpenDate: '2027-01-21', registrationOpenTime: null,
+    schedules: [day('winter', '2026-12-21', true), day('spring', '2027-03-29')] } as unknown as Camp;
+  const shown = publicAvailability(listing, now);
+  expect(shown).toMatchObject({ registrationStatus: 'OPEN', registrationOpenDate: '2027-01-21' });
+  // Not offered, or offered only after the opening: still coming soon.
+  for (const schedules of [[day('winter', '2026-12-21')], [day('winter', '2026-12-21', false)], [day('spring', '2027-03-29', true)]])
+    expect(publicAvailability({ ...listing, schedules } as unknown as Camp, now).registrationStatus).toBe('COMING_SOON');
+});

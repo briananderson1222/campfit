@@ -59,7 +59,7 @@ const CAMPS_WITH_RELATIONS_SQL = `
     c."campTypes", c."categories", c.state, c.zip,
     c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
     c."registrationOpenDate"::text AS "registrationOpenDate",
-    c."registrationCloseDate"::text AS "registrationCloseDate",
+    c."registrationCloseDate"::text AS "registrationCloseDate", c."registrationSeason",
     (SELECT '/provider-icon/' || i.provider || '?v=' || left(i.digest, 12) FROM "ProviderIcon" i
       WHERE i.provider = c."providerId" AND i.image IS NOT NULL) AS "providerIcon",
     ${CAMP_COLLECTIONS_SQL}

@@ -1,6 +1,7 @@
 import { denverDate, primaryCategory, primaryCampType, type Camp, type RegistrationStatus } from './types';
 import { CAMPFIT_TIME_ZONE } from './date-format';
 import { clockMinutes } from './ingestion/session-time';
+import { registrationSeason } from './registration-season';
 
 const denverClock = new Intl.DateTimeFormat('en-GB', {
   timeZone: CAMPFIT_TIME_ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
@@ -23,6 +24,16 @@ function registrationStatus(camp: Registration, today: string, now: Date): Regis
   }
   // A scheduled opening is not a live inventory check.
   return status === 'COMING_SOON' ? 'UNKNOWN' : status;
+}
+
+/** The saved status and dates describe a season that is over, and state no coming date. */
+export function registrationEnded(
+  camp: Pick<Camp, 'registrationSeason' | 'registrationOpenDate' | 'registrationCloseDate' | 'campType' | 'campTypes'>,
+  now = new Date(),
+) {
+  const today = denverDate(now);
+  return camp.registrationSeason != null && camp.registrationSeason < registrationSeason(today, camp) &&
+    !((camp.registrationOpenDate ?? '') >= today) && !((camp.registrationCloseDate ?? '') >= today);
 }
 
 // Resolve a future opening the same way on saved cards and in calendar exports.
@@ -73,6 +84,12 @@ export function publicAvailability(camp: Camp, now = new Date(), everySession = 
   // The provider's own calendar offers at least one coming session. That is
   // stronger than an unknown listing-wide status, and still no seat count.
   if (status === 'UNKNOWN' && schedules.some((s) => s.booking?.bookable)) status = 'OPEN';
+  // A coming opening covers the sessions it opens. A day the calendar offers
+  // now, starting before that opening, belongs to another season of the
+  // same listing and can be booked today.
+  if (status === 'COMING_SOON' && opening && schedules.some((s) => s.booking?.bookable && s.startDate < opening)) {
+    status = 'OPEN';
+  }
   const showOpening = upcomingOpening(camp, now);
   return {
     ...camp,

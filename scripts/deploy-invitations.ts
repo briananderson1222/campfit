@@ -9,7 +9,7 @@ import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
 const pool = createPool(migrationPgConfig());
 const client = await pool.connect();
 try {
-  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback', '038_audience_settings', '039_merge_sessions', '040_session_booking', '041_provider_icons', '042_program_heading']) {
+  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback', '038_audience_settings', '039_merge_sessions', '040_session_booking', '041_provider_icons', '042_program_heading', '043_registration_season']) {
     await runner({
       dbClient: client, dir: MIGRATIONS_DIR, migrationsTable: MIGRATIONS_TABLE,
       direction: 'up', file, checkOrder: false, verbose: false,
@@ -20,7 +20,7 @@ try {
   await client.query('SELECT "recipientId", "inviterId", "signupNonce", "qualifiedAt" FROM "ParentReferral" LIMIT 0');
   await client.query('SELECT "responseBudget","retryModel" FROM "CrawlSchedule" LIMIT 0');
   await client.query('SELECT cities FROM "PlanChoice" LIMIT 0');
-  await client.query('SELECT "programHeading" FROM "Camp" LIMIT 0');
+  await client.query('SELECT "programHeading","registrationSeason" FROM "Camp" LIMIT 0');
   const protectedTables = ['ProviderIcon','SessionBooking','AudienceSettings','DateWatch','CampSourceDecision','ListingAccess','CampReport','CatalogRelease','SavedSession', 'WeeklyDigest', 'SessionHours', 'FamilyPlan', 'PlanChoice', 'PlanSession', 'PrivateRequest', 'PublicActivity'];
   const protectedResult = await client.query(`
     SELECT relname FROM pg_class
