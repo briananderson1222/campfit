@@ -16,7 +16,8 @@ import { getCrawlRun } from '@/lib/admin/crawl-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { dateRetryDecision, dateRetryProgram } from '@/lib/admin/date-retry';
-import { programReader } from '@/lib/ingestion/date-programs';
+import { calendarPages, dateProgram, programReader } from '@/lib/ingestion/date-programs';
+import { CRAWLABLE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { summerYear } from '@/lib/types';
 import { sectionReader } from '@/lib/ingestion/program-headings';
 import { resolveExtractionProvider } from '@/lib/ingestion/resolve-extraction-provider';
@@ -25,6 +26,45 @@ import { enterPublicReporting, publicErrorCode } from './public-report';
 // Never print site content, model output, or account information to public CI.
 // No slugs, identifiers, URLs or raw errors either. See docs/public-workflow-privacy.md.
 const log = enterPublicReporting();
+
+// A booking calendar changes from day to day, so its listings are read on
+// every scheduled run whether or not the last read failed. The read never
+// calls a model. It adds new half days and records which can be booked.
+async function followCalendars(dry: boolean, slugs?: string[]) {
+  const { rows } = await getPool().query<{ id: string; slug: string; name: string; area: string; url: string }>(
+    `SELECT c.id, c.slug, c.name, c."communitySlug" area, c."websiteUrl" url FROM "Camp" c
+      LEFT JOIN "Provider" p ON p.id=c."providerId"
+    WHERE c."websiteUrl"=ANY($1::text[]) AND c."directoryStatus"='PUBLISHED' AND ${CRAWLABLE_SQL}
+      AND NOT ${PENDING_SQL} AND NOT COALESCE(p."requiresRender",false) AND ($2::text[] IS NULL OR c.slug=ANY($2))`,
+    [calendarPages, slugs ?? null],
+  );
+  const targets = rows.filter((row) => {
+    const program = dateProgram(row.url, row.area, row.slug, row.name);
+    return program && 'reader' in program && program.reader === 'holiday';
+  });
+  log('Provider calendars', JSON.stringify({ dry, requested: slugs?.length, selected: targets.length }));
+  if (slugs && targets.length !== slugs.length) return false;
+  if (dry || !targets.length) return true;
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL) throw new Error('Storage unavailable');
+  const ids = new Set(targets.map((row) => row.id));
+  const result = await runCrawlPipeline({
+    campIds: [...ids],
+    retryUrls: new Map(targets.map((row) => [row.id, row.url])),
+    dateChecks: { ids, captures: new Map() },
+    trigger: 'SCHEDULED',
+    triggeredBy: 'provider-calendar',
+    discover: false,
+    concurrency: 1,
+  });
+  const run = await getCrawlRun(result.id);
+  log('Provider calendar results', JSON.stringify({
+    processed: run?.processedCamps,
+    errors: run?.errorCount,
+    added: run?.campLog.filter((item) => item.fieldsChanged?.includes('schedules')).length,
+  }));
+  return !run?.errorCount;
+}
+
 async function refresh() {
   const retryDates = process.env.REFRESH_SCOPE === 'retry-dates';
   const scheduled = retryDates || process.env.REFRESH_SCOPE === 'daily' ? await getSchedule() : null;
@@ -39,6 +79,12 @@ async function refresh() {
   if (!!cutoffRun !== (process.env.REFRESH_SCOPE === 'retry-cutoffs') || (cutoffRun && campSlugs))
     throw Object.assign(new Error('Check cutoff operation'), { code: 'INVALID_CUTOFF_OPERATION' });
   const dry = process.env.DRY_RUN !== 'false';
+  if (scheduled) await followCalendars(dry).catch(() => log('Provider calendars failed'));
+  // A requested calendar listing needs no earlier failure to be read again.
+  if (process.env.REFRESH_SCOPE === 'check-dates' && campSlugs && (await followCalendars(true, campSlugs))) {
+    if (!(await followCalendars(dry, campSlugs))) process.exitCode = 1;
+    return;
+  }
   if (process.env.REFRESH_SCOPE === 'check-facts') {
     const result = await recoverProgramFacts({slugs:campSlugs ?? []}, dry);
     log('Program facts', JSON.stringify(result));

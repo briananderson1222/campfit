@@ -517,6 +517,9 @@ const schools = [
   ],
 ] as const;
 
+/** Provider booking calendars CampFit follows on every scheduled run (holiday-calendar.ts). */
+export const calendarPages = ['https://www.shredderski.com/holiday-camps'];
+
 export function dateProgram(url: string, area: string, slug: string, storedName: string) {
   // Match PUBLIC_NAME_SQL display spacing. The write guard still compares
   // the original database value, so an edit during the read cancels the write.
