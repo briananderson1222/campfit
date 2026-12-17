@@ -28,7 +28,10 @@ it('uses real cutoffs on the same URL, model and schema only, with a bounded ste
   expect(responseLimit([], 'one', 'glm-5.2', false)).toBe(4096);
   expect(responseLimit(read, 'other', 'glm-5.2', false)).toBe(4096);
   expect(responseLimit(read, 'one', 'glm-5.4', false)).toBe(4096);
-  expect(responseLimit([sample({ limit: 8192, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(8192);
+  expect(responseLimit([sample({ limit: 8192, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(16384);
+  expect(responseLimit([sample({ limit: 16384, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(16384);
+  // A page that needed the largest limit keeps it until three reads show it needs less.
+  expect(responseLimit([sample({ limit: 16384, peak: 7900 })], 'one', 'glm-5.2', false)).toBe(16384);
   expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(4096);
   expect(responseLimit([], 'one', 'glm-5.4', true)).toBe(4096);
 });

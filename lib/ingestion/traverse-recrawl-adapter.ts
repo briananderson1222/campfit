@@ -364,6 +364,90 @@ function singleProgramWithRepeatedHeading(items: AssembledItem[]): AssembledItem
   return program;
 }
 
+const sameRow = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A name's words for comparison: no year, and "Camps" the same as "Camp". */
+function nameWords(name: string): string[] {
+  return normalizeItemName(name).split(" ")
+    .filter(word => word && !/^(19|20)\d\d$/.test(word))
+    .map(word => word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word);
+}
+
+/**
+ * A camp's own page often comes back as several items that are all this camp:
+ * the same heading read once per part of a long page, or the camp's named
+ * sessions and grade bands ("Winter Camp A", "3rd-5th Grades | Junior Chef
+ * Summer Camp"). On a page no other listing uses, those are one camp. Returns
+ * it, or nothing when any named item does not carry this camp's whole name,
+ * since then the page is not this camp's alone.
+ *
+ * Rows stay whole: a session keeps its own dates and hours, an age band its
+ * own limits, a price its own unit. A named session keeps its name as its
+ * label. A detail the items state differently is taken only when they are
+ * the same heading read in parts, where the first statement on the page
+ * stands. Between named sessions it is left out and listed for the reviewer.
+ */
+export function combineOwnPageItems(items: AssembledItem[], campName: string): AssembledItem | undefined {
+  const target = nameWords(campName);
+  if (!target.length) return;
+  const named = items.filter(item => typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused);
+  if (named.length < 2 || named.some(item => item.multiProgram)) return;
+  const words = named.map(item => nameWords(String(item.scalars.name!.candidateValue)));
+  const own = (name: string[]) => name.join(" ") === target.join(" ");
+  // Every item must carry this camp's whole name, alone or with more around it.
+  if (!words.every(name => ` ${name.join(" ")} `.includes(` ${target.join(" ")} `))) return;
+  const repeated = words.every(own);
+
+  const first = named[0];
+  const scalars: AssembledItem["scalars"] = {};
+  const conflictingValues: AssembledItem["conflictingValues"] = {};
+  const fields = new Set(named.flatMap(item => Object.keys(item.scalars))) as Set<keyof AssembledItem["scalars"]>;
+  for (const field of fields) {
+    const stated = named.map(item => item.scalars[field]).filter((value): value is NonNullable<typeof value> => !!value && !value.refused);
+    if (!stated.length) continue;
+    if (field === "name") {
+      const exact = named.find((_, index) => own(words[index]))?.scalars.name;
+      if (exact) scalars.name = exact;
+      continue;
+    }
+    const agreed = stated.every(value => sameRow(value.candidateValue, stated[0].candidateValue));
+    if (agreed || repeated) scalars[field] = stated[0];
+    else conflictingValues[field] = [...new Set(stated.map(value => String(value.candidateValue)))];
+  }
+  for (const item of named) {
+    for (const [field, values] of Object.entries(item.conflictingValues)) {
+      conflictingValues[field] = [...new Set([...(conflictingValues[field] ?? []), ...values])];
+      delete scalars[field as keyof AssembledItem["scalars"]];
+    }
+  }
+  const union = <Row>(rows: Row[][]) => rows.flat().filter((row, index, all) => all.findIndex(other => sameRow(other, row)) === index);
+  // A list one item could not read in full would replace the listing's whole
+  // list on approval. Leave such a list out, as a single item would.
+  const withheld = (pattern: RegExp) => named.some(item => item.operatorWarnings.some(warning => pattern.test(warning)));
+  const sessions = named.map((item, index) => item.schedules.map(row =>
+    repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: String(item.scalars.name!.candidateValue).trim() }));
+  const partial = named.some(item => item.partialSchedules?.length);
+  const note = repeated
+    ? `The page gave this camp's details in ${named.length} parts. They were combined. Check each value against the page.`
+    : `The page lists ${named.length} named sessions of this camp: ${named.map(item => String(item.scalars.name!.candidateValue).trim()).join(", ")}. Each became a session. Check each one against the page.`;
+  return {
+    ...first,
+    scalars,
+    conflictingValues,
+    ageGroups: withheld(/^(Eligibility|Age group) change withheld/) ? [] : union(named.map(item => item.ageGroups)),
+    schedules: partial || withheld(/^(Schedule|sessions) change withheld/) ? [] : union(sessions),
+    ...(partial ? { partialSchedules: union(named.map(item => item.partialSchedules ?? item.schedules)) } : {}),
+    pricing: withheld(/pric\w* (change )?withheld/i) ? [] : union(named.map(item => item.pricing)),
+    campTypes: union(named.map(item => item.campTypes)),
+    categories: union(named.map(item => item.categories)),
+    refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),
+    droppedEntries: [...named.flatMap(item => item.droppedEntries), note],
+    operatorWarnings: [...new Set(named.flatMap(item => item.operatorWarnings))],
+    warnings: [...new Set(named.flatMap(item => item.warnings))],
+    allProposals: named.flatMap(item => item.allProposals),
+  };
+}
+
 /** A heading staff copied from the provider's page, or nothing usable. */
 export function staffHeading(value: string | null | undefined) {
   const heading = value?.trim();
@@ -454,6 +538,9 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
   if (matches.length === 1 && !matches[0].multiProgram) {
     return { item: matches[0] };
   }
+  // Only where the rules above would give up: a page of this camp alone.
+  const combined = sharedPage ? undefined : combineOwnPageItems(items, campName);
+  if (combined) return { item: combined };
   return {
     reason: "ambiguous-multi-item",
     detail: `page has ${items.length} items and ${matches.length} name-matched "${campName}" — refusing to guess which one is this camp (shared listing page)`,

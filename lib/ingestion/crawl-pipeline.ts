@@ -41,7 +41,7 @@ import { runLookoutRecrawlForCamp } from './lookout-check-adapter';
 import { canCheckProviderPage, checkProviderPage } from './provider-drift';
 import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { budgetHistory } from '@/lib/admin/budget-history';
-import { responseLimit, type Attempt, type Sample } from './response-budget';
+import { largestLimit, responseLimit, type Attempt, type Sample } from './response-budget';
 import { usage } from './meter-extraction';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { crawlStore, crawlModel, crawlSettings } from './crawl-setup';
@@ -731,12 +731,16 @@ async function runKnownCampStrategy(
           if (facts) scoped = { facts };
           const model = profile?.model ?? 'unknown';
           const mode = process.env.TRAVERSE_MAX_TOKENS ? 'environment' : setting === -1 ? 'learn' : setting === 0 ? 'auto' : 'fixed';
-          const limit = mode === 'auto' ? responseLimit(history,camp.websiteUrl,model,focused) :
+          let limit = mode === 'auto' ? responseLimit(history,camp.websiteUrl,model,focused) :
             mode === 'fixed' ? setting : profile?.maxTokens ?? 0;
-          const budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
+          let budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
+          // Answers cut off at a smaller limit earlier in this same read.
+          const cutOff: Attempt[] = [];
+          let result: TraverseRecrawlResult;
+          for (;;) {
           if (!datesOnly && !providers.has(limit))
             providers.set(limit, resolveExtractionProvider(focused,limit,retryModel).provider);
-          const result: TraverseRecrawlResult = program && dates && snapshotStore
+          result = program && dates && snapshotStore
             ? await checkProgram({
                 campId: camp.id,
                 websiteUrl: camp.websiteUrl,
@@ -768,6 +772,23 @@ async function runKnownCampStrategy(
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || (!!options.retryUrls && options.trigger !== 'SCHEDULED') || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
               }));
+            // A cut-off answer is thrown away whole, so what it cost bought
+            // nothing, and it does not say how much room the page needs.
+            // Ask once more now with the most room there is. What that
+            // answer used becomes the page's known size for later reads.
+            if (mode !== 'auto' || facts || !budget.cutoffs || limit >= largestLimit) break;
+            cutOff.unshift(budget);
+            limit = largestLimit;
+            budget = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
+          }
+          // The log keeps the limit that worked and everything the read cost.
+          if (cutOff.length) {
+            budget.calls += cutOff.reduce((sum,b)=>sum+b.calls,0);
+            budget.reported += cutOff.reduce((sum,b)=>sum+b.reported,0);
+            budget.tokens += cutOff.reduce((sum,b)=>sum+b.tokens,0);
+            budget.errors += cutOff.reduce((sum,b)=>sum+b.errors,0);
+            budget.raisedFrom = cutOff.map(b=>b.limit).reverse();
+          }
           // A focused read used a smaller schema, so it suggests no limit
           // for the full one. Its usage is still logged, failures included.
           if (budget.calls && !facts) budget.recommendation = responseLimit([{url:camp.websiteUrl,budget},...history],camp.websiteUrl,model,focused);
