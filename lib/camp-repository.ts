@@ -60,6 +60,8 @@ const CAMPS_WITH_RELATIONS_SQL = `
     c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
     c."registrationOpenDate"::text AS "registrationOpenDate",
     c."registrationCloseDate"::text AS "registrationCloseDate",
+    (SELECT '/provider-icon/' || i.provider || '?v=' || left(i.digest, 12) FROM "ProviderIcon" i
+      WHERE i.provider = c."providerId" AND i.image IS NOT NULL) AS "providerIcon",
     ${CAMP_COLLECTIONS_SQL}
   FROM "Camp" c
   WHERE ${PUBLIC_CAMP_SQL}

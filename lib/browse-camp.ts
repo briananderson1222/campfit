@@ -12,6 +12,7 @@ export function browseCamp(camp: Camp) {
     registrationOpenTime, dataConfidence, lastVerifiedAt, schedules,
   } = camp;
   return {
+    ...(camp.providerIcon ? { providerIcon: camp.providerIcon } : {}),
     communitySlug: camp.communitySlug, id, slug, name, description, organizationName, category, categories, campType, campTypes,
     city, neighborhood, lunchIncluded, registrationStatus, registrationOpenDate,
     registrationOpenTime, dataConfidence, lastVerifiedAt, schedules,
@@ -21,7 +22,7 @@ export function browseCamp(camp: Camp) {
   };
 }
 
-export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' | 'communitySlug'> & { communitySlug?: string } & Pick<Camp, 'organizationName'> & { location?: VenuePoint; dateChecks?: Record<string,string> };
+export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' | 'communitySlug' | 'providerIcon'> & { providerIcon?: string | null } & { communitySlug?: string } & Pick<Camp, 'organizationName'> & { location?: VenuePoint; dateChecks?: Record<string,string> };
 
 // Only the first linked session in each week is rendered in the calendar.
 // Resolve the anchors once on the server instead of shipping every schedule.
