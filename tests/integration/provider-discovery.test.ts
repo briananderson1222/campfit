@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { getDiscoverySource } from "@/lib/ingestion/discovery";
 import { denverRecCenterSource } from "@/lib/ingestion/discovery/sources/denver-rec-centers";
 import { runDiscovery } from "@/lib/ingestion/discovery/runner";
 import {
@@ -338,4 +339,19 @@ it('routes Boulder discoveries locally without duplicating providers in other ar
   expect(results).toMatchObject({ enqueuedNew: 1, skippedDuplicate: 1, excludedOutOfMetro: 1 });
   expect(JSON.stringify(results)).not.toContain('Denver Company');
   expect(await getPendingCandidates('boulder', pool)).toMatchObject([{ name: 'Studio', communitySlug: 'boulder' }]);
+});
+
+it("previews the Denver program leads, skips existing domains and only queues candidates once", async () => {
+  const source = getDiscoverySource("denver-camp-programs")!;
+  await insertProvider(pool, { name: "Existing location", domain: "snobahn.com" });
+  const preview = await runDiscovery(source, { pool, dryRun: true });
+  expect(preview).toMatchObject({ discovered: 7, excludedOutOfMetro: 0, skippedDuplicate: 1, enqueuedNew: 6 });
+  expect(await getPendingCandidates("denver", pool)).toHaveLength(0);
+  const first = await runDiscovery(source, { pool });
+  expect(first.enqueuedNew).toBe(6);
+  const rows = await getPendingCandidates("denver", pool);
+  expect(rows).toHaveLength(6);
+  expect(rows.every(r => r.sourceKey === source.key && r.websiteUrl?.startsWith("https://"))).toBe(true);
+  expect((await runDiscovery(source, { pool })).skippedDuplicate).toBe(7);
+  expect(await providerCount(pool)).toBe(1);
 });

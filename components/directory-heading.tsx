@@ -1,13 +1,17 @@
+import { carryNearby } from './nearby';
+import type { Nearby } from '@/lib/geo/nearby';
 import Link from 'next/link';
 import { CalendarDays, ChevronLeft, List } from 'lucide-react';
 import { useCommunity } from '@/lib/community-context';
 import { resumeAreaList } from '@/lib/use-list-history';
 
 export function DirectoryHeading({
+  near,
   calendar,
   switchHref,
   children,
 }: {
+  near?: Nearby;
   calendar?: boolean;
   switchHref?: string;
   children: React.ReactNode;
@@ -25,7 +29,7 @@ export function DirectoryHeading({
         {switchHref && (
           <Link
             href={switchHref}
-            onNavigate={() => resumeAreaList(switchHref)}
+            onNavigate={() => { resumeAreaList(switchHref); carryNearby(switchHref, near); }}
             className="inline-flex items-center min-h-11 gap-2 hover:underline"
           >
             <Icon aria-hidden size={16} />

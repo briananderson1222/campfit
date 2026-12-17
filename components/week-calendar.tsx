@@ -1,5 +1,6 @@
 "use client";
 
+import { distanceLabel, type Nearby } from '@/lib/geo/nearby';
 import { ProviderName } from "./provider-name";
 
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { TrustLegend } from "@/components/listing-confidence";
 import { routes } from "@/lib/routes";
 
 interface WeekCalendarProps {
+  near?: Nearby;
   camps: CalendarCamp[];
   selectedWeek?: string;
 }
@@ -29,7 +31,7 @@ const CATEGORY_BAR_COLORS: Record<CampCategory, string> = {
   OTHER: "bg-clay-300",
 };
 
-export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
+export function WeekCalendar({ near, camps, selectedWeek }: WeekCalendarProps) {
   const { slug: communitySlug } = useCommunity();
 
   return (
@@ -72,6 +74,7 @@ export function WeekCalendar({ camps, selectedWeek }: WeekCalendarProps) {
                     <TrustBadge camp={camp} variant="dot" className="shrink-0" />
                   </div>
                   <ProviderName camp={camp} />
+                  {near && camp.location && <p className="text-sm font-semibold">{distanceLabel(near, camp.location)}</p>}
                   <span className="text-xs text-bark-400 dark:text-cream-300">
                     {camp.city && camp.city + " · "}{CATEGORY_LABELS[primaryCategory(camp)]}
                   </span>

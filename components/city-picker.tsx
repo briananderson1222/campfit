@@ -1,5 +1,7 @@
 'use client';
 
+import { carryNearby } from './nearby';
+import { defaultRadius, zipPoint } from '@/lib/geo/nearby';
 import Link from 'next/link';
 import { ChevronRight, Map, MapPin, Search } from 'lucide-react';
 import { areaCards } from '@kontourai/directory';
@@ -16,6 +18,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
   const { query, setQuery, inputRef } = useSearchInput();
   useListHistory('cities', { query }, (saved) => setQuery(saved.query));
   const term = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  const origin = zipPoint(term);
   const count = communities.reduce((sum, area) => sum + area.count, 0);
   // A venue can sit outside its directory, particularly for overnight camps.
   // Offer city results independently from the surrounding area's examples.
@@ -56,7 +59,7 @@ export function CityPicker({ communities }: { communities: Community[] }) {
             ref={inputRef}
             aria-label="Search your city"
             type="search"
-            placeholder="Search by city or area"
+            placeholder="City, area or ZIP code" autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="city-picker-input w-full pl-12 pr-4 py-3 text-base sm:text-lg"
@@ -85,7 +88,14 @@ export function CityPicker({ communities }: { communities: Community[] }) {
             </div>
           </section>
         )}
-        {term && !filtered.length && !cities.length && (
+        {origin && (
+          <Link prefetch={false} className="btn-primary w-full min-h-12 gap-2" href={placesPath({})}
+            onNavigate={() => carryNearby(placesPath({}), { origin, zip: term, miles: defaultRadius })}>
+            <MapPin size={18} aria-hidden />Camps within {defaultRadius} miles of {term}
+          </Link>
+        )}
+        {!origin && /^\d+$/.test(term) && <p role="status">Enter a five-digit Colorado ZIP code or search by city.</p>}
+        {term && !/^\d+$/.test(term) && !filtered.length && !cities.length && (
           <p role="status" className="py-4 wrap-anywhere">
             No camps found for “{query}”. Try a nearby city.
           </p>

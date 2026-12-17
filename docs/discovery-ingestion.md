@@ -49,6 +49,12 @@ human review → approveProviderCandidate() — the ONLY path that creates a Pro
   never creates a Provider; `approveProviderCandidate` (transactional, row-locked,
   single-use) is the only path that does.
 
+### Denver camp programs
+
+The optional `denver-camp-programs` source uses [seven provider program pages](../data/discovery/denver-camp-programs.json) checked directly after comparing the Denver directory with CampUp on December 16, 2026. Silicon STEM Academy and SNÖBAHN each have multiple locations. Check individual venues before creating camps. CSU Spur has an interest form for 2027 and older examples. Wings Over the Rockies and Club Greenwood describe programs without confirmed 2027 dates. Never carry last year’s dates into this season.
+
+Run `pnpm discover --source denver-camp-programs --dry-run` to preview duplicate checks. Omit `--dry-run` to send eligible leads to staff review. This source is independent of the default municipal seed. It creates no published listing or provider approval.
+
 ## Running it
 
 ```sh

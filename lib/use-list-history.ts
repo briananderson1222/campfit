@@ -62,7 +62,7 @@ export function useListHistory<T extends { query: string }>(scope: string, value
       if (!persist) return;
       const marker = scope.startsWith('admin:')
         ? { id: entry }
-        : { at: snapshot.at, y: snapshot.y, id: entry, scope, value: { ...snapshot.value, query: '' } };
+        : { at: snapshot.at, y: snapshot.y, id: entry, scope, value: { ...snapshot.value, query: '', near: undefined } };
       try {
         history.replaceState({ ...history.state, campfitList: marker }, '');
       } catch {

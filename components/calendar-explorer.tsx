@@ -1,5 +1,7 @@
 "use client";
 
+import { NearbyFilter, useNearby } from './nearby';
+import { withinRadius, type Nearby } from '@/lib/geo/nearby';
 import { useListHistory } from "@/lib/use-list-history";
 import { venueCities } from "@/lib/venue";
 import { useSearchOutcome } from "./site-metrics";
@@ -41,38 +43,40 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const [selectedWeek, setSelectedWeek] = useState("");
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
+  const [near, setNear] = useNearby();
   const {query, setQuery, inputRef} = useSearchInput();
   const [expanded,setExpanded] = useState({ key:"",limit:20 });
   const [restoredSearch,setRestoredSearch] = useState("");
   const search = useDeferredValue(query.trim().toLowerCase());
-  const filteredCamps = useMemo(() => {
+  const { matches: filteredCamps, unknown } = useMemo(() => {
     const filters = {
       category: selectedCategory === "ALL" ? undefined : selectedCategory,
       campType: selectedType === "ALL" ? undefined : selectedType,
       ageGroup: selectedAge === AGE_FILTERS[0] ? undefined : selectedAge,
     };
-    return camps.filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
-      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search)));
-  }, [camps, selectedCategory, selectedAge, selectedType, index, search, city]);
-  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city]);
+    return withinRadius(camps.filter(camp => (!city || camp.city === city) && (index < 0 || camp.anchors[index]) &&
+      matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search))), near, camp => camp);
+  }, [camps, selectedCategory, selectedAge, selectedType, index, search, city, near]);
+  const resultKey = JSON.stringify([selectedCategory,selectedType,selectedAge.label,index,search,city,near]);
   const limit = expanded.key === resultKey ? expanded.limit : 20;
   useListHistory("calendar:"+slug+":"+SUMMER_YEAR,
-    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city,mode}, saved => {
+    {selectedCategory,selectedAge,selectedType,selectedWeek,query,limit,city,mode,near}, saved => {
       const age = AGE_FILTERS.find(a => a.label === saved.selectedAge.label) ?? AGE_FILTERS[0];
       const key = JSON.stringify([saved.selectedCategory,saved.selectedType,age.label,
-        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase(),saved.city]);
+        SUMMER_WEEKS.findIndex(w=>w.start===saved.selectedWeek),saved.query.trim().toLowerCase(),saved.city,saved.near]);
       setMode(saved.mode ?? "search");
       setCity(saved.city);
       setSelectedCategory(saved.selectedCategory);
       setSelectedType(saved.selectedType);
       setSelectedAge(age);
       setSelectedWeek(saved.selectedWeek);
+      setNear(saved.near);
       setQuery(saved.query);
       setExpanded({key,limit:saved.limit});
       setRestoredSearch(key);
     });
   const pending = search !== query.trim().toLowerCase();
-  useSearchOutcome(!!search || !!city || selectedCategory !== "ALL" || selectedType !== "ALL" ||
+  useSearchOutcome(!!near || !!search || !!city || selectedCategory !== "ALL" || selectedType !== "ALL" ||
     selectedAge !== AGE_FILTERS[0] || index >= 0, pending, resultKey, filteredCamps.length > 0, restoredSearch);
   const options = useMemo(() => classifications(camps), [camps]);
   const categories = [["ALL", "All Categories"], ...options.categories];
@@ -86,6 +90,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   ].filter(Boolean);
 
   function resetFilters() {
+    setNear(undefined);
     setCity("");
     setSelectedCategory("ALL");
     setSelectedType("ALL");
@@ -96,7 +101,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-1 sm:pt-4 pb-12">
-      <DirectoryHeading calendar switchHref={routes.community(slug)}>
+      <DirectoryHeading near={near} calendar switchHref={routes.community(slug)}>
         <p>{camps.length ? `Summer ${SUMMER_YEAR} · Check availability with the provider.` :
           `No summer dates are listed for ${displayName} yet.`}</p>
       </DirectoryHeading>
@@ -195,6 +200,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
           </div>
         </div>
       </SearchBar>
+      <NearbyFilter near={near} change={setNear} unknown={unknown} ready={ready} />
       <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
         <p role="status" className="text-sm font-semibold text-bark-400 py-2">
           Showing {Math.min(limit, filteredCamps.length)} of {filteredCamps.length > limit ? filteredCamps.length : camps.length}
@@ -235,7 +241,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
             <p className="text-sm mt-1">Try broadening your search</p>
           </div>
         ) : (
-          <CalendarRows limit={limit} onMore={() => setExpanded({key:resultKey,limit:limit+20})}
+          <CalendarRows near={near} limit={limit} onMore={() => setExpanded({key:resultKey,limit:limit+20})}
             camps={filteredCamps} week={selectedWeek} />
         )}
       </div>
@@ -247,9 +253,9 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   );
 }
 
-const CalendarRows = memo(function CalendarRows({camps,week,limit,onMore}: {camps: CalendarCamp[]; week:string; limit:number; onMore:()=>void}) {
+const CalendarRows = memo(function CalendarRows({near,camps,week,limit,onMore}: {near?: Nearby; camps: CalendarCamp[]; week:string; limit:number; onMore:()=>void}) {
   return <>
-    <WeekCalendar camps={camps.slice(0,limit)} selectedWeek={week} />
+    <WeekCalendar near={near} camps={camps.slice(0,limit)} selectedWeek={week} />
     {limit < camps.length && <div className="mt-5 text-center">
       <button className="btn-secondary" onClick={onMore}>
         Show {Math.min(20,camps.length-limit)} more camps

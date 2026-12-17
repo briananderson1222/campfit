@@ -1,3 +1,4 @@
+import { venuePoint } from '@/lib/geo/venue-point';
 import { SUMMER_WEEKS } from '@/lib/types';
 import { filterCamps } from '@/lib/camp-search';
 import { browseCamp } from '@/lib/browse-camp';
@@ -18,7 +19,7 @@ export const directory = cache(async (slug: string) => {
   const camps = await getDirectoryCamps(slug);
   const checks = await publicDateChecks(camps);
   const coverage = seasonCoverage(camps, checks);
-  const listings = camps.map((c) => ({ ...browseCamp(c), dateChecks: checkedDays(c, checks) }));
+  const listings = camps.map((c) => ({ ...browseCamp(c), location: venuePoint(c), dateChecks: checkedDays(c, checks) }));
   const rank = isVerifiedRankingEnabled()
     ? listingRank
     : (c: (typeof listings)[number]) => (seasonSessions(c).length ? 0 : 1);

@@ -1,3 +1,4 @@
+import { venuePoint } from '@/lib/geo/venue-point';
 import { statewide } from '@/lib/communities';
 import { DirectoryView } from '@/components/directory-view';
 import type { PlaceQuery } from '@/lib/places';
@@ -32,7 +33,7 @@ export default async function CommunityCalendarPage(
   if (params.community === statewide)
     return <DirectoryView community={statewide} query={await props.searchParams} calendar />;
   const camps = await loadCamps(params.community);
-  const summerCamps = camps.map(calendarCamp).filter(camp => camp.anchors.some(Boolean));
+  const summerCamps = camps.map(camp => calendarCamp({ ...camp, location: venuePoint(camp) })).filter(camp => camp.anchors.some(Boolean));
 
   return <CalendarExplorer camps={summerCamps} />;
 }

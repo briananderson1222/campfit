@@ -4,6 +4,8 @@ import { PlacesPicker } from './places-picker';
 import { placesPath, type Places } from '@/lib/places';
 import { WeekCalendar } from './week-calendar';
 import { calendarCamp } from '@/lib/browse-camp';
+import { NearbyFilter, useNearby } from './nearby';
+import { withinRadius, type Nearby } from '@/lib/geo/nearby';
 import { useListHistory } from "@/lib/use-list-history";
 import { useSearchOutcome } from './site-metrics';
 import { Fragment, memo, useDeferredValue, useMemo, useState } from "react";
@@ -40,6 +42,7 @@ const batch = 18;
 export function CampExplorer({ camps, coverage, initialWeek, initialCity, initialPlaces, calendar }: CampExplorerProps) {
   const { slug, displayName } = useCommunity();
   const ready = useHydrated();
+  const [near, setNear] = useNearby();
   const { query, setQuery, inputRef } = useSearchInput();
   const options = useMemo(() => browseOptions(camps), [camps]);
   const [mode, setMode] = useState<SearchMode>("search");
@@ -48,18 +51,19 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
     {...filters, sessionYear:SUMMER_YEAR, dateView:'summer'} : filters,[calendar,filters]);
   const search = useDeferredValue(query);
   const [sort, setSort] = useState("default");
-  const resultKey = JSON.stringify([filters, query, sort]);
+  const resultKey = JSON.stringify([filters, query, sort, near]);
   const [expanded, setExpanded] = useState({key:"", limit:batch});
   const limit = expanded.key === resultKey ? expanded.limit : batch;
   const [restoredSearch, setRestoredSearch] = useState("");
   useListHistory("camps:"+slug+":"+SUMMER_YEAR+":"+(initialWeek ?? "")+":"+(initialCity ?? "")+(initialPlaces ? ":places" : ""),
-    {filters,query,sort,mode,limit}, saved => {
+    {filters,query,sort,mode,limit,near}, saved => {
+      setNear(saved.near);
       setQuery(saved.query);
       setFilters(saved.filters);
       setSort(saved.sort);
       setMode(saved.mode ?? "search");
-      setExpanded({key:JSON.stringify([saved.filters,saved.query,saved.sort]),limit:saved.limit});
-      setRestoredSearch(JSON.stringify([saved.filters,saved.query]));
+      setExpanded({key:JSON.stringify([saved.filters,saved.query,saved.sort,saved.near]),limit:saved.limit});
+      setRestoredSearch(JSON.stringify([saved.filters,saved.query,saved.near]));
     });
   const reviews = reviewText(coverage);
   const weeks = useMemo(() => SUMMER_WEEKS.filter(week =>
@@ -69,8 +73,8 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   const activeFilters = [filters.week, filters.city || filters.neighborhood, filters.cities, filters.areas,
     filters.ageGroup, filters.campType, filters.maxCost, filters.category,
     filters.dayHours, filters.dateView || filters.sessionYear].filter(Boolean).length;
-  const results = useMemo(() => {
-    const rows = searchCamps(camps, { ...effective, query: search });
+  const { matches: results, unknown } = useMemo(() => {
+    const { matches: rows, unknown } = withinRadius(searchCamps(camps, { ...effective, query: search }), near, row => row.camp);
     if (sort === "name") rows.sort((a, b) => a.camp.name.localeCompare(b.camp.name, 'en'));
     if (sort === "date") rows.sort((a, b) =>
       (a.dates[0]?.startDate ?? "9999").localeCompare(b.dates[0]?.startDate ?? "9999"));
@@ -79,27 +83,28 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
       (lowestRate(b.camp.pricing, "PER_WEEK")?.amount ?? Infinity));
     if (sort === "opening") rows.sort((a, b) =>
       (a.camp.registrationOpenDate || "9999").localeCompare(b.camp.registrationOpenDate || "9999"));
-    return rows;
-  }, [camps, effective, search, sort]);
+    return { matches: rows, unknown };
+  }, [camps, effective, search, sort, near]);
 
-  const filtered = !!query.trim() || Object.values(filters).some(v => v !== undefined);
+  const inRange = useMemo(() => near ? withinRadius(camps, near, camp => camp).matches : camps, [camps, near]);
+  const filtered = !!near || !!query.trim() || Object.values(filters).some(v => v !== undefined);
   const calendarRows = useMemo(() => calendar
     ? results.slice(0, limit).map(({camp, dates}) => calendarCamp({...camp,schedules:dates})) : [],
     [calendar, results, limit]);
   const widenCity = !results.length && !!(filters.city || filters.cities || filters.areas) &&
-    filterCamps(camps,{...effective,city:undefined,cities:undefined,areas:undefined,query:search}).length > 0;
+    filterCamps(inRange,{...effective,city:undefined,cities:undefined,areas:undefined,query:search}).length > 0;
   const widenWeek = !results.length && !!filters.week &&
-    filterCamps(camps,{...effective,week:undefined,query:search}).length > 0;
-  useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search]), results.length > 0, restoredSearch,
+    filterCamps(inRange,{...effective,week:undefined,query:search}).length > 0;
+  useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search, near]), results.length > 0, restoredSearch,
     widenCity ? 'search_widen_city' : widenWeek ? 'search_widen_week' : undefined);
   const opening = results.reduce<BrowseCamp | undefined>((first, {camp}) =>
     camp.registrationStatus === 'COMING_SOON' && camp.registrationOpenDate &&
     (!first?.registrationOpenDate || camp.registrationOpenDate < first.registrationOpenDate) ? camp : first, undefined);
-  const clear = () => { setMode("search"); setQuery(""); setFilters({}); setExpanded({key:"",limit:batch}); };
+  const clear = () => { setNear(undefined); setMode("search"); setQuery(""); setFilters({}); setExpanded({key:"",limit:batch}); };
   const chip = (active: boolean) => cn("filter-chip", active ? "filter-chip-active" : "filter-chip-inactive");
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-1 sm:pt-4">
-      <DirectoryHeading calendar={calendar} switchHref={initialPlaces ? placesPath(filters,!calendar) :
+      <DirectoryHeading near={near} calendar={calendar} switchHref={initialPlaces ? placesPath(filters,!calendar) :
         weeks.length ? routes.communityCalendar(slug) : undefined}>
         {calendar ? <p>Summer {SUMMER_YEAR} · Check availability with the provider.</p> :
           <details className="group max-w-xl">
@@ -114,7 +119,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
       </DirectoryHeading>
       <SearchBar activeFilters={activeFilters} inputRef={inputRef} mode={mode} setMode={setMode}
         ready={ready} value={query} onChange={setQuery} count={results.length}
-        onReset={()=>setFilters({})} summary={activeFilters ? describePreferences(preferences(filters)) : ""}>
+        onReset={()=>{setFilters({}); setNear(undefined);}} summary={activeFilters ? describePreferences(preferences(filters)) : ""}>
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="grid grid-flow-col auto-cols-fr gap-2 empty:hidden">
             {weeks.length > 0 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
@@ -182,13 +187,14 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
         <CampFiltersPanel options={options} weeks={weeks} filters={filters} statewide={!!initialPlaces}
           onFiltersChange={setFilters}/>
       </SearchBar>
+      <NearbyFilter near={near} change={setNear} unknown={unknown} ready={ready} />
       <div className="flex flex-wrap items-center justify-between gap-x-3 mt-1">
         {!initialPlaces && <Link className="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-pine-700 dark:text-pine-200 hover:underline"
           href={placesPath({cities:filters.city?[filters.city]:undefined})}>
           <Map size={16} aria-hidden/>Multiple cities
         </Link>}
         {filtered && results.length > 0 && <button className="text-sm underline min-h-11" onClick={clear}>Clear all filters</button>}
-        {pending ? <p className="text-sm">Follow a camp for dates. Week and hour filters need a schedule.</p> :
+        {near ? <p className="text-sm">Clear distance to follow a search. Your location stays private.</p> : pending ? <p className="text-sm">Follow a camp for dates. Week and hour filters need a schedule.</p> :
           <FollowButton area={slug} name={displayName} filters={effective} options={options} restore={setFilters} hasQuery={!!query.trim()}/>}
       </div>
       <section aria-busy={query !== search} className="mt-1 pb-12">
@@ -201,7 +207,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
             <span className="max-sm:sr-only">Sort</span>
             <select disabled={!ready} value={sort} onChange={e => setSort(e.target.value)}
               className="input-field h-11 min-w-0 flex-1 px-2 py-2 text-sm font-normal sm:w-auto" aria-label="Sort camps">
-              <option value="default">Recommended</option>
+              <option value="default">{near ? 'Nearest first' : 'Recommended'}</option>
               <option value="date">Next session</option>
               <option value="opening">Registration opens</option>
               <option value="price">Lowest weekly price</option>
@@ -225,9 +231,9 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
         ) : calendar ? <>
-          <WeekCalendar camps={calendarRows} selectedWeek={filters.week}/>
+          <WeekCalendar near={near} camps={calendarRows} selectedWeek={filters.week}/>
           {limit < results.length && <button className="btn-secondary mt-5" onClick={()=>setExpanded({key:resultKey,limit:limit+batch})}>Show more camps</button>}
-        </> : <CampResults limit={limit} onMore={() => setExpanded({key:resultKey, limit:limit+batch})} rows={results} groupPending={sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
+        </> : <CampResults near={near} limit={limit} onMore={() => setExpanded({key:resultKey, limit:limit+batch})} rows={results} groupPending={!near && sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
       </section>
     </div>
   );
@@ -235,8 +241,9 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
 
 // Keep a crawlable, keyboard-accessible index even before JavaScript loads.
 // Searching and sorting always operate on the complete community.
-const CampResults = memo(function CampResults({ rows, weeklyOnly, groupPending, limit, onMore }: {
+const CampResults = memo(function CampResults({ near, rows, weeklyOnly, groupPending, limit, onMore }: {
   limit: number; onMore: () => void;
+  near?: Nearby;
   groupPending: boolean;
   rows: { camp: BrowseCamp; dates: BrowseCamp["schedules"] }[]; weeklyOnly: boolean;
 }) {
@@ -247,7 +254,7 @@ const CampResults = memo(function CampResults({ rows, weeklyOnly, groupPending, 
       {rows.slice(0, limit).map(({camp, dates}, index) => (
         <Fragment key={camp.id}>
           {index === divider && <h3 className="col-span-full text-lg font-bold mt-3">Waiting for {SUMMER_YEAR} dates</h3>}
-          <CampCard camp={camp} dates={dates} weeklyOnly={weeklyOnly}/>
+          <CampCard near={near} camp={camp} dates={dates} weeklyOnly={weeklyOnly}/>
         </Fragment>
       ))}
     </div>
