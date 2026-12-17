@@ -4,6 +4,9 @@ import { getPool } from '@/lib/db';
 import { POST } from '@/app/api/admin/camps/[campId]/route';
 import { getDirectoryHistory } from '@/lib/admin/directory-repository';
 import { getProviderReview } from '@/lib/admin/provider-review';
+import { getCampBySlug } from '@/lib/camp-repository';
+import { registrationSeason } from '@/lib/registration-season';
+import { denverDate } from '@/lib/types';
 import { deriveCampAndSessionVerification } from '@/lib/admin/verification-authority';
 
 const actor = vi.hoisted(() => ({ id: 'staff', email: 'staff@example.test' }));
@@ -59,6 +62,19 @@ it('requires an explicit signed-in confirmation and derives the result from the 
     evidenceType: 'human_attestation', collectedBy: actor.email, sourceRef: 'https://example.test',
     metadata: { version, reviewKind: 'provider-review' },
   });
+});
+
+it('brings a status saved last season into this one when staff confirm the whole listing', async () => {
+  await seed();
+  const db = getTestPool();
+  const shown = async () => (await getCampBySlug('test'))!.registrationStatus;
+  await db.query(`UPDATE "Camp" SET "registrationSeason"=2020 WHERE id='test'`);
+  expect(await shown()).toBe('UNKNOWN');
+  const version = (await getProviderReview('test', 'denver'))!.version;
+  expect((await submit(version)).status).toBe(200);
+  expect((await db.query(`SELECT "registrationSeason" AS season FROM "Camp" WHERE id='test'`)).rows[0].season)
+    .toBe(registrationSeason(denverDate(), { campType: 'SUMMER_DAY', campTypes: [] }));
+  expect(await shown()).toBe('OPEN');
 });
 
 it.each([
