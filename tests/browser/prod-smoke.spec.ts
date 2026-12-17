@@ -29,6 +29,12 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
     expect(directory?.headers()['x-campfit-revision'], 'Live release').toBe(process.env.EXPECTED_RELEASE_SHA);
   }
   await expect(page.getByRole('heading').first()).toBeVisible();
+  // Leaving the directory cancels icons still downloading, so those aborts
+  // are ignored below. Check here that an icon is really served.
+  const icon = await page.locator('img[src^="/provider-icon/"]').first().getAttribute('src');
+  const served = await page.request.get(icon!);
+  expect(served.ok(), 'provider icon status ' + served.status()).toBe(true);
+  expect(served.headers()['content-type']).toMatch(/^image\//);
   await expect(page.getByLabel('Sort camps')).toBeEnabled();
   await page.getByLabel('Sort camps').selectOption('price');
   await expect(page.getByText(/Camps without a weekly rate appear last/)).toBeVisible();
@@ -463,6 +469,10 @@ function isIgnorableRequestFailure(request: Request) {
   // The exact script endpoints are checked independently before navigation.
   if (failure.includes('ERR_ABORTED') && request.resourceType() === 'script' &&
     /^\/_vercel\/(speed-)?insights\/script\.js$/.test(new URL(url).pathname)) return true;
+  // A navigation cancels provider icons that are still downloading. The
+  // directory check above fetches one icon and requires an image.
+  if (failure.includes('ERR_ABORTED') && request.resourceType() === 'image' &&
+    new URL(url).pathname.startsWith('/provider-icon/')) return true;
   return failure.includes('ERR_ABORTED') && (url.includes('_rsc=') || request.resourceType() === 'fetch');
 }
 
