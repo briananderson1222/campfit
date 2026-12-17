@@ -8,7 +8,7 @@ import { registrationDateInQuote } from '@/lib/ingestion/session-year';
 import { validRegistrationDay } from '@/lib/admin/proposal-classification';
 import { classifyError, failureReason } from '@/lib/admin/crawl-error-kind';
 import { getPool } from '@/lib/db';
-import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
+import { getQueueSummary, OPEN_CRAWL_ISSUE_SQL, RECENT_CRAWL_ISSUES_SQL, REGISTRATION_ENDED_SQL, WEBSITE_SQL, PENDING_SQL } from '@/lib/admin/crawl-queue';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { countCategories, DATE_HOLDS, DATE_READ_ERRORS, enterPublicReporting, publicErrorCode } from './public-report';
 
@@ -66,6 +66,17 @@ async function report() {
         count(*) FILTER (WHERE c."dataConfidence" = 'PLACEHOLDER')::int AS placeholders
       FROM "Camp" c WHERE ${ACTIVE_CAMP_SQL}`);
     log('Directory', JSON.stringify(directory));
+    // How many public listings hold a status saved for a season that is over,
+    // and how many of those have sessions a family could still pick.
+    const { rows: [seasons] } = await client.query(`
+      SELECT count(*) FILTER (WHERE c."registrationSeason" IS NOT NULL)::int AS tagged,
+        count(*) FILTER (WHERE ${REGISTRATION_ENDED_SQL})::int AS ended,
+        count(*) FILTER (WHERE ${REGISTRATION_ENDED_SQL} AND EXISTS (SELECT FROM "CampSchedule" s
+          WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+            AND coalesce(s."endDate",s."startDate") >= (now() AT TIME ZONE 'America/Denver')::date))::int AS ended_with_sessions,
+        count(*) FILTER (WHERE c."registrationSeason" IS NULL AND c."registrationStatus" <> 'UNKNOWN')::int AS untagged_status
+      FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL}`);
+    log('Registration seasons', JSON.stringify(seasons));
     if (schema.crawl) log('Queue', JSON.stringify(await getQueueSummary(undefined, client)));
     const { rows: [reviews] } = await client.query(`
       SELECT count(*)::int AS proposals,

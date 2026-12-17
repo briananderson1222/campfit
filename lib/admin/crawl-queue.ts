@@ -35,6 +35,13 @@ export const OPENING_DUE_SQL = `(c."directoryStatus"='PUBLISHED' AND c."registra
   AND ${OPENING_INSTANT_SQL} BETWEEN now()-interval '36 hours' AND now()
   AND greatest(c."lastCrawlAttemptAt",c."lastCrawledAt",'-infinity') < ${OPENING_INSTANT_SQL}
   AND greatest(c."lastCrawlAttemptAt",c."lastCrawledAt",'-infinity') < now()-interval '2 hours')`;
+// The saved status and dates describe a season that is over. See migration 043.
+// A coming opening or closing date is still in force whatever its tag says.
+// Keep in step with registrationEnded in lib/public-availability.ts.
+const today = `(now() AT TIME ZONE 'America/Denver')::date`;
+export const REGISTRATION_ENDED_SQL = `(c."registrationSeason" < registration_season(${today}, c."campTypes", c."campType"::text)
+  AND coalesce(c."registrationOpenDate" >= ${today}, false) IS FALSE
+  AND coalesce(c."registrationCloseDate" >= ${today}, false) IS FALSE)`;
 export const SOURCE_CHANGED_SQL = `EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
     AND fix."fieldName" IN ('websiteUrl','programHeading') AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt"))`;
 export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'

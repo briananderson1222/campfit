@@ -117,6 +117,8 @@ export interface Camp {
   registrationOpenTime: string | null;
   registrationCloseDate?: string | null;
   registrationStatus: RegistrationStatus;
+  /** The season these registration facts describe, named for the year it ends in. */
+  registrationSeason?: number | null;
 
   dataConfidence: DataConfidence;
   lastVerifiedAt: string | null;

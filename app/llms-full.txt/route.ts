@@ -1,3 +1,4 @@
+import { registrationSeasonLabel } from "@/lib/registration-season";
 import { venueCity } from '@/lib/venue';
 import { directory } from '@/lib/communities';
 /**
@@ -100,7 +101,8 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
   }
 
   if (camp.registrationOpenDate) {
-    lines.push(`**Registration opens:** ${camp.registrationOpenDate}${camp.registrationOpenTime ? ` at ${camp.registrationOpenTime} MT` : ""}`);
+    const season = camp.registrationSeason ? ` (${registrationSeasonLabel(camp.registrationSeason, camp)})` : "";
+    lines.push(`**Registration opens:** ${camp.registrationOpenDate}${camp.registrationOpenTime ? ` at ${camp.registrationOpenTime} MT` : ""}${season}`);
     lines.push(``);
   }
 

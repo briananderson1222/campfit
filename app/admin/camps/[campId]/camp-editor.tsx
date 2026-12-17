@@ -28,7 +28,8 @@ import {
 import { FieldTimelineNote } from '@/components/admin/field-timeline';
 import type { FieldTimeline } from '@/lib/admin/field-metadata';
 
-import type { FieldSource } from '@/lib/types';
+import { denverDate, type CampType, type FieldSource } from '@/lib/types';
+import { registrationSeasonChoices, registrationSeasonLabel } from '@/lib/registration-season';
 
 interface Camp {
   id: string; name: string; slug: string; communitySlug: string; archivedAt?: string | null;
@@ -46,6 +47,7 @@ interface Camp {
   interestingDetails: string | null; city: string | null; neighborhood: string | null;
   address: string | null; lunchIncluded: boolean | null;
   registrationOpenDate: string | null; registrationOpenTime: string | null; registrationCloseDate: string | null; registrationStatus: string | null;
+  registrationSeason?: number | null;
   dataConfidence: string | null; lastVerifiedAt: string | null;
   fieldSources: Record<string, FieldSource> | null;
   fieldTimeline?: Record<string, FieldTimeline>;
@@ -410,6 +412,40 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
 }
 
 // ── Editable field (generic) ──────────────────────────────────────────────────
+
+// Which season the status and dates above describe. Saving any of them sets
+// it. Staff change it here when a provider opens next season early.
+function RegistrationSeasonField({ camp }: { camp: Camp }) {
+  const { saving, error, saveJson } = useAdminSave();
+  const kind = { campType: (camp.campType ?? 'SUMMER_DAY') as CampType, campTypes: camp.campTypes as CampType[] };
+  const choices = registrationSeasonChoices(kind);
+  const saved = camp.registrationSeason ?? null;
+  const ended = saved != null && saved < choices[1].season &&
+    !((camp.registrationOpenDate ?? '') >= denverDate()) && !((camp.registrationCloseDate ?? '') >= denverDate());
+  return (
+    <div id="camp-registrationSeason">
+      <dt className="text-xs text-bark-300 font-semibold uppercase tracking-wide mb-0.5">
+        <label htmlFor="registration-season">Registration details describe</label>
+      </dt>
+      <dd>
+        <select id="registration-season" disabled={saving} value={saved ?? ''} aria-describedby="registration-season-note"
+          onChange={(event) => saveJson(`/api/admin/camps/${camp.id}`, { registrationSeason: event.target.value || null })}
+          className="text-sm border rounded px-2 py-1.5 border-cream-300 dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200">
+          <option value="">Not recorded</option>
+          {saved != null && !choices.some(c => c.season === saved) &&
+            <option value={saved}>{registrationSeasonLabel(saved, kind)}</option>}
+          {choices.map(c => <option key={c.season} value={c.season}>{c.label}</option>)}
+        </select>
+        <p id="registration-season-note" className="mt-1 text-xs text-bark-400 dark:text-cream-400">
+          {ended
+            ? 'That season is over. Save the current status, or choose the current season if it still applies.'
+            : 'Set when the status or dates are saved or approved.'}
+        </p>
+        {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+      </dd>
+    </div>
+  );
+}
 
 function EditableField({
   campId, field, label, value, type = 'text', onAttest, isAttested,
@@ -798,6 +834,7 @@ export function CampEditor({
           <EditableField campId={camp.id} field="registrationOpenDate" label="Registration Open Date" value={camp.registrationOpenDate} type="date" timeline={fieldTimeline.registrationOpenDate} />
           <EditableField campId={camp.id} field="registrationOpenTime" label="Registration opening time (Mountain time, AM or PM)" value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
           <EditableField campId={camp.id} field="registrationCloseDate" label="Registration Close Date" value={camp.registrationCloseDate} type="date" timeline={fieldTimeline.registrationCloseDate} />
+          <RegistrationSeasonField key={String(camp.registrationSeason)} camp={camp} />
           {/* dataConfidence is derived (lib/admin/verification-authority.ts is the sole computer of it) — read-only here; MarkVerifiedButton above is the only UI action that can move it. */}
           <ReadOnlyField label="Data Confidence" value={camp.dataConfidence} field="dataConfidence" timeline={fieldTimeline.dataConfidence} />
           <EditableField campId={camp.id} field="lunchIncluded" label="Lunch Included" value={camp.lunchIncluded} type="boolean" timeline={fieldTimeline.lunchIncluded} />
