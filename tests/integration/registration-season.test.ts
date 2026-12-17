@@ -132,3 +132,36 @@ it('agrees with the application on which details have ended, and shows families 
   expect(await getCampBySlug('untagged')).toMatchObject({ registrationStatus: 'OPEN' });
   expect(await getCampBySlug('old-but-ahead')).toMatchObject({ registrationStatus: 'COMING_SOON', registrationOpenDate: ahead });
 });
+
+it('takes a recorded confirmation of the status as a statement about that day’s season', async () => {
+  const last = current('SUMMER_DAY') - 1;
+  for (const id of ['reviewed', 'withdrawn', 'other-field', 'cleared', 'older'])
+    await add(id, 'SUMMER_DAY', ',"registrationStatus","registrationSeason"', `,'${id === 'cleared' ? 'UNKNOWN' : 'OPEN'}',${id === 'cleared' ? 'NULL' : last}`);
+  const claim = (camp: string, field = 'registrationStatus') => `camp.${camp}.field.${field}`;
+  await db().query(`INSERT INTO "SurfaceClaimDefinition"(id,"subjectType","subjectId","claimType","fieldOrBehavior")
+    SELECT x, 'camp', split_part(x,'.',2), 'scalar-field', split_part(x,'.',4) FROM unnest($1::text[]) x`,
+    [[claim('reviewed'), claim('withdrawn'), claim('other-field', 'description'), claim('cleared'), claim('older')]]);
+  const event = (camp: string, status: string, at = 'now()', field?: string) => db().query(
+    `INSERT INTO "SurfaceVerificationEvent"("claimId",status,type,actor,method,"createdAt")
+     VALUES ($1,$2::"SurfaceTrustStatus",'verification','staff@example.test','provider-review',${at})`, [claim(camp, field), status]);
+  await event('reviewed', 'assumed');
+  await event('withdrawn', 'proposed');
+  await event('other-field', 'verified', 'now()', 'description');
+  await event('cleared', 'verified');
+  await event('older', 'verified', `'2020-07-01T12:00:00Z'`);
+  expect(await season('reviewed')).toBe(current('SUMMER_DAY'));
+  expect(await season('withdrawn')).toBe(last);
+  expect(await season('other-field')).toBe(last);
+  expect(await season('cleared')).toBeNull();
+  // An old confirmation never moves a listing back.
+  expect(await season('older')).toBe(last);
+
+  // The same rule for confirmations recorded before the trigger existed.
+  const sql = fs.readFileSync(path.join(__dirname, '../../prisma/migrations/044_confirmed_registration_season.sql'), 'utf8');
+  const backfill = /WITH confirmed AS[\s\S]*$/.exec(sql)![0];
+  await db().query(`UPDATE "Camp" SET "registrationSeason"=${last} WHERE "registrationSeason" IS NOT NULL`);
+  await db().query(backfill);
+  expect(await season('reviewed')).toBe(current('SUMMER_DAY'));
+  expect([await season('withdrawn'), await season('other-field'), await season('older'), await season('cleared')]).toEqual([last, last, last, null]);
+  expect(await getCampBySlug('reviewed')).toMatchObject({ registrationSeason: current('SUMMER_DAY') });
+});
