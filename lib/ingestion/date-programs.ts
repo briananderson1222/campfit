@@ -521,6 +521,7 @@ const schools = [
 export const calendarPages = [
   'https://www.shredderski.com/holiday-camps',
   'https://aerialcirqueoverdenver.com/aerial-camps/',
+  'https://aerialcirqueoverdenver.com/aerial-dance-summer-camp/',
 ];
 
 export function dateProgram(url: string, area: string, slug: string, storedName: string) {
@@ -568,7 +569,20 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
         ages: '',
         reader: 'momence',
         // Host, the Denver studio and its "Summer camp" tag in the page's booking widget.
-        feed: { host: 45747, location: 40159, tag: 104986, site: 'DENVER' },
+        feed: { host: 45747, location: 40159, tags: [104986], titles: 'summer', site: 'DENVER' },
+      } as const;
+    if (
+      slug === 'holiday-aerial-dance-camp' &&
+      name === 'Holiday Aerial Dance Camp' &&
+      url === 'https://aerialcirqueoverdenver.com/aerial-dance-summer-camp/'
+    )
+      return {
+        heading: name,
+        city: 'Denver',
+        ages: '',
+        reader: 'momence',
+        // The same studio's "Holiday camp" and "Spring break camp" tags.
+        feed: { host: 45747, location: 40159, tags: [143548, 105585], titles: 'breaks', site: 'DENVER' },
       } as const;
     if (
       slug === 'rocky-mountain-quilt-museum-kids-kamp' &&
