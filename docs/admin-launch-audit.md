@@ -167,7 +167,7 @@ When a camp appears twice under different names, open **Compare camps on this si
 
 Go to **Crawling → Crawl monitor → Schedule and AI settings → AI response limits** as a site admin. Changes apply to subsequent existing-camp refreshes, including manual retries while the daily schedule is off. The weekly source sweep runs separately. A server override can take precedence on a particular runner.
 
-- **Learn only** starts standard reads at 2,048 output tokens per section and focused retries at 4,096. It records counts from the normal calls and suggests changes. It never repeats a call to collect a sample.
+- **Learn only** starts standard reads and focused retries at 4,096 output tokens per section. It records counts from the normal calls and suggests changes. It never repeats a call to collect a sample.
 - **Automatic** uses the latest measured read for the same URL, configured model and type of extraction. A provider cutoff doubles the next ceiling up to 8,192. Three consecutive complete reports with peaks at or below 40% allow one step down, bounded by the starting limit. Returning from a manual ceiling uses the observed peak when available. History covers up to 2,000 measured page reads in the last 100 finished runs within 30 days.
 - **Fixed** sets one ceiling for every section, including focused retries. A large ceiling permits a longer answer. The model may finish earlier. Input tokens and other provider costs are separate. The existing page, time and total usage safeguards still apply.
 

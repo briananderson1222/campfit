@@ -44,8 +44,8 @@ describe("application-owned extraction runtime composition", () => {
     expect(resolved.model).toBe("glm-5.2");
   });
 
-  it("gives focused retries more output room and respects the operator override", () => {
-    expect(resolveExtractionProvider().maxTokens).toBe(2048);
+  it("starts standard reads and focused retries at 4,096 tokens and respects the operator override", () => {
+    expect(resolveExtractionProvider().maxTokens).toBe(4096);
     expect(resolveExtractionProvider(true).maxTokens).toBe(4096);
     expect(resolveExtractionProvider(true,8192,'glm-5.4')).toMatchObject({maxTokens:8192,model:'glm-5.4'});
     expect(resolveExtractionProvider(false,4096,'glm-5.4').model).toBe('glm-5.2');

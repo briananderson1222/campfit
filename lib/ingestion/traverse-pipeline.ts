@@ -480,6 +480,12 @@ export const DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE = 40;
  * verbose/non-English page with a worse chars-per-token ratio). Tighten via
  * `TraversePipelineDeps.maxTotalTokens` for an operator-chosen budget below
  * this backstop.
+ *
+ * 2026-12: the standard answer limit is 4,096 and can rise to 8,192
+ * (response-budget.ts), above the 2,048 used in the arithmetic above. Reads
+ * now send 12,000-character chunks, about 3,000 tokens, so a full 40-call
+ * run at the highest limit is about 40 * (3_000 + 8_192) = 447_680 tokens,
+ * still under this ceiling.
  */
 export const DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE = 450_000;
 

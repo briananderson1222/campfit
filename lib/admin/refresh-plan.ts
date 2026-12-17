@@ -3,7 +3,7 @@ import { monitorEligible } from '@/lib/ingestion/program-moves';
 import { dateRetryProgram } from './date-retry';
 import registry from '../../.datum/config.json';
 import { budgetHistory } from './budget-history';
-import { responseLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
+import { responseLimit, standardLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
 import { discoveryRoot, unrelatedSchedule } from '@/lib/ingestion/date-links';
 import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
@@ -139,12 +139,15 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   const budget = read?.budget;
   const nextBudget = !dateOnly && !hold && !row.changed && row.tried && problem === 'EXTRACTION_FAILED' &&
     failureReason(row.error!) === 'Model output cut short' && row.websiteUrl &&
-    budget?.mode === 'auto' && budget.focused === false && budget.cutoffs > 0 && budget.errors === 0 &&
+    // A read with no measured call recommends the starting limit. That is not a cut-off.
+    budget?.mode === 'auto' && budget.focused === false && budget.calls > 0 && budget.cutoffs > 0 && budget.errors === 0 &&
     !process.env.TRAVERSE_MAX_TOKENS && !process.env.TRAVERSE_RUNTIME_PROFILES && !process.env.TRAVERSE_ROLE &&
     budget.model === (process.env.TRAVERSE_MODEL || registry.roles['extraction-default'].split('@')[0])
+    // A later complete read of the same page settles it, whatever limit it used.
+    && usage.find((s) => s.url === row.websiteUrl && s.budget.model === budget.model && !s.budget.focused && s.budget.calls > 0)?.budget.cutoffs
     ? responseLimit(usage, row.websiteUrl, budget.model, false)
     : 0;
-  const retry = read && budget && row.websiteUrl && [2048, 4096].includes(budget.limit) && nextBudget > budget.limit &&
+  const retry = read && budget && row.websiteUrl && [2048, standardLimit].includes(budget.limit) && nextBudget > budget.limit &&
     nextBudget === responseLimit([{ url: row.websiteUrl, budget }], row.websiteUrl, budget.model, false)
     ? { started: new Date(read.started).toISOString(), from: budget.limit, to: nextBudget, model: budget.model }
     : null;
