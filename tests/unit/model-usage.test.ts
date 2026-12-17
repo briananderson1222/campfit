@@ -24,8 +24,10 @@ it('totals reads by day, crawl and provider site, and projects the month from th
   expect(summary.days.map((d) => [d.day, d.reads, d.output])).toEqual([['2026-12-17', 2, 3500], ['2026-12-15', 1, 500], ['2026-11-30', 1, 1000]]);
   expect(summary.runs.map((r) => [r.run, r.output])).toEqual([['run-1', 3500], ['run-0', 500], ['run-old', 1000]]);
   expect(summary.sites.map((s) => [s.site, s.reads, s.perRead, s.failedReads])).toEqual([['riverside.example', 3, 1500, 1], ['other.example', 1, 500, 1]]);
-  // 4,000 answer tokens in the first 17 days of a 31-day month.
-  expect(summary.month).toMatchObject({ label: '2026-12', reads: 3, output: 4000, projectedOutput: Math.round((4000 / 17) * 31) });
+  // 4,000 answer tokens over Dec 15 to 17, the three measured days, with 14 days left in the month.
+  expect(summary.month).toMatchObject({ label: '2026-12', reads: 3, output: 4000, measuredDays: 3, projectedOutput: Math.round(4000 + (4000 / 3) * 14) });
+  // Nothing measured this month: no projection.
+  expect(summarizeUsage([read({ started: '2026-11-20T18:00:00.000Z' })], now).month).toMatchObject({ output: 0, measuredDays: 0, projectedOutput: 0 });
   expect(siteOf('not a url')).toBe('unknown');
 });
 
@@ -45,6 +47,7 @@ it('renders the report, saying plainly when input tokens are only partly recorde
   expect(html).toContain('Answer tokens, 30 days');
   expect(html).toContain('7,500');
   expect(html).toContain('1 of 2 hit their answer limit');
+  expect(html).toContain('by month end at the pace of the last 1 day');
   expect(html).toContain('Input tokens (the page text sent to the model) are recorded from recent reads onward.');
   expect(html).toContain('9,000 (1 of 2 reads)');
   expect(html).toContain('href="/admin/camps/big"');

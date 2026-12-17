@@ -76,8 +76,12 @@ export function summarizeUsage(reads: readonly UsageRead[], now = new Date()) {
     thisMonth.input += sum.input;
     thisMonth.inputReads += sum.inputReads;
   }
-  const elapsed = Number(today.slice(8));
+  // Pace is measured from the first day this month that has a read. Counting
+  // the days before measurement began would understate it.
+  const first = [...days.keys()].filter((day) => day.startsWith(month)).sort()[0];
+  const measuredDays = first ? Number(today.slice(8)) - Number(first.slice(8)) + 1 : 0;
   const length = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+  const remaining = length - Number(today.slice(8));
   return {
     total,
     usual,
@@ -94,8 +98,9 @@ export function summarizeUsage(reads: readonly UsageRead[], now = new Date()) {
     month: {
       label: month,
       ...thisMonth,
-      // A straight-line estimate from the days so far. Batches vary, so read it as a guide.
-      projectedOutput: Math.round((thisMonth.output / elapsed) * length),
+      measuredDays,
+      // The total so far plus the same daily pace for the days left. Batches vary, so read it as a guide.
+      projectedOutput: measuredDays ? Math.round(thisMonth.output + (thisMonth.output / measuredDays) * remaining) : 0,
     },
   };
 }
