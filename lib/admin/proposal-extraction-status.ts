@@ -117,6 +117,11 @@ export function storedDroppedEntries(rawExtraction: Record<string, unknown> | nu
   return storedFieldList(rawExtraction?.droppedEntries);
 }
 
+/** Dated phrases the page showed that the extraction's text did not contain (`rawExtraction.unreadDates`). */
+export function storedUnreadDates(rawExtraction: Record<string, unknown> | null | undefined): string[] {
+  return storedFieldList(rawExtraction?.unreadDates);
+}
+
 /** Programs a multi-program page listed, when the extraction could not separate them into items. */
 export function storedMultiProgram(rawExtraction: Record<string, unknown> | null | undefined): { names: string[]; withheldFields: string[] } | null {
   const stored = rawExtraction?.multiProgram;
