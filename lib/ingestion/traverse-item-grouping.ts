@@ -58,6 +58,7 @@ import { assignGlobalItemIndices, hasMixedItemIndices } from "./traverse-item-in
 export { assignGlobalItemIndices } from "./traverse-item-indices";
 import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
+import { ownDateLine } from "./session-own-line";
 import { hasImpossibleSessionDay, registrationDateInQuote, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
 import {
   CAMP_TARGET_SCHEMA,
@@ -962,6 +963,34 @@ export function assembleItems(
       }
       return { row, yearCitation: found.citation };
     });
+    // Sessions that all cite one text (a section heading) are each given the
+    // line that states their own days, when exactly one line does
+    // (session-own-line.ts). The shared text stays as the source of the year.
+    const cited = new Map<string, Set<string>>();
+    for (const { row } of yearResolvedRows) {
+      const [start, end] = [row.get("startDate"), row.get("endDate")];
+      const quote = (start ?? end)?.excerpt;
+      if (quote && start && !start.refused) cited.set(quote, (cited.get(quote) ?? new Set()).add(`${start.candidateValue}|${end?.candidateValue ?? ""}`));
+    }
+    let ownLines = 0;
+    if (options.preparedText) {
+      for (const entry of yearResolvedRows) {
+        const [start, end] = [entry.row.get("startDate"), entry.row.get("endDate")];
+        if (!start || start.refused || end?.refused || (cited.get(start.excerpt)?.size ?? 0) < 2) continue;
+        if (end && end.excerpt !== start.excerpt) continue;
+        const own = ownDateLine(options.preparedText, String(start.candidateValue), end ? String(end.candidateValue) : null);
+        if (!own || own.excerpt === start.excerpt) continue;
+        const row = new Map(entry.row);
+        row.set("startDate", { ...start, ...own });
+        if (end) row.set("endDate", { ...end, ...own });
+        entry.row = row;
+        (entry as { yearCitation?: YearCitation }).yearCitation ??= { excerpt: start.excerpt, locator: start.locator };
+        ownLines++;
+      }
+    }
+    if (ownLines > 0) {
+      operatorWarnings.push(`${ownLines} session${ownLines === 1 ? "" : "s"} cited the same text as another session. Each is shown with the page line that states its own dates.`);
+    }
     const refusedScheduleFields = refusedIn(yearResolvedRows.map(({ row }) => row));
     refuse("schedules", refusedScheduleFields, false);
     if (refusedScheduleFields.some(fp => hasImpossibleSessionDay(fp.excerpt))) {
