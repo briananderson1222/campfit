@@ -249,6 +249,32 @@ afterAll(async () => {
 });
 
 describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () => {
+  it('reads an unchanged page once more when the listing still lacks dates or a price from an earlier read', async () => {
+    const ids: Record<string, string> = {};
+    for (const name of ['complete', 'undated', 'unpriced', 'recent', 'reviewing'])
+      ids[name] = await seedCamp({ name, websiteUrl: `https://${name}.example.test/` });
+    await pool.query(`UPDATE "Camp" SET "lastExtractedContentDigest"='sha256:same', "lastCrawledAt"='2026-12-01T00:00:00Z'`);
+    await pool.query(`UPDATE "Camp" SET "lastCrawledAt"='2026-12-19T00:00:00Z' WHERE id=$1`, [ids.recent]);
+    await pool.query(
+      `INSERT INTO "CampSchedule" ("campId", label, "startDate", "endDate")
+       SELECT id, 'Week 1', current_date + 30, current_date + 34 FROM "Camp" WHERE id = ANY($1)`, [[ids.complete, ids.unpriced]]);
+    await pool.query(
+      `INSERT INTO "CampPricing" ("campId", label, amount, unit)
+       SELECT id, 'Week', 300, 'PER_WEEK' FROM "Camp" WHERE id = ANY($1)`, [[ids.complete, ids.undated]]);
+    await pool.query(
+      `INSERT INTO "CampChangeProposal" ("campId", "sourceUrl", "proposedChanges", "overallConfidence", status)
+       VALUES ($1, 'https://reviewing.example.test/', '{"description":{"old":"","new":"x"}}', 0.9, 'PENDING')`, [ids.reviewing]);
+    const prior = new Map<string, unknown>();
+    runTraverseRecrawlForCamp.mockImplementation(async (options: { campId: string; priorContentFingerprint?: string | null }) => {
+      prior.set(options.campId, options.priorContentFingerprint ?? null);
+      return errorRecrawlResult('fixture-stop');
+    });
+    await runCrawlPipeline({ triggeredBy: 'test:under-read', trigger: 'SCHEDULED', campIds: Object.values(ids), concurrency: 1 });
+    const seen = Object.fromEntries(Object.entries(ids).map(([name, id]) => [name, prior.get(id)]));
+    // Complete, read since the fix, or already waiting on a reviewer: the unchanged page is skipped as before.
+    expect(seen).toEqual({ complete: 'sha256:same', undated: null, unpriced: null, recent: 'sha256:same', reviewing: 'sha256:same' });
+  });
+
   it('reads a status saved for a finished season as unknown, so a fresh read proposes the current one', async () => {
     const ended = await seedCamp({ name: 'Last Season Camp', websiteUrl: 'https://ended.example.test/' });
     const live = await seedCamp({ name: 'This Season Camp', websiteUrl: 'https://live.example.test/' });

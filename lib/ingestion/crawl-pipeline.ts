@@ -397,6 +397,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
                   FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalDecidedSinceCrawl",
                EXISTS (SELECT 1 FROM "CampChangeLog" cl WHERE cl."campId" = c.id AND c."lastCrawledAt" IS NOT NULL AND cl."changedAt" > c."lastCrawledAt") AS "changedSinceCrawl",
+               ${UNDER_READ_SQL} AS "underRead",
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
@@ -431,6 +432,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
                   FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalDecidedSinceCrawl",
                EXISTS (SELECT 1 FROM "CampChangeLog" cl WHERE cl."campId" = c.id AND c."lastCrawledAt" IS NOT NULL AND cl."changedAt" > c."lastCrawledAt") AS "changedSinceCrawl",
+               ${UNDER_READ_SQL} AS "underRead",
                COALESCE(p."requiresRender", false) AS "requiresRender"
          FROM "Camp" c
          LEFT JOIN "Provider" p ON p.id = c."providerId"
@@ -513,7 +515,15 @@ const SHARED_PAGE_SQL = `EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.
 const SEASON_REGISTRATION_SQL = `CASE WHEN ${REGISTRATION_ENDED_SQL} THEN 'UNKNOWN' ELSE c."registrationStatus" END AS "registrationStatus",
                CASE WHEN ${REGISTRATION_ENDED_SQL} THEN NULL ELSE c."registrationOpenDate" END AS "registrationOpenDate",
                CASE WHEN ${REGISTRATION_ENDED_SQL} THEN NULL ELSE c."registrationCloseDate" END AS "registrationCloseDate"`;
-type KnownCampRow = Camp & { sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
+// Until the afternoon of 17 December 2026 a fact was dropped whenever the
+// model quoted the page's words without its formatting (quote-match.ts). A
+// listing still missing coming dates or a price may have lost them that way,
+// so its page is read once more even if the text has not changed.
+const UNDER_READ_SQL = `(c."lastCrawledAt" < timestamptz '2026-12-17 21:50:00+00' AND (
+                 NOT EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
+                   AND COALESCE(s."endDate", s."startDate") >= (now() AT TIME ZONE 'America/Denver')::date)
+                 OR NOT EXISTS (SELECT 1 FROM "CampPricing" pr WHERE pr."campId" = c.id)))`;
+type KnownCampRow = Camp & { underRead?: boolean; sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
 
 /**
  * The fingerprint a crawl may skip extraction on, or null when it must
@@ -525,17 +535,19 @@ type KnownCampRow = Camp & { sharedPage?: boolean; id: string; name: string; web
  *    proposed again (once; that crawl then becomes the last crawl);
  *  - the camp's data changed after the last crawl (an approval, a manual
  *    edit), so the stored values may now disagree with the same page.
+ *  - the listing still lacks coming dates or a price and was last read
+ *    while differently formatted quotes were being dropped (`underRead`).
  * A PENDING latest proposal keeps the skip: that proposal already carries
  * this page's reading, and extracting again would only stack a duplicate
  * beside it (or discard a reviewer's partial decisions).
  */
 export function skipEligibleFingerprint(
-  camp: Pick<KnownCampRow, 'lastExtractedContentDigest' | 'latestProposalStatus' | 'latestProposalDecidedSinceCrawl' | 'changedSinceCrawl'>,
+  camp: Pick<KnownCampRow, 'lastExtractedContentDigest' | 'latestProposalStatus' | 'latestProposalDecidedSinceCrawl' | 'changedSinceCrawl' | 'underRead'>,
   forceExtract: boolean,
 ): string | null {
   if (forceExtract || !camp.lastExtractedContentDigest) return null;
   if ((camp.latestProposalStatus === 'REJECTED' || camp.latestProposalStatus === 'SKIPPED') && camp.latestProposalDecidedSinceCrawl) return null;
-  if (camp.latestProposalStatus !== 'PENDING' && camp.changedSinceCrawl) return null;
+  if (camp.latestProposalStatus !== 'PENDING' && (camp.changedSinceCrawl || camp.underRead)) return null;
   return camp.lastExtractedContentDigest;
 }
 
