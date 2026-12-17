@@ -129,6 +129,8 @@ export interface Camp {
 
   organizationName?: string | null;
   providerId?: string | null;
+  /** Staff only: this program's heading on the provider's page. Never selected by public queries. */
+  programHeading?: string | null;
 
   ageGroups: CampAgeGroup[];
   schedules: CampSchedule[];

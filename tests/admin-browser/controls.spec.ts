@@ -3345,6 +3345,8 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
     await expect(main.getByRole('heading', { name: 'berry camp' })).toBeVisible();
     await main.getByRole('button', { name: /Details changed/ }).click();
     await main.getByLabel('Program name').fill('Summer berries');
+    await expect(main.getByLabel('Heading on the provider’s page (optional)')).toHaveValue('');
+    await main.getByLabel('Heading on the provider’s page (optional)').fill('Berry Patch Camp');
     await main.getByRole('button', { name: 'Save and continue' }).click();
     await expect(main.getByRole('heading', { name: 'cherry camp' })).toBeVisible();
     await main.getByRole('button', { name: /Check later/ }).click();

@@ -33,7 +33,7 @@ const choices = [
   {
     key: 'corrected',
     label: 'Details changed',
-    hint: 'Edit dates, name or link',
+    hint: 'Edit dates, name, link or heading',
     icon: Pencil,
     title: 'Edit listing',
     submit: 'Save and continue',
@@ -159,6 +159,7 @@ function Review({
           delay: Number(data.get('delay')),
           name: data.get('name'),
           websiteUrl: data.get('websiteUrl'),
+          ...(mode === 'corrected' ? { heading: data.get('heading') } : {}),
           note: data.get('note'),
         }),
       });
@@ -196,6 +197,7 @@ function Review({
                 {camp.finding.detail}{' '}
                 {camp.finding.label === 'No name match' && 'Check for a rename before hiding it.'}
               </p>
+              {camp.heading && <p className="mt-1 text-bark-500">Saved page heading · {camp.heading}</p>}
               {camp.reminder && <p className="mt-2 font-semibold">Last note · {camp.reminder}</p>}
             </div>
           </div>
@@ -306,6 +308,22 @@ function Review({
                     defaultValue={camp.websiteUrl ?? ''}
                   />
                 </label>
+                <div>
+                  <label className="block font-semibold">
+                    Heading on the provider’s page (optional)
+                    <input
+                      name="heading"
+                      className={input}
+                      maxLength={120}
+                      defaultValue={camp.heading ?? ''}
+                      aria-describedby="heading-help"
+                    />
+                  </label>
+                  <p id="heading-help" className="mt-1 text-xs text-bark-500">
+                    Use this when the page lists several programs and calls this one something else.
+                    Copy the heading exactly. Families still see the name above.
+                  </p>
+                </div>
                 <div className="border-y border-current/15 py-2">
                   <p>Edit other fields in the camp editor, then return to confirm.</p>
                   <div className="flex gap-x-5 flex-wrap">

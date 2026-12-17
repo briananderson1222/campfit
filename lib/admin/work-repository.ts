@@ -158,7 +158,7 @@ export async function recentResolutions(scope?: string[], db: Db = getPool(), li
          AND s.at >= now() - make_interval(days => $2)
          AND NOT EXISTS (SELECT FROM "CampSourceDecision" d WHERE d.camp=s.camp
            AND d.decided > s."prevAt" AND d.decided <= s.at)
-         AND NOT EXISTS (SELECT FROM "CampChangeLog" l WHERE l."campId"=s.camp AND l."fieldName" IN ('websiteUrl','name')
+         AND NOT EXISTS (SELECT FROM "CampChangeLog" l WHERE l."campId"=s.camp AND l."fieldName" IN ('websiteUrl','name','programHeading')
            AND l."changedAt" > s."prevAt" AND l."changedAt" <= s.at)
      )
      SELECT * FROM (

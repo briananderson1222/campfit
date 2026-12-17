@@ -59,7 +59,7 @@ export function programMatchIssue(error: string, heading?: string) {
         detail:
           items === '1'
             ? 'The program name differs from this listing.'
-            : `None of the ${items} results matched this camp’s name.`,
+            : `None of the ${items} results matched this camp’s name. If the provider uses another heading, save it under Details changed.`,
       };
     if (Number(matches) > 1)
       return {
@@ -68,6 +68,11 @@ export function programMatchIssue(error: string, heading?: string) {
       };
     return { label: 'Mixed programs', detail: 'The name matched, but the result combined programs.' };
   }
+  if (/^Expected one separate program headed\b/i.test(detail))
+    return {
+      label: 'Heading not found',
+      detail: 'The saved page heading didn’t match exactly one program. Compare it with the provider’s page.',
+    };
   const mixed = /^The crawler combined (\d+) programs\./i.exec(detail);
   if (mixed)
     return { label: 'Mixed programs', detail: `The crawler combined ${mixed[1]} programs in one result.` };

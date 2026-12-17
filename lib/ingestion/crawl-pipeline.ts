@@ -374,7 +374,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
                c.address, c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
-               c."interestingDetails", c."providerId", c."organizationName",
+               c."interestingDetails", c."providerId", c."organizationName", c."programHeading",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', ag.id, 'label', ag.label, 'minAge', ag."minAge", 'maxAge', ag."maxAge",
                  'minGrade', ag."minGrade", 'maxGrade', ag."maxGrade"
@@ -408,7 +408,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                c."registrationStatus", c."registrationOpenDate", c."registrationCloseDate", c."lunchIncluded",
                c.address, c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
-               c."interestingDetails", c."providerId", c."organizationName",
+               c."interestingDetails", c."providerId", c."organizationName", c."programHeading",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', ag.id, 'label', ag.label, 'minAge', ag."minAge", 'maxAge', ag."maxAge",
                  'minGrade', ag."minGrade", 'maxGrade', ag."maxGrade"
@@ -473,7 +473,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
       // full read; under Lookout the listing keeps its ordinary cadence.
       const scope = focus?.get(camp.id);
       return !scope || (!LOOKOUT_RECRAWL_ENABLED && scope.url === camp.websiteUrl &&
-        !specialReader({ websiteUrl: camp.websiteUrl, area: camp.communitySlug, slug: camp.slug, name: camp.name }));
+        !specialReader({ websiteUrl: camp.websiteUrl, area: camp.communitySlug, slug: camp.slug, name: camp.name, heading: camp.programHeading }));
     });
 
   // A configuration failure belongs to the run. No page was requested,

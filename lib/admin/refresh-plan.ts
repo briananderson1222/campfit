@@ -60,6 +60,7 @@ interface Source {
   name: string;
   area: string;
   websiteUrl: string | null;
+  heading?: string | null;
   draft: boolean;
   visible: boolean;
   managed?: boolean;
@@ -180,7 +181,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   // LOOKOUT_RECRAWL=1 the ordinary cadence stands.
   const facts = row.visible && !hold && !problem && !row.changed && !dateOnly && !retry && lastAttempt != null &&
     process.env.LOOKOUT_RECRAWL !== '1' &&
-    !specialReader({ websiteUrl: row.websiteUrl, area: row.area, slug: row.slug, name: row.name })
+    !specialReader({ websiteUrl: row.websiteUrl, area: row.area, slug: row.slug, name: row.name, heading: row.heading })
     ? factRecheck({ reads: row.reads, url: row.websiteUrl, now, maxAge: standardInterval * day, reviews: row.fields ?? [] })
     : null;
   const early = facts && regular.next != null ? Math.max(facts.from + standardInterval * day, lastAttempt! + day) : null;
@@ -380,7 +381,7 @@ export async function refreshPlan(
     SELECT (SELECT CASE WHEN count(*)=1 THEN min(a."minAge")::text || '–' || max(a."maxAge")::text END
               FROM "CampAgeGroup" a WHERE a."campId"=c.id) AS "listedAges",
       provider."websiteUrl" AS "providerSite", provider."requiresRender",
-      c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl",
+      c.id, c.name, c.slug,c.address,c.city,c.xmin::text AS version,c."communitySlug" AS area, c."websiteUrl", c."programHeading" AS heading,
       subject.binding, rules.id::text AS policy, rules.booking,rules.revisit,
       CASE WHEN review.proof->0->>'result'='no-dates' THEN review.happened END AS reviewed,
       review.actor='campfit-ai-review-2027' AS "reviewedByAI",

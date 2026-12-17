@@ -11,7 +11,7 @@ import { formatCampDate } from '@/lib/date-format';
 import { summerYear } from '@/lib/types';
 import { formatCurrency, getAgeRangeSummary, priceUnit } from '@/lib/utils';
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
-import { getAdminCampDetail, updateLockedCampFields } from './camp-repository';
+import { getAdminCampDetail, programHeadingInput, updateLockedCampFields } from './camp-repository';
 import { classifyError, crawlResultLabels } from './crawl-error-kind';
 import { PRIOR_HEADING_SQL, OPEN_CRAWL_ISSUE_SQL, PENDING_SQL, RECENT_CRAWL_ISSUES_SQL } from './crawl-queue';
 import { holdPublishedCamp } from './directory-actions';
@@ -186,9 +186,10 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
   const camp = await getAdminCampDetail(id, db);
   if (!camp || camp.communitySlug !== row.area) return null;
   const { name, websiteUrl, ageGroups, pricing, schedules, provider } = camp;
+  const heading = camp.programHeading ?? null;
   const year = summerYear(new Date());
   const version = createHash('sha256')
-    .update(JSON.stringify([year, row, name, websiteUrl, ageGroups, pricing, schedules, provider]))
+    .update(JSON.stringify([year, row, name, websiteUrl, ageGroups, pricing, schedules, provider, heading]))
     .digest('hex');
   const dates = schedules.filter(
     (s) => (s.endDate || s.startDate) >= year + '-01-01' && s.startDate < year + 1 + '-01-01',
@@ -207,6 +208,7 @@ export async function reviewForIssue(row: Issue, db: Db = getPool()) {
     version,
     name,
     websiteUrl,
+    heading,
     area: row.area,
     run: row.run,
     canCheckDates: !!dateCheck,
@@ -309,14 +311,19 @@ export async function decideSource(input: Record<string, unknown>, actor: string
       if (!name || looksLikeArtifactName(name))
         throw new DecisionError('Enter the program name as shown by the provider.');
       if (!website || !isValidHttpUrl(website)) throw new DecisionError('Enter one valid provider website.');
-      const changes: Array<[string, string]> = [];
+      // An older form sends no heading. Leave the saved one alone.
+      const heading = input.heading === undefined ? camp.heading : programHeadingInput(input.heading);
+      if (heading === undefined)
+        throw new DecisionError('Copy one heading from the provider’s page, up to 120 characters.');
+      const changes: Array<[string, string | null]> = [];
       if (name !== camp.name) changes.push(['name', name]);
       if (website !== camp.websiteUrl) changes.push(['websiteUrl', website]);
-      if (!changes.length) throw new DecisionError('Change the name or link first.');
-      reason =
-        'Updated ' +
-        changes.map(([field]) => (field === 'name' ? 'program name' : 'provider link')).join(' and ') +
-        '.';
+      if (heading !== camp.heading) changes.push(['programHeading', heading]);
+      if (!changes.length) throw new DecisionError('Change the name, link or page heading first.');
+      const labels: Record<string, string> = {
+        name: 'program name', websiteUrl: 'provider link', programHeading: 'page heading',
+      };
+      reason = 'Updated ' + changes.map(([field]) => labels[field]).join(', ') + '.';
       await updateLockedCampFields(client, id, changes, actor);
     }
     const { rows } = await client.query<{ revisit: Date | null }>(

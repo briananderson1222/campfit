@@ -38,6 +38,7 @@ interface Camp {
   campTypes: string[]; categories: string[];
   state: string | null; zip: string | null;
   websiteUrl: string | null;
+  programHeading?: string | null;
   applicationUrl?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
@@ -767,6 +768,9 @@ export function CampEditor({
           <ProviderField campId={camp.id} organizationName={camp.organizationName} provider={provider} />
           <EditableField key={JSON.stringify(["websiteUrl", camp.websiteUrl])} campId={camp.id} field="websiteUrl" label="Website URL" value={camp.websiteUrl}
             onAttest={attestProp('websiteUrl')} isAttested={isAttested('websiteUrl')} timeline={fieldTimeline.websiteUrl} />
+          {/* Staff only. Picks this program out of several on one provider page. */}
+          <EditableField campId={camp.id} field="programHeading" label="Heading on provider’s page (if different)"
+            value={camp.programHeading ?? null} timeline={fieldTimeline.programHeading} />
           <MultiSelectField campId={camp.id} field="campTypes" label="Camp Types" value={camp.campTypes ?? []}
             options={[
               { value: 'SUMMER_DAY', label: 'Summer Day' },

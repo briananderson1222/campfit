@@ -36,7 +36,7 @@ export const OPENING_DUE_SQL = `(c."directoryStatus"='PUBLISHED' AND c."registra
   AND greatest(c."lastCrawlAttemptAt",c."lastCrawledAt",'-infinity') < ${OPENING_INSTANT_SQL}
   AND greatest(c."lastCrawlAttemptAt",c."lastCrawledAt",'-infinity') < now()-interval '2 hours')`;
 export const SOURCE_CHANGED_SQL = `EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
-    AND fix."fieldName" = 'websiteUrl' AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt"))`;
+    AND fix."fieldName" IN ('websiteUrl','programHeading') AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt"))`;
 export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
   OR ${OPENING_DUE_SQL}
   OR ${SOURCE_CHANGED_SQL})
