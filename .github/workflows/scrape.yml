@@ -14,7 +14,7 @@ on:
         description: "Choose a directory operation"
         type: choice
         default: report
-        options: [sources, provider-leads, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-facts, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates]
+        options: [sources, provider-leads, benchmark, report, enable-daily, refresh, evidence, compare-reviews, resolve-reviews, observe-reviews, stale-reviews, retry-setup, retry-cutoffs, retry-extraction, retry-empty, retry-match, check-facts, check-dates, stage-dates, inspect-dates, inspect-sources, discover-dates, icons]
       benchmark_model:
         description: "Model for the fixture benchmark only"
         type: choice
@@ -247,6 +247,20 @@ jobs:
           # the ENTIRE ingestion sweep (it used to only need PG creds for the
           # CSS-selector scrapers), so this secret must exist in the repo.
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+
+      # Copies each provider's site icon so listings can show it from CampFit.
+      # No model, no browser. Runs even when the refresh above reported failures.
+      - name: Collect provider icons
+        if: ${{ !cancelled() && (github.event.schedule == '0 21 * * *' || inputs.operation == 'icons') }}
+        run: pnpm exec tsx scripts/provider-icons.ts
+        env:
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          ICON_LIMIT: ${{ github.event_name == 'schedule' && '40' || inputs.limit }}
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
       - name: Trigger Vercel revalidation
         if: (inputs.operation == 'sources' || github.event.schedule == '0 6 * * 1') && !inputs.dry_run

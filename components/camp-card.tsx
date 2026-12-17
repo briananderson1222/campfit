@@ -29,6 +29,7 @@ import { ConfirmLine } from "./listing-confidence";
 import { seasonSessions } from "@/lib/season-coverage";
 import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
+import { ProviderIcon } from "@/components/provider-icon";
 import { routes } from "@/lib/routes";
 
 export function CampCard({ near, camp, dates, weeklyOnly }: {
@@ -56,9 +57,12 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
           <SaveButton campId={camp.id} size="md" />
         </div>
         <Link prefetch={false} href={detail} className="block">
-          <h3 className="pr-12 font-display font-bold text-xl text-bark-700 dark:text-cream-200 leading-snug group-hover:text-pine-600 dark:group-hover:text-pine-200 transition-colors">
-            {camp.name}
-          </h3>
+          <div className="flex items-start gap-3 pr-12">
+            <ProviderIcon src={camp.providerIcon} />
+            <h3 className="min-w-0 font-display font-bold text-xl text-bark-700 dark:text-cream-200 leading-snug group-hover:text-pine-600 dark:group-hover:text-pine-200 transition-colors">
+              {camp.name}
+            </h3>
+          </div>
           <div className="pr-12 mb-2"><ProviderName camp={camp} /></div>
           <div className="grid gap-1 text-sm text-bark-500 dark:text-cream-300 mb-3">
             {venueLabel(camp) && <span className="inline-flex items-center gap-1">

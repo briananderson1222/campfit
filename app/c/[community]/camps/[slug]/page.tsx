@@ -7,6 +7,7 @@ import { cache } from "react";
 import { publicMetadata } from "@/lib/seo/public-metadata";
 import { publicDateChecks } from "@/lib/session-date-checks";
 import { seasonSessions } from "@/lib/season-coverage";
+import { ProviderIcon } from "@/components/provider-icon";
 import { BackToResults } from "@/components/back-to-results";
 import { venueCity, venueLabel } from "@/lib/venue";
 import Link from "next/link";
@@ -188,9 +189,12 @@ export default async function CommunityDetailPage(
         </p>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 basis-80">
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
-              {camp.name}
-            </h1>
+            <div className="flex items-start gap-3">
+              <ProviderIcon src={camp.providerIcon} size={48} />
+              <h1 className="min-w-0 font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
+                {camp.name}
+              </h1>
+            </div>
             <ProviderName camp={camp} />
             {website && (
               <a

@@ -133,6 +133,8 @@ export interface Camp {
   ageGroups: CampAgeGroup[];
   schedules: CampSchedule[];
   pricing: CampPricing[];
+  /** Path of the provider's copied site icon on CampFit, when one is on file. */
+  providerIcon?: string | null;
 }
 
 export interface Provider {
