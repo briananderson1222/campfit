@@ -370,6 +370,27 @@ export function staffHeading(value: string | null | undefined) {
   return heading && normalizeItemName(heading) ? heading : undefined;
 }
 
+/**
+ * One unreadable session entry withholds the whole session list, because a
+ * partial list would archive the listing's other sessions on approval. A
+ * listing with no sessions has nothing to archive, so the sessions that were
+ * read are proposed, and the review page says an entry was left out.
+ */
+export function fillEmptySessionList(item: AssembledItem, current: Pick<Camp, "schedules">): AssembledItem {
+  const read = item.partialSchedules;
+  if (!read?.length || item.schedules.length > 0 || current.schedules.length > 0) return item;
+  const note = `sessions: ${read.length} proposed, but at least one more entry on the page was left out because its dates could not be read in full. Check the provider page for the missing one.`;
+  return {
+    ...item,
+    schedules: read,
+    operatorWarnings: [
+      ...item.operatorWarnings.filter((warning) => !warning.startsWith("sessions change withheld:")),
+      `${read.length} session(s) proposed for a listing that had none. Another entry was dropped, so the list may be missing one.`,
+    ],
+    droppedEntries: [...item.droppedEntries, note],
+  };
+}
+
 type ItemSelectionFailureReason = "no-items" | "ambiguous-multi-item" | "program-mismatch";
 
 type ItemSelection =
@@ -657,7 +678,7 @@ export async function runTraverseRecrawlForCamp(
     };
   }
 
-  const item = selection.item;
+  const item = fillEmptySessionList(selection.item, opts.current);
   const { extracted, confidence, excerpts, locators, rowCitations } = assembledItemToDiffInputs(item);
   // A focused retry uses the page heading for item selection. Generic
   // headings often omit the venue. Flag differences in the crawl log and

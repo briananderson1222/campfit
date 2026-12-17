@@ -276,6 +276,13 @@ export interface AssembledItem {
    */
   droppedEntries: string[];
   /**
+   * The sessions that were read in full when another session entry was
+   * dropped and `schedules` was therefore left empty. A partial list must not
+   * replace a listing's sessions, but it can fill a listing that has none:
+   * nothing is archived. Only the recrawl adapter decides that.
+   */
+  partialSchedules?: AssembledItem["schedules"];
+  /**
    * Present when this one item carries more than one distinct `name`: the
    * page lists several programs and the provider did not separate them.
    * The recrawl adapter rejects this mixed item before computing a diff.
@@ -1031,6 +1038,7 @@ export function assembleItems(
       );
     }
     const schedules = droppedSchedules > 0 ? [] : scheduleRows.rows;
+    const partialSchedules = droppedSchedules > 0 && scheduleRows.rows.length > 0 ? scheduleRows.rows : undefined;
 
     const complete: AssembledItem["pricing"] = [];
     let droppedPricing = 0;
@@ -1150,6 +1158,7 @@ export function assembleItems(
       refusedValues,
       conflictingValues,
       droppedEntries,
+      ...(partialSchedules ? { partialSchedules } : {}),
       ...(multiProgram ? { multiProgram } : {}),
     });
   }
