@@ -2024,6 +2024,10 @@ describe('what the skip is keyed on', () => {
     expect(skipEligibleFingerprint({ ...settled, latestProposalStatus: 'APPROVED', changedSinceCrawl: true }, false)).toBeNull();
     // Pending wins over "data changed": the pending proposal carries this page's reading.
     expect(skipEligibleFingerprint({ ...settled, latestProposalStatus: 'PENDING', changedSinceCrawl: true }, false)).toBe('sha256:abc');
+    // A listing that may have lost dates or a price to a dropped quote is read once more.
+    expect(skipEligibleFingerprint({ ...settled, underRead: true }, false)).toBeNull();
+    expect(skipEligibleFingerprint({ ...settled, underRead: false }, false)).toBe('sha256:abc');
+    expect(skipEligibleFingerprint({ ...settled, latestProposalStatus: 'PENDING', underRead: true }, false)).toBe('sha256:abc');
   });
 
   it('keeps skipping a camp with a pending proposal after its data changes (a partial approval)', async () => {
