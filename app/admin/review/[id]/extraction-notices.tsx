@@ -7,6 +7,7 @@ import {
   storedDroppedEntries,
   storedMultiProgram,
   storedRefusedValues,
+  storedUnreadDates,
   storedExtractionIncompleteness,
   storedPopulatedListFields,
   storedWithheldListFields,
@@ -28,8 +29,19 @@ export function ExtractionNotices({ rawExtraction }: { rawExtraction: Record<str
   const multiProgram = storedMultiProgram(rawExtraction);
   const dropped = storedDroppedEntries(rawExtraction);
   const conflicting = storedConflictingValues(rawExtraction);
+  const unread = storedUnreadDates(rawExtraction);
   return (
     <>
+      {unread.length > 0 && (
+        <div role="status" data-testid="unread-dates-notice" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">Dates on the page the crawler did not read</p>
+          <p className="mt-0.5">
+            The provider page mentions {unread.map((date) => `“${date}”`).join(', ')}. They sit in a part of the page the
+            crawler leaves out, such as a banner, sidebar, form or list of links, so no session in this review comes from
+            them. Open the provider page. If they are this camp’s sessions, add them under Edit sessions.
+          </p>
+        </div>
+      )}
       {multiProgram && (
         <div role="status" data-testid="multi-program-notice" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">Multi-program page</p>

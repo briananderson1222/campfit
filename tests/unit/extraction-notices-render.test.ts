@@ -26,6 +26,16 @@ describe('review page extraction notices', () => {
     expect(html).toContain('Camp types were filled from a run that did not read the whole page; the list may be missing entries.');
   });
 
+  it('names dates the page shows that the crawler did not read, and nothing for a clean run', () => {
+    const html = render({ via: 'traverse-recrawl', unreadDates: ['June 14-18, 2027', 'June 21-25, 2027'] });
+    expect(html).toContain('data-testid="unread-dates-notice"');
+    expect(html).toContain('Dates on the page the crawler did not read');
+    expect(html).toContain('The provider page mentions “June 14-18, 2027”, “June 21-25, 2027”.');
+    expect(html).toContain('add them under Edit sessions');
+    expect(render({ via: 'traverse-recrawl', unreadDates: [] })).not.toContain('unread-dates-notice');
+    expect(render({ via: 'traverse-recrawl' })).toBe('');
+  });
+
   it('lists entries left out of a list, refused values and the programs of a multi-program page', () => {
     const html = render({
       via: 'traverse-recrawl',

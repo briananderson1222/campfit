@@ -68,6 +68,7 @@
  */
 
 import { preparedTextOf, rememberPreparedText } from "./prepared-text";
+import { unreadDates } from "./unread-dates";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
 import { fetchAndExtract, crawlSource } from "@kontourai/traverse/fetch";
 import type {
@@ -1137,6 +1138,8 @@ export async function runTraversePipelineForSource(
 export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
   calendarWarning?: string;
   scheduleDocuments?: string[];
+  /** Dated phrases the page shows that the extraction's text did not contain (unread-dates.ts). */
+  unreadDates?: string[];
   pastSeasonOnly?: boolean;
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
@@ -1168,7 +1171,9 @@ export async function runTraverseFetchAndAssemble(
   const season = summerYear(new Date());
   const oldHeading = page?.contentType === 'html' ? priorSeasonHeading(page.body, season) : undefined;
   const calendarWarning = oldHeading ?? (page && priorCalendar(page.body,page.url,season));
-  return { ...core, items, ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}) };
+  const read = preparedTextOf(far.extraction);
+  const unread = page?.contentType === 'html' && read !== undefined ? unreadDates(page.body, read) : [];
+  return { ...core, items, ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
 }
 
 /**

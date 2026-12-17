@@ -54,6 +54,7 @@ import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./tra
 import { venueHeading, venueProgramProvider, completeVenueProgram } from "./venue-programs";
 import { sentWithFacts, supportedFacts, unindexedPath } from "./fact-scope";
 import { providerHeading, sectionReader, venueReader } from "./program-headings";
+import { unreadDatesNote } from "./unread-dates";
 import { completeProgramAges, priorGuideProvider } from "./prior-guide-provider";
 import { itemDisplayName } from "./traverse-extractor";
 import type { AssembledItem } from "./traverse-item-grouping";
@@ -731,6 +732,7 @@ export async function runTraverseRecrawlForCamp(
     ...withheld.warnings,
     ...decided.warnings,
     ...item.operatorWarnings,
+    ...(fetchResult.unreadDates ? [unreadDatesNote(fetchResult.unreadDates)] : []),
   ];
 
   return {
@@ -767,6 +769,7 @@ export async function runTraverseRecrawlForCamp(
       ...(fetchResult.preparedArtifact ? { preparedArtifact: fetchResult.preparedArtifact } : {}),
       ...(fetchResult.modelSource ? { modelSource: fetchResult.modelSource } : {}),
       ...(coverage ? { coverage } : {}),
+      ...(fetchResult.unreadDates ? { unreadDates: fetchResult.unreadDates } : {}),
       ...(Object.keys(item.refusedValues).length > 0 ? { refusedValues: item.refusedValues } : {}),
       ...(Object.keys(item.conflictingValues).length > 0 ? { conflictingValues: item.conflictingValues } : {}),
       ...(item.droppedEntries.length > 0 ? { droppedEntries: item.droppedEntries } : {}),
