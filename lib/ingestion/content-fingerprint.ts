@@ -21,6 +21,7 @@
  */
 import { createHash } from "node:crypto";
 import { prepareAndChunk, type ContentType, type TargetFieldSchema } from "@kontourai/traverse";
+import { hasOddSpaces } from "./quote-spaces";
 
 const CLOUDFLARE_EMAIL_TOKEN = /\/cdn-cgi\/l\/email-protection#[0-9a-f]+/gi;
 
@@ -46,7 +47,11 @@ export interface ContentFingerprintRequest {
 export function fingerprintPreparedText(preparedText: string, request: ContentFingerprintRequest): string {
   const hints = Object.entries(request.fieldHints ?? {}).sort(([left], [right]) => left.localeCompare(right));
   const hash = createHash("sha256");
-  hash.update(JSON.stringify({ v: FINGERPRINT_VERSION, schema: request.targetSchema, hints, provider: request.provider ?? null }));
+  // Quotes from a page with non-breaking or hidden spaces used to be dropped
+  // (quote-spaces.ts). Read such a page once more, and leave every other
+  // page's fingerprint as it was.
+  const quotes = hasOddSpaces(preparedText) ? { quotes: 2 } : {};
+  hash.update(JSON.stringify({ v: FINGERPRINT_VERSION, schema: request.targetSchema, hints, provider: request.provider ?? null, ...quotes }));
   hash.update("\0");
   hash.update(normalizePreparedTextForFingerprint(preparedText), "utf8");
   return `sha256:${hash.digest("hex")}`;
