@@ -3,6 +3,7 @@ import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { WEBSITE_SQL } from './crawl-queue';
 import { lockCampClaims } from './unreviewed-change';
+import { refreshCampVerificationCacheOnLockedClient } from './verification-authority';
 import { parseDomain } from './onboarding-validation';
 import { writeChangeLogs, writeProviderChangeLogs } from './changelog-repository';
 
@@ -70,18 +71,45 @@ async function moveReferences(client: PoolClient, kind: Kind, source: string, ta
   if (kind === 'camp') {
     if (
       !undo &&
-      (
-        await client.query(
-          `SELECT 1 FROM "CampSchedule" WHERE "campId"=$1
-        AND "archivedAt" IS NULL AND "endDate" >= CURRENT_DATE
-      UNION ALL SELECT 1 FROM "CampChangeProposal" WHERE "campId"=$1 AND status='PENDING'`,
-          [source],
-        )
-      ).rowCount
+      (await client.query(`SELECT 1 FROM "CampChangeProposal" WHERE "campId"=ANY($1::text[]) AND status='PENDING'`, [
+        [source, target],
+      ])).rowCount
     ) {
-      throw new DirectoryConflict(
-        'Keep the listing with current sessions or pending reviews. Resolve outstanding work first.',
+      throw new DirectoryConflict('Resolve pending reviews on both listings before merging.');
+    }
+    // Sessions follow the families who saved them. The same session on both
+    // listings needs a staff decision about which one to keep.
+    const [from, to] = undo ? [target, source] : [source, target];
+    const {
+      rows: [same],
+    } = await client.query<{ label: string }>(
+      `SELECT a.label FROM "CampSchedule" a JOIN "CampSchedule" b ON b."campId"=$2 AND b."archivedAt" IS NULL
+        AND lower(trim(b.label))=lower(trim(a.label)) AND b."startDate"=a."startDate" AND b."endDate"=a."endDate"
+      WHERE a."campId"=$1 AND a."archivedAt" IS NULL
+        AND CASE WHEN $3::text IS NULL THEN a."endDate" >= CURRENT_DATE ELSE a."mergedFromCampId"=$3 END LIMIT 1`,
+      [from, to, undo ? source : null],
+    );
+    if (same)
+      throw new DirectoryConflict(`Both listings have the session “${same.label}” on the same dates. Remove one first.`);
+    const moved = await client.query<{ id: string }>(
+      `UPDATE "CampSchedule" SET "campId"=$2, "mergedFromCampId"=$3
+      WHERE "campId"=$1 AND ($4::text IS NULL OR "mergedFromCampId"=$4) AND ($4::text IS NOT NULL OR
+        ("archivedAt" IS NULL AND "endDate" >= CURRENT_DATE)) RETURNING id`,
+      undo ? [target, source, null, source] : [source, target, source, null],
+    );
+    if (moved.rowCount) {
+      await client.query(
+        `UPDATE "CampPricing" SET "campId"=$2, "mergedFromCampId"=$3
+        WHERE "campId"=$1 AND "scheduleId"=ANY($4::text[])`,
+        [from, to, undo ? null : source, moved.rows.map((row) => row.id)],
       );
+      // The next crawl must read the page again for both listings, and
+      // neither keeps a verified badge for a schedule it no longer has.
+      await client.query(
+        `UPDATE "Camp" SET "lastExtractedContentDigest"=NULL, "updatedAt"=now() WHERE id=ANY($1::text[])`,
+        [[source, target]],
+      );
+      for (const id of [source, target].sort()) await refreshCampVerificationCacheOnLockedClient(client, id);
     }
     if (
       (
@@ -212,7 +240,18 @@ export async function changeArchive(
   const table = kind === 'camp' ? 'Camp' : 'Provider';
   try {
     await client.query('BEGIN');
-    const [row] = await lockRecords(client, kind, [id]);
+    // Restoring a merged camp returns its sessions, which changes both
+    // listings. Take both claim locks in the usual order before reading.
+    const {
+      rows: [prior],
+    } = await client.query<{ merged: string | null }>(
+      `SELECT "mergedIntoId" merged FROM "${table}" WHERE id=$1`,
+      [id],
+    );
+    const kept = kind === 'camp' && !archive ? prior?.merged : null;
+    const rows = await lockRecords(client, kind, kept ? [id, kept] : [id]);
+    const row = rows.find((entry) => entry.id === id)!;
+    if (kept && row.merged !== kept) throw new DirectoryConflict('This record changed. Refresh and review it again.');
     if (row.archived !== archive) {
       if (row.merged && !archive) {
         await moveReferences(client, kind, id, row.merged, true);

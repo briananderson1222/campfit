@@ -32,7 +32,11 @@ export interface DirectoryRecord {
   opens: string | null;
   registration: string;
   reviews: number;
+  /** Fingerprint of stated ages and fees. Null when either is missing. */
+  offer: string | null;
   matches: string[];
+  /** Listings on the same page and address with the same ages and fees. */
+  split: string[];
 }
 
 interface Candidate {
@@ -77,7 +81,11 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
         EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
           AND s."endDate" >= CURRENT_DATE) AS "hasCurrentSessions",
         (SELECT count(*)::int FROM "CampPricing" WHERE "campId" = c.id) prices,
-        (SELECT count(*)::int FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING') reviews
+        (SELECT count(*)::int FROM "CampChangeProposal" WHERE "campId" = c.id AND status = 'PENDING') reviews,
+        (SELECT md5(string_agg(g."minAge"||'/'||g."maxAge"||'/'||coalesce(g."minGrade"::text,'')||'/'||coalesce(g."maxGrade"::text,''), ','
+            ORDER BY g."minAge", g."maxAge", g."minGrade", g."maxGrade"))
+          FROM "CampAgeGroup" g WHERE g."campId"=c.id AND g."minAge" IS NOT NULL AND g."maxAge" IS NOT NULL)
+        || (SELECT md5(string_agg(DISTINCT price.amount||'/'||price.unit, ',')) FROM "CampPricing" price WHERE price."campId"=c.id) AS offer
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       LEFT JOIN history ON history.camp=c.id
       CROSS JOIN LATERAL (
@@ -97,7 +105,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, '', p.address, '', '',
         false, false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
-        false,false,null,0, 0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING')
+        false,false,null,0, 0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING'), null
       FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))
       ORDER BY name, id`,
       [scope ?? null, year],
@@ -112,6 +120,7 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
   const groups = new Map<string, DirectoryRecord[]>();
   for (const row of entries.rows) {
     row.matches = [];
+    row.split = [];
     const name = row.name
       .toLowerCase()
       .replace(/\bcamp(s)?\b/g, '')
@@ -128,6 +137,26 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
     }
     matches.push(row);
     groups.set(bucket, matches);
+  }
+  // One program entered twice, for example once per season sheet, has
+  // different names but the same page, address, ages and fees. Separate
+  // programs on a shared page differ in at least one of those.
+  const offers = new Map<string, DirectoryRecord[]>();
+  for (const row of entries.rows) {
+    if (row.kind !== 'camp' || row.draft || !row.offer || !row.address?.trim() || !row.url) continue;
+    const page = row.url.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[/#?]+$/, '');
+    const key = JSON.stringify([row.community, page, row.city?.trim().toLowerCase(), row.address.trim().toLowerCase(), row.offer]);
+    const same = offers.get(key) ?? [];
+    for (const other of same) {
+      row.split.push(other.id);
+      other.split.push(row.id);
+      if (!row.matches.includes(other.id)) {
+        row.matches.push(other.id);
+        other.matches.push(row.id);
+      }
+    }
+    same.push(row);
+    offers.set(key, same);
   }
   return { records: entries.rows, candidates: candidates.rows };
 }

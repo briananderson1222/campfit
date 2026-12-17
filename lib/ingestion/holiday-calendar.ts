@@ -13,6 +13,8 @@ function denver(lines: string[], variable: string) {
   if (JSON.stringify(data) === raw) return data.denver;
 }
 
+// `winter` selects the Winter Break days or every other break. A listing
+// that holds both, after the two were merged, is compared with the whole feed.
 export function compareHolidayCalendar(html: string, winter: boolean, schedules: Camp['schedules']) {
   const $ = load(html);
   const lines = $('script:not([src])')
@@ -80,11 +82,12 @@ export function compareHolidayCalendar(html: string, winter: boolean, schedules:
     // December. Compare every published day. Saved sessions from before the
     // feed begins belong to an earlier year and stay out of the comparison.
     const first = calendar.map((day) => day.date).sort()[0];
+    const current = schedules.filter((s) => s.startDate && s.startDate >= first);
+    const merged = !winter && current.some((s) => s.label.startsWith('Winter Break · '));
     const observed = feed
-      .filter((s) => (s.program === 'Winter Break') === winter)
+      .filter((s) => merged || (s.program === 'Winter Break') === winter)
       .map((s) => ({ ...s, key: s.program + ' · ' + s.key }));
-    const saved = schedules
-      .filter((s) => s.startDate && s.startDate >= first)
+    const saved = current
       .map((s) => ({
         key: s.label,
         start: s.startDate,
