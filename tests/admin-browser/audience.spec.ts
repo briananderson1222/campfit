@@ -57,6 +57,9 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
   const requests: string[] = [];
   const tags: string[] = [];
   const real = process.env.CAMPFIT_TEST_GOOGLE_TAG;
+  // A downloaded, configured tag can start its own destination during initialization.
+  // Use its matching ID only under the network interception below.
+  const stream = (real && process.env.CAMPFIT_TEST_GOOGLE_ID) || id;
   await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { value: false }));
   await context.route('**/*', async (route) => {
     const req = route.request();
@@ -78,10 +81,20 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
   });
   const controls = page.getByRole('region', { name: 'Optional analytics' });
   try {
-    await db.query('UPDATE "AudienceSettings" SET stream=$1,version=version+1', [id]);
+    await db.query('UPDATE "AudienceSettings" SET stream=$1,version=version+1', [stream]);
+    await context.addCookies(
+      ['_ga', '_ga_B2FZ10RW3Y', '_ga_UNRELATED'].map((name) => ({
+        name,
+        value: 'legacy',
+        url: 'http://127.0.0.1:3198/',
+      })),
+    );
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/c/denver?search=PRIVATE&zip=80222#TOKEN');
     await expect(controls).toBeVisible();
+    const gaCookies = async () =>
+      (await context.cookies()).map((c) => c.name).filter((n) => n.startsWith('_ga'));
+    expect(await gaCookies()).toEqual(['_ga_UNRELATED']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     expect(tags).toEqual([]);
     await controls.getByRole('button', { name: 'Decline' }).click();
@@ -100,9 +113,11 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
     await page.getByTitle('Toggle filters').click();
     const commands = await frame.evaluate(() =>
       Array.from((window as unknown as { dataLayer: IArguments[] }).dataLayer)
-        .filter((item) => item[0] === 'event' || item[0] === 'config' || item[0] === 'consent')
+        .filter((item) => ['event', 'config', 'consent', 'js', 'set'].includes(item[0]))
         .map((item) => Array.from(item)),
     );
+    expect(commands.slice(0, 4).map((c) => c[0])).toEqual(['consent', 'set', 'js', 'config']);
+    expect(commands[1][1]).toEqual(commands[3][2]);
     expect(commands).toContainEqual([
       'consent',
       'default',
@@ -110,9 +125,13 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
     ]);
     expect(commands).toContainEqual([
       'config',
-      id,
+      stream,
       expect.objectContaining({
         send_page_view: false,
+        cookie_prefix: 'cfstats',
+        cookie_domain: 'none',
+        cookie_expires: 180 * 86400,
+        cookie_update: false,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
       }),
@@ -127,13 +146,19 @@ test('only an opt-in on public pages starts GA4 and only coarse events leave the
     if (real) {
       await expect.poll(() => requests.join(' ')).toContain('en=page_view');
       await expect.poll(() => requests.join(' ')).toContain('en=open_filters');
+      expect(requests.join(' ').match(/en=page_view\b/g)).toHaveLength(1);
       expect(requests.join(' ')).not.toMatch(/PRIVATE|TOKEN|80222|secret|audience-frame/);
       expect(requests.join(' ')).toContain('dl=http://127.0.0.1:3198/directory');
     }
     await expect
       .poll(async () => (await context.cookies()).some((cookie) => cookie.name.startsWith('cfstats_')))
       .toBe(true);
+    expect(await gaCookies()).toEqual(['_ga_UNRELATED']);
     if (real) {
+      const cookies = (await context.cookies()).filter((c) => c.name.startsWith('cfstats_'));
+      for (const cookie of cookies) {
+        expect(cookie.expires).toBeLessThanOrEqual(Date.now() / 1000 + 180 * 86400 + 1);
+      }
       const client = requests.find((r) => r.includes('en=page_view'))?.match(/[?&]cid=([^& ]+)/)?.[1];
       expect(client).toBeTruthy();
       await page.goto('/c/denver/calendar');

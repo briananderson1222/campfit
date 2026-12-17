@@ -37,6 +37,21 @@ function choice(config: Stream) {
   return null;
 }
 
+// The first release could initialize the CampFit stream with Google's default
+// cookies before our configuration took effect. Retire those on the next visit.
+function clearLegacyCookies() {
+  try {
+    if (!/(?:^|;\s*)_ga_B2FZ10RW3Y=/.test(document.cookie)) return;
+    for (const name of ['_ga_B2FZ10RW3Y', '_ga']) {
+      const expired = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
+      document.cookie = expired;
+      if (location.hostname === 'camp.fit') document.cookie = `${expired}; Domain=camp.fit`;
+    }
+  } catch {
+    /* Cookies may be disabled entirely. */
+  }
+}
+
 function clearCookies() {
   try {
     for (const part of document.cookie.split(';')) {
@@ -82,9 +97,7 @@ function start(config: Stream, path: string) {
       page_title: page,
       page_referrer: referrer(),
     };
-    tag('consent', 'default', privateDefaults);
-    tag('js', new Date());
-    tag('config', config.stream, {
+    const settings = {
       ...fields,
       send_page_view: false,
       allow_google_signals: false,
@@ -93,7 +106,13 @@ function start(config: Stream, path: string) {
       cookie_prefix: 'cfstats',
       cookie_expires: lifetime,
       cookie_update: false,
-    });
+    };
+    tag('consent', 'default', privateDefaults);
+    // A configured Google tag can start the destination on `js` and ignore a
+    // later duplicate config. Set defaults before either initialization path.
+    tag('set', settings);
+    tag('js', new Date());
+    tag('config', config.stream, settings);
     send = (event) => tag('event', event, { ...fields, send_to: config.stream });
     send('page_view');
     const script = child.document.createElement('script');
@@ -124,6 +143,7 @@ export function Audience() {
     const controller = new AbortController();
 
     async function refresh() {
+      clearLegacyCookies();
       if (optedOut()) {
         clearCookies();
         setState(null);
