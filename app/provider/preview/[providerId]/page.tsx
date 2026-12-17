@@ -31,7 +31,7 @@ export default async function Preview({
     <>
       <aside
         aria-label="Provider preview"
-        className="mx-auto mt-4 max-w-2xl p-4 rounded-xl border border-pine-500/50 space-y-3 wrap-anywhere bg-pine-50 dark:bg-pine-950"
+        className="mx-auto mt-4 max-w-2xl p-4 rounded-xl border border-pine-500/50 space-y-3 wrap-anywhere bg-pine-50 text-pine-800 dark:border-pine-700/50 dark:bg-pine-900/30 dark:text-pine-100"
       >
         <div className="flex flex-wrap justify-between gap-2">
           <strong>Read-only preview · {data.name}</strong>

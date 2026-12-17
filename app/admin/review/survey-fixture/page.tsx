@@ -14,7 +14,7 @@ export default function SurveyReviewFixturePage() {
 
   return (
     <div className="space-y-4">
-      <header className="rounded-xl border border-cream-300/70 bg-white/80 p-4 dark:border-pine-700/60 dark:bg-pine-950/40">
+      <header className="rounded-xl border border-cream-300/70 bg-white/80 p-4 dark:border-pine-700/60 dark:bg-pine-900/40">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-pine-700 dark:text-pine-200">
           Browser fixture
         </p>
