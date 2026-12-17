@@ -20,7 +20,7 @@ import { compareWeeks, audubonWeeks, yampatikaWeeks } from './shared-week-dates'
 import { compareOurayDates } from './ouray-dates';
 import { createPreparedArtifact, prepareAndChunk, uniqueSection } from '@kontourai/traverse';
 import { buildSnapshotSourceRef, fetchSource } from '@kontourai/traverse/fetch';
-import { summerYear, type Camp } from '../types';
+import { denverDate, summerYear, type Camp } from '../types';
 import { CAMPFIT_FETCH_USER_AGENT } from './traverse-snapshot-store';
 import type { TraverseRecrawlOptions, TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { dateProgram, programReader } from './date-programs';
@@ -391,7 +391,8 @@ export async function checkProgram(
         const feed = await readMomence(opts.readFeed ?? feedText, program.feed);
         if (feed) {
           // Compare the season the feed covers. Earlier years stay as they are.
-          const first = feed.sessions.map((s) => s.start).sort()[0];
+          // An empty calendar is compared with what the listing still has ahead.
+          const first = feed.sessions.map((s) => s.start).sort()[0] ?? denverDate();
           const saved = opts.current.schedules
             .filter((s) => s.startDate && s.startDate >= first)
             .map((s) => ({ key: s.label, start: s.startDate, end: s.endDate, from: s.startTime, to: s.endTime }));
@@ -404,7 +405,8 @@ export async function checkProgram(
         }
       }
       const r = read?.result;
-      if (read && r && r.complete && !r.invalid && !r.duplicates && !r.missing && !r.changed && read.sessions.length) {
+      const idle = program.reader === 'momence' && !!read && !read.sessions.length;
+      if (read && r && r.complete && !r.invalid && !r.duplicates && !r.missing && !r.changed && (read.sessions.length || idle)) {
         calendarSessions = read.sessions;
         count = read.sessions.length;
         differences = undefined;
@@ -429,7 +431,7 @@ export async function checkProgram(
       ? stageChessOptions(data.html, data.text, program.venue, opts.stageAdditions)
       : undefined;
   const error =
-    count || additions
+    count || additions || calendarSessions
       ? null
       : (data.error ??
         venueError ??
@@ -437,12 +439,12 @@ export async function checkProgram(
         differences ??
         'traverse-recrawl:program-mismatch: Compare the heading and all 2027 dates with the listing.');
   return {
-    ok: !!(count || additions),
+    ok: !!(count || additions || calendarSessions),
     error,
     model: 'traverse:' + programReader,
-    matchedItemName: count || additions ? program.heading : null,
+    matchedItemName: count || additions || calendarSessions ? program.heading : null,
     snapshot: { ref: data.ref ?? null, bodyHash: data.hash ?? null },
-    itemCount: count || additions ? 1 : 0,
+    itemCount: count || additions || calendarSessions ? 1 : 0,
     ...(link ? { scheduleDocuments: [link] } : venueLinks.length ? { scheduleDocuments: venueLinks } : {}),
     rawExtraction: {
       via: programReader,
@@ -462,7 +464,9 @@ export async function checkProgram(
     warnings: [],
     operatorWarnings: additions
       ? [additions.warning]
-      : count
+      : calendarSessions && !count
+        ? [program.heading + ' · The booking calendar lists no sessions now, and the listing has none ahead.']
+        : count
         ? [
             ...(program.reader === 'catalog' && program.school
               ? ['The school-year heading is outdated. Only individually dated 2027 days were compared.']
