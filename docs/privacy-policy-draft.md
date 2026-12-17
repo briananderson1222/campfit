@@ -8,7 +8,7 @@
 > [Evidence Appendix](#evidence-appendix) at the end of this document.
 
 **Effective date:** _[TO BE SET UPON PUBLICATION]_
-**Last updated:** _DRAFT — 2026-12-13 (family invitations)_
+**Last updated:** _DRAFT — 2026-12-16 (optional audience analytics)_
 
 ---
 
@@ -111,10 +111,14 @@ or save any of these — there is no screen or feature that collects them, and w
 do not collect them today.** If that changes, we will update this policy before
 turning any such collection on.
 
-We do **not** use third-party advertising cookies, product-analytics trackers
-(such as Google Analytics, and other than the cookieless Vercel Web Analytics
-noted above), session-replay tools, or error-tracking services that would
-receive your personal information. We do not collect your precise geolocation.
+If enabled, Google Analytics runs only after opt-in on public browsing pages.
+We remember the choice in this browser for 180 days. Google uses first-party
+cookies for up to 180 days to estimate repeat visits and processes the request
+IP to estimate a city. We send the referring origin, page category and selected
+actions. The tag excludes account IDs, private pages, search text, ZIP codes
+and device coordinates. Google signals and ads personalization are disabled.
+Changing your choice in Privacy clears those cookies if you decline. We honor
+Global Privacy Control and Do Not Track. We do not use session replay.
 
 ## 3. How we use your information
 
@@ -141,6 +145,7 @@ only for the purposes above. Each is bound by its own privacy commitments:
 | [Google](https://policies.google.com/privacy) | "Sign in with Google" (optional) | Handles Google sign-in; shares your email and name with us |
 | [Stripe](https://stripe.com/privacy) | Payment processing (Premium) | Your email, CampFit account ID, and card details you enter on Stripe |
 | [Resend](https://resend.com/legal/privacy-policy) | Email delivery | Email addresses, camp alert details and messages sent to CampFit |
+| [Google Analytics](https://policies.google.com/technologies/partner-sites) | Optional audience reporting | Browser identifiers, device details, request IP, referring origin, page categories and actions after opt-in |
 | [Vercel](https://vercel.com/legal/privacy-policy) | Website hosting and cookieless Web Analytics | Standard request data (e.g., IP, browser) and aggregate analytics |
 
 We also use AI providers (Anthropic, Google Gemini, and Z.AI) **only** to help
@@ -265,9 +270,9 @@ repository root. "Verified" = confirmed present in the codebase as described on
 | 18 | Non-tracking language cookie ("lang") | `lib/i18n/lang-context.tsx` (`COOKIE_NAME = "lang"`, SameSite=Lax) | Yes |
 | 19 | Theme preference stored in browser local storage, not sent to us | `app/layout.tsx` (`next-themes` ThemeProvider); next-themes uses localStorage | Yes |
 | 20 | Hosted on Vercel; Vercel Cron for notifications | `vercel.json` (crons → `/api/cron/notify`); deployment domain camp.fit | Yes |
-| 21 | We use Vercel Web Analytics (cookieless) | `@vercel/analytics` + `<Analytics/>` in `app/layout.tsx` | **PENDING — NOT on main.** PR #1 (`vercel/install-vercel-web-analytics-f-ynlia0`, commit `4d902e4`) is still OPEN/unmerged as of 2026-07-03. See "Surprising findings." |
-| 22 | Phone, child age range, preferred neighborhoods/categories NOT collected today | `prisma/schema.prisma` `User` defines `phoneNumber/childAgeMin/childAgeMax/preferredNeighborhoods/preferredCategories`, but grep found NO read/write path in `app/` or `lib/` | Yes |
-| 23 | No third-party ad cookies / product analytics / session replay / error tracking | No Sentry, PostHog, GA/gtag, Mixpanel, or FullStory in `package.json`/`pnpm-lock.yaml` | Yes |
+| 21 | Cookieless Web Analytics | `components/site-metrics.tsx` | Yes |
+| 22 | Speed Insights | `components/site-metrics.tsx` | Yes |
+| 23 | Optional GA4 with browser consent and no ad personalization | `components/audience.tsx`, `tests/admin-browser/audience.spec.ts` | Only after administrator setup and visitor opt-in |
 | 24 | We don't collect precise user geolocation | Only camp `latitude/longitude` (facility locations) in `prisma/schema.prisma`; no user geolocation captured | Yes |
 | 25 | AI providers process camp data, not user PII | `ANTHROPIC_API_KEY/ZAI_API_KEY/GEMINI_API_KEY` used only in `lib/ingestion/` and `app/api/admin/` | Yes |
 | 26 | We do not sell personal information | No data-sharing/sale code path exists | Yes (absence) |
@@ -280,10 +285,7 @@ repository root. "Verified" = confirmed present in the codebase as described on
 | 33 | Colorado focus; likely below CPA thresholds; rights honored anyway | `components/footer.tsx` ("Built in Denver, CO"); thresholds are a legal/business judgment, not code | Partial — code supports Colorado focus; threshold status is a legal determination for counsel |
 
 ### Notes and caveats for the reviewer
-- **Claim #21 (Vercel Web Analytics) is the one claim not yet true on `main`.** The
-  policy discloses it per the owner/orchestrator's direction and because the PR
-  is expected to ship, but as of 2026-07-03 PR #1 is still open. If PR #1 is not
-  merged, either merge it or remove the analytics disclosure before publishing.
+- Check Enhanced measurement, Google signals, ad linking and reporting retention in the Google property before enabling the stream.
 - Verify a contact option for people who cannot access their accounts. Confirm
   inbound delivery before advertising a direct email address.
 - **`authProvider` is never populated:** the `User.authProvider` enum defaults to
