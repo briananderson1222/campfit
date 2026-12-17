@@ -43,6 +43,7 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { DateEvidence } from "@/components/date-evidence";
 import { checkedDays } from "@/lib/listing-evidence";
 import { ProviderName } from "@/components/provider-name";
+import { overlappingSeries } from "@/lib/session-overlap";
 import { registrationSeasonLabel } from "@/lib/registration-season";
 import { WatchDates } from "@/components/follows";
 import { ReportButton } from "@/components/report-button";
@@ -116,6 +117,7 @@ export default async function CommunityDetailPage(
   // Include the sessions the calendar is not offering: their dates were read too.
   const checks = await publicDateChecks([{ ...camp, schedules: everySession }]);
   const dateChecks = checkedDays(camp, checks);
+  const overlaps = overlappingSeries(everySession);
   const someChecked = Object.keys(dateChecks).length > 0;
 
   const season = camp.schedules.filter(s => s.startDate.startsWith(SUMMER_YEAR+'-'))
@@ -352,6 +354,11 @@ export default async function CommunityDetailPage(
                           </p>
                         ) : someChecked && !trust.verified && (
                           <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">Dates not checked yet</p>
+                        )}
+                        {overlaps.has(session.id) && (
+                          <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                            These dates overlap {overlaps.get(session.id)} on the provider’s site. One of them may be a mistake there. Confirm with the provider.
+                          </p>
                         )}
                         {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
                         {latePickup && <p>Late pickup until {latePickup}</p>}
