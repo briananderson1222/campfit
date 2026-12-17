@@ -54,7 +54,7 @@ export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", 
 export const MISSING_FIELDS_SQL = `array_remove(ARRAY[
   CASE WHEN NULLIF(trim(c.description), '') IS NULL THEN 'description' END,
   CASE WHEN NULLIF(trim(c.neighborhood), '') IS NULL THEN 'neighborhood' END,
-  CASE WHEN c."registrationStatus" = 'UNKNOWN' THEN 'registration' END,
+  CASE WHEN c."registrationStatus" = 'UNKNOWN' OR coalesce(${REGISTRATION_ENDED_SQL}, false) THEN 'registration' END,
   CASE WHEN NOT EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id
     AND s."archivedAt" IS NULL AND COALESCE(s."endDate",s."startDate") >= CURRENT_DATE) THEN 'upcoming dates' END,
   CASE WHEN NOT EXISTS (SELECT 1 FROM "CampPricing" price WHERE price."campId" = c.id)

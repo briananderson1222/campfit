@@ -151,6 +151,32 @@ it('plans around sessions the provider calendar offers and reads an unknown stat
   expect(publicAvailability({ ...listing, registrationStatus: 'WAITLIST' } as Camp, now).registrationStatus).toBe('WAITLIST');
 });
 
+it('stops showing a status saved for a season that is over, and keeps any date still ahead', () => {
+  // 12 December 2026 is in the 2027 summer season and the 2026–27 school year.
+  const session = { id: 's', label: 'Week 1', startDate: '2027-06-07', endDate: '2027-06-11', startTime: null, endTime: null };
+  const listing = { ...camp, campType: 'SUMMER_DAY', campTypes: ['SUMMER_DAY'], schedules: [session],
+    registrationStatus: 'OPEN', registrationOpenDate: null, registrationOpenTime: null } as unknown as Camp;
+  const shown = (changes: Partial<Camp>) => publicAvailability({ ...listing, ...changes }, now);
+  expect(shown({}).registrationStatus).toBe('OPEN');
+  expect(shown({ registrationSeason: 2027 }).registrationStatus).toBe('OPEN');
+  for (const status of ['OPEN', 'FULL', 'WAITLIST', 'CLOSED'] as const)
+    expect(shown({ registrationSeason: 2026, registrationStatus: status }).registrationStatus).toBe('UNKNOWN');
+  // A past opening or closing from that season goes with it.
+  expect(shown({ registrationSeason: 2026, registrationCloseDate: '2026-08-01' }))
+    .toMatchObject({ registrationStatus: 'UNKNOWN', registrationCloseDate: null, registrationSeason: null });
+  // A wrong tag never hides a date that has not happened yet.
+  expect(shown({ registrationSeason: 2026, registrationStatus: 'COMING_SOON', registrationOpenDate: '2027-01-21' }))
+    .toMatchObject({ registrationStatus: 'COMING_SOON', registrationOpenDate: '2027-01-21', registrationSeason: 2026 });
+  expect(shown({ registrationSeason: 2026, registrationCloseDate: '2027-05-01' }).registrationStatus).toBe('OPEN');
+  // The provider's own calendar still speaks for itself.
+  const offered = { ...session, booking: { bookable: true, observed: today } };
+  expect(shown({ registrationSeason: 2026, registrationStatus: 'CLOSED', schedules: [offered] } as Partial<Camp>).registrationStatus).toBe('OPEN');
+  // School-break programs keep last June's status through the school year.
+  const breaks = { campType: 'SCHOOL_BREAK', campTypes: ['SCHOOL_BREAK'] } as Partial<Camp>;
+  expect(shown({ ...breaks, registrationSeason: 2027 }).registrationStatus).toBe('OPEN');
+  expect(shown({ ...breaks, registrationSeason: 2026 }).registrationStatus).toBe('UNKNOWN');
+});
+
 it('does not call a listing coming soon while the calendar offers a day before that opening', () => {
   const day = (id: string, startDate: string, bookable?: boolean) => ({ id, label: id, startDate, endDate: startDate,
     startTime: null, endTime: null, ...(bookable === undefined ? {} : { booking: { bookable, observed: today } }) });

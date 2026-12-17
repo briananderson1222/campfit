@@ -102,7 +102,7 @@ it('backfills from the last recorded write, approval or later opening', async ()
   });
 });
 
-it('agrees with the application on which details have ended', async () => {
+it('agrees with the application on which details have ended, and shows families none of them', async () => {
   const past = `${Number(today.slice(0, 4)) - 2}-07-01`, ahead = `${Number(today.slice(0, 4)) + 2}-01-21`;
   const cases: Array<[string, string, string]> = [
     ['old-open', `'OPEN',NULL,NULL,${current('SUMMER_DAY') - 1}`, 'SUMMER_DAY'],
@@ -126,6 +126,8 @@ it('agrees with the application on which details have ended', async () => {
       registrationOpenDate: row.opens, registrationCloseDate: row.closes }));
   }
   expect(rows.filter(r => r.ended).map(r => r.id).sort()).toEqual(['breaks-old', 'old-closed', 'old-open']);
+  for (const id of ['old-open', 'old-closed', 'breaks-old'])
+    expect(await getCampBySlug(id), id).toMatchObject({ registrationStatus: 'UNKNOWN', registrationCloseDate: null });
   expect(await getCampBySlug('now-open')).toMatchObject({ registrationStatus: 'OPEN', registrationSeason: current('SUMMER_DAY') });
   expect(await getCampBySlug('untagged')).toMatchObject({ registrationStatus: 'OPEN' });
   expect(await getCampBySlug('old-but-ahead')).toMatchObject({ registrationStatus: 'COMING_SOON', registrationOpenDate: ahead });
