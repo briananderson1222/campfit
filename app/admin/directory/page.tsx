@@ -375,6 +375,11 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                 .filter((pair) => pair.some((r) => r !== anchor && matches(r.name, r.url, r.city, r.provider)))
                 .map((pair) => (
                   <article key={pair.map((r) => r.id).join('/')} className="grid gap-4 md:grid-cols-2">
+                    {pair[0].split.includes(pair[1].id) && (
+                      <p className="md:col-span-2 font-semibold">
+                        Same page, address, ages and fees. These may be one camp listed twice.
+                      </p>
+                    )}
                     {pair.map((r, i) => {
                       const other = pair[1 - i];
                       return (
@@ -382,8 +387,10 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                           <Listing row={r} year={year} />
                           {r.reviews > 0 ? (
                             <p>Resolve pending changes before merging this record.</p>
-                          ) : r.hasCurrentSessions ? (
+                          ) : r.hasCurrentSessions && !other.hasCurrentSessions ? (
                             <p>Keep this listing while it has current or upcoming sessions.</p>
+                          ) : other.reviews > 0 ? (
+                            <p>Resolve pending changes on the other record first.</p>
                           ) : other.visible || r.kind === 'provider' ? (
                             <DecisionForm
                               kind={r.kind}
@@ -392,7 +399,9 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
                               target={other.id}
                               targetVersion={other.version}
                               action="merge"
-                              effect={`Keep ${other.name}. Move ${r.count} ${r.kind === 'camp' ? 'saves' : 'camps'} from ${r.name}.`}
+                              effect={`Keep ${other.name}. Move ${r.count} ${r.kind === 'camp' ? 'saves' : 'camps'}${
+                                r.hasCurrentSessions ? ' and all current sessions' : ''
+                              } from ${r.name}. ${r.name} is archived and its link redirects.`}
                             />
                           ) : null}
                         </div>
@@ -569,9 +578,9 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
               {anchor ? `Compare ${anchor.name} with other camps on this website` : 'Camp unavailable for comparison'}
             </h2>
           ) : (
-            <p>These records share a website and have matching names or provider domains. For different camp names, choose “Compare camps on this site” from Season readiness or Camp drafts.</p>
+            <p>These records share a website and have matching names or provider domains, or the same page, address, ages and fees. For different camp names, choose “Compare camps on this site” from Season readiness or Camp drafts.</p>
           )}
-          <p>Check the program, location and dates. Separate programs often share a website. Merging archives one record and keeps the other record’s details.</p>
+          <p>Check the program, location and dates. Separate programs often share a website. Merging archives one record, moves its current sessions and saves, and keeps the other record’s details. Restore the archived record to undo.</p>
           {entity && <Link className="underline" href={href('duplicates')}>Back to suggested duplicates</Link>}
         </div>
       )}

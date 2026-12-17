@@ -174,6 +174,48 @@ it('only reassigns related camps within the community and supports undo', async 
   expect((await getCampBySlug('two'))?.providerId).toBe('b');
 });
 
+it('merges a camp listed twice, moving its current sessions, rates and saves, and restores them on undo', async () => {
+  await setup();
+  const db = getTestPool();
+  await db.query(`
+    UPDATE "Camp" SET "websiteUrl"='https://www.arts.example/breaks/', city='Denver', address='1 Main St' WHERE id='one';
+    UPDATE "Camp" SET "websiteUrl"='https://arts.example/breaks', city=' denver', address='1 main st ', name='School Days Off' WHERE id='two';
+    INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge") VALUES ('one','Ages 3–10',3,10),('two','Ages 3-10',3,10);
+    INSERT INTO "CampPricing" ("campId",label,amount,unit) VALUES ('one','Half day',70,'PER_DAY'),('two','Half-day',70,'PER_DAY');
+    INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate") VALUES
+      ('past','one','Fall','2020-10-01','2020-10-01'),('next','one','Spring','2099-03-29','2099-03-29');
+    INSERT INTO "CampPricing" (id,"campId",label,amount,unit,"scheduleId") VALUES ('rate','one','Spring',70,'PER_DAY','next');
+  `);
+  await saveCamp('u', 'one');
+  const rows = (await getDirectory(scoped, 2027)).records;
+  const one = rows.find((r) => r.id === 'one')!, two = rows.find((r) => r.id === 'two')!;
+  expect(one.split).toEqual(['two']);
+  expect(two.matches).toEqual(['one']);
+  const merge = { kind: 'camp', id: 'one', target: 'two', version: one.version, targetVersion: two.version, action: 'merge', reason: 'Listed twice' } as const;
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate") VALUES ('clash','two',' spring ','2099-03-29','2099-03-29')`);
+  await expect(directoryDecision(merge, actor, scoped)).rejects.toThrow('Spring');
+  await db.query(`DELETE FROM "CampSchedule" WHERE id='clash'`);
+  await directoryDecision({ ...merge, targetVersion: (await getDirectory(scoped, 2027)).records.find((r) => r.id === 'two')!.version }, actor, scoped);
+  const place = async () => (await db.query(
+    `SELECT s.id, s."campId" camp, s."mergedFromCampId" origin, p."campId" rate FROM "CampSchedule" s
+      LEFT JOIN "CampPricing" p ON p."scheduleId"=s.id WHERE s.id IN ('past','next') ORDER BY s.id`)).rows;
+  expect(await place()).toEqual([
+    { id: 'next', camp: 'two', origin: 'one', rate: 'two' },
+    { id: 'past', camp: 'one', origin: null, rate: null },
+  ]);
+  expect((await getCampBySlug('one'))?.id).toBe('two');
+  expect((await getSavedCamps('u'))[0].camp.id).toBe('two');
+  // A session added to the surviving listing afterwards stays with it.
+  await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate") VALUES ('later','two','Summer','2099-06-01','2099-06-05')`);
+  await changeArchive('camp', 'one', actor, false);
+  expect(await place()).toEqual([
+    { id: 'next', camp: 'one', origin: null, rate: 'one' },
+    { id: 'past', camp: 'one', origin: null, rate: null },
+  ]);
+  expect((await db.query(`SELECT "campId" FROM "CampSchedule" WHERE id='later'`)).rows[0].campId).toBe('two');
+  expect((await getSavedCamps('u'))[0].camp.id).toBe('one');
+});
+
 it('edits a single session and linked fee, refuses stale changes and preserves removed sessions', async () => {
   await setup();
   const db = getTestPool();

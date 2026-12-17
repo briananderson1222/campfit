@@ -88,6 +88,8 @@ const ALLOWED_CALLER_FILES = new Set([
   'lib/admin/camp-repository.ts',
   // A manual session or price edit can invalidate existing evidence. Refresh only.
   'lib/admin/season-editor.ts',
+  // A staff merge or its undo moves sessions between two listings. Refresh only.
+  'lib/admin/directory-actions.ts',
   // Date checks append proposed observations and refresh the cache on add/undo.
   'lib/admin/date-watch.ts',
   // The standalone refresh, which runs the in-transaction writer under its own lock.

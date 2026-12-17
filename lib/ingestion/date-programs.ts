@@ -541,7 +541,8 @@ export function dateProgram(url: string, area: string, slug: string, storedName:
     if (
       url === 'https://www.shredderski.com/holiday-camps' &&
       ((slug === 'shredder' && name === 'Shredder Denver • Winter Break') ||
-        (slug === 'shredder-indoor-skiing' && name === 'Shredder Denver • School Days Off'))
+        (slug === 'shredder-indoor-skiing' &&
+          (name === 'Shredder Denver • School Days Off' || name === 'Shredder Denver • School Break Camps')))
     )
       return {
         heading: name,

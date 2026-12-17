@@ -110,7 +110,13 @@ it('isolates Central Park breaks and checks the complete feed including separate
   const check = (page: string) => compareHolidayCalendar(page, true, [saved]);
   expect(check(html)?.exact).toBe(true);
   expect(check(html.replace('"am":false', '"am":true'))).toMatchObject({ added: 1, exact: false });
-  expect(compareHolidayCalendar(html, false, [saved])).toMatchObject({ added: 2, missing: 1, exact: false });
+  // A winter session on the other listing means the two were merged: compare every break.
+  expect(compareHolidayCalendar(html, false, [saved])).toMatchObject({ matched: 1, added: 2, missing: 0, exact: false });
+  expect(compareHolidayCalendar(html, false, [{ ...saved, label: 'Spring Break · Afternoon' }])).toMatchObject({
+    added: 2,
+    missing: 1,
+    exact: false,
+  });
   expect(compareHolidayCalendar(html, true, [{ ...saved, startTime: '09:00' }])).toMatchObject({
     changed: 1,
     exact: false,
@@ -128,6 +134,10 @@ it('isolates Central Park breaks and checks the complete feed including separate
     { ...saved, id: 'old', startDate: '2026-01-05', endDate: '2026-01-05' },
   ];
   expect(compareHolidayCalendar(season, true, both)).toMatchObject({ matched: 2, exact: true });
+  // After the two listings are merged, one listing holds every break.
+  const mlk = { ...saved, id: 'mlk', startDate: '2027-01-18', endDate: '2027-01-18' };
+  const all = [...both, { ...mlk, label: 'MLK Day · Afternoon' }, { ...mlk, id: 'am', label: 'MLK Day · Morning', startTime: '09:00', endTime: '12:00' }];
+  expect(compareHolidayCalendar(season, false, all)).toMatchObject({ matched: 4, exact: true });
   for (const bad of [
     html + html,
     html + 'Canceled',
@@ -142,4 +152,7 @@ it('isolates Central Park breaks and checks the complete feed including separate
     dateProgram('https://www.shredderski.com/holiday-camps', 'denver', 'shredder', name);
   expect(program('Shredder Denver • Winter Break')?.reader).toBe('holiday');
   expect(program('Shredder Denver • School Days Off')).toBeUndefined();
+  expect(
+    dateProgram('https://www.shredderski.com/holiday-camps', 'denver', 'shredder-indoor-skiing', 'Shredder Denver • School Break Camps'),
+  ).toMatchObject({ reader: 'holiday', winter: false });
 });
