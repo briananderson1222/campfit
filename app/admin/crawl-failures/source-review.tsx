@@ -308,20 +308,22 @@ function Review({
                     defaultValue={camp.websiteUrl ?? ''}
                   />
                 </label>
-                <label className="block font-semibold">
-                  Heading on the provider’s page (optional)
-                  <input
-                    name="heading"
-                    className={input}
-                    maxLength={120}
-                    defaultValue={camp.heading ?? ''}
-                    aria-describedby="heading-help"
-                  />
-                  <span id="heading-help" className="block mt-1 text-xs font-normal text-bark-500">
+                <div>
+                  <label className="block font-semibold">
+                    Heading on the provider’s page (optional)
+                    <input
+                      name="heading"
+                      className={input}
+                      maxLength={120}
+                      defaultValue={camp.heading ?? ''}
+                      aria-describedby="heading-help"
+                    />
+                  </label>
+                  <p id="heading-help" className="mt-1 text-xs text-bark-500">
                     Use this when the page lists several programs and calls this one something else.
-                    Copy the heading exactly. Families still see the program name above.
-                  </span>
-                </label>
+                    Copy the heading exactly. Families still see the name above.
+                  </p>
+                </div>
                 <div className="border-y border-current/15 py-2">
                   <p>Edit other fields in the camp editor, then return to confirm.</p>
                   <div className="flex gap-x-5 flex-wrap">
