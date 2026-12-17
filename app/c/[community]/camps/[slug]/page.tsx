@@ -109,7 +109,8 @@ export default async function CommunityDetailPage(
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const everySession = (await loadEverySession(params.slug))?.schedules ?? camp.schedules;
   const trust = trustStatus(camp);
-  const checks = await publicDateChecks([camp]);
+  // Include the sessions the calendar is not offering: their dates were read too.
+  const checks = await publicDateChecks([{ ...camp, schedules: everySession }]);
   const dateChecks = checkedDays(camp, checks);
   const someChecked = Object.keys(dateChecks).length > 0;
 
@@ -117,7 +118,9 @@ export default async function CommunityDetailPage(
     .sort((a,b) => a.startDate.localeCompare(b.startDate));
   const pendingDates = season.length === 0;
   const today = denverDate();
-  const nextSession = season.find(s => s.startDate >= today);
+  // A school-break listing can have bookable days before the season year starts.
+  const nextSession = [...camp.schedules].sort((a,b) => a.startDate.localeCompare(b.startDate)).find(s => s.startDate >= today)
+    ?? season.find(s => s.startDate >= today);
   const effectiveStatus = camp.registrationStatus;
   const status = STATUS_CONFIG[effectiveStatus];
   const website = safeExternalHref(camp.websiteUrl);
