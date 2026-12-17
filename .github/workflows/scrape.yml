@@ -279,6 +279,20 @@ jobs:
           PGUSER: ${{ secrets.PGUSER }}
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
 
+      # Records the link to the picture each listing's page offers for sharing.
+      # A link only: no picture is downloaded or shown to families.
+      - name: Record listing picture links
+        if: ${{ !cancelled() && (github.event.schedule == '0 21 * * *' || inputs.operation == 'icons') }}
+        run: pnpm exec tsx scripts/listing-images.ts
+        env:
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          IMAGE_LINK_LIMIT: ${{ github.event_name == 'schedule' && '40' || inputs.limit }}
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+
       - name: Trigger Vercel revalidation
         if: (inputs.operation == 'sources' || github.event.schedule == '0 6 * * 1') && !inputs.dry_run
         env:

@@ -58,6 +58,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
       { href: "/admin/camps", label: "Camps" },
       { href: "/admin/providers", label: "Providers" },
       { href: "/admin/people", label: "Camp staff", adminOnly: true },
+      { href: "/admin/pictures", label: "Listing pictures (preview)" },
     ] },
     { name: "Crawling", icon: RefreshCw, links: [
       { href: "/admin/crawls", label: "Crawl monitor" },
