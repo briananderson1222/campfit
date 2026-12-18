@@ -6,6 +6,8 @@ export interface PageIdentity {
   siteName?: string;
   title?: string;
   heading?: string;
+  /** The page is a PDF that was turned into a page (pdf-page.ts). */
+  fromPdf?: true;
 }
 
 function tidy(value: string | undefined): string | undefined {
@@ -21,6 +23,7 @@ export function pageIdentity(html: string | undefined | null): PageIdentity {
       siteName: tidy($('meta[property="og:site_name"]').attr("content")),
       title: tidy($("title").first().text()),
       heading: tidy($("h1").first().text()),
+      ...($('meta[name="campfit-source"]').attr("content") === "pdf" ? { fromPdf: true as const } : {}),
     };
   } catch {
     return {};

@@ -268,11 +268,11 @@ it('reads a page in smaller parts once its whole answer is cut off at the larges
   fixture.proposals = listingFields;
   fixture.cutoff = true;
   const read = (await crawl([id])).entry(id);
-  // The usual limit, then the largest, then the largest again in parts. No fourth try.
+  // The usual limit, then the largest, then the largest again with the page in two parts. No further try.
   expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
-    .toEqual([4096,16384,16384]);
-  expect(read.budget).toMatchObject({mode:'auto',limit:16384,partSize:3000,raisedFrom:[4096,16384],calls:3,cutoffs:1});
-  expect(campLogModelLine(read)).toContain('asked again after a cut-off at 4096, 16384 · read in parts of 3,000 characters');
+    .toEqual([4096,16384,16384,16384]);
+  expect(read.budget).toMatchObject({mode:'auto',limit:16384,partSize:1200,raisedFrom:[4096,16384],calls:4});
+  expect(campLogModelLine(read)).toContain('asked again after a cut-off at 4096, 16384 · read in parts of 1,200 characters');
 });
 
 it('rechecks only expired facts, logs their spend without learning from it, and leaves the next full read to extract', async () => {

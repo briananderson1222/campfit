@@ -150,6 +150,14 @@ describe('reading a handed-over page', () => {
     expect(browserToo).toMatchObject({ status: 422, needsBrowser: false });
   });
 
+  it('says what to do with a PDF that lists no camps, and does not send it to a browser', async () => {
+    const read = vi.fn().mockResolvedValue(result({ page: { fromPdf: true, title: 'SUMMER 2027 CAMP ALDER GRID' } }));
+    const grid = await readPrograms('https://example.org/grid.pdf', read, true);
+    expect(grid).toMatchObject({ status: 422, error: expect.stringMatching(/This PDF was read.*set it as that camp's website/) });
+    expect(grid).not.toHaveProperty('needsBrowser');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('says why a link the site closes to crawlers was not read, and what to use instead', async () => {
     const refused = vi.fn().mockResolvedValue(result({ error: 'Upstream provider request failed', refused: true }));
     const hosted = await readPrograms('https://camp.wpenginepowered.com/wp-content/uploads/grid.pdf', refused, true);

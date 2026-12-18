@@ -564,6 +564,62 @@ export function joinHeadlessParts(items: AssembledItem[]): AssembledItem | undef
   );
 }
 
+/**
+ * A camp's season is often one grid: sessions across the top and, down the
+ * side, the ways to attend it, by grade or by interest, each with its price.
+ * Every row comes back as an item of its own ("Rishonim", "Shai Sports"),
+ * none named like the listing. They are not separate camps. The page's own
+ * title says whose grid it is.
+ *
+ * On a page no other listing uses, whose title or main heading contains every
+ * word of the camp's name, the items are that camp's options. Returns one
+ * camp: the distinct sessions the options run in, every fee named for its
+ * option, and every age band. A detail is kept only when every option that
+ * states it agrees. Returns nothing when the page is not headed for this
+ * camp, or gives fewer than two options.
+ */
+export function combineOptions(items: AssembledItem[], campName: string, pageNames: readonly string[]): AssembledItem | undefined {
+  const target = nameWords(campName);
+  if (!target.length || !pageNames.some(name => { const words = new Set(nameWords(name)); return target.every(word => words.has(word)); })) return;
+  if (items.some(item => item.multiProgram)) return;
+  // A part of the page that came back with no name has no option to name its rows for.
+  const options = items.filter(item => typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused);
+  if (options.length < 2) return;
+  const label = (item: AssembledItem) => String(item.scalars.name!.candidateValue).trim();
+  const scalars: AssembledItem["scalars"] = {};
+  const fields = new Set(options.flatMap(item => Object.keys(item.scalars))) as Set<keyof AssembledItem["scalars"]>;
+  for (const field of fields) {
+    if (field === "name") continue;
+    const stated = options.map(item => item.scalars[field]).filter((value): value is NonNullable<typeof value> => !!value && !value.refused);
+    if (stated.length && stated.every(value => sameRow(value.candidateValue, stated[0].candidateValue))) scalars[field] = stated[0];
+  }
+  const first = <Row>(rows: Row[], what: (row: Row) => unknown) => rows.filter((row, index) => rows.findIndex(other => sameRow(what(other), what(row))) === index);
+  // A list one option could not give in full would replace the listing's whole list on approval.
+  const withheld = (pattern: RegExp) => options.some(item => item.operatorWarnings.some(warning => pattern.test(warning)));
+  const sessions = first(options.flatMap(item => item.schedules), row => [row.startDate, row.endDate, row.startTime, row.endTime]);
+  const partial = options.flatMap(item => item.partialSchedules ?? []);
+  return {
+    ...options[0],
+    scalars,
+    conflictingValues: {},
+    ageGroups: withheld(/^(Eligibility|Age group) change withheld/) ? [] : first(options.flatMap(item => item.ageGroups),
+      row => [row.minAge, row.maxAge, row.minGrade ?? null, row.maxGrade ?? null]),
+    schedules: partial.length || withheld(/^(Schedule|sessions) change withheld/) ? [] : sessions,
+    ...(partial.length ? { partialSchedules: first([...sessions, ...partial], row => [row.startDate, row.endDate, row.startTime, row.endTime]) } : {}),
+    pricing: withheld(/pric\w* (change )?withheld/i) ? [] : first(options.flatMap(item => item.pricing.map(row =>
+      ({ ...row, displayLabel: (item.pricing.length > 1 ? `${label(item)} · ${plainLabel(row.label)}` : label(item)).slice(0, 160) }))),
+      row => [row.displayLabel, row.amount, row.unit]),
+    campTypes: first(options.flatMap(item => item.campTypes), row => row.value),
+    categories: first(options.flatMap(item => item.categories), row => row.value),
+    refusedValues: Object.assign({}, ...options.map(item => item.refusedValues)),
+    droppedEntries: [...options.flatMap(item => item.droppedEntries),
+      `The page is headed for this camp and lists ${options.length} ways to attend it: ${options.map(label).join(", ")}. Their dates are one session list here and each fee is named for its option. Check them against the page.`.slice(0, 900)],
+    operatorWarnings: [...new Set(options.flatMap(item => item.operatorWarnings))],
+    warnings: [...new Set(options.flatMap(item => item.warnings))],
+    allProposals: options.flatMap(item => item.allProposals),
+  };
+}
+
 /** A heading staff copied from the provider's page, or nothing usable. */
 export function staffHeading(value: string | null | undefined) {
   const heading = value?.trim();
@@ -613,7 +669,7 @@ type ItemSelection =
  *    multiple matches fail as `ambiguous-multi-item` rather than silently
  *    picking one and risking a wrong-camp write.
  */
-export function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false, heading?: string): ItemSelection {
+export function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false, heading?: string, pageNames: readonly string[] = []): ItemSelection {
   if (items.length === 0) {
     return { reason: "no-items", detail: "traverse extracted zero items from this page" };
   }
@@ -661,7 +717,7 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     return { item: (sharedPage ? undefined : programBehindMention(items, matches[0], [campName])) ?? matches[0] };
   }
   // Only where the rules above would give up: a page of this camp alone.
-  const combined = sharedPage ? undefined : combineOwnPageItems(items, campName);
+  const combined = sharedPage ? undefined : combineOwnPageItems(items, campName) ?? combineOptions(items, campName, pageNames);
   if (combined) return { item: combined };
   return {
     reason: "ambiguous-multi-item",
@@ -860,7 +916,7 @@ export async function runTraverseRecrawlForCamp(
   const agesOnly = fetchResult.model === sectionReader;
   let selection: ItemSelection = agesOnly && (fetchResult.incomplete || !completeProgramAges(fetchResult.items))
     ? { reason: "ambiguous-multi-item", detail: "Could not pair every program heading with a single age range. Check the city’s camp descriptions before retrying." }
-    : checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading), opts.current);
+    : checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading, fetchResult.pageNames), opts.current);
   if (venue && (fetchResult.model !== venueReader || fetchResult.incomplete ||
       primaryCampType(opts.current) !== "SUMMER_DAY" || opts.current.city?.trim().toLowerCase() !== "brighton" ||
       opts.current.schedules.some(week => !week.startDate?.startsWith(summerYear(new Date()) + "-")) ||

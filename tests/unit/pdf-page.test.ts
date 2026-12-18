@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prepareAndChunk } from '@kontourai/traverse';
 import { MAX_PDF_BYTES, pdfToHtml, readingPdfs, withPdfPages } from '@/lib/ingestion/pdf-page';
+import { pageIdentity } from '@/lib/ingestion/page-identity';
 
 type Text = { x: number; y: number; text: string; size?: number };
 
@@ -49,6 +50,8 @@ describe('a PDF read as a page', () => {
   it('keeps every column of a grid, empty cells included', async () => {
     const html = (await pdfToHtml(pdf(GRID)))!;
     expect(html).toContain('<title>SUMMER CAMP GRID</title>');
+    expect(pageIdentity(html)).toEqual({ title: 'SUMMER CAMP GRID', fromPdf: true });
+    expect(pageIdentity('<html><head><title>Camp</title></head></html>')).toEqual({ title: 'Camp' });
     const lines = rowsOf(html).flat();
     expect(lines).toContain('Explorers (Rising K) | $1,220 | $1,220 | $1,220');
     // Which sessions a program runs is only in where its prices sit.
