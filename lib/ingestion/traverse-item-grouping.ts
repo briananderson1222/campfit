@@ -53,6 +53,7 @@ import type { ExtractionProposal } from "@kontourai/traverse";
 import type { PricingUnit } from "@/lib/types";
 import { isValidHttpUrl } from "@/lib/admin/onboarding-validation";
 import { citesGrades, gradeEvidenceMatches } from "./grade-evidence";
+import { sessionLabel } from "./plain-label";
 import { validAgeBounds } from "@/lib/age-bounds";
 import { assignGlobalItemIndices, hasMixedItemIndices } from "./traverse-item-indices";
 export { assignGlobalItemIndices } from "./traverse-item-indices";
@@ -875,14 +876,48 @@ function assignSessionTimes(
   return { times, notes };
 }
 
+/** How many dollar amounts a text states, through any Markdown around the sign. */
+function dollarAmounts(text: string): number {
+  return (text.replace(/[*_#`]/g, "").match(/\$\s*\d/g) ?? []).length;
+}
+
+/**
+ * The page text under each session's dates, up to the next session's, in
+ * the order of `dated`. Null unless the page is a list of at least two
+ * sessions, each placed and none overlapping, with no dollar amount above
+ * the first: a fee above its dates would otherwise be read as the fee of
+ * the session before. The last session has no next one to bound it, so it
+ * runs as far as the longest stretch between two earlier sessions.
+ */
+function textUnderEachSession(
+  dated: readonly { dateParts: Map<string, FieldProposal> }[], preparedText: string | undefined,
+): { from: number; to: number; text: string }[] | null {
+  if (!preparedText || dated.length < 2) return null;
+  const spans = dated.map(({ dateParts }) => {
+    const cited = [...dateParts.values()].map((fp) => /^chars:(\d+)-(\d+)$/.exec(fp.locator)).filter((match) => match !== null);
+    return cited.length ? { from: Math.min(...cited.map((m) => Number(m[1]))), to: Math.max(...cited.map((m) => Number(m[2]))) } : null;
+  });
+  if (spans.some((span) => span === null)) return null;
+  const order = spans.map((span, session) => ({ session, ...span! })).sort((a, b) => a.from - b.from);
+  if (order.some((entry, index) => index > 0 && entry.from < order[index - 1]!.to)) return null;
+  if (dollarAmounts(preparedText.slice(0, order[0]!.from)) > 0) return null;
+  const reach = Math.max(...order.slice(0, -1).map((entry, index) => order[index + 1]!.from - entry.to));
+  const blocks: { from: number; to: number; text: string }[] = [];
+  order.forEach((entry, index) => {
+    const to = index + 1 < order.length ? order[index + 1]!.from : Math.min(preparedText.length, entry.to + reach);
+    blocks[entry.session] = { from: entry.to, to, text: preparedText.slice(entry.to, to) };
+  });
+  return blocks;
+}
+
 /**
  * A quoted fee that names the camp's price and no narrower unit: "Tuition:
  * $310", "Cost: $310". Anything that names a period, a person, an extra or a
  * part payment is left to the unit the page states.
  */
 function wholeCampFee(excerpt: string): boolean {
-  const text = excerpt.replace(/[*_#`]/g, " ");
-  return /\b(?:tuition|cost|price)\b/i.test(text) && (text.match(/\$\s?\d/g) ?? []).length === 1 &&
+  const text = excerpt.replace(/[*_#`]/g, "");
+  return /\b(?:tuition|cost|price)\b/i.test(text) && dollarAmounts(text) === 1 &&
     !/\b(?:per|each|a|an|every|weekly|daily|hourly|monthly|week|day|hour|month|sibling|member|registration|deposit|materials?|supply|supplies|lunch|extended|aftercare|before care|after care|discount|early|late|from|starting|up to)\b|\/|[-–—]\s*\$/i.test(text);
 }
 
@@ -1204,6 +1239,12 @@ export function assembleItems(
 
     const complete: AssembledItem["pricing"] = [];
     let droppedPricing = 0;
+    // A fee under each session's dates, with no unit to quote, is that
+    // session's tuition ("Week 1, June 7-11 ... Tuition: $754"). Only where
+    // the page is such a list and the text under the session states that
+    // one amount and no other.
+    const under = textUnderEachSession(datedRows, options.preparedText);
+    const perSession: AssembledItem["pricing"] = [];
     for (const row of pricingResult.rows) {
       if (row.size === 0) continue;
       const label = rowExcerpt(row);
@@ -1225,6 +1266,14 @@ export function assembleItems(
         operatorWarnings.push(`The page gives one tuition ("${label.replace(/\s+/g, " ").slice(0, 60)}") for its one session and no unit. It is proposed as the price of the camp. Check it is not a weekly or daily rate.`);
         continue;
       }
+      const at = /^chars:(\d+)-\d+$/.exec(row.get("amount")?.locator ?? "");
+      const session = at && under ? under.findIndex((block) => Number(at[1]) >= block.from && Number(at[1]) < block.to) : -1;
+      if (amount !== null && unit === null && session >= 0 && dollarAmounts(under![session]!.text) === 1 &&
+          wholeCampFee(row.get("amount")?.excerpt ?? "") && !perSession.some((fee) => fee.displayLabel === `${session}`)) {
+        // `displayLabel` holds the session's place until every fee is read.
+        perSession.push({ amount, unit: "PER_SESSION", label, locator, displayLabel: `${session}`, ...withConfidence(rowConfidence(row)) });
+        continue;
+      }
       if (amount === null || unit === null) {
         droppedPricing++;
         const missing = [amount === null ? "amount" : null, unit === null ? "unit" : null].filter(Boolean).join(" and ");
@@ -1233,7 +1282,29 @@ export function assembleItems(
       }
       complete.push({ amount, unit, label, locator, ...withConfidence(rowConfidence(row)) });
     }
-    const pricingRows = dedupeRows(complete, (row) => JSON.stringify([row.amount, row.unit, row.label]));
+    if (perSession.length > 0) {
+      // One amount wherever a fee was read is one tuition. Different amounts
+      // are each named for the session they sit under, and only when every
+      // session has one: named fees for two weeks of nine would read as if
+      // the other seven had none.
+      const same = perSession.every((fee) => fee.amount === perSession[0]!.amount);
+      if (!same && perSession.length < datedRows.length) {
+        droppedPricing += perSession.length;
+        operatorWarnings.push(
+          `Fees were read under ${perSession.length} of ${datedRows.length} sessions and they differ (${[...new Set(perSession.map((fee) => `$${fee.amount}`))].join(", ")}). None is proposed. Check the tuition for each session.`,
+        );
+      } else {
+        for (const fee of same ? perSession.slice(0, 1) : perSession) {
+          const { displayLabel: place, ...stated } = fee;
+          const dated = datedRows[Number(place)]!;
+          complete.push(same ? stated : { ...stated, displayLabel: `${sessionLabel(dated.label, dated.startDate)} · tuition`.slice(0, 160) });
+        }
+        operatorWarnings.push(
+          `${perSession.length} fee${perSession.length === 1 ? " was" : "s were"} read from under ${perSession.length === 1 ? "a session" : "each session"} and proposed as that session's tuition. The page gives no unit, so check ${perSession.length === 1 ? "it is" : "they are"} not weekly or daily rates.`,
+        );
+      }
+    }
+    const pricingRows = dedupeRows(complete, (row) => JSON.stringify([row.amount, row.unit, row.label, row.displayLabel ?? null]));
     for (const [family, result] of [["ageGroups", ageGroupRows], ["schedules", scheduleRows], ["pricing", pricingRows]] as const) {
       if (result.dropped > 0) warnings.push(`${family}: ${result.dropped} repeated entr${result.dropped === 1 ? "y" : "ies"} dropped`);
       for (const pair of result.droppedLabels) {
