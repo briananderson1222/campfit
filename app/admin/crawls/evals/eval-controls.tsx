@@ -65,7 +65,7 @@ export function EvalControls({ models, limits, maxCases, cases, running, waiting
       <section className="glass-panel p-4 sm:p-5">
         <h2 className="font-display text-lg font-bold text-bark-700">Run an evaluation</h2>
         <p className="mt-0.5 text-sm text-bark-700">
-          The model reads each case’s stored page through the same code as a crawl, oldest review first, so two runs over the same number of cases read the same pages. Keep this page open during a long run: it reads in steps of a few minutes and this page starts each one.
+          The model reads each case’s stored page through the same code as a crawl, asked the way the crawl first asked. Runs take the newest reviews first, so two runs of the same size read the same pages until cases are added. Keep this page open during a long run: it reads in steps of a few minutes and this page starts each one.
         </p>
         {models.length === 0 ? (
           <p className="mt-3 text-sm font-semibold">No model is available. Check the model key in the crawl settings.</p>
