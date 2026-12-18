@@ -1,12 +1,15 @@
 /**
  * What the line a fact cites settles on its own. A session whose first or
  * last day arrived alone takes the other from a line that writes both days in
- * full. A town cited from a P.O. Box line is not where the camp meets.
+ * full. A town cited from a P.O. Box line is not where the camp meets. A fee
+ * is named by the line that states its amount. A link that is one of several
+ * under the same words is not the camp's registration link.
  */
 import { describe, expect, it } from 'vitest';
 import type { ExtractionProposal } from '@kontourai/traverse';
 
 import { numericRangeLine } from '@/lib/ingestion/session-range-line';
+import { addressesUnderSameText } from '@/lib/ingestion/repeated-link';
 import { assembleItems } from '@/lib/ingestion/traverse-item-grouping';
 
 describe('a line that writes both days of a session', () => {
@@ -114,5 +117,63 @@ describe('a mailing address in the page footer', () => {
       const [refused] = assembleItems([fact('items[].name', 'Alder Lake Overnight Camp', 'Alder Lake Overnight Camp'), fact('items[].city', 'Boulder', `${text}, Boulder, CO`)]);
       expect(refused!.scalars.city, text).toBeUndefined();
     }
+  });
+});
+
+describe('a fee and the line that states it', () => {
+  const fact = (fieldPath: string, value: unknown, excerpt: string, at: number, row?: number): ExtractionProposal => ({
+    fieldPath, pathIndices: row === undefined ? [0] : [0, row], candidateValue: value,
+    provenance: { excerpt, locator: `chars:${at}-${at + excerpt.length}` }, extractor: 'test',
+    producedBy: { model: 'fixture', requestDigest: `sha256:${'a'.repeat(64)}` },
+  });
+  const name = fact('items[].name', 'Alder Lake Overnight Camp', 'Alder Lake Overnight Camp', 0);
+
+  it('is named by its amount, whichever line the unit was read from', () => {
+    // The unit arrived first, read from the line below the price.
+    const [item] = assembleItems([name,
+      fact('items[].pricing[].unit', 'PER_CAMP', '**Total Camp Hours** 145', 60, 0),
+      fact('items[].pricing[].amount', 1505, '**Price** $1,505', 40, 0),
+    ]);
+    expect(item!.pricing).toMatchObject([{ amount: 1505, unit: 'PER_CAMP', label: '**Price** $1,505', locator: 'chars:40-56' }]);
+  });
+});
+
+describe('a registration link on every row of a session table', () => {
+  const page = [
+    '# Alder Lake Overnight Camp',
+    '[Financial help](https://alder.example/help)',
+    '06/02/27 - 06/04/27 [Register Now](https://book.example/org?session=101)',
+    '06/06/27 - 06/08/27 [**Register Now**](https://book.example/org?session=102)',
+    '06/09/27 - 06/11/27 [register now](https://book.example/org?session=103)',
+  ].join('\n');
+  const fact = (fieldPath: string, value: unknown, excerpt: string): ExtractionProposal => ({
+    fieldPath, pathIndices: [0], candidateValue: value,
+    provenance: { excerpt, locator: 'chars:0-10' }, extractor: 'test',
+    producedBy: { model: 'fixture', requestDigest: `sha256:${'a'.repeat(64)}` },
+  });
+  const name = fact('items[].name', 'Alder Lake Overnight Camp', 'Alder Lake Overnight Camp');
+
+  it('counts the different addresses the page gives under one link text', () => {
+    expect(addressesUnderSameText('https://book.example/org?session=101', page)).toEqual({ text: 'Register Now', addresses: 3 });
+    expect(addressesUnderSameText('https://alder.example/help', page)).toEqual({ text: 'Financial help', addresses: 1 });
+    expect(addressesUnderSameText('https://elsewhere.example/', page)).toBeNull();
+    expect(addressesUnderSameText('https://book.example/org?session=101', undefined)).toBeNull();
+  });
+
+  it('is one session\'s sign-up, not the camp\'s registration link', () => {
+    const link = '[Register Now](https://book.example/org?session=101)';
+    const [item] = assembleItems([name, fact('items[].applicationUrl', 'https://book.example/org?session=101', link)], { preparedText: page });
+    expect(item!.scalars.applicationUrl).toBeUndefined();
+    expect(item!.refusedValues.applicationUrl).toEqual(['https://book.example/org?session=101']);
+    expect(item!.operatorWarnings.join(' ')).toContain('3 different “Register Now” links, one for each session or option');
+  });
+
+  it('keeps a link that stands alone', () => {
+    const [item] = assembleItems([name, fact('items[].applicationUrl', 'https://alder.example/help', '[Financial help](https://alder.example/help)')], { preparedText: page });
+    expect(item!.scalars.applicationUrl?.candidateValue).toBe('https://alder.example/help');
+    // The same address repeated under the same words is still one link.
+    const twice = '[Register](https://alder.example/register)\n[Register](https://alder.example/register)';
+    const [same] = assembleItems([name, fact('items[].applicationUrl', 'https://alder.example/register', '[Register](https://alder.example/register)')], { preparedText: twice });
+    expect(same!.scalars.applicationUrl?.candidateValue).toBe('https://alder.example/register');
   });
 });
