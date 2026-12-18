@@ -1676,7 +1676,7 @@ describe('model evaluations replay reviewed pages without touching listings', ()
     const brokenTotals = await totals(broken);
     expect(brokenTotals).toMatchObject({ read: 0, matched: 0, scored: fields.length, readScored: 0 });
     expect(JSON.stringify(await evalRunDetail(broken))).not.toContain('secret provider detail');
-    expect((await evalRunDetail(broken))[0]!.reason).toBe('The provider rejected the request. It may not know this model name.');
+    expect((await evalRunDetail(broken))[0]!.reason).toBe('The provider rejected the request. Check that the account can use this model and has credit.');
 
     // No run changed the listing, asked a provider for a page, or left a proposal.
     expect(JSON.stringify([await campRow(campId), await listRows(campId)])).toBe(listingBefore);
