@@ -260,7 +260,22 @@ class Semaphore {
   }
 }
 
+/** A listing is not started with less than this left of a run's time: a read needs it to fetch, ask and save. */
+const TIME_TO_START_MS = 45_000;
+/** Another pass over a page is not started with less than this left. */
+const TIME_TO_RETRY_MS = 120_000;
+/** What a listing the run did not reach is logged with. */
+export const OUT_OF_TIME = 'not-attempted: this crawl ran out of time before reading this listing. Crawl it again.';
+
 export interface CrawlOptions {
+  /**
+   * When the run must be done, as epoch milliseconds. The website's routes
+   * are stopped at their time limit wherever they are, which left a run
+   * "running" for good and its last listings unexplained. With this set, no
+   * new listing or further pass is started without time to finish, a read's
+   * own deadline is cut to fit, and each listing not reached is logged.
+   */
+  finishBy?: number;
   triggeredBy: string;
   trigger?: 'MANUAL' | 'SCHEDULED';
   campIds?: string[];
@@ -700,6 +715,11 @@ async function runKnownCampStrategy(
         const campIndex = globalIndex++;
         await emit({ type: 'camp_processing', campId: camp.id, campName: camp.name, index: campIndex });
 
+        if (options.finishBy !== undefined && Date.now() + TIME_TO_START_MS > options.finishBy) {
+          await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error: OUT_OF_TIME });
+          continue;
+        }
+
         const startMs = Date.now();
         // What this attempt leaves on the camp row (see recrawl-freshness.ts):
         // every attempt is recorded, a completed one advances `lastCrawledAt`,
@@ -790,6 +810,8 @@ async function runKnownCampStrategy(
                 // matches a prior crawl whose saved snapshot is gone.
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || (!!options.retryUrls && options.trigger !== 'SCHEDULED') || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
+                ...(options.finishBy !== undefined
+                  ? { extractionTimeoutMs: Math.max(10_000, Math.min(150_000, options.finishBy - Date.now() - 20_000)) } : {}),
               }));
             // A cut-off answer is thrown away whole, so what it cost bought
             // nothing, and it does not say how much room the page needs.
@@ -798,6 +820,8 @@ async function runKnownCampStrategy(
             // Still cut off with the most room there is: the page holds more
             // than one answer can carry. Read it once more in parts.
             if (mode !== 'auto' || facts || !budget.cutoffs || (limit >= largestLimit && partSize)) break;
+            // No time for another pass: keep what this one gave.
+            if (options.finishBy !== undefined && Date.now() + TIME_TO_RETRY_MS > options.finishBy) break;
             cutOff.unshift(budget);
             if (limit >= largestLimit) partSize = smallerPartSize;
             limit = largestLimit;

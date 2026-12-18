@@ -23,6 +23,8 @@ export function classifyError(error: string) {
   // Lookout wraps fetch errors during checks and extraction errors during baseline replay.
   const lower = error.toLowerCase().replace(/^lookout-(?:baseline|check:forage):/, '');
   if (lower.startsWith('review-preserved:')) return 'REVIEW_PRESERVED';
+  // A hosted run that ran out of time before this listing (crawl-pipeline.ts, OUT_OF_TIME).
+  if (lower.startsWith('not-attempted:')) return 'NOT_ATTEMPTED';
 
   // ── traverse-recrawl-adapter.ts / crawl-pipeline.ts's own tagged strings ──
   // (`traverse-recrawl:<reason>: ...`) — checked first since they're the most
@@ -75,6 +77,7 @@ export const crawlResultLabels: Record<ReturnType<typeof classifyError>, string>
   TIMEOUT: 'Timeout',
   INVALID_URL: 'Invalid URL',
   REVIEW_PRESERVED: 'Review preserved',
+  NOT_ATTEMPTED: 'Not reached',
   EXTRACTION_FAILED: 'Unusable model response',
   BROWSER_REQUIRED: 'Browser required',
   CONFIG_ERROR: 'Configuration error',

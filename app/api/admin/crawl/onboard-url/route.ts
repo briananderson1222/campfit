@@ -34,6 +34,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  // Stopped at maxDuration wherever it is. Reading the link comes out of the same time as the first crawl.
+  const finishBy = Date.now() + 270_000;
   const body = await req.json().catch(() => null) ?? {};
   const typed: string = typeof body.url === 'string' ? body.url.trim() : '';
   const communitySlug = typeof body.communitySlug === 'string' && body.communitySlug.trim()
@@ -75,6 +77,7 @@ export async function POST(req: Request) {
   // recrawled from here fails closed with traverse's typed `invalid-config`
   // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
   const completion = runCrawlPipeline({
+    finishBy,
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
     campIds: newCampIds,

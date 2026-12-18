@@ -54,6 +54,8 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
   // recrawled from here fails closed with traverse's typed `invalid-config`
   // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
   const completion = runCrawlPipeline({
+    // Stopped at maxDuration wherever it is: leave time to log what was not reached.
+    finishBy: Date.now() + 270_000,
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
     campIds,
