@@ -64,7 +64,8 @@ export function Freshness({
           )}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* On a phone the two buttons share the full width. */}
+      <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:whitespace-nowrap max-sm:[&>button]:px-3.5 max-sm:[&>button:last-of-type]:flex-1">
         <CrawlModal links communities={communities} prominent />
       </div>
     </section>

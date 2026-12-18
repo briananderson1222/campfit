@@ -167,7 +167,7 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
       </div>
 
       {notice && <p role="status" className="text-sm text-pine-600">{notice}</p>}
-      <div className="overflow-x-auto rounded-xl border border-cream-300">
+      <div className="admin-bleed overflow-x-auto rounded-xl border border-cream-300">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-cream-200 border-b border-cream-300">

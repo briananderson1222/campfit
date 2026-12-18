@@ -339,7 +339,7 @@ export default async function CoveragePage({
             <li
               key={r.id}
               id={refreshEvidenceAnchor(r.id)}
-              className="scroll-mt-4 space-y-1 p-3 sm:p-4 text-sm wrap-anywhere"
+              className="scroll-mt-4 space-y-1 px-4 py-3 sm:p-4 text-sm wrap-anywhere"
             >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <div className="flex-1 min-w-[min(100%,14rem)] space-y-1">

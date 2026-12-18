@@ -121,7 +121,7 @@ export function ProviderReviewPanel({
             <div
               key={field}
               className={cn(
-                'rounded-2xl border p-4 transition-colors',
+                'admin-bleed rounded-2xl border p-4 transition-colors',
                 selected.has(field) ? 'border-pine-300/60 bg-pine-50/30' : 'border-cream-400/40 bg-cream-100/40'
               )}
             >

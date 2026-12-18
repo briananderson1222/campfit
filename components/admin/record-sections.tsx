@@ -160,7 +160,7 @@ export function RecordOpenWork({
   return (
     <RecordSection id="open-work" title="Open work">
       {waiting === 0 && (
-        <p className="rounded-lg border border-current/15 p-4 text-sm" data-testid="record-work-empty">
+        <p className="admin-bleed rounded-lg border border-current/15 p-4 text-sm" data-testid="record-work-empty">
           Nothing is waiting on you for this {kind}.
         </p>
       )}

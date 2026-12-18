@@ -92,7 +92,7 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
           )}
         </nav>
         <div className="glass-panel overflow-hidden">
-          <div className="p-3 border-b border-current/15">
+          <div className="px-4 py-3 border-b border-current/15">
             <QueueFilters
               key={String(closed)}
               action="/admin/trust"
