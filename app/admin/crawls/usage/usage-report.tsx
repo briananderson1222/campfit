@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { UsageSummary } from '@/lib/admin/model-usage';
+import { formatCost, PRICES_CHECKED } from '@/lib/admin/model-prices';
 
 const n = (value: number) => value.toLocaleString('en-US');
 const day = (iso: string) =>
@@ -12,6 +13,8 @@ const time = (iso: string) =>
 /** Input tokens are shown only for the reads that recorded them. */
 const input = (row: { input: number; inputReads: number; reads: number }) =>
   !row.inputReads ? '—' : n(row.input) + (row.inputReads < row.reads ? ` (${row.inputReads} of ${row.reads} reads)` : '');
+/** Dollars at list price. A dash when the model has no price on file. */
+const cost = (row: { cost: number; priced: number }) => (row.priced ? formatCost(row.cost) : '—');
 const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) + '%' : '—');
 
 function Table({ label, head, children }: { label: string; head: string[]; children: ReactNode }) {
@@ -49,6 +52,10 @@ function Totals({ usage }: { usage: UsageSummary }) {
     ['Reads cut off', share(total.cutReads, total.reads), `${n(total.cutReads)} of ${n(total.reads)} hit their answer limit`],
     [`${day(month.label + '-15').split(' ')[0]} so far`, n(month.output), `About ${n(month.projectedOutput)} by month end at the pace of the last ${month.measuredDays} ${month.measuredDays === 1 ? 'day' : 'days'}`],
   ];
+  return <Tiles facts={facts} />;
+}
+
+function Tiles({ facts }: { facts: [string, string, string][] }) {
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {facts.map(([label, value, detail]) => (
@@ -62,6 +69,31 @@ function Totals({ usage }: { usage: UsageSummary }) {
   );
 }
 
+/** What the reads cost in dollars. Shown only when at least one read's model has a price on file. */
+function Spend({ usage }: { usage: UsageSummary }) {
+  const { total, month, usualCost, cachedReads } = usage;
+  if (!total.priced || usualCost === null) {
+    return <p className="text-sm text-bark-700">No price is on file for the model these reads used, so the figures below are in tokens only.</p>;
+  }
+  const worked = total.reads - total.failedReads;
+  const name = day(month.label + '-15').split(' ')[0];
+  return (
+    <>
+      <Tiles facts={[
+        ['Spend, 30 days', formatCost(total.cost), total.priced < total.reads ? `${n(total.priced)} of ${n(total.reads)} reads have a price on file` : `${n(total.reads)} reads at list price`],
+        ['Typical read cost', formatCost(usualCost), 'Median for reading one listing'],
+        ['Per read that worked', worked ? formatCost(total.cost / worked) : '—', `${n(worked)} of ${n(total.reads)} reads worked; the rest bought nothing`],
+        [`${name} spend`, formatCost(month.cost), `About ${formatCost(month.projectedCost)} by month end at this pace`],
+      ]} />
+      <p className="max-w-3xl text-sm text-bark-700">
+        Dollars are the tokens each read reported, at the model&apos;s list price as checked on {day(PRICES_CHECKED)}. They are not read from a bill.
+        They cover listing reads in crawls only: admin chat, link intake and evaluation runs are not counted.
+        {cachedReads < total.reads && ' The provider bills the repeated part of each request (the instructions and the field list) at a lower cached price and reports those tokens apart. They are not recorded yet, so the true figure is higher than shown.'}
+      </p>
+    </>
+  );
+}
+
 /** The usage report itself, without the page frame, so it can be rendered in a test. */
 export function UsageReport({ usage }: { usage: UsageSummary }) {
   return (
@@ -70,6 +102,7 @@ export function UsageReport({ usage }: { usage: UsageSummary }) {
         <p className="glass-panel p-5 text-sm">No measured model calls in the last 30 days.</p>
       ) : (
         <>
+          <Spend usage={usage} />
           <Totals usage={usage} />
           {usage.total.inputReads < usage.total.reads && (
             <p className="text-sm text-bark-700">
@@ -93,8 +126,8 @@ export function UsageReport({ usage }: { usage: UsageSummary }) {
               </Table>
             )}
           </Panel>
-          <Panel title="By listing" note="The fifteen listings that used the most answer tokens. A failed read bought nothing, so its tokens count toward the reads that worked. The daily batch reads a page that keeps failing, or costs more than most, after the others.">
-            <Table label="Usage by listing" head={['Listing', 'Reads', 'Worked', 'Answer tokens', 'Per useful read']}>
+          <Panel title="By listing" note="The fifteen listings that used the most answer tokens. A failed read bought nothing, so what it cost counts toward the reads that worked. The daily batch reads a page that keeps failing, or costs more than most, after the others.">
+            <Table label="Usage by listing" head={['Listing', 'Reads', 'Worked', 'Answer tokens', 'Cost', 'Per useful read']}>
               {usage.listings.map((row) => (
                 <tr key={row.campId}>
                   <td>
@@ -104,7 +137,8 @@ export function UsageReport({ usage }: { usage: UsageSummary }) {
                   <td>{n(row.reads)}</td>
                   <td>{n(row.worked)} of {n(row.reads)}</td>
                   <td>{n(row.output)}</td>
-                  <td>{row.perUseful === null ? 'None worked' : n(row.perUseful)}</td>
+                  <td>{cost(row)}</td>
+                  <td>{row.perUseful === null ? 'None worked' : row.costPerUseful === null ? n(row.perUseful) + ' tokens' : formatCost(row.costPerUseful)}</td>
                 </tr>
               ))}
             </Table>
@@ -113,25 +147,25 @@ export function UsageReport({ usage }: { usage: UsageSummary }) {
             </p>
           </Panel>
           <Panel title="By day" note="Mountain time. The daily batch and any manual recrawls together.">
-            <Table label="Usage by day" head={['Day', 'Reads', 'Calls', 'Answer tokens', 'Input tokens', 'Cut off']}>
+            <Table label="Usage by day" head={['Day', 'Reads', 'Calls', 'Answer tokens', 'Input tokens', 'Cost', 'Cut off']}>
               {usage.days.map((row) => (
-                <tr key={row.day}><td>{day(row.day)}</td><td>{n(row.reads)}</td><td>{n(row.calls)}</td><td>{n(row.output)}</td><td>{input(row)}</td><td>{share(row.cutReads, row.reads)}</td></tr>
+                <tr key={row.day}><td>{day(row.day)}</td><td>{n(row.reads)}</td><td>{n(row.calls)}</td><td>{n(row.output)}</td><td>{input(row)}</td><td>{cost(row)}</td><td>{share(row.cutReads, row.reads)}</td></tr>
               ))}
             </Table>
           </Panel>
           <Panel title="By provider site" note="The twelve sites that used the most answer tokens. Per read is the average for one listing on that site.">
-            <Table label="Usage by provider site" head={['Site', 'Reads', 'Answer tokens', 'Per read', 'Cut off', 'Failed']}>
+            <Table label="Usage by provider site" head={['Site', 'Reads', 'Answer tokens', 'Per read', 'Cost', 'Cut off', 'Failed']}>
               {usage.sites.map((row) => (
-                <tr key={row.site}><td className="wrap-anywhere">{row.site}</td><td>{n(row.reads)}</td><td>{n(row.output)}</td><td>{n(row.perRead)}</td><td>{share(row.cutReads, row.reads)}</td><td>{share(row.failedReads, row.reads)}</td></tr>
+                <tr key={row.site}><td className="wrap-anywhere">{row.site}</td><td>{n(row.reads)}</td><td>{n(row.output)}</td><td>{n(row.perRead)}</td><td>{cost(row)}</td><td>{share(row.cutReads, row.reads)}</td><td>{share(row.failedReads, row.reads)}</td></tr>
               ))}
             </Table>
           </Panel>
           <Panel title="By crawl" note="The twelve most recent crawls that called the model.">
-            <Table label="Usage by crawl" head={['Started', 'Reads', 'Calls', 'Answer tokens', 'Input tokens', 'Cut off']}>
+            <Table label="Usage by crawl" head={['Started', 'Reads', 'Calls', 'Answer tokens', 'Input tokens', 'Cost', 'Cut off']}>
               {usage.runs.map((row) => (
                 <tr key={row.run}>
                   <td><Link className="underline" href={'/admin/crawls?runId=' + encodeURIComponent(row.run)}>{time(row.started)}</Link></td>
-                  <td>{n(row.reads)}</td><td>{n(row.calls)}</td><td>{n(row.output)}</td><td>{input(row)}</td><td>{share(row.cutReads, row.reads)}</td>
+                  <td>{n(row.reads)}</td><td>{n(row.calls)}</td><td>{n(row.output)}</td><td>{input(row)}</td><td>{cost(row)}</td><td>{share(row.cutReads, row.reads)}</td>
                 </tr>
               ))}
             </Table>

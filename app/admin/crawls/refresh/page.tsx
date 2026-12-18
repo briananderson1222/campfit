@@ -32,6 +32,7 @@ import {
   type RefreshRow,
 } from '@/lib/admin/refresh-plan';
 import { formatRegistrationDate } from '@/lib/date-format';
+import { formatCost } from '@/lib/admin/model-prices';
 import { replacementUrl } from '@/lib/ingestion/date-recovery';
 import { DateControls } from './date-controls';
 import { bookingPage, dateLeads, dateReadGuidance, sessionHints } from '@/lib/ingestion/date-links';
@@ -491,7 +492,7 @@ function ReadValueLine({ row }: { row: RefreshRow }) {
       </span>
       <span className="inline-flex items-center gap-1">
         <Coins aria-hidden size={13} />
-        {row.dateOnly ? 'No model used' : record.tokens === null ? 'Cost not measured yet' : `About ${record.tokens.toLocaleString('en-US')} tokens a read`}
+        {row.dateOnly ? 'No model used' : record.cost !== undefined ? `About ${formatCost(record.cost)} a read` : record.tokens === null ? 'Cost not measured yet' : `About ${record.tokens.toLocaleString('en-US')} tokens a read`}
       </span>
     </p>
   );

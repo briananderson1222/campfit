@@ -34,6 +34,10 @@ export type Attempt = {
   errors: number;
   /** Input tokens the provider reported, summed over the calls. Absent on reads logged before it was recorded. */
   input?: number;
+  /** Input tokens the provider served from its cache, billed at a lower price and reported apart from `input`. Absent when it did not say. */
+  cached?: number;
+  /** Input tokens the provider wrote to its cache. Absent when it did not say. */
+  cacheWrites?: number;
   recommendation?: number;
   /** Smaller limits tried first in the same read, each cut off. Their calls and tokens are counted in this attempt. */
   raisedFrom?: number[];

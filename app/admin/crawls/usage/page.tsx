@@ -15,7 +15,7 @@ export default async function ModelUsagePage() {
       <BackLink href="/admin/crawls">Crawl monitor</BackLink>
       <AdminHeading
         title="AI usage"
-        description="Tokens the crawler's model calls used in the last 30 days. Date checks that read a page without the model are not counted."
+        description="What the crawler's model calls used in the last 30 days, in tokens and in dollars at list price. Date checks that read a page without the model are not counted."
       />
       <UsageReport usage={usage} />
     </div>
