@@ -23,9 +23,11 @@ interface Props {
   onClose?: () => void;
   /** Also show an "Add camps from links" button that opens straight to link intake. */
   links?: boolean;
+  /** A larger "Run crawl" button, where the crawl is the page's main action. */
+  prominent?: boolean;
 }
 
-export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, links }: Props) {
+export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, links, prominent }: Props) {
   const id = useId();
   const [open, setOpen] = useState(!!forceOpen);
   const [priority, setPriority] = useState<Strategy>(retryWithCampIds?.length ? 'specific' : 'ready');
@@ -122,8 +124,8 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, 
         </button>
       )}
       {!forceOpen && (
-        <button onClick={() => { if (priority === 'onboard_url' && state === 'idle') setPriority('ready'); setOpen(true); }} className="btn-primary gap-2">
-          <Play className="w-4 h-4" />{state === 'running' ? 'Crawl progress' : 'Run crawl'}
+        <button onClick={() => { if (priority === 'onboard_url' && state === 'idle') setPriority('ready'); setOpen(true); }} className={prominent ? 'btn-primary gap-2 px-6 py-3 text-base' : 'btn-primary gap-2'}>
+          <Play className={prominent ? 'w-5 h-5' : 'w-4 h-4'} />{state === 'running' ? 'Crawl progress' : 'Run crawl'}
         </button>
       )}
       {open && (

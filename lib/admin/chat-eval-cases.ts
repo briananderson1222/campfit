@@ -76,7 +76,7 @@ const SAMPLE: Record<Exclude<ToolName, 'listing'>, ChatReport> = {
   work: {
     summary: '37 items need attention. Oldest: a camp change waiting 9 days.',
     card: { title: 'Top priorities', metrics: [{ label: 'Open items', value: '37' }, { label: 'Oldest', value: '9 days' }],
-      rows: [{ title: 'Camp changes', detail: '18 waiting for review' }, { title: 'Listing checks', detail: '14 failing reads' }, { title: 'Staff flags', detail: '5 open' }] },
+      rows: [{ title: 'Camp changes', detail: '18 waiting for review' }, { title: 'Source checks', detail: '14 failing reads' }, { title: 'Staff flags', detail: '5 open' }] },
   },
   failures: {
     summary: '14 listings failing in all communities. 6 are blocked by the provider, 5 timed out and 3 returned no program.',

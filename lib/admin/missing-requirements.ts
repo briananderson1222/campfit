@@ -17,16 +17,10 @@ import type { ClaimGroupRollup } from '@kontourai/surface';
 import { getPool } from '@/lib/db';
 import { ENUM_OPTIONS, labelFor } from '@/lib/enums';
 
+import type { RequirementState } from './requirement-states';
 import { STEWARD_CAMP_FIELDS, STEWARD_FIELD_OPTIONS, type IntentionallyEmptyField, type StewardCampField } from './steward-entry';
 import { deriveCampAndSessionVerification, projectTrustStatusToDataConfidence } from './verification-authority';
 import type { DataConfidence } from '@/lib/types';
-
-export type RequirementState = 'missing' | 'unchecked' | 'stale';
-export const REQUIREMENT_STATES: Record<RequirementState, string> = {
-  missing: 'Missing',
-  unchecked: 'Unchecked',
-  stale: 'Out of date',
-};
 
 /** A camp-level requirement that is not verified. */
 export interface MissingCampRequirement {

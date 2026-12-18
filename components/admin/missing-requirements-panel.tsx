@@ -12,7 +12,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ExternalLink, Loader2, Phone } from 'lucide-react';
 
-import { REQUIREMENT_STATES, type MissingCampRequirement, type MissingRequirementsGuidance, type MissingSessionRequirements } from '@/lib/admin/missing-requirements';
+import type { MissingCampRequirement, MissingRequirementsGuidance, MissingSessionRequirements } from '@/lib/admin/missing-requirements';
+import { REQUIREMENT_STATES } from '@/lib/admin/requirement-states';
 import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
 
 /** A `tel:` link for the number itself; an extension ("ext. 12", "x12") is not dialled. */

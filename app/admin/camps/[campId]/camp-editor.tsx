@@ -6,7 +6,6 @@ import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
 import { useState, useEffect, useTransition, type ReactNode } from 'react';
-import { RecrawlButton } from '../recrawl-button';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -689,7 +688,7 @@ function MultiSelectField({ campId, field, label, value, options }: {
 
 // ── Crawl source and action ───────────────────────────────────────────────────
 
-// Where the crawler reads this camp, and the one way to start a crawl by hand.
+// Where the crawler reads this camp. The crawl itself starts from the page header.
 function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
   const source = safeExternalHref(camp.websiteUrl);
   return (
@@ -714,8 +713,6 @@ function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
         <p>Archived camps are not crawled.</p>
       ) : pending > 0 ? (
         <p>Review the pending changes under Open work before crawling again.</p>
-      ) : camp.websiteUrl ? (
-        <RecrawlButton campId={camp.id} campName={camp.name} />
       ) : null}
     </div>
   );

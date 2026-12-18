@@ -8,7 +8,9 @@ import { areaName } from '@/lib/communities';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { redirect } from 'next/navigation';
-import { CrawlModal } from './crawl-modal';
+import { Freshness } from './freshness';
+import { coverageSummary } from '@/lib/admin/refresh-plan';
+import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 
 export const dynamic = 'force-dynamic';
 const RESOLVED_LIMIT = 60;
@@ -32,23 +34,25 @@ export default async function AdminWork({
   }
   // Moderators see only their assigned communities in every list.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [input, resolved, scheduled, providerInbox] = await Promise.all([
+  const [input, resolved, scheduled, providerInbox, runs] = await Promise.all([
     workInput(scope),
     recentResolutions(scope, undefined, RESOLVED_LIMIT),
     // Only the on/off flag. Batch size and model settings stay admin-only.
     getSchedule().then((schedule) => schedule.enabled),
     auth.access.isAdmin ? privateProviderCounts() : null,
+    getRecentCrawlRuns(1, scope).catch(() => []),
   ]);
   const { needs, handled } = buildWork(input);
+  const coverage = coverageSummary(input.plan);
 
   return (
     <div className="space-y-5">
       <AdminHeading
         title="Work"
         description={scope ? scope.map(areaName).join(', ') : 'All communities'}
-      >
-        <CrawlModal links communities={scope} />
-      </AdminHeading>
+      />
+
+      <Freshness checked={coverage.recent} total={coverage.public} due={coverage.due} last={runs[0] ?? null} communities={scope} />
 
       <ProviderAttention corrections={input.corrections} inbox={providerInbox} />
       <WorkBoard

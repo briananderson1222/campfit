@@ -7,6 +7,7 @@ import { DecisionForm } from '../../directory/decision';
 import { notFound } from 'next/navigation';
 import { areaName } from '@/lib/communities';
 import { ExternalLink } from 'lucide-react';
+import { RecrawlButton } from '../recrawl-button';
 import { CampEditor } from './camp-editor';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
 import { CampInvestigation } from '@/components/admin/camp-investigation';
@@ -67,6 +68,8 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
     return {};
   });
 
+  // Pending changes are reviewed first: a new crawl would replace what the reviewer is reading.
+  const crawlable = !camp.archivedAt && Boolean(camp.websiteUrl) && !pendingProposals.length;
   const fromSourceCheck = (await props.searchParams)?.from === 'follow-up';
   const showDraft = Boolean(draft) && !camp.archivedAt;
   const showProviderReview = Boolean(review) && !draft && !pendingProposals.length;
@@ -105,6 +108,8 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
               )}
             </div>
           </div>
+          {/* A crawl is the main way to confirm this record is current, so it leads the page. */}
+          {crawlable && <RecrawlButton prominent campId={camp.id} campName={camp.name} />}
           {!camp.archivedAt && !draft && <Link
             href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
             target="_blank"

@@ -214,7 +214,11 @@ it('a camp with pending changes cannot be recrawled from its page until they are
   const clear = renderToStaticMarkup(
     await AdminCampDetailPage({ params: params({ campId: 'paint' }), searchParams: params({}) }),
   );
+  // The crawl is the page's main action, in the header above the sections.
+  const header = clear.slice(0, clear.indexOf('aria-label="Record sections"'));
+  expect(header).toContain('aria-label="Recrawl Watercolor Workshop"');
+  expect(header).toContain('Crawl now');
   const crawling = clear.slice(clear.indexOf('<section id="crawling"'), clear.indexOf('<section id="history"'));
-  expect(crawling).toContain('aria-label="Recrawl Watercolor Workshop"');
+  expect(crawling).not.toContain('aria-label="Recrawl Watercolor Workshop"');
   expect(crawling).toContain('href="https://arts.example/paint"');
 });

@@ -243,7 +243,7 @@ test('chat evaluations take starter and staff questions, show runs by report, an
     await expect(page.getByRole('status')).toHaveText(/^Added \d+ starter questions\.$/);
     await expect(page.getByRole('button', { name: /starter question/ })).toHaveCount(0);
     const library = page.getByRole('table', { name: 'Questions' });
-    await expect(library.getByRole('row').filter({ hasText: 'Anything urgent here?' })).toContainText('Asked on Listing checks');
+    await expect(library.getByRole('row').filter({ hasText: 'Anything urgent here?' })).toContainText('Asked on Source checks');
     await expect(library.getByRole('row').filter({ hasText: 'What about its open flags?' })).toContainText('A follow-up question');
 
     // A question the model never sees is refused; a listing question needs its camp.

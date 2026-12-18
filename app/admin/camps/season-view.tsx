@@ -133,6 +133,8 @@ export async function SeasonView({
     .map((r) => (
       <article key={r.id} className="flex flex-wrap items-center justify-between gap-3">
         <Listing row={r} year={year} />
+        {/* One block of actions per row, in the same place on every row. An open form takes the full width. */}
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end has-[form]:basis-full">
         {related(r).length > 1 && (
           <Link className="btn-secondary text-xs" prefetch={false}
             href={'/admin/directory?' + new URLSearchParams({ tab: 'duplicates', year: String(year), ...(community ? { community } : {}), entity: r.id })}>
@@ -153,6 +155,7 @@ export async function SeasonView({
             Edit camp
           </Link>
         )}
+        </div>
         {sourceChecks.has(r.id) && <SourceChecks checks={sourceChecks.get(r.id)!} />}
       </article>
     ));

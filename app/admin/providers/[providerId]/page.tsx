@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getProvider, getProviderCamps, getProviderPendingProposals, getPendingProviderChangeProposals } from '@/lib/admin/provider-repository';
 import { cn } from '@/lib/utils';
-import { ExternalLink, Building2 } from 'lucide-react';
+import { ExternalLink, Building2, RefreshCw } from 'lucide-react';
 import { CATEGORY_LABELS, STATUS_CONFIG } from '@/lib/types';
 import type { CampCategory, RegistrationStatus, DataConfidence } from '@/lib/types';
 import { ProviderCrawling, ProviderEditor } from './provider-editor';
@@ -178,6 +178,12 @@ export default async function ProviderDetailPage(
               )}
             </div>
           </div>
+          {/* The same place as a camp's crawl. A provider crawls several camps, with choices, so this opens that section. */}
+          {crawlableCamps > 0 && (
+            <a href="#crawling" className="btn-primary min-h-11 gap-1.5 text-sm shrink-0">
+              <RefreshCw className="h-4 w-4" aria-hidden /> Crawl camps
+            </a>
+          )}
           {auth.access.isAdmin && !provider.archivedAt && (
             <Link href={`/provider/preview/${encodeURIComponent(provider.id)}`} prefetch={false} className="btn-secondary min-h-11 gap-1.5 text-sm shrink-0">
               View as provider
