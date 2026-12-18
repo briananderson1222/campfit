@@ -361,6 +361,20 @@ describe("repeated single-program headings on long pages", () => {
       expect(selection.item.conflictingValues).toEqual({});
     });
 
+    it("keeps an age range once however many parts of the page state it", () => {
+      const camp = "Nike Girls Lacrosse Camp";
+      const ages = (id: string, text: string) => [
+        fact(id, 0, "items[].ageGroups[].minAge", 9, text, 0), fact(id, 0, "items[].ageGroups[].maxAge", 18, text, 0),
+      ];
+      const items = assembleItems([
+        name("a", 0, camp), ...ages("a", "Skills Camp for Girls Ages 9-18"),
+        name("b", 0, camp), ...ages("b", "Age Group: 9-18"),
+        name("c", 0, camp), ...ages("c", "This camp is for athletes ages 9 to 18."),
+      ]);
+      expect(items.map(item => item.ageGroups.length)).toEqual([1, 1, 1]);
+      expect(combineOwnPageItems(items, camp)!.ageGroups).toMatchObject([{ minAge: 9, maxAge: 18 }]);
+    });
+
     it("matches a name through a year or a plural, and never a different program", () => {
       const bands = assembleItems([
         name("a", 0, "3rd-5th Grades | Junior Chef Summer Camp"), name("a", 1, "6th-8th Grades | Junior Chef Summer Camp"),

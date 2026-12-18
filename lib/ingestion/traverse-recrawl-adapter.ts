@@ -438,7 +438,11 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     ...first,
     scalars,
     conflictingValues,
-    ageGroups: withheld(/^(Eligibility|Age group) change withheld/) ? [] : union(named.map(item => item.ageGroups)),
+    // The same age range stated in three parts of a page is one age range.
+    ageGroups: withheld(/^(Eligibility|Age group) change withheld/) ? [] : named.flatMap(item => item.ageGroups)
+      .filter((row, index, all) => all.findIndex(other => sameRow(
+        [other.minAge, other.maxAge, other.minGrade ?? null, other.maxGrade ?? null],
+        [row.minAge, row.maxAge, row.minGrade ?? null, row.maxGrade ?? null])) === index),
     schedules: partial || withheld(/^(Schedule|sessions) change withheld/) ? [] : union(sessions),
     ...(partial ? { partialSchedules: union(named.map((item, index) => item.partialSchedules ?? sessions[index])) } : {}),
     pricing: withheld(/pric\w* (change )?withheld/i) ? [] : union(named.map(item => item.pricing)),
