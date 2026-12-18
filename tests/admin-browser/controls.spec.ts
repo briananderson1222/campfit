@@ -542,7 +542,7 @@ test('private requests reach admins during mail outages and stay out of listing 
   await login(page, 'admin', '/admin/inbox');
   await expect(page.getByText('Private question for the site owner.')).toBeVisible();
   // A message without a link offers nothing to read.
-  await expect(page.getByRole('button', { name: /Add camps from/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Open link intake/ })).toHaveCount(0);
   await page.getByLabel('I’ve handled this request').check();
   await page.getByRole('button',{name:'Delete message'}).click();
   await expect(page.getByText('No open requests.')).toBeVisible();
@@ -569,11 +569,14 @@ test('a signed-in parent suggests a camp by its link and an admin hands it to th
   await context.clearCookies();
   await login(page, 'admin', '/admin/inbox?view=provider');
   await expect(page.getByText('Not listed yet: https://suggested-camp.example/summer-camps')).toBeVisible();
-  await page.getByRole('button', { name: 'Add camps from this link' }).click();
+  await page.getByRole('button', { name: 'Open link intake with this link' }).click();
   // The same intake as everywhere else, with the link filled in and still editable. Nothing has been read.
   const intake = page.getByTestId('request-link-intake');
   await expect(intake.getByLabel('Camp links')).toHaveValue('https://suggested-camp.example/summer-camps');
   await expect(intake.getByText('1 link found')).toBeVisible();
+  // One button opens the intake and a differently named one starts it.
+  await expect(page.getByRole('button', { name: 'Open link intake with this link' })).toHaveCount(0);
+  await expect(intake.getByRole('button', { name: 'Add camps from this link' })).toBeVisible();
   expect((await db.query('SELECT count(*) FROM "Camp"')).rows).toEqual(camps);
   await page.getByLabel('I’ve handled this request').check();
   await page.getByRole('button',{name:'Delete message'}).click();

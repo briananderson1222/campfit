@@ -17,7 +17,7 @@ export function RequestLinks({ message }: { message: string }) {
   if (!open) {
     return (
       <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-        {links.length === 1 ? 'Add camps from this link' : `Add camps from these ${links.length} links`}
+        {links.length === 1 ? 'Open link intake with this link' : `Open link intake with these ${links.length} links`}
       </button>
     );
   }
