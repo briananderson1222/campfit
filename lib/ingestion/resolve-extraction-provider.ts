@@ -44,6 +44,7 @@
  */
 import { citingPageText } from "./quote-match";
 import { measured } from './meter-extraction';
+import { numberingListEntries } from './list-positions';
 import { standardLimit, retryLimit } from './response-budget';
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -162,7 +163,7 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   // exact text before the citation check sees it (quote-match.ts). The
   // name is unchanged.
   const provider = citingPageText(createRelayExtractionProvider({
-    runtime:measured(runtime),
+    runtime:numberingListEntries(measured(runtime)),
     maxTokens,
     ...(dispatched
       ? { name: `relay-extraction-provider:${runtime.id}/${profileSpecs.map((spec) => `${spec.profile}:${spec.model}`).join("+")}` }

@@ -314,6 +314,15 @@ describe("repeated single-program headings on long pages", () => {
       const selection = selectTargetItem(items, "Winter Camp");
       if (!("item" in selection)) throw new Error(selection.detail);
       const { item } = selection;
+      // A fee under a named session says whose fee it is. The citation is unchanged.
+      const priced = assembleItems([
+        name("a", 0, "Winter Camp A"), fact("a", 0, "items[].pricing[].amount", 225, "$225 Standard", 0), fact("a", 0, "items[].pricing[].unit", "PER_SESSION", "$225 Standard", 0),
+        name("a", 1, "Winter Camp B"), fact("a", 1, "items[].pricing[].amount", 300, "$300 Standard", 0), fact("a", 1, "items[].pricing[].unit", "PER_SESSION", "$300 Standard", 0),
+      ]);
+      expect(combineOwnPageItems(priced, "Winter Camp")!.pricing).toMatchObject([
+        { amount: 225, label: "$225 Standard", displayLabel: "Winter Camp A · $225 Standard" },
+        { amount: 300, label: "$300 Standard", displayLabel: "Winter Camp B · $300 Standard" },
+      ]);
       expect(item.schedules.map(row => [row.displayLabel, row.startDate, row.endDate])).toEqual([
         ["Winter Camp A", "2026-12-21", "2026-12-23"],
         ["Winter Camp B", "2026-12-28", "2026-12-31"],
@@ -380,9 +389,37 @@ describe("repeated single-program headings on long pages", () => {
         name("a", 0, "3rd-5th Grades | Junior Chef Summer Camp"), name("a", 1, "6th-8th Grades | Junior Chef Summer Camp"),
       ]);
       expect(combineOwnPageItems(bands, "Junior Chef Summer Camps 2025")).toBeDefined();
+      // One session of this camp beside another program: nothing to combine, and no guess.
       const mixed = assembleItems([name("a", 0, "Winter Camp A"), name("a", 1, "Spring Break Camp")]);
       expect(combineOwnPageItems(mixed, "Winter Camp")).toBeUndefined();
       expect(selectTargetItem(mixed, "Winter Camp")).toHaveProperty("reason", "ambiguous-multi-item");
+      // Numbered sessions belong to the camp the page names. Another program on the page is left out.
+      const numbered = assembleItems([
+        name("a", 0, "Kayitz 2027 Ramah in the Rockies"),
+        name("a", 1, "Session 1A"), ...session("a", 1, "2027-06-14", "2027-06-27", "June 14 - 27, 2027"),
+        name("a", 2, "Session 2 (A+B)"), ...session("a", 2, "2027-07-05", "2027-08-01", "July 5 - August 1, 2027"),
+        name("a", 3, "Ramah Israel Seminar"), ...session("a", 3, "2027-06-20", "2027-07-30", "June 20 - July 30, 2027"),
+      ]);
+      const camp = combineOwnPageItems(numbered, "Ramah in the Rockies")!;
+      // The item that only names the camp is the page's heading, not a session whose dates went unread.
+      expect(camp.schedules.map(row => row.displayLabel)).toEqual(["Session 1A", "Session 2 (A+B)"]);
+      expect(camp.scalars.name).toBeUndefined();
+      // The same session read from two parts of the page is listed once.
+      const twice = assembleItems([
+        name("a", 0, "Winter Camp A"), ...session("a", 0, "2026-12-21", "2026-12-23", "December 21-23, 2026"),
+        name("b", 0, "Winter Camp A"), ...session("b", 0, "2026-12-21", "2026-12-23", "Dec 21 - 23, 2026"),
+        name("b", 1, "Winter Camp B"), ...session("b", 1, "2026-12-28", "2026-12-31", "Dec 28 - 31, 2026"),
+      ]);
+      expect(combineOwnPageItems(twice, "Winter Camp")!.schedules.map(row => row.displayLabel)).toEqual(["Winter Camp A", "Winter Camp B"]);
+      // A dates page that lists numbered sessions and never repeats the camp's name is still its dates page.
+      const datesPage = assembleItems([
+        name("a", 0, "Session 1"), ...session("a", 0, "2027-06-14", "2027-06-27", "June 14 - 27, 2027"),
+        name("a", 1, "Session 2"), ...session("a", 1, "2027-07-05", "2027-08-01", "July 5 - August 1, 2027"),
+        name("a", 2, "Israel Seminar"), ...session("a", 2, "2027-06-20", "2027-07-30", "June 20 - July 30, 2027"),
+      ]);
+      expect(combineOwnPageItems(datesPage, "Ramah in the Rockies")!.schedules.map(row => row.displayLabel)).toEqual(["Session 1", "Session 2"]);
+      // One numbered session beside other programs is not enough to call the page this camp's.
+      expect(combineOwnPageItems(assembleItems([name("a", 0, "Session 1"), name("a", 1, "Israel Seminar")]), "Ramah in the Rockies")).toBeUndefined();
       expect(combineOwnPageItems(assembleItems([name("a", 0, "Winter Camp A")]), "Winter Camp")).toBeUndefined();
     });
   });

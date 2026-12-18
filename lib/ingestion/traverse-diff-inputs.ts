@@ -87,7 +87,7 @@ export function assembledItemToDiffInputs(item: AssembledItem): {
     if (item.schedules[0]?.label && item.schedules[0].locator) locators.schedules = item.schedules[0].locator;
   }
   if (item.pricing.length > 0) {
-    extracted.pricing = item.pricing.map((v) => ({ label: plainLabel(v.label), amount: v.amount, unit: v.unit, durationWeeks: null, ageQualifier: null, discountNotes: null }));
+    extracted.pricing = item.pricing.map((v) => ({ label: v.displayLabel ?? plainLabel(v.label), amount: v.amount, unit: v.unit, durationWeeks: null, ageQualifier: null, discountNotes: null }));
     setConfidence(confidence, "pricing", meanReportedConfidence(item.pricing.map((v) => v.confidence)));
     rowCitations.pricing = item.pricing.map((v) => rowCitation(v.label, v.locator));
     if (item.pricing[0]?.label) excerpts.pricing = item.pricing[0].label;

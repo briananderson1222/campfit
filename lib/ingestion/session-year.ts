@@ -452,6 +452,19 @@ export function isStretchedCitation(excerpt: string): boolean {
  * one of its date lines: the heading is not the date's own text, and its year
  * is taken only by the rules above, shown as the year excerpt.
  */
+/**
+ * Whether the citation writes this very date with a two-digit year
+ * ("Starts: 08/09/27" for 2027-08-09). The year is then the date's own, as
+ * much as in "08/09/2027", though the text "2027" appears nowhere.
+ */
+function statesShortNumericDate(excerpt: string, value: string): boolean {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  for (const match of excerpt.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})\/(\d{2})(?![\d/])/g)) {
+    if (Number(match[1]) === month && Number(match[2]) === day && 2000 + Number(match[3]) === year) return true;
+  }
+  return false;
+}
+
 export function yearOnADateLine(excerpt: string, value: string, role: "start" | "end"): boolean {
   const year = Number(value.slice(0, 4));
   const lines = excerpt.split("\n").filter((line) => line.trim());
@@ -468,7 +481,7 @@ export function yearOnADateLine(excerpt: string, value: string, role: "start" | 
   // Otherwise the whole citation, every line of it, states exactly this year.
   const stated = new Set(lines.flatMap((line) => [...yearsStatedIn(line)]));
   if (stated.size !== 1 || !stated.has(year)) return false;
-  if (!isStretchedCitation(excerpt)) return excerpt.includes(String(year));
+  if (!isStretchedCitation(excerpt)) return excerpt.includes(String(year)) || statesShortNumericDate(excerpt, value);
   return dateLines.some((line) => {
     const years = yearsStatedIn(line);
     return years.size === 1 && years.has(year);
