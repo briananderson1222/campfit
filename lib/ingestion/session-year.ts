@@ -20,7 +20,18 @@
  *     one year, the text under that heading (to the next heading) states no
  *     other year, and the date is in that year. Other years elsewhere on the
  *     page do not matter: this heading is the one that heads the session.
- *  2. Only year on the page. The governing heading states no year (or there
+ *  2. A list written as headings. Some pages make every line of a session a
+ *     heading: "## Session 1", "## Date:", "## June 15 – July 12". There a
+ *     heading is a line of the list, not the start of a section, and the
+ *     nearest one above a date is its label. Only when the session's own
+ *     date line is itself a heading, and the governing heading has no number
+ *     that could be a year: the nearest heading above that does must clearly
+ *     state exactly one, no heading between it and the session may be of a
+ *     higher level (that would close its section), nothing from it down to
+ *     the session's line may state another year, and the date is in that
+ *     year. A session written as ordinary text keeps rule 1: a sub-heading
+ *     with no year between a year heading and the session still breaks it.
+ *  3. Only year on the page. No heading gives the year (or there
  *     is none), the WHOLE page states exactly one year, the date is in it,
  *     and a line above the session states it without stating a date (a
  *     "Registration opens Jan 5, 2027" line is not the session's year).
@@ -282,7 +293,7 @@ export interface YearCitation {
 }
 
 export type SessionYear =
-  | { ok: true; year: number; citation: YearCitation; rule: "governing-heading" | "only-year-on-page" }
+  | { ok: true; year: number; citation: YearCitation; rule: "governing-heading" | "heading-list" | "only-year-on-page" }
   | { ok: false; why: string };
 
 interface Line {
@@ -420,6 +431,30 @@ export function sessionYearFromPage(
     }
     if (stated !== year) return { ok: false, why: `its year (${year}) is not the year the heading over it states (${stated})` };
     return { ok: true, year, citation: lineCitation(preparedText, lines[heading]!), rule: "governing-heading" };
+  }
+
+  // A list written as headings: the label over the date ("## Date:") is a
+  // line of the list. The heading over the list may state the year.
+  if (heading >= 0 && headingNumbers.size === 0 && [...ownLines].every((index) => isHeading(lineText(index)))) {
+    const level = (index: number) => /^#+/.exec(lineText(index).trimStart())![0].length;
+    let over = -1;
+    let highest = Math.min(level(heading), ...[...ownLines].map(level));
+    for (let index = heading - 1; index >= pageFirst; index--) {
+      if (!isHeading(lineText(index))) continue;
+      if (yearsStatedIn(lineText(index)).size > 0) { over = index; break; }
+      highest = Math.min(highest, level(index));
+    }
+    const stated = over >= 0 ? clearYearsIn(lineText(over)) : null;
+    if (over >= 0 && stated?.size === 1 && level(over) <= highest) {
+      const only = [...stated][0]!;
+      const others = new Set<number>();
+      for (let index = over + 1; index <= lastCovered; index++) for (const y of yearsStatedIn(lineText(index))) others.add(y);
+      others.delete(only);
+      if (others.size === 0) {
+        if (only !== year) return { ok: false, why: `its year (${year}) is not the year the heading over its list ("${lineText(over).trim()}") states (${only})` };
+        return { ok: true, year, citation: lineCitation(preparedText, lines[over]!), rule: "heading-list" };
+      }
+    }
   }
 
   const pageYears = yearsStatedIn(preparedText.slice(span.start, span.end));

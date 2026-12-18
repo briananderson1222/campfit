@@ -74,6 +74,12 @@ describe("a start and an end time on their own labelled lines", () => {
     expect(textStatesOnlyRange("1:00 PM", "4:00 PM", "From: 1:00 pm or 2:00 pm\nUntil: 4:00 pm")).toBe(false);
     expect(textStatesOnlyRange("4:00 PM", "1:00 PM", "From: 4:00 pm\nUntil: 1:00 pm")).toBe(false);
     expect(textStatesOnlyRange("1:00 PM", "4:00 PM", "From: 1:00 pm\nLunch at noon\nUntil: 4:00 pm")).toBe(false);
+    // What a line puts in parentheses is an aside: the range outside is the day's.
+    const care = "**Times:** 9 a.m. to 4 p.m. (optional before and/or after care 7:30-9 a.m. and/or 4-5:30 p.m.)";
+    expect(textStatesOnlyRange("9:00 AM", "4:00 PM", care)).toBe(true);
+    expect(textStatesOnlyRange("7:30 AM", "9:00 AM", care)).toBe(false);
+    expect(textStatesOnlyRange("9:00 AM", "3:00 PM", "Half day (9-12) or full day (9-3)")).toBe(false);
+    expect(textStatesOnlyRange("9:00 AM", "3:00 PM", "9am-3pm, or 9am-12pm (half day)")).toBe(false);
   });
 });
 
@@ -202,6 +208,17 @@ describe("what a session is called", () => {
     expect(sessionLabel("Session 1A", "2027-06-14")).toBe("Session 1A");
     expect(sessionLabel("Starts: June 14", "2027-06-14")).toBe("Starts: June 14");
     expect(sessionLabel("**Starts:** 08/09/27", null)).toBe("Starts: 08/09/27");
+    // A name run into its dates keeps the name.
+    expect(sessionLabel("Session 1June 21–25, 2027", "2027-06-21", "2027-06-25")).toBe("Session 1");
+    expect(sessionLabel("Mini Camp (A)July 5 – 11", "2027-07-05", "2027-07-11")).toBe("Mini Camp (A)");
+    // One line for several sessions names each for its own dates.
+    expect(sessionLabel("-   **Dates:** June 7-11  **or** June 21-25, 2027", "2027-06-21", "2027-06-25")).toBe("June 21–25");
+    expect(sessionLabel("Fri., July 2 – Mon., July 5 OR Fri., July 30 – Mon., Aug. 2", "2027-07-30", "2027-08-02")).toBe("July 30 – August 2");
+    expect(sessionLabel("June 14 and June 21", "2027-06-14", "2027-06-14")).toBe("June 14");
+    // An ordinary name with its dates is left as the page wrote it.
+    expect(sessionLabel("Week 4: June 28 – July 2", "2027-06-28", "2027-07-02")).toBe("Week 4: June 28 – July 2");
+    expect(sessionLabel("Session A and B: June 7 – June 20", "2027-06-07", "2027-06-20")).toBe("Session A and B: June 7 – June 20");
+    expect(sessionLabel("May 31 – June 4", "2027-05-31", "2027-06-04")).toBe("May 31 – June 4");
   });
 });
 

@@ -50,8 +50,11 @@ const FINGERPRINT_VERSION = 1;
  *   part of the page only describes the place, a session's missing day read
  *   from a line that writes both ("06/07/27 - 06/11/27"), and no location
  *   taken from a P.O. Box.
+ * 8 (Dec 2026): a year for sessions written as a list of headings, hours
+ *   stated beside an aside in parentheses, and sessions named apart when a
+ *   line names several or runs a name into its dates.
  */
-export const READING_RULES_VERSION = 7;
+export const READING_RULES_VERSION = 8;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");

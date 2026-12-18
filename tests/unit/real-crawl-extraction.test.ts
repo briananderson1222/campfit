@@ -562,6 +562,15 @@ describe("repeated single-program headings on long pages", () => {
         name("a", 2, "Winter Camp 2"), category("a", 2, "art, basketball and more"),
       ]);
       expect(combineOwnPageItems(items, camp)!.categories.map(entry => entry.value)).toEqual(["MULTI_ACTIVITY"]);
+      // The same camp read in two parts: the first part that says what kind of camp it is stands.
+      const type = (id: string, index: number, value: string, text: string) => fact(id, index, "items[].campTypes[]", value, text, 0);
+      const parts = assembleItems([
+        name("a", 0, "Winter Camp"), type("a", 0, "SLEEPAWAY", "platform tents"), category("a", 0, "field trips"),
+        name("b", 0, "Winter Camp"), type("b", 0, "SUMMER_DAY", "apply now"), fact("b", 0, "items[].categories[]", "SPORTS", "apply now", 0),
+      ]);
+      const whole = combineOwnPageItems(parts, camp)!;
+      expect(whole.campTypes.map(entry => entry.value)).toEqual(["SLEEPAWAY"]);
+      expect(whole.categories.map(entry => entry.value)).toEqual(["MULTI_ACTIVITY"]);
     });
 
     it("keeps an age range once however many parts of the page state it", () => {
