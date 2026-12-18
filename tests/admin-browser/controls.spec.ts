@@ -157,6 +157,80 @@ test('operations charts work on phones and restrict budget data to admins', asyn
   }finally{await pool.query(`DELETE FROM "CrawlRun" WHERE id LIKE 'ops-%'`)}
 });
 
+test('model evaluations show runs by field, open a run, retire a case and stop a run, for site admins only', async ({ page, context }) => {
+  const pool = getTestPool();
+  const page64 = Buffer.alloc(64, 1);
+  try {
+    const cases = await pool.query<{ id: string }>(
+      `INSERT INTO "EvalCase"(proposal, camp, listing, expected, page, "pageHash", origin, reviewed, "createdBy")
+       SELECT 'eval-fixture-'||i, 'clay', jsonb_build_object('name', 'Evaluation fixture '||i, 'websiteUrl', 'https://www.fixture-camp.example.test/camps'),
+         '{"schedules":{"value":[],"decision":"applied"},"pricing":{"value":[],"decision":"applied"},"name":{"value":"x","decision":"kept"}}',
+         $1, 'hash', CASE WHEN i = 1 THEN 'review' ELSE 'rule-review' END, now() - i * interval '1 hour', 'admin@campfit.test'
+       FROM generate_series(1, 2) i RETURNING id`, [page64]);
+    const runs = await pool.query<{ id: string }>(
+      `INSERT INTO "EvalRun"(model, "answerLimit", "caseLimit", "ruleReviews", status, "startedBy", created, started, finished, reason)
+       VALUES ('small-model@fixture', 4096, 2, true, 'DONE', 'admin@campfit.test', now() - interval '2 hours', now() - interval '2 hours', now(), NULL),
+              ('large-model@fixture', 8192, 2, true, 'RUNNING', 'admin@campfit.test', now(), now(), NULL, NULL) RETURNING id`);
+    const [small, large] = runs.rows.map((row) => row.id);
+    await pool.query(
+      `INSERT INTO "EvalResult"(run, "case", outcome, fields, scored, matched, declined, repeated, tokens, calls, cutoffs, ms, reason) VALUES
+        ($1,$3,'read','{"schedules":"match","pricing":"missing","name":"repeated"}',2,1,1,1,21000,1,0,9000,NULL),
+        ($1,$4,'no-match','{"schedules":"missing","pricing":"missing","name":"quiet"}',2,0,1,0,18000,1,0,7000,'ambiguous-multi-item'),
+        ($2,$3,'read','{"schedules":"match","pricing":"match","name":"quiet"}',2,2,1,0,30000,1,0,15000,NULL)`,
+      [small, large, cases.rows[0]!.id, cases.rows[1]!.id]);
+
+    await login(page, 'admin', '/admin/crawls');
+    await page.getByRole('link', { name: 'Model evaluations' }).click();
+    await expect(page.getByRole('heading', { name: 'Model evaluations', level: 1 })).toBeVisible();
+    const runTable = page.getByRole('table', { name: 'Evaluation runs' });
+    const smallRow = runTable.getByRole('row').filter({ hasText: 'small-model' });
+    await expect(smallRow).toContainText('1 of 2');
+    await expect(smallRow).toContainText('25%');
+    await expect(smallRow).toContainText('1 of 4');
+    await expect(smallRow).toContainText('Finished');
+    const byField = page.getByRole('table', { name: 'Values right by field' });
+    await expect(byField.getByRole('row').filter({ hasText: 'Pricing' })).toContainText('0 of 2');
+    await expect(byField.getByRole('row').filter({ hasText: 'Pricing' })).toContainText('1 of 1');
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'width ' + width).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 1280, height: 850 });
+
+    await smallRow.getByRole('link', { name: 'small-model' }).click();
+    const pages = page.getByRole('table', { name: 'Pages in this run' });
+    await expect(pages.getByRole('row').nth(1)).toContainText('Could not pick the program');
+    await expect(pages.getByRole('row').filter({ hasText: 'Evaluation fixture 1' })).toContainText('Name: suggested again · Pricing: missed');
+
+    const library = page.getByRole('table', { name: 'Cases' });
+    await library.getByRole('button', { name: 'Retire the case for Evaluation fixture 2' }).click();
+    await expect(library.getByRole('button', { name: 'Bring back the case for Evaluation fixture 2' })).toBeVisible();
+    expect((await pool.query(`SELECT "retiredBy" FROM "EvalCase" WHERE proposal = 'eval-fixture-2'`)).rows[0].retiredBy).toBe('admin@campfit.test');
+
+    // No model key in this environment: the page says so instead of offering a run.
+    await expect(page.getByText('No model is available. Check the model key in the crawl settings.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run evaluation' })).toHaveCount(0);
+    // A run in progress can be stopped.
+    await runTable.getByRole('button', { name: 'Stop this run' }).click();
+    await expect(runTable.getByRole('row').filter({ hasText: 'large-model' })).toContainText('Stopped by an admin');
+    await expect(runTable.getByRole('button', { name: 'Stop this run' })).toHaveCount(0);
+
+    // Moderators see neither the link nor the page, and cannot start, stop or retire.
+    await context.clearCookies();
+    await login(page, 'moderator', '/admin/crawls');
+    await expect(page.getByRole('link', { name: 'Model evaluations' })).toHaveCount(0);
+    await page.goto('/admin/crawls/evals');
+    await expect(page.getByRole('heading', { name: 'Model evaluations' })).toHaveCount(0);
+    for (const [method, path, data] of [['POST', 'runs', { model: 'x', answerLimit: 4096, caseLimit: 1 }], ['PATCH', 'runs', { id: small }],
+      ['POST', 'cases', {}], ['PATCH', 'cases', { id: cases.rows[0]!.id, retired: true }]] as const) {
+      expect((await page.request.fetch('/api/admin/evals/' + path, { method, data })).status(), method + ' ' + path).toBe(403);
+    }
+  } finally {
+    await pool.query(`DELETE FROM "EvalRun" WHERE model LIKE '%@fixture'`);
+    await pool.query(`DELETE FROM "EvalCase" WHERE proposal LIKE 'eval-fixture-%'`);
+  }
+});
+
 test('empty browser posts count once in public activity and honor opt-outs', async ({ page }) => {
   const db = getTestPool();
   await db.query('TRUNCATE "PublicActivity"');
@@ -230,6 +304,7 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
     '/provider-review/arts-review',
     '/crawls',
     '/crawls/coverage',
+    '/crawls/evals',
     '/crawl-failures?show=diagnostics',
     '/inbox',
     '/crawl-failures',

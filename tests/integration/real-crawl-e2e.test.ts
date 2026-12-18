@@ -18,7 +18,7 @@ import type { ExtractionProvider } from '@kontourai/traverse';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { measured } from '@/lib/ingestion/meter-extraction';
 import { createRelayExtractionProvider } from '@kontourai/traverse/relay';
-import { createReplayRuntime, listingHtml, loadModelOutput, type ReplayRuntime } from '../fixtures/real-crawl/replay';
+import { createReplayProvider, createReplayRuntime, listingHtml, loadModelOutput, type ReplayRuntime } from '../fixtures/real-crawl/replay';
 
 const fixture = vi.hoisted(() => ({
   proposals: [] as unknown[],
@@ -116,6 +116,7 @@ import {
   ReviewApplyCitationError,
   ReviewApplyValueError,
 } from '@/lib/admin/review-apply';
+import { addCasesFromReviews, createRun, EvalRequestError, evalOverview, evalRunDetail, runEvaluation, setCaseRetired, stopRun } from '@/lib/admin/evals';
 import { createProposal, getCampProposalHistoryBatch, getProposal, rejectCurrentProposal, updateProposalStatus } from '@/lib/admin/review-repository';
 import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 import { CrawlSchemaOutdatedError, failStaleCrawlRuns, getCrawlRun } from '@/lib/admin/crawl-repository';
@@ -237,6 +238,7 @@ afterEach(async () => {
   // A crawl links the camp to a provider it creates; other suites count providers.
   await pool.query(`TRUNCATE "Provider" RESTART IDENTITY CASCADE;`);
   await pool.query(`TRUNCATE "CrawlRun" RESTART IDENTITY CASCADE;`);
+  await pool.query(`TRUNCATE "EvalCase", "EvalRun" CASCADE;`);
   await pool.query(`TRUNCATE "SurfaceClaimDefinition", "SurfaceVerificationPolicy", "SurfaceClaimGroup" RESTART IDENTITY CASCADE;`);
 });
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
@@ -1608,6 +1610,118 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
       overallConfidence: 1, extractionModel: 'traverse:gpt-6.1-sol',
     })));
     expect((await proposalsFor(campId)).filter((p) => p.status === 'PENDING')).toHaveLength(1);
+  });
+});
+
+describe('model evaluations replay reviewed pages without touching listings', () => {
+  const startRun = async (limit = 10, ruleReviews = false) => (await getTestPool().query<{ id: string }>(
+    `INSERT INTO "EvalRun"(model, "answerLimit", "caseLimit", "ruleReviews", "startedBy") VALUES ('stand-in@test', 4096, $1, $2, $3) RETURNING id`,
+    [limit, ruleReviews, REVIEWER])).rows[0]!.id;
+  const totals = async (runId: string) => (await evalOverview()).runs.find((run) => run.id === runId)!;
+
+  it('builds a case from a review, scores a model that reads the page the same way, and one that reads less', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = listingFields;
+    fixture.html = listingHtml();
+    await crawl([campId]);
+    const [proposal] = await proposalsFor(campId);
+    const fields = Object.keys(proposal!.proposedChanges);
+    // Nothing reviewed yet: no case. A stale request for a model that is not offered is refused.
+    expect(await addCasesFromReviews(REVIEWER)).toMatchObject({ considered: 0, added: 0 });
+    await expect(createRun({ model: 'not-registered@nowhere', answerLimit: 4096, caseLimit: 5, ruleReviews: false }, REVIEWER)).rejects.toBeInstanceOf(EvalRequestError);
+    await approveAll(proposal!);
+    const listingBefore = JSON.stringify([await campRow(campId), await listRows(campId)]);
+
+    expect(await addCasesFromReviews(REVIEWER)).toMatchObject({ considered: 1, added: 1, pageMissing: 0 });
+    expect(await addCasesFromReviews(REVIEWER)).toMatchObject({ considered: 0, added: 0 });
+    const overview = await evalOverview();
+    expect(overview.cases).toMatchObject({ active: 1, reviewed: 1, rules: 0, applied: fields.length });
+    expect(overview.caseList[0]).toMatchObject({ origin: 'review', applied: fields.length, kept: 0, retired: false });
+
+    // The same answers as the reviewed read: every applied value is read again.
+    const same = await startRun();
+    expect(await runEvaluation(same, { provider: createReplayProvider(listingFields).provider })).toBe('finished');
+    expect(await runEvaluation(same, { provider: createReplayProvider(listingFields).provider })).toBe(false);
+    expect(await totals(same)).toMatchObject({ status: 'DONE', cases: 1, read: 1, scored: fields.length, matched: fields.length, accuracy: 1 });
+
+    // A model that never reports a price or a session misses exactly those.
+    const partial = (listingFields as { fieldPath: string }[]).filter((answer) => !/pricing|schedules/.test(answer.fieldPath));
+    const less = await startRun();
+    await runEvaluation(less, { provider: createReplayProvider(partial).provider });
+    const lessTotals = await totals(less);
+    expect(lessTotals).toMatchObject({ read: 1, scored: fields.length, matched: fields.length - 2 });
+    expect(lessTotals.accuracy).toBeCloseTo((fields.length - 2) / fields.length);
+    const detail = await evalRunDetail(less);
+    expect(detail[0]!.fields).toMatchObject({ pricing: 'missing', schedules: 'missing' });
+    expect(overview.fields).toEqual([]);
+    expect((await evalOverview()).fields.find((row) => row.run === less && row.field === 'pricing')).toMatchObject({ scored: 1, matched: 0 });
+
+    // A model that cannot answer: the page counts as unread and nothing as right.
+    const broken = await startRun();
+    await runEvaluation(broken, { provider: { name: 'stand-in:broken', extract: async () => { throw new Error('secret provider detail'); } } });
+    const brokenTotals = await totals(broken);
+    expect(brokenTotals).toMatchObject({ read: 0, matched: 0, scored: fields.length });
+    expect(JSON.stringify(await evalRunDetail(broken))).not.toContain('secret provider detail');
+
+    // No run changed the listing, asked a provider for a page, or left a proposal.
+    expect(JSON.stringify([await campRow(campId), await listRows(campId)])).toBe(listingBefore);
+    expect((await proposalsFor(campId)).map((p) => p.status)).toEqual(['APPROVED']);
+
+    // Out of time before the first page: the run waits, the open page asks for
+    // the next step, and that step reads what is left. A stopped run takes no more.
+    const stepped = await startRun();
+    expect(await runEvaluation(stepped, { deadlineMs: -1, provider: createReplayProvider(listingFields).provider })).toBe('paused');
+    expect(await totals(stepped)).toMatchObject({ status: 'QUEUED', waiting: true, cases: 0 });
+    expect(await runEvaluation(stepped, { provider: createReplayProvider(listingFields).provider })).toBe('finished');
+    expect(await totals(stepped)).toMatchObject({ status: 'DONE', waiting: false, cases: 1, matched: fields.length, reason: null });
+    const stopped = await startRun();
+    expect(await stopRun(stopped)).toBe(true);
+    expect(await stopRun(stopped)).toBe(false);
+    expect(await runEvaluation(stopped, { provider: createReplayProvider(listingFields).provider })).toBe(false);
+    expect(await totals(stopped)).toMatchObject({ status: 'DONE', cases: 0 });
+    // Stopped while a page was being read: that page's result is not kept.
+    const midway = await startRun();
+    const slow = createReplayProvider(listingFields).provider;
+    await runEvaluation(midway, { provider: { ...slow, extract: async (...args: Parameters<typeof slow.extract>) => { await stopRun(midway); return slow.extract(...args); } } });
+    expect(await totals(midway)).toMatchObject({ status: 'DONE', cases: 0, reason: 'Stopped by an admin. The pages read so far are scored.' });
+
+    // A retired case is skipped, and a run with nothing to read says so.
+    const caseId = overview.caseList[0]!.id;
+    expect(await setCaseRetired(caseId, true, REVIEWER)).toBe(true);
+    expect(await setCaseRetired(caseId, true, REVIEWER)).toBe(false);
+    const empty = await startRun();
+    await runEvaluation(empty, { provider: createReplayProvider(listingFields).provider });
+    expect(await totals(empty)).toMatchObject({ status: 'FAILED', cases: 0, reason: 'There are no cases to run.' });
+    expect(await setCaseRetired(caseId, false, REVIEWER)).toBe(true);
+  });
+
+  it('keeps cases from the rule-based pass apart and scores a turned-down suggestion made again', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = [...listingFields];
+    fixture.html = listingHtml();
+    await crawl([campId]);
+    const [proposal] = await proposalsFor(campId);
+    const session = await getOrCreateSurveyReviewSessionForProposal(proposal!, { actorId: REVIEWER });
+    const events = buildReviewSessionEvents({
+      ...(session.snapshot as ReviewQueueSessionState),
+      decisionsByItemName: Object.fromEntries(session.snapshot.items.map((item) =>
+        [item.metadata.name, item.metadata.name.includes('applicationUrl') ? 'accept-proposed' as const : 'keep-current' as const])),
+    });
+    await replaceSurveyReviewEvents({ proposalId: proposal!.id, reviewSessionId: session.id, proposal: proposal!, events, actorEmail: REVIEWER });
+    await applyProposalReview({ proposalId: proposal!.id, reviewSessionId: session.id, reviewer: REVIEWER, keepPending: false,
+      notes: "Checked pineridge.example.test on Dec 17, 2026 against today's page. Applied: applicationUrl." });
+    expect(await addCasesFromReviews(REVIEWER)).toMatchObject({ added: 1 });
+    expect((await evalOverview()).cases).toMatchObject({ active: 1, reviewed: 0, rules: 1, applied: 1 });
+
+    // Left out unless asked for.
+    const without = await startRun(10, false);
+    await runEvaluation(without, { provider: createReplayProvider(listingFields).provider });
+    expect(await totals(without)).toMatchObject({ status: 'FAILED', cases: 0 });
+    const kept = Object.keys(proposal!.proposedChanges).length - 1;
+    const withRules = await startRun(10, true);
+    await runEvaluation(withRules, { provider: createReplayProvider(listingFields).provider });
+    // The one applied value is read again, and every turned-down suggestion is made again.
+    expect(await totals(withRules)).toMatchObject({ read: 1, scored: 1, matched: 1, declined: kept, repeated: kept });
   });
 });
 
