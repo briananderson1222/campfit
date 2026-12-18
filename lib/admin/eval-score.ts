@@ -118,3 +118,17 @@ export function accuracy(totals: Pick<RunTotals, 'scored' | 'matched'>): number 
 
 /** A request an admin can correct: a model, limit, size or question that is not allowed. */
 export class EvalRequestError extends Error {}
+
+/**
+ * A provider failure in words an admin can act on. Relay reports these with a
+ * fixed sentence and never the provider's own response, so matching on it
+ * leaks nothing.
+ */
+export function providerFailure(error: unknown): string | null {
+  const text = error instanceof Error ? error.message : String(error ?? '');
+  if (/Provider authentication failed/i.test(text)) return 'The provider refused the key.';
+  if (/Provider rejected the request/i.test(text)) return 'The provider rejected the request. It may not know this model name.';
+  if (/Provider rate limit/i.test(text)) return 'The provider’s rate limit was reached.';
+  if (/Provider unavailable/i.test(text)) return 'The provider was unavailable.';
+  return null;
+}

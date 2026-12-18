@@ -59,12 +59,12 @@ export function EvalReport({ overview, selected, detail }: { overview: Overview;
     <>
       <Panel
         title="Runs"
-        note="“Values right” is the share of reviewer-applied values the model read the same way. A page the model could not read counts every value on it as missed. “Suggested again” is the share of values a reviewer turned down that the model proposed unchanged."
+        note="“Values right” is the share of reviewer-applied values the model read the same way. A page the model could not read counts every value on it as missed; “Right on pages read” leaves those pages out, so it shows how well the model reads apart from whether the reader could match the page to the listing. “Suggested again” is the share of values a reviewer turned down that the model proposed unchanged."
       >
         {overview.runs.length === 0 ? (
           <p className="text-sm">No evaluation has been run yet.</p>
         ) : (
-          <Table label="Evaluation runs" head={['Run', 'Answer limit', 'Pages read', 'Values right', 'Could not pick program', 'Cut off', 'Suggested again', 'Tokens per page', 'Seconds per page', 'Status']}>
+          <Table label="Evaluation runs" head={['Run', 'Answer limit', 'Pages read', 'Values right', 'Right on pages read', 'Could not pick program', 'Cut off', 'Suggested again', 'Tokens per page', 'Seconds per page', 'Status']}>
             {overview.runs.map((run) => (
               <tr key={run.id} className={selected?.id === run.id ? 'bg-pine-50 dark:bg-pine-900/30' : undefined}>
                 <td>
@@ -76,6 +76,7 @@ export function EvalReport({ overview, selected, detail }: { overview: Overview;
                 <td>{n(run.answerLimit)}</td>
                 <td>{run.read} of {run.cases}{run.cases < run.caseLimit && (run.status === 'QUEUED' || run.status === 'RUNNING') && <span className="block text-xs text-bark-500">{run.caseLimit - run.cases} to go at most</span>}</td>
                 <td className="font-semibold">{run.accuracy === null ? '—' : Math.round(run.accuracy * 100) + '%'}<span className="block text-xs font-normal text-bark-500">{run.matched} of {run.scored}</span></td>
+                <td>{share(run.matched, run.readScored)}<span className="block text-xs text-bark-500">{run.matched} of {run.readScored}</span></td>
                 <td>{run.noMatch}</td>
                 <td>{run.cutOff}</td>
                 <td>{share(run.repeated, run.declined)}</td>
