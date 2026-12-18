@@ -60,6 +60,7 @@ export { assignGlobalItemIndices } from "./traverse-item-indices";
 import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
 import { ownDateLine } from "./session-own-line";
+import { numericRangeLine } from "./session-range-line";
 import { hasImpossibleSessionDay, registrationDateInQuote, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
 import {
   CAMP_TARGET_SCHEMA,
@@ -97,6 +98,10 @@ const SESSION_TIME_PATHS = new Set(["schedules[].startTime", "schedules[].endTim
 
 /** The per-session date leaves, relative to one item. */
 const SESSION_DATE_PATHS = new Set(["schedules[].startDate", "schedules[].endDate"]);
+
+/** Where a camp meets. None of these is read from a mailing address. */
+const LOCATION_PATHS = new Set(["city", "neighborhood", "address", "state", "zip"]);
+const PO_BOX_RE = /\bP\.?\s?O\.?\s*Box\b|\bPost\s+Office\s+Box\b/i;
 
 /** Why a date whose cited text does not state its year is refused. */
 const YEAR_NOT_IN_QUOTE = "its year is not stated in the cited text";
@@ -136,6 +141,11 @@ function screenValue(relPath: string, value: unknown, excerpt: string): { ok: tr
   if ((relPath === "applicationUrl" || relPath === "websiteUrl") &&
       (typeof value !== "string" || !value || !isValidHttpUrl(value))) {
     return { ok: false, why: "check the full http or https address on the provider page" };
+  }
+  // A P.O. Box is where an organisation gets its mail, usually in the page's
+  // footer. No camp meets there, so its town is not the camp's town.
+  if (LOCATION_PATHS.has(relPath) && PO_BOX_RE.test(excerpt)) {
+    return { ok: false, why: "the cited text is a mailing address (a P.O. Box), not where the camp meets" };
   }
   if (SESSION_TIME_PATHS.has(relPath)) {
     // A session time is a clock time with its half of the day, and the text
@@ -1121,6 +1131,27 @@ export function assembleItems(
       }
       return { row, yearCitation: found.citation };
     });
+    // One day of a session can arrive without the other: the text given for
+    // it was not on the page, so it was discarded. When the day that did
+    // arrive cites a line writing both in full ("06/07/27 - 06/11/27"), the
+    // other is read from that same line (session-range-line.ts).
+    const completedFromLine: string[] = [];
+    for (const entry of yearResolvedRows) {
+      const [start, end] = [entry.row.get("startDate"), entry.row.get("endDate")];
+      const known = start && !end ? start : end && !start ? end : undefined;
+      if (!known || known.refused || typeof known.candidateValue !== "string") continue;
+      const range = numericRangeLine(known.excerpt);
+      if (!range || (start ? range.start : range.end) !== known.candidateValue.slice(0, 10) || range.start === range.end) continue;
+      const row = new Map(entry.row);
+      row.set(start ? "endDate" : "startDate", { ...known, candidateValue: start ? range.end : range.start });
+      entry.row = row;
+      completedFromLine.push(known.excerpt.trim());
+    }
+    if (completedFromLine.length > 0) {
+      operatorWarnings.push(
+        `${completedFromLine.length} session${completedFromLine.length === 1 ? "" : "s"} arrived with one day only. The other day was read from the same line (e.g. "${completedFromLine[0]}"). Check ${completedFromLine.length === 1 ? "it" : "them"} against the page.`,
+      );
+    }
     // Sessions that all cite one text (a section heading) are each given the
     // line that states their own days, when exactly one line does
     // (session-own-line.ts). The shared text stays as the source of the year.

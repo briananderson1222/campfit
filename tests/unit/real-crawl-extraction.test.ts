@@ -5,7 +5,7 @@
  */
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { providerHeading } from "@/lib/ingestion/program-headings";
-import { combineOptions, combineOwnPageItems, joinHeadlessParts, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
+import { combineOptions, combineOwnPageItems, headedProgram, joinHeadlessParts, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
 import { describe, expect, it } from "vitest";
 import { buildRelayExtractionSchema } from "@kontourai/traverse/relay";
 import { enumFieldsLeftUnrestricted } from "@kontourai/traverse/anthropic";
@@ -494,6 +494,48 @@ describe("repeated single-program headings on long pages", () => {
       // An option that names the listing still wins by its name.
       const named = assembleItems([name("a", 0, "Alder Camp"), ...one, name("b", 0, "Field Trips"), fact("b", 0, "items[].city", "Denver", "Denver")]);
       expect(selectTargetItem(named, "Alder Camp", false, undefined, title)).toEqual({ item: named[0] });
+    });
+
+    it("reads the program the page is headed for when a later part only describes the place", () => {
+      // The page is read in two parts. The second, about the place, comes back under a shorter name.
+      const fee = [fact("a", 0, "items[].pricing[].amount", 2890, "$2,890", 0), fact("a", 0, "items[].pricing[].unit", "PER_SESSION", "$2,890", 0)];
+      const items = assembleItems([
+        name("a", 0, "Camp Alder Lake - 5th-6th Grade - 2-Week Overnight"), ...fee,
+        ...session("a", 0, "2027-06-13", "2027-06-25", "06/13/27 - 06/25/27"),
+        name("b", 0, "Camp Alder Lake"), fact("b", 0, "items[].description", "Camp Alder Lake is a magical place!", "Camp Alder Lake is a magical place!"),
+      ]);
+      expect(items).toHaveLength(2);
+      const page = ["5th-6th Grade Overnight Summer Camps | Alder Adventures", "Camp Alder Lake Overnight Camp Camp Alder Lake - 5th-6th Grade - 2-Week Overnight"];
+      const listing = "Alder Lake • 2 Weeks, Grades 5–6";
+      const selection = selectTargetItem(items, listing, false, undefined, page);
+      if (!("item" in selection)) throw new Error(selection.detail);
+      expect(selection.item.scalars.name?.candidateValue).toBe("Camp Alder Lake - 5th-6th Grade - 2-Week Overnight");
+      expect(selection.item.schedules).toMatchObject([{ startDate: "2027-06-13", endDate: "2027-06-25" }]);
+      expect(selection.item.pricing).toHaveLength(1);
+      // The place's own description is not the program's, and the reviewer is told a part was left out.
+      expect(selection.item.scalars.description).toBeUndefined();
+      expect(selection.item.droppedEntries.join(" ")).toContain("about “Camp Alder Lake”, gave no dates, fees or ages and was left out");
+
+      // Not on a page other listings use, nor when the page's heading is unknown or names something else.
+      expect(selectTargetItem(items, listing, true, undefined, page)).toHaveProperty("reason", "ambiguous-multi-item");
+      expect(selectTargetItem(items, listing)).toHaveProperty("reason", "ambiguous-multi-item");
+      expect(selectTargetItem(items, listing, false, undefined, ["Summer Programs | Alder Adventures"])).toHaveProperty("reason", "ambiguous-multi-item");
+      // A second item with dates of its own is another program, whatever it is called.
+      const dated = assembleItems([name("a", 0, "Camp Alder Lake - 5th-6th Grade - 2-Week Overnight"), ...fee,
+        name("b", 0, "Camp Alder Lake"), ...session("b", 0, "2027-07-04", "2027-07-09", "07/04/27 - 07/09/27")]);
+      expect(headedProgram(dated, page)).toBeUndefined();
+      // So is one under a name the heading's program does not contain.
+      const other = assembleItems([name("a", 0, "Camp Alder Lake - 5th-6th Grade - 2-Week Overnight"), ...fee, name("b", 0, "Birch Day School")]);
+      expect(headedProgram(other, page)).toBeUndefined();
+      // A part that named nothing and gave no dates, fees or ages is no program at all.
+      const empty = assembleItems([name("a", 0, "Alder Lake Mini Camp (1st to 2nd - 3-Day Overnight)"), ...fee,
+        fact("b", 0, "items[].city", "Evergreen", "Evergreen")]);
+      expect(empty).toHaveLength(2);
+      expect(selectTargetItem(empty, listing)).toEqual({ item: empty[0] });
+      expect(selectTargetItem(empty, listing, true)).toHaveProperty("reason", "ambiguous-multi-item");
+      // A one- or two-word name is a brand or a place, not a program's heading.
+      const brand = assembleItems([name("a", 0, "Alder Lake"), ...fee, name("b", 0, "Alder")]);
+      expect(headedProgram(brand, ["Alder Lake"])).toBeUndefined();
     });
 
     it("keeps a category once however many parts of the page name it", () => {
