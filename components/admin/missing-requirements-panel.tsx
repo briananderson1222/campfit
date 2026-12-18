@@ -217,11 +217,12 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
 
   return (
     <section data-testid="missing-requirements"
-      className="rounded-2xl border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-700/40 dark:bg-amber-900/10">
-      <div className="flex items-start gap-2">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+      className="admin-bleed rounded-2xl border border-amber-300/60 bg-amber-50/60 p-4 dark:border-amber-700/40 dark:bg-amber-900/10">
+      {/* No icon column: the requirements below get the panel's full width. */}
+      <div>
+        <div className="min-w-0">
+          <h3 className="flex items-start gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+            <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             Not verified yet: {count} requirement{count === 1 ? '' : 's'} still missing
           </h3>
           <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">
@@ -251,7 +252,7 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
           <ul className="mt-3 space-y-3">
             {guidance.camp.map((item) => (
               <li key={item.requirementId} data-testid={`missing-${item.requirementId}`}
-                className="rounded-xl border border-amber-200 bg-white/70 p-3 text-sm dark:border-amber-800/40 dark:bg-bark-800/60">
+                className="rounded-xl border border-amber-200 bg-white/70 p-3 text-sm max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 max-sm:px-4 dark:border-amber-800/40 dark:bg-bark-800/60">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-bark-700 dark:text-cream-100">
                   {item.title}
                   <span data-state={item.state}

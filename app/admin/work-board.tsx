@@ -87,7 +87,7 @@ export function WorkBoard({
     return '/admin?' + query + (at ? '#work-group-' + at : '#work');
   };
   return (
-    <section id="work" aria-labelledby="work-heading" className="glass-panel min-w-0 scroll-mt-24 p-4 sm:p-5">
+    <section id="work" aria-labelledby="work-heading" className="min-w-0 scroll-mt-24">
       {/* The page heading already says Work. The region keeps its name. */}
       <h2 id="work-heading" className="sr-only">
         Work
@@ -189,7 +189,7 @@ function WorkGroups({
 }) {
   if (!items.length)
     return (
-      <p className="mt-3 rounded-lg border border-current/15 p-4 text-sm">
+      <p className="glass-panel mt-3 p-4 text-sm">
         {lane === 'needs' ? 'Nothing needs a decision right now.' : 'No listings are waiting on automatic checks.'}
       </p>
     );
@@ -206,7 +206,7 @@ function WorkGroups({
             key={kind}
             id={'work-group-' + kind}
             aria-labelledby={heading}
-            className="min-w-0 scroll-mt-24 rounded-2xl border border-current/10 px-3 sm:px-4"
+            className="glass-panel min-w-0 scroll-mt-24 px-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-current/10">
               <h4 id={heading} className="flex items-center gap-2 font-semibold">
@@ -283,94 +283,103 @@ const crawled = new Set<WorkKind>(['source', 'listing', 'monitor']);
 // Each fact keeps its name for screen readers and shows an icon instead.
 // For staff work the action link is the next step, so it is not repeated as
 // text. Scheduled work names the automatic step instead.
+// On a phone the name and the reason take the full width and the action sits
+// at the right of the facts line. From `sm` up it is centred beside the row.
 const fact = 'inline-flex min-w-0 items-center gap-1';
 function WorkRow({ item, paused }: { item: WorkItem; paused: boolean }) {
   const { next } = item;
   const title = 'work-item-' + item.key.replace(/\s+/g, '-');
+  const attempt = item.last || crawled.has(item.kind);
+  const facts = item.urgent || item.started || item.since || attempt || next.kind === 'auto';
   return (
-    <li className="py-2.5 text-sm wrap-anywhere" data-work-kind={item.kind}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <div className="min-w-[min(100%,12rem)] flex-1">
-          <p>
-            <span id={title} className="font-semibold">
-              {item.title}
-            </span>{' '}
-            <span className="text-xs admin-text-subtle">
-              · {item.area ? areaName(item.area) : 'Site-wide'}
-            </span>
-          </p>
-          <dl className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <div className="basis-full text-sm">
-              <dt className="sr-only">Why</dt>
-              <dd className="min-w-0">{item.why}</dd>
-            </div>
-            {item.urgent && (
-              <div className={fact + ' rounded-lg bg-amber-50 px-2 py-0.5 font-semibold text-amber-800'}>
-                <CalendarClock aria-hidden size={13} className="shrink-0" />
-                Registration this week
-              </div>
-            )}
-            {item.started && (
-              <div className={fact + ' rounded-lg bg-sky-50 px-2 py-0.5 font-semibold text-sky-700'}>
-                <PenLine aria-hidden size={13} className="shrink-0" />
-                Review started
-              </div>
-            )}
-            {item.since && (
-              <div className={fact + ' admin-text-subtle'} title="Open for">
-                <Clock3 aria-hidden size={13} className="shrink-0" />
-                <dt className="sr-only">Open for</dt>
-                <dd>
-                  <time dateTime={item.since.toISOString()}>{age(item.since)}</time>
-                </dd>
-              </div>
-            )}
-            {(item.last || crawled.has(item.kind)) && (
-              <div className={fact + ' admin-text-subtle'} title="Last attempt">
-                <RefreshCw aria-hidden size={13} className="shrink-0" />
-                <dt className="sr-only">Last attempt</dt>
-                <dd className="min-w-0">
-                  {item.last ? (
-                    <>
-                      {item.last.label} ·{' '}
-                      <time dateTime={item.last.at.toISOString()}>{stamp.format(item.last.at)}</time>
-                    </>
-                  ) : (
-                    'None recorded'
-                  )}
-                </dd>
-              </div>
-            )}
-            {next.kind === 'auto' && (
-              <div className={fact + ' basis-full text-sm'} title="Automatic next step">
-                <Bot aria-hidden size={15} className="shrink-0 admin-text-subtle" />
-                <dt className="sr-only">Automatic next step</dt>
-                <dd className="min-w-0">
-                  {paused && <strong className={WARN}>Paused · </strong>}
-                  {next.label}
-                  {next.at && (
-                    <>
-                      {' · '}
-                      <time dateTime={next.at.toISOString()}>{stamp.format(next.at)}</time>
-                    </>
-                  )}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </div>
-        {next.kind === 'action' && (
-          <Link
-            href={next.href}
-            prefetch={false}
-            aria-describedby={title}
-            className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-sm"
-          >
-            {next.label}
-            <ArrowRight aria-hidden size={15} />
-          </Link>
-        )}
+    <li
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2.5 text-sm wrap-anywhere"
+      data-work-kind={item.kind}
+    >
+      <div className="col-span-2 min-w-0 sm:col-span-1">
+        <p>
+          <span id={title} className="font-semibold">
+            {item.title}
+          </span>{' '}
+          <span className="text-xs admin-text-subtle">· {item.area ? areaName(item.area) : 'Site-wide'}</span>
+        </p>
+        <dl className="mt-0.5">
+          <div>
+            <dt className="sr-only">Why</dt>
+            <dd className="min-w-0">{item.why}</dd>
+          </div>
+        </dl>
       </div>
+      {facts && (
+        <dl className="col-start-1 mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          {item.urgent && (
+            <div className={fact + ' rounded-lg bg-amber-50 px-2 py-0.5 font-semibold text-amber-800'}>
+              <CalendarClock aria-hidden size={13} className="shrink-0" />
+              <dt className="sr-only">Deadline</dt>
+              <dd>Registration this week</dd>
+            </div>
+          )}
+          {item.started && (
+            <div className={fact + ' rounded-lg bg-sky-50 px-2 py-0.5 font-semibold text-sky-700'}>
+              <PenLine aria-hidden size={13} className="shrink-0" />
+              <dt className="sr-only">Progress</dt>
+              <dd>Review started</dd>
+            </div>
+          )}
+          {item.since && (
+            <div className={fact + ' admin-text-subtle'} title="Open for">
+              <Clock3 aria-hidden size={13} className="shrink-0" />
+              <dt className="sr-only">Open for</dt>
+              <dd>
+                <time dateTime={item.since.toISOString()}>{age(item.since)}</time>
+              </dd>
+            </div>
+          )}
+          {attempt && (
+            <div className={fact + ' admin-text-subtle'} title="Last attempt">
+              <RefreshCw aria-hidden size={13} className="shrink-0" />
+              <dt className="sr-only">Last attempt</dt>
+              <dd className="min-w-0">
+                {item.last ? (
+                  <>
+                    {item.last.label} ·{' '}
+                    <time dateTime={item.last.at.toISOString()}>{stamp.format(item.last.at)}</time>
+                  </>
+                ) : (
+                  'None recorded'
+                )}
+              </dd>
+            </div>
+          )}
+          {next.kind === 'auto' && (
+            <div className={fact + ' basis-full text-sm'} title="Automatic next step">
+              <Bot aria-hidden size={15} className="shrink-0 admin-text-subtle" />
+              <dt className="sr-only">Automatic next step</dt>
+              <dd className="min-w-0">
+                {paused && <strong className={WARN}>Paused · </strong>}
+                {next.label}
+                {next.at && (
+                  <>
+                    {' · '}
+                    <time dateTime={next.at.toISOString()}>{stamp.format(next.at)}</time>
+                  </>
+                )}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {next.kind === 'action' && (
+        <Link
+          href={next.href}
+          prefetch={false}
+          aria-describedby={title}
+          className="btn-secondary col-start-2 row-start-2 inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-sm sm:row-span-2 sm:row-start-1"
+        >
+          {next.label}
+          <ArrowRight aria-hidden size={15} />
+        </Link>
+      )}
     </li>
   );
 }
@@ -392,7 +401,7 @@ function HistoryLink() {
 function ResolvedList({ items, limit }: { items: Resolution[]; limit: number }) {
   if (!items.length)
     return (
-      <div className="mt-3 rounded-lg border border-current/15 px-4 py-1 text-sm">
+      <div className="glass-panel mt-3 px-4 py-1 text-sm">
         <p className="pt-3">No decisions or automatic fixes were recorded in the last 14 days.</p>
         <HistoryLink />
       </div>
@@ -407,7 +416,7 @@ function ResolvedList({ items, limit }: { items: Resolution[]; limit: number }) 
         </span>
         <HistoryLink />
       </p>
-      <ol className="mt-2 divide-y divide-current/10">
+      <ol className="glass-panel mt-2 divide-y divide-current/10 px-4">
         {items.map((item) => (
           <li key={item.key} className="py-3 text-sm wrap-anywhere" data-resolution={item.kind}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">

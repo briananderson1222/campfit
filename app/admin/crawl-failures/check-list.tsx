@@ -19,7 +19,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
     : checks;
   return (
     <section className="glass-panel overflow-hidden" aria-label="Camps to check">
-      <div className="flex items-center gap-2 flex-wrap justify-between p-3 sm:px-5 border-b border-current/15">
+      <div className="flex items-center gap-2 flex-wrap justify-between px-4 py-3 sm:px-5 border-b border-current/15">
         <h2 className="font-display font-bold text-lg tabular-nums" aria-live="polite">
           {search ? matches.length + ' of ' + checks.length : checks.length}{' '}
           {checks.length === 1 ? 'camp' : 'camps'} to check

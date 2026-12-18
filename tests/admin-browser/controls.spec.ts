@@ -422,6 +422,26 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
           .last()
           .evaluate((main) => main.scrollWidth - main.clientWidth);
         expect.soft(overflow, path + ' at ' + width).toBeLessThanOrEqual(2);
+        // On a phone a panel runs edge to edge (admin-phone.css). One that is
+        // pulled out but shares its row, or sits inside padding, would overlap.
+        if (width < 640)
+          expect
+            .soft(
+              await page
+                .locator('main')
+                .last()
+                .evaluate((main) =>
+                  [...main.querySelectorAll('.glass-panel, .admin-bleed')]
+                    .filter((panel) => parseFloat(getComputedStyle(panel).marginLeft) < 0)
+                    .filter((panel) => {
+                      const box = panel.getBoundingClientRect();
+                      return box.width > 0 && (Math.abs(box.left) > 1 || Math.abs(box.right - main.clientWidth) > 1);
+                    })
+                    .map((panel) => panel.className),
+                ),
+              path + ' panels edge to edge at ' + width,
+            )
+            .toEqual([]);
       }
     });
   }

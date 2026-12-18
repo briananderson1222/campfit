@@ -454,7 +454,7 @@ function Field({
   );
   return (
     <article
-      className="scroll-mt-20 rounded-xl border border-cream-400 p-3 sm:p-4 space-y-3 admin-surface"
+      className="admin-bleed scroll-mt-20 rounded-xl border border-cream-400 px-4 py-3 sm:p-4 space-y-3 admin-surface"
       data-field={field}
       data-testid="review-field"
       data-state={state}

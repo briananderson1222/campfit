@@ -119,7 +119,7 @@ function CampRecord({
     { VERIFIED: 'Verified', STALE: 'Out of date', PLACEHOLDER: 'Unverified' }[camp.dataConfidence] ??
     camp.dataConfidence;
   return (
-    <li className="px-3 py-3 sm:px-5 [overflow-wrap:anywhere]">
+    <li className="px-4 py-3 sm:px-5 [overflow-wrap:anywhere]">
       <div className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_12rem_19rem]">
         <div className="min-w-0">
           <Link

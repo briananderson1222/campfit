@@ -34,7 +34,7 @@ export function RecordList({
     : rows;
   return (
     <section className="glass-panel overflow-hidden" aria-label={label}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-current/15 p-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-current/15 px-4 py-3 sm:px-5">
         <h2 className="font-display font-bold text-lg tabular-nums" aria-live="polite">
           {label} · {search ? matches.length + ' of ' : ''}
           {rows.length}
