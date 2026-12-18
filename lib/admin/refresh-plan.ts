@@ -31,7 +31,7 @@ import { releaseTiming, type ReleaseCheck } from './release-timing';
 import { factRecheck, identityFields, type CrawlRead } from './fact-rechecks';
 import { specialReader, supportedFacts } from '@/lib/ingestion/fact-scope';
 import { READING_RULES_VERSION } from '@/lib/ingestion/content-fingerprint';
-import { failedRun, readNeed, readRecord, readValue, typicalTokens } from './read-value';
+import { failedRun, readNeed, readRecord, readValue, typicalCost, typicalTokens } from './read-value';
 
 const day = 86400000;
 interface Source {
@@ -120,8 +120,8 @@ export const OVERLAPPING_SERIES_SQL = `EXISTS (SELECT FROM "CampSchedule" a JOIN
 // to the reading rules can turn one of these into a success.
 const READING_FAILURES = ['AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'EXTRACTION_FAILED', 'PARSE_FAILURE', 'OTHER'];
 
-/** `typical` is the usual answer-token cost of one read across listings (0 when unknown). */
-export function planSource(row: Source, now: number, usage: Sample[] = [], typical = 0) {
+/** `typical` is the usual cost of one read across listings, in answer tokens and in dollars (0 when unknown). */
+export function planSource(row: Source, now: number, usage: Sample[] = [], typical = 0, usualCost = 0) {
   const lastAttempt = row.tried?.getTime() ?? null;
   const opens = row.opens?.getTime();
   const issue = row.error === null ? null : classifyError(row.error);
@@ -301,7 +301,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
   const record = readRecord(row.reads, row.websiteUrl);
   const value = readValue({
     need: readNeed({ now, lastAttempt: row.changed ? null : lastAttempt, intervalDays: retry ? 1 : interval, changed: row.changed, visible: row.visible }),
-    record, typical, free: dateOnly,
+    record, typical, typicalCost: usualCost, free: dateOnly,
   });
   const reason =
     hold ??
@@ -426,6 +426,10 @@ export async function refreshPlan(
           'partial', e->>'incomplete' IS NOT NULL, 'url', e->>'url',
           'tokens', CASE WHEN e#>>'{budget,calls}' ~ '^[0-9]{1,6}$' AND (e#>>'{budget,calls}')::int > 0
             AND e#>>'{budget,tokens}' ~ '^[0-9]{1,9}$' THEN (e#>>'{budget,tokens}')::int END,
+          'billed', e#>>'{budget,model}',
+          'input', CASE WHEN e#>>'{budget,input}' ~ '^[0-9]{1,9}$' THEN (e#>>'{budget,input}')::int END,
+          'cached', CASE WHEN e#>>'{budget,cached}' ~ '^[0-9]{1,9}$' THEN (e#>>'{budget,cached}')::int END,
+          'cacheWrites', CASE WHEN e#>>'{budget,cacheWrites}' ~ '^[0-9]{1,9}$' THEN (e#>>'{budget,cacheWrites}')::int END,
           'facts', CASE WHEN jsonb_typeof(e->'facts')='array' THEN e->'facts' END) ORDER BY seq) FILTER (WHERE seq <= 8) AS reads
       FROM attempts GROUP BY camp
     )
@@ -519,11 +523,13 @@ export async function refreshPlan(
   // Shared pages can have newer evidence from a different listing. Use
   // the same bounded history as execution, including its fallback ceiling.
   const usage = rows.some(row => row.cutoffRead?.budget?.cutoffs) ? await budgetHistory(db) : [];
-  const typical = typicalTokens(rows.map((row) => readRecord(row.reads, row.websiteUrl)));
+  const records = rows.map((row) => readRecord(row.reads, row.websiteUrl));
+  const typical = typicalTokens(records);
+  const usualCost = typicalCost(records);
   // Due listings first, a registration opening before anything else, then by
   // value: how late the listing is for its own interval, weighed by how often
   // a read of its page works and what one costs (read-value.ts).
-  return rows.map((row) => planSource(row, now.getTime(), usage, typical)).sort(readOrder);
+  return rows.map((row) => planSource(row, now.getTime(), usage, typical, usualCost)).sort(readOrder);
 }
 
 /** The order listings are read in. Among listings not yet due, the soonest comes first, as before. */

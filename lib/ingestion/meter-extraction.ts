@@ -17,8 +17,10 @@ export function measured(runtime: ModelRuntime): ModelRuntime {
       try {
         const result = await runtime.invoke(request, options);
         if (result.stopReason === 'max_tokens' || result.stopReason === 'max_output_tokens') stats.cutoffs++;
-        const { outputTokens, inputTokens } = result.usage;
+        const { outputTokens, inputTokens, cacheReadTokens, cacheWriteTokens } = result.usage;
         if (inputTokens !== undefined) stats.input = (stats.input ?? 0) + inputTokens;
+        if (cacheReadTokens !== undefined) stats.cached = (stats.cached ?? 0) + cacheReadTokens;
+        if (cacheWriteTokens !== undefined) stats.cacheWrites = (stats.cacheWrites ?? 0) + cacheWriteTokens;
         if (outputTokens !== undefined) {
           stats.reported++;
           stats.tokens += outputTokens;

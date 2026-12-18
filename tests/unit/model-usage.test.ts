@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { summarizeUsage, siteOf, type UsageRead } from '@/lib/admin/model-usage';
 import { measured, usage } from '@/lib/ingestion/meter-extraction';
 import { UsageReport } from '@/app/admin/crawls/usage/usage-report';
+import { formatCost, priceOf, readCost } from '@/lib/admin/model-prices';
 
 const now = new Date('2026-12-17T20:00:00Z');
 const read = (fields: Partial<UsageRead> = {}): UsageRead => ({
@@ -19,7 +20,8 @@ it('totals reads by day, crawl and provider site, and projects the month from th
     // 30 November in Denver: outside this month, inside the 30 days.
     read({ run: 'run-old', started: '2026-12-01T05:00:00.000Z', output: 1000 }),
   ], now);
-  expect(summary.total).toEqual({ reads: 4, calls: 5, output: 5000, input: 9000, inputReads: 1, cutReads: 1, failedReads: 2 });
+  // These reads name no model, so none has a price: no dollars.
+  expect(summary.total).toEqual({ reads: 4, calls: 5, output: 5000, input: 9000, inputReads: 1, cutReads: 1, failedReads: 2, cost: 0, priced: 0 });
   expect(summary.usual).toBe(1000);
   expect(summary.days.map((d) => [d.day, d.reads, d.output])).toEqual([['2026-12-17', 2, 3500], ['2026-12-15', 1, 500], ['2026-11-30', 1, 1000]]);
   expect(summary.runs.map((r) => [r.run, r.output])).toEqual([['run-1', 3500], ['run-0', 500], ['run-old', 1000]]);
@@ -90,4 +92,68 @@ it('records the input tokens a provider reports with each call', async () => {
     await runtime.invoke({ messages: [], metadata: { bare: 'yes' } });
   });
   expect(stats).toMatchObject({ calls: 3, tokens: 650, input: 6000 });
+});
+
+it('prices a read from its input, cached and answer tokens at the model\'s list price', () => {
+  expect(priceOf('GLM-5.2')).toEqual({ input: 1.4, cached: 0.26, output: 4.4 });
+  // 2,000 answer tokens at $4.40, 1,000 input at $1.40 and 5,000 cached at $0.26, per million.
+  expect(readCost({ model: 'glm-5.2', output: 2000, input: 1000, cached: 5000 })).toBeCloseTo(0.0088 + 0.0014 + 0.0013);
+  // A cache write is billed as ordinary input. A count that was not recorded adds nothing.
+  expect(readCost({ model: 'glm-5.2', output: 0, cacheWrites: 1000 })).toBeCloseTo(0.0014);
+  expect(readCost({ model: 'glm-5.2', output: 2000, input: null })).toBeCloseTo(0.0088);
+  // No price on file: no dollar figure, rather than a guess.
+  expect(readCost({ model: 'some-new-model', output: 2000, input: 1000 })).toBeNull();
+  expect(readCost({ output: 2000 })).toBeNull();
+  expect([0, 0.0162, 0.42, 0.999, 12.4].map(formatCost)).toEqual(['$0', '1.6¢', '42¢', '$1.00', '$12.40']);
+});
+
+it('totals spend in dollars, sets it against the reads that worked, and says what the figure leaves out', () => {
+  const priced = (fields: Partial<UsageRead> = {}) => read({ model: 'glm-5.2', output: 2000, input: 1000, ...fields });
+  const summary = summarizeUsage([
+    priced(),
+    priced({ run: 'run-0', status: 'error' }),
+    priced({ campId: 'camp-2', name: 'Stuck Listing', url: 'https://other.example/x', status: 'error', output: 4000 }),
+    read({ campId: 'camp-3', model: 'some-new-model' }),
+  ], now);
+  const one = 0.0088 + 0.0014;
+  expect(summary.total).toMatchObject({ reads: 4, priced: 3 });
+  expect(summary.total.cost).toBeCloseTo(2 * one + 0.0176 + 0.0014);
+  expect(summary.usualCost).toBeCloseTo(one);
+  expect(summary.cachedReads).toBe(0);
+  const listing = (id: string) => summary.listings.find((l) => l.campId === id)!;
+  // The failed read bought nothing, so the one that worked cost both.
+  expect(listing('camp-1').costPerUseful).toBeCloseTo(2 * one);
+  expect(listing('camp-2').costPerUseful).toBeNull();
+  expect(listing('camp-3')).toMatchObject({ priced: 0, costPerUseful: null, perUseful: 1500 });
+  // One measured day, 14 left in the month.
+  expect(summary.month.projectedCost).toBeCloseTo(summary.month.cost * 15);
+  const html = renderToStaticMarkup(createElement(UsageReport, { usage: summary }));
+  expect(html).toContain('Spend, 30 days');
+  expect(html).toContain('3 of 4 reads have a price on file');
+  expect(html).toContain('2.0¢');             // camp-1, per useful read
+  expect(html).toContain('1,500 tokens');     // camp-3, no price on file
+  expect(html).toContain('They are not recorded yet, so the true figure is higher than shown.');
+  // Once every read reports its cached input, the caveat goes.
+  const full = renderToStaticMarkup(createElement(UsageReport, { usage: summarizeUsage([priced({ cached: 5000 })], now) }));
+  expect(full).toContain('Spend, 30 days');
+  expect(full).not.toContain('not recorded yet');
+  // No read has a price: tokens only.
+  expect(renderToStaticMarkup(createElement(UsageReport, { usage: summarizeUsage([read()], now) }))).toContain('No price is on file');
+});
+
+it('records the cached input a provider reports apart from the rest', async () => {
+  const runtime = measured({
+    id: 'test',
+    capabilities: () => ({ structuredTools: true, streaming: false, abort: true, usage: true }),
+    async invoke() {
+      return { provider: 'fake', model: 'test', outputText: '', toolCalls: [], latencyMs: 1, stopReason: 'end_turn',
+        usage: { inputTokens: 900, outputTokens: 320, cacheReadTokens: 5200, cacheWriteTokens: 40 } };
+    },
+  });
+  const stats = { model: 'test', limit: 4096, focused: false, mode: 'auto' as const, calls: 0, cutoffs: 0, reported: 0, tokens: 0, peak: 0, errors: 0 };
+  await usage.run(stats, async () => {
+    await runtime.invoke({ messages: [] });
+    await runtime.invoke({ messages: [] });
+  });
+  expect(stats).toMatchObject({ calls: 2, tokens: 640, input: 1800, cached: 10400, cacheWrites: 80 });
 });

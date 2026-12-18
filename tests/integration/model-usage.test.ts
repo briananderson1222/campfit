@@ -25,7 +25,7 @@ it('returns measured reads from the last 30 days and skips unmeasured, malformed
     [
       JSON.stringify([
         entry('measured'),
-        entry('with-input', { status: 'error', budget: { ...budget, input: 9000 } }),
+        entry('with-input', { status: 'error', budget: { ...budget, input: 9000, cached: 5200 } }),
         // A date check never calls the model, and a cached read reports no calls.
         { campId: 'date-check', campName: 'x', url: 'https://x.example/', status: 'no_changes' },
         entry('no-calls', { budget: { ...budget, calls: 0 } }),
@@ -39,7 +39,12 @@ it('returns measured reads from the last 30 days and skips unmeasured, malformed
   expect(reads.find((read) => read.campId === 'measured')).toMatchObject({
     run: 'usage-new', name: 'Harvest Week', status: 'ok', limit: 4096, calls: 2, cutoffs: 1, output: 3100, input: null,
   });
-  expect(reads.find((read) => read.campId === 'with-input')).toMatchObject({ status: 'error', input: 9000 });
+  expect(reads.find((read) => read.campId === 'with-input')).toMatchObject({ status: 'error', input: 9000, cached: 5200, model: 'glm-5.2' });
+  expect(reads.find((read) => read.campId === 'measured')).toMatchObject({ cached: null, cacheWrites: null });
   expect(reads[0]!.started).toMatch(/^\d{4}-\d\d-\d\dT/);
-  expect(summarizeUsage(reads).total).toEqual({ reads: 2, calls: 4, output: 6200, input: 9000, inputReads: 1, cutReads: 2, failedReads: 1 });
+  // 6,200 answer tokens at $4.40, 9,000 input at $1.40 and 5,200 cached at $0.26, per million.
+  expect(summarizeUsage(reads).total).toEqual({
+    reads: 2, calls: 4, output: 6200, input: 9000, inputReads: 1, cutReads: 2, failedReads: 1,
+    priced: 2, cost: expect.closeTo(0.02728 + 0.0126 + 0.001352, 6),
+  });
 });

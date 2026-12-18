@@ -45,6 +45,11 @@ export type CrawlRead = {
   facts?: string[] | null;
   /** Answer tokens the read used. Null when it did not reach the model, and on reads logged before it was recorded. */
   tokens?: number | null;
+  /** What the read's cost is worked out from, beside its answer tokens (model-prices.ts). */
+  billed?: string | null;
+  input?: number | null;
+  cached?: number | null;
+  cacheWrites?: number | null;
 };
 
 // A focused recheck confirms only the facts it asked for, never the whole

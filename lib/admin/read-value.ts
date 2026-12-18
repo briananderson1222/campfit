@@ -3,6 +3,8 @@
 // read. Every due listing is still read; this only decides the order, and a
 // listing's need keeps growing while it waits, so none is passed over for good.
 
+import { readCost } from './model-prices';
+
 const day = 86400000;
 
 /** One earlier read of a listing's page, from the crawl log. */
@@ -11,6 +13,11 @@ export type PastRead = {
   status: string | null;
   /** Answer tokens the read used. Null when it did not reach the model. */
   tokens?: number | null;
+  /** The model the read was billed for, and the input tokens it reported, for its cost in dollars. */
+  billed?: string | null;
+  input?: number | null;
+  cached?: number | null;
+  cacheWrites?: number | null;
 };
 
 /** What reading this page has cost, and how often it produced something usable. */
@@ -20,6 +27,8 @@ export type ReadRecord = {
   worked: number;
   /** Usual answer tokens for one of them. Null when none was measured. */
   tokens: number | null;
+  /** Usual dollars for one of them: input and answer tokens at the model's list price. Absent when the model has no price on file. */
+  cost?: number;
 };
 
 function middle(values: number[]) {
@@ -30,16 +39,23 @@ function middle(values: number[]) {
 /** Only reads of the page the listing points at now count. A corrected link starts over. */
 export function readRecord(reads: readonly PastRead[] | null | undefined, url: string | null): ReadRecord {
   const measured = (reads ?? []).filter((read) => read.url === url && typeof read.tokens === 'number' && read.tokens > 0);
+  const cost = middle(measured.flatMap((read) => readCost({ ...read, model: read.billed, output: read.tokens! }) ?? []));
   return {
     reads: measured.length,
     worked: measured.filter((read) => read.status === 'ok' || read.status === 'no_changes').length,
     tokens: middle(measured.map((read) => read.tokens!)),
+    ...(cost === null ? {} : { cost }),
   };
 }
 
 /** The usual cost of a read across listings, to compare one listing against. */
 export function typicalTokens(records: readonly ReadRecord[]) {
   return middle(records.flatMap((record) => (record.tokens === null ? [] : [record.tokens]))) ?? 0;
+}
+
+/** The same in dollars, over the listings whose model has a price. 0 when none has. */
+export function typicalCost(records: readonly ReadRecord[]) {
+  return middle(records.flatMap((record) => record.cost ?? [])) ?? 0;
 }
 
 /**
@@ -64,16 +80,19 @@ export function readNeed(input: { now: number; lastAttempt: number | null; inter
  *  - Odds: (worked + 1) / (reads + 2). Even with no history; 4 of 5 gives
  *    0.71, 0 of 2 gives 0.25. A page that keeps failing waits behind one that
  *    reads cleanly, and comes back up as it gets later.
- *  - Cost: this page's usual answer tokens over the usual for all listings,
- *    held between half and double so no page waits more than twice as long
- *    for its size alone. A check that uses no model counts as half.
+ *  - Cost: what a read of this page usually costs over the usual for all
+ *    listings, held between half and double so no page waits more than twice
+ *    as long for its size alone. Dollars when the model has a price on file
+ *    (input and answer tokens at their own prices), answer tokens when it
+ *    has not. A check that uses no model counts as half.
  */
-export function readValue(input: { need: number; record: ReadRecord; typical: number; free?: boolean }) {
-  const { need, record, typical } = input;
+export function readValue(input: { need: number; record: ReadRecord; typical: number; typicalCost?: number; free?: boolean }) {
+  const { need, record, typical, typicalCost = 0 } = input;
   const odds = (record.worked + 1) / (record.reads + 2);
-  const cost = input.free ? 0.5
-    : record.tokens === null || typical <= 0 ? 1
-      : Math.min(2, Math.max(0.5, record.tokens / typical));
+  const against = record.cost !== undefined && typicalCost > 0 ? record.cost / typicalCost
+    : record.tokens !== null && typical > 0 ? record.tokens / typical
+      : 1;
+  const cost = input.free ? 0.5 : Math.min(2, Math.max(0.5, against));
   return { need, odds, cost, score: (need * odds) / cost };
 }
 export type ReadValue = ReturnType<typeof readValue>;

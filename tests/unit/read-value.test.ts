@@ -4,7 +4,7 @@
  * three failed reads in a row.
  */
 import { expect, it } from 'vitest';
-import { failedRun, readNeed, readRecord, readValue, typicalTokens } from '@/lib/admin/read-value';
+import { failedRun, readNeed, readRecord, readValue, typicalCost, typicalTokens } from '@/lib/admin/read-value';
 import { dailyBatch, planSource, readOrder } from '@/lib/admin/refresh-plan';
 import { READING_RULES_VERSION } from '@/lib/ingestion/content-fingerprint';
 
@@ -116,4 +116,30 @@ it('reads due listings by value, an opening first, and passes nothing over for g
   // Left waiting, the costly page overtakes a routine one that has only just come due.
   const later = [plan('costly', { tried: at(75), reads: [read('error', 12000), read('error', 12000), read('ok', 9000)] }), plan('routine', { tried: at(15), reads: clean })];
   expect(order(later)).toEqual(['costly', 'routine']);
+});
+
+it('costs a page in dollars when its model has a price, so a long page with a short answer is not cheap', () => {
+  const billed = (tokens: number, input: number, status = 'ok') => ({ ...read(status, tokens), billed: 'glm-5.2', input });
+  // The same answer, but one page sends ten times the text.
+  const short = readRecord([billed(2000, 1000), billed(2000, 1000)], url);
+  const long = readRecord([billed(2000, 10000), billed(2000, 10000)], url);
+  expect(short.cost).toBeCloseTo(0.0102);
+  expect(long.cost).toBeCloseTo(0.0228);
+  expect(short.tokens).toBe(long.tokens);
+  const usual = typicalCost([short, long, readRecord([read('ok', 2000)], url)]);
+  expect(usual).toBeCloseTo(0.0102);
+  const value = (record: typeof short) => readValue({ need: 1, record, typical: 2000, typicalCost: usual });
+  // By answer tokens alone the two would tie.
+  expect(value(long).cost).toBe(2);
+  expect(value(short).cost).toBe(1);
+  expect(value(long).score).toBeLessThan(value(short).score);
+  // A model with no price on file is still ranked, by answer tokens.
+  const unpriced = readRecord([read('ok', 4000)], url);
+  expect(unpriced.cost).toBeUndefined();
+  expect(value(unpriced).cost).toBe(2);
+  expect(typicalCost([unpriced])).toBe(0);
+  // The planner passes both through.
+  const plan = planSource({ ...row, reads: [billed(2000, 10000)] }, now, [], 2000, usual);
+  expect(plan.record.cost).toBeCloseTo(0.0228);
+  expect(plan.value.cost).toBe(2);
 });
