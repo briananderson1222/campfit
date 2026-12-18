@@ -1,6 +1,7 @@
 import { load } from 'cheerio';
 import { getPool } from './db';
 import { PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
+import { spamLinks, spamLinksNote } from './ingestion/spam-links';
 
 // Links to the pictures providers offer for sharing. Nothing here downloads,
 // stores or serves an image. See migration 046.
@@ -33,6 +34,9 @@ export function pageImageLink(html: string, pageUrl: string): { url: string; alt
   }
 }
 
+/** Who a flag raised by this job is from. */
+export const PAGE_CHECK = 'campfit-page-check';
+
 type Reader = {
   /** A listing's own page, or nothing when it is unreachable or disallowed. */
   page: (url: string) => Promise<string | undefined>;
@@ -57,7 +61,7 @@ export async function captureImageLinks(reader: Reader, limit: number) {
     if (!pages.has(row.url) && pages.size >= limit) continue;
     pages.set(row.url, [...(pages.get(row.url) ?? []), row.id]);
   }
-  const counts = { pages: 0, listings: 0, linked: 0, none: 0, unreachable: 0 };
+  const counts = { pages: 0, listings: 0, linked: 0, none: 0, unreachable: 0, flagged: 0 };
   for (const [url, camps] of pages) {
     counts.pages++;
     counts.listings += camps.length;
@@ -73,6 +77,20 @@ export async function captureImageLinks(reader: Reader, limit: number) {
         alt=CASE WHEN $5 THEN "ListingImageLink".alt ELSE excluded.alt END`,
       [camps, image?.url ?? null, image?.alt ?? null, url, html === undefined],
     );
+    // The same look at the page notices gambling-spam links (spam-links.ts).
+    // Staff get one flag per listing, and are not asked again for 90 days
+    // after they close it.
+    const spam = html === undefined ? undefined : spamLinks(html, url);
+    if (spam) {
+      const flagged = await db.query(
+        `INSERT INTO "ReviewFlag" ("entityType","entityId",comment,"createdBy")
+        SELECT 'CAMP', listing.camp, $2, $3 FROM unnest($1::text[]) AS listing(camp)
+        WHERE NOT EXISTS (SELECT FROM "ReviewFlag" f WHERE f."entityType"='CAMP' AND f."entityId"=listing.camp AND f."createdBy"=$3
+          AND (f.status='OPEN' OR f."resolvedAt" > now() - interval '90 days'))`,
+        [camps, spamLinksNote(spam), PAGE_CHECK],
+      );
+      counts.flagged += flagged.rowCount ?? 0;
+    }
   }
   return counts;
 }
