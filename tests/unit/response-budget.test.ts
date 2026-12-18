@@ -21,26 +21,32 @@ const sample = (fields: Partial<Attempt> = {}) => ({
 
 it('uses real cutoffs on the same URL, model and schema only, with a bounded step', () => {
   const read = [sample({ cutoffs: 1 })];
-  // An older read cut off at 2,048 moves to the starting limit, not past it.
+  // An older read cut off at 2,048 moves one step, to 4,096, not past it.
   expect(responseLimit(read, 'one', 'glm-5.2', false)).toBe(4096);
   expect(responseLimit([sample({ limit: 4096, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(8192);
-  // A page, model or schema with no history of its own starts at 4,096.
-  expect(responseLimit([], 'one', 'glm-5.2', false)).toBe(4096);
-  expect(responseLimit(read, 'other', 'glm-5.2', false)).toBe(4096);
-  expect(responseLimit(read, 'one', 'glm-5.4', false)).toBe(4096);
+  // A page, model or schema with no history of its own starts with the most room.
+  expect(responseLimit([], 'one', 'glm-5.2', false)).toBe(16384);
+  expect(responseLimit(read, 'other', 'glm-5.2', false)).toBe(16384);
+  expect(responseLimit(read, 'one', 'glm-5.4', false)).toBe(16384);
   expect(responseLimit([sample({ limit: 8192, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(16384);
   expect(responseLimit([sample({ limit: 16384, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(16384);
   // A page that needed the largest limit keeps it until three reads show it needs less.
   expect(responseLimit([sample({ limit: 16384, peak: 7900 })], 'one', 'glm-5.2', false)).toBe(16384);
-  expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(4096);
-  expect(responseLimit([], 'one', 'glm-5.4', true)).toBe(4096);
+  // A focused retry's cut-off says nothing about the full read, and the other way round.
+  expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', false)).toBe(16384);
+  expect(responseLimit([sample({ limit: 4096, focused: true, cutoffs: 1 })], 'one', 'glm-5.2', true)).toBe(8192);
+  expect(responseLimit([], 'one', 'glm-5.4', true)).toBe(16384);
+  // A page that starts with the most room steps down only after three reads that used little.
+  const roomy = sample({ limit: 16384, peak: 2300 });
+  expect(responseLimit([roomy, roomy], 'one', 'glm-5.2', false)).toBe(16384);
+  expect(responseLimit([roomy, roomy, roomy], 'one', 'glm-5.2', false)).toBe(8192);
 });
 it('requires three low peaks with complete reporting before stepping down', () => {
   const low = sample({ limit: 8192 });
   const limit = (changes: Partial<Attempt>) =>
     responseLimit([sample({ limit: 8192, ...changes }), low, low], 'one', 'glm-5.2', false);
   expect(limit({})).toBe(4096);
-  // The starting limit is the floor: low use there never steps below it.
+  // 4,096 is the floor: low use there never steps below it.
   const floor = sample({ limit: 4096 });
   expect(responseLimit([floor, floor, floor], 'one', 'glm-5.2', false)).toBe(4096);
   expect(limit({ reported: 0 })).toBe(8192);

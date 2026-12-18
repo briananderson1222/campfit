@@ -3,7 +3,7 @@ import { monitorEligible } from '@/lib/ingestion/program-moves';
 import { dateRetryProgram } from './date-retry';
 import registry from '../../.datum/config.json';
 import { budgetHistory } from './budget-history';
-import { responseLimit, standardLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
+import { responseLimit, type Attempt, type Sample } from '@/lib/ingestion/response-budget';
 import { discoveryRoot, unrelatedSchedule } from '@/lib/ingestion/date-links';
 import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
@@ -151,7 +151,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
           ? 'Check source'
           : null;
   // Retry only an actual standard-read cutoff that can learn a larger
-  // ceiling. Never shorten the independent date-check interval.
+  // ceiling: one logged at an earlier starting limit (2,048, then 4,096). Never shorten the independent date-check interval.
   const read = row.cutoffRead;
   const budget = read?.budget;
   const nextBudget = !dateOnly && !hold && !row.changed && row.tried && problem === 'EXTRACTION_FAILED' &&
@@ -164,7 +164,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     && usage.find((s) => s.url === row.websiteUrl && s.budget.model === budget.model && !s.budget.focused && s.budget.calls > 0)?.budget.cutoffs
     ? responseLimit(usage, row.websiteUrl, budget.model, false)
     : 0;
-  const retry = read && budget && row.websiteUrl && [2048, standardLimit].includes(budget.limit) && nextBudget > budget.limit &&
+  const retry = read && budget && row.websiteUrl && [2048, 4096].includes(budget.limit) && nextBudget > budget.limit &&
     nextBudget === responseLimit([{ url: row.websiteUrl, budget }], row.websiteUrl, budget.model, false)
     ? { started: new Date(read.started).toISOString(), from: budget.limit, to: nextBudget, model: budget.model }
     : null;

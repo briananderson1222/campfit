@@ -79,7 +79,7 @@ export function EvalControls({ models, limits, maxCases, cases, running, waiting
             </label>
             <label className="text-sm font-semibold">
               Answer limit (tokens)
-              <select name="answerLimit" className={field} defaultValue="4096">
+              <select name="answerLimit" className={field} defaultValue="16384">
                 {limits.map((limit) => <option key={limit} value={limit}>{limit.toLocaleString('en-US')}</option>)}
               </select>
             </label>

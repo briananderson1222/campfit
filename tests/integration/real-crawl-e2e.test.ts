@@ -268,11 +268,27 @@ it('reads a page in smaller parts once its whole answer is cut off at the larges
   fixture.proposals = listingFields;
   fixture.cutoff = true;
   const read = (await crawl([id])).entry(id);
-  // The usual limit, then the largest, then the largest again with the page in two parts. No further try.
+  // A page with no history starts with the largest limit, then is read again in two parts. No further try.
   expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
-    .toEqual([4096,16384,16384,16384]);
-  expect(read.budget).toMatchObject({mode:'auto',limit:16384,partSize:1200,raisedFrom:[4096,16384],calls:4});
-  expect(campLogModelLine(read)).toContain('asked again after a cut-off at 4096, 16384 · read in parts of 1,200 characters');
+    .toEqual([16384,16384,16384]);
+  expect(read.budget).toMatchObject({mode:'auto',limit:16384,partSize:1200,raisedFrom:[16384],calls:3});
+  expect(campLogModelLine(read)).toContain('asked again after a cut-off at 16384 · read in parts of 1,200 characters');
+});
+
+it('asks again with the most room when a limit the page had earned cuts its answer off', async () => {
+  const id = await seedCamp();
+  fixture.html = listingHtml();
+  fixture.proposals = listingFields;
+  fixture.cutoff = true;
+  // A logged read cut off at 4,096 puts this page's next limit at 8,192.
+  await crawl([id]);
+  await getTestPool().query(`UPDATE "CrawlSchedule" SET "responseBudget"=0`);
+  const read = (await crawl([id],{forceExtract:true})).entry(id);
+  // 8,192 from its history, then the largest, then the largest again in two parts.
+  expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
+    .toEqual([4096,8192,16384,16384,16384]);
+  expect(read.budget).toMatchObject({mode:'auto',limit:16384,partSize:1200,raisedFrom:[8192,16384],calls:4});
+  expect(campLogModelLine(read)).toContain('asked again after a cut-off at 8192, 16384 · read in parts of 1,200 characters');
 });
 
 it('rechecks only expired facts, logs their spend without learning from it, and leaves the next full read to extract', async () => {
@@ -299,7 +315,7 @@ it('rechecks only expired facts, logs their spend without learning from it, and 
   // suggests nothing and teaches the full read nothing.
   fixture.cutoff = true;
   const cut = (await recheck()).entry(id);
-  expect(cut).toMatchObject({ facts: ['pricing'], budget: { mode: 'auto', limit: 4096, focused: false, calls: 1, cutoffs: 1, tokens: 409 } });
+  expect(cut).toMatchObject({ facts: ['pricing'], budget: { mode: 'auto', limit: 16384, focused: false, calls: 1, cutoffs: 1, tokens: 409 } });
   expect(cut.budget!.recommendation).toBeUndefined();
   expect(campLogModelLine(cut)).not.toContain('suggested next limit');
   expect(await budgetHistory()).toEqual([]);
@@ -321,7 +337,7 @@ it('rechecks only expired facts, logs their spend without learning from it, and 
   const before = modelRequests();
   const focused = (await recheck()).entry(id);
   expect(focused).toMatchObject({ status: 'ok', facts: ['pricing'], fieldsChanged: ['pricing'],
-    budget: { mode: 'auto', limit: 4096, calls: 1, cutoffs: 0, tokens: 409 } });
+    budget: { mode: 'auto', limit: 16384, calls: 1, cutoffs: 0, tokens: 409 } });
   expect((focused as { providerAction?: string }).providerAction).toBeUndefined();
   const asked = fixture.runtimes.flatMap((r) => r.requests).slice(before);
   expect(asked).toHaveLength(1);
@@ -349,19 +365,19 @@ it('rechecks only expired facts, logs their spend without learning from it, and 
   expect(Number(await providers())).toBe(0);
   expect(await budgetHistory()).toEqual([]);
 
-  // The next routine full read is not skipped as unchanged, keeps the
-  // baseline limit (the focused cutoff taught it nothing) and reads everything.
+  // The next routine full read is not skipped as unchanged, starts where a page
+  // with no history starts (the focused cutoff taught it nothing) and reads everything.
   const full = (await crawl([id])).entry(id);
   expect(modelRequests()).toBe(before + 2);
   expect(full.skipped).toBeUndefined();
   expect(full.facts).toBeUndefined();
-  expect(full).toMatchObject({ status: 'ok', budget: { mode: 'auto', limit: 4096, calls: 1, cutoffs: 0 } });
+  expect(full).toMatchObject({ status: 'ok', budget: { mode: 'auto', limit: 16384, calls: 1, cutoffs: 0 } });
   expect((full as { providerAction?: string }).providerAction).toMatch(/^suggested → /);
   expect(Number(await providers())).toBe(1);
   const [latest] = (await proposalsFor(id)).filter((p) => p.status === 'PENDING');
   expect(Object.keys(latest!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing', 'schedules']);
   expect((await campRow(id)).lastExtractedContentDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
-  expect((await budgetHistory()).map((s) => s.budget.limit)).toEqual([4096]);
+  expect((await budgetHistory()).map((s) => s.budget.limit)).toEqual([16384]);
 });
 
 describe('program identity and citation checks before applying a proposal', () => {
