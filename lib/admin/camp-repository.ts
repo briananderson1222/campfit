@@ -11,6 +11,7 @@ import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
 import { getPool } from '@/lib/db';
 import type { Camp, CampType, CampCategory, CampAgeGroup, CampSchedule, CampPricing } from '@/lib/types';
 import { isValidHttpUrl } from './onboarding-validation';
+import { forgetKeptFields } from './review-kept';
 import { writeChangeLogs } from './changelog-repository';
 import { RepositoryConnectionError } from './repository-errors';
 import { lockCampForClaimWrites, withdrawEditedFields } from './unreviewed-change';
@@ -55,6 +56,8 @@ export async function clearApprovedPageFingerprints(
       WHERE c.id = $1 AND c."fieldSources" IS NOT NULL AND jsonb_typeof(c."fieldSources") = 'object'`,
     [campId, [...fields]],
   );
+  // The same goes for a value a reviewer chose to keep: it has now changed.
+  await forgetKeptFields(queryable, campId, fields);
 }
 
 export const ADMIN_CAMP_EDITABLE_FIELDS: ReadonlySet<string> = new Set([

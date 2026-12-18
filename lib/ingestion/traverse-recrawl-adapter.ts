@@ -60,7 +60,7 @@ import { itemDisplayName } from "./traverse-extractor";
 import type { AssembledItem } from "./traverse-item-grouping";
 import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
 import { computeDiff, computeOverallConfidence } from "./diff-engine";
-import { withholdDecidedChanges, type DecidedFieldSource } from "./decided-changes";
+import { withholdDecidedChanges, type DecidedFieldSource, type KeptField } from "./decided-changes";
 import type { IngestionSourceConfig } from "./sources";
 
 
@@ -93,6 +93,8 @@ export interface TraverseRecrawlOptions {
   current: Camp;
   /** the known camp's `fieldSources` — `computeDiff` flags changes to fields approved in the last 30 days. */
   fieldSources?: Record<string, DecidedFieldSource>;
+  /** Fields a reviewer kept the listing's value for, and the page text they were shown (`Camp.reviewKept`). */
+  reviewKept?: Record<string, KeptField>;
   /**
    * Admin-authored `CrawlSiteHint` rows for this camp's domain, already
    * fetched by the caller (mirrors `crawl-pipeline.ts`:269-274's legacy
@@ -825,7 +827,7 @@ export async function runTraverseRecrawlForCamp(
   // A change to a field a reviewer approved from this same page text is not asked again.
   const decided = opts.askAgain
     ? { changes: withheld.changes, decided: [], warnings: [] }
-    : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint, opts.campId);
+    : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint, opts.campId, opts.reviewKept ?? {});
   const proposedChanges = decided.changes;
   if (facts) for (const field of Object.keys(proposedChanges)) if (!facts.includes(field)) delete proposedChanges[field];
   // Keep a prior-season link with the fields it can affect. A reviewer

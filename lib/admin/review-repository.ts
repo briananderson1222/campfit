@@ -1,3 +1,4 @@
+import { rememberKeptFields } from './review-kept';
 import { providerReport, missingReport, pickupReport } from './provider-attention';
 import { OLDER_FOLLOW_UP_SQL, type olderInstructions } from './review-resolution';
 import { recordProgramDateMatch } from '@/lib/ingestion/recrawl-freshness';
@@ -691,6 +692,14 @@ export async function rejectCurrentProposal(opts: {
       return false;
     }
     const updated = await updateProposalStatus(opts.id, 'REJECTED', opts.reviewer, opts.notes, opts.feedbackTags, client);
+    if (updated) {
+      // Rejecting the rest keeps the listing's value for every field not already applied.
+      const { rows: [proposal] } = await client.query<{ campId: string; rawExtraction: Record<string, unknown>; fields: string[] }>(
+        `SELECT "campId", "rawExtraction", ARRAY(SELECT key FROM jsonb_object_keys("proposedChanges") AS key
+           WHERE NOT key = ANY(COALESCE("appliedFields", '{}'))) AS fields
+         FROM "CampChangeProposal" WHERE id = $1`, [opts.id]);
+      if (proposal) await rememberKeptFields(client, proposal, proposal.fields, new Date().toISOString());
+    }
     await client.query('COMMIT');
     return updated;
   } catch (error) {

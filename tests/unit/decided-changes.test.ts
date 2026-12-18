@@ -49,6 +49,23 @@ describe('withholdDecidedChanges', () => {
     expect(Object.keys(withholdDecidedChanges(changes, { city: { approvedAt: APPROVED_AT } }).changes)).toEqual(['city']);
   });
 
+  it('does not ask again about a suggestion a reviewer turned down from the same page text', () => {
+    const changes: ProposedChanges = {
+      name: { old: 'Maple Gym', new: 'Summer Camps 2027', excerpt: 'Summer Camps 2027' },
+      city: { old: 'Golden', new: 'Boulder', excerpt: 'Located in Boulder.' },
+    };
+    const kept = { name: { at: APPROVED_AT, fingerprint: PAGE } };
+    const same = withholdDecidedChanges(changes, {}, PAGE, 'camp', kept);
+    expect(Object.keys(same.changes)).toEqual(['city']);
+    expect(same.decided).toEqual([{ field: 'name', approvedAt: APPROVED_AT, kept: true }]);
+    expect(same.warnings).toEqual(['name: not proposed again — the page text is unchanged since a reviewer kept the listing’s value on 2026-09-30'.replace('’', "'")]);
+    // A changed page, a partial read, or a record without a fingerprint asks again.
+    expect(Object.keys(withholdDecidedChanges(changes, {}, 'sha256:bbb', 'camp', kept).changes)).toEqual(['name', 'city']);
+    expect(Object.keys(withholdDecidedChanges(changes, {}, undefined, 'camp', kept).changes)).toEqual(['name', 'city']);
+    expect(Object.keys(withholdDecidedChanges(changes, {}, PAGE, 'camp', { name: { at: APPROVED_AT } }).changes)).toEqual(['name', 'city']);
+    expect(Object.keys(withholdDecidedChanges(changes, {}, PAGE, 'camp', { name: { fingerprint: PAGE } }).changes)).toEqual(['name', 'city']);
+  });
+
   it('proposes a field no reviewer approved, even on the same page text', () => {
     const changes: ProposedChanges = { city: { old: 'Denver', new: 'Golden', excerpt: 'Located in Golden.' } };
     expect(Object.keys(withholdDecidedChanges(changes, {}, PAGE).changes)).toEqual(['city']);
