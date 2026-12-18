@@ -14,7 +14,9 @@ import { runTraverseRecrawlForCamp } from '@/lib/ingestion/traverse-recrawl-adap
 import type { Camp } from '@/lib/types';
 import { getAdminCampDetail } from './camp-repository';
 import { ChatModelUnavailableError, listChatModels, resolveChatApiModel, type ChatModelRef } from './chat-models';
-import { accuracy, scoreCase, type CaseScore, type Expected, type RunTotals } from './eval-score';
+import { CHAT_LIMITS, resolveChatModel, type ChatModel } from './chat';
+import { chatJob } from './chat-evals';
+import { accuracy, EvalRequestError, scoreCase, type CaseScore, type Expected, type RunTotals } from './eval-score';
 
 type Db = Pick<PoolClient, 'query'>;
 
@@ -127,14 +129,16 @@ export async function setCaseRetired(id: string, retired: boolean, actor: string
   return (result.rowCount ?? 0) === 1;
 }
 
-export class EvalRequestError extends Error {}
+export { EvalRequestError };
 
 /** Queue a run. Throws `EvalRequestError` for a model, limit or size that is not allowed. */
-export async function createRun(input: { model: unknown; answerLimit: unknown; caseLimit: unknown; ruleReviews: unknown }, actor: string, db: Db = getPool()) {
+export async function createRun(input: { kind?: unknown; model: unknown; answerLimit?: unknown; caseLimit: unknown; ruleReviews?: unknown }, actor: string, db: Db = getPool()) {
+  const chat = input.kind === 'chat';
   const model = String(input.model ?? '');
   if (!evalModels().some((option) => option.id === model)) throw new EvalRequestError('Choose a model from the list.');
-  const answerLimit = Number(input.answerLimit);
-  if (!ANSWER_LIMITS.includes(answerLimit as (typeof ANSWER_LIMITS)[number])) throw new EvalRequestError('Choose an answer limit from the list.');
+  // The chat's answer length is its own fixed limit.
+  const answerLimit = chat ? CHAT_LIMITS.answerTokens : Number(input.answerLimit);
+  if (!chat && !ANSWER_LIMITS.includes(answerLimit as (typeof ANSWER_LIMITS)[number])) throw new EvalRequestError('Choose an answer limit from the list.');
   const caseLimit = Number(input.caseLimit);
   if (!Number.isInteger(caseLimit) || caseLimit < 1 || caseLimit > MAX_CASES_PER_RUN) throw new EvalRequestError(`Choose between 1 and ${MAX_CASES_PER_RUN} cases.`);
   // A run nobody continued for half an hour is over: its tab was closed.
@@ -143,10 +147,18 @@ export async function createRun(input: { model: unknown; answerLimit: unknown; c
   const busy = await db.query(`SELECT 1 FROM "EvalRun" WHERE status IN ('QUEUED','RUNNING')`);
   if (busy.rowCount) throw new EvalRequestError('Another evaluation is still running. Wait for it to finish, or stop it.');
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO "EvalRun"(model, "answerLimit", "caseLimit", "ruleReviews", "startedBy") VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-    [model, answerLimit, caseLimit, input.ruleReviews === true, actor],
+    `INSERT INTO "EvalRun"(kind, model, "answerLimit", "caseLimit", "ruleReviews", "startedBy") VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [chat ? 'chat' : 'crawler', model, answerLimit, caseLimit, !chat && input.ruleReviews === true, actor],
   );
   return rows[0]!.id;
+}
+
+/** The run of either kind that is not finished, and whether the open page should ask for its next step. */
+export async function unfinishedRun(db: Db = getPool()) {
+  const { rows } = await db.query<{ id: string; kind: string; waiting: boolean }>(
+    `SELECT id, kind, (status='QUEUED' OR started < now() - interval '6 minutes') AS waiting
+     FROM "EvalRun" WHERE status IN ('QUEUED','RUNNING') ORDER BY created DESC LIMIT 1`);
+  return rows[0];
 }
 
 /** Stop a run that is waiting or reading. The pages it has read stay scored. */
@@ -222,39 +234,79 @@ async function readerContext(row: CaseRow, db: Db) {
   return { siteHints: hints.rows.map((r) => r.hint), neighborhoods: places.rows.map((r) => r.name) };
 }
 
-/**
- * Read a queued run's remaining cases, two at a time, oldest review first so
- * two runs over the same cases are comparable. One call starts reads for a little over
- * two minutes: a read may take as long as a crawl allows (150 s) and a server
- * request lasts five minutes; if cases are left it puts the
- * run back in the queue and returns 'paused', and the next call carries on
- * where it stopped. A call that died is taken over after six minutes. Stops
- * with a reason after five failed reads in a row (a missing key, an outage).
- * Returns false when another call already has the run.
- */
-export async function runEvaluation(runId: string, options: { deadlineMs?: number; reader?: Reader; provider?: Parameters<Reader>[0]['provider'] } = {}, db: Db = getPool()): Promise<false | 'finished' | 'paused'> {
-  const claimed = await db.query<{ model: string; answerLimit: number; caseLimit: number; ruleReviews: boolean }>(
-    `UPDATE "EvalRun" SET status='RUNNING', started=now()
-     WHERE id=$1 AND (status='QUEUED' OR (status='RUNNING' AND started < now() - interval '6 minutes'))
-     RETURNING model, "answerLimit", "caseLimit", "ruleReviews"`, [runId]);
-  const run = claimed.rows[0];
-  if (!run) return false;
-  // Only while this call still holds the run: an admin may have stopped it.
-  const finish = (status: 'DONE' | 'FAILED' | 'QUEUED', reason?: string) =>
-    db.query(`UPDATE "EvalRun" SET status=$2, finished=CASE WHEN $2='QUEUED' THEN NULL ELSE now() END, reason=$3 WHERE id=$1 AND status='RUNNING'`,
-      [runId, status, reason?.slice(0, 300) ?? null]);
+type Options = { deadlineMs?: number; reader?: Reader; provider?: Parameters<Reader>[0]['provider']; chatModel?: ChatModel };
+type Job = {
+  picked: { id: string; read: boolean }[];
+  table: 'EvalResult' | 'ChatEvalResult';
+  /** One case's result as column values, or null when the case is gone. */
+  read: (id: string) => Promise<{ failed: boolean; values: Record<string, unknown> } | null>;
+};
+
+/** The pages a crawler run reads, oldest review first, or the reason it cannot start. */
+async function crawlerJob(run: { model: string; answerLimit: number; caseLimit: number; ruleReviews: boolean }, runId: string, options: Options, db: Db): Promise<Job | string> {
   let provider = options.provider;
   try {
     provider ??= extractionProviderFor(resolveChatApiModel(run.model as ChatModelRef), run.answerLimit);
   } catch (error) {
-    await finish('FAILED', error instanceof ChatModelUnavailableError ? 'That model is no longer available.' : 'The model’s key could not be read.');
-    return 'finished';
+    return error instanceof ChatModelUnavailableError ? 'That model is no longer available.' : 'The model’s key could not be read.';
   }
   const { rows: picked } = await db.query<{ id: string; read: boolean }>(
     `SELECT c.id, EXISTS (SELECT FROM "EvalResult" x WHERE x.run=$3 AND x."case"=c.id) AS read
      FROM "EvalCase" c WHERE c.retired IS NULL AND ($2 OR c.origin = 'review') ORDER BY c.reviewed, c.id LIMIT $1`,
     [run.caseLimit, run.ruleReviews, runId],
   );
+  return {
+    picked,
+    table: 'EvalResult',
+    read: async (id) => {
+      const { rows } = await db.query<CaseRow>(`SELECT id, camp, listing, expected, page FROM "EvalCase" WHERE id=$1`, [id]);
+      const row = rows[0];
+      if (!row) return null;
+      let read: Awaited<ReturnType<typeof readCase>>;
+      try {
+        read = await readCase(row, provider, options.reader, await readerContext(row, db));
+      } catch {
+        read = { outcome: 'error', score: scoreCase(row.expected, {}), reason: 'read failed', tokens: null, calls: 0, cutoffs: 0, ms: 0 };
+      }
+      return {
+        failed: read.outcome === 'error',
+        values: { outcome: read.outcome, fields: JSON.stringify(read.score.fields), scored: read.score.scored, matched: read.score.matched,
+          declined: read.score.declined, repeated: read.score.repeated, tokens: read.tokens, calls: read.calls, cutoffs: read.cutoffs, ms: read.ms, reason: read.reason },
+      };
+    },
+  };
+}
+
+/**
+ * Read a queued run's remaining cases, two at a time, in a fixed order so two
+ * runs over the same cases are comparable. One call starts reads for a little
+ * over two minutes: a read may take as long as a crawl allows (150 s) and a
+ * server request lasts five minutes. If cases are left it puts the run back in
+ * the queue and returns 'paused', and the next call carries on where it
+ * stopped. A call that died is taken over after six minutes. Stops with a
+ * reason after five failed reads in a row (a missing key, an outage). Returns
+ * false when another call already has the run.
+ */
+export async function runEvaluation(runId: string, options: Options = {}, db: Db = getPool()): Promise<false | 'finished' | 'paused'> {
+  const claimed = await db.query<{ kind: string; model: string; answerLimit: number; caseLimit: number; ruleReviews: boolean }>(
+    `UPDATE "EvalRun" SET status='RUNNING', started=now()
+     WHERE id=$1 AND (status='QUEUED' OR (status='RUNNING' AND started < now() - interval '6 minutes'))
+     RETURNING kind, model, "answerLimit", "caseLimit", "ruleReviews"`, [runId]);
+  const run = claimed.rows[0];
+  if (!run) return false;
+  // Only while this call still holds the run: an admin may have stopped it.
+  const finish = (status: 'DONE' | 'FAILED' | 'QUEUED', reason?: string) =>
+    db.query(`UPDATE "EvalRun" SET status=$2, finished=CASE WHEN $2='QUEUED' THEN NULL ELSE now() END, reason=$3 WHERE id=$1 AND status='RUNNING'`,
+      [runId, status, reason?.slice(0, 300) ?? null]);
+  let job: Job | string;
+  if (run.kind === 'chat') {
+    const model = options.chatModel ? { ok: true as const, value: options.chatModel } : await resolveChatModel(run.model as ChatModelRef);
+    job = model.ok ? await chatJob(run, runId, model.value, db) : 'That model is not available. Check its key.';
+  } else {
+    job = await crawlerJob(run, runId, options, db);
+  }
+  if (typeof job === 'string') { await finish('FAILED', job); return 'finished'; }
+  const { picked, table, read } = job;
   if (!picked.length) { await finish('FAILED', 'There are no cases to run.'); return 'finished'; }
   const waiting = picked.filter((row) => !row.read).map((row) => row.id);
   const deadline = Date.now() + (options.deadlineMs ?? 140_000);
@@ -263,23 +315,16 @@ export async function runEvaluation(runId: string, options: { deadlineMs?: numbe
   const work = async () => {
     while (held && failures < 5 && waiting.length && Date.now() <= deadline) {
       const id = waiting.shift()!;
-      const { rows } = await db.query<CaseRow>(`SELECT id, camp, listing, expected, page FROM "EvalCase" WHERE id=$1`, [id]);
-      const row = rows[0];
-      if (!row) continue;
-      let read: Awaited<ReturnType<typeof readCase>>;
-      try {
-        read = await readCase(row, provider, options.reader, await readerContext(row, db));
-      } catch {
-        read = { outcome: 'error', score: scoreCase(row.expected, {}), reason: 'read failed', tokens: null, calls: 0, cutoffs: 0, ms: 0 };
-      }
-      failures = read.outcome === 'error' ? failures + 1 : 0;
+      const result = await read(id);
+      if (!result) continue;
+      failures = result.failed ? failures + 1 : 0;
+      const columns = Object.keys(result.values);
       // Written only while the run is still this call's: nothing lands after a stop.
       const saved = await db.query(
-        `INSERT INTO "EvalResult"(run, "case", outcome, fields, scored, matched, declined, repeated, tokens, calls, cutoffs, ms, reason)
-         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13 WHERE EXISTS (SELECT FROM "EvalRun" WHERE id=$1 AND status='RUNNING')
+        `INSERT INTO "${table}"(run, "case", ${columns.map((column) => `"${column}"`).join(', ')})
+         SELECT $1, $2, ${columns.map((_, i) => `$${i + 3}`).join(', ')} WHERE EXISTS (SELECT FROM "EvalRun" WHERE id=$1 AND status='RUNNING')
          ON CONFLICT (run, "case") DO NOTHING`,
-        [runId, row.id, read.outcome, JSON.stringify(read.score.fields), read.score.scored, read.score.matched, read.score.declined,
-          read.score.repeated, read.tokens, read.calls, read.cutoffs, read.ms, read.reason],
+        [runId, id, ...Object.values(result.values)],
       );
       if (!saved.rowCount) held = false;
     }
@@ -316,7 +361,7 @@ export async function evalOverview(db: Db = getPool()) {
          COALESCE(sum(x.declined),0)::int AS declined, COALESCE(sum(x.repeated),0)::int AS repeated,
          COALESCE(sum(x.tokens),0)::int AS tokens, COALESCE(sum(x.calls),0)::int AS calls,
          COALESCE(sum(x.cutoffs),0)::int AS cutoffs, COALESCE(sum(x.ms),0)::int AS ms
-       FROM "EvalRun" r LEFT JOIN "EvalResult" x ON x.run = r.id
+       FROM "EvalRun" r LEFT JOIN "EvalResult" x ON x.run = r.id WHERE r.kind='crawler'
        GROUP BY r.id ORDER BY r.created DESC LIMIT 30`),
     // Per field, for each run: how many applied values were read correctly.
     db.query<{ run: string; field: string; scored: number; matched: number }>(
