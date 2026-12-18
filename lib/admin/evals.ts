@@ -42,6 +42,9 @@ function unpackPage(page: Buffer): Snapshot {
   return bytesBase64 === undefined ? rest : { ...rest, bytes: new Uint8Array(Buffer.from(bytesBase64, 'base64')) };
 }
 
+/** How the crawl first read a case's page: as a retry of a failed read, or for named facts only. */
+type ReadMode = { focused?: boolean; facts?: string[] };
+
 type ProposalRow = {
   id: string;
   campId: string;
@@ -51,6 +54,7 @@ type ProposalRow = {
   proposedChanges: Record<string, { old?: unknown; new?: unknown }>;
   appliedFields: string[];
   keptFields: string[];
+  read: ReadMode | null;
   reviewerNotes: string | null;
   reviewedAt: Date;
   shared: boolean;
@@ -69,6 +73,11 @@ export async function addCasesFromReviews(actor: string, limit = 50, db: Db = ge
   const { rows } = await db.query<ProposalRow>(
     `SELECT p.id, p."campId", p."snapshotRef", p."snapshotBodyHash", p."sourceUrl", p."proposedChanges",
        d.applied AS "appliedFields", d.kept AS "keptFields", p."reviewerNotes", p."reviewedAt",
+       (SELECT jsonb_strip_nulls(jsonb_build_object(
+            'focused', CASE WHEN entry->'budget'->>'focused' = 'true' THEN true END,
+            'facts', CASE WHEN jsonb_typeof(entry->'facts') = 'array' THEN entry->'facts' END))
+          FROM "CrawlRun" r, jsonb_array_elements(CASE WHEN jsonb_typeof(r."campLog") = 'array' THEN r."campLog" ELSE '[]'::jsonb END) entry
+          WHERE r.id = p."crawlRunId" AND entry->>'campId' = p."campId" AND entry ? 'budget' LIMIT 1) AS read,
        EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
          AND split_part(other."websiteUrl", '#', 1) = split_part(p."sourceUrl", '#', 1)) AS shared
      FROM "CampChangeProposal" p JOIN "Camp" c ON c.id = p."campId"
@@ -110,10 +119,10 @@ export async function addCasesFromReviews(actor: string, limit = 50, db: Db = ge
       listing[field] = change.old ?? (Array.isArray(change.new) ? [] : null);
     }
     const added = await db.query(
-      `INSERT INTO "EvalCase"(proposal, camp, listing, expected, page, "pageHash", origin, reviewed, "createdBy")
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (proposal) DO NOTHING`,
+      `INSERT INTO "EvalCase"(proposal, camp, listing, expected, page, "pageHash", origin, reviewed, "createdBy", read)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (proposal) DO NOTHING`,
       [proposal.id, proposal.campId, JSON.stringify(listing), JSON.stringify(expected), page, snapshot.bodyHash,
-        RULE_REVIEW.test(proposal.reviewerNotes ?? '') ? 'rule-review' : 'review', proposal.reviewedAt, actor],
+        RULE_REVIEW.test(proposal.reviewerNotes ?? '') ? 'rule-review' : 'review', proposal.reviewedAt, actor, JSON.stringify(proposal.read ?? {})],
     );
     counts.added += added.rowCount ?? 0;
   }
@@ -169,7 +178,7 @@ export async function stopRun(id: string, db: Db = getPool()) {
   return (result.rowCount ?? 0) === 1;
 }
 
-type CaseRow = { id: string; camp: string | null; listing: Record<string, unknown>; expected: Expected; page: Buffer };
+type CaseRow = { id: string; camp: string | null; listing: Record<string, unknown>; expected: Expected; page: Buffer; read?: ReadMode };
 type Reader = typeof runTraverseRecrawlForCamp;
 
 function outcomeOf(error: string): 'no-match' | 'cut-off' | 'error' {
@@ -177,10 +186,14 @@ function outcomeOf(error: string): 'no-match' | 'cut-off' | 'error' {
   return /ambiguous-multi-item|no-items|program-mismatch/.test(error) ? 'no-match' : 'error';
 }
 
-/** A controlled reason for a failed read. Never page text or a provider's response. */
+/**
+ * Why a read failed. For a page the reader could not match, its own sentence
+ * (written by the reader about the listing, as on the listing checks page).
+ * Never page text or a provider's response.
+ */
 function reasonOf(error: string) {
-  const known = /^(?:traverse-recrawl:)?(ambiguous-multi-item|no-items|program-mismatch)/.exec(error);
-  if (known) return known[1];
+  const known = /^(?:traverse-recrawl:)?(ambiguous-multi-item|no-items|program-mismatch):?\s*([\s\S]*)$/.exec(error);
+  if (known) return known[2] ? known[2].replace(/\s+/g, ' ').slice(0, 240) : known[1];
   if (/rate limit/i.test(error)) return 'rate limit';
   if (/timed? ?out|aborted/i.test(error)) return 'timed out';
   if (/length limit|cut short|truncated/i.test(error)) return 'answer cut off';
@@ -197,6 +210,8 @@ export async function readCase(row: CaseRow, provider: Parameters<Reader>[0]['pr
   const sourceId = String(row.listing.id ?? row.camp ?? row.id);
   await store.put({ ...snapshot, sourceId });
   const current = row.listing as unknown as Camp & { sharedPage?: boolean };
+  // The reader refuses a scoped read on a retry or a listing with a saved heading; a crawl never asks for one there.
+  const facts = row.read?.facts?.length && !row.read.focused && !String(current.programHeading ?? '').trim() ? row.read.facts : undefined;
   const result = await reader({
     campId: sourceId,
     websiteUrl: snapshot.url,
@@ -210,7 +225,9 @@ export async function readCase(row: CaseRow, provider: Parameters<Reader>[0]['pr
     store,
     mode: 'replay',
     requiresRender: false,
-    askAgain: true,
+    // Asked the way the crawl asked: a retry's smaller schema, or named facts only.
+    catalog: row.read?.focused === true,
+    ...(facts ? { facts } : { askAgain: true }),
     fetchOptions: { fetch: async () => { throw new Error('An evaluation never fetches a page.'); } } as never,
     log: () => {},
   });
@@ -242,7 +259,7 @@ type Job = {
   read: (id: string) => Promise<{ failed: boolean; values: Record<string, unknown> } | null>;
 };
 
-/** The pages a crawler run reads, oldest review first, or the reason it cannot start. */
+/** The pages a crawler run reads, newest review first (a case ages with its season), or the reason it cannot start. */
 async function crawlerJob(run: { model: string; answerLimit: number; caseLimit: number; ruleReviews: boolean }, runId: string, options: Options, db: Db): Promise<Job | string> {
   let provider = options.provider;
   try {
@@ -252,14 +269,14 @@ async function crawlerJob(run: { model: string; answerLimit: number; caseLimit: 
   }
   const { rows: picked } = await db.query<{ id: string; read: boolean }>(
     `SELECT c.id, EXISTS (SELECT FROM "EvalResult" x WHERE x.run=$3 AND x."case"=c.id) AS read
-     FROM "EvalCase" c WHERE c.retired IS NULL AND ($2 OR c.origin = 'review') ORDER BY c.reviewed, c.id LIMIT $1`,
+     FROM "EvalCase" c WHERE c.retired IS NULL AND ($2 OR c.origin = 'review') ORDER BY c.reviewed DESC, c.id LIMIT $1`,
     [run.caseLimit, run.ruleReviews, runId],
   );
   return {
     picked,
     table: 'EvalResult',
     read: async (id) => {
-      const { rows } = await db.query<CaseRow>(`SELECT id, camp, listing, expected, page FROM "EvalCase" WHERE id=$1`, [id]);
+      const { rows } = await db.query<CaseRow>(`SELECT id, camp, listing, expected, page, read FROM "EvalCase" WHERE id=$1`, [id]);
       const row = rows[0];
       if (!row) return null;
       let read: Awaited<ReturnType<typeof readCase>>;

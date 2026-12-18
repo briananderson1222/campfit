@@ -116,6 +116,7 @@ import {
   ReviewApplyCitationError,
   ReviewApplyValueError,
 } from '@/lib/admin/review-apply';
+import { runTraverseRecrawlForCamp } from '@/lib/ingestion/traverse-recrawl-adapter';
 import { addCasesFromReviews, createRun, EvalRequestError, evalOverview, evalRunDetail, runEvaluation, setCaseRetired, stopRun } from '@/lib/admin/evals';
 import { createProposal, getCampProposalHistoryBatch, getProposal, rejectCurrentProposal, updateProposalStatus } from '@/lib/admin/review-repository';
 import { updateAdminCampFields } from '@/lib/admin/camp-repository';
@@ -1693,6 +1694,41 @@ describe('model evaluations replay reviewed pages without touching listings', ()
     await runEvaluation(empty, { provider: createReplayProvider(listingFields).provider });
     expect(await totals(empty)).toMatchObject({ status: 'FAILED', cases: 0, reason: 'There are no cases to run.' });
     expect(await setCaseRetired(caseId, false, REVIEWER)).toBe(true);
+  });
+
+  it('replays a page the way the crawl first asked: a retry as a retry, a fact recheck for its facts', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = listingFields;
+    fixture.html = listingHtml();
+    const { run } = await crawl([campId]);
+    const [proposal] = await proposalsFor(campId);
+    await approveAll(proposal!);
+    // The crawl's own log says how the page was read. Here: as a retry of a failed read.
+    await getTestPool().query(`UPDATE "CrawlRun" SET "campLog" = jsonb_set("campLog", '{0,budget,focused}', 'true') WHERE id = $1`, [run.id]);
+    await addCasesFromReviews(REVIEWER);
+    const stored = async () => (await getTestPool().query<{ id: string; read: unknown }>(`SELECT id, read FROM "EvalCase"`)).rows[0]!;
+    expect((await stored()).read).toEqual({ focused: true });
+
+    const asked: Parameters<typeof runTraverseRecrawlForCamp>[0][] = [];
+    const reader: typeof runTraverseRecrawlForCamp = async (options) => { asked.push(options); return runTraverseRecrawlForCamp(options); };
+    const replay = async () => {
+      const id = await startRun();
+      await runEvaluation(id, { reader, provider: createReplayProvider(listingFields).provider });
+      return asked.at(-1)!;
+    };
+    expect(await replay()).toMatchObject({ catalog: true, askAgain: true, mode: 'replay' });
+    // The replay really read the page: nothing here is an error swallowed by the run.
+    expect((await evalOverview()).runs[0]).toMatchObject({ cases: 1, errors: 0 });
+    expect((await replay()).facts).toBeUndefined();
+    await getTestPool().query(`UPDATE "EvalCase" SET read = '{"facts":["schedules","pricing"]}'`);
+    expect(await replay()).toMatchObject({ catalog: false, facts: ['schedules', 'pricing'] });
+    expect((await replay()).askAgain).toBeUndefined();
+    // A listing with a saved heading is never asked for facts alone.
+    await getTestPool().query(`UPDATE "EvalCase" SET listing = listing || '{"programHeading":"Summer Camps"}'`);
+    expect(await replay()).toMatchObject({ catalog: false, askAgain: true });
+    expect((await replay()).facts).toBeUndefined();
+    await getTestPool().query(`UPDATE "EvalCase" SET read = '{}', listing = listing - 'programHeading'`);
+    expect(await replay()).toMatchObject({ catalog: false, askAgain: true });
   });
 
   it('keeps cases from the rule-based pass apart and scores a turned-down suggestion made again', async () => {
