@@ -805,7 +805,7 @@ test('scheduled crawl settings persist and the run log opens', async ({ page }) 
   const model=page.getByRole('combobox',{name:'Focused retry model'});
   await expect(limit).toHaveValue('-1');
   await limit.selectOption('0');
-  await expect(page.getByText(/Automatic starts at/)).toBeVisible();
+  await expect(page.getByText(/Automatic gives a page it has not read before 16,384 tokens/)).toBeVisible();
   await model.selectOption('glm-5.4');
   await limit.selectOption('8192');
   await expect(page.getByText(/Fixed applies/)).toBeVisible();

@@ -2,16 +2,20 @@ import { recommendResponseLimit } from '@kontourai/traverse';
 
 // Learn only is the default. Automatic and fixed ceilings are opt-in.
 export const budgets = [-1, 0, 2048, 4096, 8192, 16384] as const;
-// A full read of an ordinary one-program page answers in about 1,900 to
-// 2,500 tokens. Starting at 2,048 cut off 15 of 42 standard reads in one
-// day of production runs (Dec 17, 2026), and a cut-off answer is paid for
-// and thrown away. 2,048 stays available as a fixed setting.
-export const standardLimit = 4096;
-export const retryLimit = 4096;
 // The limit is only a stop for an answer that runs away. The model does not
-// aim under it, and an answer it cuts off is unusable. A read that is cut off
-// asks again at once with this much room (crawl-pipeline.ts).
+// aim under it, and an answer it cuts off is paid for and thrown away. So a
+// page with no history of its own starts with the most room there is.
+//
+// Measured on 59 reviewed pages with the standard model (Dec 17-18, 2026,
+// /admin/crawls/evals): starting at 4,096 cut off 4 answers, 8,192 cut off 3
+// of the first 28, and 16,384 cut off none, for about 8% more tokens a page.
+// An ordinary one-program page still answers in about 1,900 to 2,500 tokens.
 export const largestLimit = 16384;
+export const standardLimit = largestLimit;
+export const retryLimit = largestLimit;
+// What a page's own history can move its limit between. Three complete reads
+// that used little step it down one; a cut-off steps it up.
+const steps = [4096, 8192, largestLimit] as const;
 // A page whose answer is cut off even with that much room is dense: a price
 // grid, a catalogue. It is read again in parts of this many characters, so
 // each part gets an answer of its own. Small enough that a grid goes one
@@ -44,10 +48,9 @@ export function responseLimit(history: Sample[], url: string, model: string, foc
   const previous = history
     .filter((s) => s.url === url && s.budget.model === model && s.budget.focused === focused && s.budget.calls > 0)
     .map((s) => s.budget);
-  return recommendResponseLimit(
-    focused ? [retryLimit, 8192, largestLimit] : [standardLimit, 8192, largestLimit],
-    previous.map(s => ({ ...s, manual: s.mode === 'fixed' || s.mode === 'environment' })),
-  );
+  // No read of this page with this model and schema: nothing says it is small.
+  if (!previous.length) return focused ? retryLimit : standardLimit;
+  return recommendResponseLimit(steps, previous.map(s => ({ ...s, manual: s.mode === 'fixed' || s.mode === 'environment' })));
 }
 
 export function summarizeBudgets(history: Sample[]) {
