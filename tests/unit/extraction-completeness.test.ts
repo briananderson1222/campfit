@@ -69,6 +69,8 @@ describe("a failed read in the staff queue", () => {
     ["lookout-check:forage:robots-denied: disallowed", "ROBOTS_BLOCKED"],
     ["lookout-check:forage:http-error: HTTP 429 from https://example.test", "BLOCKED"],
     ["lookout-check:forage:network: connection lost", "FETCH_FAILURE"],
+    ["http-error: HTTP 415 from https://example.test/flyer.png", "NOT_TEXT"],
+    ["http-error: One of this camp's pages could not be read (https://example.test/grid.pdf): HTTP 415 from https://example.test/grid.pdf", "NOT_TEXT"],
     ["lookout-baseline:traverse-recrawl:no-items: no matches", "NO_ITEMS"],
     ["lookout-baseline:corrupt-state: error", "OTHER"],
   ])("classifies the underlying reason for %s", async (message, expected) => {

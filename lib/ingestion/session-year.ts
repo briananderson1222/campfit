@@ -28,7 +28,12 @@
  * Anything else is refused: a heading stating two years ("2026-27"), a page
  * stating two years with no governing heading year, a year that is not the
  * date's, a page text that is not available.
+ *
+ * "The page" is the page the date is on. A listing read from several pages
+ * is one text (page-openings.ts); a year on the camp's main page neither
+ * gives nor blocks the year of a date on its dates page.
  */
+import { pageSpan } from "./page-openings";
 
 const MONTH_DAY_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b/i;
 const NUMERIC_DATE_RE = /\b\d{1,2}\/\d{1,2}\b|\b\d{4}-\d{2}-\d{2}\b/;
@@ -365,6 +370,14 @@ export function sessionYearFromPage(
 
   const firstOwn = Math.min(...ownLines);
   const lastOwn = Math.max(...ownLines);
+  // The page the session is on: all of the text, or one page of a listing
+  // read from several.
+  const span = pageSpan(preparedText, lines[firstOwn]!.start);
+  const pageFirst = lines.findIndex((line) => line.start >= span.start);
+  const pageEnd = lines.findLastIndex((line) => line.start < span.end) + 1;
+  if ([...covered].some((index) => index < pageFirst || index >= pageEnd)) {
+    return { ok: false, why: "its cited text runs from one of the listing’s pages into the next, so which page it is on is not settled" };
+  }
   // The heading over the session: the nearest heading above its first own
   // line. A heading among or below its own lines (a citation stretched across
   // two sections) leaves which section the session is in unsettled.
@@ -375,7 +388,7 @@ export function sessionYearFromPage(
   }
   const lastCovered = Math.max(...covered);
   let heading = -1;
-  for (let index = firstOwn - 1; index >= 0; index--) {
+  for (let index = firstOwn - 1; index >= pageFirst; index--) {
     if (isHeading(lineText(index))) {
       heading = index;
       break;
@@ -392,8 +405,8 @@ export function sessionYearFromPage(
   }
   if (headingYears.size === 1) {
     const stated = [...headingYears][0]!;
-    let sectionEnd = lines.length;
-    for (let index = Math.max(heading, lastCovered) + 1; index < lines.length; index++) {
+    let sectionEnd = pageEnd;
+    for (let index = Math.max(heading, lastCovered) + 1; index < pageEnd; index++) {
       if (isHeading(lineText(index)) && !ownLines.has(index)) {
         sectionEnd = index;
         break;
@@ -409,14 +422,14 @@ export function sessionYearFromPage(
     return { ok: true, year, citation: lineCitation(preparedText, lines[heading]!), rule: "governing-heading" };
   }
 
-  const pageYears = yearsStatedIn(preparedText);
+  const pageYears = yearsStatedIn(preparedText.slice(span.start, span.end));
   if (pageYears.size === 0) return { ok: false, why: "no text on the page states a year" };
   if (pageYears.size > 1) {
     return { ok: false, why: `the page states ${pageYears.size} different years (${yearList(pageYears)}) and the heading over it states none; which one applies is not settled` };
   }
   const only = [...pageYears][0]!;
   if (only !== year) return { ok: false, why: `its year (${year}) is not the one year the page states (${only})` };
-  for (let index = firstOwn - 1; index >= 0; index--) {
+  for (let index = firstOwn - 1; index >= pageFirst; index--) {
     const text = lineText(index);
     const clear = clearYearsIn(text);
     if (clear !== null && clear.size === 1 && clear.has(year) && !statesADate(text)) {

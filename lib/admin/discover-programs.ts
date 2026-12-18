@@ -143,6 +143,9 @@ export async function readPrograms(url: string, read: Reader, browser: boolean, 
     discovery = await read({ rendered, second: false }) ?? discovery;
   }
   if (discovery?.refused) return { error: refusedMessage(url), status: 422 } as const;
+  if (discovery?.noText) {
+    return { error: 'This link is a file with no text to read, such as an image or a scanned PDF. Open it and add the camp by hand, or add a screenshot of it as a source on the camp.', status: 422 } as const;
+  }
   if (!discovery || discovery.error) {
     return { error: 'Could not read programs from this page. Retry or check the provider link.', status: 422 } as const;
   }
@@ -174,7 +177,7 @@ export async function readPrograms(url: string, read: Reader, browser: boolean, 
   }
   if (!page.stubs.length && discovery.page?.fromPdf) {
     return {
-      error: 'This PDF was read, and it names no separately registered camps. If it is one camp\'s schedule or price grid, set it as that camp\'s website and crawl the camp.',
+      error: 'This PDF was read, and it names no separately registered camps. If it is one camp\'s schedule or price grid, add it to that camp\'s source pages and crawl the camp.',
       status: 422,
     } as const;
   }

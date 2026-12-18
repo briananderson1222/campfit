@@ -2,6 +2,7 @@
 
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { SeasonOption } from './season-option';
+import { MorePages } from './more-pages';
 import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
@@ -40,6 +41,7 @@ interface Camp {
   state: string | null; zip: string | null;
   websiteUrl: string | null;
   programHeading?: string | null;
+  morePages?: string[] | null;
   applicationUrl?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
@@ -693,7 +695,7 @@ function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
   const source = safeExternalHref(camp.websiteUrl);
   return (
     <div className="glass-panel space-y-2 p-5 text-sm">
-      <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Source page</h3>
+      <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Source pages</h3>
       {source ? (
         <p className="[overflow-wrap:anywhere]">
           <a href={source} target="_blank" rel="noopener noreferrer" className="underline text-pine-700">
@@ -709,6 +711,8 @@ function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
         <a href="#camp-websiteUrl" className="underline">{camp.websiteUrl ? 'Change the website URL' : 'Add a website URL'}</a>
         {' '}or the heading on the provider’s page under Details.
       </p>
+      {/* Dates, rates or a price grid kept on a page of their own. Read with the main page. */}
+      <MorePages key={(camp.morePages ?? []).join('\n')} campId={camp.id} mainPage={camp.websiteUrl} pages={camp.morePages ?? []} />
       {camp.archivedAt ? (
         <p>Archived camps are not crawled.</p>
       ) : pending > 0 ? (

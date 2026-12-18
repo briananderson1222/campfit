@@ -56,6 +56,8 @@ function recommendation(kind: string, pending: boolean) {
       return 'Save the current program link, then retry.';
     case 'BLOCKED':
       return 'The site refused the request. Check the program page manually and enter confirmed details in the camp editor.';
+    case 'NOT_TEXT':
+      return 'This link is a file with no text to read, such as an image or a scanned PDF. Open it, then add its text or a screenshot as a source on the camp, or enter confirmed details in the camp editor.';
     case 'ROBOTS_BLOCKED':
       return 'This site does not allow automated visits. Check the page manually and update the camp editor.';
     case 'JS_OR_THIN_PAGE':
@@ -496,6 +498,7 @@ export function FailuresTable({
               const setupFailure = row.latestError.startsWith('traverse-recrawl:provider-unavailable:');
               const blocked = !setupFailure && [
                 'BLOCKED',
+                'NOT_TEXT',
                 'ROBOTS_BLOCKED',
                 'CONFIG_ERROR',
                 'INVALID_URL',

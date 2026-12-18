@@ -9,6 +9,7 @@ import { getCampCommunitySlug, getProviderCommunitySlug } from '@/lib/admin/comm
 import { looksLikeArtifactName } from '@/lib/ingestion/content-guards';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
 import { ADMIN_CAMP_EDITABLE_FIELDS as EDITABLE_FIELDS, programHeadingInput, updateAdminCampFields } from '@/lib/admin/camp-repository';
+import { MAX_MORE_PAGES, morePagesInput } from '@/lib/admin/more-pages-input';
 
 // `dataConfidence`/`lastVerifiedAt` are deliberately excluded: they are
 // derived, cache-only columns whose sole writer is
@@ -50,6 +51,11 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
     const heading = programHeadingInput(body.programHeading);
     if (heading === undefined) return NextResponse.json({ error: 'Copy one heading from the provider’s page, up to 120 characters.' }, { status: 400 });
     body.programHeading = heading;
+  }
+  if ('morePages' in body) {
+    const pages = morePagesInput(body.morePages, typeof body.mainPage === 'string' ? body.mainPage : null);
+    if (pages === undefined) return NextResponse.json({ error: `Enter up to ${MAX_MORE_PAGES} full http or https addresses, none of them the camp’s main page.` }, { status: 400 });
+    body.morePages = pages;
   }
   if ('registrationSeason' in body) {
     const season = registrationSeasonInput(body.registrationSeason);

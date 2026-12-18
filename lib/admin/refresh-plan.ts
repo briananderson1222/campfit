@@ -150,7 +150,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     !dateOnly &&
     problem &&
     !row.changed &&
-    (['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
+    (['ROBOTS_BLOCKED', 'NOT_TEXT', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
       (!rulesChanged && (failed >= 3 ||
         (trend.outcome === 'error' &&
           trend.repeated &&

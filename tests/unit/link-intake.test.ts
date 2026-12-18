@@ -153,7 +153,7 @@ describe('reading a handed-over page', () => {
   it('says what to do with a PDF that lists no camps, and does not send it to a browser', async () => {
     const read = vi.fn().mockResolvedValue(result({ page: { fromPdf: true, title: 'SUMMER 2027 CAMP ALDER GRID' } }));
     const grid = await readPrograms('https://example.org/grid.pdf', read, true);
-    expect(grid).toMatchObject({ status: 422, error: expect.stringMatching(/This PDF was read.*set it as that camp's website/) });
+    expect(grid).toMatchObject({ status: 422, error: expect.stringMatching(/This PDF was read.*add it to that camp's source pages/) });
     expect(grid).not.toHaveProperty('needsBrowser');
     expect(read).toHaveBeenCalledTimes(1);
   });
@@ -167,6 +167,13 @@ describe('reading a handed-over page', () => {
     const closed = await readPrograms('https://example.org/private', refused, false);
     expect(closed).toMatchObject({ status: 422, error: expect.stringMatching(/tells crawlers not to read this page/) });
     expect(closed).not.toHaveProperty('needsBrowser');
+  });
+
+  it('says a link is a file with no text, and does not send it to a browser', async () => {
+    const flyer = vi.fn().mockResolvedValue(result({ error: 'Upstream provider request failed', noText: true }));
+    const found = await readPrograms('https://example.org/flyer.png', flyer, true);
+    expect(found).toMatchObject({ status: 422, error: expect.stringMatching(/file with no text to read, such as an image or a scanned PDF/) });
+    expect(flyer).toHaveBeenCalledTimes(1);
   });
 
   it('looks twice at a listing that came back short and keeps what either look found', async () => {

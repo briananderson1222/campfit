@@ -50,7 +50,7 @@ export async function recoveryMetric(scope?: string[], days = OUTCOME_DAYS, db: 
             SELECT d.decided AS t FROM "CampSourceDecision" d WHERE d.camp=f.camp AND d.decided > f.at
             UNION ALL SELECT s.at FROM attempts s WHERE s.camp=f.camp AND s.trigger='MANUAL' AND s.at > f.at
             UNION ALL SELECT l."changedAt" FROM "CampChangeLog" l WHERE l."campId"=f.camp
-              AND l."fieldName" IN ('websiteUrl','name','programHeading') AND l."changedAt" > f.at) staff) AS staff
+              AND l."fieldName" IN ('websiteUrl','name','programHeading','morePages') AND l."changedAt" > f.at) staff) AS staff
        FROM first f
      )
      SELECT count(*)::int AS failing,

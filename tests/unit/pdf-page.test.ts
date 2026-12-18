@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prepareAndChunk } from '@kontourai/traverse';
-import { MAX_PDF_BYTES, pdfToHtml, readingPdfs, withPdfPages } from '@/lib/ingestion/pdf-page';
+import { MAX_PDF_BYTES, NO_TEXT_STATUS, pdfToHtml, readingPdfs, withPdfPages } from '@/lib/ingestion/pdf-page';
 import { pageIdentity } from '@/lib/ingestion/page-identity';
 
 type Text = { x: number; y: number; text: string; size?: number };
@@ -119,13 +119,20 @@ describe('a fetch that reads PDFs', () => {
     expect(response.headers.get('content-length')).toBe(String(new TextEncoder().encode(html).byteLength));
   });
 
-  it('leaves everything else as it came, including a PDF it cannot read', async () => {
+  it('answers a file with no text as unsupported, with none of its bytes, and leaves pages as they came', async () => {
     const page = answer('text/html', new TextEncoder().encode('<h1>Camp</h1>'));
     expect(await readingPdfs(async () => page)()).toBe(page);
+    const json = answer('application/ld+json', new TextEncoder().encode('{}'));
+    expect(await readingPdfs(async () => json)()).toBe(json);
     const scan = new TextEncoder().encode('%PDF-1.4 not really');
-    const unread = await readingPdfs(async () => answer('application/pdf', scan))();
-    expect(unread.headers.get('content-type')).toBe('application/pdf');
-    expect(new Uint8Array(await unread.arrayBuffer!())).toEqual(scan);
+    for (const [type, bytes] of [['application/pdf', scan], ['image/png', new Uint8Array([137, 80, 78, 71])], ['IMAGE/JPEG; q=1', scan],
+      ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', scan], ['application/octet-stream', scan], ['video/mp4', scan]] as const) {
+      const unread = await readingPdfs(async () => answer(type, bytes))();
+      expect(unread.status, type).toBe(NO_TEXT_STATUS);
+      expect(unread.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      expect(await unread.text()).toBe('');
+      expect((await unread.arrayBuffer!()).byteLength).toBe(0);
+    }
     const missing = { ...answer('application/pdf', pdf(GRID)), status: 404 };
     expect(await readingPdfs(async () => missing)()).toBe(missing);
   });

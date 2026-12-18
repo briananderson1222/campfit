@@ -13,6 +13,7 @@ import {
 
 import { fingerprintSnapshotContent } from "./content-fingerprint";
 import { fetchProgramPage } from "./program-page";
+import { composePages } from "./source-pages";
 
 /**
  * Opt a revalidating call into the unchanged-content check. `priorFingerprint`
@@ -54,8 +55,11 @@ export async function fetchAndExtractWithRevalidation(
   revalidate = false,
   unchanged?: UnchangedContentCheck,
   selectProvider?: SnapshotProvider,
+  /** The listing's further pages (source-pages.ts). Read with the main page as one record. */
+  morePages: readonly string[] = [],
 ): Promise<FetchAndExtractOutcome> {
-  if (opts.mode === "replay" || (!unchanged && (!revalidate || config.render))) {
+  // A replay serves the stored record, which already holds every page.
+  if (opts.mode === "replay" || (!unchanged && !morePages.length && (!revalidate || config.render))) {
     return fetchAndExtract(config, opts);
   }
 
@@ -63,8 +67,28 @@ export async function fetchAndExtractWithRevalidation(
   if (opts.store && fetchOptions.store === undefined) fetchOptions.store = opts.store;
   // Known listings use the native render retry before sending any text to
   // extraction. Plain source sweeps retain their existing fallback policy.
-  const acquire = unchanged ? fetchProgramPage : fetchSource;
-  const fetchResult = await acquire({ ...config, revalidate: revalidate && !config.render }, fetchOptions);
+  const acquire = unchanged || morePages.length ? fetchProgramPage : fetchSource;
+  // No single request can say that several pages are all unchanged.
+  let fetchResult = await acquire({ ...config, revalidate: revalidate && !config.render && !morePages.length }, fetchOptions);
+  if (fetchResult.snapshot && morePages.length) {
+    const pages: Snapshot[] = [];
+    for (const url of morePages) {
+      // The same rules as the main page: robots, the egress guard, the same
+      // identity. Nothing is stored for a page on its own. A further page is
+      // asked for plainly first, whatever the main page needs: a PDF has
+      // nothing for a browser to run, and a page that only shows a loading
+      // screen is still opened in one.
+      const page = await acquire({ ...config, url, revalidate: false, render: false }, { ...fetchOptions, store: undefined });
+      if (!page.snapshot || page.snapshot.bodyBytes) {
+        // A listing is read from all of its pages or not at all. Lists read
+        // from some of them would replace what the others gave.
+        const error = page.error ?? { kind: "no-snapshot" as const, message: "the page is not text" };
+        return { fetch: { error: { ...error, message: `One of this camp's pages could not be read (${url}): ${error.message}` }, warnings: [...(fetchResult.warnings ?? []), ...(page.warnings ?? [])] } };
+      }
+      pages.push({ ...page.snapshot, url });
+    }
+    fetchResult = { ...fetchResult, snapshot: composePages(fetchResult.snapshot, pages) };
+  }
 
   if ((opts.mode ?? "live") === "live-with-capture" && fetchResult.snapshot && opts.store) {
     await opts.store.put(fetchResult.snapshot);

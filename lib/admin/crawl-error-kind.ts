@@ -37,6 +37,8 @@ export function classifyError(error: string) {
     const status = Number(lower.match(/http (\d{3})/)?.[1] ?? NaN);
     if (status === 404) return 'MISSING_PAGE';
     if (status === 401 || status === 403 || status === 429) return 'BLOCKED';
+    // A picture, a scanned PDF or a download (pdf-page.ts).
+    if (status === 415) return 'NOT_TEXT';
     if (status >= 500) return 'SERVER_ERROR';
     return 'HTTP_ERROR';
   }
@@ -64,6 +66,7 @@ export function classifyError(error: string) {
 export const crawlResultLabels: Record<ReturnType<typeof classifyError>, string> = {
   MISSING_PAGE: 'Missing page',
   BLOCKED: 'Blocked',
+  NOT_TEXT: 'File with no text',
   ROBOTS_BLOCKED: 'Automated visits disallowed',
   JS_OR_THIN_PAGE: 'Little page content',
   SERVER_ERROR: 'Server error',
