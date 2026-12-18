@@ -370,6 +370,17 @@ describe("repeated single-program headings on long pages", () => {
       expect(selection.item.conflictingValues).toEqual({});
     });
 
+    it("keeps a category once however many parts of the page name it", () => {
+      const camp = "Winter Camp";
+      const category = (id: string, index: number, text: string) => fact(id, index, "items[].categories[]", "MULTI_ACTIVITY", text, 0);
+      const items = assembleItems([
+        name("a", 0, "Winter Camp A"), category("a", 0, "field trips"),
+        name("a", 1, "Winter Camp B"), category("a", 1, "museum trips"),
+        name("a", 2, "Winter Camp 2"), category("a", 2, "art, basketball and more"),
+      ]);
+      expect(combineOwnPageItems(items, camp)!.categories.map(entry => entry.value)).toEqual(["MULTI_ACTIVITY"]);
+    });
+
     it("keeps an age range once however many parts of the page state it", () => {
       const camp = "Nike Girls Lacrosse Camp";
       const ages = (id: string, text: string) => [

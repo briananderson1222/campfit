@@ -7,6 +7,7 @@ import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { EgressUrlPolicyError, evaluateEgressUrl } from '@/lib/security/egress-url-policy';
 import { storeDiscoveredPrograms } from '@/lib/admin/crawl-onboarding-repository';
 import { linkKey } from './link-text';
+import { summerYear } from '@/lib/types';
 
 /** A listing names many camps, and each name costs output. Twice the usual budget. */
 const INTAKE_RESPONSE_LIMIT = 4096;
@@ -100,7 +101,21 @@ type Reader = (opts: { rendered: boolean; second: boolean }) => Promise<Discover
  * once plainly, once in a browser when the plain read shows nothing and a
  * browser exists, and once more when a listing came back short.
  */
-export async function readPrograms(url: string, read: Reader, browser: boolean) {
+/**
+ * The season a page says it is for, when that season is over: the latest year
+ * its address, title or heading names, if that is before this season. A page
+ * that names no year, or names this season or a later one, is current.
+ */
+export function pastSeason(url: string, page: Pick<DiscoveredPage, 'title' | 'heading'> | undefined, now: Date): number | null {
+  let path = '';
+  try { path = decodeURIComponent(new URL(url).pathname); } catch { path = ''; }
+  const years = [path, page?.title ?? '', page?.heading ?? ''].join(' ').match(/(?<!\d)20\d{2}(?!\d)/g)?.map(Number) ?? [];
+  if (!years.length) return null;
+  const latest = Math.max(...years);
+  return latest < summerYear(now) ? latest : null;
+}
+
+export async function readPrograms(url: string, read: Reader, browser: boolean, now = new Date()) {
   const nothing = (result: DiscoveryResult | null) =>
     !!result && !result.error && !result.stubs.length && !result.page?.campName;
 
@@ -131,6 +146,15 @@ export async function readPrograms(url: string, read: Reader, browser: boolean) 
     }
   }
   const page = campsOnPage(url, discovery);
+  // A listing of a season that is over would be drafted as that many finished
+  // camps. Say which season it is and leave the directory alone.
+  const season = pastSeason(url, discovery.page, now);
+  if (season && page.kind === 'listing' && page.stubs.length > 1) {
+    return {
+      error: `This page lists the ${season} season, which is over. Hand over the provider's page for ${summerYear(now)}, or add the camp by hand.`,
+      status: 422,
+    } as const;
+  }
   if (!page.stubs.length) {
     return { error: 'No camps found on that page. Try the camp\'s programs or schedule page.', status: 422, needsBrowser: !browser } as const;
   }
