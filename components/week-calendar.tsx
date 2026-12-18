@@ -1,7 +1,7 @@
 "use client";
 
 import { distanceLabel, type Nearby } from '@/lib/geo/nearby';
-import { ProviderName } from "./provider-name";
+import { ListingName, ProviderName } from "./provider-name";
 
 import Link from "next/link";
 import type { CalendarCamp } from "@/lib/browse-camp";
@@ -69,7 +69,7 @@ export function WeekCalendar({ near, camps, selectedWeek }: WeekCalendarProps) {
                       href={routes.campDetail(camp.communitySlug ?? communitySlug, camp.slug)}
                       className="text-base lg:text-sm font-semibold text-bark-500 dark:text-cream-100 hover:text-pine-600 [overflow-wrap:anywhere] lg:truncate transition-colors"
                     >
-                      {camp.name}
+                      <ListingName camp={camp} />
                     </Link>
                     <TrustBadge camp={camp} variant="dot" className="shrink-0" />
                   </div>

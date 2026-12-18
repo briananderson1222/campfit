@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
-import { captureImageLinks, imageLinkPreview, PAGE_CHECK } from '@/lib/listing-images';
+import { captureImageLinks, imageLinkPreview, listingPictures, PAGE_CHECK } from '@/lib/listing-images';
 import { getCampBySlug, getDirectoryCamps } from '@/lib/camp-repository';
 
 const query = (sql: string) => getTestPool().query(sql);
@@ -40,6 +40,11 @@ it('records one link per page for public listings and shows them to staff only',
   expect(preview.listings.map(l => [l.slug, l.url, l.alt, l.shared])).toEqual([
     ['zoo-summer', 'https://zoo.example/share.jpg', 'Giraffes', 2], ['zoo-winter', 'https://zoo.example/share.jpg', 'Giraffes', 2]]);
   expect((await imageLinkPreview(['boulder'])).counts).toMatchObject({ listings: 1, checked: 1, linked: 0 });
+  // The pictures API gets public listings' pictures by camp, never a draft's.
+  await query(`INSERT INTO "ListingImageLink"(camp,url,page) VALUES ('e','https://draft.example/x.jpg','https://draft.example/')`);
+  expect(await listingPictures()).toEqual({
+    a: [{ url: 'https://zoo.example/share.jpg', alt: 'Giraffes' }], b: [{ url: 'https://zoo.example/share.jpg', alt: 'Giraffes' }] });
+  await query(`DELETE FROM "ListingImageLink" WHERE camp='e'`);
   // Nothing about the picture reaches a public page.
   expect(JSON.stringify([await getCampBySlug('zoo-summer'), await getDirectoryCamps('denver')])).not.toContain('share.jpg');
 

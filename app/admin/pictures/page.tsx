@@ -4,6 +4,7 @@ import { AdminHeading } from '@/components/admin/workspace';
 import { areaName } from '@/lib/communities';
 import { imageLinkPreview } from '@/lib/listing-images';
 import { routes } from '@/lib/routes';
+import { listingPicturesForEveryone } from '@/lib/listing-pictures-audience';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,9 @@ export default async function ListingPicturesPage() {
     <div className="space-y-4">
       <AdminHeading
         title="Listing pictures (preview)"
-        description="The picture each provider’s page offers for sharing, shown from the provider’s own site. CampFit keeps only the link. Families do not see these."
+        description={listingPicturesForEveryone()
+          ? 'The picture each provider’s page offers for sharing, shown from the provider’s own site. CampFit keeps only the link. Everyone sees these on camp pages and in Explore.'
+          : 'The picture each provider’s page offers for sharing, shown from the provider’s own site. CampFit keeps only the link. Admins see these on camp pages and in Explore. Families do not.'}
       />
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {stats.map(([label, value]) => (

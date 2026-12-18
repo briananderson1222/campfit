@@ -29,7 +29,6 @@ import { getCampBySlug, getCampSlugs, getProviderListings } from "@/lib/camp-rep
 import { ProviderListings } from "@/components/provider-listings";
 import {
   CATEGORY_LABELS,
-  STATUS_CONFIG,
   CAMP_TYPE_LABELS,
   CAMP_TYPE_DESCRIPTIONS,
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek, denverDate,
@@ -42,17 +41,18 @@ import { CompareButton } from "@/components/compare-button";
 import { LinkifiedText } from "@/components/linkified-text";
 import { DateEvidence } from "@/components/date-evidence";
 import { checkedDays } from "@/lib/listing-evidence";
-import { ProviderName } from "@/components/provider-name";
+import { ListingName, ProviderName } from "@/components/provider-name";
 import { overlappingSeries } from "@/lib/session-overlap";
 import { registrationSeasonLabel } from "@/lib/registration-season";
 import { WatchDates } from "@/components/follows";
 import { ReportButton } from "@/components/report-button";
 import { AdminCampBar } from "@/components/admin-camp-bar";
+import { ListingPicture } from "@/components/listing-picture";
 import { routes } from "@/lib/routes";
 import { resolvePgConfig } from "@/lib/db-config";
 import { truncateAtWord, joinMetaDescription } from "@/lib/seo/meta-description";
 import { trustStatus } from "@/lib/trust";
-import { ListingConfidence } from "@/components/listing-confidence";
+import { RegistrationPill } from "@/components/registration-pill";
 import { dateCheckStale } from "@/lib/family-confidence";
 
 export const dynamic = "force-dynamic";
@@ -128,7 +128,6 @@ export default async function CommunityDetailPage(
   const nextSession = [...camp.schedules].sort((a,b) => a.startDate.localeCompare(b.startDate)).find(s => s.startDate >= today)
     ?? season.find(s => s.startDate >= today);
   const effectiveStatus = camp.registrationStatus;
-  const status = STATUS_CONFIG[effectiveStatus];
   const website = safeExternalHref(camp.websiteUrl);
   const registrationLink = effectiveStatus === "OPEN" ? safeExternalHref(camp.applicationUrl) ?? website : website;
   const campCategory = primaryCategory(camp);
@@ -187,6 +186,7 @@ export default async function CommunityDetailPage(
       <AdminCampBar campId={camp.id} campName={camp.name} />
       {/* Breadcrumb */}
       <BackToResults area={params.community} />
+      <ListingPicture campId={camp.id} variant="hero" className="-mx-4 mb-6 sm:mx-0" />
       {/* Header */}
       <div className="mb-8 animate-fade-up">
         <p className="text-sm font-semibold mb-1 text-pine-700 dark:text-pine-200" title={CAMP_TYPE_DESCRIPTIONS[campTypeVal]}>
@@ -197,7 +197,7 @@ export default async function CommunityDetailPage(
             <div className="flex items-start gap-3">
               <ProviderIcon src={camp.providerIcon} size={48} />
               <h1 className="min-w-0 font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
-                {camp.name}
+                <ListingName camp={camp} />
               </h1>
             </div>
             <ProviderName camp={camp} />
@@ -237,8 +237,8 @@ export default async function CommunityDetailPage(
             )}
           </div>
           <div className="flex flex-wrap gap-2 items-center">
-            <span className={cn("badge badge-contrast", status.color)}>{status.label}</span>
-            <DateEvidence camp={{...camp, dateChecks}} dates={camp.schedules} />
+            <RegistrationPill camp={camp} />
+            <DateEvidence camp={{...camp, dateChecks}} dates={camp.schedules} always />
           </div>
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
@@ -248,7 +248,6 @@ export default async function CommunityDetailPage(
           <CompareButton slug={camp.slug} className="justify-center text-sm" />
           <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
         </div>
-        <ListingConfidence camp={{...camp, dateChecks}} className="mt-4" />
 
       </div>
       {/* Main content grid */}

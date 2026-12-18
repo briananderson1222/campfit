@@ -4,12 +4,24 @@ import { formatCampDate } from '@/lib/date-format';
 import { checkDays, dateCheckStale } from '@/lib/family-confidence';
 import type { BrowseCamp } from '@/lib/browse-camp';
 import { TrustBadge } from './trust-badge';
+import { PillTip } from './pill-tip';
+import { ConfidenceNote } from './listing-confidence';
 
-export function DateEvidence({ camp, dates }: { camp: BrowseCamp; dates: BrowseCamp['schedules'] }) {
+/**
+ * How current a listing's dates are, as one pill. Hover or tap it for what
+ * CampFit checked and what to confirm with the provider. `always` shows the
+ * Unverified pill on a listing with nothing checked, where a card shows none.
+ */
+export function DateEvidence({ camp, dates, always }: { camp: BrowseCamp; dates: BrowseCamp['schedules']; always?: boolean }) {
   if (!isTrustDisplayEnabled()) return null;
+  const pill = datePill(camp, dates, always);
+  return pill && <PillTip wide pill={pill}><ConfidenceNote camp={camp} sessions={dates} /></PillTip>;
+}
+
+function datePill(camp: BrowseCamp, dates: BrowseCamp['schedules'], always?: boolean) {
   const evidence = dateEvidence(camp, dates);
   if (evidence.status === 'verified') return <TrustBadge camp={camp} className="badge-contrast" />;
-  if (!evidence.total) return null;
+  if (!evidence.total) return always ? <TrustBadge camp={camp} className="badge-contrast" /> : null;
   if (!evidence.covered)
     return (
       <span data-trust="unverified" data-date-evidence="unconfirmed"
