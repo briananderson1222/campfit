@@ -3,6 +3,7 @@ import type { ExtractionProvider } from "@kontourai/traverse";
 import { parseAnySnapshotSourceRef, type FetchMode, type FetchSourceOptions, type SnapshotStore } from "@kontourai/traverse/fetch";
 import { DISCOVERY_FIELD_HINTS, DISCOVERY_TARGET_SCHEMA, INTAKE_FIELD_HINTS, INTAKE_TARGET_SCHEMA } from "./discovery-schema";
 import { pageIdentity, type PageIdentity } from "./page-identity";
+import { withPdfPages } from "./pdf-page";
 import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { groupDiscoveryItems } from "./discovery-item-grouping";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
@@ -41,6 +42,8 @@ export interface DiscoveryResult {
   page?: DiscoveredPage;
   /** The page shows its content only after JavaScript runs, and no browser read it. */
   needsBrowser?: boolean;
+  /** The site's robots rules tell crawlers to stay away from this address. */
+  refused?: boolean;
   /** Camp names the model gave that could not be matched to the page's text. */
   unverifiedNames?: number;
 }
@@ -101,9 +104,10 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
         // lower either ceiling, but discovery is never silently unbounded.
         maxProviderCalls: options.maxProviderCalls ?? 40,
         maxTotalTokens: options.maxTotalTokens ?? 450_000,
-        fetchOptions: (options.mode ?? "live-with-capture") === "replay"
+        // The guard owns the request. A PDF it brings back is then read as a page.
+        fetchOptions: withPdfPages((options.mode ?? "live-with-capture") === "replay"
           ? options.fetchOptions
-          : createGuardedTraverseFetchOptions(options.fetchOptions, options.egressProfile ?? "storedCrawlTarget"),
+          : createGuardedTraverseFetchOptions(options.fetchOptions, options.egressProfile ?? "storedCrawlTarget")),
       },
       options.revalidate === true,
     );
@@ -112,7 +116,9 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
       return { isListingPage: true, stubs: [], model, unchanged: true, warnings: result.fetch.warnings };
     }
     if (result.fetch.error || !result.fetch.snapshot) {
-      return { isListingPage: false, stubs: [], model, error: "Upstream provider request failed" };
+      // The site asks crawlers not to read this address. Retrying will not help; say why.
+      const refused = result.fetch.error?.kind === "robots-denied";
+      return { isListingPage: false, stubs: [], model, error: "Upstream provider request failed", ...(refused ? { refused: true } : {}) };
     }
     // An empty JavaScript shell has nothing to read. Say so instead of
     // reporting an empty page. The caller opens it in a browser when it has one.

@@ -12,6 +12,10 @@ export const retryLimit = 4096;
 // aim under it, and an answer it cuts off is unusable. A read that is cut off
 // asks again at once with this much room (crawl-pipeline.ts).
 export const largestLimit = 16384;
+// A page whose answer is cut off even with that much room is dense: a price
+// grid, a catalogue. It is read again in parts of this many characters, so
+// each part gets an answer of its own.
+export const smallerPartSize = 3000;
 export type Attempt = {
   model: string;
   limit: number;
@@ -28,6 +32,8 @@ export type Attempt = {
   recommendation?: number;
   /** Smaller limits tried first in the same read, each cut off. Their calls and tokens are counted in this attempt. */
   raisedFrom?: number[];
+  /** Set when the page was read in parts of this many characters after its whole answer was cut off at the largest limit. */
+  partSize?: number;
 };
 export type Sample = { url: string; budget: Attempt };
 

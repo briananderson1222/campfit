@@ -88,6 +88,12 @@ export interface TraverseRecrawlOptions {
    */
   facts?: readonly string[];
   responseLimit?: number;
+  /**
+   * Read the page in parts of at most this many characters. Set only after
+   * the whole page's answer was cut off at the largest limit: a dense page
+   * needs more answers, not a longer one.
+   */
+  partSize?: number;
   /** Only within one refresh, never between jobs. */
   pageCache?: Map<string, TraverseCampFetchResult>;
   /** the known camp's full current row — `computeDiff`'s `current` (old-value diffing / populate-vs-update). */
@@ -738,7 +744,7 @@ export async function runTraverseRecrawlForCamp(
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
   // Different scopes never share a read, in either direction.
-  const key = JSON.stringify([src.url, src.render, src.catalog, facts, venue ? venueReader : opts.provider.name, opts.responseLimit, extraFieldHints]);
+  const key = JSON.stringify([src.url, src.render, src.catalog, facts, venue ? venueReader : opts.provider.name, opts.responseLimit, opts.partSize ?? null, extraFieldHints]);
   const cached = cache?.get(key);
   // The admin route has 300 seconds for fetch, model calls and persistence.
   // Relay forwards this signal to the SDK or CLI process group. Start the
@@ -767,6 +773,7 @@ export async function runTraverseRecrawlForCamp(
     // RENDER). Reuses `opts.store` (the existing filesystem SnapshotStore) for
     // the prior-snapshot validator lookup; no new cache.
     revalidate: true,
+    ...(opts.partSize ? { chunkSize: opts.partSize } : {}),
     selectProvider: venue ? venueProgramProvider : reviewed ? priorGuideProvider : undefined,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,

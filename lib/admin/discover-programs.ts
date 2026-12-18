@@ -115,6 +115,21 @@ export function pastSeason(url: string, page: Pick<DiscoveredPage, 'title' | 'he
   return latest < summerYear(now) ? latest : null;
 }
 
+/**
+ * What to tell staff when a site's robots rules refuse the link. A web host
+ * serves every site at an address of its own beside the site's real one
+ * ("camp.wpenginepowered.com"), and closes that copy to crawlers. Pages often
+ * link their files there. The same file on the site's own address is open.
+ */
+export function refusedMessage(url: string): string {
+  let host = '';
+  try { host = new URL(url).hostname; } catch { host = ''; }
+  const hosted = /\.(?:wpenginepowered\.com|wpengine\.com|kinsta\.cloud|pantheonsite\.io)$/i.test(host);
+  return hosted
+    ? `This link is on the site's hosting address (${host}), which tells crawlers to stay out. Use the same link on the camp's own address instead: replace ${host} with the camp's website, such as www.example.org.`
+    : 'This site tells crawlers not to read this page, so CampFit will not. Add the camp by hand from the page, or use another page of the site.';
+}
+
 export async function readPrograms(url: string, read: Reader, browser: boolean, now = new Date()) {
   const nothing = (result: DiscoveryResult | null) =>
     !!result && !result.error && !result.stubs.length && !result.page?.campName;
@@ -126,6 +141,7 @@ export async function readPrograms(url: string, read: Reader, browser: boolean, 
     rendered = true;
     discovery = await read({ rendered, second: false }) ?? discovery;
   }
+  if (discovery?.refused) return { error: refusedMessage(url), status: 422 } as const;
   if (!discovery || discovery.error) {
     return { error: 'Could not read programs from this page. Retry or check the provider link.', status: 422 } as const;
   }

@@ -150,6 +150,17 @@ describe('reading a handed-over page', () => {
     expect(browserToo).toMatchObject({ status: 422, needsBrowser: false });
   });
 
+  it('says why a link the site closes to crawlers was not read, and what to use instead', async () => {
+    const refused = vi.fn().mockResolvedValue(result({ error: 'Upstream provider request failed', refused: true }));
+    const hosted = await readPrograms('https://camp.wpenginepowered.com/wp-content/uploads/grid.pdf', refused, true);
+    expect(hosted).toMatchObject({ status: 422, error: expect.stringMatching(/hosting address \(camp\.wpenginepowered\.com\).*camp's own address/) });
+    // A browser is no way round a site's rules.
+    expect(refused).toHaveBeenCalledTimes(1);
+    const closed = await readPrograms('https://example.org/private', refused, false);
+    expect(closed).toMatchObject({ status: 422, error: expect.stringMatching(/tells crawlers not to read this page/) });
+    expect(closed).not.toHaveProperty('needsBrowser');
+  });
+
   it('looks twice at a listing that came back short and keeps what either look found', async () => {
     const read = vi.fn()
       .mockResolvedValueOnce(result({ stubs: [stub('Soccer Camp', 'https://example.org/soccer')], unverifiedNames: 2 }))
