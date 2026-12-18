@@ -53,8 +53,11 @@ const FINGERPRINT_VERSION = 1;
  * 8 (Dec 2026): a year for sessions written as a list of headings, hours
  *   stated beside an aside in parentheses, and sessions named apart when a
  *   line names several or runs a name into its dates.
+ * 9 (Dec 2026): hours cited from part of a line whose other times are an
+ *   aside, and hours on the line under the one line that carries every
+ *   session's dates.
  */
-export const READING_RULES_VERSION = 8;
+export const READING_RULES_VERSION = 9;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");
