@@ -106,4 +106,8 @@ Staff can hand CampFit links to camps and providers it does not list yet. See [A
 
 Each link is recorded in `LinkIntake` (migration 045) with its outcome. `GET` on the same route returns recent links and how each drafted camp's first crawl went. Ask CampFit reads the same record for its **Added links** report.
 
+A link to a PDF is read as a page. [pdf-page.ts](../lib/ingestion/pdf-page.ts) turns the PDF's text into HTML at fetch time, for intake and for every later crawl of a listing whose website is the PDF. Text on one line is one row. Where lines share column positions, each row is written with every column, empty ones included, so a price grid still says which sessions a program runs. A grid with section headings is written a section at a time under the rows that name its columns, so it can be read in parts. The stored snapshot is that HTML, and quotes are checked against it as for any page. A scanned PDF has no text and is not read. A PDF over 8 MB or 12 pages is not read past that.
+
+The model never fetches a link. CampFit fetches, obeying each site's robots rules. A link the site closes to crawlers is refused with that reason. Hosts serve each site at a second address of their own, such as `camp.wpenginepowered.com`, and close that copy to crawlers; the message then says to use the same link on the camp's own address.
+
 A link the website cannot read without a browser is recorded as `queued`. `scripts/intake-links.ts` reads waiting links with Chromium during the daily refresh, or on demand with the `links` operation in the directory refresh workflow. Public logs show counts only.
