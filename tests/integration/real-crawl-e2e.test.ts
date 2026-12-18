@@ -116,7 +116,8 @@ import {
   ReviewApplyCitationError,
   ReviewApplyValueError,
 } from '@/lib/admin/review-apply';
-import { createProposal, getCampProposalHistoryBatch, getProposal, updateProposalStatus } from '@/lib/admin/review-repository';
+import { createProposal, getCampProposalHistoryBatch, getProposal, rejectCurrentProposal, updateProposalStatus } from '@/lib/admin/review-repository';
+import { updateAdminCampFields } from '@/lib/admin/camp-repository';
 import { CrawlSchemaOutdatedError, failStaleCrawlRuns, getCrawlRun } from '@/lib/admin/crawl-repository';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
 import { replaceSurveyReviewEvents } from '@/lib/admin/survey-review-events';
@@ -1693,6 +1694,70 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
     const proposals = await proposalsFor(campId);
     expect(proposals.map((p) => p.status)).toEqual(['APPROVED', 'REJECTED', 'PENDING']);
     expect(Object.keys(proposals[2]!.proposedChanges).sort()).toEqual(['ageGroups', 'applicationUrl', 'pricing']);
+  });
+
+  it('does not ask again about suggestions a reviewer turned down, until the page changes or the value is edited', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = [...listingFields, ...campTypes];
+    fixture.html = listingHtml();
+    await crawl([campId]);
+    const [first] = await proposalsFor(campId);
+    const fields = Object.keys(first!.proposedChanges);
+    expect(fields.length).toBeGreaterThan(3);
+    const kept = (await campRow(campId));
+
+    // The reviewer approves one field and keeps the listing's value for the rest.
+    const session = await getOrCreateSurveyReviewSessionForProposal(first!, { actorId: REVIEWER });
+    const events = buildReviewSessionEvents({
+      ...(session.snapshot as ReviewQueueSessionState),
+      decisionsByItemName: Object.fromEntries(session.snapshot.items.map((item) =>
+        [item.metadata.name, item.metadata.name.includes('campTypes') ? 'accept-proposed' as const : 'keep-current' as const])),
+    });
+    await replaceSurveyReviewEvents({ proposalId: first!.id, reviewSessionId: session.id, proposal: first!, events, actorEmail: REVIEWER });
+    const applied = await applyProposalReview({ proposalId: first!.id, reviewSessionId: session.id, reviewer: REVIEWER, keepPending: false });
+    expect(applied.appliedFields).toEqual(['campTypes']);
+    const remembered = async () => (await getTestPool().query<{ reviewKept: Record<string, { at: string; fingerprint: string }> }>(
+      `SELECT "reviewKept" FROM "Camp" WHERE id = $1`, [campId])).rows[0]!.reviewKept;
+    expect(Object.keys(await remembered()).sort()).toEqual(fields.filter((field) => field !== 'campTypes').sort());
+    expect(Object.values(await remembered()).every((entry) => entry.fingerprint === first!.rawExtraction.contentFingerprint)).toBe(true);
+    expect((await campRow(campId)).applicationUrl).toBe(kept.applicationUrl);
+
+    // The approval changed the camp, so the page is read once more. Nothing
+    // is asked again: one field was approved and the rest were kept.
+    const after = await crawl([campId]);
+    expect(after.entry(campId).status).toBe('no_changes');
+    expect(after.run.newProposals).toBe(0);
+    expect(after.entry(campId).warnings).toEqual(expect.arrayContaining([
+      expect.stringMatching(/not proposed again — the page text is unchanged since a reviewer kept the listing's value on \d{4}-\d{2}-\d{2}$/),
+    ]));
+    expect((await crawl([campId])).entry(campId).skipped).toBe('content_unchanged');
+
+    // Editing a kept field by hand forgets that decision for that field only.
+    await updateAdminCampFields(campId, [['applicationUrl', 'https://pineridge.example.test/old-form']], REVIEWER);
+    expect(Object.keys(await remembered())).not.toContain('applicationUrl');
+    const edited = await crawl([campId]);
+    expect(Object.keys((await proposalsFor(campId)).at(-1)!.proposedChanges)).toEqual(['applicationUrl']);
+    expect(edited.run.newProposals).toBe(1);
+
+    // Rejecting what is left keeps the listing's value for it too.
+    const again = (await proposalsFor(campId)).at(-1)!;
+    const rejectSession = await getOrCreateSurveyReviewSessionForProposal(again, { actorId: REVIEWER });
+    expect(await rejectCurrentProposal({ id: again.id, reviewer: REVIEWER, reviewSessionId: rejectSession.id, expectedEventCount: 0, appliedFields: [] })).toBe(true);
+    expect(Object.keys(await remembered())).toContain('applicationUrl');
+    const settled = await crawl([campId]);
+    expect(settled.run.newProposals).toBe(0);
+
+    // A changed page asks about everything it now reads differently.
+    fixture.html = listingHtml().replace('$3,850', '$3,950');
+    fixture.proposals = ([...listingFields, ...campTypes] as Answer[]).map((proposal) => ({
+      ...proposal,
+      value: proposal.value === 3850 ? 3950 : proposal.value,
+      excerpt: proposal.excerpt.replace('$3,850', '$3,950'),
+    }));
+    await crawl([campId]);
+    const reopened = (await proposalsFor(campId)).at(-1)!;
+    expect(reopened.status).toBe('PENDING');
+    expect(Object.keys(reopened.proposedChanges).length).toBeGreaterThan(3);
   });
 
   it('proposes a changed price on a changed page even when its row cites text that does not hold the price', async () => {

@@ -1,3 +1,4 @@
+import { forgetKeptFields, rememberKeptFields } from './review-kept';
 import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 /**
  * lib/admin/review-apply.ts — Review Apply module.
@@ -504,7 +505,10 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
       // The cached status, re-derived from the claims as this transaction
       // leaves them, commits with them or not at all.
       refreshed = await refreshCampVerificationCacheOnLockedClient(client, proposal.campId);
+      await forgetKeptFields(client, proposal.campId, appliedFields);
     }
+    // A round that leaves the proposal open has not settled its other fields.
+    if (!keepPending) await rememberKeptFields(client, proposal, decision.rejectedFields, decision.reviewedAt);
     await transitionProposalStatus(client, proposalId, keepPending, appliedFields, reviewer, decision.reviewerNotes, feedbackTags);
 
     // Subsequent reviews use this history to protect newer edits.

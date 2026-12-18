@@ -6,11 +6,12 @@
  * differently, or leaves a list entry out, and the diff reports a change to a
  * field the reviewer has just approved from that very text.
  *
- * A change is withheld in exactly one case: the field was approved in review
- * (`fieldSources[field].approvedAt`), and the page text this crawl read in
- * full is the text the approved proposal was read from in full (the same
- * content fingerprint, which also covers the schema, the hints and the
- * provider). Once the text differs in any way, everything the model reports
+ * A change is withheld only when a reviewer decided the field on this same
+ * page text: the field was approved in review (`fieldSources[field]
+ * .approvedAt`), or the reviewer kept the listing's value over the suggestion
+ * (`reviewKept[field]`), and the page text this crawl read in full is the
+ * text that proposal was read from in full (the same content fingerprint,
+ * which also covers the schema, the hints and the provider). Once the text differs in any way, everything the model reports
  * as different is proposed: no narrower comparison (same excerpt, same row
  * labels) can show that a value did not change.
  *
@@ -32,9 +33,17 @@ export interface DecidedFieldSource {
   contentFingerprint?: string | null;
 }
 
+/** A camp's `reviewKept` entry, as review-apply writes it when a reviewer keeps the listing's value. */
+export interface KeptField {
+  at?: string;
+  fingerprint?: string | null;
+}
+
 export interface DecidedChange {
   field: string;
   approvedAt: string;
+  /** The reviewer kept the listing's value. Otherwise they approved the suggestion. */
+  kept?: boolean;
 }
 
 /**
@@ -49,6 +58,7 @@ export function withholdDecidedChanges(
   fieldSources: Readonly<Record<string, DecidedFieldSource | undefined>>,
   completeReadFingerprint?: string,
   subject = 'camp',
+  reviewKept: Readonly<Record<string, KeptField | undefined>> = {},
 ): { changes: ProposedChanges; decided: DecidedChange[]; warnings: string[] } {
   const kept: ProposedChanges = {};
   const decided: DecidedChange[] = [];
@@ -60,11 +70,17 @@ export function withholdDecidedChanges(
       { subject, field, fingerprint: completeReadFingerprint },
     )) {
       decided.push({ field, approvedAt: source.approvedAt });
+    } else if (reviewKept[field]?.at && sameReviewEvidence(
+      { subject, field, fingerprint: reviewKept[field]!.fingerprint },
+      { subject, field, fingerprint: completeReadFingerprint },
+    )) {
+      decided.push({ field, approvedAt: reviewKept[field]!.at!, kept: true });
     } else {
       kept[field] = diff;
     }
   }
-  const warnings = decided.map((item) =>
-    `${item.field}: read differently this time but not proposed again — the page text is unchanged since a reviewer approved this field on ${item.approvedAt.slice(0, 10)}`);
+  const warnings = decided.map((item) => item.kept
+    ? `${item.field}: not proposed again — the page text is unchanged since a reviewer kept the listing's value on ${item.approvedAt.slice(0, 10)}`
+    : `${item.field}: read differently this time but not proposed again — the page text is unchanged since a reviewer approved this field on ${item.approvedAt.slice(0, 10)}`);
   return { changes: kept, decided, warnings };
 }

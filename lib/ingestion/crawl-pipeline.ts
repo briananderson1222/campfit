@@ -391,6 +391,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
+               c."reviewKept",
                ${SHARED_PAGE_SQL} AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
@@ -426,6 +427,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
+               c."reviewKept",
                ${SHARED_PAGE_SQL} AS "sharedPage",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
@@ -760,6 +762,7 @@ async function runKnownCampStrategy(
                 pageCache,
                 current: camp as unknown as Camp,
                 fieldSources,
+                reviewKept: (camp as unknown as { reviewKept?: Record<string, { at?: string; fingerprint?: string | null }> }).reviewKept ?? {},
                 siteHints,
                 neighborhoods: neighborhoods.get(camp.communitySlug ?? 'denver') ?? [],
                 provider: providers.get(limit)!,
