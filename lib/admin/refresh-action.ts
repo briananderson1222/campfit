@@ -72,8 +72,8 @@ export function refreshTarget(row: RefreshRow, decision: RefreshDecision) {
         '?campId=' +
         id,
     };
-  if (decision.action === 'source') return { label: 'Check this listing', href: '/admin/crawl-failures?campId=' + id };
-  if (decision.action === 'edit') return { label: 'Edit listing', href: '/admin/camps/' + id };
+  if (decision.action === 'source') return { label: 'Check this camp', href: '/admin/crawl-failures?campId=' + id };
+  if (decision.action === 'edit') return { label: 'Edit camp', href: '/admin/camps/' + id };
   if (decision.action === 'diagnostics')
     return { label: 'View diagnostics', href: '/admin/crawl-failures?show=diagnostics&campId=' + id };
   return null;
@@ -158,7 +158,7 @@ export function refreshNext(row: RefreshRow, decision: RefreshDecision): NextSte
       ...(target ??
         (decision.action === 'details'
           ? { label: 'Open date evidence', href: refreshEvidenceHref(row.id) }
-          : { label: 'Edit listing', href: '/admin/camps/' + encodeURIComponent(row.id) })),
+          : { label: 'Edit camp', href: '/admin/camps/' + encodeURIComponent(row.id) })),
     };
   const w = row.watch;
   const missing = row.visible && !row.dates;

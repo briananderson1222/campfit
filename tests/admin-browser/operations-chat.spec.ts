@@ -102,7 +102,7 @@ const card = {
     { title: 'Printmaking', detail: 'Closing date unclear', href: '/admin/camps/print', campId: 'print' },
     { title: 'Elsewhere', detail: 'Off-site link', href: 'https://evil.example/x' },
   ],
-  link: { label: 'Open listing checks', href: '/admin/crawl-failures' },
+  link: { label: 'Open source checks', href: '/admin/crawl-failures' },
 };
 
 test('one corner launcher opens Ask CampFit over the dashboard and answers a live report without AI', async ({ page }) => {
@@ -136,7 +136,7 @@ test('one corner launcher opens Ask CampFit over the dashboard and answers a liv
   await expect(answer).toContainText('Live report · no AI');
   await expect(answer).not.toContainText('AI summary');
   await expect(answer.getByText('Public listings', { exact: true })).toBeVisible();
-  await expect(answer.getByRole('link', { name: 'Open dashboard' })).toHaveAttribute('href', '/admin');
+  await expect(answer.getByRole('link', { name: 'Open insights' })).toHaveAttribute('href', '/admin/insights');
   await expect(answer.getByRole('button', { name: 'Recent failures' })).toBeVisible();
   // The answer does not replace the dashboard.
   await expect(work).toBeVisible();
@@ -154,7 +154,7 @@ test('one corner launcher opens Ask CampFit over the dashboard and answers a liv
 
   // Off the dashboard the same launcher opens in place, on top of that page.
   const nav = page.getByRole('navigation', { name: 'Admin navigation' });
-  await nav.getByRole('link', { name: 'Camp changes' }).click();
+  await nav.getByRole('link', { name: /^Changes/ }).click();
   await expect(page).toHaveURL(/\/admin\/review$/);
   const heading = page.getByRole('heading', { name: 'Camp changes' }).first();
   await expect(heading).toBeVisible();
@@ -207,10 +207,10 @@ test('a help question answers without AI and requests name the page by key only'
   expect(help.reply).toMatch(/site health/i);
   expect(help.reply).toMatch(/listing/i);
   const answer = ask.getByRole('list', { name: 'Conversation' }).getByRole('article', {
-    name: 'Answer: Ask CampFit on Listing checks',
+    name: 'Answer: Ask CampFit on Source checks',
   });
   await expect(answer).toContainText(/site health/i);
-  await expect(answer).toContainText('Listing checks');
+  await expect(answer).toContainText('Source checks');
   await expect(answer).not.toContainText('AI summary');
   // The page behind the panel is unchanged.
   await expect(page).toHaveURL(/\/admin\/crawl-failures\?show=diagnostics$/);
@@ -267,7 +267,7 @@ test('typed questions carry short history, show the model and never render model
     await expect(first.getByRole('link', { name: 'Printmaking' })).toHaveAttribute('href', '/admin/camps/print#investigate');
     await expect(first.getByText('Elsewhere', { exact: true })).toBeVisible();
     await expect(first.getByRole('link', { name: 'Elsewhere' })).toHaveCount(0);
-    await expect(first.getByRole('link', { name: /Open listing checks/ })).toHaveAttribute(
+    await expect(first.getByRole('link', { name: /Open source checks/ })).toHaveAttribute(
       'href',
       '/admin/crawl-failures',
     );

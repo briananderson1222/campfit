@@ -147,7 +147,7 @@ test('aftercare search links to the matching session on local and statewide cale
       await filter.selectOption('');
       await expect(filter).toBeDisabled();
     }
-    await login(page, 'admin', '/admin/directory?filter=care');
+    await login(page, 'admin', '/admin/camps?view=care');
     await expect(page.locator('a[href$="#schedule-regular"]')).toHaveText('Check pickup times (1)');
     await expect(page.locator('a[href$="#schedule-care"]')).toHaveCount(0);
   } finally {

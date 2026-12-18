@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ExternalLink, Loader2, Phone } from 'lucide-react';
 
 import type { MissingCampRequirement, MissingRequirementsGuidance, MissingSessionRequirements } from '@/lib/admin/missing-requirements';
+import { REQUIREMENT_STATES } from '@/lib/admin/requirement-states';
 import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
 
 /** A `tel:` link for the number itself; an extension ("ext. 12", "x12") is not dialled. */
@@ -220,11 +221,11 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
       <div className="flex items-start gap-2">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+          <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
             Not verified yet: {count} requirement{count === 1 ? '' : 's'} still missing
-          </h2>
+          </h3>
           <p className="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">
-            Check the camp&apos;s own source, or call. A value you save here is recorded as checked by you.
+            Check the source or call. What you save here is recorded as checked by you.
           </p>
           <div className="mt-2 flex flex-wrap gap-2 text-xs">
             {website ? (
@@ -251,7 +252,14 @@ export function MissingRequirementsPanel({ guidance }: { guidance: MissingRequir
             {guidance.camp.map((item) => (
               <li key={item.requirementId} data-testid={`missing-${item.requirementId}`}
                 className="rounded-xl border border-amber-200 bg-white/70 p-3 text-sm dark:border-amber-800/40 dark:bg-bark-800/60">
-                <p className="font-semibold text-bark-700 dark:text-cream-100">{item.title}</p>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-bark-700 dark:text-cream-100">
+                  {item.title}
+                  <span data-state={item.state}
+                    className={'rounded-lg px-2 py-0.5 text-xs ' + (item.state === 'missing'
+                      ? 'bg-red-50 text-red-700' : item.state === 'stale' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-800')}>
+                    {REQUIREMENT_STATES[item.state]}
+                  </span>
+                </p>
                 <p className="mt-0.5 text-xs text-bark-500 dark:text-cream-300">{item.detail}</p>
                 {EDITOR_LINKS[item.requirementId] && (
                   <a href={`/admin/camps/${encodeURIComponent(guidance.campId)}#${EDITOR_LINKS[item.requirementId][0]}`}

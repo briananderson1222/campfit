@@ -43,7 +43,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
     {(view==='provider'||view==='access') && <p>{view==='provider'?'New camp requests, suggestions and inquiries':'Pending access requests'} · <Link className="underline" href="/admin/inbox">Show all private requests</Link></p>}
     {decision==='error' && <p role="alert">Decision failed. Use a public HTTPS page on the listed host without query parameters. You cannot approve yourself.</p>}
     {decision==='saved' && <p role="status">Access updated.</p>}
-    {access.map(a=><form key={a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere">
+    {access.map(a=><form key={a.id} id={'access-'+a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere scroll-mt-24">
       <h2 className="font-bold">{a.approved?'Approved representative':'Listing access request'} · {a.name} · {a.area}</h2>
       <input type="hidden" name="id" value={a.id}/>
       <p>{a.email} · {domainMatches(a.email,a.website) ? 'Email domain matches site' : 'No direct domain match'} · <a className="underline" href={safeExternalHref(a.website)} target="_blank" rel="noopener noreferrer">Check official site</a></p>
@@ -58,7 +58,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
       <h2 className="text-lg font-bold">Messages ({rows.length})</h2>
       <p className="text-sm">Reply from your mailbox, then remove the request. Messages expire after 30 days. Oldest 50 first.</p>
     </div>}
-    {rows.map(row => <article key={row.id} className="glass-panel p-5 space-y-3 wrap-anywhere">
+    {rows.map(row => <article key={row.id} id={'request-'+row.id} className="glass-panel p-5 space-y-3 wrap-anywhere scroll-mt-24">
       <h2 className="font-bold">{row.topic} · {row.createdAt.toLocaleString('en-US', { timeZone: 'America/Denver' })} MT</h2>
       <a className="underline" href={'mailto:' + encodeURIComponent(row.email).replace('%40','@')}>Reply to {row.email}</a>
       <p className="whitespace-pre-wrap">{row.message}</p>

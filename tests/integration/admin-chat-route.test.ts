@@ -331,8 +331,8 @@ describe('POST /api/admin/chat', () => {
     replies = [toolUse({ tool: 'failures' }), text('Two listings failed. The card below has the details.')];
     const body = await (await post({ message: 'Anything wrong here?', page: 'listing-checks' })).json();
     expect(body).toMatchObject({ mode: 'model', tool: 'failures' });
-    expect(JSON.stringify(received[0])).toContain('Listing checks');
-    expect(JSON.stringify(received[1])).toContain('Listing checks');
+    expect(JSON.stringify(received[0])).toContain('Source checks');
+    expect(JSON.stringify(received[1])).toContain('Source checks');
     expect(JSON.stringify(received)).not.toMatch(/crawl-failures|\/admin\/|"c-1"|campId|href/);
 
     received = [];

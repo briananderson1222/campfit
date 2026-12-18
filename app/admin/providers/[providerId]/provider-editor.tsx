@@ -148,7 +148,7 @@ function ProviderCrawlSection({ providerId, campCount }: { providerId: string; c
 
   return (
     <div className="glass-panel p-6">
-      <h2 className="font-display font-bold text-bark-700 dark:text-cream-200 mb-1">Crawl</h2>
+      <h3 className="font-display font-bold text-bark-700 dark:text-cream-200 mb-1">Crawl</h3>
       <p className="text-xs text-bark-300 mb-4">Update existing camps or discover new programs from this provider&apos;s website.</p>
 
       {state === 'idle' && (
@@ -206,36 +206,49 @@ function ProviderCrawlSection({ providerId, campCount }: { providerId: string; c
   );
 }
 
-// ── Main export ───────────────────────────────────────────────────────────────
+// ── Main exports ──────────────────────────────────────────────────────────────
 
-export function ProviderEditor({ provider, siteHints, campCount = 0 }: { provider: Provider; siteHints?: SiteHint[]; campCount?: number }) {
+// The provider page shows these under separate headings: the record's fields
+// under Details, and everything about reading the provider's site under Crawling.
+
+export function ProviderEditor({ provider }: { provider: Provider }) {
   const timeline = provider.fieldTimeline ?? {};
   return (
-    <div className="space-y-6">
-      {/* Provider info — inline editable */}
-      <div className="glass-panel p-6">
-        <h2 className="font-display font-bold text-bark-700 dark:text-cream-200 mb-1">Provider Info</h2>
-        <p className="text-xs text-bark-300 mb-4">Choose the pencil beside a field to edit it.</p>
-        <dl>
-          <EditableField providerId={provider.id} field="name" label="Name" value={provider.name} timeline={timeline.name} />
-          <EditableField providerId={provider.id} field="websiteUrl" label="Website" value={provider.websiteUrl} type="url" timeline={timeline.websiteUrl} />
-          <EditableField providerId={provider.id} field="crawlRootUrl" label="Crawl Root URL" value={provider.crawlRootUrl} type="url"
-            helper="Entry point for discovery — leave blank to use Website URL" timeline={timeline.crawlRootUrl} />
-          <RequiresRenderToggle providerId={provider.id} initial={provider.requiresRender ?? false} />
-          <EditableField providerId={provider.id} field="logoUrl" label="Logo URL" value={provider.logoUrl} type="url" timeline={timeline.logoUrl} />
-          <EditableField providerId={provider.id} field="address" label="Address" value={provider.address} timeline={timeline.address} />
-          <EditableField providerId={provider.id} field="city" label="City" value={provider.city} timeline={timeline.city} />
-          <EditableField providerId={provider.id} field="neighborhood" label="Neighborhood" value={provider.neighborhood} timeline={timeline.neighborhood} />
-          <EditableField providerId={provider.id} field="contactEmail" label="Contact Email" value={provider.contactEmail} timeline={timeline.contactEmail} />
-          <EditableField providerId={provider.id} field="contactPhone" label="Contact Phone" value={provider.contactPhone} timeline={timeline.contactPhone} />
-          <EditableField providerId={provider.id} field="applicationUrl" label="Application URL" value={provider.applicationUrl ?? null} type="url" timeline={timeline.applicationUrl} />
-          <EditableField providerId={provider.id} field="socialLinks" label="Social Links" value={provider.socialLinks ?? null} timeline={timeline.socialLinks} />
-          <EditableField providerId={provider.id} field="notes" label="Internal Notes" value={provider.notes} type="textarea" timeline={timeline.notes} />
-        </dl>
-      </div>
+    <div className="glass-panel p-6">
+      <h3 className="font-display font-bold text-bark-700 dark:text-cream-200 mb-1">Provider info</h3>
+      <p className="text-xs text-bark-300 mb-4">Choose the pencil beside a field to edit it.</p>
+      <dl>
+        <EditableField providerId={provider.id} field="name" label="Name" value={provider.name} timeline={timeline.name} />
+        <EditableField providerId={provider.id} field="websiteUrl" label="Website" value={provider.websiteUrl} type="url" timeline={timeline.websiteUrl} />
+        <EditableField providerId={provider.id} field="crawlRootUrl" label="Crawl Root URL" value={provider.crawlRootUrl} type="url"
+          helper="Entry point for discovery — leave blank to use Website URL" timeline={timeline.crawlRootUrl} />
+        <RequiresRenderToggle providerId={provider.id} initial={provider.requiresRender ?? false} />
+        <EditableField providerId={provider.id} field="logoUrl" label="Logo URL" value={provider.logoUrl} type="url" timeline={timeline.logoUrl} />
+        <EditableField providerId={provider.id} field="address" label="Address" value={provider.address} timeline={timeline.address} />
+        <EditableField providerId={provider.id} field="city" label="City" value={provider.city} timeline={timeline.city} />
+        <EditableField providerId={provider.id} field="neighborhood" label="Neighborhood" value={provider.neighborhood} timeline={timeline.neighborhood} />
+        <EditableField providerId={provider.id} field="contactEmail" label="Contact Email" value={provider.contactEmail} timeline={timeline.contactEmail} />
+        <EditableField providerId={provider.id} field="contactPhone" label="Contact Phone" value={provider.contactPhone} timeline={timeline.contactPhone} />
+        <EditableField providerId={provider.id} field="applicationUrl" label="Application URL" value={provider.applicationUrl ?? null} type="url" timeline={timeline.applicationUrl} />
+        <EditableField providerId={provider.id} field="socialLinks" label="Social Links" value={provider.socialLinks ?? null} timeline={timeline.socialLinks} />
+        <EditableField providerId={provider.id} field="notes" label="Internal Notes" value={provider.notes} type="textarea" timeline={timeline.notes} />
+      </dl>
+    </div>
+  );
+}
 
-      {/* Crawl controls */}
-      {campCount > 0 && <ProviderCrawlSection providerId={provider.id} campCount={campCount} />}
+export function ProviderCrawling({
+  provider, siteHints, campCount = 0, idle,
+}: {
+  provider: Pick<Provider, 'id' | 'domain'>; siteHints?: SiteHint[]; campCount?: number;
+  /** Said in place of the crawl controls when there is nothing to crawl by hand. */
+  idle: string;
+}) {
+  return (
+    <div className="space-y-6">
+      {campCount > 0
+        ? <ProviderCrawlSection providerId={provider.id} campCount={campCount} />
+        : <p className="rounded-lg border border-current/15 p-4 text-sm">{idle}</p>}
 
       {siteHints && provider.domain && <SiteHints key={provider.domain} domain={provider.domain} initialHints={siteHints} />}
     </div>

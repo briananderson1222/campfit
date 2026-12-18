@@ -7,7 +7,7 @@ import { AdminHeading } from '@/components/admin/workspace';
 import { ReviewFlagActions } from '@/components/admin/review-flag-actions';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
-import { entityHref, flagsPerPage, getStaffFlags } from '@/lib/admin/flag-repository';
+import { entityHref, flagsPerPage, getStaffFlag, getStaffFlags } from '@/lib/admin/flag-repository';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { areaName, staffAreas } from '@/lib/communities';
 import { formatCampDateTime } from '@/lib/date-format';
@@ -15,7 +15,7 @@ import { TrustHistory } from './history';
 
 export const dynamic = 'force-dynamic';
 
-type Params = { page?: string; q?: string; community?: string; view?: string };
+type Params = { page?: string; q?: string; community?: string; view?: string; flag?: string };
 
 export default async function AdminTrustPage({ searchParams }: { searchParams: Promise<Params> }) {
   const auth = await requireAdminAccess({ allowModerator: true });
@@ -35,7 +35,13 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
   const query = typeof params.q === 'string' ? params.q.trim().slice(0, 160) : '';
   const requested = Number(params.page);
   const page = Number.isSafeInteger(requested) && requested > 0 && requested <= 1_000_000 ? requested : 1;
-  const closed = params.view === 'closed';
+  // A direct link to one flag, from Work. It leads page one of whichever
+  // list holds it. Unknown and out-of-scope links fall back to the list.
+  const flagId = typeof params.flag === 'string' && params.flag.length <= 100 ? params.flag : '';
+  const linked = flagId
+    ? await getStaffFlag(flagId, auth.access.isAdmin ? undefined : auth.access.communities)
+    : null;
+  const closed = linked ? linked.status !== 'OPEN' : params.view === 'closed';
   function href(showClosed = closed, target = 1, reset = false) {
     const qs = new URLSearchParams();
     if (showClosed) qs.set('view', 'closed');
@@ -48,6 +54,9 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
   const result = await getStaffFlags({ scope, query, closed, page });
   const pages = Math.max(1, Math.ceil((closed ? result.closed : result.open) / flagsPerPage));
   if (page > pages) redirect(href(closed, pages));
+  const flags = linked
+    ? [...(page === 1 ? [linked] : []), ...result.flags.filter((flag) => flag.id !== linked.id)]
+    : result.flags;
   return (
     <div>
       <AdminHeading
@@ -98,22 +107,33 @@ export default async function AdminTrustPage({ searchParams }: { searchParams: P
               {closed && <input type="hidden" name="view" value="closed" />}
             </QueueFilters>
           </div>
-          {!result.flags.length && (
+          {flagId && !linked && (
+            <p className="px-4 pt-4 text-sm sm:px-5" role="status">
+              The linked flag is unavailable. Showing {closed ? 'closed' : 'open'} flags.
+            </p>
+          )}
+          {!flags.length && (
             <p className="p-6 text-sm" role="status">
               {query || community ? 'No matching flags.' : closed ? 'No closed flags.' : 'No open flags.'}
             </p>
           )}
           <div className="divide-y divide-current/15">
-            {result.flags.map((flag) => {
+            {flags.map((flag) => {
               const editor = flag.name && entityHref(flag.entityType, flag.entityId);
               const source = safeExternalHref(flag.url);
               const kind = flag.entityType === 'PERSON' ? 'staff' : flag.entityType.toLowerCase();
               return (
                 <article
                   key={flag.id}
-                  className="grid gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center text-sm [overflow-wrap:anywhere]"
+                  id={'flag-' + flag.id}
+                  aria-current={flag.id === linked?.id ? 'true' : undefined}
+                  className={
+                    'grid gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center text-sm [overflow-wrap:anywhere] scroll-mt-24' +
+                    (flag.id === linked?.id ? ' ring-2 ring-inset ring-pine-500' : '')
+                  }
                 >
                   <div>
+                    {flag.id === linked?.id && <p className="text-xs font-bold text-pine-700">Linked flag</p>}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-bark-500">
                       <span className="capitalize font-semibold">{kind}</span>
                       {flag.community && <span>· {areaName(flag.community)}</span>}

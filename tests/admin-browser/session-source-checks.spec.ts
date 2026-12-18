@@ -16,12 +16,13 @@ test('a moderator compares an AI observation with the provider before verifying'
   expect(feed).toContain('AI date check on ');
   expect(feed).toContain('https://camp.fit' + path + '#session-source-session');
   expect(feed).not.toMatch(/Waitlist|example.test\/one|valueSha256/);
-  await page.goto('/admin/directory?year=2098&filter=verification');
+  await page.goto('/admin/camps?view=verification&year=2098');
   await page.getByPlaceholder('you@example.com').fill('moderator@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await page.getByRole('link', { name: 'Review AI source checks' }).click();
-  await expect(page).toHaveURL(/filter=sources/);
+  await page.locator('summary').filter({ hasText: /^\s*View/ }).click();
+  await page.getByRole('navigation', { name: 'Camp views' }).getByRole('link', { name: /^AI source checks/ }).click();
+  await expect(page).toHaveURL(/view=sources/);
   await page.setViewportSize({ width: 375, height: 800 });
   const camp = page.getByRole('article').filter({ hasText: 'Blue Ridge Test Camp' });
   await expect(camp).toContainText('Needs verification');

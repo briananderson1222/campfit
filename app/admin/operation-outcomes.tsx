@@ -59,7 +59,7 @@ export function OperationOutcomes({
   const unreported = cost ? cost.calls - cost.reported : 0;
   const approved = c.accepted + c.corrected;
   return (
-    <section aria-labelledby="outcomes-heading" className="glass-panel min-w-0 p-4 sm:p-5">
+    <section id="outcomes" aria-labelledby="outcomes-heading" className="glass-panel min-w-0 scroll-mt-24 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="outcomes-heading" className="font-display text-lg font-bold">
           Outcomes
@@ -89,7 +89,7 @@ export function OperationOutcomes({
             <p>No crawl failures recorded in this period.</p>
           )}
           <p className="text-xs admin-text-subtle">
-            Each listing counts once, from its first failure. Staff stepped in when a listing check decision, a
+            Each listing counts once, from its first failure. Staff stepped in when a source check decision, a
             manual crawl or a website or name edit came before the next success.{' '}
             {partial(r.since, metrics.days, 'Crawl records begin')}
           </p>

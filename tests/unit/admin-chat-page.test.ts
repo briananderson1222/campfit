@@ -11,8 +11,8 @@ describe('chatPageForPath', () => {
     ['/admin/provider-review', 'provider-changes', 'Provider changes review queue', 'reviews'],
     ['/admin/provider-review/p-42', 'provider-change', 'Provider change review', 'reviews'],
     ['/admin/trust', 'staff-flags', 'Staff flags', 'work'],
-    ['/admin/crawl-failures', 'listing-checks', 'Listing checks', 'failures'],
-    ['/admin/directory', 'directory-review', 'Directory review', 'coverage'],
+    ['/admin/crawl-failures', 'listing-checks', 'Source checks', 'failures'],
+    ['/admin/directory', 'directory-review', 'Drafts and leads', 'work'],
     ['/admin/camps', 'camps', 'Camps', 'coverage'],
     ['/admin/camps/new', 'new-camp', 'New camp form', 'coverage'],
     [`/admin/camps/${UUID}`, 'camp', 'Camp record', 'coverage'],
@@ -23,11 +23,12 @@ describe('chatPageForPath', () => {
     ['/admin/crawls/coverage', 'refresh-queue', 'Refresh queue (coverage)', 'coverage'],
     ['/admin/aggregators', 'discovery-sources', 'Discovery sources', 'health'],
     ['/admin/aggregators/agg-9', 'discovery-source', 'Discovery source', 'health'],
+    ['/admin/insights', 'insights', 'Insights', 'health'],
   ] as const)('%s → %s', (path, key, label, tool) => {
     expect(chatPageForPath(path)).toEqual({ key, label, tool });
   });
 
-  it('has no context on the dashboard, private admin-only pages or unknown paths', () => {
+  it('has no context on the Work page, private admin-only pages or unknown paths', () => {
     for (const path of [
       '/admin', '/admin/', '/admin?show=all', '/admin/people', `/admin/people/${UUID}`, '/admin/inbox', '/admin/users',
       '/admin/review/survey-fixture', '/admin/unknown', '/admin/camps/x/edit', '/', '', '/camps/abc', '/administrator',

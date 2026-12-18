@@ -84,7 +84,8 @@ Below the operations chart, **Outcomes** covers the last 30 days. Open-work age 
 | A request from staff to check something | Staff flags | Check the site. Edit the record if needed. Close the note as **Fixed** or **No change needed**. Reopen it under **Closed** if needed. |
 | A crawler that could not confirm the program | Listing checks | Check the provider, correct the source or retry. Record what you found. A failed match alone does not establish that a camp closed. |
 | A correction submitted by a family | Camp changes → Corrections | Investigate the report and record the outcome. |
-| Missing dates, incomplete records or possible duplicates | Directory review | Choose a community and the section that needs work. |
+| Missing dates or incomplete records | Camps → View | Choose a view, then a community and year. |
+| New camp drafts, provider leads or possible duplicates | Drafts and leads | Choose a community and the section that needs work. |
 
 In **Camps**, open the camp name to edit the record. Pending changes appear first. **Review proposal** opens a single suggestion directly. Multiple suggestions open the queue for that camp. Expand **Details** for the provider website, missing field links and the crawl button. A pending review or invalid website must be addressed before starting another crawl here.
 
@@ -142,7 +143,7 @@ On an approved directory source, choose **Run discovery**. Open **Pages to check
 
 1. Under **Crawling**, open **Crawl monitor**. Admins can expand **Schedule and AI settings** to check automatic refreshes and usage. Check current or upcoming sessions, crawl coverage over 30 days and failures separately. A camp can have a failed refresh and an older pending review at the same time. The manual refresh queue prioritizes public registration openings from yesterday through the next two days in Denver, then rotates through older checks. Unnamed listings, missing websites, pending reviews and recent attempts stay out. Corrected websites can reenter immediately. **Missing information** includes fees and upcoming dates. A zero-dollar price counts as a fee. Expired and archived sessions do not count as upcoming.
    - Expand **Check schedule links** in a crawl log to open linked PDFs or session lists on the provider’s site. CampFit lists those links even when the web page yielded no proposals. **Check season** flags a calendar that opens in a past year or a dated camp guide that appears out of date. New proposals show this warning beside affected registration, schedule and price changes. If a registration quote names an earlier camp season, CampFit also flags it when you open an older proposal. In a mixed batch, use the links under **Check with provider** to review these fields individually. Other supported corrections remain selectable. Check the year in each document. The same page may link several seasons, and a PDF can change independently of the page.
-   - Under **Directory review**, use **Review AI source checks** for dated evidence. Resolve saved proposals separately. The source check covers the displayed session and does not establish open seats or human verification.
+   - Under **Camps → View**, use **Review AI source checks** for dated evidence. Resolve saved proposals separately. The source check covers the displayed session and does not establish open seats or human verification.
 2. Expand **Listing setup**. Follow **hidden until named** or **need a website fix** to the camp editor. Confirm the program name, location and season on the provider site. Use the specific program page when a provider has multiple camps. Use **Check shared program pages** to see where several listings use one address. Search by URL to check one site and use **No current or upcoming dates** to find camps that need a new season. Checkout labels such as “Camp – DEPOSIT” stay hidden for staff review. Archive the record if it only represents a payment option.
 3. Open **Reviews → Listing checks** to see the public listings the crawler couldn’t match. Search by program, provider, city or issue and open any row. **Previous** and **Next** follow the full queue order. **All checks** returns to the list. Open the provider page and compare the program, location and year. Finish pending proposals in **Camp changes** first.
    - **Listing is correct** records your source check for this attempt. The public verification badge still requires the usual evidence for each field and session.
@@ -187,7 +188,7 @@ By default `npm run seed` reads the six 2026 CSV files in the data directory.
 Use `npm run seed -- --year=2027` for exports named `Denver Camps 2027.xlsx.csv`,
 `Denver Camps 2027.winter.xlsx.csv`, and the corresponding `break`, `sleepaway`,
 `family` and `virtual` files. The command writes to the configured database.
-It stages new listings in **Directory review → Change section → Camp drafts**. A matching slug leaves the
+It stages new listings in **Drafts and leads → Camp drafts**. A matching slug leaves the
 existing record and its sessions intact. Check each reported match for a different
 program, venue or season, including winter and summer programs with the same name.
 All imported drafts are unverified. Check the provider page before publishing.

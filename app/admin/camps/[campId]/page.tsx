@@ -7,6 +7,7 @@ import { DecisionForm } from '../../directory/decision';
 import { notFound } from 'next/navigation';
 import { areaName } from '@/lib/communities';
 import { ExternalLink } from 'lucide-react';
+import { RecrawlButton } from '../recrawl-button';
 import { CampEditor } from './camp-editor';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
 import { CampInvestigation } from '@/components/admin/camp-investigation';
@@ -18,6 +19,9 @@ import { getAdminCampDetail, getAdminCampPendingProposals } from '@/lib/admin/ca
 import { getAdminCampSiteHints } from '@/lib/admin/site-hint-repository';
 import { loadMissingRequirements } from '@/lib/admin/missing-requirements';
 import { MissingRequirementsPanel } from '@/components/admin/missing-requirements-panel';
+import { CAMP_SECTIONS, RecordLinks, RecordNav, RecordOpenWork, RecordWorkList, recordSections } from '@/components/admin/record-sections';
+import { campChangeItems, waitingItems } from '@/components/admin/record-work';
+import { recordWaiting } from '@/lib/admin/record-work-repository';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +39,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
   if (!camp) notFound();
 
   const domain = domainOf(camp.websiteUrl);
-  const [draft, pendingProposals, siteHints, coverage, review] = await Promise.all([
+  const [draft, pendingProposals, siteHints, coverage, review, waitingOn] = await Promise.all([
     getDraftStatus(camp.id),
     getAdminCampPendingProposals(params.campId),
     auth.access.isAdmin ? getAdminCampSiteHints(domain) : undefined,
@@ -47,6 +51,11 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
         console.error('[admin/camps] provider review unavailable', err);
         return null;
       }) : null,
+    // Corrections and flags are extra rows under Open work. Without them the page still works.
+    recordWaiting('CAMP', camp.id).catch(err => {
+      console.error('[admin/camps] recordWaiting failed:', err);
+      return { flags: 0, corrections: [] };
+    }),
   ]);
   // After the parallel reads above, not among them: it derives the camp and
   // each session, and holds no connection between reads.
@@ -59,47 +68,62 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
     return {};
   });
 
+  // Pending changes are reviewed first: a new crawl would replace what the reviewer is reading.
+  const crawlable = !camp.archivedAt && Boolean(camp.websiteUrl) && !pendingProposals.length;
+  const fromSourceCheck = (await props.searchParams)?.from === 'follow-up';
+  const showDraft = Boolean(draft) && !camp.archivedAt;
+  const showProviderReview = Boolean(review) && !draft && !pendingProposals.length;
+  // Matches what MissingRequirementsPanel renders: a list, or an error line.
+  const showRequirements =
+    missingRequirements === 'unavailable' ||
+    (missingRequirements !== null && missingRequirements.dataConfidence !== 'VERIFIED');
+  const work = [...campChangeItems(camp.id, pendingProposals), ...waitingItems('camp', waitingOn)];
+  const waiting =
+    work.length + Number(showDraft) + Number(showProviderReview) + Number(showRequirements);
+
   return (
-    <div>
-      {(await props.searchParams)?.from === 'follow-up' ? (
-        <BackLink href={'/admin/crawl-failures?campId=' + encodeURIComponent(camp.id)}>Return to listing check</BackLink>
-      ) : (
-        <BackLink href={camp.archivedAt ? '/admin/camps?archived=1' : '/admin/camps'}>Back to camps</BackLink>
-      )}
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <div className="flex-1 basis-56 min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="font-display text-2xl font-extrabold text-bark-700 dark:text-cream-100 [overflow-wrap:anywhere]">{camp.name}</h1>
-          {camp.organizationName && (
-            <p className="text-sm text-bark-400 dark:text-bark-300 mt-0.5">{camp.organizationName}</p>
-          )}
-          <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            <span className="text-sm text-bark-500">{areaName(camp.communitySlug)}</span>
-            <details className="text-xs text-bark-500 [overflow-wrap:anywhere]">
-              <summary className="cursor-pointer py-2">Record ID</summary>
-              <code>{camp.id}</code>
-            </details>
-            {camp.archivedAt && (
-              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">
-                Archived
-              </span>
+    <div className="space-y-6">
+      <div>
+        {fromSourceCheck ? (
+          <BackLink href={'/admin/crawl-failures?campId=' + encodeURIComponent(camp.id)}>Return to source check</BackLink>
+        ) : (
+          <BackLink href={camp.archivedAt ? '/admin/camps?archived=1' : '/admin/camps'}>Back to camps</BackLink>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex-1 basis-56 min-w-0 [overflow-wrap:anywhere]">
+            <h1 className="font-display text-2xl font-extrabold text-bark-700 dark:text-cream-100 [overflow-wrap:anywhere] leading-tight">{camp.name}</h1>
+            {camp.organizationName && (
+              <p className="text-sm text-bark-400 dark:text-bark-300 mt-0.5">{camp.organizationName}</p>
             )}
+            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-bark-500">{areaName(camp.communitySlug)}</span>
+              <details className="text-xs text-bark-500 [overflow-wrap:anywhere]">
+                <summary className="cursor-pointer py-2">Record ID</summary>
+                <code>{camp.id}</code>
+              </details>
+              {camp.archivedAt && (
+                <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                  Archived
+                </span>
+              )}
+            </div>
           </div>
+          {/* A crawl is the main way to confirm this record is current, so it leads the page. */}
+          {crawlable && <RecrawlButton prominent campId={camp.id} campName={camp.name} />}
+          {!camp.archivedAt && !draft && <Link
+            href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
+            target="_blank"
+            className="btn-secondary min-h-11 gap-1.5 text-sm shrink-0"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> Public page
+          </Link>}
         </div>
-        {!camp.archivedAt && !draft && <Link
-          href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
-          target="_blank"
-          className="btn-secondary min-h-11 gap-1.5 text-sm shrink-0"
-        >
-          <ExternalLink className="w-3.5 h-3.5" /> Public page
-        </Link>}
       </div>
 
-      <section className="mb-5 flex flex-wrap items-center gap-3 text-sm">
-        <Link href="/admin/directory?tab=drafts" className="underline">Camp drafts</Link>
-        <Link href={`/admin/directory?tab=history&entity=${camp.id}`} className="underline">Decision history</Link>
-        <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(camp.name)}`} className="underline">Check duplicates</Link>
-        {camp.mergedIntoId && <Link href={`/admin/camps/${camp.mergedIntoId}`} className="underline">Open primary camp</Link>}
-        {draft && !camp.archivedAt && <div className="glass-panel flex w-full flex-wrap gap-3 p-4" key={draft.version}>
+      <RecordNav sections={recordSections(CAMP_SECTIONS, waiting)} />
+
+      <RecordOpenWork kind="camp" waiting={waiting}>
+        {draft && showDraft && <div className="glass-panel flex w-full flex-wrap gap-3 p-4 text-sm" key={draft.version}>
           <p className="w-full font-bold">Draft · Hidden from families</p>
           <p className="w-full">Check the source, city, program type and session dates below. Review any matches before publishing.</p>
           {draft.ready ? <DecisionForm id={camp.id} kind="camp" version={draft.version} action="publish"/> :
@@ -107,23 +131,22 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
             <p>Check the name, website and provider status before publishing.</p>}
           <DecisionForm id={camp.id} kind="camp" version={draft.version} action="decline"/>
         </div>}
-      </section>
+        <RecordWorkList items={work} />
+        {/* Other pages link here to check what still needs evidence. */}
+        <div id="verification" className="scroll-mt-20">
+          {review && showProviderReview && <ProviderReviewPanel key={review.version} review={review} campId={camp.id} />}
+          <MissingRequirementsPanel guidance={missingRequirements} />
+        </div>
+      </RecordOpenWork>
 
-      <div id="verification" className="mb-5 scroll-mt-20">
-        {review && !draft && !pendingProposals.length && <ProviderReviewPanel key={review.version} review={review} campId={camp.id} />}
-        <MissingRequirementsPanel guidance={missingRequirements} />
-      </div>
-
-      <div className="mb-5">
-        <CampInvestigation
-          key={camp.id}
-          campId={camp.id}
-          campName={camp.name}
-          draft={Boolean(draft)}
-          canInvestigate={auth.access.isAdmin}
-          viewer={auth.access.userId}
-        />
-      </div>
+      <CampInvestigation
+        key={camp.id}
+        campId={camp.id}
+        campName={camp.name}
+        draft={Boolean(draft)}
+        canInvestigate={auth.access.isAdmin}
+        viewer={auth.access.userId}
+      />
 
       <CampEditor
         camp={{ ...camp, fieldTimeline }}
@@ -132,9 +155,20 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
         provider={camp.provider}
         domain={domain}
         coverage={coverage}
+        history={
+          <>
+            <RecordLinks
+              links={[
+                { label: 'Decision history', href: `/admin/directory?tab=history&entity=${camp.id}` },
+                { label: 'Check duplicates', href: `/admin/directory?tab=duplicates&q=${encodeURIComponent(camp.name)}` },
+                ...(camp.mergedIntoId ? [{ label: 'Open primary camp', href: `/admin/camps/${camp.mergedIntoId}` }] : []),
+                { label: 'Camp drafts', href: '/admin/directory?tab=drafts' },
+              ]}
+            />
+            <EntityOpsPanel entityType="CAMP" entityId={camp.id} allowAccreditation />
+          </>
+        }
       />
-
-      <EntityOpsPanel entityType="CAMP" entityId={camp.id} allowAccreditation />
     </div>
   );
 }

@@ -13,22 +13,42 @@ export const laneTitles: Record<Lane, string> = {
   resolved: 'Resolved',
 };
 
-export type WorkKind = 'proposal' | 'provider' | 'correction' | 'flag' | 'listing' | 'monitor';
+// Every kind has one name and one full queue, used by the board, the sidebar
+// and Ask CampFit alike. A kind is added here only when a person can close
+// each of its items, so nothing sits on the board forever.
+export type WorkKind =
+  | 'proposal'
+  | 'provider'
+  | 'correction'
+  | 'flag'
+  | 'source'
+  | 'listing'
+  | 'draft'
+  | 'lead'
+  | 'request'
+  | 'monitor';
 export const kindTitles: Record<WorkKind, string> = {
   proposal: 'Camp changes',
   provider: 'Provider changes',
-  correction: 'Listing corrections',
+  correction: 'Corrections',
   flag: 'Staff flags',
-  listing: 'Listing checks',
-  monitor: 'Monitored listings',
+  source: 'Source checks',
+  listing: 'Refresh problems',
+  draft: 'Camp drafts',
+  lead: 'Provider leads',
+  request: 'Private requests',
+  monitor: 'Monitored camps',
 };
-// Full queues for each kind. These keep the existing deep links.
 export const kindQueues: Record<WorkKind, string> = {
   proposal: '/admin/review',
   provider: '/admin/provider-review',
   correction: '/admin/review?tab=reports',
   flag: '/admin/trust',
-  listing: '/admin/crawls/coverage?view=check',
+  source: '/admin/crawl-failures',
+  listing: '/admin/crawls/coverage?view=problems',
+  draft: '/admin/directory?tab=drafts',
+  lead: '/admin/directory?tab=providers',
+  request: '/admin/inbox',
   monitor: '/admin/crawls/coverage?view=routine',
 };
 
@@ -87,6 +107,38 @@ export type OpenFlag = {
   href: string | null;
 };
 export type Deferred = { camp: string; revisit: Date; actor: string };
+/** A camp that is hidden from families until staff publish or decline it. */
+export type OpenDraft = {
+  id: string;
+  name: string;
+  area: string;
+  createdAt: Date | null;
+  /** Pending camp changes on this draft. They are reviewed before publishing. */
+  pending: number;
+  city: boolean;
+};
+/** A provider found by discovery that staff have not added or declined. */
+export type OpenLead = {
+  id: string;
+  name: string;
+  area: string;
+  createdAt: Date;
+  source: string;
+  duplicate: boolean;
+};
+/**
+ * A private request for a site admin. Only its kind and fixed topic reach the
+ * board. The sender and the message stay in Private requests.
+ */
+export type OpenRequest = {
+  id: string;
+  kind: 'access' | 'message';
+  /** The camp for an access request. Null for a message. */
+  camp: string | null;
+  area: string | null;
+  topic: string;
+  createdAt: Date;
+};
 
 export type Resolution = {
   key: string;
@@ -113,6 +165,10 @@ export type WorkInput = {
   deferred: Deferred[];
   /** Start of each listing's current run of failed crawls, when recorded. */
   failing: Map<string, Date>;
+  drafts?: OpenDraft[];
+  leads?: OpenLead[];
+  /** Site admins only. Callers pass none for a moderator. */
+  requests?: OpenRequest[];
 };
 
 const reportTypes: Record<string, string> = {
@@ -120,6 +176,13 @@ const reportTypes: Record<string, string> = {
   MISSING_INFO: 'Family reported missing information',
   CAMP_CLOSED: 'Family reported the camp closed',
   OTHER: 'Family sent a correction',
+};
+
+// Fixed wording per topic. A request's own text never reaches the board.
+const requestTopics: Record<string, string> = {
+  Privacy: 'Privacy request',
+  Provider: 'Provider inquiry',
+  Camp: 'Camp suggestion',
 };
 
 const listingReasons = new Set(['Ages differ on the new site', 'Provider moved', 'Evidence changed or expired']);
@@ -147,6 +210,9 @@ function byNextAuto(a: WorkItem, b: WorkItem) {
  * Classify every outstanding item exactly once. Every open proposal is listed
  * individually, even when one listing carries several. A listing with pending
  * proposals is represented by those proposals rather than a second row.
+ * A draft is its own decision (publish or decline), so it is listed beside
+ * its proposals. A draft that only needs an edit is the draft row alone: both
+ * would open the same camp.
  */
 export function buildWork(input: WorkInput) {
   const decisions = new Map(input.plan.map((row) => [row.id, refreshAction(row, input.checks.has(row.id), input.year)]));
@@ -206,8 +272,9 @@ export function buildWork(input: WorkInput) {
       urgent: !!c.provider,
       since: c.createdAt,
       last: rows.get(c.campId) ? lastAttempt(rows.get(c.campId)!) : null,
+      // Every correction opens on itself, never on the top of the queue.
       next: { kind: 'action', label: c.provider ? 'Review provider submission' : 'Investigate correction',
-        href: c.provider ? '/admin/review?tab=reports&origin=provider&report='+encodeURIComponent(c.id) : '/admin/review?tab=reports' },
+        href: '/admin/review?tab=reports' + (c.provider ? '&origin=provider' : '') + '&report=' + encodeURIComponent(c.id) },
     });
 
   for (const f of input.flags)
@@ -219,17 +286,82 @@ export function buildWork(input: WorkInput) {
       why: f.comment.length > 140 ? f.comment.slice(0, 139) + '…' : f.comment,
       since: f.createdAt,
       last: null,
-      next: { kind: 'action', label: 'Resolve flag', href: '/admin/trust' },
+      next: { kind: 'action', label: 'Resolve flag', href: '/admin/trust?flag=' + encodeURIComponent(f.id) },
+    });
+
+  const drafts = new Set((input.drafts ?? []).map((d) => d.id));
+  const needsEdit = (id: string) => {
+    const decision = decisions.get(id);
+    return decision?.group === 'check' && decision.action === 'edit' ? decision.reason : null;
+  };
+  for (const d of input.drafts ?? [])
+    needs.push({
+      key: 'draft:' + d.id,
+      kind: 'draft',
+      title: d.name.trim() || 'Unnamed camp',
+      area: d.area,
+      why:
+        'Hidden from families · ' +
+        (needsEdit(d.id) ??
+          (d.pending
+            ? 'Review its pending changes before publishing'
+            : d.city
+              ? 'Check the source, then publish or decline'
+              : 'City missing')),
+      since: d.createdAt,
+      last: rows.get(d.id) ? lastAttempt(rows.get(d.id)!) : null,
+      next: { kind: 'action', label: 'Review draft', href: '/admin/camps/' + encodeURIComponent(d.id) },
+    });
+
+  for (const l of input.leads ?? [])
+    needs.push({
+      key: 'lead:' + l.id,
+      kind: 'lead',
+      title: l.name.trim() || 'Unnamed provider',
+      area: l.area,
+      why: (l.source.trim() || 'Discovery') + (l.duplicate ? ' · Possible duplicate of a provider' : ' · Add or decline this provider'),
+      since: l.createdAt,
+      last: null,
+      next: {
+        kind: 'action',
+        label: 'Review lead',
+        href: '/admin/directory?' + new URLSearchParams({ tab: 'providers', q: l.name.trim().slice(0, 160) }),
+      },
+    });
+
+  for (const r of input.requests ?? [])
+    needs.push({
+      key: 'request:' + r.kind + ':' + r.id,
+      kind: 'request',
+      title: r.kind === 'access' ? (r.camp?.trim() || 'Unnamed camp') : (requestTopics[r.topic] ?? 'Private request'),
+      area: r.area,
+      why:
+        r.kind === 'access'
+          ? 'A provider asked for access to send updates'
+          : 'Reply from your mailbox, then remove the message',
+      since: r.createdAt,
+      last: null,
+      next:
+        r.kind === 'access'
+          ? { kind: 'action', label: 'Review access request', href: '/admin/inbox?view=access' }
+          : {
+              kind: 'action',
+              label: 'Open request',
+              href: r.topic === 'Privacy' ? '/admin/inbox' : '/admin/inbox?view=provider',
+            },
     });
 
   for (const row of input.plan) {
     const decision = decisions.get(row.id)!;
     if (decision.group === 'review') continue;
+    // The draft row already opens this camp for the same edit.
+    if (drafts.has(row.id) && needsEdit(row.id)) continue;
     const later = deferred.get(row.id);
     const item: WorkItem = {
       key: 'listing:' + row.id,
-      kind: decision.group === 'check' ? 'listing' : 'monitor',
-      title: row.name || 'Unnamed listing',
+      // A source check has its own queue. Every other check is on the refresh queue.
+      kind: decision.group !== 'check' ? 'monitor' : decision.action === 'source' ? 'source' : 'listing',
+      title: row.name || 'Unnamed camp',
       area: row.area,
       why: decision.reason,
       // Only a recorded failure dates a check. Unknown starts stay undated.
@@ -241,7 +373,7 @@ export function buildWork(input: WorkInput) {
     // A staff reminder is a scheduled return, not an automatic fix.
     if (decision.group === 'routine' && later && later.revisit.getTime() > Date.now()) {
       item.why = 'Staff asked to check later · ' + decision.reason;
-      item.next = { kind: 'auto', label: 'Returns to Listing checks', at: later.revisit };
+      item.next = { kind: 'auto', label: 'Returns to Source checks', at: later.revisit };
     }
     (decision.group === 'check' ? needs : handled).push(item);
   }
@@ -249,10 +381,14 @@ export function buildWork(input: WorkInput) {
   return { needs: needs.sort(byUrgencyThenAge), handled: handled.sort(byNextAuto) };
 }
 
+// Kinds appear in this order everywhere, so each one is always in the same
+// place on the board. Items inside a kind keep the order they were given.
+export const kindOrder = Object.keys(kindTitles) as WorkKind[];
+
 export function groupByKind(items: WorkItem[]) {
   const groups = new Map<WorkKind, WorkItem[]>();
   for (const item of items) groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
-  return [...groups].map(([kind, list]) => ({ kind, items: list }));
+  return kindOrder.filter((kind) => groups.has(kind)).map((kind) => ({ kind, items: groups.get(kind)! }));
 }
 
 const day = 86400000;

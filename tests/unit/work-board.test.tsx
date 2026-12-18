@@ -62,21 +62,16 @@ const props = (patch: Partial<WorkBoardProps> = {}): WorkBoardProps => ({
   ],
   resolvedLimit: 60,
   scheduled: true,
-  period: '7',
-  links: [
-    { label: 'Unverified camps', href: '/admin/review?tab=unverified', count: 4 },
-    { label: 'Add camp', href: '/admin/camps/new' },
-  ],
   ...patch,
 });
 
-it('switches lanes with links that keep the activity period and mark the current lane', () => {
+it('switches lanes with links that mark the current lane', () => {
   render(<WorkBoard {...props()} />);
   const nav = screen.getByRole('navigation', { name: 'Work status' });
   const links = within(nav).getAllByRole('link');
   expect(links.map((link) => link.textContent)).toEqual(['10Needs you', '1Being handled', '2Resolved']);
   expect(links[0].getAttribute('aria-current')).toBe('page');
-  expect(links[2].getAttribute('href')).toBe('/admin?period=7&work=resolved#work');
+  expect(links[2].getAttribute('href')).toBe('/admin?work=resolved#work');
   expect(screen.getByRole('heading', { name: 'Needs you' })).toBeTruthy();
 });
 
@@ -101,7 +96,7 @@ it('previews each kind briefly, explains every item and offers the full list', (
   expect(within(group).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe('/admin/review');
   expect(within(group).getByText('Showing 3 of 10')).toBeTruthy();
   expect(within(group).getByRole('link', { name: 'Show all 10 camp changes' }).getAttribute('href')).toBe(
-    '/admin?period=7&work=needs&all=proposal#work-group-proposal',
+    '/admin?work=needs&all=proposal#work-group-proposal',
   );
   expect(group.id).toBe('work-group-proposal');
   cleanup();
@@ -111,7 +106,7 @@ it('previews each kind briefly, explains every item and offers the full list', (
   expect(within(open).getByText('Showing 10 of 10')).toBeTruthy();
   expect(within(open).queryByRole('link', { name: /^Show all/ })).toBeNull();
   expect(within(open).getByRole('link', { name: 'Show fewer camp changes' }).getAttribute('href')).toBe(
-    '/admin?period=7&work=needs#work-group-proposal',
+    '/admin?work=needs#work-group-proposal',
   );
 });
 
@@ -131,7 +126,8 @@ it('keeps every kind in view and states the cap honestly', () => {
   expect(within(changes).getByRole('link', { name: 'Show the first 200 camp changes' })).toBeTruthy();
   const staff = screen.getByRole('region', { name: /Staff flags/ });
   expect(within(staff).getAllByRole('listitem')).toHaveLength(2);
-  expect(within(staff).getAllByText('Last attempt').map((dt) => dt.nextSibling?.textContent)).toEqual(['None recorded', 'None recorded']);
+  // A flag was never crawled, so it has no "Last attempt" line.
+  expect(within(staff).queryByText('Last attempt')).toBeNull();
   // Nothing is hidden, so there is nothing to expand.
   expect(within(staff).queryByText(/^Showing/)).toBeNull();
   expect(within(staff).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe('/admin/trust');
@@ -145,9 +141,9 @@ it('keeps every kind in view and states the cap honestly', () => {
   );
 });
 
-it('shows the next automatic step without an action for monitored listings', () => {
+it('shows the next automatic step without an action for monitored camps', () => {
   render(<WorkBoard {...props({ lane: 'handled' })} />);
-  const row = screen.getByRole('region', { name: /Monitored listings/ });
+  const row = screen.getByRole('region', { name: /Monitored camps/ });
   expect(within(row).queryByRole('link', { name: 'Review evidence' })).toBeNull();
   expect(within(row).getAllByRole('link').map((link) => link.textContent)).toEqual(['Open queue']);
   expect(within(row).getByText('Automatic next step').nextSibling?.textContent).toMatch(/^Full crawl eligible · /);
@@ -167,9 +163,9 @@ it('marks scheduled work as paused while the daily refresh is off', () => {
   expect(screen.getByRole('heading', { name: 'Being handled' })).toBeTruthy();
   expect(screen.getByRole('status').textContent).toMatch(/^Daily refresh is off/);
   // The scheduled note would contradict the pause, so it is replaced.
-  expect(screen.queryByText(/The daily refresh takes the next step/)).toBeNull();
+  expect(screen.queryByText(/^Automatic\. Times are the earliest each may run, in Mountain time/)).toBeNull();
   expect(screen.getByText(/once it is back on, in Mountain time\.$/)).toBeTruthy();
-  const row = screen.getByRole('region', { name: /Monitored listings/ });
+  const row = screen.getByRole('region', { name: /Monitored camps/ });
   expect(within(row).getByText('Automatic next step').nextSibling?.textContent).toMatch(/^Paused · Full crawl eligible · /);
   expect(within(row).getByText('Paused ·').className).toBe('text-amber-800 dark:text-amber-200');
 });
@@ -210,8 +206,37 @@ it('keeps resolutions separate with evidence and audit links and no actions', ()
   expect(screen.getByRole('link', { name: 'Successful crawl' }).getAttribute('target')).toBeNull();
   expect(screen.getByText('Automatic refresh')).toBeTruthy();
   expect(screen.getByText('Staff · mod@campfit.test')).toBeTruthy();
-  // Every earlier dashboard destination remains reachable.
-  expect(screen.getByRole('link', { name: 'Unverified camps (4)' }).getAttribute('href')).toBe('/admin/review?tab=unverified');
+  // Older decisions are one link away, and adding a record is the only other link.
+  expect(screen.getByRole('link', { name: 'Full decision history' }).getAttribute('href')).toBe('/admin/directory?tab=history');
+  const add = screen.getByRole('navigation', { name: 'Add a record' });
+  expect(within(add).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['Add camp', '/admin/camps/new'],
+    ['Add provider', '/admin/providers/new'],
+  ]);
+});
+
+it('names every kind and links it to its one full queue', () => {
+  const kinds = [
+    ['correction', 'Corrections', '/admin/review?tab=reports'],
+    ['source', 'Source checks', '/admin/crawl-failures'],
+    ['listing', 'Refresh problems', '/admin/crawls/coverage?view=problems'],
+    ['draft', 'Camp drafts', '/admin/directory?tab=drafts'],
+    ['lead', 'Provider leads', '/admin/directory?tab=providers'],
+    ['request', 'Private requests', '/admin/inbox'],
+  ] as const;
+  render(
+    <WorkBoard
+      {...props({
+        needs: kinds.map(([kind], i) =>
+          item(i + 1, { key: kind + ':' + i, kind, next: { kind: 'action', label: 'Open', href: '/admin/' + kind } }),
+        ),
+      })}
+    />,
+  );
+  for (const [, title, queue] of kinds) {
+    const group = screen.getByRole('region', { name: new RegExp('^' + title + ' ?1$') });
+    expect(within(group).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe(queue);
+  }
 });
 
 it('states empty lanes plainly', () => {
@@ -220,6 +245,7 @@ it('states empty lanes plainly', () => {
   cleanup();
   render(<WorkBoard {...props({ lane: 'resolved', resolved: [] })} />);
   expect(screen.getByText(/No decisions or automatic fixes/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Full decision history' })).toBeTruthy();
 });
 
 const metrics = (patch: Partial<OutcomeMetrics> = {}): OutcomeMetrics => ({

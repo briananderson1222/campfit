@@ -28,7 +28,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
           <Search size={16} aria-hidden className="absolute top-3.5 left-3 text-bark-500" />
           <span id="check-search-hint" className="sr-only">Search by camp, provider, city or issue</span>
           <input
-            aria-label="Search listing checks"
+            aria-label="Search source checks"
             aria-describedby="check-search-hint"
             value={query}
             onChange={(event) => setQuery(event.target.value)}

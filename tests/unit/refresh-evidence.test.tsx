@@ -5,7 +5,7 @@ import { planSource, type RefreshRow } from '@/lib/admin/refresh-plan';
 import { refreshEvidenceAnchor, refreshEvidenceHref } from '@/lib/admin/refresh-action';
 import { summerYear } from '@/lib/types';
 
-const state = vi.hoisted(() => ({ plan: [] as unknown[], communities: null as string[] | null, enabled: true }));
+const state = vi.hoisted(() => ({ plan: [] as unknown[], communities: null as string[] | null, enabled: true, checks: [] as string[] }));
 
 vi.mock('@/lib/admin/access', () => ({
   requireAdminAccess: async () => ({ access: { isAdmin: false, communities: ['denver'] } }),
@@ -21,7 +21,7 @@ vi.mock('@/lib/admin/refresh-plan', async (load) => ({
 vi.mock('@/lib/admin/schedule-repository', () => ({
   getSchedule: async () => ({ id: 'default', enabled: state.enabled, priority: 'stale', batchSize: 37, updatedAt: '', updatedBy: 'admin@campfit.test' }),
 }));
-vi.mock('@/lib/admin/source-decisions', () => ({ sourceReviewIds: async () => [] }));
+vi.mock('@/lib/admin/source-decisions', () => ({ sourceReviewIds: async () => state.checks }));
 vi.mock('@/app/admin/crawls/coverage/date-controls', () => ({ DateControls: () => null }));
 
 const { default: CoveragePage } = await import('@/app/admin/crawls/coverage/page');
@@ -69,6 +69,7 @@ beforeEach(() => {
   const lead = row('lead', { proof: [{ url: 'https://camp.example/lead', dates: [year + '-06-08'] }] });
   const browser = row('reprobe', { proof: [{ url: 'https://camp.example/reprobe', error: 'browser' }] });
   state.enabled = true;
+  state.checks = [];
   state.plan = [
     lead,
     { ...browser, watch: { ...browser.watch, readPreference: 'reprobe' } },
@@ -86,7 +87,7 @@ it('opens only the linked listing, expanded at its anchor, without linking to it
   expect(details.open).toBe(true);
   expect(screen.queryByText('Camp other')).toBeNull();
   // Existing edit controls stay inside the details.
-  expect(within(details).getByRole('link', { name: 'Edit listing' }).getAttribute('href')).toBe('/admin/camps/lead');
+  expect(within(details).getByRole('link', { name: 'Edit camp' }).getAttribute('href')).toBe('/admin/camps/lead');
   // No link back to this page's own evidence.
   const self = refreshEvidenceHref('lead');
   expect(screen.queryAllByRole('link').some((a) => a.getAttribute('href') === self)).toBe(false);
@@ -125,4 +126,23 @@ it('shows moderators a paused daily refresh without its settings', async () => {
   await show({ campId: 'other' });
   expect(screen.queryByText(/^Paused/)).toBeNull();
   expect(screen.getByText(/^Full crawl eligible /)).toBeTruthy();
+});
+
+it('lists refresh problems without the camps that wait in Source checks', async () => {
+  state.checks = ['other'];
+  const ids = () =>
+    screen.getAllByRole('listitem').filter((li) => li.id.startsWith('refresh-')).map((li) => li.id.slice('refresh-'.length));
+  await show({ view: 'check' });
+  expect(ids().sort()).toEqual(['lead', 'other', 'reprobe']);
+  cleanup();
+  await show({ view: 'problems' });
+  expect(screen.getByRole('heading', { name: 'Refresh problems' })).toBeTruthy();
+  expect(ids().sort()).toEqual(['lead', 'reprobe']);
+  const note = screen.getByText(/The crawler needs a person/);
+  expect(note.textContent).toContain('have their own queue · 1 open');
+  expect(within(note).getByRole('link', { name: 'Source checks' }).getAttribute('href')).toBe('/admin/crawl-failures');
+  // The finding filter carries the same count Work shows for this kind.
+  const filter = screen.getByRole('link', { name: 'Refresh problems (2)' });
+  expect(filter.getAttribute('href')).toBe('/admin/crawls/coverage?view=problems');
+  expect(filter.getAttribute('aria-current')).toBe('page');
 });

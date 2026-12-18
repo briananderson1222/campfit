@@ -66,8 +66,12 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('button', { name: 'Send private message' })).toBeDisabled();
 
   await expectOkNavigation(page, '/admin');
-  await expectMailPanel(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Work', exact: true })).toBeVisible();
   await expectOperationsChat(page);
+  await expectWorkLanes(page);
+  // Charts, outcome figures and mail status are on Insights.
+  await expectOkNavigation(page, '/admin/insights');
+  await expectMailPanel(page);
   const history = page.getByRole('region', { name: 'Operations history' });
   const day = history.getByLabel('Inspect a day');
   await expect(day).toBeEnabled();
@@ -81,7 +85,6 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
     await expect(day).toHaveValue('');
   }
   await expectOutcomes(page);
-  await expectWorkLanes(page);
   await expectOkNavigation(page, '/admin/camps');
   const records = page.getByRole('list', { name: 'Camp records' });
   await expect(records).toBeVisible();
@@ -112,14 +115,14 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
 
   // Check queue availability without opening a live report or starting a crawl.
   await expectOkNavigation(page, '/admin/review?tab=reports');
-  await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
-  await expect(page.getByText('No pending listing corrections', { exact: true })
+  await expect(page.getByRole('heading', { name: 'Corrections', exact: true })).toBeVisible();
+  await expect(page.getByText('No open corrections', { exact: true })
     .or(page.getByRole('article').getByRole('button', { name: 'Mark reviewed' })).first()).toBeVisible();
-  await expectOkNavigation(page, '/admin/directory?filter=hours');
+  await expectOkNavigation(page, '/admin/camps?view=hours');
   await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
-  await expectOkNavigation(page, '/admin/directory?filter=sources');
+  await expectOkNavigation(page, '/admin/camps?view=sources');
   await expect(page.getByText(/session dates checked by AI in the \d{4} season/)).toBeVisible();
-  await expectOkNavigation(page, '/admin/directory?community=boulder');
+  await expectOkNavigation(page, '/admin/camps?view=public&community=boulder');
   await expect(page.locator('select[name=community]')).toHaveValue('boulder');
   await expectOkNavigation(page, '/admin/crawls');
   await expect(page.getByRole('region', { name: 'Directory coverage' })).toContainText(/\d+ eligible for manual refresh/, { timeout: 15_000 });
@@ -134,17 +137,17 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectRefreshFilters(page);
   await expectOkNavigation(page, '/admin/crawl-failures');
-  await expect(page.getByRole('heading', { name: 'Listing checks', exact: true })).toBeVisible();
-  await expect(adminMenu.getByRole('link', { name: 'Listing checks' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Source checks', exact: true })).toBeVisible();
+  await expect(adminMenu.getByRole('link', { name: 'Source checks' })).toHaveAttribute('aria-current', 'page');
   const checks = page.getByRole('region', { name: 'Camps to check' });
   const total = await checks.getByRole('listitem').count();
   if (total > 0) {
     await expect(checks.getByRole('heading')).toHaveText(total + (total === 1 ? ' camp' : ' camps') + ' to check');
     await expect(checks.getByRole('link')).toHaveCount(total);
   } else {
-    await expect(page.getByRole('heading', { name: 'No listing checks due' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No source checks due' })).toBeVisible();
   }
-  console.log('Listing checks due', total);
+  console.log('Source checks due', total);
   await page.getByRole('navigation', { name: 'Related queues' }).getByRole('link', { name: 'Crawler diagnostics' }).click();
   await expect(page.getByRole('heading', { name: 'Crawler diagnostics', exact: true })).toBeVisible();
   await expect(adminMenu.getByRole('link', { name: 'Crawler diagnostics' })).toHaveAttribute('aria-current', 'page');
@@ -202,7 +205,7 @@ test.describe('opt-in chat model probe', () => {
   });
 });
 
-// Outcome metrics on the dashboard already loaded. Values change daily, so
+// Outcome metrics on Insights, already loaded. Values change daily, so
 // only check that each always-present metric rendered a value.
 async function expectOutcomes(page: Page) {
   const outcomes = page.getByRole('region', { name: 'Outcomes', exact: true });

@@ -170,8 +170,8 @@ describe('deterministic help', () => {
     expect(d.resolveModel).not.toHaveBeenCalled();
     expect(d.runTool).not.toHaveBeenCalled();
     expect(response.tool).toBe('failures');
-    expect(response.card.title).toBe('Ask CampFit on Listing checks');
-    expect(response.reply).toContain("You're on Listing checks: Failed crawls, blocked sources and retries for listings.");
+    expect(response.card.title).toBe('Ask CampFit on Source checks');
+    expect(response.reply).toContain("You're on Source checks: Camps the crawler could not confirm on the provider page, with failed crawls, blocked sources and retries.");
     expect(response.reply).toContain('For this page, try Recent failures, Site health or Coverage, or ask');
     expect(response.card.rows?.[0]?.title).toBe('Recent failures');
   });

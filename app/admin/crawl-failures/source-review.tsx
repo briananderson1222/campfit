@@ -35,7 +35,7 @@ const choices = [
     label: 'Details changed',
     hint: 'Edit dates, name, link or heading',
     icon: Pencil,
-    title: 'Edit listing',
+    title: 'Edit camp',
     submit: 'Save and continue',
   },
   {
@@ -94,7 +94,7 @@ export function ReviewCard({
         children || (
           <section className="glass-panel p-6 text-center">
             <CircleCheck className="mx-auto mb-3 text-pine-600" size={32} />
-            <h2 className={heading}>No listing checks due</h2>
+            <h2 className={heading}>No source checks due</h2>
           </section>
         )
       )}
@@ -224,7 +224,7 @@ function Review({
                 {camp.ages} · {camp.price}
               </p>
               <Link className={link + ' mt-auto'} href={edit}>
-                <Pencil size={14} /> Edit listing
+                <Pencil size={14} /> Edit camp
               </Link>
             </section>
             <section className="min-w-0 flex flex-col items-start border-l border-current/15 pl-2 sm:pl-5">

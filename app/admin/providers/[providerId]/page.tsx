@@ -1,14 +1,17 @@
 import { CareDrafts } from './care-drafts';
 import { BackLink } from '@/components/admin/workspace';
 import { notFound } from 'next/navigation';
-import { formatReportedConfidence, reportedOverallConfidence } from '@/lib/admin/proposal-extraction-status';
 import Link from 'next/link';
 import { getProvider, getProviderCamps, getProviderPendingProposals, getPendingProviderChangeProposals } from '@/lib/admin/provider-repository';
 import { cn } from '@/lib/utils';
-import { ExternalLink, Building2 } from 'lucide-react';
+import { ExternalLink, Building2, RefreshCw } from 'lucide-react';
 import { CATEGORY_LABELS, STATUS_CONFIG } from '@/lib/types';
 import type { CampCategory, RegistrationStatus, DataConfidence } from '@/lib/types';
-import { ProviderEditor } from './provider-editor';
+import { ProviderCrawling, ProviderEditor } from './provider-editor';
+import { availableCareDrafts } from '@/lib/admin/aftercare-drafts';
+import { PROVIDER_SECTIONS, RecordLinks, RecordNav, RecordOpenWork, RecordSection, RecordWorkList, recordSections } from '@/components/admin/record-sections';
+import { providerWorkItems, waitingItems } from '@/components/admin/record-work';
+import { recordWaiting } from '@/lib/admin/record-work-repository';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
 import { FirstCrawlOffer } from './first-crawl-offer';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -116,9 +119,16 @@ export default async function ProviderDetailPage(
   const shouldOfferFirstCrawl = canCrawl && hasListing && provider.crawlableCampCount === 0;
 
   // Fetch crawl site hints + provider proposals
-  const [siteHints, providerChangeProposals] = await Promise.all([
+  const [siteHints, providerChangeProposals, careDrafts, waitingOn] = await Promise.all([
     auth.access.isAdmin ? getProviderEditorSiteHints(provider.domain) : undefined,
     getPendingProviderChangeProposals(providerId),
+    // Only to know whether the prepared drafts are waiting. CareDrafts loads its own.
+    auth.access.isAdmin && !provider.archivedAt ? availableCareDrafts(provider) : [],
+    // Flags are an extra row under Open work. Without them the page still works.
+    recordWaiting('PROVIDER', provider.id).catch(err => {
+      console.error('[admin/providers] recordWaiting failed:', err);
+      return { flags: 0, corrections: [] };
+    }),
   ]);
   const fieldTimeline = await getProviderFieldTimeline(providerId).catch(() => ({}));
 
@@ -126,170 +136,111 @@ export default async function ProviderDetailPage(
     ? `${Math.round(provider.avgConfidence * 100)}% of ${provider.avgConfidenceCount}`
     : 'Not reported';
 
+  // Everything waiting on a person here, in one list: changes to this
+  // provider's camps open in the camp review, changes to the provider record
+  // in the provider review.
+  const work = [...providerWorkItems(provider, proposals, providerChangeProposals), ...waitingItems('provider', waitingOn)];
+  const waiting = work.length + Number(careDrafts.length > 0) + Number(shouldOfferFirstCrawl);
+  const crawlableCamps = canCrawl ? provider.crawlableCampCount : 0;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <BackLink href={provider.archivedAt ? '/admin/providers?archived=1' : '/admin/providers'}>Back to providers</BackLink>
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="font-display text-2xl font-extrabold text-bark-700 [overflow-wrap:anywhere] leading-tight">
-            {provider.name}
-          </h1>
-          <div className="flex flex-wrap items-center gap-3 mt-2">
-            {provider.domain && (
-              <a
-                href={provider.websiteUrl ?? `https://${provider.domain}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-bark-400 hover:text-pine-500 transition-colors"
-              >
-                {provider.domain}
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            {provider.city && (
-              <span className="text-xs text-bark-400">{provider.city}</span>
-            )}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pine-100 text-pine-700 text-xs font-semibold">
-              <Building2 className="w-3 h-3" />
-              {provider.campCount ?? 0} camp{provider.campCount !== 1 ? 's' : ''}
-            </span>
-            {provider.archivedAt && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
-                Archived
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex-1 basis-56 min-w-0 [overflow-wrap:anywhere]">
+            <h1 className="font-display text-2xl font-extrabold text-bark-700 dark:text-cream-100 [overflow-wrap:anywhere] leading-tight">
+              {provider.name}
+            </h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {provider.domain && (
+                <a
+                  href={provider.websiteUrl ?? `https://${provider.domain}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sm text-bark-500 hover:text-pine-500 transition-colors"
+                >
+                  {provider.domain}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              {provider.city && (
+                <span className="text-sm text-bark-500">{provider.city}</span>
+              )}
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pine-100 text-pine-700 text-xs font-semibold">
+                <Building2 className="w-3 h-3" />
+                {provider.campCount ?? 0} camp{provider.campCount !== 1 ? 's' : ''}
               </span>
-            )}
+              {provider.archivedAt && (
+                <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                  Archived
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href={archived === 'archived' ? `/admin/providers/${provider.id}` : `/admin/providers/${provider.id}?archived=1`}
-            className="btn-secondary text-sm"
-          >
-            {archived === 'archived' ? 'View Active Camps' : 'View Archived Camps'}
-          </Link>
-        </div>
-      </div>
-        <div className="mt-4 flex flex-wrap gap-4 text-sm">
-          {auth.access.isAdmin && !provider.archivedAt && (
-            <Link href={`/provider/preview/${encodeURIComponent(provider.id)}`} prefetch={false} className="btn-secondary">View as provider</Link>
+          {/* The same place as a camp's crawl. A provider crawls several camps, with choices, so this opens that section. */}
+          {crawlableCamps > 0 && (
+            <a href="#crawling" className="btn-primary min-h-11 gap-1.5 text-sm shrink-0">
+              <RefreshCw className="h-4 w-4" aria-hidden /> Crawl camps
+            </a>
           )}
-          <Link href={`/admin/directory?tab=history&entity=${provider.id}`} className="underline">Decision history</Link>
-          <Link href={`/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}`} className="underline">Check duplicates</Link>
+          {auth.access.isAdmin && !provider.archivedAt && (
+            <Link href={`/provider/preview/${encodeURIComponent(provider.id)}`} prefetch={false} className="btn-secondary min-h-11 gap-1.5 text-sm shrink-0">
+              View as provider
+            </Link>
+          )}
         </div>
       </div>
 
       {searchParams.draft==='conflict' && <p role="alert">Draft unavailable. Check for existing listings or a change to the provider source.</p>}
-      {auth.access.isAdmin && !provider.archivedAt && <CareDrafts provider={provider} />}
-      {shouldOfferFirstCrawl && <FirstCrawlOffer providerId={provider.id} />}
 
-      {/* ── Rollup stats ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Camps" value={provider.campCount ?? 0} />
-        <StatCard
-          label="Pending Reviews"
-          value={provider.pendingProposals ?? 0}
-          highlight={(provider.pendingProposals ?? 0) > 0}
-        />
-        <StatCard label="Last Crawled" value={relativeDate(provider.lastCrawledAt)} />
-        <StatCard label="Avg Confidence" value={avgConfPct} />
-      </div>
+      <RecordNav sections={recordSections(PROVIDER_SECTIONS, waiting)} />
 
-      {/* ── Pending proposals ── */}
-      {proposals.length > 0 && (
-        <div className="glass-panel overflow-hidden border-amber-300/60 bg-amber-50/20">
-          <div className="px-5 py-4 border-b border-amber-200/60">
-            <h2 className="font-display font-bold text-bark-700">
-              Pending Reviews
-              <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-amber-800 text-white text-xs font-bold">
-                {proposals.length}
-              </span>
-            </h2>
-          </div>
-          <div className="divide-y divide-amber-100/60">
-            {proposals.map((p: any) => {
-              const fieldCount = Object.keys(p.proposedChanges ?? {}).length;
-              const reported = reportedOverallConfidence(p);
-              const confPct = reported != null ? Math.round(reported * 100) : null;
-              return (
-                <div key={p.id} className="px-5 py-3 flex items-center gap-4">
-                  {confPct != null && (
-                    <div className={cn(
-                      'w-10 h-10 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0',
-                      confPct >= 80 ? 'bg-pine-500' : confPct >= 50 ? 'bg-amber-400' : 'bg-red-400'
-                    )}>
-                      {confPct}%
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-bark-700 truncate">{p.campName}</p>
-                    <p className="text-xs text-bark-400 mt-0.5">
-                      {fieldCount} field{fieldCount !== 1 ? 's' : ''} changed ·{' '}
-                      {shortDate(p.createdAt)}
-                    </p>
-                  </div>
-                  <Link
-                    href={`/admin/provider-review/${p.id}?providerId=${provider.id}`}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-700 text-xs font-semibold transition-colors"
-                  >
-                    Review →
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
+      <RecordOpenWork kind="provider" waiting={waiting}>
+        <RecordWorkList items={work} />
+        {shouldOfferFirstCrawl && <FirstCrawlOffer providerId={provider.id} />}
+        {careDrafts.length > 0 && <CareDrafts provider={provider} />}
+      </RecordOpenWork>
+
+      <RecordSection id="details" title="Details">
+        {/* ── Rollup stats ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard label="Camps" value={provider.campCount ?? 0} />
+          <StatCard
+            label="Pending camp changes"
+            value={provider.pendingProposals ?? 0}
+            highlight={(provider.pendingProposals ?? 0) > 0}
+          />
+          <StatCard label="Last crawled" value={relativeDate(provider.lastCrawledAt)} />
+          <StatCard label="Average confidence" value={avgConfPct} />
         </div>
-      )}
 
-      {/* ── Provider info + crawl hints (inline editable) ── */}
-      <ProviderEditor provider={{ ...provider, fieldTimeline }} siteHints={siteHints} campCount={canCrawl ? provider.crawlableCampCount : 0} />
-
-      <EntityOpsPanel entityType="PROVIDER" entityId={provider.id} />
-
-      {providerChangeProposals.length > 0 && (
-        <div className="glass-panel p-5">
-          <h2 className="font-display font-bold text-bark-700 mb-2">
-            Pending Provider Proposals
-            <span className="ml-2 text-sm font-normal text-bark-400">({providerChangeProposals.length})</span>
-          </h2>
-          <div className="space-y-2">
-            {providerChangeProposals.map((proposal: any) => (
-              <div key={proposal.id} className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm text-amber-900 flex items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold">{(() => {
-                    const reported = reportedOverallConfidence(proposal);
-                    return reported === null ? 'Confidence not reported' : `${Math.round(reported * 100)}% confidence`;
-                  })()}</div>
-                  <div className="text-xs text-amber-700 mt-1">
-                    {Object.keys(proposal.proposedChanges ?? {}).join(', ') || 'No fields'} · {shortDate(proposal.createdAt)}
-                  </div>
-                </div>
-                <Link className="btn-secondary text-xs" href={`/admin/provider-review/${proposal.id}?providerId=${provider.id}`}>Review changes</Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        {/* ── Provider info (inline editable) ── */}
+        <ProviderEditor provider={{ ...provider, fieldTimeline }} />
+      </RecordSection>
 
       {/* ── Camps table ── */}
-      <div className="glass-panel overflow-hidden">
-        <div className="px-5 py-4 border-b border-cream-300/60 flex items-center justify-between">
-          <h2 className="font-display font-bold text-bark-700">
-            {archived === 'archived' ? 'Archived Camps' : 'Camps'}
-            <span className="ml-2 text-sm font-normal text-bark-400">({camps.length})</span>
-          </h2>
-          <Link
-            href={`/admin/camps/new?providerId=${provider.id}`}
-            className="px-3 py-1.5 rounded-lg border border-cream-300 text-xs text-bark-500 hover:bg-cream-200 transition-colors"
-          >
-            + Add camp
-          </Link>
-        </div>
-
+      <RecordSection
+        id="camps"
+        title={`${archived === 'archived' ? 'Archived camps' : 'Camps'} (${camps.length})`}
+        actions={
+          <div className="flex flex-wrap items-center gap-x-4 text-sm font-semibold text-pine-700">
+            <Link
+              href={archived === 'archived' ? `/admin/providers/${provider.id}#camps` : `/admin/providers/${provider.id}?archived=1#camps`}
+              className="inline-flex min-h-11 items-center underline"
+            >
+              {archived === 'archived' ? 'View active camps' : 'View archived camps'}
+            </Link>
+            <Link href={`/admin/camps/new?providerId=${provider.id}`} className="inline-flex min-h-11 items-center underline">
+              + Add camp
+            </Link>
+          </div>
+        }
+      >
+        <div className="glass-panel overflow-hidden">
         {camps.length === 0 ? (
-          <div className="px-5 py-10 text-center text-bark-300 text-sm">
-            No camps linked to this provider yet.
+          <div className="px-5 py-10 text-center text-bark-500 text-sm">
+            {archived === 'archived' ? 'No archived camps for this provider.' : 'No camps linked to this provider yet.'}
           </div>
         ) : (
           <table className="w-full text-sm">
@@ -299,7 +250,7 @@ export default async function ProviderDetailPage(
                 <th className="text-left px-4 py-3 font-semibold hidden sm:table-cell">Category</th>
                 <th className="text-left px-4 py-3 font-semibold">Status</th>
                 <th className="text-left px-4 py-3 font-semibold hidden md:table-cell">Confidence</th>
-                <th className="text-left px-4 py-3 font-semibold hidden lg:table-cell">Last Verified</th>
+                <th className="text-left px-4 py-3 font-semibold hidden lg:table-cell">Last verified</th>
                 <th className="text-center px-4 py-3 font-semibold">Pending</th>
               </tr>
             </thead>
@@ -356,7 +307,35 @@ export default async function ProviderDetailPage(
             </tbody>
           </table>
         )}
-      </div>
+        </div>
+      </RecordSection>
+
+      <RecordSection id="crawling" title="Crawling">
+        <ProviderCrawling
+          provider={provider}
+          siteHints={siteHints}
+          campCount={crawlableCamps}
+          idle={
+            provider.archivedAt
+              ? 'Archived providers are not crawled.'
+              : provider.requiresRender
+                ? 'This provider always opens in a browser, so only scheduled crawls read it.'
+                : shouldOfferFirstCrawl
+                  ? 'No camps to crawl yet. Run the first crawl under Open work.'
+                  : 'No camps to crawl yet. Add a website under Details, then add a camp.'
+          }
+        />
+      </RecordSection>
+
+      <RecordSection id="history" title="History">
+        <RecordLinks
+          links={[
+            { label: 'Decision history', href: `/admin/directory?tab=history&entity=${provider.id}` },
+            { label: 'Check duplicates', href: `/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}` },
+          ]}
+        />
+        <EntityOpsPanel entityType="PROVIDER" entityId={provider.id} />
+      </RecordSection>
     </div>
   );
 }

@@ -13,7 +13,8 @@ export function FirstCrawlOffer({ providerId }: { providerId: string }) {
   useEffect(() => {
     if (state === 'done') router.refresh();
   }, [router, state]);
-  if (dismissed) return null;
+  // Open work counted this offer, so skipping it says so instead of leaving a gap.
+  if (dismissed) return <p className="rounded-lg border border-current/15 p-4 text-sm">First crawl skipped for now. The offer returns when you reopen this provider.</p>;
   const runFirstCrawl = () => start(`/api/admin/providers/${providerId}/crawl`, { discover: true });
 
   return (

@@ -51,6 +51,22 @@ export async function getOpenFlagCount(scope: string[] | undefined) {
   return result.rows[0].count;
 }
 
+/**
+ * One flag for a direct link, open or closed. Null when it is unknown or
+ * outside the caller's communities, so the caller shows the normal list.
+ */
+export async function getStaffFlag(id: string, scope: string[] | undefined) {
+  const { rows } = await getPool().query<StaffFlag>(
+    `SELECT f.id, f."entityId", f."entityType", f.status, f.comment, f."createdAt",
+      coalesce(c.name,p.name,person."fullName") AS name,
+      coalesce(c."communitySlug",p."communitySlug") AS community,
+      coalesce(c."websiteUrl",p."websiteUrl") AS url
+    ${scopedFlags} AND f.id::text=$2`,
+    [scope ?? null, id],
+  );
+  return rows[0] ?? null;
+}
+
 export async function getStaffFlags({
   scope,
   query = '',

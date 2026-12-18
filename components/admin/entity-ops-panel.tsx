@@ -153,10 +153,11 @@ export function EntityOpsPanel({
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-      <div className="glass-panel p-5 space-y-5">
+      {/* Open work on the record page links here for the flags below. */}
+      <div id="flags" className="glass-panel scroll-mt-20 p-5 space-y-5">
         <div className="flex items-center gap-2">
           <Archive className="h-4 w-4 text-bark-400" />
-          <h3 className="font-display text-sm font-bold uppercase tracking-wide text-bark-700">Admin Status</h3>
+          <h3 className="font-display text-sm font-bold uppercase tracking-wide text-bark-700">Admin status</h3>
         </div>
 
         {loading ? (
@@ -237,7 +238,7 @@ export function EntityOpsPanel({
                         <div>{flag.comment}</div>
                         <div className="mt-1 text-xs text-amber-700">{flag.status}</div>
                       </div>
-                      <ReviewFlagActions flagId={flag.id} status={flag.status} onUpdated={loadContext} />
+                      <ReviewFlagActions flagId={flag.id} status={flag.status} onUpdated={() => { void loadContext(); router.refresh(); }} />
                     </div>
                   </div>
                 ))}

@@ -1,5 +1,8 @@
 import Link from 'next/link';
-import { ArrowRight, Bot, CheckCircle2, Clock3, UserRound } from 'lucide-react';
+import {
+  ArrowRight, Bot, Building2, CalendarClock, CheckCircle2, ClipboardList, Clock3, Compass, FilePen, Flag, History,
+  Inbox, MessageSquareWarning, PenLine, Plus, RefreshCw, SearchCheck, TriangleAlert, UserRound, type LucideIcon,
+} from 'lucide-react';
 import { areaName } from '@/lib/communities';
 import {
   groupByKind,
@@ -24,10 +27,24 @@ const stamp = new Intl.DateTimeFormat('en-US', {
 const PREVIEW = 3;
 const EXPANDED = 200;
 const icons = { needs: UserRound, handled: Clock3, resolved: CheckCircle2 } as const;
+// One short line per lane. The rows carry the detail.
 const notes: Record<Lane, string> = {
-  needs: 'A person decides the next step. Oldest first, with registration openings this week at the top.',
-  handled: 'No decision needed now. The daily refresh takes the next step. Times are the earliest it may run, in Mountain time.',
-  resolved: 'Decisions and automatic fixes from the last 14 days. This is an audit trail and does not count as open work.',
+  needs: 'Urgent first, then oldest.',
+  handled: 'Automatic. Times are the earliest each may run, in Mountain time.',
+  resolved: 'The last 14 days.',
+};
+// The same picture for a kind wherever it is listed.
+const kindIcons: Record<WorkKind, LucideIcon> = {
+  proposal: ClipboardList,
+  provider: Building2,
+  correction: MessageSquareWarning,
+  flag: Flag,
+  source: SearchCheck,
+  listing: TriangleAlert,
+  draft: FilePen,
+  lead: Compass,
+  request: Inbox,
+  monitor: RefreshCw,
 };
 
 export function age(since: Date, now = Date.now()) {
@@ -40,46 +57,42 @@ export function age(since: Date, now = Date.now()) {
 export type WorkBoardProps = {
   lane: Lane;
   expanded?: string;
-  period?: string;
   needs: WorkItem[];
   handled: WorkItem[];
   resolved: Resolution[];
   resolvedLimit: number;
-  links: { label: string; href: string; count?: number }[];
   // Whether the daily refresh is on. Only this flag reaches the board.
   scheduled: boolean;
 };
 
 const PAUSED = 'Daily refresh is off. Automatic steps are paused until an admin turns it back on.';
 // Replaces the scheduled note so a paused board never says the refresh will run.
-const PAUSED_NOTE =
-  'No decision needed now. These steps wait for the daily refresh. Times are the earliest each may run once it is back on, in Mountain time.';
+const PAUSED_NOTE = 'Waiting for the daily refresh. Times are the earliest each may run once it is back on, in Mountain time.';
 // Amber on cream in light, pale amber on the dark surface.
 const WARN = 'text-amber-800 dark:text-amber-200';
 
 export function WorkBoard({
   lane,
   expanded,
-  period,
   needs,
   handled,
   resolved,
   resolvedLimit,
-  links,
   scheduled,
 }: WorkBoardProps) {
   const counts = { needs: needs.length, handled: handled.length, resolved: resolved.length };
   const href = (next: Lane, all?: WorkKind, at?: WorkKind) => {
-    const query = new URLSearchParams({ ...(period ? { period } : {}), work: next, ...(all ? { all } : {}) });
+    const query = new URLSearchParams({ work: next, ...(all ? { all } : {}) });
     // Expanding or collapsing a kind returns to that kind, not the top.
     return '/admin?' + query + (at ? '#work-group-' + at : '#work');
   };
   return (
     <section id="work" aria-labelledby="work-heading" className="glass-panel min-w-0 scroll-mt-24 p-4 sm:p-5">
-      <h2 id="work-heading" className="font-display text-lg font-bold">
+      {/* The page heading already says Work. The region keeps its name. */}
+      <h2 id="work-heading" className="sr-only">
         Work
       </h2>
-      <nav aria-label="Work status" className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-3">
+      <nav aria-label="Work status" className="grid grid-cols-3 gap-1.5 sm:gap-3">
         {lanes.map((key) => {
           const Icon = icons[key];
           const id = 'work-lane-' + key;
@@ -119,9 +132,11 @@ export function WorkBoard({
           );
         })}
       </nav>
-      <div className="mt-4 space-y-1">
-        <h3 className="font-display text-base font-bold">{laneTitles[lane]}</h3>
-        <p className="text-sm admin-text-subtle">{lane === 'handled' && !scheduled ? PAUSED_NOTE : notes[lane]}</p>
+      <div className="mt-4">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h3 className="font-display text-base font-bold">{laneTitles[lane]}</h3>
+          <p className="text-sm admin-text-subtle">{lane === 'handled' && !scheduled ? PAUSED_NOTE : notes[lane]}</p>
+        </div>
         {lane === 'handled' && !scheduled && (
           <p role="status" className={'text-sm font-semibold ' + WARN}>
             {PAUSED}
@@ -139,13 +154,17 @@ export function WorkBoard({
           more={(all, at) => href(lane, all, at)}
         />
       )}
-      <nav aria-label="Review queues" className="mt-4 border-t border-current/10 pt-3">
+      {/* Every queue is a kind above or in the sidebar. Only adding a record starts elsewhere. */}
+      <nav aria-label="Add a record" className="mt-4 border-t border-current/10 pt-3">
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-pine-700">
-          {links.map((link) => (
-            <li key={link.href}>
-              <Link href={link.href} prefetch={false} className="inline-flex min-h-11 items-center hover:underline">
-                {link.label}
-                {link.count !== undefined && <span className="ml-1 tabular-nums">({link.count})</span>}
+          {[
+            ['Add camp', '/admin/camps/new'],
+            ['Add provider', '/admin/providers/new'],
+          ].map(([label, to]) => (
+            <li key={to}>
+              <Link href={to} prefetch={false} className="inline-flex min-h-11 items-center gap-1 hover:underline">
+                <Plus aria-hidden size={15} />
+                {label}
               </Link>
             </li>
           ))}
@@ -181,6 +200,7 @@ function WorkGroups({
         const shown = list.slice(0, open ? EXPANDED : PREVIEW);
         const name = kindTitles[kind].toLowerCase();
         const heading = 'work-' + kind;
+        const KindIcon = kindIcons[kind];
         return (
           <section
             key={kind}
@@ -189,8 +209,12 @@ function WorkGroups({
             className="min-w-0 scroll-mt-24 rounded-2xl border border-current/10 px-3 sm:px-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b border-current/10">
-              <h4 id={heading} className="font-semibold">
-                {kindTitles[kind]} <span className="tabular-nums admin-text-subtle">· {list.length}</span>
+              <h4 id={heading} className="flex items-center gap-2 font-semibold">
+                <KindIcon aria-hidden size={17} className="shrink-0 text-pine-700" />
+                {kindTitles[kind]}
+                <span className="rounded-full bg-pine-100 px-2 text-xs leading-5 tabular-nums text-pine-700">
+                  {list.length}
+                </span>
               </h4>
               <Link
                 href={kindQueues[kind]}
@@ -251,23 +275,89 @@ function WorkGroups({
   );
 }
 
-// One compact row. For staff work the action link is the next step, so it is
-// not repeated as text. Scheduled work names the automatic step instead.
+// Kinds the crawler works on. Only these say when no attempt was recorded.
+// A flag, a lead or a request was never crawled, so the line would be noise.
+const crawled = new Set<WorkKind>(['source', 'listing', 'monitor']);
+
+// One compact row: the name, one line of why, then small marked facts.
+// Each fact keeps its name for screen readers and shows an icon instead.
+// For staff work the action link is the next step, so it is not repeated as
+// text. Scheduled work names the automatic step instead.
+const fact = 'inline-flex min-w-0 items-center gap-1';
 function WorkRow({ item, paused }: { item: WorkItem; paused: boolean }) {
   const { next } = item;
   const title = 'work-item-' + item.key.replace(/\s+/g, '-');
   return (
     <li className="py-2.5 text-sm wrap-anywhere" data-work-kind={item.kind}>
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="min-w-[min(100%,12rem)] flex-1">
-          <p id={title} className="font-semibold">
-            {item.title}
+          <p>
+            <span id={title} className="font-semibold">
+              {item.title}
+            </span>{' '}
+            <span className="text-xs admin-text-subtle">
+              · {item.area ? areaName(item.area) : 'Site-wide'}
+            </span>
           </p>
-          <p className="text-xs admin-text-subtle">
-            {item.area ? areaName(item.area) : 'Site-wide'}
-            {item.urgent && ' · Registration this week'}
-            {item.started && ' · Review started'}
-          </p>
+          <dl className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <div className="basis-full text-sm">
+              <dt className="sr-only">Why</dt>
+              <dd className="min-w-0">{item.why}</dd>
+            </div>
+            {item.urgent && (
+              <div className={fact + ' rounded-lg bg-amber-50 px-2 py-0.5 font-semibold text-amber-800'}>
+                <CalendarClock aria-hidden size={13} className="shrink-0" />
+                Registration this week
+              </div>
+            )}
+            {item.started && (
+              <div className={fact + ' rounded-lg bg-sky-50 px-2 py-0.5 font-semibold text-sky-700'}>
+                <PenLine aria-hidden size={13} className="shrink-0" />
+                Review started
+              </div>
+            )}
+            {item.since && (
+              <div className={fact + ' admin-text-subtle'} title="Open for">
+                <Clock3 aria-hidden size={13} className="shrink-0" />
+                <dt className="sr-only">Open for</dt>
+                <dd>
+                  <time dateTime={item.since.toISOString()}>{age(item.since)}</time>
+                </dd>
+              </div>
+            )}
+            {(item.last || crawled.has(item.kind)) && (
+              <div className={fact + ' admin-text-subtle'} title="Last attempt">
+                <RefreshCw aria-hidden size={13} className="shrink-0" />
+                <dt className="sr-only">Last attempt</dt>
+                <dd className="min-w-0">
+                  {item.last ? (
+                    <>
+                      {item.last.label} ·{' '}
+                      <time dateTime={item.last.at.toISOString()}>{stamp.format(item.last.at)}</time>
+                    </>
+                  ) : (
+                    'None recorded'
+                  )}
+                </dd>
+              </div>
+            )}
+            {next.kind === 'auto' && (
+              <div className={fact + ' basis-full text-sm'} title="Automatic next step">
+                <Bot aria-hidden size={15} className="shrink-0 admin-text-subtle" />
+                <dt className="sr-only">Automatic next step</dt>
+                <dd className="min-w-0">
+                  {paused && <strong className={WARN}>Paused · </strong>}
+                  {next.label}
+                  {next.at && (
+                    <>
+                      {' · '}
+                      <time dateTime={next.at.toISOString()}>{stamp.format(next.at)}</time>
+                    </>
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
         {next.kind === 'action' && (
           <Link
@@ -281,68 +371,41 @@ function WorkRow({ item, paused }: { item: WorkItem; paused: boolean }) {
           </Link>
         )}
       </div>
-      <dl className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-        <div className="flex basis-full gap-1.5 text-sm">
-          <dt className="shrink-0 admin-text-subtle">Why</dt>
-          <dd className="min-w-0">{item.why}</dd>
-        </div>
-        {item.since && (
-          <div className="flex gap-1">
-            <dt className="admin-text-subtle">Open for</dt>
-            <dd>
-              <time dateTime={item.since.toISOString()}>{age(item.since)}</time>
-            </dd>
-          </div>
-        )}
-        <div className="flex min-w-0 gap-1">
-          <dt className="shrink-0 admin-text-subtle">Last attempt</dt>
-          <dd className="min-w-0">
-            {item.last ? (
-              <>
-                {item.last.label} ·{' '}
-                <time dateTime={item.last.at.toISOString()}>{stamp.format(item.last.at)}</time>
-              </>
-            ) : (
-              'None recorded'
-            )}
-          </dd>
-        </div>
-        {next.kind === 'auto' && (
-          <div className="flex basis-full gap-1.5 text-sm">
-            <dt className="inline-flex shrink-0 items-center gap-1 admin-text-subtle">
-              <Bot aria-hidden size={14} className="shrink-0" />
-              Automatic next step
-            </dt>
-            <dd className="min-w-0">
-              {paused && <strong className={WARN}>Paused · </strong>}
-              {next.label}
-              {next.at && (
-                <>
-                  {' · '}
-                  <time dateTime={next.at.toISOString()}>{stamp.format(next.at)}</time>
-                </>
-              )}
-            </dd>
-          </div>
-        )}
-      </dl>
     </li>
+  );
+}
+
+// Older decisions on camps and providers live in one searchable history.
+function HistoryLink() {
+  return (
+    <Link
+      href="/admin/directory?tab=history"
+      prefetch={false}
+      className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-pine-700 hover:underline"
+    >
+      <History aria-hidden size={15} />
+      Full decision history
+    </Link>
   );
 }
 
 function ResolvedList({ items, limit }: { items: Resolution[]; limit: number }) {
   if (!items.length)
     return (
-      <p className="mt-3 rounded-lg border border-current/15 p-4 text-sm">
-        No decisions or automatic fixes were recorded in the last 14 days.
-      </p>
+      <div className="mt-3 rounded-lg border border-current/15 px-4 py-1 text-sm">
+        <p className="pt-3">No decisions or automatic fixes were recorded in the last 14 days.</p>
+        <HistoryLink />
+      </div>
     );
   const automatic = items.filter((item) => item.automatic).length;
   return (
     <div className="mt-3">
-      <p className="text-sm">
-        {items.length >= limit ? 'Latest ' + limit : items.length} · {items.length - automatic} by staff ·{' '}
-        {automatic} automatic
+      <p className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+        <span>
+          {items.length >= limit ? 'Latest ' + limit : items.length} · {items.length - automatic} by staff ·{' '}
+          {automatic} automatic
+        </span>
+        <HistoryLink />
       </p>
       <ol className="mt-2 divide-y divide-current/10">
         {items.map((item) => (

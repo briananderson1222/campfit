@@ -86,7 +86,12 @@ export default async function CoveragePage({
     Icon,
     items: plan.filter((row) => actions.get(row.id)?.group === key),
   }));
+  // Check now, less the listings whose next step is a source check. Source
+  // checks have their own queue, so Work counts the two kinds separately.
+  const checkNow = primary[0].items;
+  const sourceChecks = checkNow.filter((row) => actions.get(row.id)?.action === 'source');
   const filters: [string, string, RefreshRow[]][] = [
+    ['problems', 'Refresh problems', checkNow.filter((row) => actions.get(row.id)?.action !== 'source')],
     ['due', 'Due', plan.filter((r) => r.due)],
     [
       'openings',
@@ -118,8 +123,8 @@ export default async function CoveragePage({
   ];
   if (settings)
     filters.unshift(
-      ['batch', 'Listing checks', batch],
-      ['discovery', 'Date checks', dateBatch(plan, settings.batchSize)],
+      ['batch', 'Daily crawl batch', batch],
+      ['discovery', 'Daily date checks', dateBatch(plan, settings.batchSize)],
     );
   if (view === 'public-failures')
     filters.push([
@@ -227,7 +232,7 @@ export default async function CoveragePage({
             ))}
             {settings && (
               <p className="col-span-full px-2 text-xs admin-text-subtle">
-                Daily limit at 21:00 UTC · {settings.batchSize} listing checks and {settings.batchSize} date
+                Daily limit at 21:00 UTC · {settings.batchSize} crawls and {settings.batchSize} date
                 searches. Temporary date failures can retry at 02:17 UTC.
               </p>
             )}
@@ -253,6 +258,15 @@ export default async function CoveragePage({
           </Link>
         )}
       </div>
+      {selected === 'problems' && (
+        <p className="text-sm admin-text-subtle">
+          The crawler needs a person before it can keep these camps current.{' '}
+          <Link className="underline" href="/admin/crawl-failures">
+            Source checks
+          </Link>{' '}
+          have their own queue · {sourceChecks.length} open
+        </p>
+      )}
       {selected === 'routine' && (
         <p className="text-sm admin-text-subtle">
           No decision needed now. Check times are the earliest eligible Mountain time, subject to daily
@@ -410,7 +424,7 @@ export default async function CoveragePage({
                   <div className="flex gap-x-4 flex-wrap">
                     {target?.[1] !== edit && (
                       <Link prefetch={false} className="underline py-3" href={edit}>
-                        Edit listing
+                        Edit camp
                       </Link>
                     )}
                     {(r.draft || r.visible) && (
@@ -418,9 +432,9 @@ export default async function CoveragePage({
                         prefetch={false}
                         className="underline py-3"
                         href={
-                          '/admin/directory?' +
+                          (r.draft ? '/admin/directory?' : '/admin/camps?') +
                           new URLSearchParams({
-                            tab: r.draft ? 'drafts' : 'season',
+                            ...(r.draft ? { tab: 'drafts' } : { view: 'public' }),
                             community: r.area,
                             q: r.name,
                           })
@@ -431,7 +445,7 @@ export default async function CoveragePage({
                     )}
                     {checks.has(r.id) && target?.[1] !== source && (
                       <Link prefetch={false} className="underline py-3" href={source}>
-                        Check this listing
+                        Check this camp
                       </Link>
                     )}
                     {r.problem && !checks.has(r.id) && target?.[1] !== diagnostic && (
@@ -603,7 +617,7 @@ function DateDetails({ row, admin, year }: { row: RefreshRow; admin: boolean; ye
         </ul>
       )}
       {!published && leads.length > 0 && (
-        <p>Check the exact program and venue before adding sessions in Edit listing.</p>
+        <p>Check the exact program and venue before adding sessions in Edit camp.</p>
       )}
       <DateControls
         choices={
