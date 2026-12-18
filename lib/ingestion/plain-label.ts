@@ -18,3 +18,20 @@ export function plainLabel(excerpt: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const FORM_DATE = String.raw`(?:starts?|begins?|ends?|from|until|to|first day|last day|start date|end date)\s*:?\s*\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?`;
+const FORM_DATES_ONLY = new RegExp(`^(?:${FORM_DATE}\\s*)+$`, "i");
+
+/**
+ * What to call a session. Its cited line is usually a fair name ("Week 2:
+ * June 14-18", "Session 1A"). A form field is not: "Starts: 08/09/27" names
+ * nothing and repeats, in digits, the dates shown beside it. Such a session
+ * is named for its month instead.
+ */
+export function sessionLabel(excerpt: string, startDate: string | null | undefined): string {
+  const label = plainLabel(excerpt);
+  const month = /^\d{4}-(\d{2})-\d{2}/.exec(startDate ?? "")?.[1];
+  return month && FORM_DATES_ONLY.test(label) ? `${MONTHS[Number(month) - 1]} session` : label;
+}
+

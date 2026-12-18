@@ -197,6 +197,16 @@ describe('a session whose year comes from another excerpt', () => {
     expect(rows).toEqual([]);
   });
 
+  it('a session with a first day and no last day is refused at apply with what to do, and nothing is written', async () => {
+    const starts = 'Starts: August 9, 2027';
+    const open = { ...ROW, label: 'Starts: August 9, 2027', startDate: '2027-08-09', endDate: '' };
+    const campId = await seedCamp();
+    await expect(approveAll({ schedules: { old: [], new: [open], confidence: 0.9, excerpt: starts, sourceUrl: URL, mode: 'add_items', rowCitations: [{ excerpt: starts }] } }, campId))
+      .rejects.toThrow(/a first day and no last day \(2027-08-09\)\. Edit the suggestion and add the last day/);
+    const { rows } = await getTestPool().query(`SELECT id FROM "CampSchedule" WHERE "campId" = $1`, [campId]);
+    expect(rows).toEqual([]);
+  });
+
   it('fix round 6: a row with a year citation whose own date line states two years is not attested', async () => {
     const campId = await seedCamp();
     const row = { ...ROW, label: 'Week 6', startDate: '2027-07-19', endDate: '2027-07-23' };

@@ -39,7 +39,7 @@ import type {
 import type { FieldDiff, ProposedChanges } from "@/lib/admin/types";
 import { CAMP_TARGET_SCHEMA, CAMP_FIELD_HINTS, ITEM_FIELD_PATHS } from "./traverse-schema";
 import { assembleItems, meanReportedConfidence, type AssembledItem } from "./traverse-item-grouping";
-import { plainLabel, scheduleRowCitation } from "./traverse-diff-inputs";
+import { plainLabel, scheduleRowCitation, sessionLabel } from "./traverse-diff-inputs";
 import { describeIncompleteness, extractionIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import { normalizeScalar, projectProvenance } from "./diff-policy";
 import { compareValue } from "./lookout-diff-adapter";
@@ -159,7 +159,7 @@ export function itemToProposedChanges(
     changes["schedules"] = {
       old: null,
       new: item.schedules.map((s) => ({
-        label: s.displayLabel ?? plainLabel(s.label),
+        label: s.displayLabel ?? sessionLabel(s.label, s.startDate),
         startDate: s.startDate,
         endDate: s.endDate,
         startTime: s.startTime,

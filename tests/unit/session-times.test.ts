@@ -382,13 +382,33 @@ describe('a time belongs to a session only when the page text settles it', () =>
   // The layout a review found leaking: each card a run of paragraphs, its time on a line of its own.
   const CARDS = `<p>${D1}</p><p>Morning explorers</p><p>9:00 AM - 12:00 PM</p><p>${D2}</p><p>Afternoon makers</p><p>1:00 PM - 4:00 PM</p>`;
 
-  it('H1: cards with each time on its own line: no session gets a time (position does not say whose), full extraction', async () => {
+  // One card's position does not say whose time it is. The whole page does:
+  // no time above the first session and one range under each is a list of
+  // sessions with their hours under them. That is read from the page text,
+  // so it holds whichever times the model returned.
+  it('H1: cards with each time under its dates: each session gets the time under it', async () => {
     const item = await fromHtml(CARDS, [NAME, ...dates, ...time('9:00 AM', '12:00 PM', '9:00 AM - 12:00 PM'), ...time('1:00 PM', '4:00 PM', '1:00 PM - 4:00 PM')]);
-    expect(shape(item)).toEqual([['2027-06-14', null, null], ['2027-06-21', null, null]]);
+    expect(shape(item)).toEqual([['2027-06-14', '9:00 AM', '12:00 PM'], ['2027-06-21', '1:00 PM', '4:00 PM']]);
   });
 
-  it('H1: the same cards with only the first card\'s time extracted: still no time, never the next card\'s', async () => {
+  it('H1: the same cards with only the first card\'s time extracted: the first card gets its own, never the next card\'s', async () => {
     const item = await fromHtml(CARDS, [NAME, ...dates, ...time('9:00 AM', '12:00 PM', '9:00 AM - 12:00 PM')]);
+    expect(shape(item)).toEqual([['2027-06-14', '9:00 AM', '12:00 PM'], ['2027-06-21', null, null]]);
+  });
+
+  it('H1: cards with each time above its dates give no session a time, whichever times were extracted', async () => {
+    const D3 = 'June 28 - July 2, 2027';
+    const above = `<p>9:00 AM - 12:00 PM</p><p>${D1}</p><p>1:00 PM - 4:00 PM</p><p>${D2}</p><p>8:30 AM - 3:00 PM</p><p>${D3}</p>`;
+    const three = [...dates, answer('items[].schedules[].startDate', '2027-06-28', D3), answer('items[].schedules[].endDate', '2027-07-02', D3)];
+    const none = [['2027-06-14', null, null], ['2027-06-21', null, null], ['2027-06-28', null, null]];
+    // With the first time missing from the answer, the other two sit under sessions that are not theirs.
+    expect(shape(await fromHtml(above, [NAME, ...three, ...time('1:00 PM', '4:00 PM', '1:00 PM - 4:00 PM'), ...time('8:30 AM', '3:00 PM', '8:30 AM - 3:00 PM')]))).toEqual(none);
+    expect(shape(await fromHtml(above, [NAME, ...three, ...time('9:00 AM', '12:00 PM', '9:00 AM - 12:00 PM'), ...time('1:00 PM', '4:00 PM', '1:00 PM - 4:00 PM'), ...time('8:30 AM', '3:00 PM', '8:30 AM - 3:00 PM')]))).toEqual(none);
+  });
+
+  it('H1: two times under one session settle nothing for any session', async () => {
+    const item = await fromHtml(`<p>${D1}</p><p>Half day 9:00 AM - 12:00 PM</p><p>Full day 9:00 AM - 3:00 PM</p><p>${D2}</p><p>1:00 PM - 4:00 PM</p>`,
+      [NAME, ...dates, ...time('9:00 AM', '12:00 PM', 'Half day 9:00 AM - 12:00 PM'), ...time('1:00 PM', '4:00 PM', '1:00 PM - 4:00 PM')]);
     expect(shape(item)).toEqual([['2027-06-14', null, null], ['2027-06-21', null, null]]);
   });
 
@@ -398,10 +418,10 @@ describe('a time belongs to a session only when the page text settles it', () =>
     expect(shape(item)).toEqual([['2027-06-14', null, null], ['2027-06-21', null, null]]);
   });
 
-  it('H1: a header-less table laid out cell by cell gives no row a time', async () => {
+  it('H1: a header-less table laid out cell by cell gives each row the time after its dates', async () => {
     const item = await fromHtml(`<table><tr><td>${D1}</td><td>9:00 AM - 12:00 PM</td></tr><tr><td>${D2}</td><td>1:00 PM - 4:00 PM</td></tr></table>`,
       [NAME, ...dates, ...time('9:00 AM', '12:00 PM', '9:00 AM - 12:00 PM'), ...time('1:00 PM', '4:00 PM', '1:00 PM - 4:00 PM')]);
-    expect(shape(item)).toEqual([['2027-06-14', null, null], ['2027-06-21', null, null]]);
+    expect(shape(item)).toEqual([['2027-06-14', '9:00 AM', '12:00 PM'], ['2027-06-21', '1:00 PM', '4:00 PM']]);
   });
 
   it('a 24-hour model answer counts when the cited text states that time with am/pm, and not otherwise', async () => {

@@ -113,8 +113,8 @@ it('leaves a provider’s name, batch support and the unchanged-page fingerprint
   const [first, second] = await batch.extractBatch!([{ content: `**Week 1**${nb}-${nb}June 7-12`, contentType: 'text', targetSchema: schema }, { content: '', contentType: 'text', targetSchema: schema }]);
   expect(first.status === 'fulfilled' && first.value.proposals[1].provenance.excerpt).toBe(`**Week 1**${nb}-${nb}June 7-12`);
   expect(second.status).toBe('rejected');
-  // These values change only with the fingerprint format or READING_RULES_VERSION (now 4). Either makes every listing read once more.
+  // These values change only with the fingerprint format or READING_RULES_VERSION (now 5). Either makes every listing read once more.
   const request = { targetSchema: schema, provider: 'stub' };
-  expect(fingerprintPreparedText('Week 1 - June 7-12', request)).toBe('sha256:d8b7fe5fb6570c76ac3cb919bf8ac0069a969c43c76a22dc712b60a97a5b3b95');
-  expect(fingerprintPreparedText(`Week 1${nb}- June 7-12`, request)).toBe('sha256:65610d860adc57ba4582e0a0b9bfe38fdf7a6519db1153e7209861eafbc41500');
+  expect(fingerprintPreparedText('Week 1 - June 7-12', request)).toBe('sha256:66e3333d1a8110b2da231f309140438f0ebce1aee443bb586e50c5c94df59b59');
+  expect(fingerprintPreparedText(`Week 1${nb}- June 7-12`, request)).toBe('sha256:0479bc64becebabacb0bce077df154e26bd8cc5bbea784455334456580cb2032');
 });
