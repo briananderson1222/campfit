@@ -3,10 +3,12 @@
 const ORDINALS = ["kindergarten", "first", "second", "third", "fourth", "fifth", "sixth",
   "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
 const token = `(?:pre[- ]?k|k|${ORDINALS.join("|")}|(?:1[0-2]|[1-9])(?:st|nd|rd|th)?)`;
-const range = new RegExp(String.raw`\b(${token})(?:\s+grades?)?\s*(?:[-–—]|through|thru|to)\s*(${token})\b`, "gi");
-const additionalGrade = new RegExp(String.raw`^\s*(?:grades?\s*)?(?:,|and|or|&|/|[-–—])\s*(?:(?:and|or)\s+)?(?:grades?\s+)?${token}\b`);
-const precedingGrade = new RegExp(String.raw`\b${token}\s*(?:grades?\s*)?(?:,|and|or|&|/)\s*(?:grades?\s*)?$`);
-const gradeContext = /\b(?:grades?|kindergarten|pre[- ]?k)\b|\bk\s*[-–—]/i;
+// "1st - 6th Graders" names grades as plainly as "1st - 6th grade".
+const gradeWord = "grad(?:es?|ers?)";
+const range = new RegExp(String.raw`\b(${token})(?:\s+${gradeWord})?\s*(?:[-–—]|through|thru|to)\s*(${token})\b`, "gi");
+const additionalGrade = new RegExp(String.raw`^\s*(?:${gradeWord}\s*)?(?:,|and|or|&|/|[-–—])\s*(?:(?:and|or)\s+)?(?:${gradeWord}\s+)?${token}\b`);
+const precedingGrade = new RegExp(String.raw`\b${token}\s*(?:${gradeWord}\s*)?(?:,|and|or|&|/)\s*(?:${gradeWord}\s*)?$`);
+const gradeContext = new RegExp(String.raw`\b(?:${gradeWord}|kindergarten|pre[- ]?k)\b|\bk\s*[-–—]`, "i");
 
 function grade(word: string): number {
   if (word.startsWith("pre")) return -1;
@@ -28,7 +30,7 @@ export function gradeEvidenceMatches(
   const [band] = bands;
   const before = text.slice(0, band.index);
   const after = text.slice(band.index! + band[0].length);
-  if (!/\bgrades?\s*:?\s*$/.test(before) && !/^\s*grades?\b/.test(after) &&
+  if (!/\bgrades?\s*:?\s*$/.test(before) && !/^\s*grad(?:es?|ers?)\b/.test(after) &&
       !/^(?:pre[- ]?k|k|kindergarten)\b/.test(band[1])) return false;
   if (/\bages?\s*:?\s*$/.test(before) || /^\s*(?:years?|yrs?)\b/.test(after)) return false;
   if (additionalGrade.test(after) || precedingGrade.test(before)) return false;

@@ -479,6 +479,58 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   };
 }
 
+/** Where a quote starts in the prepared page, from its `chars:` locator. */
+function startsAt(locator: string | undefined): number | undefined {
+  const match = /^chars:(\d+)-\d+$/.exec(locator ?? "");
+  return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * A long page is read in parts. A part with no heading of its own, such as
+ * the dates and fees further down a camp's page, still comes back as an item,
+ * named after whatever the model found there: the organisation, or a heading
+ * below the dates. Its name is quoted from below its own sessions and fees,
+ * so it is not their heading. The nearest program heading above them is the
+ * one at the top of the page.
+ *
+ * On a page no other listing uses, returns the first program on the page
+ * joined with the sessions, fees and age bands of every such part. Nothing
+ * else a headless part says is taken: its description and links may be about
+ * whatever it was named after. Returns nothing unless every other item is a
+ * headless part read in a different request from the first program.
+ */
+export function joinHeadlessParts(items: AssembledItem[]): AssembledItem | undefined {
+  if (items.length < 2 || items.some(item => item.multiProgram)) return;
+  const placed = items.map(item => ({
+    item,
+    // No name at all is no heading either.
+    at: startsAt(item.scalars.name && !item.scalars.name.refused ? item.scalars.name.locator : undefined),
+    part: item.allProposals[0]?.producedBy?.requestDigest,
+  }));
+  const [program] = placed.filter(entry => entry.at !== undefined).sort((a, b) => a.at! - b.at!);
+  if (!program?.part || typeof program.item.scalars.name!.candidateValue !== "string") return;
+  const rest = placed.filter(entry => entry !== program);
+  const under = (entry: typeof program) => (row: { locator: string }) => {
+    const at = startsAt(row.locator);
+    return at !== undefined && at > program.at! && (entry.at === undefined || at < entry.at);
+  };
+  for (const entry of rest) {
+    const rows = [...entry.item.schedules, ...(entry.item.partialSchedules ?? []), ...entry.item.pricing];
+    if (!entry.part || entry.part === program.part || !rows.length || !rows.every(under(entry))) return;
+  }
+  return combineOwnPageItems(
+    [program.item, ...rest.map(entry => ({
+      ...entry.item,
+      scalars: { name: program.item.scalars.name },
+      conflictingValues: {},
+      ageGroups: entry.item.ageGroups.filter(under(entry)),
+      campTypes: [],
+      categories: [],
+    }))],
+    program.item.scalars.name!.candidateValue,
+  );
+}
+
 /** A heading staff copied from the provider's page, or nothing usable. */
 export function staffHeading(value: string | null | undefined) {
   const heading = value?.trim();
@@ -522,6 +574,7 @@ type ItemSelection =
  *    requested camp (mirrors the retired legacy per-camp extractor's
  *    behavior, which had no multi-item concept at all).
  *  - Repeated name-only headings on independent chunks of a unique URL may be ignored.
+ *  - On a unique URL, sessions and fees quoted from above their own item's name join the program at the top of the page.
  *  - Other multi-item pages: matched by normalized-name equality against the KNOWN camp's
  *    OWN name (not a DB-wide lookup). Exactly one match wins; zero or
  *    multiple matches fail as `ambiguous-multi-item` rather than silently
@@ -558,7 +611,7 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     return { item: items[0] };
   }
   if (!sharedPage) {
-    const program = singleProgramWithRepeatedHeading(items);
+    const program = singleProgramWithRepeatedHeading(items) ?? joinHeadlessParts(items);
     if (program) return { item: program };
   }
   const targetNorm = normalizeItemName(campName);
