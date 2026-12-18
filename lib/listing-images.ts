@@ -118,3 +118,20 @@ export async function imageLinkPreview(scope?: string[], limit = 120) {
   ]);
   return { counts, listings };
 }
+
+export type ListingPicture = { url: string; alt: string | null };
+
+/**
+ * The pictures each public listing has, by camp id: a list, so a listing can
+ * carry more than one later. Callers decide who may see them
+ * (listing-pictures-audience.ts).
+ */
+export async function listingPictures(): Promise<Record<string, ListingPicture[]>> {
+  const { rows } = await getPool().query<{ id: string; url: string; alt: string | null }>(
+    `SELECT c.id, l.url, l.alt FROM "Camp" c JOIN "ListingImageLink" l ON l.camp=c.id
+    WHERE ${PUBLIC_CAMP_SQL} AND l.url IS NOT NULL ORDER BY c.id`,
+  );
+  const pictures: Record<string, ListingPicture[]> = {};
+  for (const row of rows) (pictures[row.id] ??= []).push({ url: row.url, alt: row.alt });
+  return pictures;
+}

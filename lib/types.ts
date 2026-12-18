@@ -141,6 +141,8 @@ export interface Camp {
   pricing: CampPricing[];
   /** Path of the provider's copied site icon on CampFit, when one is on file. */
   providerIcon?: string | null;
+  /** The provider record's name. Matched against to title a listing, never shown (lib/listing-title.ts). */
+  providerName?: string | null;
 }
 
 export interface Provider {

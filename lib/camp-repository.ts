@@ -49,13 +49,25 @@ export const CAMP_COLLECTIONS_SQL = `
     ), '[]') AS "pricing"
 `;
 
+// A provider's listings spell its name one way: the spelling most of them use
+// ("Dream Big Day Camp", not "Dream BIG Day Camp" on two of them). A listing
+// with no organization name is not given one.
+const ORGANIZATION_KEY = (column: string) => `lower(regexp_replace(${column}, '[^[:alnum:]]', '', 'g'))`;
+const ORGANIZATION_SQL = `COALESCE((
+    SELECT trim(o."organizationName") FROM "Camp" o
+    WHERE c."providerId" IS NOT NULL AND o."providerId" = c."providerId" AND o."archivedAt" IS NULL
+      AND ${ORGANIZATION_KEY('o."organizationName"')} = ${ORGANIZATION_KEY('c."organizationName"')}
+    GROUP BY trim(o."organizationName") ORDER BY count(*) DESC, trim(o."organizationName") LIMIT 1
+  ), NULLIF(trim(c."organizationName"), ''))`;
+
 const CAMPS_WITH_RELATIONS_SQL = `
   SELECT
     c.id, c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, NULL::text AS notes, c."campType", c.category,
     c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
     c."interestingDetails", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
     c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
-    c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", c."organizationName", c."providerId",
+    c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", ${ORGANIZATION_SQL} AS "organizationName", c."providerId",
+    (SELECT NULLIF(trim(p.name), '') FROM "Provider" p WHERE p.id = c."providerId") AS "providerName",
     c."campTypes", c."categories", c.state, c.zip,
     c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
     c."registrationOpenDate"::text AS "registrationOpenDate",

@@ -1,12 +1,12 @@
 "use client";
 
 import { distanceLabel, type Nearby } from '@/lib/geo/nearby';
-import { ProviderName } from "./provider-name";
+import { ListingName, ProviderName } from "./provider-name";
 
 import { venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import type { BrowseCamp } from "@/lib/browse-camp";
-import { sessionDateRange, formatRegistrationDate } from "@/lib/date-format";
+import { sessionDateRange } from "@/lib/date-format";
 import { aftercareEnd } from '@/lib/aftercare';
 import { scheduleSummary, sessionHours } from "@/lib/public-availability";
 import {
@@ -17,20 +17,21 @@ import {
 import {
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek,
   CATEGORY_LABELS,
-  STATUS_CONFIG,
   CAMP_TYPE_LABELS,
   primaryCategory,
   primaryCampType,
 } from "@/lib/types";
-import { cn, priceUnit, formatCurrency, lowestRate, getAgeRangeSummary } from "@/lib/utils";
+import { priceUnit, formatCurrency, lowestRate, getAgeRangeSummary } from "@/lib/utils";
 import { CompareButton } from "@/components/compare-button";
 import { DateEvidence } from "./date-evidence";
+import { RegistrationPill } from "./registration-pill";
 import { ConfirmLine } from "./listing-confidence";
 import { seasonSessions } from "@/lib/season-coverage";
 import { useCommunity } from "@/lib/community-context";
 import { SaveButton } from "@/components/save-button";
 import { ProviderIcon } from "@/components/provider-icon";
 import { routes } from "@/lib/routes";
+import { ListingPicture } from "@/components/listing-picture";
 
 export function CampCard({ near, camp, dates, weeklyOnly }: {
   near?: Nearby;
@@ -40,8 +41,6 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
   const lowestPrice = lowestRate(camp.pricing, weeklyOnly ? "PER_WEEK" : undefined);
   const ageRange = getAgeRangeSummary(camp.ageGroups);
   const pending = !seasonSessions(camp).length;
-  const effectiveStatus = camp.registrationStatus;
-  const status = STATUS_CONFIG[effectiveStatus];
   const campCategory = primaryCategory(camp);
   const campTypeVal = primaryCampType(camp);
   const weeksAvailable = SUMMER_WEEKS.filter(week => scheduledInWeek({ schedules: dates }, week)).length;
@@ -52,15 +51,20 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
 
   return (
     <div className="camp-card group flex flex-col min-w-0 wrap-anywhere">
+      <Link prefetch={false} href={detail} tabIndex={-1} aria-hidden className="block">
+        <ListingPicture campId={camp.id} variant="card" />
+      </Link>
       <div className="p-4 sm:p-5 flex flex-col flex-1">
-        <div className="absolute right-3 top-3">
+        {/* Save and compare sit in the corner, so neither needs a row of its own. */}
+        <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
           <SaveButton campId={camp.id} size="md" />
+          <CompareButton slug={camp.slug} iconOnly />
         </div>
         <Link prefetch={false} href={detail} className="block">
           <div className="flex items-start gap-3 pr-12">
             <ProviderIcon src={camp.providerIcon} />
             <h3 className="min-w-0 font-display font-bold text-xl text-bark-700 dark:text-cream-200 leading-snug group-hover:text-pine-600 dark:group-hover:text-pine-200 transition-colors">
-              {camp.name}
+              <ListingName camp={camp} />
             </h3>
           </div>
           <div className="pr-12 mb-2"><ProviderName camp={camp} /></div>
@@ -71,15 +75,11 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
             {near && camp.location && <span className="font-semibold text-pine-700 dark:text-pine-200">{distanceLabel(near, camp.location)}</span>}
             <span>{CATEGORY_LABELS[campCategory]} · {CAMP_TYPE_LABELS[campTypeVal]}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className={cn("badge badge-contrast max-w-full whitespace-normal", status.color)}>
-              {effectiveStatus === "COMING_SOON" && camp.registrationOpenDate
-                ? `Opens ${formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}`
-                : status.label}
-            </span>
-            <DateEvidence camp={camp} dates={dates} />
-          </div>
         </Link>
+        <div className="flex flex-wrap items-center gap-2 mb-3 pr-12">
+          <RegistrationPill camp={camp} />
+          <DateEvidence camp={camp} dates={dates} />
+        </div>
         {/* The card already says when dates, ages, price or registration are missing. */}
         <ConfirmLine camp={camp} sessions={dates} className="-mt-1 mb-3"
           omit={["dates-pending", "ages", "price", "registration"]} />
@@ -127,11 +127,12 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 pt-2 border-t border-cream-300/60 dark:border-cream-300/45 text-xs">
-          <CompareButton slug={camp.slug} className="mr-auto min-h-11" />
-          {summary.earlyDropOff && <span className="inline-flex gap-1 items-center"><Sunrise size={15} aria-hidden/>Early drop-off</span>}
-          {camp.lunchIncluded && camp.schedules.length > 0 && <span className="inline-flex gap-1 items-center"><UtensilsCrossed size={15} aria-hidden/>Check lunch by session</span>}
-        </div>
+        {(summary.earlyDropOff || (camp.lunchIncluded && camp.schedules.length > 0)) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 pt-2 border-t border-cream-300/60 dark:border-cream-300/45 text-xs">
+            {summary.earlyDropOff && <span className="inline-flex min-h-8 gap-1 items-center"><Sunrise size={15} aria-hidden/>Early drop-off</span>}
+            {camp.lunchIncluded && camp.schedules.length > 0 && <span className="inline-flex min-h-8 gap-1 items-center"><UtensilsCrossed size={15} aria-hidden/>Check lunch by session</span>}
+          </div>
+        )}
       </div>
     </div>
   );

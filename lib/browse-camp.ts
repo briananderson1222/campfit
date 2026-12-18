@@ -13,6 +13,7 @@ export function browseCamp(camp: Camp) {
   } = camp;
   return {
     ...(camp.providerIcon ? { providerIcon: camp.providerIcon } : {}),
+    ...(camp.providerName ? { providerName: camp.providerName } : {}),
     communitySlug: camp.communitySlug, id, slug, name, description, organizationName, category, categories, campType, campTypes,
     city, neighborhood, lunchIncluded, registrationStatus, registrationOpenDate,
     registrationOpenTime, dataConfidence, lastVerifiedAt, schedules,
@@ -22,7 +23,7 @@ export function browseCamp(camp: Camp) {
   };
 }
 
-export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' | 'communitySlug' | 'providerIcon'> & { providerIcon?: string | null } & { communitySlug?: string } & Pick<Camp, 'organizationName'> & { location?: VenuePoint; dateChecks?: Record<string,string> };
+export type BrowseCamp = Omit<ReturnType<typeof browseCamp>, 'organizationName' | 'communitySlug' | 'providerIcon' | 'providerName'> & { providerIcon?: string | null; providerName?: string | null } & { communitySlug?: string } & Pick<Camp, 'organizationName'> & { location?: VenuePoint; dateChecks?: Record<string,string> };
 
 // Only the first linked session in each week is rendered in the calendar.
 // Resolve the anchors once on the server instead of shipping every schedule.
@@ -38,7 +39,7 @@ export function calendarCamp(camp: BrowseCamp) {
   });
   return {
     ...(care.length ? { care } : {}),
-    location: camp.location, id, slug, name, organizationName: camp.organizationName, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
+    location: camp.location, id, slug, name, organizationName: camp.organizationName, providerName: camp.providerName, communitySlug:camp.communitySlug, city: venueCity(camp), category, categories, campType, campTypes, dataConfidence, lastVerifiedAt,
     ageGroups: camp.ageGroups.map(({minAge,maxAge,minGrade,maxGrade}) => ({minAge,maxAge,minGrade,maxGrade})),
     anchors: SUMMER_WEEKS.map(week => camp.schedules.find(s =>
       s.startDate && s.startDate <= week.end && (s.endDate || s.startDate) >= week.start)?.id ?? null),

@@ -1,6 +1,6 @@
 "use client";
 
-import { ProviderName } from "./provider-name";
+import { ListingName, ProviderName } from "./provider-name";
 
 import { InviteParents } from "@/components/invite-parents";
 import { useState, useCallback, useEffect } from "react";
@@ -197,7 +197,7 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                         href={routes.campDetail(camp.communitySlug, camp.slug)}
                         className="font-display font-bold text-bark-700 hover:text-pine-600 transition-colors leading-tight block"
                       >
-                        {camp.name}
+                        <ListingName camp={camp} />
                       </Link>
                       <ProviderName camp={camp} />
                       {venueLabel(camp) && (
