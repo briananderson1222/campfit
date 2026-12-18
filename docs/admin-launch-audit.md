@@ -26,6 +26,12 @@ The website has no browser. A page that only shows its camps after JavaScript ru
 
 Ask “How did those links go?” or choose **Added links** to see each link, the camps it drafted and how each first crawl went. No model reads the links you paste.
 
+### When a camp's details are on several pages
+
+Open the camp and find **Source pages**. The first link is the camp's main page. Choose **Add a page** for a dates page, a rates page or a PDF price grid, up to three. The next crawl reads them together, and each suggested value shows the page it was read from. When a crawl finds no sessions and the site links to a dates or rates page, the crawl log names the link to add. Sessions or prices are taken whole from one page, and a page you added comes before the main page. Remove a page that no longer applies; if any page cannot be opened the crawl fails and names it.
+
+A link to an image or a scanned PDF has no text to read. CampFit says so and reads nothing from it. Open the file, then add a screenshot or its pasted text as a source on the camp.
+
 ### Correct a listing
 
 On a camp or camp proposal, site admins can type “Change the city to Boulder” or ask for an update in your own words. Choose **Preview edit** to compare the old and new values and see pending reviews. Check the confirmation and save. The change affects the record immediately, leaves its publication status alone and withdraws verification for the field. Another edit to the record invalidates the preview. Each preview is logged with the proposed value and expires in 15 minutes.

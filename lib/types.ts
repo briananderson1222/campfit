@@ -133,6 +133,8 @@ export interface Camp {
   providerId?: string | null;
   /** Staff only: this program's heading on the provider's page. Never selected by public queries. */
   programHeading?: string | null;
+  /** Staff only: the camp's further source pages (lib/ingestion/source-pages.ts). */
+  morePages?: string[];
 
   ageGroups: CampAgeGroup[];
   schedules: CampSchedule[];

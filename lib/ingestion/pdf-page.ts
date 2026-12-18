@@ -197,21 +197,31 @@ async function parse(bytes: Uint8Array): Promise<string | null> {
 type PdfAwareResponse = { status: number; headers: { get(name: string): string | null }; url?: string; redirected?: boolean; text(): Promise<string>; arrayBuffer?(): Promise<ArrayBuffer> };
 
 /**
- * Wraps a fetch so a PDF answers as the HTML page above. Everything else
- * passes through untouched, including a PDF that could not be read, which
- * the caller then reports as it always has.
+ * What a site answers for a picture, a recording, a download, or a PDF: a
+ * file, not a page of words.
+ */
+const FILE = /^\s*(?:(?:image|audio|video|font)\/|application\/(?:pdf|zip|gzip|x-zip-compressed|octet-stream|msword|vnd\.ms-|vnd\.openxmlformats-))/i;
+
+/** The status a file with no text to read is answered with: "unsupported media type". */
+export const NO_TEXT_STATUS = 415;
+
+/**
+ * Wraps a fetch so a PDF answers as the HTML page above. A file with no text
+ * to read (an image, a scanned PDF, a download) answers as "unsupported media
+ * type" with no body, so its bytes are never sent to a model as if they were
+ * words. Everything else passes through untouched.
  */
 export function readingPdfs<Args extends unknown[], R extends PdfAwareResponse>(fetch: (...args: Args) => Promise<R>): (...args: Args) => Promise<R> {
   return async (...args) => {
     const response = await fetch(...args);
-    if (response.status !== 200 || !/\bapplication\/pdf\b/i.test(response.headers.get("content-type") ?? "") || !response.arrayBuffer) return response;
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    const html = await pdfToHtml(bytes);
-    const body = html === null ? bytes : new TextEncoder().encode(html);
-    const type = html === null ? response.headers.get("content-type") : "text/html; charset=utf-8";
-    const headers = { get: (name: string) => (name.toLowerCase() === "content-type" ? type : name.toLowerCase() === "content-length" ? String(body.byteLength) : response.headers.get(name)) };
+    const sent = response.headers.get("content-type") ?? "";
+    if (response.status !== 200 || !FILE.test(sent)) return response;
+    const html = /^\s*application\/pdf\b/i.test(sent) && response.arrayBuffer ? await pdfToHtml(new Uint8Array(await response.arrayBuffer())) : null;
+    const body = html === null ? new Uint8Array() : new TextEncoder().encode(html);
+    const type = html === null ? "text/plain; charset=utf-8" : "text/html; charset=utf-8";
+    const headers = { get: (name: string) => (name.toLowerCase() === "content-type" ? type : name.toLowerCase() === "content-length" ? String(body.byteLength) : html === null ? null : response.headers.get(name)) };
     return {
-      status: response.status, url: response.url, redirected: response.redirected, headers,
+      status: html === null ? NO_TEXT_STATUS : response.status, url: response.url, redirected: response.redirected, headers,
       text: async () => new TextDecoder().decode(body),
       arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer,
     } as unknown as R;

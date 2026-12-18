@@ -43,7 +43,7 @@ export const REGISTRATION_ENDED_SQL = `(c."registrationSeason" < registration_se
   AND coalesce(c."registrationOpenDate" >= ${today}, false) IS FALSE
   AND coalesce(c."registrationCloseDate" >= ${today}, false) IS FALSE)`;
 export const SOURCE_CHANGED_SQL = `EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
-    AND fix."fieldName" IN ('websiteUrl','programHeading') AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt"))`;
+    AND fix."fieldName" IN ('websiteUrl','programHeading','morePages') AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt"))`;
 export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
   OR ${OPENING_DUE_SQL}
   OR ${SOURCE_CHANGED_SQL})

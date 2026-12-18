@@ -63,6 +63,9 @@ import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
 import { computeDiff, computeOverallConfidence } from "./diff-engine";
 import { withholdDecidedChanges, type DecidedFieldSource, type KeptField } from "./decided-changes";
 import type { IngestionSourceConfig } from "./sources";
+import { pageAt } from "./page-openings";
+import { readingPagesApart } from "./pages-apart";
+import { MAX_MORE_PAGES, pageKey } from "@/lib/admin/more-pages-input";
 
 
 export interface TraverseRecrawlOptions {
@@ -80,6 +83,12 @@ export interface TraverseRecrawlOptions {
   campName: string;
   /** A provider page already linked to several listings needs a positive name match. */
   sharedPage?: boolean;
+  /**
+   * The camp's further pages (`Camp.morePages`, source-pages.ts), read with
+   * the main page as one record. `shared` is true for a page another listing
+   * also uses: there, only a program named like this camp is this camp's.
+   */
+  morePages?: readonly { url: string; shared?: boolean }[];
   catalog?: boolean;
   /**
    * Early scheduled recheck: ask only for these review facts and propose
@@ -658,6 +667,107 @@ export function headedProgram(items: AssembledItem[], pageNames: readonly string
   };
 }
 
+const samePage = (a: string, b: string) => pageKey(a) === pageKey(b);
+
+/** One of a listing's pages as a read holds it: 0 is the main page. */
+interface ReadPage { url: string; start: number; names: readonly string[]; shared: boolean }
+
+const LISTS = ["schedules", "pricing", "ageGroups"] as const;
+const LIST_WORDS = { schedules: "sessions", pricing: "prices", ageGroups: "age groups" } as const;
+const LIST_HELD = {
+  schedules: /^(Schedule|sessions) change withheld/,
+  pricing: /pric\w* (change )?withheld/i,
+  ageGroups: /^(Eligibility|Age group) change withheld/,
+} as const;
+
+/**
+ * A camp read from several pages (source-pages.ts). The model's items are
+ * sorted by the page their name is quoted from, and each page is then asked
+ * the question a single page is asked: which of these is this camp?
+ *
+ * The answers are one camp. What the main page says about the camp stands,
+ * and a further page fills in what it leaves out. A list (sessions, prices,
+ * age groups) is never mixed: it is taken whole from one page, and a page a
+ * person added for this camp comes before the main page, because a main page
+ * that says "June 7 to August 13" and a dates page that lists ten weeks are
+ * not eleven sessions. `listPages` says which page each list came from.
+ *
+ * Fails only as a single page would: no item at all, or a main page whose
+ * programs cannot be told apart. A further page whose programs cannot be
+ * told apart is left out and named in `unmatched`.
+ */
+export function selectAcrossPages(
+  items: AssembledItem[],
+  pages: readonly ReadPage[],
+  campName: string,
+  heading?: string,
+): { selection: ItemSelection; listPages: Partial<Record<(typeof LISTS)[number], number>>; unmatched: string[] } {
+  const starts = pages.slice(1).map(page => page.start);
+  const on = (locator: string | undefined) => { const at = startsAt(locator); return at === undefined ? 0 : pageAt(starts, at); };
+  const home = (item: AssembledItem) => on(item.scalars.name && !item.scalars.name.refused
+    ? item.scalars.name.locator : item.allProposals[0]?.provenance.locator);
+  const chosen: AssembledItem[] = [];
+  const unmatched: string[] = [];
+  for (const [index, page] of pages.entries()) {
+    const here = items.filter(item => home(item) === index);
+    if (!here.length) continue;
+    const selection = selectTargetItem(here, campName, page.shared, index === 0 ? heading : undefined, page.names);
+    if ("item" in selection) chosen.push(selection.item);
+    else if (index === 0) return { selection, listPages: {}, unmatched };
+    else unmatched.push(page.url);
+  }
+  if (!chosen.length) {
+    return { selection: selectTargetItem([], campName), listPages: {}, unmatched };
+  }
+  const listPages: Partial<Record<(typeof LISTS)[number], number>> = {};
+  const rows = (item: AssembledItem, list: (typeof LISTS)[number]): { locator: string }[] =>
+    list === "schedules" && !item.schedules.length ? item.partialSchedules ?? [] : item[list];
+  // A further page first, in the order a person listed them; the main page last.
+  const rank = (page: number) => (page === 0 ? pages.length : page);
+  const first = chosen[0];
+  const merged: AssembledItem = { ...first, scalars: { ...first.scalars }, droppedEntries: [...first.droppedEntries] };
+  for (const item of chosen.slice(1)) {
+    for (const [field, value] of Object.entries(item.scalars) as [keyof AssembledItem["scalars"], FieldProposalOf][]) {
+      if (field !== "name" && value && !value.refused && !merged.scalars[field]) merged.scalars[field] = value;
+    }
+  }
+  let warnings = chosen.flatMap(item => item.operatorWarnings);
+  for (const list of LISTS) {
+    const stated = chosen.filter(item => rows(item, list).length)
+      .map(item => ({ item, page: on(rows(item, list)[0]!.locator) }))
+      .sort((a, b) => rank(a.page) - rank(b.page));
+    if (!stated.length) continue;
+    const from = stated[0]!;
+    listPages[list] = from.page;
+    if (list === "schedules") {
+      merged.schedules = from.item.schedules;
+      if (from.item.partialSchedules) merged.partialSchedules = from.item.partialSchedules; else delete merged.partialSchedules;
+    } else if (list === "pricing") merged.pricing = from.item.pricing;
+    else merged.ageGroups = from.item.ageGroups;
+    for (const other of stated.slice(1)) {
+      if (other.page === from.page) continue;
+      merged.droppedEntries.push(`The ${LIST_WORDS[list]} were read from ${pages[from.page]!.url}. ${pages[other.page]!.url} also gives ${rows(other.item, list).length}, which were left out: a list is taken from one page.`);
+      // What that page could not read no longer decides this list.
+      warnings = warnings.filter(warning => !other.item.operatorWarnings.includes(warning) || !LIST_HELD[list].test(warning));
+    }
+  }
+  if (chosen.length > 1) {
+    const once = <Row extends { value: string }>(all: Row[]) => all.filter((row, index) => all.findIndex(other => other.value === row.value) === index);
+    merged.campTypes = once(chosen.flatMap(item => item.campTypes));
+    merged.categories = once(chosen.flatMap(item => item.categories));
+    merged.refusedValues = Object.assign({}, ...chosen.map(item => item.refusedValues));
+    merged.conflictingValues = Object.fromEntries(chosen.flatMap(item => Object.entries(item.conflictingValues))
+      .filter(([field]) => !merged.scalars[field as keyof AssembledItem["scalars"]]));
+    merged.droppedEntries = [...new Set([...merged.droppedEntries, ...chosen.slice(1).flatMap(item => item.droppedEntries)])];
+    merged.warnings = [...new Set(chosen.flatMap(item => item.warnings))];
+    merged.allProposals = chosen.flatMap(item => item.allProposals);
+  }
+  merged.operatorWarnings = [...new Set(warnings)];
+  return { selection: { item: merged }, listPages, unmatched };
+}
+
+type FieldProposalOf = NonNullable<AssembledItem["scalars"][keyof AssembledItem["scalars"]]>;
+
 /** A heading staff copied from the provider's page, or nothing usable. */
 export function staffHeading(value: string | null | undefined) {
   const heading = value?.trim();
@@ -829,6 +939,8 @@ export async function runTraverseRecrawlForCamp(
   const venue = venueHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
   // A reviewed reader binds an exact page, listing and heading.
   const reviewed = venue ?? providerHeading(opts.websiteUrl, opts.current.communitySlug, opts.current.slug, opts.campName);
+  // A reviewed reader is bound to one exact page.
+  const morePages = reviewed ? [] : (opts.morePages ?? []).filter(page => !samePage(page.url, opts.websiteUrl)).slice(0, MAX_MORE_PAGES);
   // Otherwise staff may have copied this program's heading from the page.
   const heading = reviewed ?? staffHeading(opts.current.programHeading);
   // A focused read is never broadened. The caller has already excluded these.
@@ -846,12 +958,14 @@ export async function runTraverseRecrawlForCamp(
   // identical jobs, retain the real snapshot reference and count spend once.
   const cache = opts.sharedPage && !opts.priorContentFingerprint && !opts.askAgain ? opts.pageCache : undefined;
   // Different scopes never share a read, in either direction.
-  const key = JSON.stringify([src.url, src.render, src.catalog, facts, venue ? venueReader : opts.provider.name, opts.responseLimit, opts.partSize ?? null, extraFieldHints]);
+  const key = JSON.stringify([src.url, src.render, src.catalog, facts, venue ? venueReader : opts.provider.name, opts.responseLimit, opts.partSize ?? null, extraFieldHints, morePages.map(page => page.url)]);
   const cached = cache?.get(key);
   // The admin route has 300 seconds for fetch, model calls and persistence.
   // Relay forwards this signal to the SDK or CLI process group. Start the
   // clock on the first model call so fetch failures remain distinguishable.
   let deadline: AbortSignal | undefined;
+  // Each page of a listing is read as it would be alone (pages-apart.ts).
+  const model = morePages.length ? readingPagesApart(opts.provider) : opts.provider;
   const fetchResult = cached ?? await runTraverseFetchAndAssemble(src, {
     provider: {
       name: opts.provider.name,
@@ -859,7 +973,7 @@ export async function runTraverseRecrawlForCamp(
         deadline ??= AbortSignal.timeout(opts.extractionTimeoutMs ?? 150_000);
         const signal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline;
         signal.throwIfAborted();
-        return opts.provider.extract({ ...input, signal });
+        return model.extract({ ...input, signal });
       },
     },
     store: opts.store,
@@ -879,6 +993,7 @@ export async function runTraverseRecrawlForCamp(
     selectProvider: venue ? venueProgramProvider : reviewed ? priorGuideProvider : undefined,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,
+    ...(morePages.length ? { morePages: morePages.map(page => page.url) } : {}),
     extraFieldHints,
     maxContentChars: opts.maxContentChars,
     maxProviderCalls: opts.maxProviderCalls,
@@ -960,9 +1075,18 @@ export async function runTraverseRecrawlForCamp(
   }
 
   const agesOnly = fetchResult.model === sectionReader;
+  // The record's further pages count only when each is one this camp was
+  // given: a page cannot name another address as the source of its own text.
+  const given = new Map(morePages.map(page => [page.url, page.shared === true]));
+  const further = (fetchResult.morePages ?? []).every(page => given.has(page.url)) ? fetchResult.morePages ?? [] : [];
+  const pages: ReadPage[] = [
+    { url: opts.websiteUrl, start: 0, names: fetchResult.pageNames ?? [], shared: opts.sharedPage === true },
+    ...further.map(page => ({ url: page.url, start: page.start, names: page.names, shared: given.get(page.url) === true })),
+  ];
+  const across = pages.length > 1 ? selectAcrossPages(fetchResult.items, pages, opts.campName, heading) : undefined;
   let selection: ItemSelection = agesOnly && (fetchResult.incomplete || !completeProgramAges(fetchResult.items))
     ? { reason: "ambiguous-multi-item", detail: "Could not pair every program heading with a single age range. Check the city’s camp descriptions before retrying." }
-    : checkProgram(selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading, fetchResult.pageNames), opts.current);
+    : checkProgram(across?.selection ?? selectTargetItem(fetchResult.items, opts.campName, opts.sharedPage, heading, fetchResult.pageNames), opts.current);
   if (venue && (fetchResult.model !== venueReader || fetchResult.incomplete ||
       primaryCampType(opts.current) !== "SUMMER_DAY" || opts.current.city?.trim().toLowerCase() !== "brighton" ||
       opts.current.schedules.some(week => !week.startDate?.startsWith(summerYear(new Date()) + "-")) ||
@@ -1044,6 +1168,35 @@ export async function runTraverseRecrawlForCamp(
     : withholdDecidedChanges(withheld.changes, opts.fieldSources ?? {}, completeReadFingerprint, opts.campId, opts.reviewKept ?? {});
   const proposedChanges = decided.changes;
   if (facts) for (const field of Object.keys(proposedChanges)) if (!facts.includes(field)) delete proposedChanges[field];
+  // Every fact names the page it was read from, by where its quote sits.
+  const pageNotes: string[] = [];
+  if (across) {
+    const starts = pages.slice(1).map(page => page.start);
+    for (const diff of Object.values(proposedChanges)) {
+      const at = startsAt(diff.locator ?? diff.rowCitations?.[0]?.locator);
+      if (at !== undefined) diff.sourceUrl = pages[pageAt(starts, at)]!.url;
+    }
+    // A list the listing took from one of its further pages is not replaced
+    // by another page's list on a read where that page gave none: the page is
+    // still the camp's, and what it listed may only have been missed.
+    const rank = (page: number) => (page === 0 ? pages.length : page);
+    for (const list of LISTS) {
+      const diff = proposedChanges[list];
+      const approvedFrom = (opts.fieldSources?.[list] as { sourceUrl?: string } | undefined)?.sourceUrl;
+      const was = pages.findIndex((page, index) => index > 0 && page.url === approvedFrom);
+      const now = across.listPages[list];
+      if (!diff || diff.mode === "populate" || was < 0 || now === undefined || rank(now) <= rank(was)) continue;
+      delete proposedChanges[list];
+      pageNotes.push(`${list} change withheld: this listing’s ${LIST_WORDS[list]} were approved from ${approvedFrom}, which gave none this time. The ${Array.isArray(diff.new) ? diff.new.length : ""} read from ${pages[now]!.url} were not proposed in their place. Check that page, or remove it from the camp’s pages.`.replace("  ", " "));
+    }
+    for (const url of across.unmatched) {
+      pageNotes.push(`${url} lists several programs and none could be matched to this camp, so nothing was taken from it. Give the camp the page’s own heading for it, or remove the page from the camp’s pages.`);
+    }
+    const quoted = new Set(item.allProposals.map(proposal => { const at = startsAt(proposal.provenance.locator); return at === undefined ? 0 : pageAt(starts, at); }));
+    for (const [index, page] of pages.entries()) {
+      if (index > 0 && !quoted.has(index) && !across.unmatched.includes(page.url)) pageNotes.push(`Nothing about this camp was read from ${page.url} this time.`);
+    }
+  }
   // Keep a prior-season link with the fields it can affect. A reviewer
   // opening the proposal directly may never see the original crawl log.
   // The municipal guide can still advertise last summer as open.
@@ -1074,11 +1227,13 @@ export async function runTraverseRecrawlForCamp(
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),
     ...withheld.warnings,
     ...decided.warnings,
+    ...pageNotes,
     ...item.operatorWarnings,
     ...(fetchResult.unreadDates ? [unreadDatesNote(fetchResult.unreadDates)] : []),
     // The listing has no sessions and this page gave none, but the site keeps a page for them.
     ...(fetchResult.datesPage && !opts.current.schedules.length && !item.schedules.length && !item.partialSchedules?.length
-      ? [`This page lists no sessions. The site links to “${fetchResult.datesPage.label}”: ${fetchResult.datesPage.url} . If that page gives this camp’s dates, set it as the camp’s website and crawl again.`]
+        && !pages.some(page => samePage(page.url, fetchResult.datesPage!.url))
+      ? [`No sessions were read. The site links to “${fetchResult.datesPage.label}”: ${fetchResult.datesPage.url} . If that page gives this camp’s dates, add it to the camp’s pages and crawl again.`]
       : []),
   ];
 
@@ -1108,6 +1263,8 @@ export async function runTraverseRecrawlForCamp(
       ...(facts ? { factScope: facts } : {}),
       itemWarnings: item.warnings,
       warnings: fetchResult.warnings,
+      // Every page this record was read from, the main page first.
+      ...(pages.length > 1 ? { sourcePages: pages.map(page => page.url) } : {}),
       ...(fetchResult.incomplete ? { incomplete: fetchResult.incomplete } : {}),
       ...(withheld.withheldFields.length > 0 ? { withheldListFields: withheld.withheldFields } : {}),
       ...(withheld.populatedFields.length > 0 ? { populatedListFields: withheld.populatedFields } : {}),

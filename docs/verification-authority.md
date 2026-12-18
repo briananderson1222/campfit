@@ -520,6 +520,11 @@ the clear reading does not.
   line above the session that clearly states it and states no date. Any
   second year anywhere in the prepared text (a "Last year (2026)" note, a
   "Founded in 2019" line, a phone number ending in another year) refuses.
+- **The date's own page.** A listing read from several pages is one prepared
+  text (`docs/discovery-ingestion.md`, "A camp read from several pages").
+  Both rules look only at the page the date is on: a heading or year on
+  another of the listing's pages neither gives nor blocks its year, and a
+  citation that runs from one page into the next is refused.
 
 The proposal stores the excerpt with the session's own citation
 (`rowCitations[i].year`: the verbatim text and its `chars:` locator). Review

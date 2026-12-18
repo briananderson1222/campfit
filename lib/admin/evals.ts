@@ -218,6 +218,8 @@ export async function readCase(row: CaseRow, provider: Parameters<Reader>[0]['pr
     websiteUrl: snapshot.url,
     campName: String(row.listing.name ?? ''),
     sharedPage: current.sharedPage === true,
+    // A stored record of several pages is split the way the crawl split it.
+    ...(Array.isArray(current.morePages) && current.morePages.length ? { morePages: current.morePages.map((url) => ({ url })) } : {}),
     current,
     fieldSources: {},
     reviewKept: {},

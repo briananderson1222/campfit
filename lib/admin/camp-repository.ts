@@ -64,7 +64,7 @@ export const ADMIN_CAMP_EDITABLE_FIELDS: ReadonlySet<string> = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
   'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationOpenTime', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
-  'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks', 'programHeading', 'registrationSeason',
+  'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks', 'programHeading', 'registrationSeason', 'morePages',
 ]);
 
 /** This program's heading as the provider's page prints it, or null to clear. Undefined when unusable. */

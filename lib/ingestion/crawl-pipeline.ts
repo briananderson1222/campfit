@@ -89,7 +89,9 @@ export async function dispatchKnownCampRecrawl(
 ): Promise<TraverseRecrawlResult> {
   const legacy = deps.legacy ?? runTraverseRecrawlForCamp;
   const lookout = deps.lookout ?? runLookoutRecrawlForCamp;
-  return (deps.enabled ?? LOOKOUT_RECRAWL_ENABLED) ? lookout(options) : legacy(options);
+  // Lookout watches one address per listing. A listing read from several
+  // pages (source-pages.ts) keeps the coordinator that reads them together.
+  return (deps.enabled ?? LOOKOUT_RECRAWL_ENABLED) && !options.morePages?.length ? lookout(options) : legacy(options);
 }
 
 import { reviewEvidence } from '@/lib/admin/review-evidence';
@@ -393,6 +395,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
                c."reviewKept",
                ${SHARED_PAGE_SQL} AS "sharedPage",
+               ${FURTHER_PAGES_SQL} AS "furtherPages",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -429,6 +432,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
                c."reviewKept",
                ${SHARED_PAGE_SQL} AS "sharedPage",
+               ${FURTHER_PAGES_SQL} AS "furtherPages",
                c."lastExtractedContentDigest",
                (SELECT cp.status FROM "CampChangeProposal" cp WHERE cp."campId" = c.id ORDER BY cp."createdAt" DESC, cp.id DESC LIMIT 1) AS "latestProposalStatus",
                (SELECT c."lastCrawledAt" IS NULL OR COALESCE(cp."reviewedAt", cp."createdAt") > c."lastCrawledAt"
@@ -510,7 +514,16 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
 // schedule still needs a positive program match. Keep location query parameters.
 const SHARED_PAGE_SQL = `EXISTS (SELECT 1 FROM "Camp" other WHERE other.id <> c.id
   AND other."archivedAt" IS NULL
-  AND split_part(other."websiteUrl", '#', 1) = split_part(c."websiteUrl", '#', 1))`;
+  AND (split_part(other."websiteUrl", '#', 1) = split_part(c."websiteUrl", '#', 1)
+    OR split_part(c."websiteUrl", '#', 1) = ANY(other."morePages")))`;
+
+// The camp's further pages in the order a person listed them (source-pages.ts),
+// each with whether another listing reads the same page.
+const FURTHER_PAGES_SQL = `COALESCE((SELECT json_agg(jsonb_build_object('url', more.page, 'shared', EXISTS (
+    SELECT 1 FROM "Camp" other WHERE other.id <> c.id AND other."archivedAt" IS NULL
+      AND (split_part(other."websiteUrl", '#', 1) = more.page OR more.page = ANY(other."morePages")))) ORDER BY more.place)
+  FROM unnest(c."morePages") WITH ORDINALITY AS more(page, place)
+  WHERE more.page <> split_part(c."websiteUrl", '#', 1)), '[]')`;
 
 // A status saved for a season that is over is unknown for this one. Reading
 // it as unknown lets a fresh read propose the current status for review.
@@ -525,7 +538,7 @@ const UNDER_READ_SQL = `(c."lastCrawledAt" < timestamptz '2026-12-17 21:50:00+00
                  NOT EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
                    AND COALESCE(s."endDate", s."startDate") >= (now() AT TIME ZONE 'America/Denver')::date)
                  OR NOT EXISTS (SELECT 1 FROM "CampPricing" pr WHERE pr."campId" = c.id)))`;
-type KnownCampRow = Camp & { underRead?: boolean; sharedPage?: boolean; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
+type KnownCampRow = Camp & { underRead?: boolean; sharedPage?: boolean; furtherPages?: { url: string; shared: boolean }[]; id: string; name: string; websiteUrl: string; communitySlug: string; fieldSources: Record<string, { approvedAt?: string }>; requiresRender: boolean; lastExtractedContentDigest?: string | null; latestProposalStatus?: string | null; latestProposalDecidedSinceCrawl?: boolean | null; changedSinceCrawl?: boolean };
 
 /**
  * The fingerprint a crawl may skip extraction on, or null when it must
@@ -757,6 +770,7 @@ async function runKnownCampStrategy(
                 websiteUrl: camp.websiteUrl,
                 campName: camp.name,
                 sharedPage: camp.sharedPage,
+                ...(camp.furtherPages?.length ? { morePages: camp.furtherPages } : {}),
                 catalog: options.retryExtraction,
                 ...(facts ? { facts } : {}),
                 responseLimit: limit,

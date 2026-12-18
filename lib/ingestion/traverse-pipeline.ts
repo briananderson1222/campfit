@@ -72,6 +72,8 @@ import { unreadDates } from "./unread-dates";
 import { datesPageLink, type DatesPageLink } from "./dates-page-link";
 import { withPdfPages } from "./pdf-page";
 import { pageIdentity } from "./page-identity";
+import { readPages } from "./source-pages";
+import { pageStarts } from "./page-openings";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
 import { fetchAndExtract, crawlSource } from "@kontourai/traverse/fetch";
 import type {
@@ -85,6 +87,7 @@ import type {
 import { createGuardedTraverseFetchOptions } from "@/lib/security/egress-url-policy";
 import {
   extract,
+  prepareAndChunk,
   SHELL_WARNING_CODE,
   SHELL_WARNING_CODE_EMBEDDED,
   type EmbeddedState,
@@ -141,6 +144,8 @@ export interface TraversePipelineDeps {
   mode?: FetchMode;
   /** injectable fetch/time seams forwarded to fetchSource — network-free tests. */
   fetchOptions?: FetchSourceOptions;
+  /** The listing's further pages, read with the main page as one record (source-pages.ts). */
+  morePages?: readonly string[];
   /**
    * Opt this run into a CONDITIONAL GET on the PLAIN-HTTP attempt (campfit#77).
    * When `true`, the plain (`render: false`) attempt sets
@@ -554,7 +559,9 @@ async function runFetchAndExtractAttempt(
   // has no HTTP response to conditionally re-request), and pointless in replay
   // (no network hop). So the shell-detection render retry (which passes
   // `render: true`) never revalidates, and neither does a rendered source.
-  const revalidateThisAttempt = deps.revalidate === true && !render && mode !== "replay";
+  const morePages = deps.morePages ?? [];
+  // Several pages have no one validator, so they are compared by their text instead.
+  const revalidateThisAttempt = deps.revalidate === true && !render && mode !== "replay" && !morePages.length;
   const config: SourceConfig = {
     id: src.key,
     url: src.url,
@@ -587,13 +594,14 @@ async function runFetchAndExtractAttempt(
   // HTTP validators apply only to plain requests. The same prepared-text
   // check also protects listings explicitly configured for a browser.
   const checkProgram = deps.priorContentFingerprint !== undefined && mode !== "replay";
-  const far: FetchAndExtractOutcome = revalidateThisAttempt || checkProgram
+  const far: FetchAndExtractOutcome = revalidateThisAttempt || checkProgram || (morePages.length && mode !== "replay")
     ? await fetchAndExtractWithRevalidation(
         config,
         opts,
         revalidateThisAttempt,
         deps.priorContentFingerprint === undefined ? undefined : { priorFingerprint: deps.priorContentFingerprint },
         deps.selectProvider,
+        morePages,
       )
     : await fetchAndExtract(config, opts);
   // Session times are placed by their line (prepared-text.ts); both paths keep the text.
@@ -1192,6 +1200,13 @@ export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
   datesPage?: DatesPageLink;
   /** What the page calls itself in its own markup: its title and main heading (page-identity.ts). */
   pageNames?: string[];
+  /**
+   * The listing's further pages as this record holds them, in order
+   * (source-pages.ts): each one's address, what it calls itself, and where it
+   * starts in the prepared text. Absent for a record of one page, and when a
+   * page's place in the text could not be found.
+   */
+  morePages?: { url: string; start: number; names: string[]; fromPdf?: true }[];
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
 }
@@ -1209,6 +1224,16 @@ export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
  * flag or additive-array logic (traverse-recrawl-cutover
  * plan, Task 1.3 / Stop-short risk 5). Never throws.
  */
+/** The text an extraction of `html` reads, or undefined when it cannot be prepared. */
+function rePrepared(html: string): string | undefined {
+  try {
+    const prepared = prepareAndChunk(html, "html");
+    return prepared.error === undefined ? prepared.fullText : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function runTraverseFetchAndAssemble(
   src: IngestionSourceConfig,
   deps: TraversePipelineDeps
@@ -1224,10 +1249,17 @@ export async function runTraverseFetchAndAssemble(
   const calendarWarning = oldHeading ?? (page && priorCalendar(page.body,page.url,season));
   const read = preparedTextOf(far.extraction);
   const unread = page?.contentType === 'html' && read !== undefined ? unreadDates(page.body, read) : [];
-  const datesPage = page?.contentType === 'html' ? datesPageLink(page.body, page.url) : null;
-  const identity = page?.contentType === 'html' ? pageIdentity(page.body) : {};
+  // The main page's own links and names, without the further pages placed at its end.
+  const record = page?.contentType === 'html' ? readPages(page.body) : { main: '', pages: [] };
+  const datesPage = page?.contentType === 'html' ? datesPageLink(record.main, page.url) : null;
+  const identity = page?.contentType === 'html' ? pageIdentity(record.main) : {};
   const pageNames = [identity.title, identity.heading].filter((name): name is string => !!name);
-  return { ...core, items, ...(datesPage ? { datesPage } : {}), ...(pageNames.length ? { pageNames } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
+  const starts = pageStarts(read ?? (page?.contentType === 'html' && record.pages.length ? rePrepared(page.body) : undefined), record.pages.length);
+  const morePages = starts?.map((start, index) => {
+    const more = record.pages[index]!;
+    return { url: more.url, start, names: [more.title, more.heading].filter((name): name is string => !!name), ...(more.fromPdf ? { fromPdf: true as const } : {}) };
+  });
+  return { ...core, items, ...(morePages?.length ? { morePages } : {}), ...(datesPage ? { datesPage } : {}), ...(pageNames.length ? { pageNames } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
 }
 
 /**

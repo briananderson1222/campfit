@@ -1242,6 +1242,30 @@ test('staff can enter Pre-K and kindergarten without guessing an age', async ({ 
     .toEqual([{ minGrade: -1, maxGrade: 0, minAge: null, maxAge: null }]);
 });
 
+test('staff give a camp a second source page, cannot repeat its main page, and remove the page again', async ({ page }) => {
+  await login(page, 'moderator', '/admin/camps/paint');
+  const pages = async () => (await getTestPool().query(`SELECT "morePages" FROM "Camp" WHERE id='paint'`)).rows[0].morePages;
+  const dates = 'https://arts.example/paint/dates-and-rates/';
+  await button(page, 'Add a page').click();
+  const input = page.getByLabel('Another page for this camp');
+  await input.fill('https://www.arts.example/paint/');
+  await button(page, 'Add').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'none of them its main page' })).toBeVisible();
+  expect(await pages()).toEqual([]);
+  await input.fill(dates + '#rates');
+  await input.press('Enter');
+  const link = page.getByRole('link', { name: dates + ' ↗' });
+  await expect(link).toHaveAttribute('href', dates);
+  await page.reload();
+  await expect(link).toBeVisible();
+  expect(await pages()).toEqual([dates]);
+  // Adding a page makes the listing due for a read of both.
+  expect((await getTestPool().query(`SELECT "fieldName","changedBy" FROM "CampChangeLog" WHERE "campId"='paint' AND "fieldName"='morePages'`)).rowCount).toBe(1);
+  await page.getByRole('button', { name: 'Remove page ' + dates }).click();
+  await expect(link).toHaveCount(0);
+  expect(await pages()).toEqual([]);
+});
+
 test('a moderator filters a long session list without losing an unfinished source note', async ({ page }) => {
   const db = getTestPool();
   await db.query(`INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")

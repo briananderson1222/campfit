@@ -354,6 +354,7 @@ type Kind = ReturnType<typeof classifyError>;
 
 const KIND_EXPLANATION: Partial<Record<Kind, string>> = {
   BLOCKED: 'the site refused the automated request',
+  NOT_TEXT: 'the saved address is a file with no text to read, such as an image or a scanned PDF',
   ROBOTS_BLOCKED: "the site's robots rules do not allow automated reads",
   BROWSER_REQUIRED: 'the page only shows its content with JavaScript',
   JS_OR_THIN_PAGE: 'the page had almost no readable text, usually a JavaScript loading screen',
@@ -375,6 +376,7 @@ const KIND_EXPLANATION: Partial<Record<Kind, string>> = {
 
 const KIND_NEXT: Partial<Record<Kind, string>> = {
   BLOCKED: 'Open the site in a browser, then use a screenshot or pasted page text.',
+  NOT_TEXT: 'Open the file, then use a screenshot of it or its pasted text.',
   ROBOTS_BLOCKED: 'Do not retry automatically. Open the site in a browser, then use a screenshot or pasted page text.',
   BROWSER_REQUIRED: 'Use a screenshot of the page, or mark the provider as needing a browser.',
   JS_OR_THIN_PAGE: 'Use a screenshot of the page, or mark the provider as needing a browser.',

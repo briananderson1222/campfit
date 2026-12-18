@@ -3,7 +3,7 @@ import type { ExtractionProvider } from "@kontourai/traverse";
 import { parseAnySnapshotSourceRef, type FetchMode, type FetchSourceOptions, type SnapshotStore } from "@kontourai/traverse/fetch";
 import { DISCOVERY_FIELD_HINTS, DISCOVERY_TARGET_SCHEMA, INTAKE_FIELD_HINTS, INTAKE_TARGET_SCHEMA } from "./discovery-schema";
 import { pageIdentity, type PageIdentity } from "./page-identity";
-import { withPdfPages } from "./pdf-page";
+import { NO_TEXT_STATUS, withPdfPages } from "./pdf-page";
 import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { groupDiscoveryItems } from "./discovery-item-grouping";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
@@ -44,6 +44,8 @@ export interface DiscoveryResult {
   needsBrowser?: boolean;
   /** The site's robots rules tell crawlers to stay away from this address. */
   refused?: boolean;
+  /** The link is a file with no text to read: an image, a scanned PDF, a download. */
+  noText?: boolean;
   /** Camp names the model gave that could not be matched to the page's text. */
   unverifiedNames?: number;
 }
@@ -118,7 +120,9 @@ export async function discoverCampsFromUrl(url: string, options: DiscoveryOption
     if (result.fetch.error || !result.fetch.snapshot) {
       // The site asks crawlers not to read this address. Retrying will not help; say why.
       const refused = result.fetch.error?.kind === "robots-denied";
-      return { isListingPage: false, stubs: [], model, error: "Upstream provider request failed", ...(refused ? { refused: true } : {}) };
+      // A picture or a scanned PDF (pdf-page.ts). Another try reads the same file.
+      const noText = result.fetch.error?.kind === "http-error" && result.fetch.error.status === NO_TEXT_STATUS;
+      return { isListingPage: false, stubs: [], model, error: "Upstream provider request failed", ...(refused ? { refused: true } : {}), ...(noText ? { noText: true } : {}) };
     }
     // An empty JavaScript shell has nothing to read. Say so instead of
     // reporting an empty page. The caller opens it in a browser when it has one.
