@@ -467,8 +467,9 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     pricing: withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => item.pricing.map(row =>
       repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${plainLabel(row.label)}`.slice(0, 160) }))),
       row => [row.displayLabel ?? plainLabel(row.label), row.amount, row.unit]),
-    campTypes: union(named.map(item => item.campTypes)),
-    categories: union(named.map(item => item.categories)),
+    // A type or category named in three parts of the page is still one.
+    campTypes: once(union(named.map(item => item.campTypes)), row => row.value),
+    categories: once(union(named.map(item => item.categories)), row => row.value),
     refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),
     droppedEntries: [...named.flatMap(item => item.droppedEntries), note],
     operatorWarnings: [...new Set([...named.flatMap(item => item.operatorWarnings),

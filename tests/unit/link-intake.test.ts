@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanLink, extractLinks, linkKey } from '@/lib/admin/link-text';
 import { pageIdentity, siteNameFromTitle } from '@/lib/ingestion/page-identity';
-import { campsOnPage, providerNameFor, readPrograms } from '@/lib/admin/discover-programs';
+import { campsOnPage, pastSeason, providerNameFor, readPrograms } from '@/lib/admin/discover-programs';
 import { scoreIntake } from '@/lib/admin/link-intake-report';
 import { intakeSummary } from '@/components/admin/link-intake';
 import type { DiscoveredCampStub, DiscoveryResult } from '@/lib/ingestion/llm-discovery';
@@ -164,6 +164,34 @@ describe('reading a handed-over page', () => {
     expect(await readPrograms('https://example.org/', read, false)).toMatchObject({ page: { kind: 'camp' } });
     expect(read).toHaveBeenCalledOnce();
     expect(await readPrograms('https://example.org/', vi.fn().mockResolvedValue(null), false)).toMatchObject({ status: 422, error: expect.stringMatching(/Could not read/) });
+  });
+});
+
+describe('a page for a season that is over', () => {
+  const december = new Date('2026-12-17T20:00:00Z');
+
+  it('is recognised from its address, title or heading', () => {
+    expect(pastSeason('https://example.org/summer-camps-2026', {}, december)).toBe(2026);
+    expect(pastSeason('https://example.org/camps', { title: 'Junior Chef Summer Camps 2025' }, december)).toBe(2025);
+    expect(pastSeason('https://example.org/summer-camps-2027', {}, december)).toBeNull();
+    // A page that also names this season is current, and so is one that names no year.
+    expect(pastSeason('https://example.org/2026/camps', { heading: 'Summer 2027 registration' }, december)).toBeNull();
+    expect(pastSeason('https://example.org/camps', { title: 'Summer Camps' }, december)).toBeNull();
+    // A long number in an address is not a year.
+    expect(pastSeason('https://example.org/item/120261', {}, december)).toBeNull();
+    // In spring the coming summer is this year's.
+    expect(pastSeason('https://example.org/summer-camps-2026', {}, new Date('2026-04-01T12:00:00Z'))).toBeNull();
+  });
+
+  it('does not draft last season’s list of camps', async () => {
+    const listing = result({ stubs: [stub('Llama Llama'), stub('Wicked'), stub('Pop Star')] });
+    const found = await readPrograms('https://example.org/summer-camps-2026', async () => listing, true, december);
+    expect(found).toMatchObject({ status: 422, error: expect.stringMatching(/lists the 2026 season, which is over.*page for 2027/) });
+    expect('needsBrowser' in found && found.needsBrowser).toBeFalsy();
+    // The same listing for this season is drafted, and so is a page about one camp from an older year.
+    expect(await readPrograms('https://example.org/summer-camps-2027', async () => listing, true, december)).toMatchObject({ page: { kind: 'listing' } });
+    const one = result({ page: { campName: quoted('Junior Chef Summer Camps') } });
+    expect(await readPrograms('https://example.org/junior-chef-2025', async () => one, true, december)).toMatchObject({ page: { kind: 'camp' } });
   });
 });
 
