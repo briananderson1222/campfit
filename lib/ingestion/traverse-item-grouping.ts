@@ -61,6 +61,7 @@ import { bookingWeek } from "./booking-week";
 import { canonicalTime, readTimes, textStatesOnlyRange, textStatesTime } from "./session-time";
 import { ownDateLine } from "./session-own-line";
 import { numericRangeLine } from "./session-range-line";
+import { addressesUnderSameText } from "./repeated-link";
 import { hasImpossibleSessionDay, registrationDateInQuote, sessionYearFromPage, statesADate, yearOnADateLine, type YearCitation } from "./session-year";
 import {
   CAMP_TARGET_SCHEMA,
@@ -1017,6 +1018,15 @@ export function assembleItems(
       const valid = matches.filter((fp) => !fp.refused);
       if (valid.length === 0) continue;
       if ((scalarPath === "applicationUrl" || scalarPath === "websiteUrl") && valid.length !== matches.length) continue;
+      // One of several links under the same words ("Register Now" on every
+      // row of a session table) is one session's sign-up, not the camp's.
+      const shared = scalarPath === "applicationUrl" ? addressesUnderSameText(String(valid[0]!.candidateValue), options.preparedText) : null;
+      if (shared && shared.addresses >= 2) {
+        refuse(scalarPath, valid.map(fp => ({
+          ...fp, refused: `the page has ${shared.addresses} different “${shared.text}” links, one for each session or option, so none is the camp's one registration link`,
+        })));
+        continue;
+      }
       if (scopedRegistration && registrationFields.includes(scalarPath)) {
         refuse(scalarPath, valid.map(fp => ({
           ...fp, refused: "registration is listed by booking option. Check the host before changing camp-wide registration",
@@ -1278,8 +1288,12 @@ export function assembleItems(
     const perSession: AssembledItem["pricing"] = [];
     for (const row of pricingResult.rows) {
       if (row.size === 0) continue;
-      const label = rowExcerpt(row);
-      const locator = rowLocator(row);
+      // A fee is labelled by the text that states its amount. The unit may be
+      // read from another line ("Total Camp Hours 145"), and that line is not
+      // the fee's name.
+      const stated = row.get("amount");
+      const label = stated && !stated.refused ? stated.excerpt : rowExcerpt(row);
+      const locator = stated && !stated.refused ? stated.locator : rowLocator(row);
       const amount = parsePricingAmount(row.get("amount"));
       const unit = parsePricingUnit(row.get("unit"));
       // A deposit reserves a place. Treat it as neither tuition nor a
