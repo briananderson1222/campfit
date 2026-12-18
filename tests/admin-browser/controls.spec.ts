@@ -232,6 +232,76 @@ test('model evaluations show runs by field, open a run, retire a case and stop a
   }
 });
 
+test('chat evaluations take starter and staff questions, show runs by report, and retire a question', async ({ page }) => {
+  const pool = getTestPool();
+  try {
+    await login(page, 'admin', '/admin/crawls/evals');
+    await page.getByRole('navigation', { name: 'What to evaluate' }).getByRole('link', { name: 'Admin chat' }).click();
+    await expect(page.getByRole('link', { name: 'Admin chat' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('No questions yet. Add the starter questions above.')).toBeVisible();
+    await page.getByRole('button', { name: /^Add \d+ starter questions$/ }).click();
+    await expect(page.getByRole('status')).toHaveText(/^Added \d+ starter questions\.$/);
+    await expect(page.getByRole('button', { name: /starter question/ })).toHaveCount(0);
+    const library = page.getByRole('table', { name: 'Questions' });
+    await expect(library.getByRole('row').filter({ hasText: 'Anything urgent here?' })).toContainText('Asked on Listing checks');
+    await expect(library.getByRole('row').filter({ hasText: 'What about its open flags?' })).toContainText('A follow-up question');
+
+    // A question the model never sees is refused; a listing question needs its camp.
+    await page.getByLabel('Add a question').fill('What can you do?');
+    await page.getByRole('button', { name: 'Add question' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'fixed help text' })).toBeVisible();
+    await page.getByLabel('Add a question').fill('Is Juniper Ridge Camp still open?');
+    await page.getByLabel('Report that answers it').selectOption('listing');
+    await page.getByLabel('Camp it names').fill('Juniper Ridge Camp');
+    await page.getByRole('button', { name: 'Add question' }).click();
+    const added = library.getByRole('row').filter({ hasText: 'Is Juniper Ridge Camp still open?' });
+    await expect(added).toContainText('A named listing');
+    await expect(added).toContainText('Staff');
+    await expect(page.getByLabel('Add a question')).toHaveValue('');
+
+    const cases = await pool.query<{ id: string; message: string }>(`SELECT id, message FROM "ChatEvalCase" ORDER BY created, id LIMIT 3`);
+    const run = (await pool.query<{ id: string }>(
+      `INSERT INTO "EvalRun"(kind, model, "answerLimit", "caseLimit", status, "startedBy", started, finished)
+       VALUES ('chat', 'small-model@fixture', 1024, 3, 'DONE', 'admin@campfit.test', now(), now()) RETURNING id`)).rows[0]!.id;
+    await pool.query(
+      `INSERT INTO "ChatEvalResult"(run, "case", picked, routed, named, answered, grounded, tokens, ms) VALUES
+        ($1,$2,'health',true,NULL,true,true,640,2100), ($1,$3,'work',false,NULL,true,true,600,1900), ($1,$4,'work',true,NULL,true,false,700,2300)`,
+      [run, ...cases.rows.map((row) => row.id)]);
+    await page.reload();
+    const runs = page.getByRole('table', { name: 'Chat evaluation runs' });
+    const row = runs.getByRole('row').filter({ hasText: 'small-model' });
+    await expect(row).toContainText('33%');
+    await expect(row).toContainText('1 of 3');
+    await expect(row).toContainText('2 of 3');
+    await expect(page.getByRole('table', { name: 'Right report by topic' }).getByRole('row').filter({ hasText: 'Site health' })).toContainText('1 of 2');
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'width ' + width).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await row.getByRole('link', { name: 'small-model' }).click();
+    const asked = page.getByRole('table', { name: 'Questions in this run' });
+    await expect(asked.getByRole('row').nth(1)).toContainText('Chose Top priorities');
+    await expect(asked.getByRole('row').nth(2)).toContainText('Answer has a figure that is not in the report');
+    await expect(asked.getByRole('row').nth(3)).toContainText('Right');
+    // The crawler tab does not list a chat run.
+    await page.getByRole('link', { name: 'Crawler', exact: true }).click();
+    await expect(page.getByText('No evaluation has been run yet.')).toBeVisible();
+    await page.goBack();
+
+    await library.getByRole('button', { name: 'Retire the case for Is Juniper Ridge Camp still open?' }).click();
+    await expect(library.getByRole('button', { name: 'Bring back the case for Is Juniper Ridge Camp still open?' })).toBeVisible();
+    for (const [method, data] of [['POST', { starter: true }], ['PATCH', { id: cases.rows[0]!.id, retired: true }]] as const) {
+      const context = await page.context().browser()!.newContext();
+      expect((await context.request.fetch('http://127.0.0.1:3198/api/admin/evals/chat-cases', { method, data })).status(), method).toBe(401);
+      await context.close();
+    }
+  } finally {
+    await pool.query(`DELETE FROM "EvalRun" WHERE model LIKE '%@fixture'`);
+    await pool.query(`DELETE FROM "ChatEvalCase"`);
+  }
+});
+
 test('empty browser posts count once in public activity and honor opt-outs', async ({ page }) => {
   const db = getTestPool();
   await db.query('TRUNCATE "PublicActivity"');
@@ -310,6 +380,7 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
     '/crawls',
     '/crawls/coverage',
     '/crawls/evals',
+    '/crawls/evals?kind=chat',
     '/crawl-failures?show=diagnostics',
     '/inbox',
     '/crawl-failures',
@@ -483,7 +554,7 @@ test('private requests reach admins during mail outages and stay out of listing 
   await login(page, 'admin', '/admin/inbox');
   await expect(page.getByText('Private question for the site owner.')).toBeVisible();
   // A message without a link offers nothing to read.
-  await expect(page.getByRole('button', { name: /Add camps from/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Open link intake/ })).toHaveCount(0);
   await page.getByLabel('I’ve handled this request').check();
   await page.getByRole('button',{name:'Delete message'}).click();
   await expect(page.getByText('No open requests.')).toBeVisible();
@@ -510,11 +581,14 @@ test('a signed-in parent suggests a camp by its link and an admin hands it to th
   await context.clearCookies();
   await login(page, 'admin', '/admin/inbox?view=provider');
   await expect(page.getByText('Not listed yet: https://suggested-camp.example/summer-camps')).toBeVisible();
-  await page.getByRole('button', { name: 'Add camps from this link' }).click();
+  await page.getByRole('button', { name: 'Open link intake with this link' }).click();
   // The same intake as everywhere else, with the link filled in and still editable. Nothing has been read.
   const intake = page.getByTestId('request-link-intake');
   await expect(intake.getByLabel('Camp links')).toHaveValue('https://suggested-camp.example/summer-camps');
   await expect(intake.getByText('1 link found')).toBeVisible();
+  // One button opens the intake and a differently named one starts it.
+  await expect(page.getByRole('button', { name: 'Open link intake with this link' })).toHaveCount(0);
+  await expect(intake.getByRole('button', { name: 'Add camps from this link' })).toBeVisible();
   expect((await db.query('SELECT count(*) FROM "Camp"')).rows).toEqual(camps);
   await page.getByLabel('I’ve handled this request').check();
   await page.getByRole('button',{name:'Delete message'}).click();

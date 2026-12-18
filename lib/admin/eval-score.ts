@@ -115,3 +115,6 @@ export type RunTotals = {
 export function accuracy(totals: Pick<RunTotals, 'scored' | 'matched'>): number | null {
   return totals.scored ? totals.matched / totals.scored : null;
 }
+
+/** A request an admin can correct: a model, limit, size or question that is not allowed. */
+export class EvalRequestError extends Error {}

@@ -4,6 +4,7 @@ import { numberingListEntries, numberListEntries } from "@/lib/ingestion/list-po
 import { yearOnADateLine } from "@/lib/ingestion/session-year";
 import { textStatesOnlyRange } from "@/lib/ingestion/session-time";
 import { assembleItems } from "@/lib/ingestion/traverse-item-grouping";
+import { sessionLabel } from "@/lib/ingestion/plain-label";
 
 const entry = (fieldPath: string, pathIndices: unknown, value: unknown = "COOKING") =>
   ({ fieldPath, pathIndices, value, excerpt: "cook up family-friendly meals" });
@@ -73,6 +74,110 @@ describe("a start and an end time on their own labelled lines", () => {
     expect(textStatesOnlyRange("1:00 PM", "4:00 PM", "From: 1:00 pm or 2:00 pm\nUntil: 4:00 pm")).toBe(false);
     expect(textStatesOnlyRange("4:00 PM", "1:00 PM", "From: 4:00 pm\nUntil: 1:00 pm")).toBe(false);
     expect(textStatesOnlyRange("1:00 PM", "4:00 PM", "From: 1:00 pm\nLunch at noon\nUntil: 4:00 pm")).toBe(false);
+  });
+});
+
+describe("a list of sessions, each with its hours under it", () => {
+  const read = (text: string, sessions: [start: string, end: string | null, from?: string, to?: string][]) => {
+    let cursor = 0;
+    const at = (excerpt: string) => { const i = text.indexOf(excerpt, cursor); cursor = i + excerpt.length; return `chars:${i}-${i + excerpt.length}`; };
+    const facts: unknown[] = [{ fieldPath: "items[].name", pathIndices: [0], candidateValue: "Adventure Camps", provenance: { excerpt: "Adventure Camps", locator: at("Adventure Camps") }, extractor: "test" }];
+    sessions.forEach(([dates, , from, to], row) => {
+      const [startDate, endDate] = dates.split("..");
+      const quote = sessions[row]![1] as string;
+      const where = at(quote);
+      const fact = (field: string, candidateValue: unknown, excerpt: string, locator: string) =>
+        ({ fieldPath: `items[].schedules[].${field}`, pathIndices: [0, row], candidateValue, provenance: { excerpt, locator }, extractor: "test" });
+      facts.push(fact("startDate", startDate, quote, where), fact("endDate", endDate, quote, where));
+      if (from && to) { const a = at(from), b = at(to); facts.push(fact("startTime", from.replace(/^.*?(\d)/, "$1"), from, a), fact("endTime", to.replace(/^.*?(\d)/, "$1"), to, b)); }
+    });
+    return assembleItems(facts as never, { preparedText: text })[0]!.schedules.map(s => [s.startDate, s.startTime, s.endTime]);
+  };
+  const week = (n: number, dates: string, from: string, to: string) => `## Week ${n}\n\n${dates}\n\n**Daily From:** ${from}\n\n**To:** ${to}\n\n**Tuition:** $754\n\n`;
+  const page = "# Adventure Camps\n\n" + week(1, "June 7-11, 2027", "9:00 AM", "4:00 PM") + week(2, "June 14-18, 2027", "9:00 AM", "4:00 PM") + week(3, "June 21-25, 2027", "8:30 AM", "3:00 PM");
+
+  it("gives each session the hours stated under it", () => {
+    expect(read(page, [
+      ["2027-06-07..2027-06-11", "June 7-11, 2027", "**Daily From:** 9:00 AM", "**To:** 4:00 PM"],
+      ["2027-06-14..2027-06-18", "June 14-18, 2027", "**Daily From:** 9:00 AM", "**To:** 4:00 PM"],
+      ["2027-06-21..2027-06-25", "June 21-25, 2027", "**Daily From:** 8:30 AM", "**To:** 3:00 PM"],
+    ])).toEqual([["2027-06-07", "9:00 AM", "4:00 PM"], ["2027-06-14", "9:00 AM", "4:00 PM"], ["2027-06-21", "8:30 AM", "3:00 PM"]]);
+  });
+
+  it("leaves a session with no hours under it without any", () => {
+    const text = "# Adventure Camps\n\n" + week(1, "June 7-11, 2027", "9:00 AM", "4:00 PM") + "## Week 2\n\nJune 14-18, 2027\n\n" + week(3, "June 21-25, 2027", "9:00 AM", "4:00 PM");
+    expect(read(text, [
+      ["2027-06-07..2027-06-11", "June 7-11, 2027", "**Daily From:** 9:00 AM", "**To:** 4:00 PM"],
+      ["2027-06-14..2027-06-18", "June 14-18, 2027"],
+      ["2027-06-21..2027-06-25", "June 21-25, 2027", "**Daily From:** 9:00 AM", "**To:** 4:00 PM"],
+    ])).toEqual([["2027-06-07", "9:00 AM", "4:00 PM"], ["2027-06-14", null, null], ["2027-06-21", "9:00 AM", "4:00 PM"]]);
+  });
+
+  it("attributes nothing when the hours come before the dates, or one time follows the whole list", () => {
+    const hoursFirst = "# Adventure Camps\n\n**Daily From:** 9:00 AM\n\n**To:** 4:00 PM\n\nJune 7-11, 2027\n\n**Daily From:** 8:30 AM\n\n**To:** 3:00 PM\n\nJune 14-18, 2027\n";
+    expect(read(hoursFirst, [
+      ["2027-06-07..2027-06-11", "June 7-11, 2027", "**Daily From:** 8:30 AM", "**To:** 3:00 PM"],
+      ["2027-06-14..2027-06-18", "June 14-18, 2027"],
+    ]).map(row => row.slice(1))).toEqual([[null, null], [null, null]]);
+    const oneBelow = "# Adventure Camps\n\nJune 7-11, 2027\n\nJune 14-18, 2027\n\n**Daily From:** 9:00 AM\n\n**To:** 4:00 PM\n\nLunch 12:00 PM - 1:00 PM\n";
+    expect(read(oneBelow, [
+      ["2027-06-07..2027-06-11", "June 7-11, 2027"],
+      ["2027-06-14..2027-06-18", "June 14-18, 2027", "**Daily From:** 9:00 AM", "**To:** 4:00 PM"],
+    ]).map(row => row.slice(1))).toEqual([[null, null], [null, null]]);
+  });
+});
+
+describe("a session with a first day and no last day", () => {
+  it("tells the reviewer what is missing and what the page says about its length", () => {
+    const text = "# Baseball Camp\n\nThis half-day, 5-day camp is for all skill levels.\n\n**Starts:** 08/09/27\n";
+    const at = (excerpt: string) => { const i = text.indexOf(excerpt); return `chars:${i}-${i + excerpt.length}`; };
+    const [item] = assembleItems([
+      { fieldPath: "items[].name", pathIndices: [0], candidateValue: "Baseball Camp", provenance: { excerpt: "Baseball Camp", locator: at("Baseball Camp") }, extractor: "test" },
+      { fieldPath: "items[].schedules[].startDate", pathIndices: [0, 0], candidateValue: "2027-08-09", provenance: { excerpt: "**Starts:** 08/09/27", locator: at("**Starts:** 08/09/27") }, extractor: "test" },
+    ] as never, { preparedText: text });
+    expect(item!.operatorWarnings.join(" ")).toContain("a first day and no last day");
+    expect(item!.operatorWarnings.join(" ")).toContain('The page says "5-day camp');
+  });
+});
+
+describe("what a session is called", () => {
+  it("is its month when its cited line is only a form date, and its own line otherwise", () => {
+    expect(sessionLabel("**Starts:** 08/09/27", "2027-08-09")).toBe("August session");
+    expect(sessionLabel("**Starts:** 06/14/27\n\n**Ends:** 06/18/27", "2027-06-14")).toBe("June session");
+    expect(sessionLabel("Week 2: June 14-18, 2027", "2027-06-14")).toBe("Week 2: June 14-18, 2027");
+    expect(sessionLabel("Session 1A", "2027-06-14")).toBe("Session 1A");
+    expect(sessionLabel("Starts: June 14", "2027-06-14")).toBe("Starts: June 14");
+    expect(sessionLabel("**Starts:** 08/09/27", null)).toBe("Starts: 08/09/27");
+  });
+});
+
+describe("one tuition for a camp with one session", () => {
+  const read = (text: string, fee: string, sessions = 1) => {
+    const at = (excerpt: string) => { const i = text.indexOf(excerpt); return `chars:${i}-${i + excerpt.length}`; };
+    const fact = (fieldPath: string, row: number | null, candidateValue: unknown, excerpt: string) =>
+      ({ fieldPath, pathIndices: row === null ? [0] : [0, row], candidateValue, provenance: { excerpt, locator: at(excerpt) }, extractor: "test" });
+    const dates = ["Aug 9 - 13, 2027", "Aug 16 - 20, 2027"].slice(0, sessions);
+    const [item] = assembleItems([
+      fact("items[].name", null, "Baseball Camp", "Baseball Camp"),
+      ...dates.flatMap((line, row) => [fact("items[].schedules[].startDate", row, `2027-08-${row ? 16 : "09"}`, line), fact("items[].schedules[].endDate", row, `2027-08-${row ? 20 : 13}`, line)]),
+      fact("items[].pricing[].amount", 0, 310, fee),
+    ] as never, { preparedText: text });
+    return item!;
+  };
+  const page = (fee: string, more = "") => `# Baseball Camp\n\nAug 9 - 13, 2027\n\n${more}${fee}\n`;
+
+  it("is the price of the camp when the page gives no unit", () => {
+    const item = read(page("**Tuition:** $310"), "**Tuition:** $310");
+    expect(item.pricing).toMatchObject([{ amount: 310, unit: "PER_CAMP" }]);
+    expect(item.operatorWarnings.join(" ")).toContain("proposed as the price of the camp");
+  });
+
+  it("is left out when the fee names something narrower, or the camp has more than one session", () => {
+    for (const fee of ["Tuition: $310 per week", "Tuition: $310/day", "Registration cost: $310", "Tuition deposit price: $310", "Tuition from $310", "Sibling tuition: $310", "Tuition: $310 - $450", "Fee: $310"]) {
+      const item = read(page(fee), fee);
+      expect(item.pricing, fee).toEqual([]);
+    }
+    expect(read(page("Tuition: $310", "Aug 16 - 20, 2027\n\n"), "Tuition: $310", 2).pricing).toEqual([]);
   });
 });
 

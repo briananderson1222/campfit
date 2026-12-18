@@ -140,7 +140,8 @@ export function readTimes(text: string): { times: Set<string>; ranges: StatedRan
   // own labelled line, one after the other, with nothing else on either.
   const lines = spelled.split('\n').map((line) => line.replace(/[*_`]/g, '').trim()).filter(Boolean);
   for (let index = 0; index + 1 < lines.length; index++) {
-    const from = /^(?:from|starts?|begins?)\s*:?\s*(.+)$/i.exec(lines[index]!);
+    // "Daily From:" is the same label with the day spelled out.
+    const from = /^(?:daily\s+)?(?:from|starts?|begins?)\s*:?\s*(.+)$/i.exec(lines[index]!);
     const until = /^(?:until|till|to|ends?)\s*:?\s*(.+)$/i.exec(lines[index + 1]!);
     if (!from || !until) continue;
     const first = clockMinutes(from[1]);

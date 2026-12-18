@@ -967,6 +967,10 @@ export async function runTraverseRecrawlForCamp(
     ...decided.warnings,
     ...item.operatorWarnings,
     ...(fetchResult.unreadDates ? [unreadDatesNote(fetchResult.unreadDates)] : []),
+    // The listing has no sessions and this page gave none, but the site keeps a page for them.
+    ...(fetchResult.datesPage && !opts.current.schedules.length && !item.schedules.length && !item.partialSchedules?.length
+      ? [`This page lists no sessions. The site links to “${fetchResult.datesPage.label}”: ${fetchResult.datesPage.url} . If that page gives this camp’s dates, set it as the camp’s website and crawl again.`]
+      : []),
   ];
 
   return {

@@ -7,12 +7,12 @@ import { RetireCase, StopRun } from './retire-case';
 type Overview = Awaited<ReturnType<typeof evalOverview>>;
 type Detail = Awaited<ReturnType<typeof evalRunDetail>>;
 
-const n = (value: number) => value.toLocaleString('en-US');
-const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) + '%' : '—');
-const when = (iso: string) =>
+export const n = (value: number) => value.toLocaleString('en-US');
+export const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) + '%' : '—');
+export const when = (iso: string) =>
   new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Denver' });
-const modelName = (ref: string) => ref.split('@')[0];
-const STATUS: Record<string, string> = { QUEUED: 'Running', RUNNING: 'Running', DONE: 'Finished', FAILED: 'Stopped' };
+export const modelName = (ref: string) => ref.split('@')[0];
+export const STATUS: Record<string, string> = { QUEUED: 'Running', RUNNING: 'Running', DONE: 'Finished', FAILED: 'Stopped' };
 const OUTCOME: Record<string, string> = {
   read: 'Read', 'no-match': 'Could not pick the program', 'cut-off': 'Answer cut off', error: 'Read failed',
 };
@@ -22,7 +22,7 @@ const FIELD: Record<string, string> = {
 };
 const WRONG = new Set(['partial', 'different', 'missing', 'repeated']);
 
-function Table({ label, head, children }: { label: string; head: string[]; children: ReactNode }) {
+export function Table({ label, head, children }: { label: string; head: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-label={label}>
@@ -39,7 +39,7 @@ function Table({ label, head, children }: { label: string; head: string[]; child
   );
 }
 
-function Panel({ title, note, children }: { title: string; note: ReactNode; children: ReactNode }) {
+export function Panel({ title, note, children }: { title: string; note: ReactNode; children: ReactNode }) {
   return (
     <section className="glass-panel min-w-0 p-4 sm:p-5">
       <h2 className="font-display text-lg font-bold text-bark-700">{title}</h2>

@@ -1,8 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAdminSave } from '@/components/admin/use-admin-save';
+import { useRunProgress } from './run-progress';
 
 type Props = {
   models: { id: string; label: string; provider: string }[];
@@ -17,33 +17,10 @@ type Props = {
 const field = 'mt-1 block w-full rounded-lg border border-cream-300 bg-white px-2 py-2 text-sm font-normal dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200';
 
 export function EvalControls({ models, limits, maxCases, cases, running, waiting }: Props) {
-  const router = useRouter();
   const run = useAdminSave();
   const add = useAdminSave();
   const [added, setAdded] = useState('');
-  const [started, setStarted] = useState(false);
-  const busy = running || started;
-
-  // Results land one case at a time. Keep the tables current while a run is going.
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => router.refresh(), 6000);
-    return () => clearInterval(timer);
-  }, [busy, router]);
-  // A long run reads in steps of a few minutes. Ask for the next step; the
-  // server ignores the request if a step is already under way.
-  const asked = useRef(0);
-  useEffect(() => {
-    if (!waiting || Date.now() - asked.current < 20000) return;
-    asked.current = Date.now();
-    void fetch('/api/admin/evals/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ continue: waiting }) }).catch(() => {});
-  }, [waiting, cases, running]);
-  useEffect(() => {
-    if (!running && started) {
-      const timer = setTimeout(() => setStarted(false), 20000);
-      return () => clearTimeout(timer);
-    }
-  }, [running, started]);
+  const { busy, begin } = useRunProgress(running, waiting);
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,7 +28,7 @@ export function EvalControls({ models, limits, maxCases, cases, running, waiting
     const result = await run.saveJson<{ runId: string }>('/api/admin/evals/runs', {
       model: data.get('model'), answerLimit: Number(data.get('answerLimit')), caseLimit: Number(data.get('caseLimit')), ruleReviews: data.has('ruleReviews'),
     }, 'POST');
-    if (result?.runId) setStarted(true);
+    if (result?.runId) begin();
   }
   async function addCases() {
     setAdded('');
@@ -88,7 +65,7 @@ export function EvalControls({ models, limits, maxCases, cases, running, waiting
       <section className="glass-panel p-4 sm:p-5">
         <h2 className="font-display text-lg font-bold text-bark-700">Run an evaluation</h2>
         <p className="mt-0.5 text-sm text-bark-700">
-          The model reads each case’s stored page through the same code as a crawl, oldest review first, so two runs over the same number of cases read the same pages. Keep this page open during a long run: it reads in steps of a few minutes and this page starts each one.
+          The model reads each case’s stored page through the same code as a crawl, asked the way the crawl first asked. Runs take the newest reviews first, so two runs of the same size read the same pages until cases are added. Keep this page open during a long run: it reads in steps of a few minutes and this page starts each one.
         </p>
         {models.length === 0 ? (
           <p className="mt-3 text-sm font-semibold">No model is available. Check the model key in the crawl settings.</p>

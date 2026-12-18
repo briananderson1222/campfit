@@ -147,7 +147,15 @@ function assertApplicableValues(changes: ProposedChanges, fields: readonly strin
       ? (diff.new as { label?: unknown; startDate?: unknown; endDate?: unknown }[]).filter((row) =>
         typeof row?.startDate === 'string' && typeof row?.endDate === 'string' && row.endDate !== '' && row.endDate.slice(0, 10) < row.startDate.slice(0, 10))
       : [];
-    if ((field === 'registrationOpenDate' || field === 'registrationCloseDate') && diff.new != null && !validRegistrationDay(String(diff.new))) {
+    // The page gave a first day only. Nothing stored can stand for "ends some day".
+    const openEnded = field === 'schedules' && Array.isArray(diff.new)
+      ? (diff.new as { label?: unknown; startDate?: unknown; endDate?: unknown }[]).filter((row) =>
+        typeof row?.startDate === 'string' && row.startDate !== '' && (row.endDate == null || row.endDate === ''))
+      : [];
+    if (openEnded.length > 0) {
+      failing.push(field);
+      problems.push(`"${field}" has a session with a first day and no last day (${openEnded.map((row) => String(row.startDate)).join(', ')}). Edit the suggestion and add the last day`);
+    } else if ((field === 'registrationOpenDate' || field === 'registrationCloseDate') && diff.new != null && !validRegistrationDay(String(diff.new))) {
       failing.push(field);
       problems.push('use a valid registration date');
     } else if (field === 'ageGroups' && Array.isArray(diff.new) && !diff.new.every(validAgeBounds)) {
