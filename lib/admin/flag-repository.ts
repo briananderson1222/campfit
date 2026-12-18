@@ -19,7 +19,7 @@ export function entityHref(entityType: string, entityId: string) {
   const id = encodeURIComponent(entityId);
   if (entityType === 'CAMP') return '/admin/camps/' + id;
   if (entityType === 'PROVIDER') return '/admin/providers/' + id;
-  if (entityType === 'PERSON') return '/admin/people/' + id;
+  if (entityType === 'PERSON') return '/admin/staff/' + id;
   return null;
 }
 

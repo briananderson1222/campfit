@@ -1,9 +1,9 @@
 /**
  * tests/integration/aggregators-page.test.ts — Server Component wiring +
- * real-markup coverage for `app/admin/aggregators/page.tsx` (campfit#93
+ * real-markup coverage for `app/admin/discovery/page.tsx` (campfit#93
  * Wave 3, Task 3.2).
  *
- * `AdminAggregatorsPage` is an `async` Server Component (a plain function,
+ * `DiscoveryPage` is an `async` Server Component (a plain function,
  * no hooks) — called directly and asserted on, per
  * `admin-crawl-failures-page.test.ts`'s precedent (`@/lib/admin/access` and
  * the repository module are mocked at the import boundary; source files
@@ -32,7 +32,7 @@ vi.mock('@/lib/ingestion/aggregator/aggregator-repository', () => ({
   listAggregatorSources: (...args: unknown[]) => listAggregatorSources(...args),
 }));
 
-vi.mock('@/app/admin/aggregators/register-form', async () => {
+vi.mock('@/app/admin/discovery/register-form', async () => {
   const { createElement } = await import('react');
   return {
     RegisterAggregatorForm: (props: { defaultCommunitySlug: string }) =>
@@ -40,28 +40,28 @@ vi.mock('@/app/admin/aggregators/register-form', async () => {
   };
 });
 
-import AdminAggregatorsPage from '@/app/admin/aggregators/page';
+import DiscoveryPage from '@/app/admin/discovery/page';
 
 afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('AdminAggregatorsPage — auth gate', () => {
+describe('DiscoveryPage — auth gate', () => {
   it('returns null (no access) for an unauthorized visitor, never listing aggregators', async () => {
     requireAdminAccess.mockResolvedValue({ error: 'Unauthorized', status: 401 });
 
-    const page = await AdminAggregatorsPage();
+    const page = await DiscoveryPage();
     expect(page).toBeNull();
     expect(listAggregatorSources).not.toHaveBeenCalled();
   });
 });
 
-describe('AdminAggregatorsPage — admin view', () => {
+describe('DiscoveryPage — admin view', () => {
   it('lists all communities (undefined slug) for an isAdmin session and passes "denver" as the register-form default', async () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
     listAggregatorSources.mockResolvedValue([]);
 
-    const page = await AdminAggregatorsPage();
+    const page = await DiscoveryPage();
     expect(page).not.toBeNull();
     expect(listAggregatorSources).toHaveBeenCalledTimes(1);
     expect(listAggregatorSources).toHaveBeenCalledWith(undefined);
@@ -87,7 +87,7 @@ describe('AdminAggregatorsPage — admin view', () => {
       },
     ]);
 
-    const page = await AdminAggregatorsPage();
+    const page = await DiscoveryPage();
     const html = renderToStaticMarkup(page as ReactElement);
 
     expect(html).toContain('Sources · 2');
@@ -104,7 +104,7 @@ describe('AdminAggregatorsPage — admin view', () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
     listAggregatorSources.mockResolvedValue([]);
 
-    const page = await AdminAggregatorsPage();
+    const page = await DiscoveryPage();
     const html = renderToStaticMarkup(page as ReactElement);
     expect(html).toContain('No sources registered yet');
     expect(html).toContain('Sources · 0');
@@ -113,16 +113,16 @@ describe('AdminAggregatorsPage — admin view', () => {
   it('lets the admin error boundary offer a retry when the list fails', async () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
     listAggregatorSources.mockRejectedValue(new Error('db blip'));
-    await expect(AdminAggregatorsPage()).rejects.toThrow('db blip');
+    await expect(DiscoveryPage()).rejects.toThrow('db blip');
   });
 });
 
-describe('AdminAggregatorsPage — moderator (community-scoped) view', () => {
+describe('DiscoveryPage — moderator (community-scoped) view', () => {
   it('queries listAggregatorSources per assigned community, never the global (undefined) list', async () => {
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: false, communities: ['boulder'] } });
     listAggregatorSources.mockResolvedValue([]);
 
-    await AdminAggregatorsPage();
+    await DiscoveryPage();
     expect(listAggregatorSources).toHaveBeenCalledTimes(1);
     expect(listAggregatorSources).toHaveBeenCalledWith('boulder');
     expect(listAggregatorSources).not.toHaveBeenCalledWith(undefined);

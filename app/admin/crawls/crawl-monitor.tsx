@@ -135,7 +135,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
             </div>
           )}
 
-          {outcome === 'preserved' && <Link className="text-sm underline" href={'/admin/review?campId='+encodeURIComponent(entry.campId)}>Check current review</Link>}
+          {outcome === 'preserved' && <Link className="text-sm underline" href={'/admin/changes?campId='+encodeURIComponent(entry.campId)}>Check current review</Link>}
           {entry.error && outcome !== 'preserved' && (
             <details className="text-sm break-words">
               <summary className="cursor-pointer py-2 font-medium text-red-700">
@@ -238,7 +238,7 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
           </button>
 
           {run.newProposals > 0 && (
-            <Link href={`/admin/review?runId=${encodeURIComponent(run.id)}`} prefetch={false}
+            <Link href={`/admin/changes?runId=${encodeURIComponent(run.id)}`} prefetch={false}
               className="text-xs px-2 py-1 bg-amber-100 text-amber-700 rounded-lg font-medium hover:bg-amber-200 transition-colors shrink-0">
               Review this run →
             </Link>
@@ -259,7 +259,7 @@ function CrawlRunCard({ run: initialRun, highlight, campNames, onRetry }: { run:
             {outcome.missing.map(({ campId }, index) => (
               <div key={index} className="break-words p-3 text-sm text-amber-800">
                 Review preserved · {campNames[campId] ?? 'Camp'} ·{' '}
-                <Link className="underline" href={'/admin/review?campId='+encodeURIComponent(campId)}>Check current review</Link>
+                <Link className="underline" href={'/admin/changes?campId='+encodeURIComponent(campId)}>Check current review</Link>
               </div>
             ))}
             {run.campLog.length > 0 ? (
@@ -430,7 +430,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
       )}
 
       <AdminHeading title="Crawl monitor" description="Open a run for details. Active runs refresh automatically.">
-          <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/coverage">Refresh queue</Link>
+          <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/refresh">Refresh queue</Link>
           {!communities && <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/usage">AI usage</Link>}
           {!communities && <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/evals">Model evaluations</Link>}
           <button onClick={fetchRuns} className="btn-secondary text-sm gap-2">
@@ -446,14 +446,14 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
             <span>{queue.recent} of {queue.active} crawled in 30 days</span>
           </div>
           {queue.upcomingReviews > 0 && (
-            <Link href="/admin/review?focus=upcoming" prefetch={false} className="block font-semibold text-pine-700 underline">
+            <Link href="/admin/changes?focus=upcoming" prefetch={false} className="block font-semibold text-pine-700 underline">
               Review upcoming sessions for {queue.upcomingReviews} {queue.upcomingReviews === 1 ? 'camp' : 'camps'}
             </Link>
           )}
           <nav aria-label="Crawl follow-up" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-1 sm:gap-x-2">
-            <Link className="flex min-h-11 items-center hover:underline" href="/admin/review"><QueueStatus state="review">{queue.pending} awaiting review</QueueStatus></Link>
-            <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawl-failures?show=failed"><QueueStatus state={queue.failed ? 'attention' : 'done'}>{queue.failed} {queue.failed === 1 ? 'failed crawl' : 'failed crawls'}</QueueStatus></Link>
-            <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawl-failures?show=preserved"><QueueStatus state="review">{queue.preserved} {queue.preserved === 1 ? 'preserved review' : 'preserved reviews'}</QueueStatus></Link>
+            <Link className="flex min-h-11 items-center hover:underline" href="/admin/changes"><QueueStatus state="review">{queue.pending} awaiting review</QueueStatus></Link>
+            <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawls/diagnostics?show=failed"><QueueStatus state={queue.failed ? 'attention' : 'done'}>{queue.failed} {queue.failed === 1 ? 'failed crawl' : 'failed crawls'}</QueueStatus></Link>
+            <Link className="flex min-h-11 items-center hover:underline" href="/admin/crawls/diagnostics?show=preserved"><QueueStatus state="review">{queue.preserved} {queue.preserved === 1 ? 'preserved review' : 'preserved reviews'}</QueueStatus></Link>
           </nav>
           <details className="border-t border-cream-300">
             <summary className="cursor-pointer py-3 font-semibold">Listing setup{queue.needsName > 0 && ` · ${queue.needsName} missing names`}{queue.needsUrl > 0 && ` · ${queue.needsUrl} missing links`}</summary>

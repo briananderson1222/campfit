@@ -111,7 +111,7 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
       return route.fulfill({ json: { reply: 'Here are the changes.', action: { name: 'review_changes' }, source: 'history', facts: [] } });
     });
     await login(page);
-    await page.goto(`/admin/review/${PROPOSAL}`);
+    await page.goto(`/admin/changes/${PROPOSAL}`);
 
     // The review starts on the page, as always.
     await expect(page.getByText(/^Review created on /)).toBeVisible();
@@ -191,7 +191,7 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
     expect((await getTestPool().query(`SELECT city, description FROM "Camp" WHERE id=$1`, [CAMP])).rows)
       .toEqual([{ city: 'Denver', description: 'Old description' }]);
     await ask.getByRole('button', { name: 'Apply & Resolve' }).click();
-    await expect(page).toHaveURL(/\/admin\/review$/);
+    await expect(page).toHaveURL(/\/admin\/changes$/);
 
     const db = getTestPool();
     expect((await db.query(`SELECT city, description FROM "Camp" WHERE id=$1`, [CAMP])).rows)
@@ -216,7 +216,7 @@ test('the sandboxed Survey card only requests a decision and the signed-in revie
   const saves: number[] = [];
   try {
     await login(page);
-    await page.goto(`/admin/review/${PROPOSAL}`);
+    await page.goto(`/admin/changes/${PROPOSAL}`);
     await expect(field(page, 'city').getByTestId('use-proposed')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open Survey card' })).toHaveCount(0);
     const ask = await openAsk(page);
@@ -295,7 +295,7 @@ test('the sandboxed Survey card only requests a decision and the signed-in revie
     const listing = async () => (await db.query('SELECT city, description FROM "Camp" WHERE id=$1', [CAMP])).rows[0];
     expect(await listing()).toEqual({ city: 'Denver', description: 'Old description' });
     await ask.getByRole('button', { name: 'Apply & Resolve' }).click();
-    await expect(page).toHaveURL(/\/admin\/review$/);
+    await expect(page).toHaveURL(/\/admin\/changes$/);
     expect(await listing()).toEqual({ city: 'Englewood', description: 'Old description' });
   } finally {
     await cleanup();
@@ -320,7 +320,7 @@ test('asking for another crawl prepares only this review, waits for confirmation
       [runId, PROPOSAL],
     );
     await login(page);
-    await page.goto(`/admin/review/${PROPOSAL}`);
+    await page.goto(`/admin/changes/${PROPOSAL}`);
     await expect(page.getByText(/^Crawl from Mar 12, 2026/)).toBeVisible();
     await page.route(`**/api/admin/camps/*/crawl`, (route) => {
       starts.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
@@ -352,7 +352,7 @@ test('asking for another crawl prepares only this review, waits for confirmation
     await request();
     await ask.getByRole('button', { name: 'Start recrawl' }).click();
     await expect(ask.getByRole('log')).toContainText('Checking the website for Kiln Club');
-    await expect(ask.getByRole('link', { name: 'Open new suggestions' })).toHaveAttribute('href', '/admin/review?runId=chat-test-run');
+    await expect(ask.getByRole('link', { name: 'Open new suggestions' })).toHaveAttribute('href', '/admin/changes?runId=chat-test-run');
     expect(starts).toEqual([{ path: `/api/admin/camps/${CAMP}/crawl`, body: { replaceReview: {
       id: PROPOSAL, reviewSessionId: expect.any(String), expectedEventCount: 0, appliedFields: [],
     } } }]);

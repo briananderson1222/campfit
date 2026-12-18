@@ -5,8 +5,8 @@ import { campLogHeldBackLabel, campLogOutcomeNote } from '@/app/admin/crawls/cam
 import type { ProposedChanges } from '@/lib/admin/types';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { approveOutcome } from '@/app/admin/review/[id]/approve-outcome';
-import { RowCitations } from '@/app/admin/review/[id]/row-citations';
+import { approveOutcome } from '@/app/admin/changes/[id]/approve-outcome';
+import { RowCitations } from '@/app/admin/changes/[id]/row-citations';
 
 const APPROVED_AT = '2026-09-30T12:00:00.000Z';
 const PAGE = 'sha256:aaa';

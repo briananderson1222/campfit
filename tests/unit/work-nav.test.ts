@@ -4,59 +4,55 @@ import { isCurrent } from '@/app/admin/admin-sidebar';
 // Every sidebar destination, as the sidebar declares it.
 const destinations = [
   { href: '/admin' },
-  { href: '/admin/review', also: ['/admin/provider-review'] },
-  { href: '/admin/trust' },
-  { href: '/admin/crawl-failures' },
-  { href: '/admin/directory?tab=drafts' },
-  { href: '/admin/inbox' },
+  { href: '/admin/changes', also: ['/admin/provider-changes'] },
+  { href: '/admin/flags' },
+  { href: '/admin/source-checks' },
+  { href: '/admin/drafts' },
+  { href: '/admin/requests' },
   { href: '/admin/camps' },
   { href: '/admin/providers' },
-  { href: '/admin/people' },
+  { href: '/admin/staff' },
   { href: '/admin/pictures' },
   { href: '/admin/crawls' },
-  { href: '/admin/crawls/coverage' },
-  { href: '/admin/crawl-failures?show=diagnostics' },
-  { href: '/admin/aggregators' },
+  { href: '/admin/crawls/refresh' },
+  { href: '/admin/crawls/diagnostics' },
+  { href: '/admin/discovery' },
   { href: '/admin/crawls/usage' },
   { href: '/admin/crawls/evals' },
   { href: '/admin/insights' },
   { href: '/admin/users' },
 ];
-const current = (pathname: string, show?: string) =>
-  destinations.filter((item) => isCurrent(item, pathname, show)).map((item) => item.href);
+const current = (pathname: string) =>
+  destinations.filter((item) => isCurrent(item, pathname)).map((item) => item.href);
 
 describe('sidebar current page', () => {
   it.each([
-    ['/admin', undefined, '/admin'],
-    ['/admin/review', undefined, '/admin/review'],
-    ['/admin/review/p-1', undefined, '/admin/review'],
+    ['/admin', '/admin'],
+    ['/admin/changes', '/admin/changes'],
+    ['/admin/changes/p-1', '/admin/changes'],
     // Provider changes are a tab of Changes.
-    ['/admin/provider-review', undefined, '/admin/review'],
-    ['/admin/provider-review/pp-1', undefined, '/admin/review'],
-    ['/admin/trust', undefined, '/admin/trust'],
-    ['/admin/directory', undefined, '/admin/directory?tab=drafts'],
-    ['/admin/camps', undefined, '/admin/camps'],
-    ['/admin/camps/new', undefined, '/admin/camps'],
-    ['/admin/camps/c-1', undefined, '/admin/camps'],
-    ['/admin/providers/p-1', undefined, '/admin/providers'],
-    ['/admin/people/x', undefined, '/admin/people'],
-    ['/admin/aggregators/a-1', undefined, '/admin/aggregators'],
-    ['/admin/insights', undefined, '/admin/insights'],
-    ['/admin/users', undefined, '/admin/users'],
-    ['/admin/inbox', undefined, '/admin/inbox'],
+    ['/admin/provider-changes', '/admin/changes'],
+    ['/admin/provider-changes/pp-1', '/admin/changes'],
+    ['/admin/flags', '/admin/flags'],
+    ['/admin/drafts', '/admin/drafts'],
+    ['/admin/camps', '/admin/camps'],
+    ['/admin/camps/new', '/admin/camps'],
+    ['/admin/camps/c-1', '/admin/camps'],
+    ['/admin/providers/p-1', '/admin/providers'],
+    ['/admin/staff/x', '/admin/staff'],
+    ['/admin/discovery/a-1', '/admin/discovery'],
+    ['/admin/insights', '/admin/insights'],
+    ['/admin/users', '/admin/users'],
+    ['/admin/requests', '/admin/requests'],
     // Pages under the crawl monitor's path are destinations of their own.
-    ['/admin/crawls', undefined, '/admin/crawls'],
-    ['/admin/crawls/coverage', undefined, '/admin/crawls/coverage'],
-    ['/admin/crawls/usage', undefined, '/admin/crawls/usage'],
-    ['/admin/crawls/evals', undefined, '/admin/crawls/evals'],
-    // One page, two destinations, told apart by `show`.
-    ['/admin/crawl-failures', undefined, '/admin/crawl-failures'],
-    ['/admin/crawl-failures', 'diagnostics', '/admin/crawl-failures?show=diagnostics'],
-    ['/admin/crawl-failures', 'failed', '/admin/crawl-failures?show=diagnostics'],
-    ['/admin/crawl-failures', 'preserved', '/admin/crawl-failures?show=diagnostics'],
-    ['/admin/crawl-failures', 'unknown', '/admin/crawl-failures'],
-  ])('%s (show=%s) → %s', (pathname, show, href) => {
-    expect(current(pathname, show)).toEqual([href]);
+    ['/admin/crawls', '/admin/crawls'],
+    ['/admin/crawls/refresh', '/admin/crawls/refresh'],
+    ['/admin/crawls/usage', '/admin/crawls/usage'],
+    ['/admin/crawls/evals', '/admin/crawls/evals'],
+    ['/admin/crawls/diagnostics', '/admin/crawls/diagnostics'],
+    ['/admin/source-checks', '/admin/source-checks'],
+  ])('%s → %s', (pathname, href) => {
+    expect(current(pathname)).toEqual([href]);
   });
 
   it('marks nothing on a page outside the sidebar', () => {

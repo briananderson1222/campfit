@@ -5,8 +5,8 @@ import type { RecordWorkItem } from './record-sections';
 
 // The rows under "Open work" on a record page. Pure, so the links can be
 // checked without a database: a camp change always opens in the camp review
-// (/admin/review) and a provider change in the provider review
-// (/admin/provider-review). The two keep separate ids, so the wrong screen
+// (/admin/changes) and a provider change in the provider review
+// (/admin/provider-changes). The two keep separate ids, so the wrong screen
 // answers with "not found".
 
 type Dated = { id: string; createdAt: string | Date };
@@ -45,7 +45,7 @@ export function campChangeItems(campId: string, changes: readonly CampChange[]):
       ]),
       action: {
         label: 'Review camp changes',
-        href: '/admin/review/' + encodeURIComponent(change.id) + '?campId=' + encodeURIComponent(campId),
+        href: '/admin/changes/' + encodeURIComponent(change.id) + '?campId=' + encodeURIComponent(campId),
       },
     };
   });
@@ -78,7 +78,7 @@ export function waitingItems(kind: 'camp' | 'provider', waiting: Waiting): Recor
       ]),
       action: {
         label: 'Review correction',
-        href: '/admin/review?tab=reports&report=' + encodeURIComponent(report.id),
+        href: '/admin/changes?tab=corrections&report=' + encodeURIComponent(report.id),
       },
     })),
     ...(waiting.flags > 0
@@ -128,7 +128,7 @@ export function providerWorkItems(
           'Suggested ' + formatCampDate(change.createdAt),
           confidence(reportedOverallConfidence(change)),
         ]),
-        action: { label: 'Review camp changes', href: '/admin/review/' + encodeURIComponent(change.id) + from },
+        action: { label: 'Review camp changes', href: '/admin/changes/' + encodeURIComponent(change.id) + from },
       };
     }),
     ...providerChanges.map((change) => {
@@ -144,7 +144,7 @@ export function providerWorkItems(
         ]),
         action: {
           label: 'Review provider changes',
-          href: '/admin/provider-review/' + encodeURIComponent(change.id) + from,
+          href: '/admin/provider-changes/' + encodeURIComponent(change.id) + from,
         },
       };
     }),

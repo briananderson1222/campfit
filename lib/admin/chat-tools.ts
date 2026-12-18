@@ -171,9 +171,9 @@ async function health(scope: string[] | undefined): Promise<ChatReport> {
         '/admin/crawls?runId=' + encodeURIComponent(run.id),
       ),
     );
-  if (failing) rows.push(row('Failing listings', plural(failing, 'listing') + ' with a crawl problem', '/admin/crawl-failures'));
+  if (failing) rows.push(row('Failing listings', plural(failing, 'listing') + ' with a crawl problem', '/admin/source-checks'));
   if (unreadable)
-    rows.push(row('Unreadable date pages', plural(unreadable, 'listing') + ' missing dates', '/admin/crawls/coverage?view=check'));
+    rows.push(row('Unreadable date pages', plural(unreadable, 'listing') + ' missing dates', '/admin/crawls/refresh?view=check'));
 
   const incidents = (enabled ? 0 : 1) + troubled.length;
   const summary =
@@ -357,7 +357,7 @@ async function failures(scope: string[] | undefined): Promise<ChatReport> {
         r.urgent && 'registration opening soon',
         area(r.area),
       ]),
-      target?.href ?? '/admin/crawl-failures?show=diagnostics&campId=' + encodeURIComponent(r.id),
+      target?.href ?? '/admin/crawls/diagnostics?campId=' + encodeURIComponent(r.id),
       r.id,
     );
   });
@@ -381,7 +381,7 @@ async function failures(scope: string[] | undefined): Promise<ChatReport> {
     title: 'Crawl failures',
     metrics,
     rows,
-    link: { label: 'Crawler diagnostics', href: '/admin/crawl-failures?show=diagnostics' },
+    link: { label: 'Crawler diagnostics', href: '/admin/crawls/diagnostics' },
   });
 }
 
@@ -429,7 +429,7 @@ async function reviews(scope: string[] | undefined): Promise<ChatReport> {
         'waiting ' + plural(age, 'day'),
         area(p.area),
       ]),
-      '/admin/review/' + encodeURIComponent(p.id) + '?campId=' + encodeURIComponent(p.campId),
+      '/admin/changes/' + encodeURIComponent(p.id) + '?campId=' + encodeURIComponent(p.campId),
       p.campId,
     ),
   );
@@ -453,7 +453,7 @@ async function reviews(scope: string[] | undefined): Promise<ChatReport> {
       { label: 'Started', value: String(started) },
     ],
     rows: out,
-    link: { label: 'Open review queue', href: '/admin/review' },
+    link: { label: 'Open review queue', href: '/admin/changes' },
   });
 }
 
@@ -504,7 +504,7 @@ async function coverage(scope: string[] | undefined): Promise<ChatReport> {
       { label: 'Waiting for release', value: String(waiting) },
     ],
     rows,
-    link: { label: 'Coverage queue', href: '/admin/crawls/coverage' },
+    link: { label: 'Coverage queue', href: '/admin/crawls/refresh' },
   });
 }
 
@@ -522,7 +522,7 @@ async function usage(): Promise<ChatReport> {
         p.reason,
         p.failing ? 'still failing' : 'recovered',
       ]),
-      p.provider ? '/admin/providers/' + encodeURIComponent(p.provider) : '/admin/crawl-failures',
+      p.provider ? '/admin/providers/' + encodeURIComponent(p.provider) : '/admin/source-checks',
     ),
   );
   const summary =
@@ -669,6 +669,6 @@ async function links(scope: string[] | undefined): Promise<ChatReport> {
         item.provider ? `/admin/providers/${item.provider}` : '/admin/crawls',
       );
     }),
-    link: { label: 'Open camp drafts', href: '/admin/directory?tab=drafts' },
+    link: { label: 'Open camp drafts', href: '/admin/drafts?tab=drafts' },
   });
 }

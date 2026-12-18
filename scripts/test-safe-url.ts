@@ -7,7 +7,7 @@ assert.equal(safeExternalHref('javascript:alert(1)'), undefined);
 assert.equal(safeExternalHref('data:text/html,<script>alert(1)</script>'), undefined);
 assert.equal(safeExternalHref('mailto:admin@example.test'), undefined);
 assert.equal(safeExternalHref('tel:+13035550100'), undefined);
-assert.equal(safeExternalHref('/admin/review'), undefined);
+assert.equal(safeExternalHref('/admin/changes'), undefined);
 assert.equal(safeExternalHref('not a url'), undefined);
 
 assert.equal(displayExternalUrl('https://example.test/path'), 'example.test/path');

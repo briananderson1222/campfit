@@ -30,7 +30,7 @@ import { registrationDateInQuote } from '@/lib/ingestion/session-year';
 import { formatCampDate } from '@/lib/date-format';
 import { FieldTimelineNote } from './field-timeline';
 import { CampFieldValue } from './camp-field-controls';
-import { RowCitations } from '@/app/admin/review/[id]/row-citations';
+import { RowCitations } from '@/app/admin/changes/[id]/row-citations';
 
 const HostedReviewCard = dynamic(() => import('./hosted-review-card').then((m) => m.HostedReviewCard), {
   ssr: false,

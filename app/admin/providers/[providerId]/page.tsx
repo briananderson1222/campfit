@@ -293,7 +293,7 @@ export default async function ProviderDetailPage(
                   <td className="px-4 py-2.5 text-center">
                     {(camp.pendingCount ?? 0) > 0 ? (
                       <Link
-                        href={`/admin/review?campId=${camp.id}`}
+                        href={`/admin/changes?campId=${camp.id}`}
                         className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold hover:bg-amber-200 transition-colors min-w-[1.75rem]"
                       >
                         {camp.pendingCount}
@@ -330,8 +330,8 @@ export default async function ProviderDetailPage(
       <RecordSection id="history" title="History">
         <RecordLinks
           links={[
-            { label: 'Decision history', href: `/admin/directory?tab=history&entity=${provider.id}` },
-            { label: 'Check duplicates', href: `/admin/directory?tab=duplicates&q=${encodeURIComponent(provider.name)}` },
+            { label: 'Decision history', href: `/admin/drafts?tab=history&entity=${provider.id}` },
+            { label: 'Check duplicates', href: `/admin/drafts?tab=duplicates&q=${encodeURIComponent(provider.name)}` },
           ]}
         />
         <EntityOpsPanel entityType="PROVIDER" entityId={provider.id} />

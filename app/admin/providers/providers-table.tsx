@@ -183,7 +183,7 @@ export function ProvidersTable({
                   <td className="px-4 py-3 text-center">
                     {(provider.pendingProposals ?? 0) > 0 ? (
                       <Link
-                        href={`/admin/review?providerId=${encodeURIComponent(provider.id)}`}
+                        href={`/admin/changes?providerId=${encodeURIComponent(provider.id)}`}
                         aria-label={`Review ${provider.pendingProposals} pending camp proposal${provider.pendingProposals === 1 ? '' : 's'} for ${provider.name}`}
                         className="inline-flex min-w-[2rem] items-center justify-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-200"
                       >

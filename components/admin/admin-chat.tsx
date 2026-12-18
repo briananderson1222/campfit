@@ -163,7 +163,7 @@ export function AdminChatProvider({
     return () => query.removeEventListener('change', update);
   }, []);
 
-  // `#ask` on any admin page (and the old /admin#ask links) opens Operations.
+  // `#ask` on any admin page opens Operations.
   useEffect(() => {
     const check = () => {
       if (window.location.hash === ASK_HASH) openChat({ mode: 'general' });

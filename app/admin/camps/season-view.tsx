@@ -9,8 +9,8 @@ import { getDirectory, missingPickupSessions } from '@/lib/admin/directory-repos
 import { pendingSessionSourceChecks, type SessionSourceCheck } from '@/lib/admin/session-source-checks';
 import { areaName, staffAreas } from '@/lib/communities';
 import { summerYear } from '@/lib/types';
-import { DecisionForm } from '../directory/decision';
-import { editor, impact, Listing, problems, ResultPages, sharedSites, Source, venueReview } from '../directory/listing';
+import { DecisionForm } from '@/components/admin/decision-form';
+import { editor, impact, Listing, problems, ResultPages, sharedSites, Source, venueReview } from '@/components/admin/listing';
 import { ViewPicker } from './view-picker';
 import { campViewHref, campViews, type CampView } from './views';
 
@@ -137,7 +137,7 @@ export async function SeasonView({
         <div className="flex flex-wrap items-center gap-2 sm:justify-end has-[form]:basis-full">
         {related(r).length > 1 && (
           <Link className="btn-secondary text-xs" prefetch={false}
-            href={'/admin/directory?' + new URLSearchParams({ tab: 'duplicates', year: String(year), ...(community ? { community } : {}), entity: r.id })}>
+            href={'/admin/drafts?' + new URLSearchParams({ tab: 'duplicates', year: String(year), ...(community ? { community } : {}), entity: r.id })}>
             Compare camps on this site
           </Link>
         )}
@@ -232,7 +232,7 @@ export async function SeasonView({
                           href={href(key, { community: area })}>{campViews[key]} ({gap})</Link>
                       ) : null) : (
                         <Link prefetch={false} className="underline py-2"
-                          href={'/admin/directory?' + new URLSearchParams({ tab: 'providers', community: area })}>Review provider leads</Link>
+                          href={'/admin/drafts?' + new URLSearchParams({ tab: 'leads', community: area })}>Review provider leads</Link>
                       )}
                     </div>
                   </section>;

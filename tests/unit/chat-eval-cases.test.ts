@@ -18,7 +18,7 @@ describe('chat evaluation cases', () => {
     expect(caseProblem({ message: 'What failed?', reports: ['failures'], query: 'Cedar Hollow' })).toMatch(/Only a listing/);
     expect(caseProblem({ message: 'What failed?', reports: ['nope'] })).toMatch(/Choose the report/);
     expect(caseProblem({ message: 'What failed?', reports: ['failures'], page: 'not-a-page' })).toMatch(/page from the list/);
-    expect(caseProblem({ message: 'What failed?', reports: ['failures'], page: 'listing-checks' })).toBeNull();
+    expect(caseProblem({ message: 'What failed?', reports: ['failures'], page: 'source-checks' })).toBeNull();
   });
 
   it('finds figures an answer did not get from its report or the conversation', () => {

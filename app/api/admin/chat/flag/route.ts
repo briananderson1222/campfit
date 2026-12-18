@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   try {
     const result = await createChatFlag(parsed.input, auth.access.email);
     if (result.status === 'missing') return fail('Listing not found', 404);
-    return NextResponse.json({ ok: true, href: '/admin/trust' });
+    return NextResponse.json({ ok: true, href: '/admin/flags' });
   } catch {
     return fail('Could not save the flag', 500);
   }

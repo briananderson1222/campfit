@@ -24,11 +24,6 @@ export function campView(value: unknown): CampView | undefined {
   return typeof value === 'string' && Object.hasOwn(campViews, value) ? (value as CampView) : undefined;
 }
 
-/** The view an earlier Season readiness link asked for. `all` was every public camp. */
-export function viewForFilter(filter: unknown): CampView {
-  return campView(filter) ?? 'public';
-}
-
 export function campViewHref(view: CampView, params: Record<string, string | number | undefined> = {}) {
   const query = new URLSearchParams({ view });
   for (const [key, value] of Object.entries(params)) {

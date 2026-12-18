@@ -1,6 +1,6 @@
 /**
  * tests/integration/candidates-panel-view.test.ts — unit coverage for
- * `app/admin/aggregators/[id]/candidates-panel-view.ts`'s pure dedupe/
+ * `app/admin/discovery/[id]/candidates-panel-view.ts`'s pure dedupe/
  * provenance/onboard-readout helpers (campfit#93 Wave 4, Task 4.2).
  *
  * Pure functions, no React/DOM/network — run under the shared
@@ -18,7 +18,7 @@ import {
   classifyOnboardResponse,
   type AggregatorCandidateRow,
   type OnboardResultRow,
-} from '@/app/admin/aggregators/[id]/candidates-panel-view';
+} from '@/app/admin/discovery/[id]/candidates-panel-view';
 
 describe('dedupeBadge — reflects the persisted classify verdict (R3/AC3)', () => {
   it('"New" when no possibleDuplicateOfProviderId is set', () => {

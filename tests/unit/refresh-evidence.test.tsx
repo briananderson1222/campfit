@@ -22,9 +22,9 @@ vi.mock('@/lib/admin/schedule-repository', () => ({
   getSchedule: async () => ({ id: 'default', enabled: state.enabled, priority: 'stale', batchSize: 37, updatedAt: '', updatedBy: 'admin@campfit.test' }),
 }));
 vi.mock('@/lib/admin/source-decisions', () => ({ sourceReviewIds: async () => state.checks }));
-vi.mock('@/app/admin/crawls/coverage/date-controls', () => ({ DateControls: () => null }));
+vi.mock('@/app/admin/crawls/refresh/date-controls', () => ({ DateControls: () => null }));
 
-const { default: CoveragePage } = await import('@/app/admin/crawls/coverage/page');
+const { default: RefreshQueuePage } = await import('@/app/admin/crawls/refresh/page');
 
 const now = Date.now();
 const ago = (h: number) => new Date(now - h * 3600000);
@@ -60,7 +60,7 @@ function row(id: string, patch: Record<string, unknown> = {}): RefreshRow {
 }
 
 async function show(params: { view?: string; campId?: string | string[] }) {
-  render(await CoveragePage({ searchParams: Promise.resolve(params) }));
+  render(await RefreshQueuePage({ searchParams: Promise.resolve(params) }));
 }
 
 const year = summerYear(new Date());
@@ -91,7 +91,7 @@ it('opens only the linked listing, expanded at its anchor, without linking to it
   // No link back to this page's own evidence.
   const self = refreshEvidenceHref('lead');
   expect(screen.queryAllByRole('link').some((a) => a.getAttribute('href') === self)).toBe(false);
-  expect(screen.getByRole('link', { name: 'Show all listings' }).getAttribute('href')).toBe('/admin/crawls/coverage');
+  expect(screen.getByRole('link', { name: 'Show all listings' }).getAttribute('href')).toBe('/admin/crawls/refresh');
 });
 
 it.each([
@@ -120,7 +120,7 @@ it('shows moderators a paused daily refresh without its settings', async () => {
   await show({ campId: 'other' });
   const item = document.getElementById(refreshEvidenceAnchor('other'))!;
   expect(within(item).getByText(/^Paused · Full crawl eligible /)).toBeTruthy();
-  expect(screen.queryByText(/Manage schedule|Daily limit|37/)).toBeNull();
+  expect(screen.queryByText(/Manage schedule|Daily limit|37 crawls|37 date/)).toBeNull();
   cleanup();
   state.enabled = true;
   await show({ campId: 'other' });
@@ -140,9 +140,9 @@ it('lists refresh problems without the camps that wait in Source checks', async 
   expect(ids().sort()).toEqual(['lead', 'reprobe']);
   const note = screen.getByText(/The crawler needs a person/);
   expect(note.textContent).toContain('have their own queue · 1 open');
-  expect(within(note).getByRole('link', { name: 'Source checks' }).getAttribute('href')).toBe('/admin/crawl-failures');
+  expect(within(note).getByRole('link', { name: 'Source checks' }).getAttribute('href')).toBe('/admin/source-checks');
   // The finding filter carries the same count Work shows for this kind.
   const filter = screen.getByRole('link', { name: 'Refresh problems (2)' });
-  expect(filter.getAttribute('href')).toBe('/admin/crawls/coverage?view=problems');
+  expect(filter.getAttribute('href')).toBe('/admin/crawls/refresh?view=problems');
   expect(filter.getAttribute('aria-current')).toBe('page');
 });

@@ -388,7 +388,7 @@ function WorkRow({ item, paused }: { item: WorkItem; paused: boolean }) {
 function HistoryLink() {
   return (
     <Link
-      href="/admin/directory?tab=history"
+      href="/admin/drafts?tab=history"
       prefetch={false}
       className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-pine-700 hover:underline"
     >

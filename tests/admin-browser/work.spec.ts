@@ -57,7 +57,7 @@ test('the Work page separates work that needs staff, scheduled checks and resolu
     await expect(open).toContainText('9 days');
     await expect(open.getByRole('link', { name: 'Review evidence' })).toHaveAttribute(
       'href',
-      '/admin/review/work-open?campId=work-denver',
+      '/admin/changes/work-open?campId=work-denver',
     );
     await expect(changes).toContainText('Work Boulder Climbing');
     expect(await expectWorkRows(page)).toBeGreaterThan(0);
@@ -70,14 +70,14 @@ test('the Work page separates work that needs staff, scheduled checks and resolu
     await openWorkLane(page, 'Resolved');
     const done = work.getByRole('listitem').filter({ hasText: 'Checked the studio page.' });
     await expect(done).toContainText('Approved · 1 field applied');
-    await expect(done.getByRole('link', { name: 'Decision record' })).toHaveAttribute('href', '/admin/review/work-done');
+    await expect(done.getByRole('link', { name: 'Decision record' })).toHaveAttribute('href', '/admin/changes/work-done');
     await expect(done.getByRole('link', { name: 'Source page ↗' })).toHaveAttribute('href', 'https://arts.example/work');
     const recovered = work.getByRole('listitem').filter({ hasText: 'Crawl succeeded after a failure' }).filter({ hasText: 'Work Denver Pottery' });
     await expect(recovered.getByRole('link', { name: 'Successful crawl' })).toHaveAttribute('href', '/admin/crawls?runId=work-ok');
     await expect(recovered.getByRole('link', { name: 'Earlier failure' })).toHaveAttribute('href', '/admin/crawls?runId=work-fail');
     await expect(work.getByText('Wrong program.')).toBeVisible();
     // Older decisions are one link away. Adding a record is the only other link out.
-    await expect(work.getByRole('link', { name: 'Full decision history' })).toHaveAttribute('href', '/admin/directory?tab=history');
+    await expect(work.getByRole('link', { name: 'Full decision history' })).toHaveAttribute('href', '/admin/drafts?tab=history');
     const add = work.getByRole('navigation', { name: 'Add a record' });
     await expect(add.getByRole('link')).toHaveCount(2);
     await expect(add.getByRole('link', { name: 'Add camp' })).toHaveAttribute('href', '/admin/camps/new');

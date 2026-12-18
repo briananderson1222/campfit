@@ -120,7 +120,7 @@ gives time to verify and rollback if needed.
 
 ```
 /admin                   Dashboard
-/admin/review            Review Queue  (pending badge)
+/admin/changes            Review Queue  (pending badge)
 /admin/crawls            Crawl Monitor
 /admin/providers         Providers          ← NEW
 /admin/camps             Camp Data

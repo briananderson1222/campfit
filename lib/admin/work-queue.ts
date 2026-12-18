@@ -40,16 +40,16 @@ export const kindTitles: Record<WorkKind, string> = {
   monitor: 'Monitored camps',
 };
 export const kindQueues: Record<WorkKind, string> = {
-  proposal: '/admin/review',
-  provider: '/admin/provider-review',
-  correction: '/admin/review?tab=reports',
-  flag: '/admin/trust',
-  source: '/admin/crawl-failures',
-  listing: '/admin/crawls/coverage?view=problems',
-  draft: '/admin/directory?tab=drafts',
-  lead: '/admin/directory?tab=providers',
-  request: '/admin/inbox',
-  monitor: '/admin/crawls/coverage?view=routine',
+  proposal: '/admin/changes',
+  provider: '/admin/provider-changes',
+  correction: '/admin/changes?tab=corrections',
+  flag: '/admin/flags',
+  source: '/admin/source-checks',
+  listing: '/admin/crawls/refresh?view=problems',
+  draft: '/admin/drafts?tab=drafts',
+  lead: '/admin/drafts?tab=leads',
+  request: '/admin/requests',
+  monitor: '/admin/crawls/refresh?view=routine',
 };
 
 export type WorkItem = {
@@ -241,7 +241,7 @@ export function buildWork(input: WorkInput) {
       next: {
         kind: 'action',
         label: p.started ? 'Continue review' : 'Review evidence',
-        href: '/admin/review/' + encodeURIComponent(p.id) + '?campId=' + encodeURIComponent(p.campId),
+        href: '/admin/changes/' + encodeURIComponent(p.id) + '?campId=' + encodeURIComponent(p.campId),
       },
       urgent: row?.urgent,
       started: p.started,
@@ -257,7 +257,7 @@ export function buildWork(input: WorkInput) {
       why: fieldList(p.fields),
       since: p.createdAt,
       last: null,
-      next: { kind: 'action', label: 'Review provider change', href: '/admin/provider-review/' + encodeURIComponent(p.id) },
+      next: { kind: 'action', label: 'Review provider change', href: '/admin/provider-changes/' + encodeURIComponent(p.id) },
     });
 
   for (const c of input.corrections)
@@ -274,7 +274,7 @@ export function buildWork(input: WorkInput) {
       last: rows.get(c.campId) ? lastAttempt(rows.get(c.campId)!) : null,
       // Every correction opens on itself, never on the top of the queue.
       next: { kind: 'action', label: c.provider ? 'Review provider submission' : 'Investigate correction',
-        href: '/admin/review?tab=reports' + (c.provider ? '&origin=provider' : '') + '&report=' + encodeURIComponent(c.id) },
+        href: '/admin/changes?tab=corrections' + (c.provider ? '&origin=provider' : '') + '&report=' + encodeURIComponent(c.id) },
     });
 
   for (const f of input.flags)
@@ -286,7 +286,7 @@ export function buildWork(input: WorkInput) {
       why: f.comment.length > 140 ? f.comment.slice(0, 139) + '…' : f.comment,
       since: f.createdAt,
       last: null,
-      next: { kind: 'action', label: 'Resolve flag', href: '/admin/trust?flag=' + encodeURIComponent(f.id) },
+      next: { kind: 'action', label: 'Resolve flag', href: '/admin/flags?flag=' + encodeURIComponent(f.id) },
     });
 
   const drafts = new Set((input.drafts ?? []).map((d) => d.id));
@@ -325,7 +325,7 @@ export function buildWork(input: WorkInput) {
       next: {
         kind: 'action',
         label: 'Review lead',
-        href: '/admin/directory?' + new URLSearchParams({ tab: 'providers', q: l.name.trim().slice(0, 160) }),
+        href: '/admin/drafts?' + new URLSearchParams({ tab: 'leads', q: l.name.trim().slice(0, 160) }),
       },
     });
 
@@ -343,11 +343,11 @@ export function buildWork(input: WorkInput) {
       last: null,
       next:
         r.kind === 'access'
-          ? { kind: 'action', label: 'Review access request', href: '/admin/inbox?view=access' }
+          ? { kind: 'action', label: 'Review access request', href: '/admin/requests?view=access' }
           : {
               kind: 'action',
               label: 'Open request',
-              href: r.topic === 'Privacy' ? '/admin/inbox' : '/admin/inbox?view=provider',
+              href: r.topic === 'Privacy' ? '/admin/requests' : '/admin/requests?view=provider',
             },
     });
 

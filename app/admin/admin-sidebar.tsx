@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChartNoAxesCombined, ChevronDown, ClipboardList, Database, ExternalLink, ListChecks, LogOut,
   Menu, MessageSquareText, RefreshCw, Users, X, type LucideIcon,
@@ -38,10 +38,6 @@ interface Group {
   links: Destination[];
 }
 
-const checks = '/admin/crawl-failures';
-const diagnostics = checks + '?show=diagnostics';
-const refresh = '/admin/crawls/coverage';
-
 // The whole admin in one place. Work is the list of open decisions and Queues
 // are its full lists by kind. Directory is what CampFit has, Crawling is how
 // it stays current, and Insights is how it is going.
@@ -50,23 +46,23 @@ function destinations(changes: number): { work: Destination; groups: Group[]; af
     work: { href: '/admin', label: 'Work', icon: ListChecks },
     groups: [
       { name: 'Queues', icon: ClipboardList, links: [
-        { href: '/admin/review', label: 'Changes', count: changes, also: ['/admin/provider-review'] },
-        { href: '/admin/trust', label: 'Staff flags' },
-        { href: checks, label: 'Source checks' },
-        { href: '/admin/directory?tab=drafts', label: 'Drafts and leads' },
-        { href: '/admin/inbox', label: 'Private requests', adminOnly: true },
+        { href: '/admin/changes', label: 'Changes', count: changes, also: ['/admin/provider-changes'] },
+        { href: '/admin/flags', label: 'Staff flags' },
+        { href: '/admin/source-checks', label: 'Source checks' },
+        { href: '/admin/drafts', label: 'Drafts and leads' },
+        { href: '/admin/requests', label: 'Private requests', adminOnly: true },
       ] },
       { name: 'Directory', icon: Database, links: [
         { href: '/admin/camps', label: 'Camps' },
         { href: '/admin/providers', label: 'Providers' },
-        { href: '/admin/people', label: 'Camp staff', adminOnly: true },
+        { href: '/admin/staff', label: 'Camp staff', adminOnly: true },
         { href: '/admin/pictures', label: 'Pictures (preview)' },
       ] },
       { name: 'Crawling', icon: RefreshCw, links: [
         { href: '/admin/crawls', label: 'Crawl monitor' },
-        { href: refresh, label: 'Refresh queue' },
-        { href: diagnostics, label: 'Crawler diagnostics' },
-        { href: '/admin/aggregators', label: 'Discovery sources' },
+        { href: '/admin/crawls/refresh', label: 'Refresh queue' },
+        { href: '/admin/crawls/diagnostics', label: 'Crawler diagnostics' },
+        { href: '/admin/discovery', label: 'Discovery sources' },
         { href: '/admin/crawls/usage', label: 'AI usage', adminOnly: true },
         { href: '/admin/crawls/evals', label: 'Model evaluations', adminOnly: true },
       ] },
@@ -78,24 +74,18 @@ function destinations(changes: number): { work: Destination; groups: Group[]; af
   };
 }
 
-// The refresh queue, AI usage and model evaluations sit under the crawl
-// monitor's path but are destinations of their own.
-const underMonitor = /^\/admin\/crawls\/(?:coverage|usage|evals)(?:\/|$)/;
+// The refresh queue, diagnostics, AI usage and model evaluations sit under the
+// crawl monitor's path but are destinations of their own.
+const underMonitor = /^\/admin\/crawls\/(?:refresh|diagnostics|usage|evals)(?:\/|$)/;
 
 /**
  * Whether a destination is the page being shown. At most one destination
  * matches any page: a section owns the pages beneath it unless one of them is
- * a destination of its own, and the two views of the crawl-failures page are
- * told apart by the `show` parameter.
+ * a destination of its own.
  */
-export function isCurrent({ href, also = [] }: Pick<Destination, 'href' | 'also'>, pathname: string, show?: string | null) {
-  if (pathname === checks) {
-    const inspecting = ['diagnostics', 'failed', 'preserved'].includes(show ?? '');
-    return href === (inspecting ? diagnostics : checks);
-  }
-  const path = href.split('?')[0];
-  if (path === '/admin') return pathname === '/admin';
-  return [path, ...also].some((section) =>
+export function isCurrent({ href, also = [] }: Pick<Destination, 'href' | 'also'>, pathname: string) {
+  if (href === '/admin') return pathname === '/admin';
+  return [href, ...also].some((section) =>
     pathname === section ||
     (pathname.startsWith(section + '/') && !(section === '/admin/crawls' && underMonitor.test(pathname))));
 }
@@ -103,13 +93,12 @@ export function isCurrent({ href, also = [] }: Pick<Destination, 'href' | 'also'
 function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmin, moderatorCommunities, close }:
   AdminSidebarProps & { close?: () => void }) {
   const pathname = usePathname();
-  const show = useSearchParams().get('show');
   const router = useRouter();
   const chat = useAdminChat();
   const hydrated = useHydrated();
   const [signOutFailed, setSignOutFailed] = useState(false);
   const { work, groups, after } = destinations(pendingCount + pendingProviderCount);
-  const active = (item: Destination) => isCurrent(item, pathname, show);
+  const active = (item: Destination) => isCurrent(item, pathname);
   const visible = (item: Destination) => isAdmin || !item.adminOnly;
   function link(item: Destination) {
     const { href, label, count, icon: Icon } = item;
@@ -160,7 +149,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
       </div>
       {close && <button aria-label="Close admin menu" className="rounded-xl p-3 hover:bg-pine-600" onClick={close}><X size={20}/></button>}
     </div>
-    <nav key={isCurrent({ href: diagnostics }, pathname, show) ? diagnostics : pathname} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
+    <nav key={pathname} aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
       {link(work)}
       <button type="button" disabled={!hydrated} onClick={openAsk} aria-controls={chat ? ADMIN_CHAT_ID : undefined}
         aria-expanded={chat ? chat.open : undefined}

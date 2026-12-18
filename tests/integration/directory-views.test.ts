@@ -27,9 +27,9 @@ vi.mock('next/form', () => ({
 }));
 
 import AdminCampsPage from '@/app/admin/camps/page';
-import DirectoryPage from '@/app/admin/directory/page';
+import DraftsPage from '@/app/admin/drafts/page';
 import { SeasonView } from '@/app/admin/camps/season-view';
-import { campView, campViewHref, campViews, viewForFilter } from '@/app/admin/camps/views';
+import { campView, campViewHref, campViews } from '@/app/admin/camps/views';
 import { summerYear } from '@/lib/types';
 
 const year = summerYear(new Date());
@@ -64,46 +64,15 @@ afterEach(async () => {
 });
 afterAll(closeTestPool);
 
-async function redirected(run: () => Promise<unknown>) {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof Redirect) return error.message;
-    throw error;
-  }
-  return null;
-}
-
-it('names each view once and maps an earlier season filter to its view', () => {
+it('names each view once', () => {
   expect(campView('dates')).toBe('dates');
   expect(campView('all')).toBeUndefined();
   expect(campView(['dates'])).toBeUndefined();
   expect(campView('constructor')).toBeUndefined();
-  expect(viewForFilter(undefined)).toBe('public');
-  expect(viewForFilter('all')).toBe('public');
-  expect(viewForFilter('sources')).toBe('sources');
   expect(campViewHref('hours', { community: 'denver', q: '', page: undefined, year: 2027 })).toBe(
     '/admin/camps?view=hours&community=denver&year=2027',
   );
   expect(Object.keys(campViews)).toHaveLength(15);
-});
-
-it('sends earlier Season readiness links to the matching Camps view with their filters', async () => {
-  requireAdminAccess.mockResolvedValue(moderator);
-  const open = (params: Record<string, string>) =>
-    redirected(() => DirectoryPage({ searchParams: Promise.resolve(params) }));
-  expect(await open({})).toBe('/admin/camps?view=public');
-  expect(await open({ tab: 'season', filter: 'all' })).toBe('/admin/camps?view=public');
-  expect(await open({ filter: 'hours', community: 'denver', year: '2028', q: ' Clay ', page: '3' })).toBe(
-    '/admin/camps?view=hours&community=denver&year=2028&q=Clay&page=3',
-  );
-  expect(await open({ filter: 'sources', year: 'next' })).toBe('/admin/camps?view=sources');
-  expect(await open({ tab: 'unknown', filter: 'nothing' })).toBe('/admin/camps?view=public');
-  // Staff flags moved earlier and keep their own redirect.
-  expect(await open({ tab: 'flags', community: 'denver', q: 'closing' })).toBe(
-    '/admin/trust?community=denver&q=closing',
-  );
-  expect(await open({ tab: 'drafts' })).toBeNull();
 });
 
 it('lists public camps missing dates in the Camps page, within the moderator’s communities', async () => {
@@ -172,7 +141,7 @@ it('keeps the record table as the default and for archived camps', async () => {
 it('shows drafts, leads, duplicates and history as tabs and narrows leads by search', async () => {
   requireAdminAccess.mockResolvedValue(moderator);
   const render = async (params: Record<string, string>) =>
-    renderToStaticMarkup((await DirectoryPage({ searchParams: Promise.resolve(params) })) as ReactElement);
+    renderToStaticMarkup((await DraftsPage({ searchParams: Promise.resolve(params) })) as ReactElement);
 
   const drafts = await render({ tab: 'drafts' });
   expect(drafts).toContain('>Drafts and leads</h1>');
@@ -189,10 +158,10 @@ it('shows drafts, leads, duplicates and history as tabs and narrows leads by sea
   expect(drafts).not.toContain('Undated Studio');
   expect(drafts).toContain('Add camp');
 
-  const leads = await render({ tab: 'providers' });
+  const leads = await render({ tab: 'leads' });
   expect(leads).toContain('Cedar Ranch');
   expect(leads).toContain('Maple Farm');
-  const one = await render({ tab: 'providers', q: 'Cedar Ranch' });
+  const one = await render({ tab: 'leads', q: 'Cedar Ranch' });
   expect(one).toContain('Cedar Ranch ·');
   expect(one).not.toContain('Maple Farm');
   expect(one).toContain('1 results');

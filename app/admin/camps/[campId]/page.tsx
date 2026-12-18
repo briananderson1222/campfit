@@ -3,7 +3,7 @@ import { getProviderReview } from '@/lib/admin/provider-review';
 import { ProviderReviewPanel } from './provider-review';
 import Link from 'next/link';
 import { getDraftStatus } from '@/lib/admin/directory-repository';
-import { DecisionForm } from '../../directory/decision';
+import { DecisionForm } from '@/components/admin/decision-form';
 import { notFound } from 'next/navigation';
 import { areaName } from '@/lib/communities';
 import { ExternalLink } from 'lucide-react';
@@ -85,7 +85,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
     <div className="space-y-6">
       <div>
         {fromSourceCheck ? (
-          <BackLink href={'/admin/crawl-failures?campId=' + encodeURIComponent(camp.id)}>Return to source check</BackLink>
+          <BackLink href={'/admin/source-checks?campId=' + encodeURIComponent(camp.id)}>Return to source check</BackLink>
         ) : (
           <BackLink href={camp.archivedAt ? '/admin/camps?archived=1' : '/admin/camps'}>Back to camps</BackLink>
         )}
@@ -159,10 +159,10 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
           <>
             <RecordLinks
               links={[
-                { label: 'Decision history', href: `/admin/directory?tab=history&entity=${camp.id}` },
-                { label: 'Check duplicates', href: `/admin/directory?tab=duplicates&q=${encodeURIComponent(camp.name)}` },
+                { label: 'Decision history', href: `/admin/drafts?tab=history&entity=${camp.id}` },
+                { label: 'Check duplicates', href: `/admin/drafts?tab=duplicates&q=${encodeURIComponent(camp.name)}` },
                 ...(camp.mergedIntoId ? [{ label: 'Open primary camp', href: `/admin/camps/${camp.mergedIntoId}` }] : []),
-                { label: 'Camp drafts', href: '/admin/directory?tab=drafts' },
+                { label: 'Camp drafts', href: '/admin/drafts?tab=drafts' },
               ]}
             />
             <EntityOpsPanel entityType="CAMP" entityId={camp.id} allowAccreditation />

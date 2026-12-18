@@ -91,7 +91,7 @@ it('counts only allowlisted actions without account, page or query fields', asyn
   const { publicActivity } = await import('@/lib/admin/metrics-repository');
   const { pageActivity } = await import('@/lib/public-metrics');
   expect(pageActivity('/plan')).toBeNull();
-  expect(pageActivity('/admin/inbox')).toBeNull();
+  expect(pageActivity('/admin/requests')).toBeNull();
   expect(pageActivity('/c/denver/camps/clay')).toBe('detail');
   const send = (event: string, headers: Record<string,string> = {}, body?: string) =>
     POST(new Request('https://camp.fit/api/activity', { method:'POST', body,

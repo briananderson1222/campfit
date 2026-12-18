@@ -166,7 +166,7 @@ describe('runChatTool', () => {
     const failing = report.card.rows?.find((r) => r.campId === 'den-fail');
     expect(failing).toMatchObject({ title: 'Failing Pottery' });
     expect(failing!.detail).toContain('Missing page');
-    expect(failing!.href).toMatch(/^\/admin\/crawl-failures\?/);
+    expect(failing!.href).toMatch(/^\/admin\/source-checks\?/);
     expect(report.summary).toContain('Missing page');
     expect(report.card.metrics).toEqual(expect.arrayContaining([{ label: 'Repeat providers', value: '1' }]));
   });
@@ -175,7 +175,7 @@ describe('runChatTool', () => {
     const report = await runChatTool(MODERATOR, 'reviews');
     expect(report.card.rows).toHaveLength(5);
     expect(report.card.rows![0]).toMatchObject({ campId: 'den-1', title: 'Clay Kiln' });
-    expect(report.card.rows![0].href).toMatch(/^\/admin\/review\/[^/?]+\?campId=den-1$/);
+    expect(report.card.rows![0].href).toMatch(/^\/admin\/changes\/[^/?]+\?campId=den-1$/);
     expect(report.card.metrics).toEqual(expect.arrayContaining([{ label: 'Over 30 days', value: '1' }]));
   });
 
@@ -184,9 +184,9 @@ describe('runChatTool', () => {
     expect(report.card.title).toBe('Needs you');
     // The oldest item is the person flag. Its name is replaced.
     // Each row opens its own flag on the Staff flags page.
-    expect(report.card.rows![0]).toMatchObject({ title: 'Person record', href: expect.stringMatching(/^\/admin\/trust\?flag=[^&]+$/) });
+    expect(report.card.rows![0]).toMatchObject({ title: 'Person record', href: expect.stringMatching(/^\/admin\/flags\?flag=[^&]+$/) });
     expect(report.card.rows![0].detail).toContain('Open staff flag');
-    expect(report.card.rows![1]).toMatchObject({ title: 'Boulder Secret Camp', href: expect.stringMatching(/^\/admin\/trust\?flag=[^&]+$/) });
+    expect(report.card.rows![1]).toMatchObject({ title: 'Boulder Secret Camp', href: expect.stringMatching(/^\/admin\/flags\?flag=[^&]+$/) });
     expect(report.card.rows![0].href).not.toBe(report.card.rows![1].href);
   });
 
@@ -264,7 +264,7 @@ describe('POST /api/admin/chat/flag', () => {
     const before = await counts();
     const res = await POST(flagRequest(valid));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, href: '/admin/trust' });
+    expect(await res.json()).toEqual({ ok: true, href: '/admin/flags' });
     expect(requireAdminAccessMock).toHaveBeenCalledWith();
 
     const db = getTestPool();
@@ -291,7 +291,7 @@ describe('POST /api/admin/chat/flag', () => {
     const results = await Promise.all([POST(flagRequest(valid)), POST(flagRequest(valid)), POST(flagRequest(valid))]);
     expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
     const again = await POST(flagRequest({ ...valid, comment: 'Dates look wrong on the provider page' }));
-    expect(await again.json()).toEqual({ ok: true, href: '/admin/trust' });
+    expect(await again.json()).toEqual({ ok: true, href: '/admin/flags' });
     expect(await counts()).toEqual({ flags: before.flags + 1, logs: before.logs + 1 });
     // A different comment is a new flag.
     expect((await POST(flagRequest({ ...valid, comment: 'Ages are wrong too' }))).status).toBe(200);

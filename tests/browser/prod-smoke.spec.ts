@@ -8,7 +8,6 @@ const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 test('production smoke keeps public, auth, and admin review surfaces healthy', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = collectBrowserErrors(page);
-  const adminReviewPath = requiredEnv('PROD_SMOKE_ADMIN_REVIEW_PATH');
 
   // Exercise the deployed request adapter without adding a synthetic view.
   const activity = await page.request.post('/api/activity', {
@@ -95,7 +94,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'false');
   console.log('Active camp records', await records.getByRole('listitem').count());
-  await expectOkNavigation(page, '/admin/trust');
+  await expectOkNavigation(page, '/admin/flags');
   await expect(page.getByRole('region', { name: 'Review flags' })).toBeVisible();
   await expect(askLauncher(page)).toBeVisible();
   const adminMenu = page.getByRole('navigation', { name: 'Admin navigation' });
@@ -110,11 +109,11 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('region', { name: 'Review flags' }).getByRole('article')).toHaveCount(Math.min(openCount, 25));
   console.log('Open staff flags', openCount);
   await expect(page.getByRole('searchbox', { name: 'Search staff flags' })).toBeVisible();
-  await expectOkNavigation(page, '/admin/trust?view=history');
+  await expectOkNavigation(page, '/admin/flags?view=history');
   await expect(page.getByRole('heading', { name: 'Verification history' })).toBeVisible();
 
   // Check queue availability without opening a live report or starting a crawl.
-  await expectOkNavigation(page, '/admin/review?tab=reports');
+  await expectOkNavigation(page, '/admin/changes?tab=corrections');
   await expect(page.getByRole('heading', { name: 'Corrections', exact: true })).toBeVisible();
   await expect(page.getByText('No open corrections', { exact: true })
     .or(page.getByRole('article').getByRole('button', { name: 'Mark reviewed' })).first()).toBeVisible();
@@ -133,10 +132,10 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   const { readiness } = await setup.json();
   expect(readiness?.ready, readiness?.reason ?? 'Missing crawl readiness').toBe(true);
 
-  await expectOkNavigation(page, '/admin/crawls/coverage');
+  await expectOkNavigation(page, '/admin/crawls/refresh');
   await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectRefreshFilters(page);
-  await expectOkNavigation(page, '/admin/crawl-failures');
+  await expectOkNavigation(page, '/admin/source-checks');
   await expect(page.getByRole('heading', { name: 'Source checks', exact: true })).toBeVisible();
   await expect(adminMenu.getByRole('link', { name: 'Source checks' })).toHaveAttribute('aria-current', 'page');
   const checks = page.getByRole('region', { name: 'Camps to check' });
@@ -152,7 +151,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('heading', { name: 'Crawler diagnostics', exact: true })).toBeVisible();
   await expect(adminMenu.getByRole('link', { name: 'Crawler diagnostics' })).toHaveAttribute('aria-current', 'page');
   await expectCrawlFollowUp(page);
-  await expectOkNavigation(page, adminReviewPath);
+  await expectOkNavigation(page, '/admin/changes/survey-fixture');
 
   await expect(page.getByRole('heading', { name: 'Survey review workbench' })).toBeVisible();
   await expect(page.getByText('Browser fixture')).toBeVisible();

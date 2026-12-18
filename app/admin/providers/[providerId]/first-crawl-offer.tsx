@@ -61,7 +61,7 @@ export function FirstCrawlOffer({ providerId }: { providerId: string }) {
               {progress?.proposals ?? 0} item{(progress?.proposals ?? 0) !== 1 ? 's' : ''} ready for review · {progress?.errors ?? 0} errors
             </p>
           </div>
-          <Link href={`/admin/review?providerId=${providerId}`} className="btn-primary text-sm">
+          <Link href={`/admin/changes?providerId=${providerId}`} className="btn-primary text-sm">
             Review items →
           </Link>
         </div>

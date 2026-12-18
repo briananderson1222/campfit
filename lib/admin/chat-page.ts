@@ -52,13 +52,17 @@ export const CHAT_PAGES = {
     about: 'Listings staff flagged for a closer look, and their verification history.',
     tools: ['work', 'reviews'],
   },
-  // The key predates the page's name. It is sent by open tabs, so it stays.
-  'listing-checks': {
+  'source-checks': {
     label: 'Source checks',
     about: 'Camps the crawler could not confirm on the provider page, with failed crawls, blocked sources and retries.',
     tools: ['failures', 'health', 'coverage'],
   },
-  'directory-review': {
+  'crawler-diagnostics': {
+    label: 'Crawler diagnostics',
+    about: 'Every failed read in the last 45 days, with the reason, the source and a way to retry it.',
+    tools: ['failures', 'health'],
+  },
+  'drafts-and-leads': {
     label: 'Drafts and leads',
     about: 'Camp drafts to publish, provider leads to add, possible duplicates and the decision history.',
     tools: ['work', 'links', 'coverage'],
@@ -136,32 +140,33 @@ export function chatPageInfo(key: ChatPageKey): ChatPageInfo {
 }
 
 const STATIC: Record<string, ChatPageKey> = {
-  review: 'camp-changes',
-  'provider-review': 'provider-changes',
-  trust: 'staff-flags',
-  'crawl-failures': 'listing-checks',
-  directory: 'directory-review',
+  changes: 'camp-changes',
+  'provider-changes': 'provider-changes',
+  flags: 'staff-flags',
+  'source-checks': 'source-checks',
+  drafts: 'drafts-and-leads',
   camps: 'camps',
   'camps/new': 'new-camp',
   providers: 'providers',
   'providers/new': 'new-provider',
   crawls: 'crawl-monitor',
-  'crawls/coverage': 'refresh-queue',
-  aggregators: 'discovery-sources',
+  'crawls/refresh': 'refresh-queue',
+  'crawls/diagnostics': 'crawler-diagnostics',
+  discovery: 'discovery-sources',
   insights: 'insights',
 };
 
 /** `/admin/<section>/<one record>` pages. The record segment is matched, never kept. */
 const RECORD: Record<string, ChatPageKey> = {
-  review: 'camp-change',
-  'provider-review': 'provider-change',
+  changes: 'camp-change',
+  'provider-changes': 'provider-change',
   camps: 'camp',
   providers: 'provider',
-  aggregators: 'discovery-source',
+  discovery: 'discovery-source',
 };
 
 /** Pages under a record section that are not records. */
-const NOT_RECORD = new Set(['review/survey-fixture']);
+const NOT_RECORD = new Set(['changes/survey-fixture']);
 
 /**
  * The admin page a pathname shows, or undefined for the Work page, private

@@ -1,12 +1,12 @@
 /**
  * The review page's extraction notices, rendered as the page renders them
- * (ExtractionNotices is what `app/admin/review/[id]/page.tsx` mounts).
+ * (ExtractionNotices is what `app/admin/changes/[id]/page.tsx` mounts).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { ExtractionNotices } from '@/app/admin/review/[id]/extraction-notices';
+import { ExtractionNotices } from '@/app/admin/changes/[id]/extraction-notices';
 
 const render = (rawExtraction: Record<string, unknown> | null) =>
   renderToStaticMarkup(createElement(ExtractionNotices, { rawExtraction }));

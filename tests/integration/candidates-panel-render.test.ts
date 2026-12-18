@@ -18,7 +18,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { CandidatesPanel } from '@/app/admin/aggregators/[id]/candidates-panel';
+import { CandidatesPanel } from '@/app/admin/discovery/[id]/candidates-panel';
 
 describe('CandidatesPanel — initial static render', () => {
   it('renders the loading state (no fetch fires during a static render)', () => {

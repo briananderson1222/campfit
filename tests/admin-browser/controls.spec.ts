@@ -26,12 +26,12 @@ test('trust review, editors and family pages meet accessibility checks in both t
   await login(page);
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const path of ['/admin','/admin/trust', '/admin/trust?view=history', '/admin/camps/clay', '/admin/providers/arts',
-      '/admin/crawl-failures', '/c/denver', '/c/denver/camps/print', '/calendar']) {
+    for (const path of ['/admin','/admin/flags', '/admin/flags?view=history', '/admin/camps/clay', '/admin/providers/arts',
+      '/admin/source-checks', '/c/denver', '/c/denver/camps/print', '/calendar']) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
       await expect(page.locator('h1').first()).toBeVisible();
-      if (path === '/admin/trust' || path === '/admin/crawl-failures') {
+      if (path === '/admin/flags' || path === '/admin/source-checks') {
         // Axe cannot detect contrast over a gradient painted by a sibling.
         const sky = await page.locator('main h1').first().evaluate(el => getComputedStyle(el).getPropertyValue('--sky').trim());
         expect(sky).toBe(colorScheme === 'dark' ? '#21374d' : '#dfefed');
@@ -50,7 +50,7 @@ test('trust review, editors and family pages meet accessibility checks in both t
 
 test('Staff flags identify records, update counts and reach older flags on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await login(page, 'admin', '/admin/trust');
+  await login(page, 'admin', '/admin/flags');
   const flags = page.getByRole('region', { name: 'Review flags' });
   const flag = flags.getByRole('article').filter({ hasText: 'Check closing date' });
   await expect(page.getByRole('heading', { name: 'Legacy attestations' })).toHaveCount(0);
@@ -83,9 +83,6 @@ test('Staff flags identify records, update counts and reach older flags on a pho
     await expect(flags.getByLabel('Search staff flags')).toBeFocused();
     await expect(flag).toBeVisible();
     await expect(flags).toContainText('Open · 1');
-    await page.goto('/admin/directory?tab=flags&community=denver&q=closing');
-    await expect(page).toHaveURL(/trust\?community=denver&q=closing/);
-    await expect(flag).toBeVisible();
   } finally {
     await db.query(`DELETE FROM "ReviewFlag" WHERE id LIKE 'paging-%'`);
   }
@@ -372,37 +369,38 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
   await login(page);
   for (const path of [
     '',
-    '/directory',
-    '/directory?tab=history',
-    '/directory?tab=flags',
-    '/directory?tab=providers',
-    '/review',
-    '/review?tab=reports',
-    '/review?tab=unverified',
-    '/review/clay-review',
-    '/provider-review',
-    '/provider-review/arts-review',
+    '/drafts',
+    '/drafts?tab=leads',
+    '/drafts?tab=duplicates',
+    '/drafts?tab=history',
+    '/changes',
+    '/changes?tab=corrections',
+    '/changes/clay-review',
+    '/provider-changes',
+    '/provider-changes/arts-review',
     '/crawls',
-    '/crawls/coverage',
+    '/crawls/refresh',
+    '/crawls/diagnostics',
     '/crawls/evals',
     '/crawls/evals?kind=chat',
-    '/crawl-failures?show=diagnostics',
-    '/inbox',
-    '/crawl-failures',
+    '/requests',
+    '/source-checks',
     '/providers',
     '/providers/arts',
     '/providers/new',
-    '/aggregators',
-    '/aggregators/guide',
+    '/discovery',
+    '/discovery/guide',
     '/camps',
     '/camps?view=hours',
     '/camps/clay',
     '/camps/new',
-    '/people',
-    '/people/staff',
-    '/trust',
-    '/trust?view=history',
-    '/trust?view=closed',
+    '/staff',
+    '/staff/staff',
+    '/flags',
+    '/flags?view=history',
+    '/flags?view=closed',
+    '/insights',
+    '/pictures',
     '/users',
   ]) {
     await test.step('/admin' + path, async () => {
@@ -451,7 +449,7 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
 test('Survey saves a correction, retries a failed save, and preserves the decision after closing', async ({
   page,
 }) => {
-  const path = '/admin/review/clay-review';
+  const path = '/admin/changes/clay-review';
   await login(page, 'admin', path);
   const field = (name: string) => page.locator(`[data-testid="review-field"][data-field="${name}"]`);
   const status = field('registrationStatus');
@@ -510,7 +508,7 @@ test('Survey saves a correction, retries a failed save, and preserves the decisi
   await field('registrationCloseDate').getByTestId('keep-current').click();
   await expect(panel).toContainText('3 of 3 decisions saved');
   await page.getByRole('button', { name: 'Apply & Resolve' }).click();
-  await expect(page).toHaveURL(/\/admin\/review$/);
+  await expect(page).toHaveURL(/\/admin\/changes$/);
   await page.goto(path.startsWith('/admin') ? path : '/auth/login?next=' + encodeURIComponent(path));
   await expect(page.getByText(/This proposal is closed/)).toBeVisible();
   await expect(panel).toHaveCount(0);
@@ -535,7 +533,7 @@ test('provider review applies only selected edits and logs them once', async ({ 
     WHERE c."providerId"='arts' AND c."archivedAt" IS NULL AND p.status='PENDING'`)).rows;
   await expect(page.getByRole('link', { name: 'Review camp changes' })).toHaveCount(campChanges.length);
   for (const { id } of campChanges)
-    await expect(page.locator(`a[href="/admin/review/${id}?providerId=arts"]`)).toHaveText('Review camp changes');
+    await expect(page.locator(`a[href="/admin/changes/${id}?providerId=arts"]`)).toHaveText('Review camp changes');
   await page.getByRole('link', { name: 'Review provider changes', exact: true }).click();
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.getByRole('link', {name:'View provider data'})).toHaveAttribute('target', '_blank');
@@ -547,7 +545,7 @@ test('provider review applies only selected edits and logs them once', async ({ 
   await expect(button(page, 'Apply & Resolve')).toBeDisabled();
   await button(page, 'Save edit').click();
   await button(page, 'Apply & Resolve').click();
-  await expect(page).toHaveURL(/\/admin\/provider-review\?providerId=arts/);
+  await expect(page).toHaveURL(/\/admin\/provider-changes\?providerId=arts/);
   const db = getTestPool();
   expect((await db.query(`SELECT address, city FROM "Provider" WHERE id='arts'`)).rows).toEqual([
     { address: '123 Oak Avenue', city: null },
@@ -556,7 +554,7 @@ test('provider review applies only selected edits and logs them once', async ({ 
     (await db.query(`SELECT "fieldName" FROM "ProviderChangeLog" WHERE "providerId"='arts'`)).rows,
   ).toEqual([{ fieldName: 'address' }]);
   expect((await page.request.post(url, { data: { approvedFields: ['city'] } })).status()).toBe(409);
-  await page.goto('/admin/provider-review/arts-review');
+  await page.goto('/admin/provider-changes/arts-review');
   await expect(page.getByText(/This proposal is closed/)).toBeVisible();
 });
 
@@ -573,10 +571,10 @@ test('private requests reach admins during mail outages and stay out of listing 
   await expect(page.getByText(/Your request is in the private CampFit inbox/)).toBeVisible();
   await context.clearCookies();
   await login(page,'moderator');
-  await page.goto('/admin/inbox');
+  await page.goto('/admin/requests');
   await expect(page.locator('body')).not.toContainText('Private question for the site owner.');
   await context.clearCookies();
-  await login(page, 'admin', '/admin/inbox');
+  await login(page, 'admin', '/admin/requests');
   await expect(page.getByText('Private question for the site owner.')).toBeVisible();
   // A message without a link offers nothing to read.
   await expect(page.getByRole('button', { name: /Open link intake/ })).toHaveCount(0);
@@ -604,7 +602,7 @@ test('a signed-in parent suggests a camp by its link and an admin hands it to th
   // A suggestion lists nothing by itself.
   expect((await db.query('SELECT count(*) FROM "Camp"')).rows).toEqual(camps);
   await context.clearCookies();
-  await login(page, 'admin', '/admin/inbox?view=provider');
+  await login(page, 'admin', '/admin/requests?view=provider');
   await expect(page.getByText('Not listed yet: https://suggested-camp.example/summer-camps')).toBeVisible();
   await page.getByRole('button', { name: 'Open link intake with this link' }).click();
   // The same intake as everywhere else, with the link filled in and still editable. Nothing has been read.
@@ -663,7 +661,7 @@ test('a provider can return after login and send a correction for staff review',
 
   const staff = await browser.newPage({ viewport: { width: 375, height: 650 } });
   try {
-    await login(staff, 'moderator', '/admin/review?tab=reports');
+    await login(staff, 'moderator', '/admin/changes?tab=corrections');
     const card = staff.getByRole('article').filter({ hasText: detail });
     await expect(card).toHaveCount(1);
     await expect(card).toContainText('Missing information');
@@ -686,7 +684,7 @@ test('a provider can return after login and send a correction for staff review',
 });
 
 test('moderator handles reports, retries flags, and sees only assigned communities', async ({ page }) => {
-  await login(page, 'moderator', '/admin/review?tab=reports');
+  await login(page, 'moderator', '/admin/changes?tab=corrections');
   const correction = page.getByRole('article').filter({ hasText: 'Registration now closes on May 20.' });
   await correction.getByRole('button', { name: 'Mark reviewed' }).click();
   const dialog = page.getByRole('dialog');
@@ -848,7 +846,7 @@ test('scheduled crawl settings persist and the run log opens', async ({ page }) 
 });
 
 test('source decisions gate discovery, can be changed, and allow candidate onboarding', async ({ page }) => {
-  await login(page, 'admin', '/admin/aggregators/guide');
+  await login(page, 'admin', '/admin/discovery/guide');
   const record = button(page, 'Record decision');
   const run = button(page, 'Run discovery');
   await expect(run).toBeDisabled();
@@ -1080,7 +1078,7 @@ test('parents can close the account menu and return to its button with Escape', 
 });
 
 test('admin navigation opens the active section and works across phone and desktop', async ({ page }) => {
-  await login(page, 'admin', '/admin/trust');
+  await login(page, 'admin', '/admin/flags');
   const navigation = page.getByRole('navigation', { name: 'Admin navigation' });
   await expect(navigation.getByRole('link', { name: 'Staff flags' })).toHaveAttribute('aria-current', 'page');
   await navigation.getByRole('link', { name: 'Source checks' }).click();
@@ -1097,12 +1095,12 @@ test('admin navigation opens the active section and works across phone and deskt
   await expect(navigation.getByRole('link', { name: 'Source checks' })).not.toBeVisible();
   // Each destination under the crawl monitor is current only on its own page.
   for (const [path, name] of [
-    ['/admin/crawls/coverage', 'Refresh queue'],
+    ['/admin/crawls/refresh', 'Refresh queue'],
     ['/admin/crawls/usage', 'AI usage'],
     ['/admin/crawls', 'Crawl monitor'],
     ['/admin/insights', 'Insights'],
-    ['/admin/provider-review', 'Changes'],
-    ['/admin/directory?tab=history', 'Drafts and leads'],
+    ['/admin/provider-changes', 'Changes'],
+    ['/admin/drafts?tab=history', 'Drafts and leads'],
     ['/admin', 'Work'],
   ]) {
     await page.goto(path);
@@ -1129,17 +1127,17 @@ test('phone navigation respects moderator scope and reject needs confirmation', 
   await drawer.getByRole('link', { name: /^Changes/ }).click();
   // The dashboard work queue can show the same heading and proposal, but
   // its link returns to a single camp instead of the paginated review queue.
-  await expect(page).toHaveURL(/\/admin\/review\/?$/);
+  await expect(page).toHaveURL(/\/admin\/changes\/?$/);
   await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
   await expect(page.getByText('Forest School')).toHaveCount(0);
-  await page.locator('a[href="/admin/review/paint-review?page=1"]:visible').first().click();
+  await page.locator('a[href="/admin/changes/paint-review?page=1"]:visible').first().click();
   await expect(page.getByTestId('review-field')).toBeVisible();
   page.once('dialog', (d) => d.dismiss());
   await button(page, 'Reject All').click();
   await expect(button(page, 'Reject All')).toBeVisible();
   page.once('dialog', (d) => d.accept());
   await button(page, 'Reject All').click();
-  await expect(page).toHaveURL(/\/admin\/review\?page=1$/);
+  await expect(page).toHaveURL(/\/admin\/changes\?page=1$/);
   expect(
     (await getTestPool().query(`SELECT status FROM "CampChangeProposal" WHERE id='paint-review'`)).rows[0]
       .status,
@@ -1152,7 +1150,7 @@ test('stale reviewer reloads without overwriting another decision or its author'
 }) => {
   const second = await browser.newPage({ baseURL: 'http://127.0.0.1:3198' });
   try {
-    const path = '/admin/review/shared-review';
+    const path = '/admin/changes/shared-review';
     await login(page, 'admin', path);
     await login(second, 'moderator', path);
     // Ensure the moderator actually opened the original version before the first write.
@@ -1267,7 +1265,7 @@ test('a moderator filters a long session list without losing an unfinished sourc
 });
 
 test('Verification history records legacy attestation changes and confirms reactivation', async ({ page }) => {
-  await login(page, 'admin', '/admin/trust');
+  await login(page, 'admin', '/admin/flags');
   await page.getByRole('link', { name: 'Verification history' }).click();
   await expect(page.getByRole('link', { name: 'Maple Arts' })).toHaveAttribute('href', '/admin/providers/arts');
   await expect(page.getByRole('heading', { name: 'Legacy attestations' })).toBeVisible();
@@ -1477,7 +1475,7 @@ test('accept matching fields in bulk and open an earlier season directly for ind
       0.9, 'fixture', (CASE WHEN r.id='batch-now' THEN 'PENDING' ELSE 'APPROVED' END)::"ProposalStatus"
     FROM "Camp" c CROSS JOIN "CrawlRun" r WHERE c.id IN ('hike','bike') AND r.id IN ('batch-now','batch-before');
   `);
-  await login(page, 'admin', '/admin/review');
+  await login(page, 'admin', '/admin/changes');
   await expect(page.getByLabel('Accept registrationStatus for Trail Days')).toHaveCount(0);
   const previousSeason = page.locator('a[href*="hike-batch-now"][href$="#check-registrationStatus"]');
   await expect(previousSeason).toHaveText('Registration Status');
@@ -1507,7 +1505,7 @@ test('accept matching fields in bulk and open an earlier season directly for ind
   await status.getByTestId('keep-current').click();
   await page.locator('[data-field="description"]').getByTestId('use-proposed').click();
   await button(page, 'Apply & Resolve').click();
-  await expect(page).toHaveURL(/\/admin\/review$/);
+  await expect(page).toHaveURL(/\/admin\/changes$/);
   expect((await db.query(`SELECT description FROM "Camp" WHERE id='hike'`)).rows[0].description).toBe(
     'Map reading',
   );
@@ -1597,7 +1595,7 @@ test('provider controls fit narrow phones and switch between active and archived
   await main.getByLabel('Pending', { exact: true }).selectOption('PENDING');
   await main.getByLabel('Crawl Status', { exact: true }).selectOption('NEVER');
   await main.getByRole('link', { name: 'Review 1 pending camp proposal for Boulder Nature' }).click();
-  await expect(page).toHaveURL(/\/admin\/review\?providerId=boulder$/);
+  await expect(page).toHaveURL(/\/admin\/changes\?providerId=boulder$/);
   await expect(main.getByText('Forest School', { exact: true })).toBeVisible();
   await expect(main.getByText('Printmaking', { exact: true })).toHaveCount(0);
   await page.goto('/admin/providers');
@@ -1676,7 +1674,7 @@ test('a large review queue pages through one run and keeps its filter on return'
       SELECT 'review-'||n, 'sample-'||n, 'https://example.org/camp', 'large', n/100.0,
         '{"city":{"old":"Denver","new":"Aurora","mode":"update"}}' FROM generate_series(1, 26) n;
   `);
-  await login(page, 'moderator', '/admin/review?runId=large&focus=recent');
+  await login(page, 'moderator', '/admin/changes?runId=large&focus=recent');
   const main = page.locator('main').last();
   await expect(main.getByText('Page 1 of 2')).toBeVisible();
   await expect(main.getByText('Program 26')).toHaveCount(0);
@@ -1698,7 +1696,7 @@ test('moderators can retry a failed extraction and see when the review queue cha
     { campId: 'clay', url: 'https://arts.example/clay', error: 'traverse-recrawl:program-mismatch: afterschool enrollment' },
     { campId: 'paint', url: 'https://arts.example/paint', error: 'lookout-baseline:traverse-recrawl:ambiguous-multi-item: missing row number' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
+  await login(page, 'moderator', '/admin/crawls/diagnostics');
   const main = page.locator('main').last();
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('AMBIGUOUS_MATCH');
   await page.setViewportSize({width:320, height:720});
@@ -1751,7 +1749,7 @@ test('moderators can retry a failed extraction and see when the review queue cha
   }
   await filter.selectOption('EXTRACTION_FAILED');
   await expect(main.getByText(/Showing 1 of 1 matching camps/)).toBeVisible();
-  await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=print');
+  await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/changes?campId=print');
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
 });
 
@@ -1764,7 +1762,7 @@ test('repair a broken link, correct a rejected edit and follow the retry without
     { campId: 'print', url: 'https://arts.example/print', error: 'http-error: HTTP 404' },
     { campId: 'paint', url: 'https://arts.example/paint', error: 'review-preserved: pending changes' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
+  await login(page, 'moderator', '/admin/crawls/diagnostics');
   const main = page.locator('main').last();
   await page.setViewportSize({ width: 375, height: 800 });
   await button(page,'More filters').click();
@@ -1773,7 +1771,7 @@ test('repair a broken link, correct a rejected edit and follow the retry without
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('REVIEW_PRESERVED');
   await expect(main.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
-  await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/review?campId=paint');
+  await expect(main.getByRole('link', { name: 'Review pending changes' })).toHaveAttribute('href', '/admin/changes?campId=paint');
   await main.getByRole('combobox', { name: 'Crawl result' }).selectOption('MISSING_PAGE');
   await expect(main.locator('span').filter({ hasText: /^Missing page$/ })).toBeVisible();
   await expect(main.getByText('http-error: HTTP 404', { exact: true })).toBeHidden();
@@ -1824,7 +1822,7 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await main.getByLabel('Search', { exact: true }).fill('arts.example/summer');
   await expect(main.getByText(/Showing 2 of/)).toBeVisible();
   await expect(main.getByRole('button', { name: /Recrawl/ })).toHaveCount(0);
-  await expect(main.getByRole('link', { name: 'Review 2 proposals for Print Studio' })).toHaveAttribute('href', '/admin/review?campId=prints');
+  await expect(main.getByRole('link', { name: 'Review 2 proposals for Print Studio' })).toHaveAttribute('href', '/admin/changes?campId=prints');
   await main.getByLabel('Status', { exact: true }).selectOption('FULL');
   await expect(main.getByRole('link', { name: 'Print Studio', exact: true })).toBeVisible();
   await main.getByLabel('Status', { exact: true }).selectOption('WAITLIST');
@@ -2032,7 +2030,7 @@ test('a moderator adds dates and fees to a discovery, publishes it and finds the
   const db=getTestPool();
   await db.query(`INSERT INTO "Camp" (id,name,slug,"websiteUrl","campType",category,"directoryStatus",city)
     VALUES ('camp-draft','Aspen Day Camp','camp-draft','https://arts.example/camp','SUMMER_DAY','ARTS','DRAFT','')`);
-  await login(page,'moderator','/admin/directory?tab=drafts');
+  await login(page,'moderator','/admin/drafts?tab=drafts');
   await expect(page.getByText('Aspen Day Camp')).toBeVisible();
   await expect(page.getByRole('article').filter({hasText:'Aspen Day Camp'})).toContainText('City needed');
   await expect(page.getByText('Forest School')).toHaveCount(0);
@@ -2077,7 +2075,7 @@ test('a moderator can add a local provider lead and find the reviewer note', asy
     INSERT INTO "ProviderCandidate" (id,name,"normalizedName","websiteUrl",domain,"sourceKey","sourceLabel","retrievedAt","communitySlug")
       VALUES ('ranch','Cedar Ranch','cedar ranch','https://ranch.example/camps','ranch.example','camp-crawl','Camp website',now(),'denver'),
              ('remote','Other Ranch','other ranch','https://remote.example','remote.example','camp-crawl','Camp website',now(),'boulder')`);
-  await login(page, 'moderator', '/admin/directory?tab=providers');
+  await login(page, 'moderator', '/admin/drafts?tab=leads');
   await expect(page.getByText('Other Ranch', { exact: false })).toHaveCount(0);
   const card = page.getByRole('article').filter({hasText:'Cedar Ranch'});
   await card.getByRole('button', {name:'Add provider'}).click();
@@ -2135,7 +2133,7 @@ test('repairing a date check source explains why it leaves the filtered list', a
     { campId: 'day', url, error: 'traverse-recrawl:no-items' },
   ])]);
   await page.setViewportSize({width: 320, height: 740});
-  await login(page, 'moderator', '/admin/crawl-failures?campId=day');
+  await login(page, 'moderator', '/admin/source-checks?campId=day');
   await expect(page.getByRole('button', {name:'Full recrawl'})).toBeEnabled();
   let request;
   await page.route('**/api/admin/camps/day/crawl', async route => {
@@ -2146,7 +2144,7 @@ test('repairing a date check source explains why it leaves the filtered list', a
   await expect(page.getByRole('link', {name:'Follow retry'})).toBeVisible();
   expect(request).toEqual({failedRunId: 'failed', websiteUrl: url, datesOnly: true});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.goto('/admin/crawl-failures?show=diagnostics');
+  await page.goto('/admin/crawls/diagnostics');
   await page.setViewportSize({width: 1280, height: 800});
   const main = page.locator('main').last();
   await main.getByLabel('Crawl result', {exact:true}).selectOption('DATES');
@@ -2183,7 +2181,7 @@ test('moderators can isolate public camps missing season dates and see when an e
     { campId: 'draft-art', url: 'https://old.example/dated', error: 'no usable answer' },
     { campId: 'away-art', url: 'https://arts.example/away', error: 'no usable answer' },
   ])]);
-  await login(page, 'moderator', '/admin/crawl-failures?show=diagnostics');
+  await login(page, 'moderator', '/admin/crawls/diagnostics');
   await page.setViewportSize({ width: 375, height: 800 });
   const main = page.locator('main').last();
   await expect(main.getByText('Showing 3 of 3 matching camps · 2 failed · 1 preserved')).toBeVisible();
@@ -2240,7 +2238,7 @@ test('an admin can attach a crawl hint only to the saved website and recover fro
     UPDATE "CrawlRun" SET "errorLog" = '[{"campId":"hint-camp","url":"https://old.example/lab","error":"http-error: HTTP 404"}]'
       WHERE id = 'failed';
   `);
-  await login(page, 'admin', '/admin/crawl-failures?show=diagnostics');
+  await login(page, 'admin', '/admin/crawls/diagnostics');
   const main = page.locator('main').last();
   await main.getByText('Source & details', {exact:true}).click();
   await page.setViewportSize({ width: 320, height: 720 });
@@ -2554,7 +2552,7 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   await expect(page).toHaveURL(/view=dates/);
   await expect(page.locator('summary').filter({hasText:/^\s*View/})).toContainText('Missing dates');
   // An earlier Season readiness link lands on the same list.
-  await page.goto('/admin/directory');
+  await page.goto('/admin/drafts');
   await expect(page).toHaveURL(/\/admin\/camps\?view=public$/);
   await page.setViewportSize({ width: 320, height: 760 });
   const filters = page.getByRole('button', { name: 'Filters', exact: true });
@@ -2581,7 +2579,7 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   await expect(page.getByRole('region', { name: 'Public activity' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'User accounts' })).toHaveCount(0);
   expect((await page.request.get(url)).status()).toBe(403);
-  await page.goto('/admin/directory?community=boulder');
+  await page.goto('/admin/drafts?community=boulder');
   await expect(page.getByText('Choose an assigned community')).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Forest School');
 });
@@ -2810,7 +2808,7 @@ test('an approved representative submits a sourced correction for moderation wit
     await page.getByRole('checkbox',{name:/represent this program/}).check();
     await page.getByRole('button',{name:'Request listing access'}).click();
     await expect(page.getByText(/Your request is awaiting/)).toBeVisible();
-    await login(admin,'admin','/admin/inbox');
+    await login(admin,'admin','/admin/requests');
     const inbox = await admin.reload();
     expect(inbox?.headers()['referrer-policy']).toBe('same-origin');
     const request=admin.locator('form').filter({hasText:'Clay Mountain'});
@@ -2828,7 +2826,7 @@ test('an approved representative submits a sourced correction for moderation wit
     await request.getByText('Revoke access').click();
     await expect(admin.getByRole('heading', { name: 'Private requests' })).toBeVisible();
     await expect(request).toHaveCount(0);
-    await admin.goto('/admin/review?tab=reports');
+    await admin.goto('/admin/changes?tab=corrections');
     await expect(admin.getByText(/Approved provider submission/)).toBeVisible();
     await page.reload();
     await expect(page.getByText('Request listing access')).toBeVisible();
@@ -2849,13 +2847,13 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     }',0.99,'fixture',now()-interval '60 days')`);
   try {
     await page.setViewportSize({ width: 360, height: 780 });
-    await login(page, 'moderator', '/admin/review');
+    await login(page, 'moderator', '/admin/changes');
     await page.locator('summary').filter({hasText:'Filter proposals'}).click();
     await page.getByRole('link', {name:'Past registration dates'}).click();
     // The same proposal can already be on the unfiltered page. Wait for
     // the filtered queue link so the review keeps the correct return URL.
     await expect(page).toHaveURL(/review\?focus=past-registration$/);
-    await page.locator('a[href^="/admin/review/journal-review"][href*="focus=past-registration"]').first().click();
+    await page.locator('a[href^="/admin/changes/journal-review"][href*="focus=past-registration"]').first().click();
     await expect(page).toHaveURL(/journal-review/);
     const field = (key: string) => page.locator('[data-testid="review-field"][data-field="' + key + '"]');
     const date = field('registrationOpenDate');
@@ -2903,7 +2901,7 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     const bubble = (await askLauncher(page).boundingBox())!;
     expect(bubble.width * bubble.height).toBeLessThanOrEqual(72 * 72);
     await button(page, 'Apply & Resolve').click();
-    await expect(page).toHaveURL(/\/admin\/review\?focus=past-registration&page=1$/);
+    await expect(page).toHaveURL(/\/admin\/changes\?focus=past-registration&page=1$/);
     const {
       rows: [camp],
     } = await db.query(
@@ -2929,7 +2927,7 @@ test('a late edit reopens the conflicting field with a one-step recovery and kee
    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel") VALUES
    ('late-review','late','https://gym.example/', '{"description":{"old":"Old","new":"New"},"city":{"old":"Denver","new":"Aurora"}}',0.91,'fixture')`);
   try {
-    await login(page, 'admin', '/admin/review/late-review');
+    await login(page, 'admin', '/admin/changes/late-review');
     await page.locator('[data-field="description"]').getByTestId('use-proposed').click();
     await page.locator('[data-field="city"]').getByTestId('use-proposed').click();
     await expect(page.getByText('2 of 2 decisions saved')).toBeVisible();
@@ -2940,7 +2938,7 @@ test('a late edit reopens the conflicting field with a one-step recovery and kee
     await expect(page.locator('[data-field="city"]')).toContainText('Golden');
     await button(page, 'Keep all newer values (1)').click();
     await button(page, 'Apply & Resolve').click();
-    await expect(page).toHaveURL(/\/admin\/review$/);
+    await expect(page).toHaveURL(/\/admin\/changes$/);
     expect((await db.query(`SELECT city,description FROM "Camp" WHERE id='late'`)).rows).toEqual([
       { city: 'Golden', description: 'New' },
     ]);
@@ -2956,14 +2954,14 @@ test('unreadable old evidence blocks only the cited suggestion before applying',
    INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges","overallConfidence","extractionModel","snapshotRef") VALUES
    ('old-review','snapshot-old','https://gym.example/', '{"description":{"old":"Old","new":"New","excerpt":"New"},"city":{"old":"Denver","new":"Aurora"}}',0.91,'fixture','invalid')`);
   try {
-    await login(page, 'admin', '/admin/review/old-review');
+    await login(page, 'admin', '/admin/changes/old-review');
     const desc = page.locator('[data-field="description"]');
     await expect(desc).toContainText('quoted text can’t be checked');
     await expect(desc.getByTestId('use-proposed')).toBeDisabled();
     await desc.getByTestId('keep-current').click();
     await page.locator('[data-field="city"]').getByTestId('use-proposed').click();
     await button(page, 'Apply & Resolve').click();
-    await expect(page).toHaveURL(/\/admin\/review$/);
+    await expect(page).toHaveURL(/\/admin\/changes$/);
     expect((await db.query(`SELECT city,description FROM "Camp" WHERE id='snapshot-old'`)).rows[0]).toEqual({
       city: 'Aurora',
       description: 'Old',
@@ -2986,7 +2984,7 @@ test('the monitor separates protected legacy reviews from retryable failures on 
     await expect(run.getByText('Preserved', { exact: true })).toBeVisible();
     await expect(run).not.toContainText(/failed before|1 error|review-preserved:/);
     await expect(run.getByRole('button', { name: /Retry/ })).toHaveCount(0);
-    await expect(run.getByRole('link', { name: 'Check current review' })).toHaveAttribute('href', '/admin/review?campId=paint');
+    await expect(run.getByRole('link', { name: 'Check current review' })).toHaveAttribute('href', '/admin/changes?campId=paint');
     await page.getByRole('link', { name: /\d+ preserved reviews?$/ }).click();
     await expect(page.getByRole('combobox', { name: 'Crawl result' })).toHaveValue('REVIEW_PRESERVED');
     await expect(page.getByText(/0 failed · [1-9]\d* preserved/)).toBeVisible();
@@ -3042,7 +3040,7 @@ test('a moved site flags old ages on a phone without offering approval or link r
       SELECT c.id,md5(jsonb_build_array(c."communitySlug",c."providerId",c.name,c.city,c.address,c."websiteUrl")::text),
         'check','fixture',$1 FROM "Camp" c WHERE c.id='moved'`, [JSON.stringify(proof)]);
     await page.setViewportSize({ width: 320, height: 800 });
-    await login(page, 'moderator', '/admin/crawls/coverage');
+    await login(page, 'moderator', '/admin/crawls/refresh');
     await openFindings(page);
     await page.getByRole('link', { name: 'Moved sites (1)' }).click();
     await expectMovedPrograms(page);
@@ -3052,7 +3050,7 @@ test('a moved site flags old ages on a phone without offering approval or link r
     await expect(item.getByText(new RegExp('still lists a ' + (SUMMER_YEAR - 1)))).toBeVisible();
     await expect(item.getByRole('link', { name: /Check new-provider/ })).toHaveAttribute('href', target);
     const review = item.getByRole('link', { name: 'Review evidence' });
-    await expect(review).toHaveAttribute('href', /^\/admin\/review\/[^/?]+\?campId=moved$/);
+    await expect(review).toHaveAttribute('href', /^\/admin\/changes\/[^/?]+\?campId=moved$/);
     await expect(item.getByRole('button', { name: /approve|as provider page|I checked/i })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const sessions = async () => (await db.query(`SELECT FROM "SurveyReviewSession" s JOIN "CampChangeProposal" p
@@ -3092,7 +3090,7 @@ test('refresh queue separates daily admin settings and local moderation', async 
     await expect(page.getByRole('heading',{name:'Check now',exact:true})).toBeVisible();
     await nav.getByRole('link',{name:/In review/}).click();
     await expect(page.getByRole('heading',{name:'In review',exact:true})).toBeVisible();
-    await expect(page.getByRole('link',{name:'Proposals over 30 days old'})).toHaveAttribute('href','/admin/review?focus=older');
+    await expect(page.getByRole('link',{name:'Proposals over 30 days old'})).toHaveAttribute('href','/admin/changes?focus=older');
     await expectRefreshFilters(page, true);
     await page.setViewportSize({width:320,height:800});
     await openFindings(page);
@@ -3224,7 +3222,7 @@ test('a phone moderator opens a proposal directly and can jump to a missing fiel
     await expect(record.getByText('Missing fields')).toBeHidden();
     await expect(list).not.toContainText('Forest School');
     const review = record.getByRole('link', { name: 'Review proposal for Studio Art' });
-    await expect(review).toHaveAttribute('href', '/admin/review/compact-studio-review?campId=compact-studio');
+    await expect(review).toHaveAttribute('href', '/admin/changes/compact-studio-review?campId=compact-studio');
     await details.click();
     await expect(record.getByRole('button', { name: /Recrawl/ })).toHaveCount(0);
     await expect(record.getByRole('link', { name: 'Upcoming dates' })).toHaveAttribute(
@@ -3518,7 +3516,7 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
   );
   try {
     await page.setViewportSize({ width: 320, height: 720 });
-    await login(page, 'moderator', '/admin/crawl-failures');
+    await login(page, 'moderator', '/admin/source-checks');
     const main = page.locator('main').last();
     const queue = main.getByRole('region', { name: 'Camps to check' });
     const rows = queue.getByRole('listitem');
@@ -3543,7 +3541,7 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
     await pager.getByRole('link', { name: 'Previous' }).click();
     await expect(main.getByRole('link', { name: 'All checks' })).toHaveAttribute(
       'href',
-      '/admin/crawl-failures',
+      '/admin/source-checks',
     );
     await expect(main.getByRole('heading', { name: 'apple camp' })).toBeVisible();
     await main.getByRole('link', { name: 'All checks' }).click();
@@ -3616,12 +3614,12 @@ test('staff flags hide private history and records outside a moderator’s scope
     ('forest-flag','CAMP','trees','Forest note','admin'),
     ('orphan-flag','CAMP','absent','Orphan note','admin')`);
   try {
-    await login(page, 'moderator', '/admin/trust');
+    await login(page, 'moderator', '/admin/flags');
     await expect(page.getByText('Check closing date')).toBeVisible();
     await expect(page.getByText(/Private note|Forest note|Orphan note/)).toHaveCount(0);
     await expect(page.getByRole('link', {name:'Verification history'})).toHaveCount(0);
-    await page.goto('/admin/trust?view=history');
-    await expect(page).toHaveURL(/\/admin\/trust$/);
+    await page.goto('/admin/flags?view=history');
+    await expect(page).toHaveURL(/\/admin\/flags$/);
     await expect(page.getByText('Legacy attestations')).toHaveCount(0);
     for (const id of ['private-flag', 'forest-flag', 'orphan-flag']) {
       const response = await page.request.patch('/api/admin/flags/' + id, {data:{action:'resolve'}});
@@ -3634,7 +3632,7 @@ test('staff flags hide private history and records outside a moderator’s scope
 
 test('compact staff and discovery lists restore search and keep terms visible on a phone', async ({page}) => {
   await page.setViewportSize({width:320,height:720});
-  await login(page, 'admin', '/admin/people');
+  await login(page, 'admin', '/admin/staff');
   await page.getByLabel('Search staff').fill('Taylor');
   await page.getByRole('link', {name:/Alex Taylor/}).click();
   await expect(page.getByRole('link', {name:'Back to camp staff'})).toBeVisible();
@@ -3644,7 +3642,7 @@ test('compact staff and discovery lists restore search and keep terms visible on
   try {
     await db.query(`INSERT INTO "AggregatorSource" (id,name,url,"communitySlug")
       VALUES ('mobile-source','Boulder Guide','https://mobile.example/summer','boulder')`);
-    await page.goto('/admin/aggregators');
+    await page.goto('/admin/discovery');
     await page.getByLabel('Search sources').fill('Boulder');
     const row = page.getByRole('link', { name: /Boulder Guide/ });
     await expect(row.getByText('ToS review required')).toBeVisible();
@@ -3674,7 +3672,7 @@ test('a moderator can inspect both Denver schedules on a phone after a mismatch'
     await db.query(`INSERT INTO "CrawlRun" (id,"campIds",status,"errorLog") VALUES ('venue-check',$1,'FAILED',$2)`,
       [[campId], JSON.stringify([{ campId, url, error }])]);
     await page.setViewportSize({ width: 320, height: 720 });
-    await login(page, 'moderator', '/admin/crawl-failures?campId=' + campId);
+    await login(page, 'moderator', '/admin/source-checks?campId=' + campId);
     const main = page.locator('main').last();
     await expect(main.getByRole('link', { name: 'Montessori School of Denver' })).toHaveAttribute(
       'href', 'https://curiousjane.fun/camp/locations/msd-summer-camp/',
@@ -3709,7 +3707,7 @@ test('older proposals distinguish an unavailable capture from a missing referenc
       now()-interval '40 days',null,null)`);
   try {
     await page.setViewportSize({width:320,height:800});
-    await login(page,'moderator','/admin/review?focus=older');
+    await login(page,'moderator','/admin/changes?focus=older');
     const main = page.locator('main').last();
     await expect(main.getByText('Saved page unavailable')).toBeVisible();
     await expect(main.locator('a[href*="old-missing"]').getByText('No saved page',{exact:true})).toBeVisible();

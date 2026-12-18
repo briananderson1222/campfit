@@ -17,7 +17,7 @@ const item = (n: number, patch: Partial<WorkItem> = {}): WorkItem => ({
   why: 'Pricing',
   since: new Date(Date.now() - n * day),
   last: { at: new Date(Date.now() - n * day), label: 'Full crawl completed' },
-  next: { kind: 'action', label: 'Review evidence', href: '/admin/review/' + n + '?campId=c' + n },
+  next: { kind: 'action', label: 'Review evidence', href: '/admin/changes/' + n + '?campId=c' + n },
   ...patch,
 });
 
@@ -44,7 +44,7 @@ const props = (patch: Partial<WorkBoardProps> = {}): WorkBoardProps => ({
       at: new Date(),
       detail: 'Checked the provider page.',
       evidence: { label: 'Source page', href: 'https://clay.example/' },
-      trail: { label: 'Decision record', href: '/admin/review/done' },
+      trail: { label: 'Decision record', href: '/admin/changes/done' },
     },
     {
       key: 'recovery:r',
@@ -89,11 +89,11 @@ it('previews each kind briefly, explains every item and offers the full list', (
   expect(within(first).queryByText(/Needs a person/)).toBeNull();
   expect(within(first).queryByText('Automatic next step')).toBeNull();
   const action = within(first).getByRole('link', { name: 'Review evidence' });
-  expect(action.getAttribute('href')).toBe('/admin/review/1?campId=c1');
+  expect(action.getAttribute('href')).toBe('/admin/changes/1?campId=c1');
   expect(action.getAttribute('aria-describedby')).toBe('work-item-proposal:1');
   expect(document.getElementById('work-item-proposal:1')?.textContent).toBe('Camp 1');
   for (const row of rows) expect(within(row).getAllByRole('link')).toHaveLength(1);
-  expect(within(group).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe('/admin/review');
+  expect(within(group).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe('/admin/changes');
   expect(within(group).getByText('Showing 3 of 10')).toBeTruthy();
   expect(within(group).getByRole('link', { name: 'Show all 10 camp changes' }).getAttribute('href')).toBe(
     '/admin?work=needs&all=proposal#work-group-proposal',
@@ -116,7 +116,7 @@ it('keeps every kind in view and states the cap honestly', () => {
     item(i + 1, {
       key: 'flag:' + i,
       kind: 'flag',
-      next: { kind: 'action', label: 'Resolve flag', href: '/admin/trust' },
+      next: { kind: 'action', label: 'Resolve flag', href: '/admin/flags' },
       last: null,
     }),
   );
@@ -130,14 +130,14 @@ it('keeps every kind in view and states the cap honestly', () => {
   expect(within(staff).queryByText('Last attempt')).toBeNull();
   // Nothing is hidden, so there is nothing to expand.
   expect(within(staff).queryByText(/^Showing/)).toBeNull();
-  expect(within(staff).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe('/admin/trust');
+  expect(within(staff).getByRole('link', { name: 'Open queue' }).getAttribute('href')).toBe('/admin/flags');
   cleanup();
   render(<WorkBoard {...props({ needs: many, expanded: 'proposal' })} />);
   const open = screen.getByRole('region', { name: /Camp changes/ });
   expect(within(open).getAllByRole('listitem')).toHaveLength(200);
   expect(within(open).getByText('Showing 200 of 205')).toBeTruthy();
   expect(within(open).getByRole('link', { name: 'Open the full queue for the other 5' }).getAttribute('href')).toBe(
-    '/admin/review',
+    '/admin/changes',
   );
 });
 
@@ -202,12 +202,12 @@ it('keeps resolutions separate with evidence and audit links and no actions', ()
   const source = screen.getByRole('link', { name: 'Source page ↗' });
   expect(source.getAttribute('target')).toBe('_blank');
   expect(source.getAttribute('rel')).toBe('noopener noreferrer');
-  expect(screen.getByRole('link', { name: 'Decision record' }).getAttribute('href')).toBe('/admin/review/done');
+  expect(screen.getByRole('link', { name: 'Decision record' }).getAttribute('href')).toBe('/admin/changes/done');
   expect(screen.getByRole('link', { name: 'Successful crawl' }).getAttribute('target')).toBeNull();
   expect(screen.getByText('Automatic refresh')).toBeTruthy();
   expect(screen.getByText('Staff · mod@campfit.test')).toBeTruthy();
   // Older decisions are one link away, and adding a record is the only other link.
-  expect(screen.getByRole('link', { name: 'Full decision history' }).getAttribute('href')).toBe('/admin/directory?tab=history');
+  expect(screen.getByRole('link', { name: 'Full decision history' }).getAttribute('href')).toBe('/admin/drafts?tab=history');
   const add = screen.getByRole('navigation', { name: 'Add a record' });
   expect(within(add).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['Add camp', '/admin/camps/new'],
@@ -217,12 +217,12 @@ it('keeps resolutions separate with evidence and audit links and no actions', ()
 
 it('names every kind and links it to its one full queue', () => {
   const kinds = [
-    ['correction', 'Corrections', '/admin/review?tab=reports'],
-    ['source', 'Source checks', '/admin/crawl-failures'],
-    ['listing', 'Refresh problems', '/admin/crawls/coverage?view=problems'],
-    ['draft', 'Camp drafts', '/admin/directory?tab=drafts'],
-    ['lead', 'Provider leads', '/admin/directory?tab=providers'],
-    ['request', 'Private requests', '/admin/inbox'],
+    ['correction', 'Corrections', '/admin/changes?tab=corrections'],
+    ['source', 'Source checks', '/admin/source-checks'],
+    ['listing', 'Refresh problems', '/admin/crawls/refresh?view=problems'],
+    ['draft', 'Camp drafts', '/admin/drafts?tab=drafts'],
+    ['lead', 'Provider leads', '/admin/drafts?tab=leads'],
+    ['request', 'Private requests', '/admin/requests'],
   ] as const;
   render(
     <WorkBoard

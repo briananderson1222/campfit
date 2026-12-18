@@ -2,13 +2,13 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CampFieldValue } from '@/components/admin/camp-field-controls';
-import { ReviewPanel } from '@/app/admin/review/[id]/review-panel';
-import { AggregatorDiscovery } from '@/app/admin/aggregators/[id]/candidates-panel';
-import { BatchAcceptPanel } from '@/app/admin/review/batch-accept-panel';
+import { ReviewPanel } from '@/app/admin/changes/[id]/review-panel';
+import { AggregatorDiscovery } from '@/app/admin/discovery/[id]/candidates-panel';
+import { BatchAcceptPanel } from '@/app/admin/changes/batch-accept-panel';
 import { UsersTable } from '@/app/admin/users/users-table';
 import { SchedulePanel } from '@/app/admin/crawls/schedule-panel';
 import { UrlEditor } from '@/app/admin/camps/url-editor';
-import { ReportActions } from '@/app/admin/review/report-actions';
+import { ReportActions } from '@/app/admin/changes/report-actions';
 import { CrawlModal } from '@/app/admin/crawl-modal';
 import { SiteHints } from '@/components/admin/site-hints';
 import { surveyReviewFixtureProposal as proposal } from '@/lib/admin/survey-review-fixture';

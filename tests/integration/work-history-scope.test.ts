@@ -98,7 +98,7 @@ it('shows genuine automatic skips as automatic and never as staff', async () => 
       by: 'Automatic check',
       automatic: true,
       outcome: 'Closed',
-      trail: { href: '/admin/review/' + key.slice('proposal:'.length) },
+      trail: { href: '/admin/changes/' + key.slice('proposal:'.length) },
     });
   expect(proposals.find((r) => r.key === 'proposal:staff')).toMatchObject({ by: 'mod@campfit.test', automatic: false });
   expect(proposals.every((r) => r.by !== 'Staff')).toBe(true);

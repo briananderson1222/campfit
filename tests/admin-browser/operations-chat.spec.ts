@@ -102,7 +102,7 @@ const card = {
     { title: 'Printmaking', detail: 'Closing date unclear', href: '/admin/camps/print', campId: 'print' },
     { title: 'Elsewhere', detail: 'Off-site link', href: 'https://evil.example/x' },
   ],
-  link: { label: 'Open source checks', href: '/admin/crawl-failures' },
+  link: { label: 'Open source checks', href: '/admin/source-checks' },
 };
 
 test('one corner launcher opens Ask CampFit over the dashboard and answers a live report without AI', async ({ page }) => {
@@ -155,12 +155,12 @@ test('one corner launcher opens Ask CampFit over the dashboard and answers a liv
   // Off the dashboard the same launcher opens in place, on top of that page.
   const nav = page.getByRole('navigation', { name: 'Admin navigation' });
   await nav.getByRole('link', { name: /^Changes/ }).click();
-  await expect(page).toHaveURL(/\/admin\/review$/);
+  await expect(page).toHaveURL(/\/admin\/changes$/);
   const heading = page.getByRole('heading', { name: 'Camp changes' }).first();
   await expect(heading).toBeVisible();
   await expectCornerLauncher(page);
   await openAsk(page);
-  await expect(page).toHaveURL(/\/admin\/review$/);
+  await expect(page).toHaveURL(/\/admin\/changes$/);
   await expect(heading).toBeVisible();
   // The conversation came along from the dashboard.
   await expect(answer).toBeVisible();
@@ -171,12 +171,12 @@ test('one corner launcher opens Ask CampFit over the dashboard and answers a liv
   await sidebarAsk(nav).click();
   await expect(ask).toBeVisible();
   await expect(ask.getByRole('textbox', { name: 'Ask CampFit' })).toBeFocused();
-  await expect(page).toHaveURL(/\/admin\/review(?:#ask)?$/);
+  await expect(page).toHaveURL(/\/admin\/changes(?:#ask)?$/);
   await expect(heading).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(ask).toBeHidden();
 
-  // Old links to /admin#ask still open it, over the dashboard.
+  // The sidebar's fallback link, /admin#ask, opens it over the Work page.
   await page.goto('/admin#ask');
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('textbox', { name: 'Ask CampFit' })).toBeFocused();
@@ -185,7 +185,7 @@ test('one corner launcher opens Ask CampFit over the dashboard and answers a liv
 
 test('a help question answers without AI and requests name the page by key only', async ({ page }) => {
   // Real server, no mock: help is deterministic and costs no model call.
-  await login(page, 'admin', '/admin/crawl-failures?show=diagnostics');
+  await login(page, 'admin', '/admin/crawls/diagnostics?show=failed');
   const ask = await openAsk(page);
   const field = ask.getByRole('textbox', { name: 'Ask CampFit' });
   await field.fill('What can you help with?');
@@ -196,8 +196,8 @@ test('a help question answers without AI and requests name the page by key only'
   expect(body).toMatchObject({ message: 'What can you help with?', history: [] });
   expect(body.tool).toBeUndefined();
   expect(body.model).toBeUndefined();
-  expectPageAware(body, ['crawl-failures', 'show=']);
-  expect(body[PAGE_FIELD]).toBe('listing-checks');
+  expectPageAware(body, ['crawls', 'failed', 'show=']);
+  expect(body[PAGE_FIELD]).toBe('crawler-diagnostics');
 
   const response = await replied;
   expect(response.status()).toBe(200);
@@ -207,13 +207,13 @@ test('a help question answers without AI and requests name the page by key only'
   expect(help.reply).toMatch(/site health/i);
   expect(help.reply).toMatch(/listing/i);
   const answer = ask.getByRole('list', { name: 'Conversation' }).getByRole('article', {
-    name: 'Answer: Ask CampFit on Source checks',
+    name: 'Answer: Ask CampFit on Crawler diagnostics',
   });
   await expect(answer).toContainText(/site health/i);
-  await expect(answer).toContainText('Source checks');
+  await expect(answer).toContainText('Crawler diagnostics');
   await expect(answer).not.toContainText('AI summary');
   // The page behind the panel is unchanged.
-  await expect(page).toHaveURL(/\/admin\/crawl-failures\?show=diagnostics$/);
+  await expect(page).toHaveURL(/\/admin\/crawls\/diagnostics\?show=failed$/);
   await expect(page.getByRole('heading', { name: 'Crawler diagnostics', exact: true })).toBeVisible();
 
   // A page without a key sends none.
@@ -269,7 +269,7 @@ test('typed questions carry short history, show the model and never render model
     await expect(first.getByRole('link', { name: 'Elsewhere' })).toHaveCount(0);
     await expect(first.getByRole('link', { name: /Open source checks/ })).toHaveAttribute(
       'href',
-      '/admin/crawl-failures',
+      '/admin/source-checks',
     );
     await expect(first.getByText('Need dates')).toBeVisible();
     expect(bodies[0]).toMatchObject({ message: 'Which camps need dates?', history: [] });
@@ -310,7 +310,7 @@ test('typed questions carry short history, show the model and never render model
     await create.click();
     expect((await flagged).postDataJSON()).toEqual({ campId: 'print', comment, confirmed: true });
     await expect(row.getByRole('status')).toContainText('Staff flag created for Printmaking.');
-    await expect(row.getByRole('link', { name: 'Open staff flags' })).toHaveAttribute('href', '/admin/trust');
+    await expect(row.getByRole('link', { name: 'Open staff flags' })).toHaveAttribute('href', '/admin/flags');
     const { rows } = await getTestPool().query(
       `SELECT 1 FROM "ReviewFlag" WHERE "entityType"='CAMP' AND "entityId"='print' AND comment=$1`,
       [comment],

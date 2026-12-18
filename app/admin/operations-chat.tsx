@@ -166,7 +166,7 @@ function StaffFlag({ campId, title }: { campId: string; title: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
   const [message, setMessage] = useState('');
-  const [href, setHref] = useState('/admin/trust');
+  const [href, setHref] = useState('/admin/flags');
   const reason = useRef<HTMLTextAreaElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const id = useId();
@@ -191,7 +191,7 @@ function StaffFlag({ campId, title }: { campId: string; title: string }) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) throw new Error(errorText(data, res.status));
-      setHref(internalHref(data.href) ?? '/admin/trust');
+      setHref(internalHref(data.href) ?? '/admin/flags');
       setState('done');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not create the flag.');

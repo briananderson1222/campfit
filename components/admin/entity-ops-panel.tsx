@@ -282,7 +282,7 @@ export function EntityOpsPanel({
                 className="block rounded-lg border border-cream-300 px-3 py-2 text-sm text-bark-600 transition-colors hover:border-pine-300 hover:text-pine-600"
               >
                 {context?.canManagePeople
-                  ? <Link className="font-medium underline" href={`/admin/people/${person.id}`}>{person.fullName ?? 'Person'}</Link>
+                  ? <Link className="font-medium underline" href={`/admin/staff/${person.id}`}>{person.fullName ?? 'Person'}</Link>
                   : <span className="font-medium">{person.fullName ?? 'Person'}</span>}
                 {(person.title || person.roleType) && <span className="text-bark-400"> · {person.title ?? person.roleType}</span>}
               </div>

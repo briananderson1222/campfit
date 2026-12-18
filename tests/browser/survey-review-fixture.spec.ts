@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const fixturePath = '/admin/review/survey-fixture';
+const fixturePath = '/admin/changes/survey-fixture';
 
 // The embedded Survey workbench (Survey 1.12.0 field-diff surface) is the single
 // review UI. Fields render as diff cards; a decision is a per-field "Use proposed"

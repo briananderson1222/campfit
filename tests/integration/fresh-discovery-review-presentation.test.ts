@@ -4,8 +4,8 @@ import { bindReviewQueue, buildReviewSessionEvents, defaultReviewSessionName, re
 import type { ReviewQueueSessionState } from '@kontourai/survey/review-workbench';
 import { describe, expect, it } from 'vitest';
 
-import { ReviewDetailHeading } from '@/app/admin/review/[id]/review-detail-heading';
-import { NewCampMarker } from '@/app/admin/review/new-camp-marker';
+import { ReviewDetailHeading } from '@/app/admin/changes/[id]/review-detail-heading';
+import { NewCampMarker } from '@/app/admin/changes/new-camp-marker';
 import { SurveyReviewWorkbench } from '@/components/admin/survey-review-workbench';
 import { createCampSurveyPresentationAdapter } from '@/lib/admin/survey-presentation';
 import { buildCampSurveyReviewQueueSession } from '@/lib/admin/survey-review-items';

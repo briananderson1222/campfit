@@ -48,7 +48,7 @@ export function Freshness({
         </p>
         <Meter value={checked} total={total} tone={percent >= 80 ? 'pine' : percent >= 50 ? 'gold' : 'rust'} />
         <p className="flex flex-wrap gap-x-4 text-xs admin-text-subtle">
-          <Link href="/admin/crawls/coverage?view=due" prefetch={false} className="inline-flex min-h-11 items-center underline">
+          <Link href="/admin/crawls/refresh?view=due" prefetch={false} className="inline-flex min-h-11 items-center underline">
             {due} due now
           </Link>
           {last ? (

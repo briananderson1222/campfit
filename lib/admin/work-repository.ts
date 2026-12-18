@@ -340,14 +340,14 @@ export function resolution({ ref, source, run, ...row }: ResolutionRow): Resolut
     case 'proposal':
       // The query admits a proposal without a reviewer only as an automatic check.
       if (row.by === null)
-        return { ...row, by: 'Automatic check', automatic: true, evidence, trail: { label: 'Decision record', href: '/admin/review/' + id } };
-      return { ...row, by: row.by, automatic: false, evidence, trail: { label: 'Decision record', href: '/admin/review/' + id } };
+        return { ...row, by: 'Automatic check', automatic: true, evidence, trail: { label: 'Decision record', href: '/admin/changes/' + id } };
+      return { ...row, by: row.by, automatic: false, evidence, trail: { label: 'Decision record', href: '/admin/changes/' + id } };
     case 'provider':
-      return { ...row, by: row.by ?? 'Staff', automatic: false, evidence, trail: { label: 'Decision record', href: '/admin/provider-review/' + id } };
+      return { ...row, by: row.by ?? 'Staff', automatic: false, evidence, trail: { label: 'Decision record', href: '/admin/provider-changes/' + id } };
     case 'correction':
       return { ...row, by: 'Staff · name not recorded', automatic: false, evidence: null, trail: { label: 'Listing history', href: '/admin/camps/' + id } };
     case 'flag':
-      return { ...row, by: row.by ?? 'Staff', automatic: false, evidence: null, trail: { label: 'Closed flags', href: '/admin/trust?view=closed' } };
+      return { ...row, by: row.by ?? 'Staff', automatic: false, evidence: null, trail: { label: 'Closed flags', href: '/admin/flags?view=closed' } };
     case 'source':
       return {
         ...row,
@@ -355,7 +355,7 @@ export function resolution({ ref, source, run, ...row }: ResolutionRow): Resolut
         by: row.by ?? 'Staff',
         automatic: false,
         evidence: run ? { label: 'Failed crawl', href: '/admin/crawls?runId=' + encodeURIComponent(run) } : evidence,
-        trail: { label: 'Recent decisions', href: '/admin/crawl-failures' },
+        trail: { label: 'Recent decisions', href: '/admin/source-checks' },
       };
     case 'recovery': {
       const [success, failed] = (run ?? '').split(' ');
@@ -373,7 +373,7 @@ export function resolution({ ref, source, run, ...row }: ResolutionRow): Resolut
         by: 'Automatic date check',
         automatic: true,
         evidence,
-        trail: { label: 'Auto-added dates', href: '/admin/crawls/coverage?view=added' },
+        trail: { label: 'Auto-added dates', href: '/admin/crawls/refresh?view=added' },
       };
   }
 }

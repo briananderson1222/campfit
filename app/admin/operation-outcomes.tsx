@@ -93,7 +93,7 @@ export function OperationOutcomes({
             manual crawl or a website or name edit came before the next success.{' '}
             {partial(r.since, metrics.days, 'Crawl records begin')}
           </p>
-          <Link className="text-sm font-semibold text-pine-700 underline" href="/admin/crawl-failures?show=diagnostics">
+          <Link className="text-sm font-semibold text-pine-700 underline" href="/admin/crawls/diagnostics">
             Crawler diagnostics
           </Link>
         </Metric>
@@ -120,7 +120,7 @@ export function OperationOutcomes({
                         href={
                           row.provider
                             ? '/admin/providers/' + encodeURIComponent(row.provider)
-                            : '/admin/crawl-failures?show=diagnostics'
+                            : '/admin/crawls/diagnostics'
                         }
                       >
                         {row.name}

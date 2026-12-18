@@ -248,7 +248,7 @@ cutover-with-backfill for *new* evidence recording plus a one-time backfill
 of *existing* legacy data, never a silent retirement of either store. This
 is the explicit rollback path decision 2 calls for.
 
-**Verification history** at `/admin/trust?view=history` still reads legacy
+**Verification history** at `/admin/flags?view=history` still reads legacy
 `FieldAttestation` rows through `getTrustHistory()`. Site admins can manage
 those records separately from the staff flag queue. For CAMP claim-set
 fields, `recordCampAttestationEvidence` writes the legacy store through
@@ -687,7 +687,7 @@ end is not after its start is refused as an entry.
   — the one place `updatedAt` feeds an ordering: low impact, since a
   just-verified Camp already drops out of that query's `dataConfidence`-based
   filtering regardless of its `updatedAt` value.
-- **`app/admin/trust/history.tsx` stays on legacy `FieldAttestation` reads** —
+- **`app/admin/flags/history.tsx` stays on legacy `FieldAttestation` reads** —
   see Writer cutovers above.
 
 ## Upstream opportunities

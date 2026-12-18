@@ -100,7 +100,7 @@ test('provider hub suggests matches and keeps additions, feedback and rechecks i
     await expect(admin.getByText('Review website recheck request')).toBeVisible();
     await admin.getByText('Check proposed changes', { exact: true }).click();
     await expect(admin.getByText(/We moved to Lakewood/)).toBeVisible();
-    await admin.goto('/admin/review?tab=reports&origin=missing');
+    await admin.goto('/admin/changes?tab=corrections&origin=missing');
     await admin.getByRole('button', { name: 'Mark reviewed' }).click();
     await admin.getByRole('dialog').getByRole('button', { name: 'Mark reviewed' }).click();
     await expect(admin.getByText(/July afternoons until 5:45 PM/)).toHaveCount(0);
