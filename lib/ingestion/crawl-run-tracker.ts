@@ -1,5 +1,6 @@
 import { createCrawlRun, updateCrawlRunProgress, completeCrawlRun, appendCrawlError, appendCrawlLog, failStaleCrawlRuns } from '@/lib/admin/crawl-repository';
 import type { CrawlProgressEvent, CrawlRun, CrawlCampLogEntry } from '@/lib/admin/types';
+import { READING_RULES_VERSION } from './content-fingerprint';
 import { hitOutputCap, unreadRangeCount, type ExtractionIncompleteness } from './extraction-completeness';
 
 /**
@@ -186,7 +187,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         ...(outcome.calendarWarning ? {calendarWarning:outcome.calendarWarning}:{}),
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         ...(outcome.facts?.length ? { facts: [...outcome.facts] } : {}),
-        campId: outcome.campId, campName: outcome.campName, url: outcome.url,
+        campId: outcome.campId, campName: outcome.campName, url: outcome.url, rules: READING_RULES_VERSION,
         status: 'error', model: outcome.model,
         ...(outcome.preparedCharacters !== undefined ? { preparedCharacters: outcome.preparedCharacters } : {}),
         ...(outcome.modelSource ? { modelSource: outcome.modelSource } : {}),
@@ -204,7 +205,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
         ...(outcome.calendarWarning ? {calendarWarning:outcome.calendarWarning}:{}),
         ...(outcome.scheduleDocuments?.length ? { scheduleDocuments: outcome.scheduleDocuments } : {}),
         ...(outcome.facts?.length ? { facts: [...outcome.facts] } : {}),
-        campId: outcome.campId, campName: outcome.campName, url: outcome.url,
+        campId: outcome.campId, campName: outcome.campName, url: outcome.url, rules: READING_RULES_VERSION,
         status: outcome.status, model: outcome.model,
         proposals: outcome.status === 'ok' ? 1 : 0,
         fieldsChanged: outcome.fieldsChanged,

@@ -30,6 +30,8 @@ import { readPlan, type WatchRead } from '@/lib/ingestion/read-methods';
 import { releaseTiming, type ReleaseCheck } from './release-timing';
 import { factRecheck, identityFields, type CrawlRead } from './fact-rechecks';
 import { specialReader, supportedFacts } from '@/lib/ingestion/fact-scope';
+import { READING_RULES_VERSION } from '@/lib/ingestion/content-fingerprint';
+import { failedRun, readNeed, readRecord, readValue, typicalTokens } from './read-value';
 
 const day = 86400000;
 interface Source {
@@ -114,7 +116,12 @@ export const OVERLAPPING_SERIES_SQL = `EXISTS (SELECT FROM "CampSchedule" a JOIN
           AND a."startDate" <= coalesce(b."endDate",b."startDate") AND b."startDate" <= coalesce(a."endDate",a."startDate")
           AND (a."startDate",coalesce(a."endDate",a."startDate")) IS DISTINCT FROM (b."startDate",coalesce(b."endDate",b."startDate")))`;
 
-export function planSource(row: Source, now: number, usage: Sample[] = []) {
+// Failures that come from how a page was read, not from reaching it. A change
+// to the reading rules can turn one of these into a success.
+const READING_FAILURES = ['AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'EXTRACTION_FAILED', 'PARSE_FAILURE', 'OTHER'];
+
+/** `typical` is the usual answer-token cost of one read across listings (0 when unknown). */
+export function planSource(row: Source, now: number, usage: Sample[] = [], typical = 0) {
   const lastAttempt = row.tried?.getTime() ?? null;
   const opens = row.opens?.getTime();
   const issue = row.error === null ? null : classifyError(row.error);
@@ -131,16 +138,25 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
       hasWebsite: row.valid, websiteUrl: row.websiteUrl, latestUrl: row.issueUrl ?? null,
       latestError: row.error, communitySlug: row.area, campSlug: row.slug, campName: row.name,
     }, summerYear(new Date(now))));
+  // Three failed reads of this page in a row, whatever went wrong each time,
+  // wait for a person. A cut-off answer followed by two unmatched ones never
+  // repeats one failure, yet no fourth read will fix it.
+  const failed = problem ? failedRun(row.reads, row.websiteUrl) : 0;
+  // The newest failure was read under older rules, which may be what failed.
+  // The page gets one more read under the current ones before it waits again.
+  const rulesChanged = !!problem && READING_FAILURES.includes(problem) &&
+    Number(row.attempts?.[0]?.rules ?? 0) !== READING_RULES_VERSION;
   const manual =
     !dateOnly &&
     problem &&
     !row.changed &&
     (['ROBOTS_BLOCKED', 'INVALID_URL', 'MISSING_PAGE', 'TOO_MANY_REDIRECTS'].includes(problem) ||
-      (trend.outcome === 'error' &&
-        trend.repeated &&
-        ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'BROWSER_REQUIRED'].includes(
-          problem,
-        )));
+      (!rulesChanged && (failed >= 3 ||
+        (trend.outcome === 'error' &&
+          trend.repeated &&
+          ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'BROWSER_REQUIRED'].includes(
+            problem,
+          )))));
   const hold = row.conflict
     ? 'Recheck changed or past evidence'
     : row.pending
@@ -282,6 +298,11 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
   );
   const waiting = dateTiming.announced && !dateTiming.due && !urgent;
   const due = row.eligible && timing.due && !waiting;
+  const record = readRecord(row.reads, row.websiteUrl);
+  const value = readValue({
+    need: readNeed({ now, lastAttempt: row.changed ? null : lastAttempt, intervalDays: retry ? 1 : interval, changed: row.changed, visible: row.visible }),
+    record, typical, free: dateOnly,
+  });
   const reason =
     hold ??
     (waiting
@@ -367,7 +388,11 @@ export function planSource(row: Source, now: number, usage: Sample[] = []) {
     openingDate: row.opens ? row.openingDate : null,
     openingTime: row.openingTime,
     streak: trend.streak,
+    failedRun: failed,
     interval,
+    /** What reading this page has cost and how often it worked, and where that puts it among due listings. */
+    record,
+    value,
   };
 }
 
@@ -393,12 +418,14 @@ export async function refreshPlan(
         -- A focused fact recheck never selects a cutoff retry of the full read.
         (array_agg(e->'budget') FILTER (WHERE seq=1 AND NOT e ? 'facts'))[1] AS budget,
         json_agg(json_build_object('id', id, 'url', e->>'url', 'error', e->>'error',
-        'status', e->>'status', 'skipped', e->>'skipped') ORDER BY seq) FILTER (WHERE seq <= 4) AS attempts,
+        'status', e->>'status', 'skipped', e->>'skipped', 'rules', e->>'rules') ORDER BY seq) FILTER (WHERE seq <= 4) AS attempts,
         (array_agg(json_build_object('model', e->>'model', 'partial', e->>'incomplete' IS NOT NULL,
           'facts', CASE WHEN jsonb_typeof(e->'facts')='array' THEN e->'facts' END)
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read,
         json_agg(json_build_object('at', "startedAt", 'status', e->>'status', 'model', e->>'model',
           'partial', e->>'incomplete' IS NOT NULL, 'url', e->>'url',
+          'tokens', CASE WHEN e#>>'{budget,calls}' ~ '^[0-9]{1,6}$' AND (e#>>'{budget,calls}')::int > 0
+            AND e#>>'{budget,tokens}' ~ '^[0-9]{1,9}$' THEN (e#>>'{budget,tokens}')::int END,
           'facts', CASE WHEN jsonb_typeof(e->'facts')='array' THEN e->'facts' END) ORDER BY seq) FILTER (WHERE seq <= 8) AS reads
       FROM attempts GROUP BY camp
     )
@@ -492,16 +519,21 @@ export async function refreshPlan(
   // Shared pages can have newer evidence from a different listing. Use
   // the same bounded history as execution, including its fallback ceiling.
   const usage = rows.some(row => row.cutoffRead?.budget?.cutoffs) ? await budgetHistory(db) : [];
-  return rows
-    .map((row) => planSource(row, now.getTime(), usage))
-    .sort(
-      (a, b) =>
-        Number(b.due) - Number(a.due) ||
-        Number(b.urgent) - Number(a.urgent) ||
-        (a.next ?? Infinity) - (b.next ?? Infinity) ||
-        a.interval - b.interval ||
-        a.id.localeCompare(b.id),
-    );
+  const typical = typicalTokens(rows.map((row) => readRecord(row.reads, row.websiteUrl)));
+  // Due listings first, a registration opening before anything else, then by
+  // value: how late the listing is for its own interval, weighed by how often
+  // a read of its page works and what one costs (read-value.ts).
+  return rows.map((row) => planSource(row, now.getTime(), usage, typical)).sort(readOrder);
+}
+
+/** The order listings are read in. Among listings not yet due, the soonest comes first, as before. */
+export function readOrder(a: RefreshRow, b: RefreshRow) {
+  return Number(b.due) - Number(a.due) ||
+    Number(b.urgent) - Number(a.urgent) ||
+    (a.due ? b.value.score - a.value.score : 0) ||
+    (a.next ?? Infinity) - (b.next ?? Infinity) ||
+    a.interval - b.interval ||
+    a.id.localeCompare(b.id);
 }
 
 // A manual recovery is pinned to a single historical batch. Reject stale

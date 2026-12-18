@@ -52,6 +52,7 @@ export function summarizeUsage(reads: readonly UsageRead[], now = new Date()) {
   const days = new Map<string, Sum>();
   const runs = new Map<string, Sum & { started: string }>();
   const sites = new Map<string, Sum>();
+  const listings = new Map<string, Sum & { name: string; site: string }>();
   for (const read of reads) {
     add(total, read);
     const day = denverDate(new Date(read.started));
@@ -64,6 +65,10 @@ export function summarizeUsage(reads: readonly UsageRead[], now = new Date()) {
     const site = sites.get(siteOf(read.url)) ?? empty();
     add(site, read);
     sites.set(siteOf(read.url), site);
+    // Reads arrive newest first, so the first one seen carries the listing's current name.
+    const listing = listings.get(read.campId) ?? { ...empty(), name: read.name, site: siteOf(read.url) };
+    add(listing, read);
+    listings.set(read.campId, listing);
   }
   const usual = median(reads.filter((r) => r.output > 0).map((r) => r.output));
   const today = denverDate(now);
@@ -91,6 +96,16 @@ export function summarizeUsage(reads: readonly UsageRead[], now = new Date()) {
       .map(([site, sum]) => ({ site, ...sum, perRead: Math.round(sum.output / sum.reads) }))
       .sort((a, b) => b.output - a.output)
       .slice(0, 12),
+    // What each listing's reads cost against what they produced. A read that
+    // failed bought nothing, so its tokens count toward the cost of the ones
+    // that worked. Null when none did.
+    listings: [...listings]
+      .map(([campId, sum]) => {
+        const worked = sum.reads - sum.failedReads;
+        return { campId, ...sum, worked, perUseful: worked ? Math.round(sum.output / worked) : null };
+      })
+      .sort((a, b) => b.output - a.output)
+      .slice(0, 15),
     unusual: reads
       .filter((r) => usual > 0 && r.output >= Math.max(3 * usual, UNUSUAL_FLOOR))
       .sort((a, b) => b.started.localeCompare(a.started) || b.output - a.output)

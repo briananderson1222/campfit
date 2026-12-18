@@ -14,6 +14,9 @@ import {
   ClipboardList,
   CalendarClock,
   ListChecks,
+  Hourglass,
+  CircleCheck,
+  Coins,
 } from 'lucide-react';
 import { monitoredPage } from '@/lib/ingestion/program-moves';
 import { BackLink } from '@/components/admin/workspace';
@@ -293,6 +296,13 @@ export default async function RefreshQueuePage({
           {partial.length} {partial.length === 1 ? 'listing has' : 'listings have'} unreadable linked pages
         </Link>
       )}
+      {selected === 'batch' && (
+        <p className="text-sm">
+          Read in this order. A registration opening goes first. After that, a listing ranks higher the
+          longer it has waited for its own interval, the more often a read of its page works, and the less
+          a read costs. Nothing is skipped: a listing that waits keeps moving up.
+        </p>
+      )}
       {selected === 'links' && (
         <p>The provider page opened. Check the failed links below for session dates.</p>
       )}
@@ -365,6 +375,7 @@ export default async function RefreshQueuePage({
                       {year} dates {r.dates ? 'listed' : 'pending'}
                     </span>
                   </div>
+                  {selected === 'batch' && <ReadValueLine row={r} />}
                   {r.limited && <p className="text-sm">Last success · {r.limited}</p>}
                   {r.urgent && r.openingDate && (
                     <p className="font-semibold">
@@ -462,6 +473,27 @@ export default async function RefreshQueuePage({
         })}
       </ul>
     </div>
+  );
+}
+
+/** Why this listing sits where it does in the daily batch: its wait, its record and its cost. */
+function ReadValueLine({ row }: { row: RefreshRow }) {
+  const { record, value } = row;
+  const wait = row.reason === 'Updated source' ? 'Link corrected'
+    : !row.tried ? 'Never read'
+      : `Waited ${value.need.toFixed(1)}× its ${row.interval}-day interval`;
+  return (
+    <p data-testid="read-value" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs admin-text-subtle">
+      <span className="inline-flex items-center gap-1"><Hourglass aria-hidden size={13} />{wait}</span>
+      <span className="inline-flex items-center gap-1">
+        <CircleCheck aria-hidden size={13} />
+        {record.reads ? `${record.worked} of ${record.reads} reads worked` : 'No reads measured yet'}
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <Coins aria-hidden size={13} />
+        {row.dateOnly ? 'No model used' : record.tokens === null ? 'Cost not measured yet' : `About ${record.tokens.toLocaleString('en-US')} tokens a read`}
+      </span>
+    </p>
   );
 }
 

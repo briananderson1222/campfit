@@ -93,6 +93,25 @@ export function UsageReport({ usage }: { usage: UsageSummary }) {
               </Table>
             )}
           </Panel>
+          <Panel title="By listing" note="The fifteen listings that used the most answer tokens. A failed read bought nothing, so its tokens count toward the reads that worked. The daily batch reads a page that keeps failing, or costs more than most, after the others.">
+            <Table label="Usage by listing" head={['Listing', 'Reads', 'Worked', 'Answer tokens', 'Per useful read']}>
+              {usage.listings.map((row) => (
+                <tr key={row.campId}>
+                  <td>
+                    <Link className="font-semibold text-pine-700 underline" href={'/admin/camps/' + encodeURIComponent(row.campId)}>{row.name || 'Unnamed listing'}</Link>
+                    <span className="block text-xs text-bark-500 wrap-anywhere">{row.site}</span>
+                  </td>
+                  <td>{n(row.reads)}</td>
+                  <td>{n(row.worked)} of {n(row.reads)}</td>
+                  <td>{n(row.output)}</td>
+                  <td>{row.perUseful === null ? 'None worked' : n(row.perUseful)}</td>
+                </tr>
+              ))}
+            </Table>
+            <p className="mt-3 text-sm">
+              <Link className="font-semibold text-pine-700 underline" href="/admin/crawls/refresh?view=batch">See the order of the next daily batch</Link>
+            </p>
+          </Panel>
           <Panel title="By day" note="Mountain time. The daily batch and any manual recrawls together.">
             <Table label="Usage by day" head={['Day', 'Reads', 'Calls', 'Answer tokens', 'Input tokens', 'Cut off']}>
               {usage.days.map((row) => (
