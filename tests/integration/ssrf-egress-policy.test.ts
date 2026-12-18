@@ -23,7 +23,10 @@ import { runTraversePipelineForSource } from "@/lib/ingestion/traverse-pipeline"
 import {
   browserEgressRouteDecision,
   createCampfitRenderImpl,
+  createPageFiles,
   installGuardedPageNetwork,
+  MAX_PAGE_FILE_BYTES,
+  MAX_PAGE_FILES,
   preparePinnedBrowserNavigation,
   renderPage,
 } from "@/lib/ingestion/render-fetch";
@@ -214,6 +217,96 @@ describe("server egress URL policy threat matrix", () => {
     expect(abortRequest).toHaveBeenCalledWith("blockedbyclient");
     expect(continueRequest).not.toHaveBeenCalled();
     expect(redirectResolver).not.toHaveBeenCalled();
+  });
+
+  describe("files a page asks for from another host", () => {
+    type Asked = { url: string; type?: string; method?: string; navigation?: boolean; redirected?: boolean };
+    async function ask(asked: Asked, files?: ReturnType<typeof createPageFiles>) {
+      const pinned = await preparePinnedBrowserNavigation("https://safe.example/camps", resolver({ "safe.example": ["93.184.216.34"] }));
+      const done = { continued: 0, aborted: [] as string[], fulfilled: [] as { status: number; headers: Record<string, string>; body: Buffer }[] };
+      let handler: ((route: unknown) => Promise<void>) | undefined;
+      const page = { route: vi.fn(async (_pattern: string, callback: typeof handler) => { handler = callback; }) };
+      const browserDns = vi.fn(async () => [{ address: "10.0.0.5" }]);
+      await installGuardedPageNetwork(page as never, browserDns, [], pinned, files);
+      await handler?.({
+        request: () => ({
+          url: () => asked.url,
+          redirectedFrom: () => (asked.redirected ? { url: () => "https://safe.example/camps" } : null),
+          method: () => asked.method ?? "GET",
+          resourceType: () => asked.type ?? "script",
+          isNavigationRequest: () => asked.navigation ?? false,
+          headers: () => ({ accept: "*/*", cookie: "session=secret", authorization: "Bearer secret", referer: "https://safe.example/camps", "user-agent": "CampFit" }),
+        }),
+        continue: async () => { done.continued++; },
+        abort: async (reason: string) => { done.aborted.push(reason); },
+        fulfill: async (response: (typeof done.fulfilled)[number]) => { done.fulfilled.push(response); },
+      });
+      return { ...done, browserDns };
+    }
+    const cdn = (answers: Record<string, string[]>, responseOracle: NonNullable<NonNullable<Parameters<typeof createGuardedFetch>[0]>["responseOracle"]>) =>
+      createPageFiles(undefined, createGuardedFetch({ profile: "browserSubresource", resolver: resolver(answers), responseOracle }));
+
+    it("fetches a script under the address checks and hands it to the page, without the page's cookies", async () => {
+      const files = cdn({ "cdn.example": ["93.184.216.40"] }, { responses: [{
+        urlSuffix: "/app.js", withoutHeaders: ["cookie", "authorization"], whenHeaders: { "accept-encoding": "identity" },
+        headers: { "content-type": "text/javascript", "set-cookie": "track=1", "content-length": "999" }, body: "render()",
+      }] });
+      const result = await ask({ url: "https://cdn.example/app.js" }, files);
+      expect(result.fulfilled).toHaveLength(1);
+      expect(result.fulfilled[0]!.body.toString()).toBe("render()");
+      expect(result.fulfilled[0]!.headers).toEqual({ "content-type": "text/javascript" });
+      // Chromium never resolved or connected to the other host itself.
+      expect(result.continued).toBe(0);
+      expect(result.browserDns).not.toHaveBeenCalled();
+      expect(files.used()).toEqual({ count: 1, bytes: 8 });
+    });
+
+    it("refuses a file whose host resolves to an internal address", async () => {
+      for (const address of ["10.0.0.5", "169.254.169.254", "127.0.0.1"]) {
+        const files = cdn({ "cdn.example": [address] }, { responses: [{ body: "secret", repeat: true }] });
+        const result = await ask({ url: "https://cdn.example/app.js" }, files);
+        expect(result.aborted).toEqual(["blockedbyclient"]);
+        expect(result.fulfilled).toEqual([]);
+      }
+    });
+
+    it("refuses a file that redirects to an internal address", async () => {
+      const files = cdn({ "cdn.example": ["93.184.216.40"], "inside.example": ["10.0.0.5"] }, { responses: [
+        { urlSuffix: "/app.js", status: 302, headers: { location: "https://inside.example/admin" } },
+        { urlSuffix: "/admin", body: "secret" },
+      ] });
+      const result = await ask({ url: "https://cdn.example/app.js" }, files);
+      expect(result.aborted).toEqual(["blockedbyclient"]);
+      expect(result.fulfilled).toEqual([]);
+    });
+
+    it("still blocks everything that is not a plain read of a page file", async () => {
+      const files = () => cdn({ "cdn.example": ["93.184.216.40"] }, { responses: [{ body: "x", repeat: true }] });
+      for (const asked of [
+        { url: "https://cdn.example/form", method: "POST", type: "fetch" },
+        { url: "https://cdn.example/next", type: "document", navigation: true },
+        { url: "https://cdn.example/frame", type: "document" },
+        { url: "https://cdn.example/pixel.gif", type: "image" },
+        { url: "http://cdn.example/app.js" },
+        { url: "https://cdn.example/app.js", redirected: true },
+        { url: "https://10.0.0.5/app.js" },
+      ]) {
+        const result = await ask(asked, files());
+        expect(result.aborted, JSON.stringify(asked)).toEqual(["blockedbyclient"]);
+        expect(result.fulfilled).toEqual([]);
+      }
+      // Without an allowance, as before: nothing from another host.
+      expect((await ask({ url: "https://cdn.example/app.js" })).aborted).toEqual(["blockedbyclient"]);
+    });
+
+    it("stops at the page's allowance", async () => {
+      const big = "x".repeat(MAX_PAGE_FILE_BYTES + 1);
+      const tooBig = cdn({ "cdn.example": ["93.184.216.40"] }, { responses: [{ body: big }] });
+      expect((await ask({ url: "https://cdn.example/app.js" }, tooBig)).aborted).toEqual(["blockedbyclient"]);
+      const files = cdn({ "cdn.example": ["93.184.216.40"] }, { responses: [{ body: "x", repeat: true }] });
+      for (let i = 0; i < MAX_PAGE_FILES; i++) expect(await files.get(`https://cdn.example/${i}.js`, {})).not.toBeNull();
+      expect(await files.get("https://cdn.example/one-more.js", {})).toBeNull();
+    });
   });
 
   it("maps egress and provider failures to stable public messages", () => {

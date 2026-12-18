@@ -58,7 +58,9 @@ import { incompleteScheduleError } from "./schedule-response";
 import { chromium, errors as playwrightErrors, type Browser, type Page, type Response as BrowserResponse } from "@playwright/test";
 import type { RenderImpl, RenderResult } from "@kontourai/traverse/fetch";
 import { isIP } from "node:net";
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 import {
+  createGuardedFetch,
   EgressUrlPolicyError,
   evaluateEgressUrl,
   type EgressAddress,
@@ -88,6 +90,76 @@ export interface CampfitRenderTelemetry {
    * ingestion summary can flag sources where content may be incomplete.
    */
   usedNetworkidleFallback: boolean;
+  /** Files from other hosts that were fetched for the page, and their total size. */
+  pageFiles?: { count: number; bytes: number };
+}
+
+// A page built by a site builder loads its own scripts from another host
+// (Square Online from cdn3.editmysite.com, for one). Chromium may connect to
+// the page's host only, pinned to one checked address, so those scripts were
+// blocked and the page stayed blank.
+//
+// The page still never connects anywhere else. Instead the crawler fetches
+// such a file itself, through the same guarded fetch every plain crawl uses
+// (each host resolved once, every address checked as public, each redirect
+// checked again), and hands the bytes to the page. Nothing a page asks for
+// can reach an internal address this way that a plain crawl could not.
+//
+// Limits: reads only (GET), https only, scripts, stylesheets and data
+// requests only, no cookies or credentials, and a cap on count and size.
+const PAGE_FILE_TYPES = new Set(["script", "stylesheet", "xhr", "fetch"]);
+const PAGE_FILE_HEADERS = ["accept", "accept-language", "user-agent", "origin", "referer"];
+const DROPPED_RESPONSE_HEADERS = /^(content-encoding|content-length|transfer-encoding|connection|keep-alive|set-cookie|set-cookie2|alt-svc|strict-transport-security|content-security-policy|content-security-policy-report-only)$/i;
+export const MAX_PAGE_FILES = 150;
+export const MAX_PAGE_FILE_BYTES = 6_000_000;
+export const MAX_PAGE_FILES_BYTES = 40_000_000;
+const PAGE_FILE_TIMEOUT_MS = 10_000;
+
+export type PageFile = { status: number; headers: Record<string, string>; body: Buffer };
+export type PageFiles = {
+  /** The file, or null when it is over a limit, unreachable, or refused by the address checks. */
+  get(url: string, headers: Record<string, string>): Promise<PageFile | null>;
+  used(): { count: number; bytes: number };
+};
+
+function decoded(body: Buffer, encoding: string | null): Buffer | null {
+  const name = (encoding ?? "").trim().toLowerCase();
+  try {
+    if (!name || name === "identity") return body;
+    if (name === "gzip" || name === "x-gzip") return gunzipSync(body);
+    if (name === "br") return brotliDecompressSync(body);
+    if (name === "deflate") return inflateSync(body);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** One page's allowance of files from other hosts. `guardedFetch` is a test seam; production builds the guarded fetch here. */
+export function createPageFiles(resolver?: EgressResolver, guardedFetch?: typeof fetch): PageFiles {
+  const guarded = guardedFetch ?? createGuardedFetch({ profile: "browserSubresource", resolver, maxBytes: MAX_PAGE_FILE_BYTES });
+  let count = 0;
+  let bytes = 0;
+  return {
+    used: () => ({ count, bytes }),
+    async get(url, headers) {
+      if (count >= MAX_PAGE_FILES || bytes >= MAX_PAGE_FILES_BYTES) return null;
+      count++;
+      const sent = new Headers({ "accept-encoding": "identity" });
+      for (const name of PAGE_FILE_HEADERS) if (headers[name]) sent.set(name, headers[name]!);
+      try {
+        const response = await guarded(url, { method: "GET", headers: sent, signal: AbortSignal.timeout(PAGE_FILE_TIMEOUT_MS) });
+        const body = decoded(Buffer.from(await response.arrayBuffer()), response.headers.get("content-encoding"));
+        if (!body || body.length > MAX_PAGE_FILE_BYTES || bytes + body.length > MAX_PAGE_FILES_BYTES) return null;
+        bytes += body.length;
+        const kept: Record<string, string> = {};
+        response.headers.forEach((value, name) => { if (!DROPPED_RESPONSE_HEADERS.test(name)) kept[name] = value; });
+        return { status: response.status, headers: kept, body };
+      } catch {
+        return null;
+      }
+    },
+  };
 }
 
 // Module-level singleton for IP-literal and explicit loopback-fixture renders.
@@ -203,15 +275,18 @@ function isTimeoutError(err: unknown): boolean {
  * Cross-host redirects are deliberately blocked: Chromium resolver rules are
  * process-static, so following one would either use untrusted browser DNS or
  * require a second process/navigation with subtly different redirect
- * semantics. Cross-host subresources are blocked for the same reason. Same-
- * host redirects and subresources remain pinned, and HTTPS-to-HTTP redirects
- * are rejected before the request continues.
+ * semantics. Chromium never connects to another host for a subresource
+ * either. A script, stylesheet or data file from another host is fetched by
+ * the crawler under the address checks and handed to the page (`PageFiles`).
+ * Same-host redirects and subresources remain pinned, and HTTPS-to-HTTP
+ * redirects are rejected before the request continues.
  */
 export async function installGuardedPageNetwork(
   page: Page,
   resolver?: EgressResolver,
   testOnlyAllowedLoopbackOrigins: readonly string[] = [],
   pinnedNavigation?: PinnedBrowserNavigation,
+  pageFiles?: PageFiles,
 ): Promise<void> {
   const allowedLoopbackOrigins = normalizeTestLoopbackOrigins(testOnlyAllowedLoopbackOrigins);
   await page.route("**/*", async (route) => {
@@ -233,7 +308,23 @@ export async function installGuardedPageNetwork(
     try {
       if (pinnedNavigation) {
         if (requestHostname !== pinnedNavigation.hostname) {
-          await route.abort("blockedbyclient");
+          // The page itself never connects to another host. A script,
+          // stylesheet or data file it asks for is fetched here instead,
+          // under the address checks, and handed over. Anything else is
+          // blocked: navigations, redirects of the page, frames, writes.
+          const asked = route.request() as {
+            method?(): string; resourceType?(): string; isNavigationRequest?(): boolean; headers?(): Record<string, string>;
+          };
+          const file = pageFiles && !redirectedFrom && requestUrl.protocol === "https:"
+            && asked.method?.() === "GET" && asked.isNavigationRequest?.() === false
+            && PAGE_FILE_TYPES.has(asked.resourceType?.() ?? "")
+            ? await pageFiles.get(requestUrl.href, asked.headers?.() ?? {})
+            : null;
+          if (!file) {
+            await route.abort("blockedbyclient");
+            return;
+          }
+          await route.fulfill({ status: file.status, headers: file.headers, body: file.body });
           return;
         }
         // Supplying the frozen answer avoids every subsequent DNS lookup,
@@ -300,6 +391,8 @@ export async function renderPage(
     resolver?: EgressResolver;
     /** Unit-test seam. Production always uses Playwright's Chromium launcher. */
     testOnlyBrowserLauncher?: typeof chromium.launch;
+    /** Unit-test seam. Production builds one allowance per page over the guarded fetch. */
+    pageFiles?: PageFiles;
   } = {},
 ): Promise<CampfitRenderTelemetry> {
   const start = Date.now();
@@ -325,11 +418,13 @@ export async function renderPage(
 
   try {
     page = await browser.newPage({ userAgent: RENDER_USER_AGENT, serviceWorkers: "block" });
+    const pageFiles = ownsBrowser ? (deps.pageFiles ?? createPageFiles(deps.resolver)) : undefined;
     await installGuardedPageNetwork(
       page,
       deps.resolver,
       testOnlyAllowedLoopbackOrigins,
       ownsBrowser ? pinnedNavigation : undefined,
+      pageFiles,
     );
     let usedNetworkidleFallback = false;
     const navigationUrl = pinnedNavigation?.url.href ?? url;
@@ -356,7 +451,8 @@ export async function renderPage(
     }
     const html = status === 200 ? await page.content() : "";
     const finalUrl = status === 204 || status === 205 ? response.url() : page.url();
-    return { status, html, finalUrl, durationMs: Date.now() - start, usedNetworkidleFallback };
+    const used = pageFiles?.used();
+    return { status, html, finalUrl, durationMs: Date.now() - start, usedNetworkidleFallback, ...(used?.count ? { pageFiles: used } : {}) };
   } finally {
     await page?.close().catch(() => {});
     if (ownsBrowser) await browser.close().catch(() => {});
@@ -426,9 +522,11 @@ export function createCampfitRenderImpl(opts: CreateCampfitRenderImplOptions = {
       testOnlyBrowserLauncher: opts.testOnlyBrowserLauncher,
     });
 
-    const warnings = result.usedNetworkidleFallback
-      ? [`render: networkidle fallback used after networkidle timeout (${timeoutMs}ms)`]
-      : undefined;
+    const notes = [
+      ...(result.usedNetworkidleFallback ? [`render: networkidle fallback used after networkidle timeout (${timeoutMs}ms)`] : []),
+      ...(result.pageFiles ? [`render: ${result.pageFiles.count} file(s) from other hosts were fetched for the page (${Math.round(result.pageFiles.bytes / 1024)} KB)`] : []),
+    ];
+    const warnings = notes.length ? notes : undefined;
 
     return { html: result.html, status: result.status, finalUrl: result.finalUrl, warnings };
   };
