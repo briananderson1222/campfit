@@ -224,6 +224,9 @@ function CampRecord({
   );
 }
 
+// Gaps in public camps (missing dates, verification and the rest) are views of this list.
+const focusOptions = ['ALL', 'PENDING', 'MISSING', 'WEBSITE', 'NAME', 'SHARED'] as const;
+
 export function CampsTable({
   camps,
   focus,
@@ -236,9 +239,7 @@ export function CampsTable({
   const [search, setSearch] = useState('');
   const [communityFilter, setCommunityFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [qualityFilter, setQualityFilter] = useState<
-    'ALL' | 'PENDING' | 'MISSING' | 'NEVER_VERIFIED' | 'WEBSITE' | 'NAME' | 'SHARED' | 'DATES'
-  >(focus === 'shared' ? 'SHARED' : focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL');
+  const [qualityFilter, setQualityFilter] = useState<(typeof focusOptions)[number]>(focus === 'shared' ? 'SHARED' : focus === 'website' ? 'WEBSITE' : focus === 'name' ? 'NAME' : 'ALL');
 
   useListHistory(
     `admin:camps:${archived}:${focus ?? ''}`,
@@ -247,7 +248,8 @@ export function CampsTable({
       setSearch(saved.query);
       setCommunityFilter(saved.communityFilter);
       setStatusFilter(saved.statusFilter);
-      setQualityFilter(saved.qualityFilter);
+      // A history entry saved before two options became views may name one of them.
+      setQualityFilter(focusOptions.includes(saved.qualityFilter) ? saved.qualityFilter : 'ALL');
     },
   );
   const activeFilters = [communityFilter, statusFilter, qualityFilter].filter(
@@ -283,12 +285,10 @@ export function CampsTable({
       const matchesQuality =
         qualityFilter === 'ALL' ||
         (qualityFilter === 'SHARED' && (pageCounts.get(pageKey(camp)) ?? 0) > 1) ||
-        (qualityFilter === 'DATES' && !camp.upcomingCount) ||
         (qualityFilter === 'NAME' && !camp.hasName) ||
         (qualityFilter === 'WEBSITE' && !camp.hasWebsite) ||
         (qualityFilter === 'PENDING' && camp.pendingProposals > 0) ||
-        (qualityFilter === 'MISSING' && camp.missingFieldCount > 0) ||
-        (qualityFilter === 'NEVER_VERIFIED' && !camp.lastVerifiedAt);
+        (qualityFilter === 'MISSING' && camp.missingFieldCount > 0);
       return matchesSearch && matchesCommunity && matchesStatus && matchesQuality;
     });
     if (qualityFilter === 'SHARED') {
@@ -372,13 +372,11 @@ export function CampsTable({
             className="input-field min-h-11 min-w-0 px-3 py-2 text-base sm:text-sm"
           >
             <option value="ALL">All camps</option>
-            <option value="PENDING">Pending proposals</option>
+            <option value="PENDING">Pending changes</option>
             <option value="NAME">Needs name (hidden)</option>
             <option value="WEBSITE">Needs website fix</option>
             <option value="SHARED">Shared program pages</option>
-            <option value="DATES">No current or upcoming dates</option>
             <option value="MISSING">Missing fields</option>
-            <option value="NEVER_VERIFIED">Never verified</option>
           </select>
         </div>
       </RecordFilters>

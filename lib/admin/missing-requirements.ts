@@ -21,12 +21,21 @@ import { STEWARD_CAMP_FIELDS, STEWARD_FIELD_OPTIONS, type IntentionallyEmptyFiel
 import { deriveCampAndSessionVerification, projectTrustStatusToDataConfidence } from './verification-authority';
 import type { DataConfidence } from '@/lib/types';
 
+export type RequirementState = 'missing' | 'unchecked' | 'stale';
+export const REQUIREMENT_STATES: Record<RequirementState, string> = {
+  missing: 'Missing',
+  unchecked: 'Unchecked',
+  stale: 'Out of date',
+};
+
 /** A camp-level requirement that is not verified. */
 export interface MissingCampRequirement {
   readonly requirementId: string;
   readonly title: string;
-  /** What is wrong and what to do, in plain words. */
+  /** What to do next, in a few words. The state says what is wrong. */
   readonly detail: string;
+  /** Shown as a mark beside the title: nothing saved, saved but unchecked, or checked too long ago. */
+  readonly state: RequirementState;
   /** Present when a steward can enter this value in the panel. */
   readonly entry?: {
     readonly field: StewardCampField;
@@ -123,28 +132,31 @@ function shortValue(field: string, value: unknown): string {
   return shown.length > 60 ? `${shown.slice(0, 57)}…` : shown;
 }
 
+function campState(status: string, value: unknown): RequirementState {
+  return isEmpty(value) ? 'missing' : status === 'stale' ? 'stale' : 'unchecked';
+}
+
+// The state mark already says what is wrong, and the field shows the saved
+// value. This line only says what to do.
 function campDetail(requirementId: string, status: string, value: unknown): string {
   const stale = status === 'stale';
   if (requirementId === 'pricing' && isEmpty(value)) {
-    return 'Check the provider’s rates and add a fee or review a proposed price. Only record a free program if the provider explicitly says it is free.';
+    return 'Add a fee or review a proposed price. Record a free program only if the provider says it is free.';
   }
   if (LIST_FIELDS.has(requirementId)) {
-    if (isEmpty(value)) return 'None listed. Find them on the camp\'s website or call, then add them in the camp editor. If the camp really has none, record that here with how you know.';
+    if (isEmpty(value)) return 'Add them in Details, or record here that the camp has none and how you know.';
     return stale
-      ? 'Checked, but too long ago. Check the list against the camp\'s website again, then attest it in the camp editor.'
-      : 'Listed, but nobody has checked the list against the source yet. Approve it in review, or check it and attest it in the camp editor.';
+      ? 'Check the list against the source again, then attest it in Details.'
+      : 'Approve it in review, or check it and attest it in Details.';
   }
   const list = LIST_TWINS[requirementId];
   if (list) {
     return isEmpty(value)
-      ? `No value yet. Find it on the camp's website or call, then set the camp's ${list} in the camp editor and attest it.`
-      : `Not checked against the source yet. Approve the proposed ${list} in review, or check them and attest in the camp editor.`;
+      ? `Set the camp's ${list} in Details and attest it.`
+      : `Approve the proposed ${list} in review, or check them and attest in Details.`;
   }
-  if (isEmpty(value)) return 'No value yet. Find it on the camp\'s website or call, then enter it here.';
-  const shown = shortValue(requirementId, value);
-  return stale
-    ? `Checked, but too long ago${shown ? ` (now "${shown}")` : ''}. Check it again, then confirm or correct it here.`
-    : `Has a value${shown ? ` ("${shown}")` : ''} that nobody has checked against the source yet. Check it, then confirm or correct it here.`;
+  if (isEmpty(value)) return 'Find it on the source or call, then enter it here.';
+  return stale ? 'Check it again, then confirm or correct it here.' : 'Check it, then confirm or correct it here.';
 }
 
 function sessionDetail(attribute: string, session: SessionForGuidance, campMissing: ReadonlySet<string>): string {
@@ -211,7 +223,8 @@ export function describeMissingRequirements(input: {
         return {
           requirementId: requirement.id,
           title,
-          detail: 'Check the provider’s calendar and add a session or review proposed dates. An unpublished schedule does not mean the camp runs no sessions.',
+          detail: 'Add a session or review proposed dates. An unpublished schedule does not mean the camp runs no sessions.',
+          state: 'missing',
           intentionallyEmpty: { field: 'schedules' },
         } satisfies MissingCampRequirement;
       }
@@ -219,8 +232,9 @@ export function describeMissingRequirements(input: {
         requirementId: requirement.id,
         title,
         detail: count > 0
-          ? `${count} session${count === 1 ? ' is' : 's are'} not fully checked (listed below).`
-          : 'The sessions are not fully checked yet.',
+          ? `${count} session${count === 1 ? '' : 's'} to check, listed below.`
+          : 'Check each session.',
+        state: 'unchecked',
       };
     }
     const value = input.camp[requirement.id];
@@ -230,6 +244,7 @@ export function describeMissingRequirements(input: {
       requirementId: requirement.id,
       title,
       detail: campDetail(requirement.id, requirement.status, value),
+      state: campState(requirement.status, value),
       ...(LIST_FIELDS.has(requirement.id) && isEmpty(value) ? { intentionallyEmpty: { field: requirement.id as IntentionallyEmptyField } } : {}),
       ...(field
         ? {

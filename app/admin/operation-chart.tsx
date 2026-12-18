@@ -9,7 +9,7 @@ import { ArrowUpRight } from 'lucide-react';
 const views = [
   {
     name: 'Crawls',
-    unit: 'listing checks',
+    unit: 'crawl attempts',
     href: '/admin/crawls',
     link: 'Crawl monitor',
     note: 'By run start. Each logged attempt counts once, including retries.',

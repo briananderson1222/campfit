@@ -8,12 +8,11 @@ import { coverageSummary, refreshPlan } from './refresh-plan';
 import { refreshAction, refreshEvidenceHref, refreshTarget } from './refresh-action';
 import { ageSummary, buildWork, kindQueues, kindTitles, type WorkItem } from './work-queue';
 import {
-  deferredChecks,
   failingSince,
   openCorrections,
-  openFlags,
   pendingProposals,
   pendingProviderProposals,
+  workInput,
 } from './work-repository';
 import { sourceReviewIds } from './source-decisions';
 import { extractionCost, providerFailures, recoveryMetric, share, tokensPerSuccess } from './outcome-metrics';
@@ -24,7 +23,7 @@ import { getVerifiedCoverageMetric } from './metrics-repository';
 import { runOutcome } from '@/app/admin/crawls/camp-log-view';
 
 // Read-only reports for the admin chat. Every figure comes from the same
-// helpers as the /admin dashboard, with the same community scope. Rows carry
+// helpers as the Work and Insights pages, with the same community scope. Rows carry
 // only a short cleaned listing name, fixed vocabulary and counts. Never
 // comments, notes, people, email, raw errors or external links.
 
@@ -197,34 +196,17 @@ async function health(scope: string[] | undefined): Promise<ChatReport> {
       { label: 'Incidents', value: String(incidents) },
     ],
     rows,
-    link: { label: 'Open dashboard', href: '/admin' },
+    link: { label: 'Open insights', href: '/admin/insights' },
   });
 }
 
 // ── work ──────────────────────────────────────────────────────────────────
 
 async function work(scope: string[] | undefined): Promise<ChatReport> {
-  const [plan, checks, proposals, providers, corrections, flags, deferred, failing] = await Promise.all([
-    refreshPlan(scope),
-    sourceReviewIds(scope),
-    pendingProposals(scope),
-    pendingProviderProposals(scope),
-    openCorrections(scope),
-    openFlags(scope),
-    deferredChecks(scope),
-    failingSince(scope),
-  ]);
-  const { needs, handled } = buildWork({
-    plan,
-    checks: new Set(checks),
-    year: summerYear(new Date()),
-    proposals,
-    providers,
-    corrections,
-    flags,
-    deferred,
-    failing,
-  });
+  // The same list as the Work page, including its admin-only private requests.
+  const input = await workInput(scope);
+  const { proposals, providers, corrections, flags } = input;
+  const { needs, handled } = buildWork(input);
   const age = ageSummary(needs);
   const proposalCamp = new Map(proposals.map((p) => [p.id, p]));
   const correctionCamp = new Map(corrections.map((c) => [c.id, c.campId]));
@@ -253,7 +235,7 @@ async function work(scope: string[] | undefined): Promise<ChatReport> {
       { label: 'Oldest', value: age.oldest === null ? '—' : plural(Math.floor(age.oldest), 'day') },
     ],
     rows,
-    link: { label: 'Open work board', href: '/admin?work=needs' },
+    link: { label: 'Open work', href: '/admin?work=needs' },
   });
 }
 
@@ -301,7 +283,19 @@ function workRow(
       return row(
         flagTypes.get(id) === 'PERSON' ? 'Person record' : cleanName(item.title, 'Deleted record'),
         joinDetail(['Open staff flag', age, where]),
-        '/admin/trust',
+        href,
+      );
+    case 'draft':
+      return row(cleanName(item.title, 'Unnamed camp'), joinDetail(['Camp draft, hidden from families', age, where]), href, id);
+    case 'lead':
+      // Where a lead was found is free text from its source, so it stays on the page.
+      return row(cleanName(item.title, 'Unnamed provider'), joinDetail(['Provider lead', age, where]), href);
+    case 'request':
+      // Fixed wording only. The sender and the message stay in Private requests.
+      return row(
+        id.startsWith('access:') ? 'Access request' : (Object.hasOwn(REQUEST_TITLES, item.title) ? item.title : 'Private request'),
+        joinDetail(['Private request', age]),
+        href,
       );
     default:
       return row(
@@ -312,6 +306,9 @@ function workRow(
       );
   }
 }
+
+// The fixed titles the board gives a message. Anything else is not repeated.
+const REQUEST_TITLES: Record<string, true> = { 'Privacy request': true, 'Provider inquiry': true, 'Camp suggestion': true };
 
 function splitKey(key: string) {
   const at = key.indexOf(':');
@@ -546,7 +543,7 @@ async function usage(): Promise<ChatReport> {
       { label: 'Repeat providers', value: String(providers.repeated) },
     ],
     rows,
-    link: { label: 'Open dashboard', href: '/admin' },
+    link: { label: 'AI usage', href: '/admin/crawls/usage' },
   });
 }
 
@@ -579,7 +576,7 @@ async function listing(scope: string[] | undefined, query: string | undefined): 
   if (!text)
     return report(`Give a listing name between 2 and ${LISTING_QUERY_MAX} characters to search.`, {
       title: 'Listing search',
-      link: { label: 'Open directory', href: '/admin/directory' },
+      link: { label: 'Open camps', href: '/admin/camps' },
     });
   const { rows } = await getPool().query<ListingRow>(
     `SELECT c.id, c.name, c."communitySlug" AS area, c."directoryStatus" AS status,
@@ -617,7 +614,7 @@ async function listing(scope: string[] | undefined, query: string | undefined): 
     title: 'Listing search',
     metrics: [{ label: 'Matches', value: String(total) }],
     rows: out,
-    link: { label: 'Open directory', href: '/admin/directory' },
+    link: { label: 'Open camps', href: '/admin/camps' },
   });
 }
 

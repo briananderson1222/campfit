@@ -20,7 +20,7 @@ export async function CareDrafts({ provider }: { provider: Provider }) {
   if (!remaining.length) return null;
   return (
     <section className="glass-panel p-5 space-y-4">
-      <h2 className="font-bold text-lg">Summer 2027 drafts with aftercare</h2>
+      <h3 className="font-bold text-lg">Summer 2027 drafts with aftercare</h3>
       <p>
         Prepared from provider pages on December 16, 2026. Check for existing listings first. Creating a draft
         keeps it private and unverified.

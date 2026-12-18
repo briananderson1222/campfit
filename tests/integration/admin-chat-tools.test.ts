@@ -183,9 +183,11 @@ describe('runChatTool', () => {
     const report = await runChatTool(ADMIN, 'work');
     expect(report.card.title).toBe('Needs you');
     // The oldest item is the person flag. Its name is replaced.
-    expect(report.card.rows![0]).toMatchObject({ title: 'Person record', href: '/admin/trust' });
+    // Each row opens its own flag on the Staff flags page.
+    expect(report.card.rows![0]).toMatchObject({ title: 'Person record', href: expect.stringMatching(/^\/admin\/trust\?flag=[^&]+$/) });
     expect(report.card.rows![0].detail).toContain('Open staff flag');
-    expect(report.card.rows![1]).toMatchObject({ title: 'Boulder Secret Camp', href: '/admin/trust' });
+    expect(report.card.rows![1]).toMatchObject({ title: 'Boulder Secret Camp', href: expect.stringMatching(/^\/admin\/trust\?flag=[^&]+$/) });
+    expect(report.card.rows![0].href).not.toBe(report.card.rows![1].href);
   });
 
   it('reports health, including a paused schedule, and date coverage', async () => {

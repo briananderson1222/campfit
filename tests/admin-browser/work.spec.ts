@@ -34,15 +34,15 @@ async function cleanup() {
   await getTestPool().query(`DELETE FROM "CrawlRun" WHERE id LIKE 'work-%'; DELETE FROM "Camp" WHERE id LIKE 'work-%'`);
 }
 
-test('the dashboard separates work that needs staff, scheduled checks and resolutions', async ({ page }) => {
+test('the Work page separates work that needs staff, scheduled checks and resolutions', async ({ page }) => {
   await cleanup();
   await seed();
   try {
     await login(page, 'admin');
-    await page.goto('/admin?period=7');
+    await expect(page.getByRole('heading', { level: 1, name: 'Work', exact: true })).toBeVisible();
     const work = page.getByRole('region', { name: 'Work', exact: true });
     await expect(work.getByRole('link', { name: /Needs you$/ })).toHaveAttribute('aria-current', 'page');
-    // The dashboard previews each kind briefly. Full lists are one link away.
+    // The board previews each kind briefly. Full lists are one link away.
     const groups = work.locator('section[id^="work-group-"]');
     await expect(groups.first()).toBeVisible();
     for (const group of await groups.all()) {
@@ -50,7 +50,7 @@ test('the dashboard separates work that needs staff, scheduled checks and resolu
       await expect(group.getByRole('link', { name: 'Open queue' })).toHaveAttribute('href', /^\/admin\//);
     }
     await expect(work).not.toContainText('Needs a person');
-    await page.goto('/admin?period=7&work=needs&all=proposal#work');
+    await page.goto('/admin?work=needs&all=proposal#work');
     const changes = work.getByRole('region', { name: /Camp changes/ });
     const open = changes.getByRole('listitem').filter({ hasText: 'Work Denver Pottery' });
     await expect(open).toContainText('Description');
@@ -63,7 +63,7 @@ test('the dashboard separates work that needs staff, scheduled checks and resolu
     expect(await expectWorkRows(page)).toBeGreaterThan(0);
 
     await openWorkLane(page, 'Being handled');
-    await expect(page).toHaveURL(/period=7&work=handled#work$/);
+    await expect(page).toHaveURL(/\/admin\?work=handled#work$/);
     await expect(work.getByRole('link', { name: 'Review evidence' })).toHaveCount(0);
     await expectWorkRows(page);
 
@@ -76,14 +76,22 @@ test('the dashboard separates work that needs staff, scheduled checks and resolu
     await expect(recovered.getByRole('link', { name: 'Successful crawl' })).toHaveAttribute('href', '/admin/crawls?runId=work-ok');
     await expect(recovered.getByRole('link', { name: 'Earlier failure' })).toHaveAttribute('href', '/admin/crawls?runId=work-fail');
     await expect(work.getByText('Wrong program.')).toBeVisible();
+    // Older decisions are one link away. Adding a record is the only other link out.
+    await expect(work.getByRole('link', { name: 'Full decision history' })).toHaveAttribute('href', '/admin/directory?tab=history');
+    const add = work.getByRole('navigation', { name: 'Add a record' });
+    await expect(add.getByRole('link')).toHaveCount(2);
+    await expect(add.getByRole('link', { name: 'Add camp' })).toHaveAttribute('href', '/admin/camps/new');
+    // Charts and outcome figures are not on the Work page.
+    await expect(page.getByRole('region', { name: 'Outcomes' })).toHaveCount(0);
 
+    // Earlier dashboard links with an activity period open Insights.
+    await page.goto('/admin?period=7');
+    await expect(page).toHaveURL(/\/admin\/insights\?period=7$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Insights', exact: true })).toBeVisible();
     const outcomes = page.getByRole('region', { name: 'Outcomes' });
     await expect(outcomes.getByTestId('metric-recovery')).toContainText(/% of \d+ failing listings/);
     await expect(outcomes.getByTestId('metric-cost')).toContainText('Pricing is not configured');
     await expect(outcomes.getByTestId('metric-age')).toContainText(/median for \d+ open items/);
-    // Earlier dashboard destinations remain available.
-    await expect(work.getByRole('link', { name: /^Unverified camps/ })).toHaveAttribute('href', '/admin/review?tab=unverified');
-    await expect(work.getByRole('link', { name: /^Private requests/ })).toHaveAttribute('href', '/admin/inbox');
   } finally {
     await cleanup();
   }
@@ -99,10 +107,15 @@ test('moderators see only their communities, without model usage, at 320 pixels 
     await page.goto('/admin?work=needs&all=proposal#work');
     await expect(work).toContainText('Work Denver Pottery');
     await expect(work).not.toContainText('Work Boulder Climbing');
-    await expect(work.getByRole('link', { name: /^Private requests/ })).toHaveCount(0);
+    // Private requests are for site admins only.
+    await expect(work.getByRole('region', { name: /Private requests/ })).toHaveCount(0);
+    await expect(work.locator('li[data-work-kind="request"]')).toHaveCount(0);
+    await page.goto('/admin/insights');
     const outcomes = page.getByRole('region', { name: 'Outcomes' });
+    await expect(outcomes.getByTestId('metric-age')).toBeVisible();
     await expect(outcomes.getByTestId('metric-cost')).toHaveCount(0);
     await expect(outcomes).not.toContainText('Review and extraction quality');
+    await page.goto('/admin?work=needs#work');
     await openWorkLane(page, 'Resolved');
     await expect(work).toContainText('Checked the studio page.');
     await expect(work).not.toContainText('Wrong program.');
@@ -121,13 +134,27 @@ test('moderators see only their communities, without model usage, at 320 pixels 
         await page.addScriptTag({ content: axe.source });
         const violations = await page.evaluate(async () => {
           const result = await (window as typeof window & { axe: typeof axe }).axe.run(
-            { include: [['#work'], ['[aria-labelledby="outcomes-heading"]']] },
+            { include: [['#work']] },
             { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } },
           );
           return result.violations.map(({ id, nodes }) => ({ id, selectors: nodes.map((n) => n.target) }));
         });
         expect.soft(violations, colorScheme + ' ' + lane).toEqual([]);
       }
+      // Outcome figures moved to Insights with the same checks.
+      await page.goto('/admin/insights');
+      await expect(page.getByRole('region', { name: 'Outcomes' })).toBeVisible();
+      const overflow = await page.locator('main').last().evaluate((main) => main.scrollWidth - main.clientWidth);
+      expect(overflow, colorScheme + ' insights').toBeLessThanOrEqual(2);
+      await page.addScriptTag({ content: axe.source });
+      const violations = await page.evaluate(async () => {
+        const result = await (window as typeof window & { axe: typeof axe }).axe.run(
+          { include: [['[aria-labelledby="outcomes-heading"]']] },
+          { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } },
+        );
+        return result.violations.map(({ id, nodes }) => ({ id, selectors: nodes.map((n) => n.target) }));
+      });
+      expect.soft(violations, colorScheme + ' insights').toEqual([]);
     }
   } finally {
     await cleanup();

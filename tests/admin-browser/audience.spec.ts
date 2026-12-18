@@ -19,9 +19,13 @@ test('only site admins can connect or disconnect a GA4 stream, and a stale choic
   const db = getTestPool();
   const moderator = await browser.newPage();
   try {
+    // Audience settings are on Insights, for site admins only.
     await login(moderator, 'moderator');
+    await moderator.goto('/admin/insights');
+    await expect(moderator.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible();
     await expect(moderator.getByRole('region', { name: 'Google Analytics 4' })).toHaveCount(0);
     await login(page, 'admin');
+    await page.goto('/admin/insights');
     const settings = page.getByRole('region', { name: 'Google Analytics 4' });
     await settings.getByText('Set up Google Analytics').click();
     await settings.getByLabel('Measurement ID').fill('GTM-BAD');

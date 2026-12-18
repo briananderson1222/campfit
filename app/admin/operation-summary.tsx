@@ -52,7 +52,7 @@ export function OperationSummary({
       verified.verified,
       verified.total,
       'pine',
-      '/admin/directory?filter=verification',
+      '/admin/camps?view=verification',
       verified.total - verified.verified + ' to verify',
     ],
   ] as const;
@@ -60,7 +60,7 @@ export function OperationSummary({
     <section aria-label="Public coverage" className="glass-panel min-w-0 p-4 sm:p-5">
       <div className="flex flex-wrap justify-between items-baseline gap-2">
         <h2 className="font-display text-lg font-bold">Public listings</h2>
-        <Link href="/admin/directory" className="text-sm font-semibold hover:underline">
+        <Link href="/admin/camps?view=public" className="text-sm font-semibold hover:underline">
           {c.public} camps ↗
         </Link>
       </div>

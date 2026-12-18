@@ -20,14 +20,14 @@ Use a day-camp commute as the starting point for a local directory. Keep the pro
 The area configuration is in `lib/communities.ts`. Empty areas can receive moderator assignments and provider leads. Public browsing starts with the first published listing. Test actual travel times and parent search patterns before splitting the larger regions further.
 
 1. A global admin manages permissions in **Users → Edit communities**, makes cross-region ownership decisions and manages crawl schedules, email setup and account activity. Assign only the areas a moderator needs.
-2. In **Directory review**, select an area and choose **View community**. Check the provider domain before creating a record. Leave existing statewide providers with their current owner. Escalate a domain conflict for geographic review. Duplicating a provider splits updates and evidence.
+2. In **Camps → View → Public camps**, select an area. Check the provider domain before creating a record. Leave existing statewide providers with their current owner. Escalate a domain conflict for geographic review. Duplicating a provider splits updates and evidence.
 3. Local moderators can onboard a site, inspect the crawl preview, check sources, review corrections and publish in their areas. A manual camp begins in Drafts. Check the real city, provider link, eligibility, dates and pricing. Open the original schedule to resolve exceptions. A season range does not establish weekly attendance.
 4. Publish independently of verification. An automated source observation is evidence for the date review. Only record a human attestation after a staff member checks the corresponding claim.
 5. Check the public listing, calendar, invites and machine-readable feed. For an overnight program, preserve the actual venue and travel requirements. A future statewide overnight search can reference the same listing without creating another owner or duplicate sessions.
 
 ## Find and fix gaps
 
-Open **Directory review → Season readiness** and choose the year. With multiple assigned areas, expand **Compare community coverage** to see how many published camps have dates in each area. Select a gap to open its queue. For an empty area, start with provider leads.
+Open **Camps → View → Public camps** and choose the year. With multiple assigned areas, expand **Compare community coverage** to see how many published camps have dates in each area. Select a gap to open its queue. For an empty area, start with provider leads.
 
 **Missing hours** lists public camps with at least one active session overlapping the year that lacks a start or end time. It excludes sleepaway camps and sessions with a sourced regular window. Notes that describe several tracks, enrollment-only instructions or overnight stays remain in the queue. The area counts show camps, while the queue also totals the affected sessions. Start with **Review missing hours** to jump to the first incomplete row. Check the original program and session before editing. Keep optional care separate and leave a time blank if the provider offers multiple schedules without identifying which one applies.
 

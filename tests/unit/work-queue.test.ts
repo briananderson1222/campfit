@@ -10,7 +10,7 @@ import {
   refreshNext,
   refreshTarget,
 } from '@/lib/admin/refresh-action';
-import { ageSummary, buildWork, groupByKind, parseLane, type WorkInput } from '@/lib/admin/work-queue';
+import { ageSummary, buildWork, groupByKind, kindQueues, kindTitles, parseLane, type WorkInput } from '@/lib/admin/work-queue';
 import { resolution } from '@/lib/admin/work-repository';
 import { share, tokensPerSuccess } from '@/lib/admin/outcome-metrics';
 
@@ -88,20 +88,98 @@ describe('work lanes', () => {
     expect([...work.needs, ...work.handled].filter((item) => item.title === 'Camp art')).toHaveLength(2);
   });
 
-  it('explains why, the last attempt and a direct action for listing checks', () => {
+  it('splits source checks from refresh problems, each with why, the last attempt and a direct action', () => {
     const failed = row('broken', { error: 'http-error: HTTP 404 not found', tried: hours(5) });
     const unnamed = row('blank', { named: false, name: '' });
     const work = buildWork(input({ plan: [failed, unnamed], checks: new Set(['broken']), failing: new Map([['broken', days(4)]]) }));
+    // A source check belongs to the Source checks queue, where its action opens.
     const broken = work.needs.find((item) => item.key === 'listing:broken')!;
-    expect(broken).toMatchObject({ kind: 'listing', since: days(4), next: { kind: 'action', href: '/admin/crawl-failures?campId=broken' } });
+    expect(broken).toMatchObject({
+      kind: 'source',
+      since: days(4),
+      next: { kind: 'action', label: 'Check this camp', href: '/admin/crawl-failures?campId=broken' },
+    });
+    expect(kindQueues.source).toBe('/admin/crawl-failures');
     expect(broken.last?.label).toMatch(/^Crawl failed · /);
     // No recorded failure means no invented start date.
     expect(work.needs.find((item) => item.key === 'listing:blank')).toMatchObject({
-      title: 'Unnamed listing',
+      kind: 'listing',
+      title: 'Unnamed camp',
       why: 'Name missing',
       since: null,
-      next: { kind: 'action', label: 'Edit listing', href: '/admin/camps/blank' },
+      next: { kind: 'action', label: 'Edit camp', href: '/admin/camps/blank' },
     });
+    expect(kindQueues.listing).toBe('/admin/crawls/coverage?view=problems');
+    // Every kind has exactly one title and one queue.
+    expect(Object.keys(kindTitles).sort()).toEqual(Object.keys(kindQueues).sort());
+    expect(new Set(Object.values(kindQueues)).size).toBe(Object.keys(kindQueues).length);
+    expect(new Set(Object.values(kindTitles)).size).toBe(Object.keys(kindTitles).length);
+  });
+
+  it('lists camp drafts, provider leads and private requests, each opening on itself', () => {
+    const work = buildWork(
+      input({
+        plan: [row('fresh', { draft: true, visible: false }), row('blank', { draft: true, visible: false, named: false, name: '' })],
+        drafts: [
+          { id: 'fresh', name: 'Fresh Camp', area: 'denver', createdAt: days(5), pending: 0, city: true },
+          { id: 'blank', name: '', area: 'denver', createdAt: days(1), pending: 0, city: true },
+          { id: 'new/1', name: ' ', area: 'boulder', createdAt: null, pending: 2, city: false },
+        ],
+        leads: [
+          { id: 'l1', name: 'Clay & Co', area: 'denver', createdAt: days(8), source: 'City guide', duplicate: false },
+          { id: 'l2', name: 'Twin Studio', area: 'denver', createdAt: days(1), source: '', duplicate: true },
+        ],
+        requests: [
+          { id: 'a1', kind: 'access', camp: 'Fresh Camp', area: 'denver', topic: 'Access', createdAt: days(2) },
+          { id: 'm1', kind: 'message', camp: null, area: null, topic: 'Privacy', createdAt: days(3) },
+          { id: 'm2', kind: 'message', camp: null, area: null, topic: 'Camp', createdAt: days(4) },
+          { id: 'm3', kind: 'message', camp: null, area: null, topic: 'Something new', createdAt: days(6) },
+        ],
+      }),
+    );
+    const find = (key: string) => work.needs.find((item) => item.key === key)!;
+    expect(find('draft:fresh')).toMatchObject({
+      kind: 'draft',
+      title: 'Fresh Camp',
+      why: 'Hidden from families · Check the source, then publish or decline',
+      since: days(5),
+      last: { label: 'Full crawl completed' },
+      next: { kind: 'action', label: 'Review draft', href: '/admin/camps/fresh' },
+    });
+    expect(find('draft:new/1')).toMatchObject({
+      title: 'Unnamed camp',
+      why: 'Hidden from families · Review its pending changes before publishing',
+      since: null,
+      last: null,
+      next: { href: '/admin/camps/new%2F1' },
+    });
+    expect(find('lead:l1')).toMatchObject({
+      kind: 'lead',
+      why: 'City guide · Add or decline this provider',
+      next: { kind: 'action', label: 'Review lead', href: '/admin/directory?tab=providers&q=Clay+%26+Co' },
+    });
+    expect(find('lead:l2').why).toBe('Discovery · Possible duplicate of a provider');
+    expect(find('request:access:a1')).toMatchObject({
+      kind: 'request',
+      title: 'Fresh Camp',
+      area: 'denver',
+      next: { kind: 'action', label: 'Review access request', href: '/admin/inbox?view=access' },
+    });
+    expect(find('request:message:m1')).toMatchObject({ title: 'Privacy request', area: null, next: { href: '/admin/inbox' } });
+    expect(find('request:message:m2')).toMatchObject({ title: 'Camp suggestion', next: { href: '/admin/inbox?view=provider' } });
+    // An unknown topic is never repeated.
+    expect(find('request:message:m3').title).toBe('Private request');
+    expect(groupByKind(work.needs).map((group) => group.kind).sort()).toEqual(['draft', 'lead', 'request']);
+    // A draft keeps its place in the refresh schedule, so its row there is not a second decision.
+    expect(work.handled.map((item) => item.key)).toEqual(['listing:fresh']);
+    // A draft that needs an edit is one row, not a draft and a refresh problem for the same camp.
+    expect(find('draft:blank')).toMatchObject({ title: 'Unnamed camp', why: 'Hidden from families · Name missing' });
+    expect(work.needs.filter((item) => item.key.endsWith(':blank')).map((item) => item.key)).toEqual(['draft:blank']);
+  });
+
+  it('never lists private requests unless the caller passed them', () => {
+    const work = buildWork(input({ drafts: [], leads: [] }));
+    expect(work.needs.filter((item) => item.kind === 'request')).toEqual([]);
   });
 
   it('gives monitored listings the next automatic step and keeps staff reminders out of Needs you', () => {
@@ -116,7 +194,7 @@ describe('work lanes', () => {
     });
     expect(work.handled.find((item) => item.key === 'listing:later')).toMatchObject({
       why: expect.stringMatching(/^Staff asked to check later/),
-      next: { kind: 'auto', label: 'Returns to Listing checks', at: days(-3) },
+      next: { kind: 'auto', label: 'Returns to Source checks', at: days(-3) },
     });
   });
 
@@ -131,10 +209,13 @@ describe('work lanes', () => {
         providers: [{ id: 'pp', providerId: 'p', name: 'Studio', area: null, createdAt: days(10), fields: ['address'] }],
       }),
     );
-    expect(work.needs.map((item) => item.kind)).toEqual(['listing', 'flag', 'provider', 'correction']);
+    expect(work.needs.map((item) => item.kind)).toEqual(['source', 'flag', 'provider', 'correction']);
     expect(work.needs[1].why).toHaveLength(140);
-    expect(work.needs[3]).toMatchObject({ why: 'Family reported the camp closed', next: { href: '/admin/review?tab=reports' } });
-    expect(groupByKind(work.needs).map((group) => group.kind)).toEqual(['listing', 'flag', 'provider', 'correction']);
+    // A flag and a correction open on themselves, not on the top of their queue.
+    expect(work.needs[1].next).toMatchObject({ href: '/admin/trust?flag=f' });
+    expect(work.needs[3]).toMatchObject({ why: 'Family reported the camp closed', next: { href: '/admin/review?tab=reports&report=r' } });
+    // Groups keep one fixed order, whatever the age of their items.
+    expect(groupByKind(work.needs).map((group) => group.kind)).toEqual(['provider', 'correction', 'flag', 'source']);
   });
 });
 
@@ -174,7 +255,7 @@ describe('refresh helpers', () => {
     expect(next.kind === 'auto' && next.label).toMatch(/Date check|Full crawl eligible/);
   });
 
-  it('opens the exact listing evidence for date leads and unreadable pages, never Edit listing', () => {
+  it('opens the exact listing evidence for date leads and unreadable pages, never Edit camp', () => {
     const leads = row('lead/1', {
       dates: false,
       checked: hours(2),

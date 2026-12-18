@@ -5,16 +5,17 @@ import { SeasonOption } from './season-option';
 import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useTransition, type ReactNode } from 'react';
 import { RecrawlButton } from '../recrawl-button';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Check, X, Pencil, Loader2, AlertCircle,
-  Plus, Trash2, ClipboardList,
+  Plus, Trash2,
   ShieldCheck, Building2, RefreshCw,
 } from 'lucide-react';
 import { SiteHints, type SiteHint } from '@/components/admin/site-hints';
+import { RecordSection } from '@/components/admin/record-sections';
 import { cn } from '@/lib/utils';
 import type { CoverageResult } from '@/lib/admin/verification-authority';
 import {
@@ -300,7 +301,7 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
     return (
       <div id="eligibility" className="glass-panel scroll-mt-20 p-5">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Age Groups</h2>
+          <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Age groups</h3>
           <div className="flex items-center gap-2">
             {onAttest && groups.length > 0 && !isAttested && (
               <button onClick={async () => { setAttestingAg(true); await onAttest(); setAttestingAg(false); }}
@@ -354,7 +355,7 @@ function AgeGroupsEditor({ campId, initial, isAttested, onAttest }: {
   return (
     <div id="eligibility" className="glass-panel scroll-mt-20 p-5">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Age Groups</h2>
+        <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Age groups</h3>
         <p className="text-xs text-bark-300">Editing — changes replace all existing groups</p>
       </div>
 
@@ -686,14 +687,50 @@ function MultiSelectField({ campId, field, label, value, options }: {
   );
 }
 
+// ── Crawl source and action ───────────────────────────────────────────────────
+
+// Where the crawler reads this camp, and the one way to start a crawl by hand.
+function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
+  const source = safeExternalHref(camp.websiteUrl);
+  return (
+    <div className="glass-panel space-y-2 p-5 text-sm">
+      <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Source page</h3>
+      {source ? (
+        <p className="[overflow-wrap:anywhere]">
+          <a href={source} target="_blank" rel="noopener noreferrer" className="underline text-pine-700">
+            {camp.websiteUrl} ↗
+          </a>
+        </p>
+      ) : camp.websiteUrl ? (
+        <p className="[overflow-wrap:anywhere]">{camp.websiteUrl}</p>
+      ) : (
+        <p>No website URL is saved, so this camp cannot be crawled.</p>
+      )}
+      <p className="text-xs text-bark-500">
+        <a href="#camp-websiteUrl" className="underline">{camp.websiteUrl ? 'Change the website URL' : 'Add a website URL'}</a>
+        {' '}or the heading on the provider’s page under Details.
+      </p>
+      {camp.archivedAt ? (
+        <p>Archived camps are not crawled.</p>
+      ) : pending > 0 ? (
+        <p>Review the pending changes under Open work before crawling again.</p>
+      ) : camp.websiteUrl ? (
+        <RecrawlButton campId={camp.id} campName={camp.name} />
+      ) : null}
+    </div>
+  );
+}
+
 // ── Main editor ───────────────────────────────────────────────────────────────
 
 export function CampEditor({
-  camp, pendingProposals = [], siteHints, domain = '', provider = null, coverage = null,
+  camp, pendingProposals = [], siteHints, domain = '', provider = null, coverage = null, history,
 }: {
   camp: Camp; pendingProposals?: PendingProposal[];
   siteHints?: SiteHint[]; domain?: string; provider?: Provider | null;
   coverage?: CoverageResult | null;
+  /** Rendered first in the History section: the record's links and status panel. */
+  history?: ReactNode;
 }) {
   // Next updates history without setting the browser's CSS :target on a client transition.
   // Move keyboard focus with the viewport so Tab reaches the editor for the requested field.
@@ -737,38 +774,7 @@ export function CampEditor({
   function isAttested(field: string) { return !!fieldSources?.[field]?.approvedAt && !fieldSources[field].correctedBy; }
 
   return (
-    <div className="space-y-5">
-      {/* Pending proposals banner */}
-      {pendingProposals.length > 0 && (
-        <div className="rounded-2xl border border-amber-300/60 bg-amber-50/50 dark:bg-amber-900/10 dark:border-amber-700/40 p-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                {pendingProposals.length} pending proposal{pendingProposals.length !== 1 ? 's' : ''}
-              </p>
-              <div className="mt-2 space-y-1.5">
-                {pendingProposals.map(p => {
-                  const pending = (p.fieldCount ?? 0) - (p.appliedFields?.length ?? 0);
-                  return (
-                    <Link prefetch={false} key={p.id} href={`/admin/review/${p.id}`}
-                      className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 hover:text-pine-600 dark:hover:text-pine-300 transition-colors group">
-                      <ClipboardList className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {pending} field change{pending !== 1 ? 's' : ''} to review
-                        {p.appliedFields?.length > 0 && <span className="text-amber-500 ml-1">· {p.appliedFields.length} already applied</span>}
-                      </span>
-                      <span className="text-amber-400">· {Math.round(p.overallConfidence * 100)}% · {new Date(p.createdAt).toLocaleDateString()}</span>
-                      <span className="sm:opacity-0 sm:group-hover:opacity-100 text-pine-500 ml-auto">Review →</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
+    <div className="space-y-8">
       {attestError && (
         // Fixed, so it shows next to whichever field's Attest button was clicked.
         <div role="alert" data-testid="attest-error"
@@ -781,17 +787,15 @@ export function CampEditor({
         </div>
       )}
 
+      <RecordSection id="details" title="Details">
       {/* Field coverage meter */}
       <CoverageMeter coverage={coverage} />
 
       {/* Core info */}
       <div className="glass-panel p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Core Info</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {camp.websiteUrl && !camp.archivedAt && !pendingProposals.length && <RecrawlButton campId={camp.id} campName={camp.name} />}
-            <MarkVerifiedButton campId={camp.id} status={camp.dataConfidence} />
-          </div>
+          <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Core info</h3>
+          <MarkVerifiedButton campId={camp.id} status={camp.dataConfidence} />
         </div>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <EditableField
@@ -843,7 +847,7 @@ export function CampEditor({
 
       {/* Description */}
       <div className="glass-panel p-5">
-        <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Description & Details</h2>
+        <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Description and details</h3>
         <dl className="space-y-4">
           <EditableField key={JSON.stringify(["description", camp.description])} campId={camp.id} field="description" label="Description (public)" value={camp.description} type="textarea"
             onAttest={attestProp('description')} isAttested={isAttested('description')} timeline={fieldTimeline.description} />
@@ -854,7 +858,7 @@ export function CampEditor({
 
       {/* Location */}
       <div id="camp-city" className="glass-panel scroll-mt-20 p-5">
-        <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Location</h2>
+        <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Location</h3>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <EditableField key={JSON.stringify(["city", camp.city])} campId={camp.id} field="city" label="City" value={camp.city}
             onAttest={attestProp('city')} isAttested={isAttested('city')} timeline={fieldTimeline.city} />
@@ -869,7 +873,7 @@ export function CampEditor({
       </div>
 
       <div className="glass-panel p-5">
-        <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Contact & Apply</h2>
+        <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-4">Contact and apply</h3>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
           <EditableField campId={camp.id} field="applicationUrl" label="Application URL" value={camp.applicationUrl ?? null} timeline={fieldTimeline.applicationUrl} />
           <EditableField campId={camp.id} field="contactEmail" label="Contact Email" value={camp.contactEmail ?? null} timeline={fieldTimeline.contactEmail} />
@@ -881,13 +885,18 @@ export function CampEditor({
       {/* Age groups — editable */}
       <AgeGroupsEditor campId={camp.id} initial={camp.ageGroups}
         isAttested={isAttested('ageGroups')} onAttest={attestProp('ageGroups')} />
+      </RecordSection>
 
+      <RecordSection id="sessions" title="Sessions">
+      {camp.archivedAt && !camp.schedules.length && !camp.pricing.length && (
+        <p className="rounded-lg border border-current/15 p-4 text-sm">No sessions or prices are saved for this camp.</p>
+      )}
       {(!camp.archivedAt || camp.schedules.length > 0) && (
         <div id="schedules" tabIndex={-1} className="glass-panel scroll-mt-20 p-5 focus:ring-2 focus:ring-pine-500">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">
+            <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">
               Schedules ({camp.schedules.length} session{camp.schedules.length !== 1 ? 's' : ''})
-            </h2>
+            </h3>
             <a href="#verification" className="text-xs underline">Check session requirements</a>
           </div>
           <div className="space-y-1.5">
@@ -915,7 +924,7 @@ export function CampEditor({
       {(!camp.archivedAt || camp.pricing.length > 0) && (
         <div id="pricing" tabIndex={-1} className="glass-panel scroll-mt-20 p-5 focus:ring-2 focus:ring-pine-500">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Pricing</h2>
+            <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide">Pricing</h3>
             {camp.pricing.length > 0 && <AttestInlineButton isAttested={isAttested('pricing')} onAttest={attestProp('pricing')} />}
           </div>
           <div className="space-y-1.5">
@@ -933,10 +942,14 @@ export function CampEditor({
         </div>
       )}
 
+      </RecordSection>
+
+      <RecordSection id="crawling" title="Crawling">
+      <CrawlSource camp={camp} pending={pendingProposals.length} />
       {/* Site hints — managed at provider level if linked */}
       {siteHints && domain && provider?.domain === domain ? (
         <div className="glass-panel p-5">
-          <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-2">Crawl Hints</h2>
+          <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-2">Crawl hints</h3>
           <p className="text-sm text-bark-400 dark:text-bark-300">
             Hints for <span className="font-mono text-xs">{domain}</span> are managed at the provider level.{' '}
             <Link href={`/admin/providers/${provider.id}`} className="underline underline-offset-2 text-pine-600 hover:text-pine-700 dark:text-pine-400">
@@ -948,9 +961,13 @@ export function CampEditor({
         <SiteHints key={domain} domain={domain} initialHints={siteHints} />
       ) : null}
 
+      </RecordSection>
+
+      <RecordSection id="history" title="History">
+      {history}
       {/* Metadata */}
       <div className="glass-panel p-5">
-        <h2 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-3">Metadata</h2>
+        <h3 className="font-display font-bold text-bark-600 dark:text-cream-200 text-sm uppercase tracking-wide mb-3">Record</h3>
         <dl className="grid grid-cols-2 sm:grid-cols-3 gap-y-3 text-xs">
           {([
             ['ID', camp.id],
@@ -967,6 +984,7 @@ export function CampEditor({
           ))}
         </dl>
       </div>
+      </RecordSection>
     </div>
   );
 }

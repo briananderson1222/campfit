@@ -623,7 +623,7 @@ export function CrawlFailuresTable({
                           : 'Draft or hidden'}
                       </p>
                       {row.needsReview && <Link className="inline-flex min-h-11 items-center font-semibold text-sm text-pine-700 underline"
-                        href={'/admin/crawl-failures?campId='+encodeURIComponent(row.campId)}>Check this listing</Link>}
+                        href={'/admin/crawl-failures?campId='+encodeURIComponent(row.campId)}>Check this camp</Link>}
                     </div>
                     <div>
                       <QueueStatus

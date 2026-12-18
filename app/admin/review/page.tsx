@@ -9,10 +9,13 @@ import { areaName } from '@/lib/communities';
 import { REPORT_TYPES } from '@/lib/camp-report';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { getPendingCount, getRankedReviewQueue, getUnverifiedCamps, getPendingReports } from '@/lib/admin/review-repository';
+import { getPendingCount, getRankedReviewQueue, getPendingReports } from '@/lib/admin/review-repository';
+import { getPendingReport, getPendingReportCount } from '@/lib/admin/report-repository';
+import { getPendingProviderProposalCount } from '@/lib/admin/provider-repository';
+import { ChangeTabs, changeTabTitles } from '@/components/admin/change-tabs';
 import { reportedOverallConfidence, storedExtractionIncompleteness } from '@/lib/admin/proposal-extraction-status';
 import { cn } from '@/lib/utils';
-import { ChevronRight, AlertTriangle, Clock, Flag } from 'lucide-react';
+import { ChevronRight, Flag } from 'lucide-react';
 import { ReportActions } from './report-actions';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { BatchAcceptPanel } from './batch-accept-panel';
@@ -68,7 +71,8 @@ function buildReviewHref(params: {
   if (params.community) qs.set('community', params.community);
   if (params.tab) qs.set('tab', params.tab);
   if (params.tab==='reports' && params.origin) qs.set('origin',params.origin);
-  if (params.tab==='reports' && params.report) qs.set('report',params.report);
+  // A linked correction is shown first on page one only.
+  if (params.tab==='reports' && params.report && !params.page) qs.set('report',params.report);
   if (params.page) qs.set('page', String(params.page));
   if (params.campId) qs.set('campId', params.campId);
   if (params.runId) qs.set('runId', params.runId);
@@ -104,9 +108,10 @@ export default async function ReviewQueuePage(
   const community = typeof searchParams.community === 'string' ? searchParams.community : undefined;
   const auth = await requireAdminAccess({ allowModerator: true, communitySlug: community });
   if ('error' in auth) return null;
-  const tab = searchParams.tab === 'unverified' ? 'unverified'
-    : searchParams.tab === 'reports' ? 'reports'
-    : 'proposals';
+  // Camps awaiting verification are a view of the Camps list, not a queue.
+  if (searchParams.tab === 'unverified')
+    redirect('/admin/camps?view=verification' + (community ? '&community=' + encodeURIComponent(community) : ''));
+  const tab = searchParams.tab === 'reports' ? 'reports' : 'proposals';
   const page = Math.max(1, parseInt(searchParams.page ?? '1', 10) || 1);
   const campId = tab === 'proposals' ? searchParams.campId : undefined;
   const providerId = tab === 'proposals' ? searchParams.providerId : undefined;
@@ -115,12 +120,14 @@ export default async function ReviewQueuePage(
     ? searchParams.focus : undefined;
   const scope = community ? [community] : auth.access.isAdmin ? undefined : auth.access.communities;
   const origin = tab==='reports' && (searchParams.origin==='provider'||searchParams.origin==='missing') ? searchParams.origin : undefined;
-  const report = origin && typeof searchParams.report==='string' ? searchParams.report : undefined;
+  // A direct link to one correction, from Work or a provider notice.
+  const report = tab==='reports' && typeof searchParams.report==='string' && searchParams.report.length <= 100
+    ? searchParams.report : undefined;
   const filters = { campId, providerId, runId, focus, community, origin, report };
   const limit = 25;
   const offset = (page - 1) * limit;
 
-  const [{ batchReady, needsReview, total: proposalTotal, rankedCount, batchTotal, individualTotal }, { camps: unverifiedCamps, total: unverifiedTotal }, { reports, total: reportTotal }] =
+  const [{ batchReady, needsReview, total: proposalTotal, rankedCount, batchTotal, individualTotal }, { reports: listed, total: reportTotal }, correctionTotal, providerTotal, linked] =
     await Promise.all([
       tab === 'proposals' ? getRankedReviewQueue({
         ...filters, limit, offset,
@@ -128,31 +135,33 @@ export default async function ReviewQueuePage(
       }) : getPendingCount(scope).then(total => ({
         total, rankedCount: total, batchReady: [], needsReview: [], batchTotal: 0, individualTotal: 0,
       })),
-      getUnverifiedCamps({
+      tab === 'reports' ? getPendingReports({
+        origin,
         limit,
         offset,
         communitySlugs: scope,
-      }),
-      getPendingReports({
-        origin,report,
-        limit,
-        offset,
-        communitySlugs: scope,
-      }),
+      }) : { reports: [], total: 0 },
+      getPendingReportCount(scope),
+      getPendingProviderProposalCount(scope),
+      report ? getPendingReport(report, scope) : null,
     ]);
+  // The linked correction leads page one, whatever the filter. Unknown,
+  // closed and out-of-scope links fall back to the list.
+  const reports = linked
+    ? [...(page === 1 ? [linked] : []), ...listed.filter(row => row.id !== linked.id)]
+    : listed;
 
-  const activeTotal = tab === 'unverified' ? unverifiedTotal
-    : tab === 'reports' ? reportTotal : Math.max(batchTotal, individualTotal);
+  const activeTotal = tab === 'reports' ? reportTotal : Math.max(batchTotal, individualTotal);
   const totalPages = Math.max(1, Math.ceil(activeTotal / limit));
   if (page > totalPages) redirect(buildReviewHref({ tab, page: totalPages, ...filters }));
   const queueHref = buildReviewHref({ ...filters, page: page > 1 ? page : undefined });
 
   return (
     <div>
-      <AdminHeading title="Camp changes" description={tab === 'reports' ? 'Check reported issues, update the camp and mark the report reviewed.'
-        : tab === 'unverified' ? 'These camps have no pending changes. Open a record to check missing details.'
+      <AdminHeading title={changeTabTitles[tab === 'reports' ? 'corrections' : 'camps']}
+        description={tab === 'reports' ? 'Check reported issues, update the camp and mark the correction reviewed.'
         : 'Check suggestions against the source before publishing.'}>
-        {tab === 'proposals' && <Link className="btn-secondary" href="/admin/crawl-failures">Check unmatched listings</Link>}
+        {tab === 'proposals' && <Link className="btn-secondary" href="/admin/crawl-failures">Source checks</Link>}
         <Link href={community ? "/admin/directory?tab=history&community=" + encodeURIComponent(community) : "/admin/directory?tab=history"} className="btn-secondary">Decision history</Link>
       </AdminHeading>
       {rankedCount < proposalTotal && <p>Showing {rankedCount} of {proposalTotal} proposals. Use a filter to narrow the queue.</p>}
@@ -178,32 +187,8 @@ export default async function ReviewQueuePage(
         </div>
       )}
 
-      <div className="grid grid-cols-3 sm:flex gap-1 mb-5 border-b border-cream-300/60">
-        <TabLink href={buildReviewHref({ tab: 'proposals', page: 1, ...filters })} active={tab === 'proposals'}>
-          Proposals
-          {proposalTotal > 0 && (
-            <span className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-pine-100 text-pine-700 px-1.5 text-xs font-bold">
-              {proposalTotal}
-            </span>
-          )}
-        </TabLink>
-        <TabLink href={buildReviewHref({ tab: 'unverified', community })} active={tab === 'unverified'}>
-          Unverified
-          {unverifiedTotal > 0 && (
-            <span className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-pine-100 text-pine-700 px-1.5 text-xs font-bold">
-              {unverifiedTotal}
-            </span>
-          )}
-        </TabLink>
-        <TabLink href={buildReviewHref({ tab: 'reports', community })} active={tab === 'reports'}>
-          Corrections
-          {reportTotal > 0 && (
-            <span className="inline-flex items-center justify-center min-w-5 h-5 rounded-full bg-pine-100 text-pine-700 px-1.5 text-xs font-bold">
-              {reportTotal}
-            </span>
-          )}
-        </TabLink>
-      </div>
+      <ChangeTabs current={tab === 'reports' ? 'corrections' : 'camps'} community={community}
+        counts={{ camps: proposalTotal, providers: providerTotal, corrections: correctionTotal }} />
 
       {tab === 'proposals' && (
         <details key={focus ?? ''} className="group mb-5 text-sm">
@@ -326,64 +311,27 @@ export default async function ReviewQueuePage(
         )
       )}
 
-      {tab === 'unverified' && <p className="mb-3 text-sm">Camps awaiting verification with no pending crawl suggestions. Open a camp to see what still needs evidence.</p>}
-      {tab === 'unverified' && (
-        unverifiedCamps.length === 0 ? (
-          <div className="glass-panel p-16 text-center">
-            <p className="text-bark-300 text-lg">No unverified camps outside the proposal queue.</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {unverifiedCamps.map(camp => (
-              <Link
-                key={camp.id}
-                href={`/admin/camps/${camp.id}`}
-                className="glass-panel px-5 py-3.5 flex items-center gap-4 hover:border-pine-300/60 transition-colors group"
-              >
-                <ConfidencePill confidence={camp.dataConfidence} />
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-bark-700 group-hover:text-pine-600 transition-colors [overflow-wrap:anywhere]">
-                    {camp.name}
-                  </p>
-                  <p className="text-xs text-bark-400 mt-0.5 flex items-center gap-2">
-                    <span>{camp.communitySlug}</span>
-                    {camp.lastVerifiedAt ? (
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        Last verified {new Date(camp.lastVerifiedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-amber-500">
-                        <AlertTriangle className="w-3 h-3" />
-                        Never verified
-                      </span>
-                    )}
-                    {!camp.websiteUrl && (
-                      <span className="text-red-400">No website URL</span>
-                    )}
-                  </p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-bark-300 shrink-0 group-hover:text-pine-500 transition-colors" />
-              </Link>
-            ))}
-          </div>
-        )
-      )}
-
       {tab === 'reports' && <nav aria-label="Correction filters" className="mb-4 flex flex-wrap gap-2">
         {([['','All corrections'],['provider','Provider reports'],['missing','Missing provider details']] as const).map(([key,label])=><Link key={key} href={buildReviewHref({tab,community,origin:key})}
-          className={(origin??'')===key && !report?'btn-primary':'btn-secondary'}>{label}</Link>)}
+          aria-current={(origin??'')===key ? 'page' : undefined}
+          className={(origin??'')===key?'btn-primary':'btn-secondary'}>{label}</Link>)}
       </nav>}
+      {tab === 'reports' && report && !linked && <p role="status" className="mb-4 text-sm">
+        The linked correction is no longer open. Showing the open corrections.
+      </p>}
       {tab === 'reports' && (
         reports.length === 0 ? (
           <div className="glass-panel p-16 text-center">
             <Flag className="w-8 h-8 text-bark-200 mx-auto mb-3" />
-            <p className="text-bark-300 text-lg">No pending listing corrections</p>
+            <p className="text-bark-300 text-lg">No open corrections</p>
           </div>
         ) : (
           <div className="space-y-3">
             {reports.map(report => (
-              <article key={report.id} className="glass-panel p-5 flex flex-col sm:flex-row sm:flex-wrap items-start gap-4">
+              <article key={report.id} id={'report-' + report.id} aria-current={report.id === linked?.id ? 'true' : undefined}
+                className={cn('glass-panel p-5 flex flex-col sm:flex-row sm:flex-wrap items-start gap-4 scroll-mt-24',
+                  report.id === linked?.id && 'ring-2 ring-pine-500')}>
+                {report.id === linked?.id && <p className="basis-full text-xs font-bold text-pine-700">Linked correction</p>}
                 <div className={cn(
                   'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
                   REPORT_TYPE_COLORS[report.type] ?? 'bg-cream-200 text-bark-400'
@@ -428,36 +376,5 @@ export default async function ReviewQueuePage(
         </div>
       )}
     </div>
-  );
-}
-
-function TabLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        'min-w-0 px-1 sm:px-4 py-2.5 text-xs sm:text-sm font-medium flex flex-col sm:flex-row gap-1 items-center justify-center border-b-2 -mb-px transition-colors',
-        active
-          ? 'border-pine-500 text-pine-600'
-          : 'border-transparent text-bark-400 hover:text-bark-600 hover:border-bark-300'
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function ConfidencePill({ confidence }: { confidence: string }) {
-  const color = confidence === 'VERIFIED'
-    ? 'bg-pine-100 text-pine-700'
-    : confidence === 'STALE'
-      ? 'bg-amber-100 text-amber-700'
-      : 'bg-red-100 text-red-600';
-
-  return (
-    <span className={cn('px-2 py-1 rounded-full text-xs font-semibold shrink-0', color)}>
-      {confidence}
-    </span>
   );
 }

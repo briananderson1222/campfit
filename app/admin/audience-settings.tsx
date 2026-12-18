@@ -8,7 +8,7 @@ async function change(form: FormData) {
   const auth = await requireAdminAccess();
   if ('error' in auth || !auth.access.isAdmin || !audienceHost((await headers()).get('host'))) notFound();
   const saved = await updateDestination(auth.access, form);
-  redirect('/admin?analytics=' + (saved ? 'saved' : 'error') + '#activity');
+  redirect('/admin/insights?analytics=' + (saved ? 'saved' : 'error') + '#activity');
 }
 
 export async function AudienceSettings({ result }: { result?: string }) {

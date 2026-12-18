@@ -99,7 +99,7 @@ test('operations charts work on phones and restrict budget data to admins', asyn
         'budget',jsonb_build_object('calls',2,'cutoffs',1))) FROM generate_series(1,(i*7%13)+1) j)
       FROM generate_series(0,13) i`);
   try{
-    await login(page);
+    await login(page, 'admin', '/admin/insights');
     const chart=page.getByRole('region',{name:'Operations history'});
     // Hold the client bundles on a fresh navigation. Server-rendered totals
     // remain readable, but clicks must never disappear before hydration.
@@ -115,8 +115,8 @@ test('operations charts work on phones and restrict budget data to admins', asyn
     const day = history.getByLabel('Inspect a day');
     const today = history.getByRole('group', { name: 'Choose a day to inspect' }).getByRole('button').last();
     try {
-      await cold.goto('/admin', { waitUntil: 'commit' });
-      await expect(history.getByText(/listing checks/).first()).toBeVisible();
+      await cold.goto('/admin/insights', { waitUntil: 'commit' });
+      await expect(history.getByText(/crawl attempts/).first()).toBeVisible();
       await expect(metric).toBeDisabled({ timeout: 3000 });
       await expect(day).toBeDisabled();
       await expect(today).toBeDisabled();
@@ -151,7 +151,7 @@ test('operations charts work on phones and restrict budget data to admins', asyn
     await page.getByRole('navigation',{name:'Refresh queue'}).getByRole('link',{name:/Due without AI/}).click();
     await expect(page.getByRole('heading',{name:'Due without AI',exact:true})).toBeVisible();
     await context.clearCookies();
-    await login(page,'moderator');
+    await login(page,'moderator','/admin/insights');
     await expect(chart).toBeVisible();
     await expect(chart.getByRole('button',{name:'AI usage'})).toHaveCount(0);
   }finally{await pool.query(`DELETE FROM "CrawlRun" WHERE id LIKE 'ops-%'`)}
@@ -180,7 +180,8 @@ test('model evaluations show runs by field, open a run, retire a case and stop a
       [small, large, cases.rows[0]!.id, cases.rows[1]!.id]);
 
     await login(page, 'admin', '/admin/crawls');
-    await page.getByRole('link', { name: 'Model evaluations' }).click();
+    // The sidebar has the same destination. This is the crawl monitor's own link.
+    await page.getByRole('main').getByRole('link', { name: 'Model evaluations' }).click();
     await expect(page.getByRole('heading', { name: 'Model evaluations', level: 1 })).toBeVisible();
     const runTable = page.getByRole('table', { name: 'Evaluation runs' });
     const smallRow = runTable.getByRole('row').filter({ hasText: 'small-model' });
@@ -255,9 +256,13 @@ test('empty browser posts count once in public activity and honor opt-outs', asy
     expect(counted.status()).toBe(204);
   }
   await login(page);
-  await page.getByRole('link', { name: 'Traffic analytics' }).click();
-  await expect(page).toHaveURL(/admin#activity$/);
+  // Audience figures are on Insights, not on the Work page.
+  await expect(page.getByRole('region', {name:'Public activity'})).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Insights' }).click();
+  await expect(page).toHaveURL(/\/admin\/insights$/);
   const traffic = page.getByRole('region', {name:'Public activity'});
+  await traffic.getByRole('link', { name: 'Last 30 days' }).click();
+  await expect(page).toHaveURL(/\/admin\/insights\?period=30#activity$/);
   await expect(traffic.getByRole('heading', { name: 'Public activity' })).toBeInViewport();
   await expect(traffic.getByRole('link', { name: /Open Vercel Web Analytics/ })).toHaveAttribute(
     'href', 'https://vercel.com/briananderson1222-2849s-projects/camp.fit/analytics',
@@ -270,7 +275,7 @@ test('empty browser posts count once in public activity and honor opt-outs', asy
 test('only site admins see mail setup and aggregate alert failures', async ({ page, context }) => {
   await getTestPool().query(`INSERT INTO "Notification" ("userId",type,channel,title,body,"scheduledFor",status)
     VALUES ('parent','REGISTRATION_OPENS','EMAIL','Private alert','Private message body',now() AT TIME ZONE 'UTC','FAILED')`);
-  await login(page);
+  await login(page, 'admin', '/admin/insights');
   await expectMailPanel(page);
   const panel = page.getByRole('region', { name: 'Email delivery' });
   await expect(panel).toContainText('1 failed');
@@ -280,8 +285,8 @@ test('only site admins see mail setup and aggregate alert failures', async ({ pa
   await expect(panel).not.toContainText('Private message body');
   await expect(panel.getByRole('link', { name: 'Sender domains' })).toHaveAttribute('href', 'https://resend.com/domains');
   await context.clearCookies();
-  await login(page, 'moderator');
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await login(page, 'moderator', '/admin/insights');
+  await expect(page.getByRole('heading', { name: 'Insights' })).toBeVisible();
   await expect(panel).toHaveCount(0);
 });
 
@@ -314,6 +319,7 @@ test('admin screens load at desktop and phone widths', async ({ page }) => {
     '/aggregators',
     '/aggregators/guide',
     '/camps',
+    '/camps?view=hours',
     '/camps/clay',
     '/camps/new',
     '/people',
@@ -428,7 +434,13 @@ test('provider review applies only selected edits and logs them once', async ({ 
   for (const approvedFields of [[], ['notes']]) {
     expect((await page.request.post(url, { data: { approvedFields } })).status()).toBe(400);
   }
-  await page.getByRole('link', { name: 'Review changes', exact: true }).click();
+  // Open work lists camp and provider changes together. Camp changes open in the camp review.
+  const campChanges = (await getTestPool().query(`SELECT p.id FROM "CampChangeProposal" p JOIN "Camp" c ON c.id=p."campId"
+    WHERE c."providerId"='arts' AND c."archivedAt" IS NULL AND p.status='PENDING'`)).rows;
+  await expect(page.getByRole('link', { name: 'Review camp changes' })).toHaveCount(campChanges.length);
+  for (const { id } of campChanges)
+    await expect(page.locator(`a[href="/admin/review/${id}?providerId=arts"]`)).toHaveText('Review camp changes');
+  await page.getByRole('link', { name: 'Review provider changes', exact: true }).click();
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.getByRole('link', {name:'View provider data'})).toHaveAttribute('target', '_blank');
   await expect(button(page, 'Apply & Next')).toHaveCount(0);
@@ -972,18 +984,32 @@ test('admin navigation opens the active section and works across phone and deskt
   await login(page, 'admin', '/admin/trust');
   const navigation = page.getByRole('navigation', { name: 'Admin navigation' });
   await expect(navigation.getByRole('link', { name: 'Staff flags' })).toHaveAttribute('aria-current', 'page');
-  await navigation.getByRole('link', { name: 'Listing checks' }).click();
+  await navigation.getByRole('link', { name: 'Source checks' }).click();
   await expect(page).toHaveURL(/crawl-failures$/);
   await page.setViewportSize({ width: 320, height: 568 });
   await button(page, 'Open admin menu').click();
-  await expect(navigation.getByRole('link', { name: 'Listing checks' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByRole('link', { name: 'Source checks' })).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 1100, height: 700 });
   await expect(page.getByRole('dialog', { name: 'Admin menu' })).toHaveCount(0);
   await expect(navigation).toHaveCount(1);
-  await expect(navigation.getByRole('link', { name: 'Listing checks' })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Source checks' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Related queues' }).getByRole('link', { name: 'Crawler diagnostics' }).click();
   await expect(navigation.getByRole('link', { name: 'Crawler diagnostics' })).toHaveAttribute('aria-current','page');
-  await expect(navigation.getByRole('link', { name: 'Listing checks' })).not.toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Source checks' })).not.toBeVisible();
+  // Each destination under the crawl monitor is current only on its own page.
+  for (const [path, name] of [
+    ['/admin/crawls/coverage', 'Refresh queue'],
+    ['/admin/crawls/usage', 'AI usage'],
+    ['/admin/crawls', 'Crawl monitor'],
+    ['/admin/insights', 'Insights'],
+    ['/admin/provider-review', 'Changes'],
+    ['/admin/directory?tab=history', 'Drafts and leads'],
+    ['/admin', 'Work'],
+  ]) {
+    await page.goto(path);
+    await expect(navigation.locator('a[aria-current="page"]')).toHaveCount(1);
+    await expect(navigation.getByRole('link', { name: new RegExp('^' + name) })).toHaveAttribute('aria-current', 'page');
+  }
 });
 
 test('phone navigation respects moderator scope and reject needs confirmation', async ({ page }) => {
@@ -992,16 +1018,16 @@ test('phone navigation respects moderator scope and reject needs confirmation', 
   await button(page, 'Open admin menu').click();
   const drawer = page.getByRole('dialog', { name: 'Admin menu' });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByText('Site administration')).toHaveCount(0);
+  await expect(drawer).not.toContainText('Private requests');
   await expect(drawer).not.toContainText('User accounts');
-  await drawer.getByText('Directory records').click();
+  await drawer.getByText('Directory', { exact: true }).click();
   await expect(drawer.getByRole('link', { name: 'Camps', exact: true })).toBeVisible();
   await expect(drawer).not.toContainText('Camp staff');
   await page.keyboard.press('Escape');
   await expect(drawer).not.toBeVisible();
   await expect(button(page, 'Open admin menu')).toBeFocused();
   await button(page, 'Open admin menu').click();
-  await drawer.getByRole('link', { name: /Camp changes/ }).click();
+  await drawer.getByRole('link', { name: /^Changes/ }).click();
   // The dashboard work queue can show the same heading and proposal, but
   // its link returns to a single camp instead of the paginated review queue.
   await expect(page).toHaveURL(/\/admin\/review\/?$/);
@@ -1062,7 +1088,7 @@ test('stale reviewer reloads without overwriting another decision or its author'
 test('camp editor, attestation and record tools respect current values and confirmation', async ({
   page,
 }) => {
-  await login(page, 'admin', '/admin/directory?filter=verification&q=Print');
+  await login(page, 'admin', '/admin/camps?view=verification&q=Print');
   const record = page.getByRole('article').filter({ has: page.locator('a[href="/admin/camps/print"]') });
   await record.getByRole('link', { name: 'Check requirements' }).click();
   await expect(page).toHaveURL(/camps\/print#verification$/);
@@ -1708,10 +1734,9 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await expect(main.getByText('2 camps · https://arts.example/summer').filter({ visible: true })).toBeVisible();
   await main.getByRole('button', { name: 'Filters (2)', exact: true }).click();
   await main.getByLabel('Status', { exact: true }).selectOption('ALL');
-  await main.getByLabel('Focus').selectOption('DATES');
-  await main.getByLabel('Search', { exact: true }).fill('arts.example/summer');
-  await expect(main.getByText(/Showing 1 of/)).toBeVisible();
-  await expect(main.getByRole('link', { name: 'Watercolor Studio', exact: true })).toBeVisible();
+  // Missing dates is a view of the same list, one link from the record table.
+  await expect(main.locator('nav[aria-label="Camp views"] a').filter({ hasText: 'Missing dates' })).toHaveAttribute('href', '/admin/camps?view=dates');
+  expect(await (await page.request.get('/admin/camps?view=dates&q=Kiln')).text()).toContain('Kiln Studio');
   await main.getByLabel('Search', { exact: true }).fill('Kiln Studio');
   await main.getByLabel('Focus').selectOption('WEBSITE');
   await main.getByRole('button', { name: 'Add URL' }).click();
@@ -1974,7 +1999,7 @@ test('a moderator compares differently named camps on the same site and keeps th
     INSERT INTO "CampSchedule" (id,"campId",label,"startDate","endDate")
       VALUES ('zoo-week','new-zoo','Summer','2099-06-15','2099-06-19')`);
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page, 'moderator', '/admin/directory?year=2027');
+  await login(page, 'moderator', '/admin/camps?view=public&year=2027');
   await page.getByRole('searchbox').fill('Summer Safari');
   await button(page, 'Search').click();
   const card = page.getByRole('article').filter({ hasText: 'Summer Safari' });
@@ -2424,12 +2449,14 @@ test('followed filters keep new public matches private and never reset on duplic
 });
 
 test('area selection scopes directory, onboarding and crawl previews without granting access', async ({ page, context }) => {
-  await login(page, 'admin', '/admin/directory');
-  await page.locator('summary').filter({hasText:'Filter camps'}).click();
-  await page.getByRole('navigation',{name:'Season filters'}).getByRole('link',{name:/Missing dates/}).click();
-  await expect(page).toHaveURL(/filter=dates/);
-  await expect(page.locator('summary').filter({hasText:'Filter camps'})).toContainText('Missing dates');
+  await login(page, 'admin', '/admin/camps?view=public');
+  await page.locator('summary').filter({hasText:/^\s*View/}).click();
+  await page.getByRole('navigation',{name:'Camp views'}).getByRole('link',{name:/Missing dates/}).click();
+  await expect(page).toHaveURL(/view=dates/);
+  await expect(page.locator('summary').filter({hasText:/^\s*View/})).toContainText('Missing dates');
+  // An earlier Season readiness link lands on the same list.
   await page.goto('/admin/directory');
+  await expect(page).toHaveURL(/\/admin\/camps\?view=public$/);
   await page.setViewportSize({ width: 320, height: 760 });
   const filters = page.getByRole('button', { name: 'Filters', exact: true });
   await expect(page.locator('select[name=community]')).not.toBeVisible();
@@ -2449,10 +2476,11 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   const url = '/api/admin/crawl/preview?community=boulder&ids=trees,print';
   expect((await (await page.request.get(url)).json()).camps.map((c: {id: string}) => c.id)).toEqual(['trees']);
   await context.clearCookies();
-  await login(page, 'moderator');
+  await login(page, 'moderator', '/admin/insights');
+  await expect(page.getByRole('region', { name: 'Operations history' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Parent activity' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Public activity' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Traffic analytics' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'User accounts' })).toHaveCount(0);
   expect((await page.request.get(url)).status()).toBe(403);
   await page.goto('/admin/directory?community=boulder');
   await expect(page.getByText('Choose an assigned community')).toBeVisible();
@@ -2635,10 +2663,10 @@ test('admins can compare area gaps and moderators see only assigned session hour
     await db.query(`INSERT INTO "CampSchedule"(id,"campId",label,"startDate","endDate","startTime") VALUES
       ('hours-first','hours-denver','Canvas day',$1,$2,'8:00 AM'),
       ('hours-other','hours-boulder','Color day',$1,$2,'8:00 AM')`, [week.start, week.end]);
-    await login(page);
+    await login(page, 'admin', '/admin/insights');
     await page.getByRole('link',{name:'Today',exact:true}).click();
     await expect(page.getByRole('link',{name:'Today',exact:true})).toHaveAttribute('aria-current','page');
-    await page.getByRole('link',{name:'Check session hours'}).click();
+    await page.goto('/admin/camps?view=hours');
     await page.getByText('Compare community coverage').click();
     const denver = page.getByRole('region', { name:'Denver coverage' });
     await denver.getByRole('link',{name:/Missing hours/}).click();
@@ -2652,7 +2680,7 @@ test('admins can compare area gaps and moderators see only assigned session hour
     expect(page.url()).toContain(href);
     await expect(page.locator('#schedules > div > :target')).toBeInViewport();
     await context.clearCookies();
-    await login(page,'moderator','/admin/directory?filter=hours');
+    await login(page,'moderator','/admin/camps?view=hours');
     await expect(page.getByText('Compare community coverage')).toHaveCount(0);
     await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
     await expect(review).toBeVisible();
@@ -2950,7 +2978,7 @@ test('refresh queue separates daily admin settings and local moderation', async 
       'check','fixture',jsonb_build_array(jsonb_build_object('url',c."websiteUrl",'error','network'))
     FROM "Camp" c WHERE c.id='clay' RETURNING id`);
   try {
-    await page.getByRole('link',{name:'Review refresh queue'}).click();
+    await page.locator('main').last().getByRole('link',{name:'Refresh queue',exact:true}).click();
     const nav = page.getByRole('navigation',{name:'Refresh filters'});
     await expect(nav.getByRole('link')).toHaveCount(3);
     if(process.env.CAMPFIT_AUDIT_IMAGES) {
@@ -2993,7 +3021,7 @@ test('refresh queue separates daily admin settings and local moderation', async 
   await expect(page.locator('main')).toContainText('Clay Explorers');
   await expect(page.locator('main')).not.toContainText('Forest School');
   await expect(page.getByRole('link',{name:'Manage schedule'})).toHaveCount(0);
-  await expect(page.getByRole('link',{name:/^Full crawls|^Date checks/})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:/^Daily crawl batch|^Daily date checks/})).toHaveCount(0);
   await page.setViewportSize({width:320,height:800});
   const row=page.getByRole('listitem').filter({has:page.getByRole('heading',{name:/Clay Explorers/})}).last();
   await row.locator('summary').click();
@@ -3208,7 +3236,7 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
     await expect(page.locator('.calendar-row')).toContainText('Brighton');
     await expect(page.getByRole('main')).not.toContainText('Mountain Camp');
     await db.query(`UPDATE "Camp" SET city='Estes Park' WHERE id='venue-test-east'`);
-    await login(page,'moderator','/admin/directory?filter=venues');
+    await login(page,'moderator','/admin/camps?view=venues');
     await expect(page.getByRole('link',{name:'Mountain Camp',exact:true})).toBeVisible();
     await expect(page.getByText(/Outside the usual area · Denver list/).first()).toBeVisible();
     await expect(page.getByRole('link',{name:'Bird Camp',exact:true})).toHaveCount(0);
@@ -3398,7 +3426,7 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(4);
     await expect(queue.getByRole('heading')).toHaveText(count + ' camps to check');
-    const search = queue.getByRole('textbox', { name: 'Search listing checks' });
+    const search = queue.getByRole('textbox', { name: 'Search source checks' });
     await search.fill('berry camp');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('No name match');
@@ -3445,8 +3473,8 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
       'href',
       '/admin/crawls?runId=sample-run',
     );
-    await main.getByRole('link', { name: 'Edit listing' }).click();
-    await main.getByRole('link', { name: 'Return to listing check' }).click();
+    await main.getByRole('link', { name: 'Edit camp' }).click();
+    await main.getByRole('link', { name: 'Return to source check' }).click();
     await main.getByRole('button', { name: /Listing is correct/ }).click();
     await main.getByRole('checkbox').check();
     await main.getByRole('button', { name: 'Confirm and continue' }).click();

@@ -89,8 +89,7 @@ export async function expectCrawlFollowUp(page: Page) {
   }
 }
 
-// The dashboard starting point. Lanes are links, so they work before
-// hydration and keep the activity period.
+// The Work page's lanes. They are links, so they work before hydration.
 export async function openWorkLane(page: Page, name: 'Needs you' | 'Being handled' | 'Resolved') {
   const lanes = page.getByRole('navigation', { name: 'Work status' });
   const lane = lanes.getByRole('link', { name: new RegExp('^\\d+\\+? ?' + name + '$') });
@@ -106,9 +105,12 @@ export async function expectWorkRows(page: Page) {
   const work = page.getByRole('region', { name: 'Work', exact: true });
   const rows = work.locator('li[data-work-kind]');
   for (const row of (await rows.all()).slice(0, 12)) {
-    await expect(row.locator('dt', { hasText: 'Why' })).toBeVisible();
+    // The names of a row's facts are for screen readers. Sighted staff see icons.
+    await expect(row.locator('dt', { hasText: 'Why' })).toHaveCount(1);
     await expect(row.locator('dt', { hasText: 'Why' }).locator('xpath=following-sibling::dd[1]')).toHaveText(/\S/);
-    await expect(row.locator('dt', { hasText: 'Last attempt' })).toBeVisible();
+    // Crawled kinds always say when the crawler last tried. Other kinds only when one is recorded.
+    if (['source', 'listing', 'monitor'].includes((await row.getAttribute('data-work-kind')) ?? ''))
+      await expect(row.locator('dt', { hasText: 'Last attempt' })).toHaveCount(1);
     await expect(row).not.toContainText('Needs a person');
     const auto = row.locator('dt', { hasText: 'Automatic next step' });
     const actions = row.getByRole('link');

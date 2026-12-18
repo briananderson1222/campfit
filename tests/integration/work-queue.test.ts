@@ -7,15 +7,20 @@ import {
   openFlags,
   pendingProposals,
   pendingProviderProposals,
+  openDrafts,
+  openLeads,
+  openRequests,
   recentResolutions,
+  workInput,
 } from '@/lib/admin/work-repository';
+import { buildWork } from '@/lib/admin/work-queue';
 import { extractionCost, outcomeMetrics, providerFailures, recoveryMetric, reviewerCorrections } from '@/lib/admin/outcome-metrics';
 
 beforeAll(assertTestDatabase);
 afterAll(closeTestPool);
 afterEach(async () => {
   await getTestPool().query(
-    'TRUNCATE "Camp","Provider","CrawlRun","ReviewFlag","CrawlMetric","SurfaceClaimDefinition" CASCADE',
+    'TRUNCATE "Camp","Provider","CrawlRun","ReviewFlag","CrawlMetric","SurfaceClaimDefinition","ProviderCandidate","PrivateRequest","User" CASCADE',
   );
 });
 
@@ -72,6 +77,68 @@ it('lists every open item inside the moderator scope and nothing for an empty sc
   expect((await deferredChecks(['denver'])).map((d) => d.camp)).toEqual(['paint']);
   for (const load of [pendingProposals, pendingProviderProposals, openCorrections, openFlags, deferredChecks, recentResolutions])
     expect(await load([])).toEqual([]);
+});
+
+it('lists drafts, leads and private requests, and keeps requests from moderators', async () => {
+  await seedListings();
+  const db = getTestPool();
+  await db.query(`
+    UPDATE "Camp" SET "directoryStatus"='DRAFT', "createdAt"=now()-interval '6 days', city='Denver' WHERE id='paint';
+    UPDATE "Camp" SET "directoryStatus"='DRAFT', city=' ' WHERE id IN ('hike','old');
+    INSERT INTO "CampChangeProposal"(id,"campId","sourceUrl","proposedChanges") VALUES
+      ('dp','hike','https://peak.example/hike','{"city":{"new":"Boulder"}}');
+    INSERT INTO "ProviderCandidate"(id,name,"normalizedName","websiteUrl","sourceKey","sourceLabel","retrievedAt","communitySlug","possibleDuplicateOfName","createdAt") VALUES
+      ('lead-d','Kiln House','kiln house','https://kiln.example/','guide','City guide',now(),'denver',NULL,now()-interval '2 days'),
+      ('lead-b','Peak Two','peak two','https://peak2.example/','guide','City guide',now(),'boulder','Peak',now()-interval '1 day');
+    INSERT INTO "ProviderCandidate"(id,name,"normalizedName","sourceKey","sourceLabel","retrievedAt","communitySlug",status) VALUES
+      ('lead-x','Declined','declined','guide','City guide',now(),'denver','REJECTED');
+    INSERT INTO "User"(id,email) VALUES ('owner','owner@studio.example');
+    INSERT INTO "ListingAccess"(id,camp,member,email,website,area,requested) VALUES
+      ('11111111-1111-4111-8111-111111111111','clay','owner','owner@studio.example','https://www.studio.example/clay','denver',now()-interval '3 days');
+    INSERT INTO "ListingAccess"(camp,member,email,website,area,requested,closed) VALUES
+      ('solo','owner','owner@studio.example','https://solo.example/','denver',now()-interval '3 days',now());
+    INSERT INTO "PrivateRequest"(id,sender,email,topic,message,bucket,"createdAt") VALUES
+      ('22222222-2222-4222-8222-222222222222','s1','parent@family.example','Privacy','Please delete my account',1,now()-interval '1 day'),
+      ('33333333-3333-4333-8333-333333333333','s2','old@family.example','Provider','Stale',2,now()-interval '40 days');`);
+
+  // Archived camps are not drafts to review.
+  expect((await openDrafts()).map((d) => [d.id, d.pending, d.city])).toEqual([
+    ['paint', 0, true],
+    ['hike', 1, false],
+  ]);
+  expect((await openDrafts(['denver'])).map((d) => d.id)).toEqual(['paint']);
+  expect((await openLeads()).map((l) => [l.id, l.area, l.source, l.duplicate])).toEqual([
+    ['lead-d', 'denver', 'City guide', false],
+    ['lead-b', 'boulder', 'City guide', true],
+  ]);
+  expect((await openLeads(['boulder'])).map((l) => l.id)).toEqual(['lead-b']);
+  for (const load of [openDrafts, openLeads]) expect(await load([])).toEqual([]);
+
+  // Only the kind, the camp and the fixed topic are read. Closed and expired requests are left out.
+  const requests = await openRequests();
+  expect(requests.map((r) => [r.kind, r.camp, r.area, r.topic])).toEqual([
+    ['access', 'Clay', 'denver', 'Access'],
+    ['message', null, null, 'Privacy'],
+  ]);
+  expect(JSON.stringify(requests)).not.toMatch(/example|delete my account|owner|parent@/);
+
+  const admin = buildWork(await workInput());
+  expect(admin.needs.filter((item) => item.kind === 'request').map((item) => [item.title, item.next])).toEqual([
+    ['Clay', { kind: 'action', label: 'Review access request', href: '/admin/inbox?view=access' }],
+    ['Privacy request', { kind: 'action', label: 'Open request', href: '/admin/inbox' }],
+  ]);
+  expect(admin.needs.filter((item) => item.kind === 'draft').map((item) => item.next)).toEqual([
+    { kind: 'action', label: 'Review draft', href: '/admin/camps/paint' },
+    { kind: 'action', label: 'Review draft', href: '/admin/camps/hike' },
+  ]);
+  expect(admin.needs.filter((item) => item.kind === 'lead')).toHaveLength(2);
+  // A moderator of the same area never sees a private request, even for a camp they manage.
+  for (const scope of [['denver'], ['denver', 'boulder'], []]) {
+    const moderator = buildWork(await workInput(scope));
+    expect(moderator.needs.filter((item) => item.kind === 'request'), scope.join()).toEqual([]);
+    expect(JSON.stringify(moderator)).not.toMatch(/Privacy request|access request/i);
+  }
+  expect(buildWork(await workInput(['denver'])).needs.filter((item) => item.kind === 'draft').map((item) => item.key)).toEqual(['draft:paint']);
 });
 
 it('dates failures from the latest success and keeps preserved reviews neutral', async () => {

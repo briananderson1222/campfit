@@ -47,7 +47,7 @@ export default async function CrawlFailuresPage({
           <div className={styles.controls}>
             <div className="flex flex-wrap items-center justify-between gap-x-2">
               <h1 className="font-display text-xl sm:text-2xl font-extrabold text-bark-700">
-                Listing checks
+                Source checks
               </h1>
               {campId && (
                 <Link className={navLink} href={base}>
@@ -111,7 +111,7 @@ export default async function CrawlFailuresPage({
               <h2 className="font-bold">This listing has no open source check</h2>
               <div className="flex gap-x-6 flex-wrap text-sm text-pine-700">
                 <Link className="py-3 underline" href={base}>
-                  Back to the queue
+                  Back to source checks
                 </Link>
                 {campId && (
                   <Link
@@ -131,7 +131,7 @@ export default async function CrawlFailuresPage({
           {!campId && (
             <nav aria-label="Related queues" className="flex flex-wrap items-center gap-x-5 mt-3">
               <Link className={navLink} href="/admin/review">
-                Review proposed changes <ChevronRight size={16} aria-hidden />
+                Camp changes <ChevronRight size={16} aria-hidden />
               </Link>
               <Link className={navLink} href={base + '?show=diagnostics'}>
                 <Activity size={16} aria-hidden />
@@ -190,7 +190,7 @@ export default async function CrawlFailuresPage({
       <AdminHeading title="Crawler diagnostics" description="Inspect failed reads and retry sources.">
         <Link className={navLink} href={base}>
           <List size={17} />
-          Listing checks ({ids.length})
+          Source checks ({ids.length})
         </Link>
       </AdminHeading>
       <div>
@@ -198,7 +198,7 @@ export default async function CrawlFailuresPage({
           <div className="flex gap-5 flex-wrap font-semibold text-pine-700 text-sm">
             {index >= 0 && (
               <Link className="underline py-3" href={at(index)}>
-                Return to listing check
+                Return to source check
               </Link>
             )}
             <Link className="underline py-3" href={base + '?show=diagnostics'}>
@@ -215,7 +215,7 @@ export default async function CrawlFailuresPage({
           <div className="max-w-2xl space-y-2 text-bark-600">
             <p>Check the program, location and year. Review pending changes first.</p>
             <p>
-              Record a decision in Listing checks or use Recrawl for a fresh read. Suggested changes go to
+              Record a decision in Source checks or use Recrawl for a fresh read. Suggested changes go to
               review.
             </p>
             <p>

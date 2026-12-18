@@ -36,7 +36,7 @@ export default async function AdminPersonDetailPage(props: { params: Promise<{ p
       />
 
       <div className="glass-panel p-5">
-        <h2 className="font-display font-bold text-bark-700 mb-3">Linked Roles</h2>
+        <h2 className="font-display font-bold text-bark-700 mb-3">Linked roles</h2>
         <div className="space-y-2">
           {detail.campRoles.map((role: any) => (
             <div key={role.id} className="flex items-center justify-between rounded-lg border border-cream-300 px-3 py-2 text-sm text-bark-600">

@@ -2,14 +2,22 @@ import { providerReport, pickupReport } from './provider-attention';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
+import { summerYear } from '@/lib/types';
 import { entityHref } from './flag-repository';
+import { refreshPlan } from './refresh-plan';
+import { sourceReviewIds } from './source-decisions';
+import { active } from '@/lib/listing-scope';
 import type {
   Deferred,
   OpenCorrection,
+  OpenDraft,
   OpenFlag,
+  OpenLead,
+  OpenRequest,
   PendingProposal,
   PendingProviderProposal,
   Resolution,
+  WorkInput,
 } from './work-queue';
 
 type Db = Pick<PoolClient, 'query'>;
@@ -82,6 +90,92 @@ export async function openFlags(scope?: string[], db: Db = getPool()) {
     [scope ?? null],
   );
   return rows.map(({ entityId, ...flag }) => ({ ...flag, href: entityHref(flag.entityType, entityId) }));
+}
+
+/**
+ * Camps hidden from families until staff publish or decline them. The same
+ * set as the Camp drafts tab, without loading the whole directory.
+ */
+export async function openDrafts(scope?: string[], db: Db = getPool()) {
+  const { rows } = await db.query<OpenDraft>(
+    `SELECT c.id, c.name, c."communitySlug" AS area, c."createdAt", nullif(trim(c.city),'') IS NOT NULL AS city,
+       (SELECT count(*)::int FROM "CampChangeProposal" p WHERE p."campId"=c.id AND p.status='PENDING') AS pending
+     FROM "Camp" c
+     WHERE ${ACTIVE_CAMP_SQL} AND c."directoryStatus"='DRAFT'
+       AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))
+     ORDER BY c."createdAt", c.id`,
+    [scope ?? null],
+  );
+  return rows;
+}
+
+/** Providers found by discovery that staff have not added or declined. */
+export async function openLeads(scope?: string[], db: Db = getPool()) {
+  const { rows } = await db.query<OpenLead>(
+    `SELECT id, name, "communitySlug" AS area, "createdAt", "sourceLabel" AS source,
+       "possibleDuplicateOfName" IS NOT NULL AS duplicate
+     FROM "ProviderCandidate"
+     WHERE status='PENDING' AND ($1::text[] IS NULL OR "communitySlug"=ANY($1))
+     ORDER BY "createdAt", id`,
+    [scope ?? null],
+  );
+  return rows;
+}
+
+/**
+ * Private requests waiting for a site admin: pending access requests and
+ * messages kept for 30 days. Site admins only, so there is no community
+ * scope. Callers must not run this for a moderator. Neither the sender nor
+ * the message is selected.
+ */
+export async function openRequests(db: Db = getPool()) {
+  const { rows } = await db.query<OpenRequest>(
+    `SELECT * FROM (
+       SELECT a.id::text AS id, 'access' AS kind, c.name AS camp, a.area, 'Access' AS topic, a.requested AS "createdAt"
+       FROM "ListingAccess" a JOIN "Camp" c ON c.id=a.camp
+       WHERE ${active} AND a.approved IS NULL
+       UNION ALL
+       SELECT r.id::text, 'message', NULL, NULL, r.topic, r."createdAt"
+       FROM "PrivateRequest" r WHERE r."createdAt" >= now() - interval '30 days'
+     ) requests ORDER BY "createdAt", id`,
+  );
+  return rows;
+}
+
+/**
+ * Everything the board classifies, loaded once with the caller's scope. The
+ * Work page, Insights and Ask CampFit all build their list from this, so
+ * their counts agree. Private requests are loaded for site admins only.
+ */
+export async function workInput(scope?: string[]): Promise<WorkInput> {
+  const [plan, checks, proposals, providers, corrections, flags, deferred, failing, drafts, leads, requests] =
+    await Promise.all([
+      refreshPlan(scope),
+      sourceReviewIds(scope),
+      pendingProposals(scope),
+      pendingProviderProposals(scope),
+      openCorrections(scope),
+      openFlags(scope),
+      deferredChecks(scope),
+      failingSince(scope),
+      openDrafts(scope),
+      openLeads(scope),
+      scope === undefined ? openRequests() : [],
+    ]);
+  return {
+    plan,
+    checks: new Set(checks),
+    year: summerYear(new Date()),
+    proposals,
+    providers,
+    corrections,
+    flags,
+    deferred,
+    failing,
+    drafts,
+    leads,
+    requests,
+  };
 }
 
 /** Staff reminders that have not come due. */

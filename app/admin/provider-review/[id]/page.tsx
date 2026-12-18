@@ -11,15 +11,19 @@ import { displayExternalUrl, safeExternalHref } from '@/lib/admin/safe-url';
 
 export const dynamic = 'force-dynamic';
 
-function buildQueueHref(searchParams: { providerId?: string; page?: string }) {
+type QueueParams = { providerId?: string; page?: string; community?: string };
+
+function buildQueueHref(searchParams: QueueParams) {
   const qs = new URLSearchParams();
+  if (searchParams.community) qs.set('community', searchParams.community);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
   if (searchParams.page) qs.set('page', searchParams.page);
   return `/admin/provider-review${qs.toString() ? `?${qs.toString()}` : ''}`;
 }
 
-function buildDetailHref(id: string, searchParams: { providerId?: string; page?: string }) {
+function buildDetailHref(id: string, searchParams: QueueParams) {
   const qs = new URLSearchParams();
+  if (searchParams.community) qs.set('community', searchParams.community);
   if (searchParams.providerId) qs.set('providerId', searchParams.providerId);
   if (searchParams.page) qs.set('page', searchParams.page);
   return `/admin/provider-review/${id}${qs.toString() ? `?${qs.toString()}` : ''}`;
@@ -28,7 +32,7 @@ function buildDetailHref(id: string, searchParams: { providerId?: string; page?:
 export default async function ProviderReviewDetailPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ providerId?: string; page?: string }>;
+    searchParams: Promise<QueueParams>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -42,7 +46,10 @@ export default async function ProviderReviewDetailPage(
   const queue = await getPendingProviderProposalQueue({
     currentId: params.id,
     providerId: searchParams.providerId,
-    communitySlugs: auth.access.isAdmin ? undefined : auth.access.communities,
+    // Previous and Next stay inside the community the queue was filtered to.
+    communitySlugs: searchParams.community && (auth.access.isAdmin || auth.access.communities.includes(searchParams.community))
+      ? [searchParams.community]
+      : auth.access.isAdmin ? undefined : auth.access.communities,
   });
   const backHref = buildQueueHref(searchParams);
   const providerHref = `/admin/providers/${proposal.providerId}`;
@@ -51,7 +58,7 @@ export default async function ProviderReviewDetailPage(
     <div>
       <ReviewNavigation
         backHref={backHref}
-        backLabel="Back to provider queue"
+        backLabel="Back to provider changes"
         order="Newest first"
         position={queue.position}
         total={queue.total}

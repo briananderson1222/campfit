@@ -41,14 +41,14 @@ describe('the missing-requirements guidance', () => {
     expect(guidance.sessions[0]!.timeEntry).toBe(true);
     // Plain words: empty vs present-but-unchecked, and a list is not entered here.
     const byId = Object.fromEntries(guidance.camp.map((item) => [item.requirementId, item]));
-    expect(byId.city!.detail).toContain('No value yet');
-    expect(byId.description!.detail).toContain('nobody has checked');
+    expect(byId.city).toMatchObject({ state: 'missing', detail: 'Find it on the source or call, then enter it here.' });
+    expect(byId.description).toMatchObject({ state: 'unchecked', detail: 'Check it, then confirm or correct it here.' });
     expect(byId.ageGroups!.entry).toBeUndefined();
     // Camp type and category follow their lists; they are checked through the list, not entered here.
     expect(byId.campType!.entry).toBeUndefined();
-    expect(byId.campType!.detail).toContain('camp editor');
+    expect(byId.campType!.detail).toContain('in Details');
     expect(byId.registrationStatus!.entry).toMatchObject({ field: 'registrationStatus', input: 'select' });
-    expect(byId['sessions-verified']!.detail).toBe('1 session is not fully checked (listed below).');
+    expect(byId['sessions-verified']!.detail).toBe('1 session to check, listed below.');
     expect(guidance.dataConfidence).toBe('PLACEHOLDER');
   });
 
@@ -87,7 +87,8 @@ describe('the missing-requirements guidance', () => {
       sessions: [],
     });
     expect(guidance.camp.map((item) => item.requirementId)).toEqual(['city', 'pricing']);
-    expect(guidance.camp[0]!.detail).toContain('too long ago');
+    // The mark says it is out of date. The line says what to do.
+    expect(guidance.camp[0]).toMatchObject({ state: 'stale', detail: 'Check it again, then confirm or correct it here.' });
   });
 
   it('offers "intentionally empty" for an empty list and never suggests Mark Verified for it', () => {

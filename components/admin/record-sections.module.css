@@ -1,0 +1,39 @@
+/* Section links for a camp or provider record (record-sections.tsx). */
+.nav {
+  min-width: 0;
+}
+.list {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* Beside the admin sidebar the links stay in reach while the record scrolls.
+   The admin <main> is a scroll container, which would pin a sticky child to
+   it rather than to the document, so it gives that up on record pages. On
+   phones the links scroll sideways under the fixed top bar instead. */
+@media (min-width: 64rem) {
+  main:has(.nav) {
+    min-width: 0;
+    overflow: visible;
+  }
+  .nav {
+    position: sticky;
+    top: var(--safe-top, 0px);
+    z-index: 20;
+    padding-block: 0.25rem;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    background-color: var(--color-cream-100);
+  }
+  :global(.dark) .nav {
+    background-color: var(--night-canvas);
+  }
+}
+
+/* Keyboard focus and in-page links stop below the pinned section links. */
+@media (min-width: 64rem) {
+  :global(html):has(.nav) {
+    scroll-padding-top: 3.5rem;
+  }
+}

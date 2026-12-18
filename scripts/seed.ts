@@ -136,7 +136,7 @@ async function main() {
           continue;
         }
         if (!(await stageCsvDraft(client, camp))) {
-          console.warn(`   Record ${i + 1} matches slug ${camp.slug}. Check the program and season in Directory review.`);
+          console.warn(`   Record ${i + 1} matches slug ${camp.slug}. Check the program and season under Camps.`);
           skipped++;
           continue;
         }

@@ -5,13 +5,13 @@
  * key from this table, never the URL. Everything a model may learn about the
  * page (label, one-line description, relevant reports) is static text below,
  * so record ids, query parameters, names and page content never leave the
- * browser through it. Unknown pages, the dashboard and the private admin-only
+ * browser through it. Unknown pages, the Work page and the private admin-only
  * pages (Camp staff, Private requests, User accounts) have no context.
  */
 import type { ToolName } from './chat-types';
 
 export type ChatPageInfo = {
-  /** Shown to staff and the model, e.g. "Listing checks". */
+  /** Shown to staff and the model, e.g. "Source checks". */
   label: string;
   /** One sentence about what staff do on the page. Static, safe for the model. */
   about: string;
@@ -52,19 +52,20 @@ export const CHAT_PAGES = {
     about: 'Listings staff flagged for a closer look, and their verification history.',
     tools: ['work', 'reviews'],
   },
+  // The key predates the page's name. It is sent by open tabs, so it stays.
   'listing-checks': {
-    label: 'Listing checks',
-    about: 'Failed crawls, blocked sources and retries for listings.',
+    label: 'Source checks',
+    about: 'Camps the crawler could not confirm on the provider page, with failed crawls, blocked sources and retries.',
     tools: ['failures', 'health', 'coverage'],
   },
   'directory-review': {
-    label: 'Directory review',
-    about: 'Listings with missing details, and what families can see in the directory.',
-    tools: ['coverage', 'work'],
+    label: 'Drafts and leads',
+    about: 'Camp drafts to publish, provider leads to add, possible duplicates and the decision history.',
+    tools: ['work', 'links', 'coverage'],
   },
   camps: {
     label: 'Camps',
-    about: 'The camp directory records staff can search, open and edit.',
+    about: 'The camp records staff can search, open and edit, with views of what is missing this season.',
     tools: ['coverage', 'work'],
   },
   'new-camp': {
@@ -113,6 +114,11 @@ export const CHAT_PAGES = {
     about: 'One aggregator site used to discover new camps, and its recent crawls.',
     tools: ['health', 'failures'],
   },
+  insights: {
+    label: 'Insights',
+    about: 'Charts of crawls, date discovery and reviews, public coverage and outcome figures.',
+    tools: ['health', 'failures', 'coverage', 'usage'],
+  },
 } as const satisfies Record<string, ChatPageInfo>;
 
 export type ChatPageKey = keyof typeof CHAT_PAGES;
@@ -142,6 +148,7 @@ const STATIC: Record<string, ChatPageKey> = {
   crawls: 'crawl-monitor',
   'crawls/coverage': 'refresh-queue',
   aggregators: 'discovery-sources',
+  insights: 'insights',
 };
 
 /** `/admin/<section>/<one record>` pages. The record segment is matched, never kept. */
@@ -157,7 +164,7 @@ const RECORD: Record<string, ChatPageKey> = {
 const NOT_RECORD = new Set(['review/survey-fixture']);
 
 /**
- * The admin page a pathname shows, or undefined for the dashboard, private
+ * The admin page a pathname shows, or undefined for the Work page, private
  * admin-only pages and anything unknown. Query strings and fragments are
  * ignored; the result never contains any part of the path.
  */

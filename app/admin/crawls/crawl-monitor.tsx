@@ -430,7 +430,7 @@ export function CrawlMonitor({ communities }: { communities?: string[] }) {
       )}
 
       <AdminHeading title="Crawl monitor" description="Open a run for details. Active runs refresh automatically.">
-          <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/coverage">Review refresh queue</Link>
+          <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/coverage">Refresh queue</Link>
           {!communities && <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/usage">AI usage</Link>}
           {!communities && <Link prefetch={false} className="btn-secondary text-sm" href="/admin/crawls/evals">Model evaluations</Link>}
           <button onClick={fetchRuns} className="btn-secondary text-sm gap-2">
