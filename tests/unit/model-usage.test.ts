@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { summarizeUsage, siteOf, type UsageRead } from '@/lib/admin/model-usage';
 import { measured, usage } from '@/lib/ingestion/meter-extraction';
+import type { Attempt } from '@/lib/ingestion/response-budget';
 import { UsageReport } from '@/app/admin/crawls/usage/usage-report';
 import { formatCost, priceOf, readCost } from '@/lib/admin/model-prices';
+import { createAnthropicRuntime } from '@kontourai/relay/anthropic';
 
 const now = new Date('2026-12-17T20:00:00Z');
 const read = (fields: Partial<UsageRead> = {}): UsageRead => ({
@@ -156,4 +158,22 @@ it('records the cached input a provider reports apart from the rest', async () =
     await runtime.invoke({ messages: [] });
   });
   expect(stats).toMatchObject({ calls: 2, tokens: 640, input: 1800, cached: 10400, cacheWrites: 80 });
+});
+
+it('records cached input from the API runtime the crawler uses, so a read is priced in full', async () => {
+  // The provider counts cached input apart from input_tokens. Relay 0.9.2 passes that count on.
+  const client = { async create() {
+    return { model: 'glm-5.2', stop_reason: 'end_turn', content: [{ type: 'text' as const, text: 'ok' }],
+      usage: { input_tokens: 900, output_tokens: 320, cache_read_input_tokens: 5200 } };
+  } };
+  const runtime = measured(createAnthropicRuntime({ client, model: 'glm-5.2' }));
+  const stats: Attempt = { model: 'glm-5.2', limit: 4096, focused: false, mode: 'auto', calls: 0, cutoffs: 0, reported: 0, tokens: 0, peak: 0, errors: 0 };
+  await usage.run(stats, async () => {
+    await runtime.invoke({ messages: [{ role: 'user', content: 'x' }] });
+    await runtime.invoke({ messages: [{ role: 'user', content: 'x' }] });
+  });
+  expect(stats).toMatchObject({ calls: 2, tokens: 640, input: 1800, cached: 10400 });
+  expect(stats.cacheWrites).toBeUndefined();
+  // 640 answer tokens at $4.40, 1,800 input at $1.40 and 10,400 cached at $0.26, per million.
+  expect(readCost({ ...stats, output: stats.tokens })).toBeCloseTo(0.002816 + 0.00252 + 0.002704);
 });

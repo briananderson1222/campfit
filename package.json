@@ -89,7 +89,7 @@
     "@kontourai/dispatch": "^0.7.0",
     "@kontourai/forage": "^1.0.3",
     "@kontourai/lookout": "0.8.14",
-    "@kontourai/relay": "0.9.1",
+    "@kontourai/relay": "0.9.2",
     "@kontourai/surface": "^4.4.1",
     "@kontourai/survey": "9.2.0",
     "@kontourai/traverse": "^5.1.7",
