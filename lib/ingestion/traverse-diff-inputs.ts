@@ -41,7 +41,7 @@ export function scheduleRowCitation(row: AssembledItem["schedules"][number]): Ro
 
 /** One proposed session row's value. A time the page did not state stays null. */
 export function scheduleRowValue(row: AssembledItem["schedules"][number]) {
-  return { label: row.displayLabel ?? sessionLabel(row.label, row.startDate), startDate: row.startDate ?? "", endDate: row.endDate ?? "", startTime: row.startTime, endTime: row.endTime, earlyDropOff: null, latePickup: null };
+  return { label: row.displayLabel ?? sessionLabel(row.label, row.startDate, row.endDate), startDate: row.startDate ?? "", endDate: row.endDate ?? "", startTime: row.startTime, endTime: row.endTime, earlyDropOff: null, latePickup: null };
 }
 
 /** An unreported confidence leaves the field out, which computeDiff reads as unknown. */

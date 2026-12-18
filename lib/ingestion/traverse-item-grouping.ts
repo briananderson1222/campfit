@@ -1342,7 +1342,7 @@ export function assembleItems(
         for (const fee of same ? perSession.slice(0, 1) : perSession) {
           const { displayLabel: place, ...stated } = fee;
           const dated = datedRows[Number(place)]!;
-          complete.push(same ? stated : { ...stated, displayLabel: `${sessionLabel(dated.label, dated.startDate)} · tuition`.slice(0, 160) });
+          complete.push(same ? stated : { ...stated, displayLabel: `${sessionLabel(dated.label, dated.startDate, dated.endDate)} · tuition`.slice(0, 160) });
         }
         operatorWarnings.push(
           `${perSession.length} fee${perSession.length === 1 ? " was" : "s were"} read from under ${perSession.length === 1 ? "a session" : "each session"} and proposed as that session's tuition. The page gives no unit, so check ${perSession.length === 1 ? "it is" : "they are"} not weekly or daily rates.`,

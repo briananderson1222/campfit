@@ -72,10 +72,11 @@ import { unreadDates } from "./unread-dates";
 import { datesPageLink, type DatesPageLink } from "./dates-page-link";
 import { withPdfPages } from "./pdf-page";
 import { pageIdentity } from "./page-identity";
+import { isSeasonPage, seasonAddress } from "./season-page";
 import { readPages } from "./source-pages";
 import { pageStarts } from "./page-openings";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
-import { fetchAndExtract, crawlSource } from "@kontourai/traverse/fetch";
+import { fetchAndExtract, crawlSource, fetchSource } from "@kontourai/traverse/fetch";
 import type {
   FetchAndExtractOptions,
   FetchAndExtractResult,
@@ -1200,6 +1201,8 @@ export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
   datesPage?: DatesPageLink;
   /** What the page calls itself in its own markup: its title and main heading (page-identity.ts). */
   pageNames?: string[];
+  /** This season's page, when the listing's address names an earlier year and the site has one (season-page.ts). */
+  seasonPage?: string;
   /**
    * The listing's further pages as this record holds them, in order
    * (source-pages.ts): each one's address, what it calls itself, and where it
@@ -1234,6 +1237,26 @@ function rePrepared(html: string): string | undefined {
   }
 }
 
+/**
+ * This season's page of a listing saved under an earlier year's address
+ * (season-page.ts), or nothing. One request, under the rules of any page;
+ * nothing is stored and nothing is read from it.
+ */
+async function thisSeasonPage(src: IngestionSourceConfig, saved: string, season: number, deps: TraversePipelineDeps): Promise<string | undefined> {
+  const candidate = seasonAddress(saved, season);
+  if (!candidate) return undefined;
+  try {
+    const result = await fetchSource(
+      { id: `${src.key}:season`, url: candidate, contentType: "html", userAgent: deps.userAgent ?? CAMPFIT_FETCH_USER_AGENT, respectRobots: true, retries: 0, timeoutMs: 12_000 },
+      { ...createGuardedTraverseFetchOptions(deps.fetchOptions, "storedCrawlTarget"), store: undefined },
+    );
+    const found = result.snapshot;
+    return found && found.status === 200 && found.contentType === "html" && isSeasonPage(found.body, season) ? candidate : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function runTraverseFetchAndAssemble(
   src: IngestionSourceConfig,
   deps: TraversePipelineDeps
@@ -1247,6 +1270,7 @@ export async function runTraverseFetchAndAssemble(
   const season = summerYear(new Date());
   const oldHeading = page?.contentType === 'html' ? priorSeasonHeading(page.body, season) : undefined;
   const calendarWarning = oldHeading ?? (page && priorCalendar(page.body,page.url,season));
+  const seasonPage = page && (deps.mode ?? "live-with-capture") !== "replay" ? await thisSeasonPage(src, page.url, season, deps) : undefined;
   const read = preparedTextOf(far.extraction);
   const unread = page?.contentType === 'html' && read !== undefined ? unreadDates(page.body, read) : [];
   // The main page's own links and names, without the further pages placed at its end.
@@ -1259,7 +1283,7 @@ export async function runTraverseFetchAndAssemble(
     const more = record.pages[index]!;
     return { url: more.url, start, names: [more.title, more.heading].filter((name): name is string => !!name), ...(more.fromPdf ? { fromPdf: true as const } : {}) };
   });
-  return { ...core, items, ...(morePages?.length ? { morePages } : {}), ...(datesPage ? { datesPage } : {}), ...(pageNames.length ? { pageNames } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
+  return { ...core, items, ...(morePages?.length ? { morePages } : {}), ...(datesPage ? { datesPage } : {}), ...(pageNames.length ? { pageNames } : {}), ...(seasonPage ? { seasonPage } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
 }
 
 /**

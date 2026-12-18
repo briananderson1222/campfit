@@ -489,8 +489,12 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
       repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${plainLabel(row.label)}`.slice(0, 160) }))),
       row => [row.displayLabel ?? plainLabel(row.label), row.amount, row.unit]),
     // A type or category named in three parts of the page is still one.
-    campTypes: once(union(named.map(item => item.campTypes)), row => row.value),
-    categories: once(union(named.map(item => item.categories)), row => row.value),
+    // Named sessions may differ in kind, so theirs are joined. The same camp
+    // read in several parts is one camp: the first part that says what kind
+    // it is stands, as it does for the camp's other details. A later part
+    // of a long page is more often a guess from a line about something else.
+    campTypes: repeated ? named.find(item => item.campTypes.length)?.campTypes ?? [] : once(union(named.map(item => item.campTypes)), row => row.value),
+    categories: repeated ? named.find(item => item.categories.length)?.categories ?? [] : once(union(named.map(item => item.categories)), row => row.value),
     refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),
     droppedEntries: [...named.flatMap(item => item.droppedEntries), note],
     operatorWarnings: [...new Set([...named.flatMap(item => item.operatorWarnings),
@@ -1238,6 +1242,10 @@ export async function runTraverseRecrawlForCamp(
     ...item.operatorWarnings,
     ...(fetchResult.unreadDates ? [unreadDatesNote(fetchResult.unreadDates)] : []),
     // The listing has no sessions and this page gave none, but the site keeps a page for them.
+    // The listing reads an earlier year's page, and the site has this year's.
+    ...(fetchResult.seasonPage
+      ? [`This camp’s address is an earlier year’s page. The site has one for ${summerYear(new Date())}: ${fetchResult.seasonPage} . If it is this camp, set it as the camp’s website and crawl again.`]
+      : []),
     ...(fetchResult.datesPage && !opts.current.schedules.length && !item.schedules.length && !item.partialSchedules?.length
         && !pages.some(page => samePage(page.url, fetchResult.datesPage!.url))
       ? [`No sessions were read. The site links to “${fetchResult.datesPage.label}”: ${fetchResult.datesPage.url} . If that page gives this camp’s dates, add it to the camp’s pages and crawl again.`]

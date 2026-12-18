@@ -129,3 +129,7 @@ The year of a date with none on its own line is settled on the date's own page (
 When a page gives no sessions and links to a page named for dates or rates, the crawl log names that link and says to add it to the camp's pages.
 
 A listing with further pages keeps this reader when `LOOKOUT_RECRAWL=1`; Lookout watches one address per listing.
+
+## A page saved under an earlier year's address
+
+Providers publish each summer on its own page: `/summer-camps-2025`, then `/summer-camps-2027`. A listing keeps the address it was given. When that address names one earlier year in its path, a crawl asks once for the same address with this season's year ([season-page.ts](../lib/ingestion/season-page.ts)), under the rules of any page. If the site has it and the page's own title or main heading states this season's year, the crawl log names it and says to set it as the camp's website. Nothing is read from it, and the listing's address is never changed by a crawl.

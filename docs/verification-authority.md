@@ -514,6 +514,17 @@ the clear reading does not.
   Years elsewhere on the page do not matter, so a page with a "2026
   Sessions" list and a "2027 Sessions" list gives each session its own
   heading's year.
+- **A list written as headings.** Some pages make every line of a session a
+  heading ("## Session 1", "## Date:", "## June 15 – July 12"), so the
+  nearest heading above a date is its label. Only when the session's own
+  date line is itself a heading, and the governing heading has no number
+  that could be a year: the nearest heading above that states one must
+  clearly state exactly one year, no heading between it and the session may
+  be of a higher level, nothing from it down to the session's line may state
+  another year, and the date is in that year. The excerpt is that heading.
+  A session written as ordinary text keeps the governing-heading rule: a
+  sub-heading with no year between a year heading and the session still
+  breaks it.
 - **Only year on the page.** Otherwise (the governing heading states no
   year, or there is none) the whole prepared page states exactly one year
   in the broad reading, the date is in it, and the excerpt is the nearest

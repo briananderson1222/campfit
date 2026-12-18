@@ -213,6 +213,42 @@ describe('the nearest heading only', () => {
   });
 });
 
+describe('a list written as headings', () => {
+  // Every line of a session is a heading, so the heading nearest a date is its label.
+  const A = 'Tue., June 15 – Mon., July 12 (28 Days)';
+  const B = 'Thu., July 15 – Tue., Aug. 10 (27 Days)';
+  const CARDS = ['## Kayitz 2027 Dates & Rates', '#### Session 2 now ends one day later.', '## Session 1', '## Date:', `## ${A}`, '## Tuition:', '## $6,600',
+    '## Session 2', '## Date:', `## ${B}`, '## Cancellation policy', 'Cancel for any reason until March 1, 2027.', '## Referral program', 'Runs from September 1, 2025 – April 1, 2026.'];
+  const both = [...session('2027-06-15', '2027-07-12', A), ...session('2027-07-15', '2027-08-10', B)];
+
+  it('takes the year of the heading over the list, though labels sit between and the page states other years', async () => {
+    const { item } = await extract(CARDS, both);
+    expect(item.schedules.map((s) => [s.startDate, s.endDate, s.yearCitation?.excerpt])).toEqual([
+      ['2027-06-15', '2027-07-12', '## Kayitz 2027 Dates & Rates'],
+      ['2027-07-15', '2027-08-10', '## Kayitz 2027 Dates & Rates'],
+    ]);
+  });
+
+  it('is refused when another year is stated between that heading and the session', async () => {
+    const { item } = await extract([...CARDS.slice(0, 2), 'Same weeks as 2026.', ...CARDS.slice(2)], both);
+    expect(item.schedules).toEqual([]);
+    expect(yearNote(item)).toContain('the heading over it states none');
+  });
+
+  it('is refused when a higher heading closes the year heading’s section, or the model gave another year', async () => {
+    const closed = await extract(['## Kayitz 2027 Dates & Rates', '# Winter retreats', '## Date:', `## ${A}`, 'Founded in 2019.'], session('2027-06-15', '2027-07-12', A));
+    expect(closed.item.schedules).toEqual([]);
+    const other = await extract(CARDS, [...session('2026-06-15', '2026-07-12', A), ...session('2027-07-15', '2027-08-10', B)]);
+    expect(other.item.schedules).toEqual([]);
+    expect(yearNote(other.item)).toContain('its year (2026) is not the year the heading over its list ("## Kayitz 2027 Dates & Rates") states (2027)');
+  });
+
+  it('leaves a session written as ordinary text to the nearest heading only', async () => {
+    const { item } = await extract(['## 2027 Camp Dates', '### Teen weeks', W1, 'Founded in 2019.'], session('2027-06-14', '2027-06-18', W1));
+    expect(item.schedules).toEqual([]);
+  });
+});
+
 describe('a range across a year boundary', () => {
   const LINE = 'Winter week: December 28 - January 3';
 

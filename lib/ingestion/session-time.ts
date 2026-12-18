@@ -162,12 +162,21 @@ export function timesStatedIn(text: string): Set<string> {
  * Whether `text` states exactly one range, and it is `start`–`end`. A text
  * with two ranges ("half day 9-12, full day 9-3") does not say which one a
  * session has.
+ *
+ * What a line puts in parentheses is an aside. "9 a.m. to 4 p.m. (optional
+ * before and/or after care 7:30-9 a.m. and/or 4-5:30 p.m.)" states the day
+ * as 9 to 4 and mentions care on the side, so its one range is the one
+ * outside the parentheses. A line whose ranges are all inside parentheses,
+ * or with two outside, still does not say which is the session's.
  */
 export function textStatesOnlyRange(start: unknown, end: unknown, text: string): boolean {
   const s = canonicalTime(start);
   const e = canonicalTime(end);
+  if (s === null || e === null) return false;
+  const only = (ranges: StatedRange[]) => ranges.length === 1 && ranges[0]!.start === s && ranges[0]!.end === e;
   const { ranges } = readTimes(text);
-  return s !== null && e !== null && ranges.length === 1 && ranges[0]!.start === s && ranges[0]!.end === e;
+  if (only(ranges)) return true;
+  return ranges.length > 1 && /\([^()]*\)/.test(text) && only(readTimes(text.replace(/\([^()]*\)/g, " ")).ranges);
 }
 
 /** Minutes after midnight of a time in the stored spelling (`9:00 AM`). */
