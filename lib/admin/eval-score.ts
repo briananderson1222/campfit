@@ -127,7 +127,7 @@ export class EvalRequestError extends Error {}
 export function providerFailure(error: unknown): string | null {
   const text = error instanceof Error ? error.message : String(error ?? '');
   if (/Provider authentication failed/i.test(text)) return 'The provider refused the key.';
-  if (/Provider rejected the request/i.test(text)) return 'The provider rejected the request. It may not know this model name.';
+  if (/Provider rejected the request/i.test(text)) return 'The provider rejected the request. Check that the account can use this model and has credit.';
   if (/Provider rate limit/i.test(text)) return 'The provider’s rate limit was reached.';
   if (/Provider unavailable/i.test(text)) return 'The provider was unavailable.';
   return null;
