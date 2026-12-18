@@ -1,3 +1,4 @@
+import { plainLabel } from "./plain-label";
 /**
  * traverse-recrawl-adapter.ts — the per-camp traverse-backed extraction
  * adapter for RE-crawling one already-known camp (traverse-recrawl-cutover
@@ -378,8 +379,9 @@ function nameWords(name: string): string[] {
  * the same heading read once per part of a long page, or the camp's named
  * sessions and grade bands ("Winter Camp A", "3rd-5th Grades | Junior Chef
  * Summer Camp"). On a page no other listing uses, those are one camp. Returns
- * it, or nothing when any named item does not carry this camp's whole name,
- * since then the page is not this camp's alone.
+ * it, or nothing when no item carries this camp's whole name and the page
+ * does not list numbered sessions. Items with another program's name are
+ * left out.
  *
  * Rows stay whole: a session keeps its own dates and hours, an age band its
  * own limits, a price its own unit. A named session keeps its name as its
@@ -390,12 +392,21 @@ function nameWords(name: string): string[] {
 export function combineOwnPageItems(items: AssembledItem[], campName: string): AssembledItem | undefined {
   const target = nameWords(campName);
   if (!target.length) return;
-  const named = items.filter(item => typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused);
+  const everyNamed = items.filter(item => typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused);
+  const own = (name: string[]) => name.join(" ") === target.join(" ");
+  const carries = (name: string[]) => ` ${name.join(" ")} `.includes(` ${target.join(" ")} `);
+  // "Session 1A", "Week 3", "Session 2 (A+B)": a session of whatever camp the page is about.
+  const session = (item: AssembledItem) => /^(?:session|week|wk|term|block)\s*#?\s*\d+[a-z]?(?:\s*\([^)]*\))?$/i.test(String(item.scalars.name!.candidateValue).trim());
+  // Sessions may go by a number alone. An item with any other name is
+  // another program and is left out, as it is when one item matches the
+  // listing exactly.
+  const numberedSessions = everyNamed.filter(session);
+  // A page of numbered sessions is this camp's dates page even when no item
+  // repeats the camp's name, so long as it gives at least two of them.
+  if (!everyNamed.some(item => carries(nameWords(String(item.scalars.name!.candidateValue)))) && numberedSessions.length < 2) return;
+  const named = everyNamed.filter(item => session(item) || carries(nameWords(String(item.scalars.name!.candidateValue))));
   if (named.length < 2 || named.some(item => item.multiProgram)) return;
   const words = named.map(item => nameWords(String(item.scalars.name!.candidateValue)));
-  const own = (name: string[]) => name.join(" ") === target.join(" ");
-  // Every item must carry this camp's whole name, alone or with more around it.
-  if (!words.every(name => ` ${name.join(" ")} `.includes(` ${target.join(" ")} `))) return;
   const repeated = words.every(own);
 
   const first = named[0];
@@ -421,6 +432,8 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     }
   }
   const union = <Row>(rows: Row[][]) => rows.flat().filter((row, index, all) => all.findIndex(other => sameRow(other, row)) === index);
+  // The same session or fee read from two parts of the page is one. Where it was quoted from does not matter.
+  const once = <Row>(rows: Row[], what: (row: Row) => unknown) => rows.filter((row, index) => rows.findIndex(other => sameRow(what(other), what(row))) === index);
   // A list one item could not read in full would replace the listing's whole
   // list on approval. Leave such a list out, as a single item would.
   const withheld = (pattern: RegExp) => named.some(item => item.operatorWarnings.some(warning => pattern.test(warning)));
@@ -429,7 +442,9 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   // A named session whose dates were not read leaves the list short without
   // saying so. A short list would replace the listing's sessions on approval,
   // so it may only fill a listing that has none.
-  const unread = !repeated && named.some(item => !item.schedules.length && !item.partialSchedules?.length);
+  // On a page of numbered sessions, an item that only names the camp is its heading, not a session.
+  const heading = (item: AssembledItem) => numberedSessions.length >= 2 && !session(item);
+  const unread = !repeated && named.some(item => !heading(item) && !item.schedules.length && !item.partialSchedules?.length);
   const partial = unread || named.some(item => item.partialSchedules?.length);
   const note = repeated
     ? `The page gave this camp's details in ${named.length} parts. They were combined. Check each value against the page.`
@@ -443,9 +458,13 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
       .filter((row, index, all) => all.findIndex(other => sameRow(
         [other.minAge, other.maxAge, other.minGrade ?? null, other.maxGrade ?? null],
         [row.minAge, row.maxAge, row.minGrade ?? null, row.maxGrade ?? null])) === index),
-    schedules: partial || withheld(/^(Schedule|sessions) change withheld/) ? [] : union(sessions),
+    schedules: partial || withheld(/^(Schedule|sessions) change withheld/) ? []
+      : once(union(sessions), row => [row.displayLabel ?? plainLabel(row.label), row.startDate, row.endDate, row.startTime, row.endTime]),
     ...(partial ? { partialSchedules: union(named.map((item, index) => item.partialSchedules ?? sessions[index])) } : {}),
-    pricing: withheld(/pric\w* (change )?withheld/i) ? [] : union(named.map(item => item.pricing)),
+    // A fee under a named session is that session's fee. Say whose it is.
+    pricing: withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => item.pricing.map(row =>
+      repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${plainLabel(row.label)}`.slice(0, 160) }))),
+      row => [row.displayLabel ?? plainLabel(row.label), row.amount, row.unit]),
     campTypes: union(named.map(item => item.campTypes)),
     categories: union(named.map(item => item.categories)),
     refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),

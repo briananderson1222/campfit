@@ -254,7 +254,9 @@ export interface AssembledItem {
    * camp's whole price list (review-apply deletes and re-inserts), so a
    * partial list would delete the tiers that could not be extracted.
    */
-  pricing: { amount: number; unit: PricingUnit; label: string; locator: string; confidence?: number }[];
+  pricing: { amount: number; unit: PricingUnit; label: string; locator: string; confidence?: number;
+    /** Whose fee this is, when the row came from one named session of a combined camp. `label` stays the citation. */
+    displayLabel?: string }[];
   /**
    * Values the provider proposed that failed their field's type check (an
    * enum member outside the allowed set, a date with no year), keyed by item
@@ -632,6 +634,25 @@ function rowConfidence(row: Map<string, FieldProposal>): number | undefined {
  *    page-wide time applied to every session.
  * When in doubt, the time is left out; nothing is filled in from a usual day.
  */
+/**
+ * The page text from the start of one citation to the end of another, when
+ * the second begins on the line straight after the first (blank lines aside).
+ * The result is an exact slice of the prepared text with its own locator.
+ */
+function neighbouringLines(first: FieldProposal, second: FieldProposal, preparedText: string | undefined): { excerpt: string; locator: string } | null {
+  const span = (locator: string) => {
+    const match = /^chars:(\d+)-(\d+)$/.exec(locator);
+    return match ? [Number(match[1]), Number(match[2])] as const : null;
+  };
+  const a = span(first.locator);
+  const b = span(second.locator);
+  if (!preparedText || !a || !b || a[1] > b[0]) return null;
+  const between = preparedText.slice(a[1], b[0]);
+  if (between.trim() !== "" || !between.includes("\n") || between.length > 8) return null;
+  if (first.excerpt.includes("\n") || second.excerpt.includes("\n")) return null;
+  return { excerpt: preparedText.slice(a[0], b[1]), locator: `chars:${a[0]}-${b[1]}` };
+}
+
 function assignSessionTimes(
   rows: readonly { row: Map<string, FieldProposal>; dateParts: Map<string, FieldProposal>; label: string }[],
   undatedTimes: readonly Map<string, FieldProposal>[],
@@ -649,6 +670,14 @@ function assignSessionTimes(
       return;
     }
     if (start.excerpt !== end.excerpt || start.locator !== end.locator) {
+      // "From: 1:00 pm" and "Until: 4:00 pm" on neighbouring lines are one
+      // statement of the day's hours. Cite the two lines together, as the
+      // page has them, and check that text like any other.
+      const joined = neighbouringLines(start, end, preparedText);
+      if (joined && textStatesOnlyRange(start.candidateValue, end.candidateValue, joined.excerpt)) {
+        pairs.push({ start: { ...start, ...joined }, end: { ...end, ...joined } });
+        return;
+      }
       notes.push(`"${label}": the start and end time are cited from different text ("${start.excerpt}", "${end.excerpt}")`);
       return;
     }
@@ -700,6 +729,18 @@ function assignSessionTimes(
     if (sessionLineSet.has(index)) return;
     for (const range of readTimes(preparedText.slice(line.start, line.end)).ranges) outside.set(`${range.start}|${range.end}`, index);
   });
+
+  // One session, one stated time, and no other time anywhere on the page:
+  // the time is that session's, wherever on the page it sits.
+  // The session's dates must be placed on the page, and the time must not
+  // read as office hours.
+  if (rows.length === 1 && pairs.length === 1 && sessionLines[0]!.size > 0) {
+    const span = spanOf(pairs[0]!.start.locator);
+    if (span && !NOT_CAMP_DAY_RE.test(preparedText.slice(span[0], span[1]))
+        && readTimes(preparedText.slice(0, span[0]) + "\n" + preparedText.slice(span[1])).times.size === 0) {
+      return { times: [pairs[0]!], notes };
+    }
+  }
 
   const own = new Map<number, Pair>();
   let general: (Pair & { pageWideLine: string }) | null = null;
