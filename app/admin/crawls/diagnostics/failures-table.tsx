@@ -52,6 +52,8 @@ function recommendation(kind: string, pending: boolean) {
       return pending
         ? 'The page loaded, but the crawler could not read the program details. Check the source before replacing the proposal.'
         : 'The page loaded. Check the program link and try a focused retry. If it fails again, enter confirmed details in the camp editor.';
+    case 'NOT_ATTEMPTED':
+      return 'The crawl ran out of time before reading this listing. Nothing is wrong with the page. Crawl it again.';
     case 'MISSING_PAGE':
       return 'Save the current program link, then retry.';
     case 'BLOCKED':

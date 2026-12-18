@@ -353,6 +353,7 @@ export function cleanAnswer(value: unknown) {
 type Kind = ReturnType<typeof classifyError>;
 
 const KIND_EXPLANATION: Partial<Record<Kind, string>> = {
+  NOT_ATTEMPTED: 'the crawl ran out of time before reading this listing',
   BLOCKED: 'the site refused the automated request',
   NOT_TEXT: 'the saved address is a file with no text to read, such as an image or a scanned PDF',
   ROBOTS_BLOCKED: "the site's robots rules do not allow automated reads",
@@ -375,6 +376,7 @@ const KIND_EXPLANATION: Partial<Record<Kind, string>> = {
 };
 
 const KIND_NEXT: Partial<Record<Kind, string>> = {
+  NOT_ATTEMPTED: 'Crawl the listing again.',
   BLOCKED: 'Open the site in a browser, then use a screenshot or pasted page text.',
   NOT_TEXT: 'Open the file, then use a screenshot of it or its pasted text.',
   ROBOTS_BLOCKED: 'Do not retry automatically. Open the site in a browser, then use a screenshot or pasted page text.',

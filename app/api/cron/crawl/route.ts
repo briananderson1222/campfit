@@ -51,6 +51,8 @@ export async function GET(request: Request) {
     // recrawled from here fails closed with traverse's typed `invalid-config`
     // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
     const run = await runCrawlPipeline({
+    // Stopped at maxDuration wherever it is: leave time to log what was not reached.
+    finishBy: Date.now() + 270_000,
       campIds,
       ...(dateIds.size ? {
         dateChecks: { ids: dateIds, captures: new Map() },

@@ -130,6 +130,12 @@ When a page gives no sessions and links to a page named for dates or rates, the 
 
 A listing with further pages keeps this reader when `LOOKOUT_RECRAWL=1`; Lookout watches one address per listing.
 
+## A crawl started from the website has a time limit
+
+The website's crawl routes are stopped at five minutes wherever they are. A dense page can be read up to three times (once, once more with the largest answer, then in parts), which is more than that. A run that was cut off mid-read stayed "running", and the listings after it were never explained.
+
+Those routes now tell the crawl when it must be done (`CrawlOptions.finishBy`, [crawl-pipeline.ts](../lib/ingestion/crawl-pipeline.ts)). No listing and no further pass over a page is started without time to finish, a read's own deadline is cut to what is left, and each listing the run did not reach is logged as **Not reached** (`NOT_ATTEMPTED`) with the instruction to crawl it again. The daily refresh on the workflow runner has no such limit and reads everything.
+
 ## A page saved under an earlier year's address
 
 Providers publish each summer on its own page: `/summer-camps-2025`, then `/summer-camps-2027`. A listing keeps the address it was given. When that address names one earlier year in its path, a crawl asks once for the same address with this season's year ([season-page.ts](../lib/ingestion/season-page.ts)), under the rules of any page. If the site has it and the page's own title or main heading states this season's year, the crawl log names it and says to set it as the camp's website. Nothing is read from it, and the listing's address is never changed by a crawl.

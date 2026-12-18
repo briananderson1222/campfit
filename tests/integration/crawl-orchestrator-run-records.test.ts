@@ -81,7 +81,7 @@ vi.mock('@/lib/ingestion/traverse-pipeline', async (importOriginal) => {
   };
 });
 
-import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { OUT_OF_TIME, runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { getCrawlRun } from '@/lib/admin/crawl-repository';
 import { getUncrawlableCamps, getUnassignedSourceFailures } from '@/lib/admin/crawl-failure-repository';
 import type { IngestionSourceConfig } from '@/lib/ingestion/sources';
@@ -273,6 +273,28 @@ describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () =
     const seen = Object.fromEntries(Object.entries(ids).map(([name, id]) => [name, prior.get(id)]));
     // Complete, read since the fix, or already waiting on a reviewer: the unchanged page is skipped as before.
     expect(seen).toEqual({ complete: 'sha256:same', undated: null, unpriced: null, recent: 'sha256:same', reviewing: 'sha256:same' });
+  });
+
+  it('with a finishing time, reads what it has time for and logs each listing it did not reach', async () => {
+    const first = await seedCamp({ name: 'Reached Camp', websiteUrl: 'https://reached.example.test/' });
+    const second = await seedCamp({ name: 'Not Reached Camp', websiteUrl: 'https://late.example.test/' });
+    const seen: { campId: string; extractionTimeoutMs?: number }[] = [];
+    let finishBy = Date.now() + 100_000;
+    runTraverseRecrawlForCamp.mockImplementation(async (options: { campId: string; extractionTimeoutMs?: number }) => {
+      seen.push({ campId: options.campId, extractionTimeoutMs: options.extractionTimeoutMs });
+      // The first read uses up the run's time.
+      finishBy = Date.now();
+      return errorRecrawlResult('fixture-first-read');
+    });
+    const run = await runCrawlPipeline({ triggeredBy: 'test:finish-by', trigger: 'MANUAL', campIds: [first, second], concurrency: 1, get finishBy() { return finishBy; } });
+    expect(seen.map((read) => read.campId)).toEqual([first]);
+    // A read's own deadline is cut to what the run has left.
+    expect(seen[0]!.extractionTimeoutMs).toBeGreaterThan(10_000);
+    expect(seen[0]!.extractionTimeoutMs).toBeLessThanOrEqual(80_000);
+    const { rows: [saved] } = await pool.query(`SELECT status, "processedCamps", "errorLog" FROM "CrawlRun" WHERE id=$1`, [run.id]);
+    expect(saved.status).not.toBe('RUNNING');
+    expect(saved.processedCamps).toBe(2);
+    expect(saved.errorLog.find((entry: { campId: string }) => entry.campId === second).error).toBe(OUT_OF_TIME);
   });
 
   it('reads a status saved for a finished season as unknown, so a fresh read proposes the current one', async () => {
