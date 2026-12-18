@@ -426,7 +426,11 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   const withheld = (pattern: RegExp) => named.some(item => item.operatorWarnings.some(warning => pattern.test(warning)));
   const sessions = named.map((item, index) => item.schedules.map(row =>
     repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: String(item.scalars.name!.candidateValue).trim() }));
-  const partial = named.some(item => item.partialSchedules?.length);
+  // A named session whose dates were not read leaves the list short without
+  // saying so. A short list would replace the listing's sessions on approval,
+  // so it may only fill a listing that has none.
+  const unread = !repeated && named.some(item => !item.schedules.length && !item.partialSchedules?.length);
+  const partial = unread || named.some(item => item.partialSchedules?.length);
   const note = repeated
     ? `The page gave this camp's details in ${named.length} parts. They were combined. Check each value against the page.`
     : `The page lists ${named.length} named sessions of this camp: ${named.map(item => String(item.scalars.name!.candidateValue).trim()).join(", ")}. Each became a session. Check each one against the page.`;
@@ -436,13 +440,14 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     conflictingValues,
     ageGroups: withheld(/^(Eligibility|Age group) change withheld/) ? [] : union(named.map(item => item.ageGroups)),
     schedules: partial || withheld(/^(Schedule|sessions) change withheld/) ? [] : union(sessions),
-    ...(partial ? { partialSchedules: union(named.map(item => item.partialSchedules ?? item.schedules)) } : {}),
+    ...(partial ? { partialSchedules: union(named.map((item, index) => item.partialSchedules ?? sessions[index])) } : {}),
     pricing: withheld(/pric\w* (change )?withheld/i) ? [] : union(named.map(item => item.pricing)),
     campTypes: union(named.map(item => item.campTypes)),
     categories: union(named.map(item => item.categories)),
     refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),
     droppedEntries: [...named.flatMap(item => item.droppedEntries), note],
-    operatorWarnings: [...new Set(named.flatMap(item => item.operatorWarnings))],
+    operatorWarnings: [...new Set([...named.flatMap(item => item.operatorWarnings),
+      ...(unread ? ["sessions change withheld: the dates of at least one named session on the page could not be read."] : [])])],
     warnings: [...new Set(named.flatMap(item => item.warnings))],
     allProposals: named.flatMap(item => item.allProposals),
   };

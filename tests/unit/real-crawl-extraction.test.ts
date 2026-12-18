@@ -330,6 +330,18 @@ describe("repeated single-program headings on long pages", () => {
       expect(selectTargetItem(items, "Winter Camp", true)).toHaveProperty("reason", "ambiguous-multi-item");
     });
 
+    it("never proposes a session list when one named session's dates were not read", () => {
+      const items = assembleItems([
+        name("a", 0, "Winter Camp A"), ...session("a", 0, "2026-12-21", "2026-12-23", "December 21-23, 2026"),
+        name("a", 1, "Winter Camp B"), fact("a", 1, "items[].city", "Denver", "Denver"),
+      ]);
+      const item = combineOwnPageItems(items, "Winter Camp")!;
+      // Approving a list replaces the listing's sessions, so a short one is held back.
+      expect(item.schedules).toEqual([]);
+      expect(item.partialSchedules).toMatchObject([{ displayLabel: "Winter Camp A", startDate: "2026-12-21" }]);
+      expect(item.operatorWarnings.join(" ")).toContain("sessions change withheld");
+    });
+
     it("joins one camp read in parts of a long page, the first statement standing", () => {
       const camp = "Nike Basketball Camp Regis University";
       const items = assembleItems([
