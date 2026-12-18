@@ -277,3 +277,98 @@ describe("a page with one session written as labelled lines", () => {
       .toEqual([["2027-08-09", null, null]]);
   });
 });
+
+describe("rates listed under each session", () => {
+  const weeks = ["June 15 - July 4, 2027", "July 6 - July 25, 2027", "July 27 - August 8, 2027"];
+  const grades = ["Fall 2027 Grade 5th - 10th", "Fall 2027 Grade 2nd - 6th", "Fall 2027 Grade 11th"];
+  const page = (rates: string[][]) => "# Dates & Rates\n\n" + weeks
+    .map((dates, index) => `## Session ${index + 1}\n\n${dates}\n\n${grades[index]}\n\nRates\n\n${rates[index]!.join("\n\n")}\n\n`).join("");
+  const read = (text: string, fees: string[][], units: (string | null)[] = [], bands: [number, number][] = []) => {
+    const where = (excerpt: string, from = 0) => { const i = text.indexOf(excerpt, from); return { at: i, locator: `chars:${i}-${i + excerpt.length}` }; };
+    const fact = (fieldPath: string, row: number | null, candidateValue: unknown, excerpt: string, locator: string) =>
+      ({ fieldPath, pathIndices: row === null ? [0] : [0, row], candidateValue, provenance: { excerpt, locator }, extractor: "test" });
+    let row = 0;
+    const amounts = fees.flatMap((session, index) => {
+      const start = text.indexOf(weeks[index]!);
+      return session.map((fee) => {
+        const { locator } = where(fee, start);
+        const facts = [fact("items[].pricing[].amount", row, Number(fee.replace(/^\$(\d+).*$/, "$1")), fee, locator)];
+        if (units[row]) facts.push(fact("items[].pricing[].unit", row, units[row], fee, locator));
+        row++;
+        return facts;
+      }).flat();
+    });
+    const [item] = assembleItems([
+      fact("items[].name", null, "Shwayder Camp", "Dates & Rates", where("Dates & Rates").locator),
+      ...weeks.flatMap((line, index) => [
+        fact("items[].schedules[].startDate", index, ["2027-06-15", "2027-07-06", "2027-07-27"][index], line, where(line).locator),
+        fact("items[].schedules[].endDate", index, ["2027-07-04", "2027-07-25", "2027-08-08"][index], line, where(line).locator),
+      ]),
+      ...amounts,
+      ...bands.flatMap(([min, max], index) => {
+        const { locator } = where(grades[index]!.replace("Fall 2027 ", ""), text.indexOf(weeks[index]!));
+        const excerpt = grades[index]!.replace("Fall 2027 ", "");
+        return [fact("items[].ageGroups[].minGrade", index, min, excerpt, locator), fact("items[].ageGroups[].maxGrade", index, max, excerpt, locator)];
+      }),
+    ] as never, { preparedText: text });
+    return item!;
+  };
+  const tiers = [["$6015 Standard", "$5215 Temple Emanuel Member"], ["$6015 Standard", "$5215 Temple Emanuel Member"], ["$4600 Standard", "$3975 Temple Emanuel Member"]];
+
+  it("names each session's rates for the session and the tier", () => {
+    const item = read(page(tiers), tiers);
+    expect(item.pricing.map((fee) => [fee.amount, fee.unit, fee.displayLabel])).toEqual([
+      [6015, "PER_SESSION", `${sessionLabel(weeks[0]!, "2027-06-15", "2027-07-04")} · Standard`],
+      [5215, "PER_SESSION", `${sessionLabel(weeks[0]!, "2027-06-15", "2027-07-04")} · Temple Emanuel Member`],
+      [6015, "PER_SESSION", `${sessionLabel(weeks[1]!, "2027-07-06", "2027-07-25")} · Standard`],
+      [5215, "PER_SESSION", `${sessionLabel(weeks[1]!, "2027-07-06", "2027-07-25")} · Temple Emanuel Member`],
+      [4600, "PER_SESSION", `${sessionLabel(weeks[2]!, "2027-07-27", "2027-08-08")} · Standard`],
+      [3975, "PER_SESSION", `${sessionLabel(weeks[2]!, "2027-07-27", "2027-08-08")} · Temple Emanuel Member`],
+    ]);
+    expect(item.operatorWarnings.join(" ")).toContain("6 rates were read under their sessions (2 a session)");
+  });
+
+  it("proposes none when rates were read under only some sessions", () => {
+    const item = read(page(tiers), [tiers[0]!, tiers[1]!, []]);
+    expect(item.pricing).toEqual([]);
+    expect(item.operatorWarnings.join(" ")).toContain("Rates were read under 2 of 3 sessions. None is proposed.");
+  });
+
+  it("leaves rates alone when an amount under a session was not read, a name is a period or extra, or a unit was stated", () => {
+    const extra = tiers.map((rates) => [...rates, "$350 deposit"]);
+    expect(read(page(extra), tiers).pricing).toEqual([]);
+    const weekly = tiers.map(([standard]) => [standard!, "$500 per week"]);
+    expect(read(page(weekly), weekly).pricing).toEqual([]);
+    const stated = read(page(tiers), tiers, ["PER_SESSION", null, "PER_SESSION", null, "PER_SESSION", null]);
+    expect(stated.pricing.every((fee) => fee.displayLabel === undefined)).toBe(true);
+  });
+});
+
+describe("grades listed under each session", () => {
+  it("are that session's, and the camp's age groups stay as read", async () => {
+    const text = "# Dates & Rates\n\n" + ["June 15 - July 4, 2027", "July 6 - July 25, 2027"].map((dates, i) =>
+      `## Session ${i + 1}\n\n${dates}\n\n${["Grade 5th - 10th", "Grade 2nd - 6th"][i]}\n\n`).join("");
+    const where = (excerpt: string) => { const i = text.indexOf(excerpt); return `chars:${i}-${i + excerpt.length}`; };
+    const fact = (fieldPath: string, row: number | null, candidateValue: unknown, excerpt: string) =>
+      ({ fieldPath, pathIndices: row === null ? [0] : [0, row], candidateValue, provenance: { excerpt, locator: where(excerpt) }, extractor: "test" });
+    const facts = [
+      fact("items[].name", null, "Shwayder Camp", "Dates & Rates"),
+      fact("items[].schedules[].startDate", 0, "2027-06-15", "June 15 - July 4, 2027"), fact("items[].schedules[].endDate", 0, "2027-07-04", "June 15 - July 4, 2027"),
+      fact("items[].schedules[].startDate", 1, "2027-07-06", "July 6 - July 25, 2027"), fact("items[].schedules[].endDate", 1, "2027-07-25", "July 6 - July 25, 2027"),
+      fact("items[].ageGroups[].minGrade", 0, 5, "Grade 5th - 10th"), fact("items[].ageGroups[].maxGrade", 0, 10, "Grade 5th - 10th"),
+      fact("items[].ageGroups[].minGrade", 1, 2, "Grade 2nd - 6th"), fact("items[].ageGroups[].maxGrade", 1, 6, "Grade 2nd - 6th"),
+    ];
+    const [item] = assembleItems(facts as never, { preparedText: text });
+    expect(item!.schedules.map((s) => [s.startDate, s.minGrade, s.maxGrade])).toEqual([["2027-06-15", 5, 10], ["2027-07-06", 2, 6]]);
+    expect(item!.ageGroups.map((g) => [g.minGrade, g.maxGrade])).toEqual([[5, 10], [2, 6]]);
+    // One session without its own grade line: none is given grades.
+    const [partial] = assembleItems(facts.slice(0, 7) as never, { preparedText: text });
+    expect(partial!.schedules.every((s) => s.minGrade === undefined)).toBe(true);
+    // Each session the same: that is the camp's range, not each session's.
+    const same = text.replace("Grade 2nd - 6th", "Grade 5th - 10th");
+    const [alike] = assembleItems(facts.map((f) => f.provenance.excerpt === "Grade 2nd - 6th"
+      ? { ...f, candidateValue: f.fieldPath.endsWith("minGrade") ? 5 : 10, provenance: { excerpt: "Grade 5th - 10th", locator: `chars:${same.lastIndexOf("Grade 5th")}-${same.lastIndexOf("Grade 5th") + 16}` } }
+      : f) as never, { preparedText: same });
+    expect(alike!.schedules.every((s) => s.minGrade === undefined)).toBe(true);
+  });
+});

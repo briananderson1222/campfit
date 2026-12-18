@@ -400,7 +400,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', s.id, 'label', s.label, 'startDate', s."startDate"::text, 'endDate', s."endDate"::text,
                  'startTime', s."startTime", 'endTime', s."endTime", 'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
-               ) ORDER BY s."startDate" ASC NULLS LAST, s.label ASC, s.id ASC)
+               ) || jsonb_strip_nulls(jsonb_build_object('minGrade', s."minGrade", 'maxGrade', s."maxGrade", 'minAge', s."minAge", 'maxAge', s."maxAge"))
+                 ORDER BY s."startDate" ASC NULLS LAST, s.label ASC, s.id ASC)
                  FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL), '[]') AS "schedules",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', pr.id, 'label', pr.label, 'amount', pr.amount::float, 'unit', pr.unit,
@@ -437,7 +438,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', s.id, 'label', s.label, 'startDate', s."startDate"::text, 'endDate', s."endDate"::text,
                  'startTime', s."startTime", 'endTime', s."endTime", 'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
-               ) ORDER BY s."startDate" ASC NULLS LAST, s.label ASC, s.id ASC)
+               ) || jsonb_strip_nulls(jsonb_build_object('minGrade', s."minGrade", 'maxGrade', s."maxGrade", 'minAge', s."minAge", 'maxAge', s."maxAge"))
+                 ORDER BY s."startDate" ASC NULLS LAST, s.label ASC, s.id ASC)
                  FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL), '[]') AS "schedules",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', pr.id, 'label', pr.label, 'amount', pr.amount::float, 'unit', pr.unit,

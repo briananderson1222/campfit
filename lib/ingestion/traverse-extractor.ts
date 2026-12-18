@@ -39,6 +39,7 @@ import type {
 import type { FieldDiff, ProposedChanges } from "@/lib/admin/types";
 import { CAMP_TARGET_SCHEMA, CAMP_FIELD_HINTS, ITEM_FIELD_PATHS } from "./traverse-schema";
 import { assembleItems, meanReportedConfidence, type AssembledItem } from "./traverse-item-grouping";
+import { sessionAges } from "./traverse-diff-inputs";
 import { plainLabel, scheduleRowCitation, sessionLabel } from "./traverse-diff-inputs";
 import { describeIncompleteness, extractionIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import { normalizeScalar, projectProvenance } from "./diff-policy";
@@ -166,6 +167,7 @@ export function itemToProposedChanges(
         endTime: s.endTime,
         earlyDropOff: null,
         latePickup: null,
+        ...sessionAges(s),
       })),
       ...reportedConfidence(meanReportedConfidence(item.schedules.map((s) => s.confidence))),
       mode: "add_items",

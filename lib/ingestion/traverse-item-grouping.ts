@@ -53,7 +53,7 @@ import type { ExtractionProposal } from "@kontourai/traverse";
 import type { PricingUnit } from "@/lib/types";
 import { isValidHttpUrl } from "@/lib/admin/onboarding-validation";
 import { citesGrades, gradeEvidenceMatches } from "./grade-evidence";
-import { sessionLabel } from "./plain-label";
+import { plainLabel, sessionLabel } from "./plain-label";
 import { validAgeBounds } from "@/lib/age-bounds";
 import { assignGlobalItemIndices, hasMixedItemIndices } from "./traverse-item-indices";
 export { assignGlobalItemIndices } from "./traverse-item-indices";
@@ -254,6 +254,15 @@ export interface AssembledItem {
     yearCitation?: YearCitation;
     /** Short title for an identified booking option. The full heading remains the citation. */
     displayLabel?: string;
+    /**
+     * Who this session is for, when the page states it under this session
+     * alone ("Session 1A ... Fall 2027 Grade 2nd - 6th"). Absent otherwise:
+     * the camp's age groups apply.
+     */
+    minGrade?: number | null;
+    maxGrade?: number | null;
+    minAge?: number | null;
+    maxAge?: number | null;
     label: string;
     locator: string;
     confidence?: number;
@@ -929,6 +938,52 @@ function textUnderEachSession(
   return blocks;
 }
 
+/** Words that make a rate something other than the session's price: a period, an extra, a part payment or a discount. */
+const NOT_A_SESSION_RATE = /\b(?:per|each|every|weekly|daily|hourly|monthly|weeks?|days?|hours?|months?|nights?|deposit|registration|materials?|supply|supplies|lunch|extended|aftercare|before care|after care|discount|sibling|early|late|from|starting|up to|payment|installment)\b|\//i;
+
+/**
+ * Rates a page lists under each session, more than one a session: "Session 1
+ * ... Rates $6015 Standard $5215 Temple Emanuel Member". A session's rates
+ * count only when every dollar amount under it was read as a fee with no
+ * unit, each names a different tier, and no name says it is something other
+ * than the session's price. Either every session has its rates, or none is
+ * proposed (`withheld` counts them): rates for two sessions of nine would
+ * read as if the rest had none. `skip` is rows already counted as withheld.
+ */
+function sessionTiers(
+  rows: readonly Map<string, FieldProposal>[],
+  under: readonly { from: number; to: number; text: string }[] | null,
+  sessions: number,
+): { byRow: Map<Map<string, FieldProposal>, { session: number; name: string }>; skip: Set<Map<string, FieldProposal>>; withheld: number; sessions: number } {
+  const none = { byRow: new Map(), skip: new Set<Map<string, FieldProposal>>(), withheld: 0, sessions: 0 };
+  if (!under) return none;
+  const bySession = new Map<number, { row: Map<string, FieldProposal>; name: string }[]>();
+  for (const row of rows) {
+    const stated = row.get("amount");
+    // A rate with any unit, even one refused, is left to the unit rules.
+    if (!stated || stated.refused || row.has("unit") || parsePricingAmount(stated) === null) continue;
+    const at = /^chars:(\d+)-\d+$/.exec(stated.locator);
+    const session = at ? under.findIndex((block) => Number(at[1]) >= block.from && Number(at[1]) < block.to) : -1;
+    if (session < 0) continue;
+    const text = plainLabel(stated.excerpt);
+    const name = text.replace(/\$\s*\d[\d,]*(?:\.\d{2})?/, "").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").trim();
+    bySession.set(session, [...(bySession.get(session) ?? []), { row, name: dollarAmounts(text) === 1 ? name : "" }]);
+  }
+  const tiered = [...bySession].filter(([session, fees]) =>
+    fees.length >= 2 && dollarAmounts(under[session]!.text) === fees.length &&
+    fees.every((fee) => fee.name && !NOT_A_SESSION_RATE.test(fee.name)) &&
+    new Set(fees.map((fee) => fee.name.toLowerCase())).size === fees.length);
+  if (!tiered.length) return none;
+  if (tiered.length < sessions) {
+    const skip = new Set(tiered.flatMap(([, fees]) => fees.map((fee) => fee.row)));
+    return { byRow: new Map(), skip, withheld: skip.size, sessions: tiered.length };
+  }
+  return {
+    byRow: new Map(tiered.flatMap(([session, fees]) => fees.map((fee) => [fee.row, { session, name: fee.name }] as const))),
+    skip: new Set(), withheld: 0, sessions: tiered.length,
+  };
+}
+
 /**
  * A quoted fee that names the camp's price and no narrower unit: "Tuition:
  * $310", "Cost: $310". Anything that names a period, a person, an extra or a
@@ -1294,8 +1349,29 @@ export function assembleItems(
     // one amount and no other.
     const under = textUnderEachSession(datedRows, options.preparedText);
     const perSession: AssembledItem["pricing"] = [];
+    const tiers = sessionTiers(pricingResult.rows, under, datedRows.length);
+    if (tiers.withheld) {
+      droppedPricing += tiers.withheld;
+      operatorWarnings.push(
+        `Rates were read under ${tiers.sessions} of ${datedRows.length} sessions. None is proposed. Check the rates for each session.`,
+      );
+    }
     for (const row of pricingResult.rows) {
       if (row.size === 0) continue;
+      const tier = tiers.byRow.get(row);
+      if (tier) {
+        // One of several rates the page lists under this session alone
+        // ("$6015 Standard", "$5215 Member"): that session's, by its name.
+        const dated = datedRows[tier.session]!;
+        const stated = row.get("amount")!;
+        complete.push({
+          amount: parsePricingAmount(stated)!, unit: "PER_SESSION", label: stated.excerpt, locator: stated.locator,
+          displayLabel: `${sessionLabel(dated.label, dated.startDate, dated.endDate)} · ${tier.name}`.slice(0, 160),
+          ...withConfidence(rowConfidence(row)),
+        });
+        continue;
+      }
+      if (tiers.skip.has(row)) continue;
       // A fee is labelled by the text that states its amount. The unit may be
       // read from another line ("Total Camp Hours 145"), and that line is not
       // the fee's name.
@@ -1357,6 +1433,11 @@ export function assembleItems(
         );
       }
     }
+    if (tiers.byRow.size > 0) {
+      operatorWarnings.push(
+        `${tiers.byRow.size} rates were read under their sessions (${tiers.byRow.size / datedRows.length} a session) and proposed as each session's rate. The page gives no unit, so check they are not weekly or daily rates.`,
+      );
+    }
     const pricingRows = dedupeRows(complete, (row) => JSON.stringify([row.amount, row.unit, row.label, row.displayLabel ?? null]));
     for (const [family, result] of [["ageGroups", ageGroupRows], ["schedules", scheduleRows], ["pricing", pricingRows]] as const) {
       if (result.dropped > 0) warnings.push(`${family}: ${result.dropped} repeated entr${result.dropped === 1 ? "y" : "ies"} dropped`);
@@ -1370,6 +1451,29 @@ export function assembleItems(
       );
     }
     const pricing = droppedPricing > 0 ? [] : pricingRows.rows;
+
+    // Grades or ages stated under each session alone are that session's.
+    // Every session must have exactly one, read from text under it; the
+    // camp's age groups are proposed as they always were.
+    if (!invalidAges && under && grid === undefined) {
+      const bands = ageGroupResult.rows
+        .map((row) => ({
+          minAge: acceptedValue<number>(row.get("minAge")), maxAge: acceptedValue<number>(row.get("maxAge")),
+          minGrade: acceptedValue<number>(row.get("minGrade")), maxGrade: acceptedValue<number>(row.get("maxGrade")),
+          at: /^chars:(\d+)-\d+$/.exec(rowLocator(row)),
+        }))
+        .filter((band) => band.at && (band.minGrade !== null || band.minAge !== null));
+      const placed = datedRows.map((_, session) => bands.filter((band) =>
+        Number(band.at![1]) >= under[session]!.from && Number(band.at![1]) < under[session]!.to));
+      if (placed.every((found) => found.length === 1) && new Set(placed.map(([band]) => JSON.stringify([band!.minGrade, band!.maxGrade, band!.minAge, band!.maxAge]))).size > 1) {
+        placed.forEach(([band], session) => {
+          const row = completeSchedules[session]!;
+          if (band!.minGrade !== null && band!.maxGrade !== null) Object.assign(row, { minGrade: band!.minGrade, maxGrade: band!.maxGrade });
+          if (band!.minAge !== null && band!.maxAge !== null) Object.assign(row, { minAge: band!.minAge, maxAge: band!.maxAge });
+        });
+        operatorWarnings.push(`Each session's own grades or ages were read from the text under it. Check them against the page.`);
+      }
+    }
 
     const enumArrayResults: Record<EnumArraySchemaPath, EnumArrayEntry[]> = {
       campTypes: [],

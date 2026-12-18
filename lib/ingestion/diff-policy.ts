@@ -31,6 +31,11 @@ export interface ScheduleDomainValue {
   endTime: string | null;
   earlyDropOff: string | null;
   latePickup: string | null;
+  /** Present only for a session with its own grades or ages. */
+  minGrade?: number | null;
+  maxGrade?: number | null;
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 export interface PricingDomainValue {
@@ -85,6 +90,10 @@ export function projectScheduleDomain(value: unknown): ScheduleDomainValue {
     endTime: normalizedText(item.endTime),
     earlyDropOff: normalizedText(item.earlyDropOff),
     latePickup: normalizedText(item.latePickup),
+    // Only a session that has its own grades or ages compares them, so every
+    // other session's identity is what it was before they existed.
+    ...(normalizedNumber(item.minGrade) !== null ? { minGrade: normalizedNumber(item.minGrade), maxGrade: normalizedNumber(item.maxGrade) } : {}),
+    ...(normalizedNumber(item.minAge) !== null ? { minAge: normalizedNumber(item.minAge), maxAge: normalizedNumber(item.maxAge) } : {}),
   };
 }
 
