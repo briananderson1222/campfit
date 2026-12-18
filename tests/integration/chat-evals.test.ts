@@ -100,8 +100,8 @@ it('scores report choice, the camp named, a usable answer and its figures, and r
   const detail = Object.fromEntries((await chatRunDetail(second)).map((row) => [row.message, row]));
   expect(detail['Which listings failed to crawl this week?']).toMatchObject({ picked: 'health', routed: false });
   expect(detail["What's the status of Cedar Hollow Day Camp?"]).toMatchObject({ routed: true, named: false });
-  expect(detail['How many proposals are waiting for review?']).toMatchObject({ routed: true, answered: true, grounded: false });
-  expect(detail['Tell me about the Maple Street Art Camp listing.']).toMatchObject({ routed: true, named: true, answered: false, grounded: null });
+  expect(detail['How many proposals are waiting for review?']).toMatchObject({ routed: true, answered: true, grounded: false , reply: 'About 25 changes are waiting.' });
+  expect(detail['Tell me about the Maple Street Art Camp listing.']).toMatchObject({ routed: true, named: true, answered: false, grounded: null , reply: null });
   expect(detail['What is the model costing us?']).toMatchObject({ picked: null, routed: false, answered: false });
   expect(detail['Is the crawler healthy?']).toMatchObject({ routed: true, answered: true, grounded: true });
   expect((await chatRunDetail(second)).at(-1)!.message).toBe('Is the crawler healthy?');
@@ -110,11 +110,11 @@ it('scores report choice, the camp named, a usable answer and its figures, and r
   expect(byReport.find((row) => row.report === 'failures')).toMatchObject({ asked: 1, routed: 0 });
 
   // A model that is down: every question fails, and the run stops after five in a row.
-  const down = standIn(() => { throw new Error('secret provider detail'); }, () => new Error('down'));
+  const down = standIn(() => { throw Object.assign(new Error('Provider authentication failed'), { cause: new Error('secret provider detail') }); }, () => new Error('down'));
   const third = await startRun();
   expect(await runEvaluation(third, { chatModel: down.model })).toBe('finished');
   const stopped = await totals(third);
-  expect(stopped).toMatchObject({ status: 'FAILED', right: 0, routed: 0 });
+  expect(stopped).toMatchObject({ status: 'FAILED', right: 0, routed: 0, reason: 'Five in a row failed. The provider refused the key.' });
   expect(stopped.failed).toBeGreaterThanOrEqual(5);
   expect(JSON.stringify(await chatRunDetail(third))).not.toContain('secret provider detail');
 });

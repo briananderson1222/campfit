@@ -1649,7 +1649,7 @@ describe('model evaluations replay reviewed pages without touching listings', ()
     const less = await startRun();
     await runEvaluation(less, { provider: createReplayProvider(partial).provider });
     const lessTotals = await totals(less);
-    expect(lessTotals).toMatchObject({ read: 1, scored: fields.length, matched: fields.length - 2 });
+    expect(lessTotals).toMatchObject({ read: 1, scored: fields.length, readScored: fields.length, matched: fields.length - 2 });
     expect(lessTotals.accuracy).toBeCloseTo((fields.length - 2) / fields.length);
     const detail = await evalRunDetail(less);
     expect(detail[0]!.fields).toMatchObject({ pricing: 'missing', schedules: 'missing' });
@@ -1658,10 +1658,11 @@ describe('model evaluations replay reviewed pages without touching listings', ()
 
     // A model that cannot answer: the page counts as unread and nothing as right.
     const broken = await startRun();
-    await runEvaluation(broken, { provider: { name: 'stand-in:broken', extract: async () => { throw new Error('secret provider detail'); } } });
+    await runEvaluation(broken, { provider: { name: 'stand-in:broken', extract: async () => { throw new Error('Provider rejected the request', { cause: new Error('secret provider detail') }); } } });
     const brokenTotals = await totals(broken);
-    expect(brokenTotals).toMatchObject({ read: 0, matched: 0, scored: fields.length });
+    expect(brokenTotals).toMatchObject({ read: 0, matched: 0, scored: fields.length, readScored: 0 });
     expect(JSON.stringify(await evalRunDetail(broken))).not.toContain('secret provider detail');
+    expect((await evalRunDetail(broken))[0]!.reason).toBe('The provider rejected the request. It may not know this model name.');
 
     // No run changed the listing, asked a provider for a page, or left a proposal.
     expect(JSON.stringify([await campRow(campId), await listRows(campId)])).toBe(listingBefore);

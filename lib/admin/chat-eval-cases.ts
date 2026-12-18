@@ -120,13 +120,17 @@ const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 const plain = (value: string) => value.replace(/,/g, '').replace(/\.0+$/, '');
 
 /**
- * Figures in an answer that are in neither the report the model was given nor
- * the conversation. List numbering ("1." at the start of a line) is not a figure.
+ * Figures in an answer that are not in the report the model was given, not in
+ * the conversation, and not a sum, difference or percentage of two figures
+ * that are. List numbering ("1." at the start of a line) is not a figure.
  */
 export function unsupportedFigures(reply: string, tool: ToolName, report: ChatReport, said: string): string[] {
   const known = new Set((JSON.stringify(projectReport(tool, report)) + ' ' + said).match(NUMBER)?.map(plain));
+  const values = [...known].map(Number).filter((value) => Number.isFinite(value));
+  const worked = (figure: number) => values.some((a) => values.some((b) =>
+    a + b === figure || a - b === figure || (b > a && b > 0 && Math.abs((100 * a) / b - figure) <= 0.5)));
   const figures = reply.replace(/^\s*\d{1,2}[.)]\s/gm, '').match(NUMBER) ?? [];
-  return [...new Set(figures.map(plain).filter((figure) => !known.has(figure)))];
+  return [...new Set(figures.map(plain).filter((figure) => !known.has(figure) && !worked(Number(figure))))];
 }
 
 const words = (value: string) => value.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();

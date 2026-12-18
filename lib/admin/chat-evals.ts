@@ -11,7 +11,7 @@ import { allowedTools, answerChat, readSelection, routeMessage, type ChatModel }
 import { caseProblem, namesCamp, sampleReport, STARTER_CASES, unsupportedFigures, type ChatCaseInput } from './chat-eval-cases';
 import { isChatPageKey } from './chat-page';
 import { isToolName, type ChatHistoryEntry, type ToolName } from './chat-types';
-import { EvalRequestError } from './eval-score';
+import { EvalRequestError, providerFailure } from './eval-score';
 
 type Db = Pick<PoolClient, 'query'>;
 export type ChatCaseRow = { id: string; message: string; page: string | null; history: ChatHistoryEntry[]; reports: string[]; query: string | null };
@@ -26,6 +26,7 @@ export async function askCase(row: ChatCaseRow, model: ChatModel) {
   const tools = allowedTools(access);
   let picked: ToolName | null = null;
   let failed = false;
+  let why = 'The model request failed or timed out.';
   let tokens = 0;
   const runtime: ModelRuntime = {
     id: model.runtime.id,
@@ -33,11 +34,14 @@ export async function askCase(row: ChatCaseRow, model: ChatModel) {
     async invoke(request, options) {
       try {
         const result = await model.runtime.invoke(request, options);
-        tokens += (result.usage.inputTokens ?? 0) + (result.usage.outputTokens ?? 0);
+        // Input served from a provider's cache is reported apart from the rest.
+        const { inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0 } = result.usage;
+        tokens += inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens;
         if (request.metadata?.purpose === 'admin-chat-select') picked = readSelection(result, tools)?.tool ?? null;
         return result;
       } catch (error) {
         failed = true;
+        why = providerFailure(error) ?? why;
         throw error;
       }
     },
@@ -56,7 +60,12 @@ export async function askCase(row: ChatCaseRow, model: ChatModel) {
     ? unsupportedFigures(response.reply, looked.tool, sampleReport(looked.tool, looked.query), said).length === 0 : null;
   return {
     failed,
-    values: { picked, routed, named, answered, grounded, tokens: tokens || null, ms: Date.now() - started, reason: failed ? 'The model request failed or timed out.' : null },
+    values: {
+      picked, routed, named, answered, grounded, tokens: tokens || null, ms: Date.now() - started,
+      reason: failed ? why : null,
+      // Written from a sample report, so there is nothing live in it.
+      reply: answered ? response.reply.slice(0, 1500) : null,
+    },
   };
 }
 
@@ -154,8 +163,8 @@ export async function chatEvalOverview(db: Db = getPool()) {
 }
 
 export async function chatRunDetail(runId: string, db: Db = getPool()) {
-  const { rows } = await db.query<{ case: string; message: string; reports: string[]; picked: string | null; routed: boolean; named: boolean | null; answered: boolean; grounded: boolean | null; tokens: number | null; ms: number | null; reason: string | null }>(
-    `SELECT x."case", c.message, c.reports, x.picked, x.routed, x.named, x.answered, x.grounded, x.tokens, x.ms, x.reason
+  const { rows } = await db.query<{ case: string; message: string; reports: string[]; picked: string | null; routed: boolean; named: boolean | null; answered: boolean; grounded: boolean | null; tokens: number | null; ms: number | null; reason: string | null; reply: string | null }>(
+    `SELECT x."case", c.message, c.reports, x.picked, x.routed, x.named, x.answered, x.grounded, x.tokens, x.ms, x.reason, x.reply
      FROM "ChatEvalResult" x JOIN "ChatEvalCase" c ON c.id = x."case" WHERE x.run = $1
      ORDER BY (${RIGHT}) IS TRUE, c.created, c.id`, [runId]);
   return rows;

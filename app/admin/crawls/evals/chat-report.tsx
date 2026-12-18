@@ -13,7 +13,7 @@ function verdict(row: Detail[number], label: (id: string) => string) {
   if (!row.routed) return `Chose ${label(row.picked)}`;
   if (row.named === false) return 'Did not name the camp';
   if (!row.answered) return 'Wrote no usable answer';
-  if (row.grounded === false) return 'Answer has a figure that is not in the report';
+  if (row.grounded === false) return 'Answer has a figure that is not in the report or worked out from it';
   return 'Right';
 }
 
@@ -26,7 +26,7 @@ export function ChatReport({ overview, selected, detail, labels }: { overview: O
     <>
       <Panel
         title="Runs"
-        note="A question is right when the model chose a report that answers it, named the camp when there was one, and wrote an answer the chat would show with no figure the report does not have. When a model fails any of these the chat falls back to keyword matching, so staff still get a report."
+        note="A question is right when the model chose a report that answers it, named the camp when there was one, and wrote an answer the chat would show whose figures are all in the report or worked out from it (a sum, a difference, a percentage). When a model fails any of these the chat falls back to keyword matching, so staff still get a report."
       >
         {overview.runs.length === 0 ? <p className="text-sm">No evaluation has been run yet.</p> : (
           <Table label="Chat evaluation runs" head={['Run', 'Questions right', 'Right report', 'Named the camp', 'Usable answer', 'Figures from the report', 'Tokens per question', 'Seconds per question', 'Status']}>
@@ -72,12 +72,15 @@ export function ChatReport({ overview, selected, detail, labels }: { overview: O
 
       {selected && (
         <div id="run" className="scroll-mt-24">
-          <Panel title={`${modelName(selected.model)}, ${when(selected.created)}`} note="Each question in this run, the ones it got wrong first.">
+          <Panel title={`${modelName(selected.model)}, ${when(selected.created)}`} note="Each question in this run with the answer the model wrote from the sample report, the ones it got wrong first.">
             {detail.length === 0 ? <p className="text-sm">No question has been asked yet.</p> : (
               <Table label="Questions in this run" head={['Question', 'Result', 'Right report', 'Tokens', 'Seconds']}>
                 {detail.map((row) => (
                   <tr key={row.case}>
-                    <td className="[overflow-wrap:anywhere]">{row.message}</td>
+                    <td className="max-w-xl [overflow-wrap:anywhere]">
+                      {row.message}
+                      {row.reply && <span className="mt-1 block whitespace-pre-line border-l-2 border-current/20 pl-2 text-xs text-bark-500">{row.reply}</span>}
+                    </td>
                     <td>{verdict(row, label)}</td>
                     <td>{row.reports.map(label).join(' or ')}</td>
                     <td>{row.tokens === null ? '—' : n(row.tokens)}</td>
