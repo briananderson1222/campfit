@@ -707,12 +707,12 @@ function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
       ) : (
         <p>No website URL is saved, so this camp cannot be crawled.</p>
       )}
+      {/* Dates, rates or a price grid kept on a page of their own. Read with the main page. */}
+      <MorePages key={(camp.morePages ?? []).join('\n')} campId={camp.id} mainPage={camp.websiteUrl} pages={camp.morePages ?? []} />
       <p className="text-xs text-bark-500">
         <a href="#camp-websiteUrl" className="underline">{camp.websiteUrl ? 'Change the website URL' : 'Add a website URL'}</a>
         {' '}or the heading on the provider’s page under Details.
       </p>
-      {/* Dates, rates or a price grid kept on a page of their own. Read with the main page. */}
-      <MorePages key={(camp.morePages ?? []).join('\n')} campId={camp.id} mainPage={camp.websiteUrl} pages={camp.morePages ?? []} />
       {camp.archivedAt ? (
         <p>Archived camps are not crawled.</p>
       ) : pending > 0 ? (
