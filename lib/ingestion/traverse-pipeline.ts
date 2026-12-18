@@ -69,6 +69,7 @@
 
 import { preparedTextOf, rememberPreparedText } from "./prepared-text";
 import { unreadDates } from "./unread-dates";
+import { datesPageLink, type DatesPageLink } from "./dates-page-link";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
 import { fetchAndExtract, crawlSource } from "@kontourai/traverse/fetch";
 import type {
@@ -1183,6 +1184,8 @@ export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
   /** Dated phrases the page shows that the extraction's text did not contain (unread-dates.ts). */
   unreadDates?: string[];
   pastSeasonOnly?: boolean;
+  /** The one same-site page this page links to as "Dates & Rates" (dates-page-link.ts). */
+  datesPage?: DatesPageLink;
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
 }
@@ -1215,7 +1218,8 @@ export async function runTraverseFetchAndAssemble(
   const calendarWarning = oldHeading ?? (page && priorCalendar(page.body,page.url,season));
   const read = preparedTextOf(far.extraction);
   const unread = page?.contentType === 'html' && read !== undefined ? unreadDates(page.body, read) : [];
-  return { ...core, items, ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
+  const datesPage = page?.contentType === 'html' ? datesPageLink(page.body, page.url) : null;
+  return { ...core, items, ...(datesPage ? { datesPage } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
 }
 
 /**

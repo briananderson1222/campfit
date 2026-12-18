@@ -1,9 +1,9 @@
 import type { CampInput } from "./adapter";
 import { meanReportedConfidence, type AssembledItem } from "./traverse-item-grouping";
 import { ITEM_FIELD_PATHS } from "./traverse-schema";
-import { plainLabel } from "./plain-label";
+import { plainLabel, sessionLabel } from "./plain-label";
 
-export { plainLabel };
+export { plainLabel, sessionLabel };
 
 /** Where one row of a proposed list was read: its verbatim excerpt and that excerpt's `chars:` locator. */
 export interface RowCitation {
@@ -41,7 +41,7 @@ export function scheduleRowCitation(row: AssembledItem["schedules"][number]): Ro
 
 /** One proposed session row's value. A time the page did not state stays null. */
 export function scheduleRowValue(row: AssembledItem["schedules"][number]) {
-  return { label: row.displayLabel ?? plainLabel(row.label), startDate: row.startDate ?? "", endDate: row.endDate ?? "", startTime: row.startTime, endTime: row.endTime, earlyDropOff: null, latePickup: null };
+  return { label: row.displayLabel ?? sessionLabel(row.label, row.startDate), startDate: row.startDate ?? "", endDate: row.endDate ?? "", startTime: row.startTime, endTime: row.endTime, earlyDropOff: null, latePickup: null };
 }
 
 /** An unreported confidence leaves the field out, which computeDiff reads as unknown. */

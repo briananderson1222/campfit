@@ -620,9 +620,14 @@ function rowConfidence(row: Map<string, FieldProposal>): number | undefined {
  * Whose time it is, by the line it is on (a list item, a table row; blank
  * lines are not lines):
  *  - the line of exactly one session's dates: that session's;
- *  - any other line is never one session's: a card's time on a line of its
- *    own, above or below its dates, is refused, because position does not
- *    say which card it belongs to (the steward-entry guidance covers it);
+ *  - lines below one session's dates and above the next session's, when
+ *    the page text shows that layout throughout: no time above the first
+ *    session, and one range or none under each (`hoursBelowEachSession`).
+ *    The repetition is what says each session has its hours under it;
+ *  - any other line is never one session's: one card's time on a line of
+ *    its own, above or below its dates, is refused, because position alone
+ *    does not say which card it belongs to (the steward-entry guidance
+ *    covers it);
  *  - the camp's daily time, for every session without one, only when its
  *    line is before the first session line and not right above it (after or
  *    among the session lines it may be the last card's own time), states no
@@ -658,10 +663,10 @@ function assignSessionTimes(
   undatedTimes: readonly Map<string, FieldProposal>[],
   preparedText: string | undefined,
 ): { times: ({ start: FieldProposal; end: FieldProposal; pageWideLine?: string } | null)[]; notes: string[] } {
-  type Pair = { start: FieldProposal; end: FieldProposal };
+  type Pair = { start: FieldProposal; end: FieldProposal; session?: number };
   const notes: string[] = [];
   const pairs: Pair[] = [];
-  const consider = (row: Map<string, FieldProposal>, label: string) => {
+  const consider = (row: Map<string, FieldProposal>, label: string, session?: number) => {
     const start = row.get("startTime");
     const end = row.get("endTime");
     if (!start && !end) return;
@@ -675,7 +680,7 @@ function assignSessionTimes(
       // page has them, and check that text like any other.
       const joined = neighbouringLines(start, end, preparedText);
       if (joined && textStatesOnlyRange(start.candidateValue, end.candidateValue, joined.excerpt)) {
-        pairs.push({ start: { ...start, ...joined }, end: { ...end, ...joined } });
+        pairs.push({ start: { ...start, ...joined }, end: { ...end, ...joined }, session });
         return;
       }
       notes.push(`"${label}": the start and end time are cited from different text ("${start.excerpt}", "${end.excerpt}")`);
@@ -685,9 +690,9 @@ function assignSessionTimes(
       notes.push(`"${start.excerpt}": does not state ${start.candidateValue}–${end.candidateValue} as its one time range`);
       return;
     }
-    pairs.push({ start, end });
+    pairs.push({ start, end, session });
   };
-  rows.forEach(({ row, label }) => consider(row, label));
+  rows.forEach(({ row, label }, session) => consider(row, label, session));
   undatedTimes.forEach((row) => consider(row, rowExcerpt(row)));
   const none = rows.map(() => null);
   if (pairs.length === 0) return { times: none, notes };
@@ -740,6 +745,72 @@ function assignSessionTimes(
         && readTimes(preparedText.slice(0, span[0]) + "\n" + preparedText.slice(span[1])).times.size === 0) {
       return { times: [pairs[0]!], notes };
     }
+  }
+
+  // A list where each session is followed by its own hours before the next
+  // session begins ("Week 1, June 7-11 ... Daily From: 9:00 AM, To: 4:00 PM,
+  // Week 2, ..."): each time belongs to the session above it.
+  const below = hoursBelowEachSession();
+  if (below) return { times: rows.map((_row, index) => below.get(index) ?? null), notes };
+
+  /**
+   * Decided from the page text, not from where the model pointed, so a
+   * partial answer or a quote that occurs under every session cannot shift a
+   * time onto the wrong one:
+   *  - no time is stated above the first session (that layout is hours, then
+   *    dates, and nothing here applies);
+   *  - the text between one session's dates and the next session's states
+   *    one time range or no time at all;
+   *  - at least two sessions have a range under them. One time under a list
+   *    may be the whole camp's, and is left to the rules that follow.
+   * The last session has no next one to bound it, so it is read as far as
+   * the longest stretch between two earlier sessions.
+   * A session takes the range under it only when that is the time the model
+   * gave for that session. It is cited from the lines under the session.
+   */
+  function hoursBelowEachSession(): Map<number, Pair> | null {
+    if (rows.length < 2 || sessionLines.some((set) => set.size === 0)) return null;
+    const order = sessionLines
+      .map((set, session) => ({ session, first: Math.min(...set), last: Math.max(...set) }))
+      .sort((a, b) => a.first - b.first);
+    if (order.some((entry, index) => index > 0 && entry.first <= order[index - 1]!.last)) return null;
+    const text = (from: number, to: number) => (from >= to ? "" : preparedText!.slice(lines[from]!.start, lines[to - 1]!.end));
+    if (readTimes(text(0, order[0]!.first)).times.size > 0) return null;
+    const reach = Math.max(...order.slice(0, -1).map((entry, index) => order[index + 1]!.first - entry.last - 1));
+    const blocks = new Map(order.map((entry, index) => {
+      const from = entry.last + 1;
+      const to = index + 1 < order.length ? order[index + 1]!.first : Math.min(lines.length, from + reach);
+      return [entry.session, { from, to, text: text(from, to) }] as const;
+    }));
+    let stated = 0;
+    for (const block of blocks.values()) {
+      const read = readTimes(block.text);
+      if (read.ranges.length > 1 || (read.ranges.length === 0 && read.times.size > 0) || NOT_CAMP_DAY_RE.test(block.text)) return null;
+      stated += read.ranges.length;
+    }
+    if (stated < 2) return null;
+    const found = new Map<number, Pair>();
+    for (const pair of pairs) {
+      // A time the model gave without a session's dates settles nothing here.
+      if (pair.session === undefined) continue;
+      const block = blocks.get(pair.session)!;
+      const [start, end] = [pair.start.candidateValue, pair.end.candidateValue];
+      // The time the model gave this session is not what the page states under it.
+      if (!textStatesOnlyRange(start, end, block.text)) return null;
+      // Cite the line, or the two labelled lines, that state it.
+      let cited: { excerpt: string; locator: string } | undefined;
+      for (let line = block.from; line < block.to && !cited; line++) {
+        for (const until of [line + 1, line + 2]) {
+          if (until <= block.to && textStatesOnlyRange(start, end, text(line, until))) {
+            cited = { excerpt: text(line, until), locator: `chars:${lines[line]!.start}-${lines[until - 1]!.end}` };
+            break;
+          }
+        }
+      }
+      if (!cited) return null;
+      found.set(pair.session, { start: { ...pair.start, ...cited }, end: { ...pair.end, ...cited } });
+    }
+    return found.size ? found : null;
   }
 
   const own = new Map<number, Pair>();
@@ -802,6 +873,17 @@ function assignSessionTimes(
   }
   const times = rows.map((_row, index) => own.get(index) ?? general);
   return { times, notes };
+}
+
+/**
+ * A quoted fee that names the camp's price and no narrower unit: "Tuition:
+ * $310", "Cost: $310". Anything that names a period, a person, an extra or a
+ * part payment is left to the unit the page states.
+ */
+function wholeCampFee(excerpt: string): boolean {
+  const text = excerpt.replace(/[*_#`]/g, " ");
+  return /\b(?:tuition|cost|price)\b/i.test(text) && (text.match(/\$\s?\d/g) ?? []).length === 1 &&
+    !/\b(?:per|each|a|an|every|weekly|daily|hourly|monthly|week|day|hour|month|sibling|member|registration|deposit|materials?|supply|supplies|lunch|extended|aftercare|before care|after care|discount|early|late|from|starting|up to)\b|\/|[-–—]\s*\$/i.test(text);
 }
 
 /**
@@ -1064,6 +1146,16 @@ export function assembleItems(
       }
       datedRows.push({ row, dateParts, startDate, endDate, label, ...(yearCitation ? { yearCitation } : {}) });
     }
+    // "Starts: 08/09/27" with no last day. A session cannot be saved without
+    // one, and the page's "5-day camp" is not a date to quote. Say so plainly.
+    const openEnded = datedRows.filter((dated) => dated.endDate === null && /^\W*(?:starts?|begins?|start date|first day)\b/i.test(dated.label));
+    if (openEnded.length > 0) {
+      const length = options.preparedText?.match(/\b(?:\d{1,2}|one|two|three|four|five|six|seven)[- ](?:day|week)\b(?:\s+(?:camp|program|session|class|clinic))?/i)?.[0].trim();
+      operatorWarnings.push(
+        `${openEnded.length === 1 ? "A session gives" : `${openEnded.length} sessions give`} a first day and no last day (e.g. "${openEnded[0]!.label.replace(/\s+/g, " ").slice(0, 60)}"). ` +
+        `A session needs both to be saved. ${length ? `The page says "${length}". ` : ""}Add the last day with Edit suggestion, or under Edit sessions.`,
+      );
+    }
     const timed = assignSessionTimes(datedRows, undatedTimes, options.preparedText);
     const completeSchedules: AssembledItem["schedules"] = datedRows.map((dated, index) => {
       const time = timed.times[index];
@@ -1123,6 +1215,14 @@ export function assembleItems(
       if (/\bdeposits?\b/i.test(row.get("amount")?.excerpt ?? "")) {
         droppedPricing++;
         operatorWarnings.push("Pricing withheld. Check the total tuition separately from the deposit.");
+        continue;
+      }
+      // One session, one fee, labelled as the tuition and nothing narrower:
+      // the page has no unit to state, because the fee is for the camp.
+      if (amount !== null && unit === null && scheduleRows.rows.length === 1 && pricingResult.rows.filter((entry) => entry.size > 0).length === 1 &&
+          wholeCampFee(row.get("amount")?.excerpt ?? "")) {
+        complete.push({ amount, unit: "PER_CAMP", label, locator, ...withConfidence(rowConfidence(row)) });
+        operatorWarnings.push(`The page gives one tuition ("${label.replace(/\s+/g, " ").slice(0, 60)}") for its one session and no unit. It is proposed as the price of the camp. Check it is not a weekly or daily rate.`);
         continue;
       }
       if (amount === null || unit === null) {
