@@ -43,6 +43,8 @@ export type CrawlRead = {
   at: string | Date; status: string | null; model: string | null; partial: boolean; url: string | null;
   /** Set on a focused recheck: the only facts it asked for. */
   facts?: string[] | null;
+  /** Answer tokens the read used. Null when it did not reach the model, and on reads logged before it was recorded. */
+  tokens?: number | null;
 };
 
 // A focused recheck confirms only the facts it asked for, never the whole

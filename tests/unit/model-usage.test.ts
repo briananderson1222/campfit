@@ -31,6 +31,24 @@ it('totals reads by day, crawl and provider site, and projects the month from th
   expect(siteOf('not a url')).toBe('unknown');
 });
 
+it('sets each listing\'s tokens against the reads that worked', () => {
+  const summary = summarizeUsage([
+    read({ output: 3000 }),
+    read({ run: 'run-0', output: 5000, status: 'error' }),
+    read({ campId: 'camp-2', name: 'Stuck Listing', url: 'https://other.example/x', output: 9000, status: 'error' }),
+  ], now);
+  expect(summary.listings.map((l) => [l.campId, l.site, l.reads, l.worked, l.output, l.perUseful])).toEqual([
+    ['camp-2', 'other.example', 1, 0, 9000, null],
+    // The failed read's 5,000 tokens bought nothing, so the one useful read cost 8,000.
+    ['camp-1', 'riverside.example', 2, 1, 8000, 8000],
+  ]);
+  const html = renderToStaticMarkup(createElement(UsageReport, { usage: summary }));
+  expect(html).toContain('Usage by listing');
+  expect(html).toContain('None worked');
+  expect(html).toContain('1 of 2');
+  expect(html).toContain('href="/admin/crawls/refresh?view=batch"');
+});
+
 it('flags a read only when it used three times the typical answer and at least 4,000 tokens', () => {
   const typical = Array.from({ length: 5 }, (_, i) => read({ campId: 'c' + i, output: 1500 }));
   const big = read({ campId: 'big', name: 'Long Listing', output: 4600, cutoffs: 2, calls: 3 });

@@ -13,6 +13,8 @@ export interface CrawlCampLogEntry {
   campId: string;
   campName: string;
   url: string;
+  /** READING_RULES_VERSION at the time of this read. Absent on entries written before it was recorded. */
+  rules?: number;
   status: 'ok' | 'error' | 'no_changes' | 'review_preserved';
   model: string;
   proposals: number;

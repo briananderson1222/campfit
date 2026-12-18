@@ -15,6 +15,8 @@ export interface SourceAttempt {
   error: string | null;
   status: string;
   skipped: string | null;
+  /** The reading-rules version the attempt ran under. Null on attempts logged before it was recorded. */
+  rules?: string | number | null;
 }
 
 /** Compare newest-first attempts for one camp. A recovery, changed URL or

@@ -2,6 +2,7 @@ import { refreshAction } from '@/lib/admin/refresh-action';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { coverageSummary, cutoffTargets, dailyBatch, refreshPlan, planSource } from '@/lib/admin/refresh-plan';
+import { READING_RULES_VERSION } from '@/lib/ingestion/content-fingerprint';
 
 beforeAll(assertTestDatabase);
 afterAll(closeTestPool);
@@ -71,11 +72,15 @@ it('groups program and model failures without echoing source text', async () => 
 it('requires independent consecutive evidence for one URL and protects priority checks', () => {
   const url='https://camp.example/';
   const error='traverse-recrawl:ambiguous-multi-item';
-  const tries = ['3','2','1'].map(id=>({id,url,status:'error',error,skipped:null}));
+  const tries = ['3','2','1'].map(id=>({id,url,status:'error',error,skipped:null,rules:READING_RULES_VERSION}));
   const row={id:'1',name:'Music',area:'boulder',websiteUrl:url,draft:false,visible:true,named:true,valid:true,
     eligible:true,changed:false,dates:true,interest:false,pending:false,conflict:false,error,opens:null,completed:null,tried:null};
-  const plan = (attempts:typeof tries)=>planSource({...row,attempts},Date.now());
+  const plan = (attempts:(Omit<typeof tries[number],'rules'>&{rules?:number})[])=>planSource({...row,attempts},Date.now());
   expect(plan(tries).hold).toBe('Check source');
+  // Failures read under older rules may be the rules' doing: the page gets one more read.
+  expect(plan(tries.map(t=>({...t,rules:READING_RULES_VERSION-1}))).hold).toBeNull();
+  expect(plan(tries.map(({rules:_,...t})=>t)).hold).toBeNull();
+  expect(plan([tries[0],...tries.slice(1).map(t=>({...t,rules:1}))]).hold).toBe('Check source');
   const partial = planSource({ ...row, completed: new Date(), lastRead: { model: 'test', partial: true } }, Date.now());
   expect(coverageSummary([partial])).toMatchObject({ recent: 1, limited: 1 });
   expect(coverageSummary([{ ...partial, visible: false }]).limited).toBe(0);
