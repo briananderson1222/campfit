@@ -263,8 +263,9 @@ test('chat evaluations take starter and staff questions, show runs by report, an
       `INSERT INTO "EvalRun"(kind, model, "answerLimit", "caseLimit", status, "startedBy", started, finished)
        VALUES ('chat', 'small-model@fixture', 1024, 3, 'DONE', 'admin@campfit.test', now(), now()) RETURNING id`)).rows[0]!.id;
     await pool.query(
-      `INSERT INTO "ChatEvalResult"(run, "case", picked, routed, named, answered, grounded, tokens, ms) VALUES
-        ($1,$2,'health',true,NULL,true,true,640,2100), ($1,$3,'work',false,NULL,true,true,600,1900), ($1,$4,'work',true,NULL,true,false,700,2300)`,
+      `INSERT INTO "ChatEvalResult"(run, "case", picked, routed, named, answered, grounded, tokens, ms, reply) VALUES
+        ($1,$2,'health',true,NULL,true,true,640,2100,'87% of listings were read.'), ($1,$3,'work',false,NULL,true,true,600,1900,NULL),
+        ($1,$4,'work',true,NULL,true,false,700,2300,'About 99 items need attention.')`,
       [run, ...cases.rows.map((row) => row.id)]);
     await page.reload();
     const runs = page.getByRole('table', { name: 'Chat evaluation runs' });
@@ -281,7 +282,8 @@ test('chat evaluations take starter and staff questions, show runs by report, an
     await row.getByRole('link', { name: 'small-model' }).click();
     const asked = page.getByRole('table', { name: 'Questions in this run' });
     await expect(asked.getByRole('row').nth(1)).toContainText('Chose Top priorities');
-    await expect(asked.getByRole('row').nth(2)).toContainText('Answer has a figure that is not in the report');
+    await expect(asked.getByRole('row').nth(2)).toContainText('Answer has a figure that is not in the report or worked out from it');
+    await expect(asked.getByRole('row').nth(2)).toContainText('About 99 items need attention.');
     await expect(asked.getByRole('row').nth(3)).toContainText('Right');
     // The crawler tab does not list a chat run.
     await page.getByRole('link', { name: 'Crawler', exact: true }).click();

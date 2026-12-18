@@ -100,8 +100,8 @@ it('scores report choice, the camp named, a usable answer and its figures, and r
   const detail = Object.fromEntries((await chatRunDetail(second)).map((row) => [row.message, row]));
   expect(detail['Which listings failed to crawl this week?']).toMatchObject({ picked: 'health', routed: false });
   expect(detail["What's the status of Cedar Hollow Day Camp?"]).toMatchObject({ routed: true, named: false });
-  expect(detail['How many proposals are waiting for review?']).toMatchObject({ routed: true, answered: true, grounded: false });
-  expect(detail['Tell me about the Maple Street Art Camp listing.']).toMatchObject({ routed: true, named: true, answered: false, grounded: null });
+  expect(detail['How many proposals are waiting for review?']).toMatchObject({ routed: true, answered: true, grounded: false , reply: 'About 25 changes are waiting.' });
+  expect(detail['Tell me about the Maple Street Art Camp listing.']).toMatchObject({ routed: true, named: true, answered: false, grounded: null , reply: null });
   expect(detail['What is the model costing us?']).toMatchObject({ picked: null, routed: false, answered: false });
   expect(detail['Is the crawler healthy?']).toMatchObject({ routed: true, answered: true, grounded: true });
   expect((await chatRunDetail(second)).at(-1)!.message).toBe('Is the crawler healthy?');
