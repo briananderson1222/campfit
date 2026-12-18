@@ -51,6 +51,7 @@ import { parseSnapshotSourceRef } from '@kontourai/traverse/fetch';
 import { getPool } from '@/lib/db';
 import { getProposal, updateProposalStatus, partialApprove } from './review-repository';
 import { CAMP_ENUM_ARRAY_FIELDS, CAMP_SCALAR_FIELDS, CAMP_RELATION_TABLES } from './proposal-fields';
+import { sessionForFee } from './fee-session';
 import { validAgeBounds } from '@/lib/age-bounds';
 import { invalidEnumMembers } from './review-format-validation';
 import { resolveCitationText, storedPreparedArtifact } from './citation-text';
@@ -472,7 +473,8 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
       ...(proposalSnapshot ?? {}),
     });
 
-    for (const field of appliedFields) {
+    // Sessions before fees, so a fee can link to a session this apply adds.
+    for (const field of [...appliedFields].sort((a, b) => Number(a === 'pricing') - Number(b === 'pricing'))) {
       const diff = decision.effectiveChanges[field];
       if (!diff) continue;
 
@@ -1506,11 +1508,20 @@ async function applyRelationField(
       }
     }
   } else {
-    if (field==='pricing' && (await client.query(
-      'SELECT FROM "CampPricing" WHERE "campId"=$1 AND "scheduleId" IS NOT NULL LIMIT 1', [proposal.campId],
-    )).rowCount) throw new ReviewApplyConflictError(
-      'This listing has session-specific fees. Keep current pricing here and edit individual fees in Camp Data. Nothing was applied.',
-    );
+    // A fee whose label names one current session is that session's fee
+    // (fee-session.ts). A replacement may drop links staff made only if it
+    // gives every session that has a linked fee one of its own again.
+    let feeSessions: (string | null)[] = [];
+    if (field === 'pricing') {
+      const { rows: sessions } = await client.query<{ id: string; label: string }>(
+        'SELECT id, label FROM "CampSchedule" WHERE "campId"=$1 AND "archivedAt" IS NULL', [proposal.campId]);
+      feeSessions = (diff.new as { label: string }[]).map((p) => sessionForFee(p.label, sessions));
+      const { rows: linked } = await client.query<{ scheduleId: string }>(
+        'SELECT DISTINCT "scheduleId" FROM "CampPricing" WHERE "campId"=$1 AND "scheduleId" IS NOT NULL', [proposal.campId]);
+      if (linked.some((row) => !feeSessions.includes(row.scheduleId))) throw new ReviewApplyConflictError(
+        'This listing has session-specific fees. Keep current pricing here and edit individual fees in Camp Data. Nothing was applied.',
+      );
+    }
     const table = RELATION_TABLES[field];
     await client.query(`DELETE FROM "${table}" WHERE "campId" = $1`, [proposal.campId]);
 
@@ -1523,11 +1534,11 @@ async function applyRelationField(
         );
       }
     } else if (field === 'pricing') {
-      for (const p of diff.new as { label: string; amount: number; unit: string; durationWeeks: number | null; ageQualifier: string | null; discountNotes: string | null }[]) {
+      for (const [index, p] of (diff.new as { label: string; amount: number; unit: string; durationWeeks: number | null; ageQualifier: string | null; discountNotes: string | null }[]).entries()) {
         await client.query(
-          `INSERT INTO "CampPricing" (id, "campId", label, amount, unit, "durationWeeks", "ageQualifier", "discountNotes")
-           VALUES (gen_random_uuid()::text, $1, $2, $3, $4::"PricingUnit", $5, $6, $7)`,
-          [proposal.campId, p.label, p.amount, p.unit, p.durationWeeks, p.ageQualifier, p.discountNotes]
+          `INSERT INTO "CampPricing" (id, "campId", "scheduleId", label, amount, unit, "durationWeeks", "ageQualifier", "discountNotes")
+           VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5::"PricingUnit", $6, $7, $8)`,
+          [proposal.campId, feeSessions[index] ?? null, p.label, p.amount, p.unit, p.durationWeeks, p.ageQualifier, p.discountNotes]
         );
       }
     }

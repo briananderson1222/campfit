@@ -199,127 +199,76 @@ export default async function CommunityDetailPage(
       {/* Breadcrumb */}
       <BackToResults area={params.community} />
       <ListingPicture campId={camp.id} variant="hero" className="-mx-4 mb-6 sm:mx-0" />
-      {/* Header */}
-      <div className="mb-8 animate-fade-up">
+      {/* Header: what the camp is, who runs it, where, and how to sign up. */}
+      <header className="mb-6 animate-fade-up">
         <p className="text-sm font-semibold mb-1 text-pine-700 dark:text-pine-200" title={CAMP_TYPE_DESCRIPTIONS[campTypeVal]}>
           {CATEGORY_LABELS[campCategory]} · {CAMP_TYPE_LABELS[campTypeVal]}
         </p>
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0 flex-1 basis-80">
-            <div className="flex items-start gap-3">
-              <ProviderIcon src={camp.providerIcon} size={48} />
-              <h1 className="min-w-0 font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
-                <ListingName camp={camp} />
-              </h1>
-            </div>
+        <div className="flex items-start gap-3">
+          <ProviderIcon src={camp.providerIcon} size={48} />
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
+              <ListingName camp={camp} />
+            </h1>
             <ProviderName camp={camp} />
-            {website && (
-              <a
-                data-metric="provider_visit" href={website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm text-pine-600 hover:underline"
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                Provider website
-              </a>
-            )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm w-full text-bark-400 dark:text-cream-400">
-            {camp.address && (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-pine-400" />
-                {camp.address}
-                {venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
-                  href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
-                    encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
-              </span>
-            )}
-            {venueLabel(camp) && !camp.address && (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-pine-400" />
-                {venueLabel(camp)}
-              </span>
-            )}
-            {summary.hours && (
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-pine-400" />
-                {summary.hours}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2 items-center">
-            <RegistrationPill camp={camp} />
-            <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
-          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 text-sm text-bark-500 dark:text-cream-300">
+          {(camp.address || venueLabel(camp)) && (
+            <span className="inline-flex min-h-11 flex-wrap items-center gap-1.5 sm:min-h-8">
+              <MapPin className="w-4 h-4 shrink-0 text-pine-500" aria-hidden />
+              {camp.address || venueLabel(camp)}
+              {camp.address && venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
+                href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
+                  encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
+            </span>
+          )}
+          {summary.hours && (
+            <span className="inline-flex min-h-11 items-center gap-1.5 sm:min-h-8">
+              <Clock className="w-4 h-4 shrink-0 text-pine-500" aria-hidden />
+              {summary.hours}
+            </span>
+          )}
+          {website && (
+            <a
+              data-metric="provider_visit" href={website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 text-pine-700 hover:underline dark:text-pine-200 sm:min-h-8"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              Provider website
+            </a>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2 items-center">
+          <RegistrationPill camp={camp} />
+          <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
           nextDates={nextSession && sessionDateRange(nextSession.startDate, nextSession.endDate)} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
+        {/* On a phone the sidebar comes last, so its sign-up link is here instead. */}
+        {registrationLink && (
+          <a
+            data-metric="provider_visit" href={registrationLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary mt-3 w-full text-base py-3.5 lg:hidden"
+          >
+            {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
+            <ExternalLink className="w-4 h-4" aria-hidden />
+          </a>
+        )}
         <div className="mt-3 grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>button:last-of-type]:col-span-2 [&>button]:min-h-11 [&>button]:rounded-2xl">
           <SaveButton campId={camp.id} size="lg" showLabel />
           <CompareButton slug={camp.slug} className="justify-center text-sm" />
           <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
         </div>
-
-      </div>
+      </header>
       {/* Main content grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left column — main content */}
         <div className="lg:col-span-2 space-y-6">
-          {/* About */}
-          <section className="glass-panel p-6 animate-fade-up stagger-1">
-            <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-3">
-              About
-            </h2>
-            <p className="text-bark-500 dark:text-cream-300 leading-relaxed">
-              <LinkifiedText text={camp.description?.trim() || "No description yet. Check the camp website for program details."} />
-            </p>
-            {camp.interestingDetails && (
-              <div className="mt-4 px-4 py-3 rounded-2xl bg-amber-300/10 border border-amber-300/30">
-                <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">
-                  <LinkifiedText text={camp.interestingDetails} />
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* Summer {SUMMER_YEAR} schedule (summer camps only) */}
-          {campTypeVal === "SUMMER_DAY" && weekAvailability.some(week => week.available) && (
-            <section className="glass-panel p-6 animate-fade-up stagger-2">
-              <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-pine-400" />
-                Summer {SUMMER_YEAR} schedule
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {weekAvailability.map((week) => (
-                  <div
-                    key={week.start}
-                    className={cn(
-                      "week-cell",
-                      week.available
-                        ? "week-cell-available"
-                        : "week-cell-unavailable"
-                    )}
-                    title={
-                      week.available
-                        ? `Scheduled for ${week.label}`
-                        : `No dates listed for ${week.label}`
-                    }
-                  >
-                    <span className="text-[10px] leading-tight text-center text-balance">
-                      {week.label.split(" ")[0]}
-                      <br />
-                      {week.label.split(" ").slice(1).join(" ").replace("-", "–")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-bark-300 dark:text-cream-400 mt-3">
-                {weekAvailability.filter(week => week.available).length} of {SUMMER_WEEKS.length} weeks scheduled
-              </p>
-            </section>
-          )}
-
           {everySession.length > 0 && (
             <section className="glass-panel p-6" aria-labelledby="session-heading">
               <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
@@ -428,6 +377,61 @@ export default async function CommunityDetailPage(
               ) : null}
             </section>
           )}
+
+          {/* About */}
+          <section className="glass-panel p-6 animate-fade-up stagger-1">
+            <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-3">
+              About
+            </h2>
+            <p className="text-bark-500 dark:text-cream-300 leading-relaxed">
+              <LinkifiedText text={camp.description?.trim() || "No description yet. Check the camp website for program details."} />
+            </p>
+            {camp.interestingDetails && (
+              <div className="mt-4 px-4 py-3 rounded-2xl bg-amber-300/10 border border-amber-300/30">
+                <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">
+                  <LinkifiedText text={camp.interestingDetails} />
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Summer {SUMMER_YEAR} schedule (summer camps only) */}
+          {campTypeVal === "SUMMER_DAY" && weekAvailability.some(week => week.available) && (
+            <section className="glass-panel p-6 animate-fade-up stagger-2">
+              <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-pine-400" />
+                Summer {SUMMER_YEAR} schedule
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {weekAvailability.map((week) => (
+                  <div
+                    key={week.start}
+                    className={cn(
+                      "week-cell",
+                      week.available
+                        ? "week-cell-available"
+                        : "week-cell-unavailable"
+                    )}
+                    title={
+                      week.available
+                        ? `Scheduled for ${week.label}`
+                        : `No dates listed for ${week.label}`
+                    }
+                  >
+                    <span className="text-[10px] leading-tight text-center text-balance">
+                      {week.label.split(" ")[0]}
+                      <br />
+                      {week.label.split(" ").slice(1).join(" ").replace("-", "–")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-bark-300 dark:text-cream-400 mt-3">
+                {weekAvailability.filter(week => week.available).length} of {SUMMER_WEEKS.length} weeks scheduled
+              </p>
+            </section>
+          )}
+
           {/* Ages & Grades */}
           {camp.ageGroups.length > 0 && (
             <section className="glass-panel p-6 animate-fade-up stagger-3">
@@ -455,6 +459,31 @@ export default async function CommunityDetailPage(
 
         {/* Right column — sidebar */}
         <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          {/* CTA */}
+          {registrationLink && (
+            <a
+              data-metric="provider_visit" href={registrationLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary hidden w-full text-base py-4 lg:flex"
+            >
+              {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          )}
+
+          {/* Calendar export */}
+          {camp.schedules.length > 0 && (
+            <a
+              data-metric="calendar_export" href={routes.campCalendarApi(camp.slug)}
+              download
+              className="btn-secondary w-full text-sm py-3 flex items-center justify-center gap-2"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              {camp.schedules.length > 1 ? "Download all sessions (.ics)" : "Add to Calendar (.ics)"}
+            </a>
+          )}
+
           {/* Pricing, when there are no sessions to put it on */}
           {everySession.length === 0 && sharedRates.length > 0 && (
             <section className="glass-panel p-6 animate-fade-up stagger-1">
@@ -516,31 +545,6 @@ export default async function CommunityDetailPage(
               )}
             </div>
           </section>
-
-          {/* CTA */}
-          {registrationLink && (
-            <a
-              data-metric="provider_visit" href={registrationLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary w-full text-base py-4"
-            >
-              {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          )}
-
-          {/* Calendar export */}
-          {camp.schedules.length > 0 && (
-            <a
-              data-metric="calendar_export" href={routes.campCalendarApi(camp.slug)}
-              download
-              className="btn-secondary w-full text-sm py-3 flex items-center justify-center gap-2"
-            >
-              <CalendarPlus className="w-4 h-4" />
-              {camp.schedules.length > 1 ? "Download all sessions (.ics)" : "Add to Calendar (.ics)"}
-            </a>
-          )}
 
           {website && <Link prefetch={false} className="text-sm block text-center underline py-2" href={'/provider/'+encodeURIComponent(camp.id)}>Manage this listing</Link>}
           {/* Report */}

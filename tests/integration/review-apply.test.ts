@@ -247,6 +247,29 @@ describe("applyProposalReview", () => {
     await expect(applyProposalReview({proposalId,reviewSessionId:session.id,reviewer:REVIEWER})).rejects.toThrow('session-specific fees');
     expect((await pool.query('SELECT FROM "CampPricing" WHERE "campId"=$1 AND "scheduleId" IS NOT NULL AND amount=350',[campId])).rowCount).toBe(1);
   });
+  it("links a crawled fee to the session its label names, replacing staff links it keeps", async () => {
+    const pool = getTestPool();
+    const { session, campId, proposalId } = await seedReview({ proposedChanges: {
+      pricing: fieldDiff([], [
+        { label: 'Week 1: June 7-11 · tuition', amount: 400, unit: 'PER_SESSION', durationWeeks: null, ageQualifier: null, discountNotes: null },
+        { label: 'Week 2: June 14-18 · tuition', amount: 420, unit: 'PER_SESSION', durationWeeks: null, ageQualifier: null, discountNotes: null },
+        { label: 'Deposit', amount: 50, unit: 'FLAT', durationWeeks: null, ageQualifier: null, discountNotes: null },
+      ]),
+    } });
+    await pool.query(`WITH s AS (INSERT INTO "CampSchedule" ("campId",label,"startDate","endDate")
+      VALUES ($1,'Week 1: June 7-11','2027-06-07','2027-06-11'),($1,'Week 2: June 14-18','2027-06-14','2027-06-18') RETURNING id,label)
+      INSERT INTO "CampPricing" ("campId","scheduleId",label,amount,unit)
+      SELECT $1,s.id,'Week 1 fee',350,'PER_SESSION' FROM s WHERE label LIKE 'Week 1%'`, [campId]);
+    await decide(session, { pricing: 'accept-proposed' });
+    await applyProposalReview({ proposalId, reviewSessionId: session.id, reviewer: REVIEWER });
+    const { rows } = await pool.query(`SELECT p.label, p.amount::int, s.label AS session FROM "CampPricing" p
+      LEFT JOIN "CampSchedule" s ON s.id = p."scheduleId" WHERE p."campId"=$1 ORDER BY p.amount`, [campId]);
+    expect(rows).toEqual([
+      { label: 'Deposit', amount: 50, session: null },
+      { label: 'Week 1: June 7-11 · tuition', amount: 400, session: 'Week 1: June 7-11' },
+      { label: 'Week 2: June 14-18 · tuition', amount: 420, session: 'Week 2: June 14-18' },
+    ]);
+  });
   it("protects newer staff edits while allowing the rest of a saved review", async () => {
     const { session, campId, proposalId } = await seedReview({
       proposedChanges: { description: fieldDiff("", "Old suggestion"), lunchIncluded: fieldDiff(null, true) },
