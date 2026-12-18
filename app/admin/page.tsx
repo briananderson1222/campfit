@@ -7,7 +7,6 @@ import { AdminHeading } from '@/components/admin/workspace';
 import { areaName } from '@/lib/communities';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
-import { redirect } from 'next/navigation';
 import { Freshness } from './freshness';
 import { coverageSummary } from '@/lib/admin/refresh-plan';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
@@ -20,18 +19,11 @@ const RESOLVED_LIMIT = 60;
 export default async function AdminWork({
   searchParams,
 }: {
-  searchParams: Promise<{ analytics?: string; period?: string; work?: string; all?: string }>;
+  searchParams: Promise<{ work?: string; all?: string }>;
 }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
-  const { analytics, period, work, all } = await searchParams;
-  // Earlier links to the dashboard's activity period and analytics result.
-  if (!work && (period || analytics)) {
-    const query = new URLSearchParams();
-    if (typeof period === 'string') query.set('period', period);
-    if (typeof analytics === 'string') query.set('analytics', analytics);
-    redirect('/admin/insights?' + query);
-  }
+  const { work, all } = await searchParams;
   // Moderators see only their assigned communities in every list.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
   const [input, resolved, scheduled, providerInbox, runs] = await Promise.all([

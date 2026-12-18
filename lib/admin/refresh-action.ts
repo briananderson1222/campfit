@@ -68,14 +68,14 @@ export function refreshTarget(row: RefreshRow, decision: RefreshDecision) {
     return {
       label: 'Review evidence',
       href:
-        (row.singleReview ? '/admin/review/' + encodeURIComponent(row.singleReview) : '/admin/review') +
+        (row.singleReview ? '/admin/changes/' + encodeURIComponent(row.singleReview) : '/admin/changes') +
         '?campId=' +
         id,
     };
-  if (decision.action === 'source') return { label: 'Check this camp', href: '/admin/crawl-failures?campId=' + id };
+  if (decision.action === 'source') return { label: 'Check this camp', href: '/admin/source-checks?campId=' + id };
   if (decision.action === 'edit') return { label: 'Edit camp', href: '/admin/camps/' + id };
   if (decision.action === 'diagnostics')
-    return { label: 'View diagnostics', href: '/admin/crawl-failures?show=diagnostics&campId=' + id };
+    return { label: 'View diagnostics', href: '/admin/crawls/diagnostics?campId=' + id };
   return null;
 }
 
@@ -87,7 +87,7 @@ export function refreshEvidenceAnchor(id: string) {
 
 export function refreshEvidenceHref(id: string) {
   return (
-    '/admin/crawls/coverage?campId=' +
+    '/admin/crawls/refresh?campId=' +
     encodeURIComponent(id) +
     '#' +
     encodeURIComponent(refreshEvidenceAnchor(id))

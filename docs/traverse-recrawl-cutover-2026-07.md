@@ -244,7 +244,7 @@ an admin control can promise it.
 
 ## Error-vocabulary parity (AC9)
 
-`app/admin/crawl-failures/crawl-failures-table.tsx`'s `classifyError()` now recognizes two
+`app/admin/crawls/diagnostics/failures-table.tsx`'s `classifyError()` now recognizes two
 vocabularies (checked in this order — most specific first):
 
 | Error string prefix / substring | Bucket | Source |

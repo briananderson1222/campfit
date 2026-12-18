@@ -1,6 +1,6 @@
 /**
- * Work rows link to one correction (`/admin/review?tab=reports&report=<id>`)
- * and one staff flag (`/admin/trust?flag=<id>`). Each page shows the linked
+ * Work rows link to one correction (`/admin/changes?tab=corrections&report=<id>`)
+ * and one staff flag (`/admin/flags?flag=<id>`). Each page shows the linked
  * item first and marked, and falls back to its normal list when the id is
  * unknown, closed or outside a moderator's communities. The same pages share
  * one set of tabs for camp changes, provider changes and corrections.
@@ -32,9 +32,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import ReviewQueuePage from '@/app/admin/review/page';
-import ProviderReviewQueuePage from '@/app/admin/provider-review/page';
-import AdminTrustPage from '@/app/admin/trust/page';
+import ChangesPage from '@/app/admin/changes/page';
+import ProviderChangesPage from '@/app/admin/provider-changes/page';
+import FlagsPage from '@/app/admin/flags/page';
 import { getStaffFlag } from '@/lib/admin/flag-repository';
 import { getPendingReport, getPendingReportCount } from '@/lib/admin/report-repository';
 
@@ -74,8 +74,8 @@ function moderator(...communities: string[]) {
   access.communities = communities;
 }
 const html = async (page: Promise<ReactElement | null>) => renderToStaticMarkup((await page)!);
-const review = (params: Record<string, string>) => html(ReviewQueuePage({ searchParams: Promise.resolve(params) }));
-const flags = (params: Record<string, string>) => html(AdminTrustPage({ searchParams: Promise.resolve(params) }));
+const review = (params: Record<string, string>) => html(ChangesPage({ searchParams: Promise.resolve(params) }));
+const flags = (params: Record<string, string>) => html(FlagsPage({ searchParams: Promise.resolve(params) }));
 /** Ids of the listed items, in page order. */
 const order = (markup: string, prefix: string) =>
   [...markup.matchAll(new RegExp('<article[^>]* id="' + prefix + '([^"]+)"', 'g'))].map((match) => match[1]);
@@ -113,83 +113,75 @@ it('finds one flag, open or closed, only inside the caller’s communities', asy
 });
 
 it('shows a linked correction first and marked, with or without an origin filter', async () => {
-  const plain = await review({ tab: 'reports' });
+  const plain = await review({ tab: 'corrections' });
   expect(order(plain, 'report-')).toEqual(['qd-new', 'qd-far', 'qd-old']);
   expect(marked(plain, 'report-')).toEqual([]);
   expect(plain).toContain('<h1');
   expect(plain).toMatch(/<h1[^>]*>Corrections<\/h1>/);
 
-  const linked = await review({ tab: 'reports', report: 'qd-old' });
+  const linked = await review({ tab: 'corrections', report: 'qd-old' });
   expect(order(linked, 'report-')).toEqual(['qd-old', 'qd-new', 'qd-far']);
   expect(marked(linked, 'report-')).toEqual(['qd-old']);
   expect(linked).toContain('Linked correction');
   expect(linked).not.toContain('no longer open');
 
   // An origin filter narrows the rest of the list, never the linked item.
-  const filtered = await review({ tab: 'reports', origin: 'provider', report: 'qd-old' });
+  const filtered = await review({ tab: 'corrections', origin: 'provider', report: 'qd-old' });
   expect(order(filtered, 'report-')).toEqual(['qd-old']);
   expect(marked(filtered, 'report-')).toEqual(['qd-old']);
 });
 
 it('falls back to the open corrections for closed, unknown and out-of-scope links', async () => {
   for (const report of ['qd-done', 'missing']) {
-    const page = await review({ tab: 'reports', report });
+    const page = await review({ tab: 'corrections', report });
     expect(order(page, 'report-')).toEqual(['qd-new', 'qd-far', 'qd-old']);
     expect(marked(page, 'report-')).toEqual([]);
     expect(page).toContain('The linked correction is no longer open.');
   }
   moderator('denver');
-  const scoped = await review({ tab: 'reports', report: 'qd-far' });
+  const scoped = await review({ tab: 'corrections', report: 'qd-far' });
   expect(order(scoped, 'report-')).toEqual(['qd-new', 'qd-old']);
   expect(scoped).not.toContain('Boulder note');
   expect(scoped).toContain('The linked correction is no longer open.');
   // A moderator's own link still works.
-  expect(marked(await review({ tab: 'reports', report: 'qd-old' }), 'report-')).toEqual(['qd-old']);
+  expect(marked(await review({ tab: 'corrections', report: 'qd-old' }), 'report-')).toEqual(['qd-old']);
 });
 
 it('shares one set of tabs between both review queues, counted in scope', async () => {
   const camps = await review({});
   expect(camps).toMatch(/<h1[^>]*>Camp changes<\/h1>/);
   expect(tabs(camps)).toEqual([
-    ['Camp changes2 open', '/admin/review'],
-    ['Provider changes1 open', '/admin/provider-review'],
-    ['Corrections3 open', '/admin/review?tab=reports'],
+    ['Camp changes2 open', '/admin/changes'],
+    ['Provider changes1 open', '/admin/provider-changes'],
+    ['Corrections3 open', '/admin/changes?tab=corrections'],
   ]);
   expect(currentTab(camps)).toBe('Camp changes2 open');
-  expect(currentTab(await review({ tab: 'reports' }))).toBe('Corrections3 open');
+  expect(currentTab(await review({ tab: 'corrections' }))).toBe('Corrections3 open');
 
-  const providers = await html(ProviderReviewQueuePage({ searchParams: Promise.resolve({}) }));
+  const providers = await html(ProviderChangesPage({ searchParams: Promise.resolve({}) }));
   expect(providers).toMatch(/<h1[^>]*>Provider changes<\/h1>/);
   expect(currentTab(providers)).toBe('Provider changes1 open');
   expect(tabs(providers)).toEqual(tabs(camps));
   // One provider's filter narrows the list, not the tab's count.
-  const one = await html(ProviderReviewQueuePage({ searchParams: Promise.resolve({ providerId: 'none' }) }));
+  const one = await html(ProviderChangesPage({ searchParams: Promise.resolve({ providerId: 'none' }) }));
   expect(currentTab(one)).toBe('Provider changes1 open');
 
   // The selected community scopes every count and stays on every tab.
   const boulder = await review({ community: 'boulder' });
   expect(tabs(boulder)).toEqual([
-    ['Camp changes1 open', '/admin/review?community=boulder'],
-    ['Provider changes', '/admin/provider-review?community=boulder'],
-    ['Corrections1 open', '/admin/review?tab=reports&community=boulder'],
+    ['Camp changes1 open', '/admin/changes?community=boulder'],
+    ['Provider changes', '/admin/provider-changes?community=boulder'],
+    ['Corrections1 open', '/admin/changes?tab=corrections&community=boulder'],
   ]);
-  const boulderProviders = await html(ProviderReviewQueuePage({ searchParams: Promise.resolve({ community: 'boulder' }) }));
+  const boulderProviders = await html(ProviderChangesPage({ searchParams: Promise.resolve({ community: 'boulder' }) }));
   expect(boulderProviders).not.toContain('Queue Arts');
   expect(tabs(boulderProviders)).toEqual(tabs(boulder));
 
   moderator('boulder');
   expect(tabs(await review({})).map(([label]) => label)).toEqual(['Camp changes1 open', 'Provider changes', 'Corrections1 open']);
   // A community outside the moderator's assignment renders nothing.
-  expect(await ReviewQueuePage({ searchParams: Promise.resolve({ community: 'denver' }) })).toBeNull();
-  expect(await ProviderReviewQueuePage({ searchParams: Promise.resolve({ community: 'denver' }) })).toBeNull();
-});
-
-it('sends the retired Unverified tab to the Camps view, keeping the community', async () => {
-  await expect(review({ tab: 'unverified' })).rejects.toThrow('REDIRECT /admin/camps?view=verification');
-  await expect(review({ tab: 'unverified', community: 'boulder' })).rejects.toThrow(
-    'REDIRECT /admin/camps?view=verification&community=boulder',
-  );
-  expect(await review({})).not.toContain('Unverified');
+  expect(await ChangesPage({ searchParams: Promise.resolve({ community: 'denver' }) })).toBeNull();
+  expect(await ProviderChangesPage({ searchParams: Promise.resolve({ community: 'denver' }) })).toBeNull();
 });
 
 it('shows a linked flag first and marked, switching to Closed for a closed flag', async () => {

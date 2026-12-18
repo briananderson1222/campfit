@@ -124,8 +124,8 @@ it('lists drafts, leads and private requests, and keeps requests from moderators
 
   const admin = buildWork(await workInput());
   expect(admin.needs.filter((item) => item.kind === 'request').map((item) => [item.title, item.next])).toEqual([
-    ['Clay', { kind: 'action', label: 'Review access request', href: '/admin/inbox?view=access' }],
-    ['Privacy request', { kind: 'action', label: 'Open request', href: '/admin/inbox' }],
+    ['Clay', { kind: 'action', label: 'Review access request', href: '/admin/requests?view=access' }],
+    ['Privacy request', { kind: 'action', label: 'Open request', href: '/admin/requests' }],
   ]);
   expect(admin.needs.filter((item) => item.kind === 'draft').map((item) => item.next)).toEqual([
     { kind: 'action', label: 'Review draft', href: '/admin/camps/paint' },
@@ -234,10 +234,10 @@ it('records genuine decisions only and keeps them scoped', async () => {
     by: 'mod@campfit.test',
     detail: 'Checked',
     evidence: { href: 'https://studio.example/clay' },
-    trail: { href: '/admin/review/done' },
+    trail: { href: '/admin/changes/done' },
   });
   expect(resolved.find((r) => r.kind === 'dates')).toMatchObject({ title: 'Clay', automatic: true });
-  expect(resolved.find((r) => r.kind === 'flag')).toMatchObject({ outcome: 'Flag fixed', trail: { href: '/admin/trust?view=closed' } });
+  expect(resolved.find((r) => r.kind === 'flag')).toMatchObject({ outcome: 'Flag fixed', trail: { href: '/admin/flags?view=closed' } });
   expect((await recentResolutions()).some((r) => r.key === 'proposal:far')).toBe(true);
 });
 

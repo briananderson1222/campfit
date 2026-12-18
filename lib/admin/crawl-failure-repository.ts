@@ -120,11 +120,6 @@ export function canRetryExtraction(row: UncrawlableCampRow) {
   return extractionRetryBlocker(row) === null;
 }
 
-export async function getUncrawlableCampCount(communitySlugs?: string[]) {
-  const rows = await getUncrawlableCamps({ communitySlugs, limit: 500 });
-  return rows.filter(row => classifyError(row.latestError) !== 'REVIEW_PRESERVED').length;
-}
-
 export interface UnassignedSourceFailureRow {
   /** the `IngestionSourceConfig.key` this failure belongs to (never a Camp — see the file doc above). */
   sourceKey: string;

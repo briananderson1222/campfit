@@ -435,7 +435,7 @@ export function CampInvestigation({
       // In memory, for this person and the new review only. See claimHandoff.
       offerHandoff({ viewer, campId, proposalId: newId, turns: next, at: Date.now() });
       const from = proposalId ? `?from=${encodeURIComponent(proposalId)}` : '';
-      router.push(`/admin/review/${encodeURIComponent(newId)}${from}#${ANCHOR}`);
+      router.push(`/admin/changes/${encodeURIComponent(newId)}${from}#${ANCHOR}`);
       return true;
     } catch {
       append({ id: nextId(), role: 'error', text: 'The review was not created. Check your connection and try again.' });
@@ -488,7 +488,7 @@ export function CampInvestigation({
       {originProposalId && (
         <p className={cn('flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-xs', adminTheme.surface)}>
           <span>{originCreated ? 'Created from another review. That proposal is unchanged.' : 'Opened from another review for this camp.'}</span>
-          <Link prefetch={false} className="inline-flex min-h-6 items-center gap-1 font-semibold underline" href={`/admin/review/${encodeURIComponent(originProposalId)}`}>
+          <Link prefetch={false} className="inline-flex min-h-6 items-center gap-1 font-semibold underline" href={`/admin/changes/${encodeURIComponent(originProposalId)}`}>
             <ArrowLeft aria-hidden className="h-3 w-3" /> {originCreated ? 'Back to original proposal' : 'Back to that proposal'}
           </Link>
         </p>
@@ -854,7 +854,7 @@ function FactPicker({
       {turn.staged ? (
         <p className="text-xs">
           Review created.{' '}
-          <Link prefetch={false} className="font-semibold underline" href={`/admin/review/${encodeURIComponent(turn.staged)}#${ANCHOR}`}>Open it in Survey</Link>
+          <Link prefetch={false} className="font-semibold underline" href={`/admin/changes/${encodeURIComponent(turn.staged)}#${ANCHOR}`}>Open it in Survey</Link>
         </p>
       ) : !canStage ? (
         <p className={cn('text-xs', adminTheme.textMuted)}>An admin can turn these facts into a review.</p>

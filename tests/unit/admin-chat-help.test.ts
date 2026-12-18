@@ -166,7 +166,7 @@ describe('deterministic help', () => {
 
   it('tailors help to the page, leading with its reports', async () => {
     const d = deps(null);
-    const response = await answerChat(ADMIN, { message: 'What can I do here?', page: 'listing-checks' }, d);
+    const response = await answerChat(ADMIN, { message: 'What can I do here?', page: 'source-checks' }, d);
     expect(d.resolveModel).not.toHaveBeenCalled();
     expect(d.runTool).not.toHaveBeenCalled();
     expect(response.tool).toBe('failures');
@@ -207,7 +207,7 @@ describe('deterministic help', () => {
 describe('page requests', () => {
   it('accepts a known page key and rejects anything else', () => {
     expect(parseChatRequest({ message: 'x', page: 'camp' })).toEqual({ ok: true, request: { message: 'x', page: 'camp' } });
-    expect(parseChatRequest({ message: 'x', page: chatPageForPath(`/admin/review/${UUID}`)!.key }))
+    expect(parseChatRequest({ message: 'x', page: chatPageForPath(`/admin/changes/${UUID}`)!.key }))
       .toEqual({ ok: true, request: { message: 'x', page: 'camp-change' } });
     for (const page of [
       '', 'Camp', '/admin/camps', `/admin/camps/${UUID}`, `camp/${UUID}`, 'camp?tab=1', 'camp#investigate',
@@ -218,15 +218,15 @@ describe('page requests', () => {
   });
 
   it('falls back to the page report without a model, without overriding a clear topic or a follow-up', async () => {
-    expect(routeMessage('anything off?', [...TOOL_NAMES], undefined, 'listing-checks')).toEqual({ tool: 'failures' });
+    expect(routeMessage('anything off?', [...TOOL_NAMES], undefined, 'source-checks')).toEqual({ tool: 'failures' });
     expect(routeMessage('anything off?')).toEqual({ tool: 'work' });
-    expect(routeMessage('How is coverage?', [...TOOL_NAMES], undefined, 'listing-checks')).toEqual({ tool: 'coverage' });
-    expect(routeMessage('Tell me about Camp Timberline', [...TOOL_NAMES], undefined, 'listing-checks'))
+    expect(routeMessage('How is coverage?', [...TOOL_NAMES], undefined, 'source-checks')).toEqual({ tool: 'coverage' });
+    expect(routeMessage('Tell me about Camp Timberline', [...TOOL_NAMES], undefined, 'source-checks'))
       .toEqual({ tool: 'listing', query: 'Camp Timberline' });
     const history = [{ role: 'user' as const, content: 'Which reviews are pending?' }, { role: 'assistant' as const, content: '3 reviews' }];
-    expect(routeMessage('and the oldest?', [...TOOL_NAMES], history, 'listing-checks')).toEqual({ tool: 'reviews' });
+    expect(routeMessage('and the oldest?', [...TOOL_NAMES], history, 'source-checks')).toEqual({ tool: 'reviews' });
     // An explicit "this page" beats the previous topic.
-    expect(routeMessage('what about this page?', [...TOOL_NAMES], history, 'listing-checks')).toEqual({ tool: 'failures' });
+    expect(routeMessage('what about this page?', [...TOOL_NAMES], history, 'source-checks')).toEqual({ tool: 'failures' });
     // A moderator never falls back to usage; a bad key is ignored.
     expect(routeMessage('anything?', MODERATOR_TOOLS, undefined, 'crawl-monitor')).toEqual({ tool: 'health' });
     expect(routeMessage('anything?', [...TOOL_NAMES], undefined, '__proto__' as never)).toEqual({ tool: 'work' });

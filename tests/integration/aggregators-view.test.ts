@@ -1,6 +1,6 @@
 /**
  * tests/integration/aggregators-view.test.ts — unit coverage for
- * `app/admin/aggregators/aggregators-view.ts`'s pure formatting/payload
+ * `app/admin/discovery/sources-view.ts`'s pure formatting/payload
  * helpers (campfit#93 Wave 3, Task 3.2).
  *
  * Pure functions, no React/DOM/network — run under the shared
@@ -18,7 +18,7 @@ import {
   canSubmitRegisterForm,
   buildRegisterPayload,
   type RegisterAggregatorFormState,
-} from '@/app/admin/aggregators/aggregators-view';
+} from '@/app/admin/discovery/sources-view';
 
 describe('statusBadge', () => {
   it('REGISTERED -> amber "Registered"', () => {

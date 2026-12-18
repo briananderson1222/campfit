@@ -17,7 +17,7 @@ import { assembleItems } from '@/lib/ingestion/traverse-item-grouping';
 import { assembledItemToDiffInputs } from '@/lib/ingestion/traverse-diff-inputs';
 import { preparedTextOf } from '@/lib/ingestion/prepared-text';
 import { excerptStatesOnlyYearOf, registrationDateInQuote, yearsStatedIn } from '@/lib/ingestion/session-year';
-import { RowCitations } from '@/app/admin/review/[id]/row-citations';
+import { RowCitations } from '@/app/admin/changes/[id]/row-citations';
 import { createReplayProvider } from '../fixtures/real-crawl/replay';
 
 const W1 = 'Week 1: June 14 - June 18';

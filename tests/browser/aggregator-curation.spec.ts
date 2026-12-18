@@ -8,7 +8,7 @@ test.skip(true, 'Waiting for a fixture extraction provider.');
 test('register → ToS-approve → discover → curate → onboard → lands on FirstCrawlOffer', async ({ page }) => {
   const aggregatorName = `Playwright Fixture Aggregator ${Date.now()}`;
 
-  await page.goto('/admin/aggregators');
+  await page.goto('/admin/discovery');
   await expect(page.getByRole('heading', { name: 'Discovery sources' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add source' }).click();

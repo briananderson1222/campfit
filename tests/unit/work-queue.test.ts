@@ -78,7 +78,7 @@ describe('work lanes', () => {
     expect(work.needs.map((item) => item.key)).toEqual(['proposal:p3', 'proposal:p1', 'proposal:p2']);
     expect(work.needs.find((item) => item.key === 'proposal:p2')).toMatchObject({
       started: true,
-      next: { kind: 'action', label: 'Continue review', href: '/admin/review/p2?campId=art' },
+      next: { kind: 'action', label: 'Continue review', href: '/admin/changes/p2?campId=art' },
     });
     expect(work.needs.find((item) => item.key === 'proposal:p3')).toMatchObject({
       why: 'Proposed changes',
@@ -97,9 +97,9 @@ describe('work lanes', () => {
     expect(broken).toMatchObject({
       kind: 'source',
       since: days(4),
-      next: { kind: 'action', label: 'Check this camp', href: '/admin/crawl-failures?campId=broken' },
+      next: { kind: 'action', label: 'Check this camp', href: '/admin/source-checks?campId=broken' },
     });
-    expect(kindQueues.source).toBe('/admin/crawl-failures');
+    expect(kindQueues.source).toBe('/admin/source-checks');
     expect(broken.last?.label).toMatch(/^Crawl failed · /);
     // No recorded failure means no invented start date.
     expect(work.needs.find((item) => item.key === 'listing:blank')).toMatchObject({
@@ -109,7 +109,7 @@ describe('work lanes', () => {
       since: null,
       next: { kind: 'action', label: 'Edit camp', href: '/admin/camps/blank' },
     });
-    expect(kindQueues.listing).toBe('/admin/crawls/coverage?view=problems');
+    expect(kindQueues.listing).toBe('/admin/crawls/refresh?view=problems');
     // Every kind has exactly one title and one queue.
     expect(Object.keys(kindTitles).sort()).toEqual(Object.keys(kindQueues).sort());
     expect(new Set(Object.values(kindQueues)).size).toBe(Object.keys(kindQueues).length);
@@ -156,17 +156,17 @@ describe('work lanes', () => {
     expect(find('lead:l1')).toMatchObject({
       kind: 'lead',
       why: 'City guide · Add or decline this provider',
-      next: { kind: 'action', label: 'Review lead', href: '/admin/directory?tab=providers&q=Clay+%26+Co' },
+      next: { kind: 'action', label: 'Review lead', href: '/admin/drafts?tab=leads&q=Clay+%26+Co' },
     });
     expect(find('lead:l2').why).toBe('Discovery · Possible duplicate of a provider');
     expect(find('request:access:a1')).toMatchObject({
       kind: 'request',
       title: 'Fresh Camp',
       area: 'denver',
-      next: { kind: 'action', label: 'Review access request', href: '/admin/inbox?view=access' },
+      next: { kind: 'action', label: 'Review access request', href: '/admin/requests?view=access' },
     });
-    expect(find('request:message:m1')).toMatchObject({ title: 'Privacy request', area: null, next: { href: '/admin/inbox' } });
-    expect(find('request:message:m2')).toMatchObject({ title: 'Camp suggestion', next: { href: '/admin/inbox?view=provider' } });
+    expect(find('request:message:m1')).toMatchObject({ title: 'Privacy request', area: null, next: { href: '/admin/requests' } });
+    expect(find('request:message:m2')).toMatchObject({ title: 'Camp suggestion', next: { href: '/admin/requests?view=provider' } });
     // An unknown topic is never repeated.
     expect(find('request:message:m3').title).toBe('Private request');
     expect(groupByKind(work.needs).map((group) => group.kind).sort()).toEqual(['draft', 'lead', 'request']);
@@ -212,8 +212,8 @@ describe('work lanes', () => {
     expect(work.needs.map((item) => item.kind)).toEqual(['source', 'flag', 'provider', 'correction']);
     expect(work.needs[1].why).toHaveLength(140);
     // A flag and a correction open on themselves, not on the top of their queue.
-    expect(work.needs[1].next).toMatchObject({ href: '/admin/trust?flag=f' });
-    expect(work.needs[3]).toMatchObject({ why: 'Family reported the camp closed', next: { href: '/admin/review?tab=reports&report=r' } });
+    expect(work.needs[1].next).toMatchObject({ href: '/admin/flags?flag=f' });
+    expect(work.needs[3]).toMatchObject({ why: 'Family reported the camp closed', next: { href: '/admin/changes?tab=corrections&report=r' } });
     // Groups keep one fixed order, whatever the age of their items.
     expect(groupByKind(work.needs).map((group) => group.kind)).toEqual(['provider', 'correction', 'flag', 'source']);
   });
@@ -222,9 +222,9 @@ describe('work lanes', () => {
 describe('refresh helpers', () => {
   it('keeps the queue links used by the refresh page', () => {
     const r = row('x', { pending: true, singleReview: 'only one', fields: [['pricing']] });
-    expect(refreshTarget(r, refreshAction(r, false, 2027))).toEqual({ label: 'Review evidence', href: '/admin/review/only%20one?campId=x' });
+    expect(refreshTarget(r, refreshAction(r, false, 2027))).toEqual({ label: 'Review evidence', href: '/admin/changes/only%20one?campId=x' });
     const d = row('y', { error: 'http-error: HTTP 500', dates: true });
-    expect(refreshTarget(d, refreshAction(d, false, 2027))?.href).toBe('/admin/crawl-failures?show=diagnostics&campId=y');
+    expect(refreshTarget(d, refreshAction(d, false, 2027))?.href).toBe('/admin/crawls/diagnostics?campId=y');
     expect(refreshTarget(row('z'), refreshAction(row('z'), false, 2027))).toBeNull();
   });
 
@@ -278,9 +278,9 @@ describe('refresh helpers', () => {
     expect(refreshNext(leads, refreshAction(leads, false, 2027))).toEqual({
       kind: 'action',
       label: 'Open date evidence',
-      href: '/admin/crawls/coverage?campId=lead%2F1#refresh-lead%2F1',
+      href: '/admin/crawls/refresh?campId=lead%2F1#refresh-lead%2F1',
     });
-    expect(refreshEvidenceHref('gone')).toBe('/admin/crawls/coverage?campId=gone#refresh-gone');
+    expect(refreshEvidenceHref('gone')).toBe('/admin/crawls/refresh?campId=gone#refresh-gone');
     expect(refreshEvidenceAnchor('gone')).toBe('refresh-gone');
     // Other check actions keep their own direct links.
     const unnamed = row('blank', { named: false, name: '' });
@@ -371,7 +371,7 @@ describe('resolutions', () => {
     expect(resolution({ ...base, key: 'proposal:p', kind: 'proposal', ref: 'p 1', source: 'https://clay.example/' })).toMatchObject({
       automatic: false,
       evidence: { href: 'https://clay.example/' },
-      trail: { href: '/admin/review/p%201' },
+      trail: { href: '/admin/changes/p%201' },
     });
     expect(
       resolution({ ...base, key: 'recovery:x', kind: 'recovery', ref: 'clay', source: null, by: null as never, run: 'ok-run bad-run' }),

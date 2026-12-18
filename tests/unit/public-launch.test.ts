@@ -4,7 +4,7 @@ import { exclusiveEndDate } from '@/lib/calendar-dates';
 import { summerWeeks, summerYear, scheduledInWeek, type CampSchedule } from '@/lib/types';
 
 it('keeps internal deep links through sign in', () => {
-  expect(authReturnPath('/admin/review?tab=reports')).toBe('/admin/review?tab=reports');
+  expect(authReturnPath('/admin/changes?tab=corrections')).toBe('/admin/changes?tab=corrections');
   for (const next of [null, '//other.example', '/..//other.example', 'https://other.example']) {
     expect(authReturnPath(next)).toBe('/dashboard');
   }

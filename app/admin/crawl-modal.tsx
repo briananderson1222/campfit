@@ -150,7 +150,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, 
                   <p className="mt-1">{setup}</p>
                   <div className="mt-2 flex flex-wrap gap-4">
                     <button type="button" className="underline" onClick={() => setRevision(v => v + 1)}>Check again</button>
-                    <Link className="underline" onClick={close} href="/admin/crawls/coverage">Refresh queue</Link>
+                    <Link className="underline" onClick={close} href="/admin/crawls/refresh">Refresh queue</Link>
                   </div>
                 </div>
               )}
@@ -188,7 +188,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, 
                   </Field>
                 )}
                 {priority === 'ready' && <p>Registration openings from yesterday through the next two days come first, then the oldest checks. Skips unnamed camps, pending reviews and recent attempts unless the website changed.</p>}
-                {camps.some(c => c.pendingReview) && <p className="text-amber-800" role="status">New proposals can replace pending changes. Saved decisions and partial approvals are protected. <Link className="underline" href="/admin/review">Review them first</Link></p>}
+                {camps.some(c => c.pendingReview) && <p className="text-amber-800" role="status">New proposals can replace pending changes. Saved decisions and partial approvals are protected. <Link className="underline" href="/admin/changes">Review them first</Link></p>}
                 <div className="flex justify-between">
                   <strong>{specific ? 'Search results' : 'Camps to check'}</strong>
                   <button className="underline" disabled={loading} onClick={() => setRevision(r => r + 1)}>Refresh preview</button>

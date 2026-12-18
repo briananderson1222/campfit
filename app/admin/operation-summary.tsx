@@ -36,7 +36,7 @@ export function OperationSummary({
       c.dated,
       c.public,
       'sky',
-      '/admin/crawls/coverage?view=missing',
+      '/admin/crawls/refresh?view=missing',
       c.public - c.dated + ' missing dates',
     ],
     [
@@ -44,7 +44,7 @@ export function OperationSummary({
       c.recent,
       c.public,
       'pine',
-      '/admin/crawls/coverage?view=limited',
+      '/admin/crawls/refresh?view=limited',
       c.limited + ' limited checks',
     ],
     [
@@ -115,7 +115,7 @@ export function OperationLinks({ data }: { data: Awaited<ReturnType<typeof opera
       ).map(([label, n, key]) => (
         <Link
           key={key}
-          href={'/admin/crawls/coverage?view=' + key}
+          href={'/admin/crawls/refresh?view=' + key}
           className="glass-panel group min-w-0 px-4 py-3"
         >
           <span className="flex items-center justify-between gap-2 font-display text-2xl font-bold tabular-nums">

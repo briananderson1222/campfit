@@ -113,7 +113,7 @@ export default async function AdminInsights({
             Recent crawls
           </h2>
           <div className="flex flex-wrap gap-4 text-sm font-semibold text-pine-600">
-            <Link href="/admin/crawl-failures?show=diagnostics" className="hover:underline">
+            <Link href="/admin/crawls/diagnostics" className="hover:underline">
               Crawler diagnostics
             </Link>
             <Link href="/admin/crawls" className="hover:underline">

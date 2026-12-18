@@ -11,9 +11,9 @@ export const changeTabTitles: Record<ChangeTab, string> = {
 };
 
 const paths: Record<ChangeTab, string> = {
-  camps: '/admin/review',
-  providers: '/admin/provider-review',
-  corrections: '/admin/review?tab=reports',
+  camps: '/admin/changes',
+  providers: '/admin/provider-changes',
+  corrections: '/admin/changes?tab=corrections',
 };
 
 export function changeTabHref(tab: ChangeTab, community?: string) {

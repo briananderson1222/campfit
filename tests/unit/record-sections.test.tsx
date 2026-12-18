@@ -114,11 +114,11 @@ it('a change to a provider’s camp opens in the camp review, never the provider
   // The two proposal kinds have separate ids. The provider review cannot find a camp change.
   expect(camp.action).toEqual({
     label: 'Review camp changes',
-    href: '/admin/review/clay-review?providerId=maple%20arts',
+    href: '/admin/changes/clay-review?providerId=maple%20arts',
   });
   expect(provider.action).toEqual({
     label: 'Review provider changes',
-    href: '/admin/provider-review/arts-review?providerId=maple%20arts',
+    href: '/admin/provider-changes/arts-review?providerId=maple%20arts',
   });
   expect(provider.why).toContain('No fields');
 });
@@ -131,7 +131,7 @@ it('a camp’s own page counts only the fields still to review', () => {
   expect(partly).toMatchObject({
     title: 'Camp changes',
     why: '2 fields to review · 1 already applied · Suggested Dec 3, 2026 · 90% crawler confidence',
-    action: { label: 'Review camp changes', href: '/admin/review/a?campId=clay' },
+    action: { label: 'Review camp changes', href: '/admin/changes/a?campId=clay' },
   });
   expect(fresh.why).toBe('1 field to review · Suggested Dec 4, 2026');
   expect(campChangeItems('clay', [])).toEqual([]);

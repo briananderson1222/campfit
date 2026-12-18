@@ -61,7 +61,7 @@ function CampAction({ camp, archived, repair }: { camp: CampRow; archived: boole
         prefetch={false}
         className={action + ' bg-amber-100 text-amber-800 hover:underline'}
         href={
-          '/admin/review' +
+          '/admin/changes' +
           (camp.singleProposalId ? '/' + encodeURIComponent(camp.singleProposalId) : '') +
           '?campId=' +
           encodeURIComponent(camp.id)

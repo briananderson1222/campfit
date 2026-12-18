@@ -329,7 +329,7 @@ describe('POST /api/admin/chat', () => {
 
   it('sends the model only the fixed page label and its reports, and falls back to the page report', async () => {
     replies = [toolUse({ tool: 'failures' }), text('Two listings failed. The card below has the details.')];
-    const body = await (await post({ message: 'Anything wrong here?', page: 'listing-checks' })).json();
+    const body = await (await post({ message: 'Anything wrong here?', page: 'source-checks' })).json();
     expect(body).toMatchObject({ mode: 'model', tool: 'failures' });
     expect(JSON.stringify(received[0])).toContain('Source checks');
     expect(JSON.stringify(received[1])).toContain('Source checks');
@@ -337,7 +337,7 @@ describe('POST /api/admin/chat', () => {
 
     received = [];
     state.keyAvailable = false;
-    const offline = await (await post({ message: 'Anything I should know?', page: 'listing-checks' })).json();
+    const offline = await (await post({ message: 'Anything I should know?', page: 'source-checks' })).json();
     expect(offline).toMatchObject({ mode: 'tools', tool: 'failures' });
     expect(received).toHaveLength(0);
   });

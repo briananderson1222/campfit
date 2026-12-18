@@ -174,7 +174,7 @@ rather than fixed here.
 
 The client-submitted apply path (`approvedFields`, `overrides`,
 `applyFromSurvey`) is gone from the route's request type/destructuring and
-from `app/admin/review/[id]/review-panel.tsx`'s `callApprove` fetch body,
+from `app/admin/changes/[id]/review-panel.tsx`'s `callApprove` fetch body,
 which now sends only `{ reviewerNotes, keepPending, reviewSessionId }`. The
 Actions-sidebar "Apply source" radio toggle (`useSurveyApply` state + its
 two-radio block) is deleted from the panel, along with the per-field
@@ -183,7 +183,7 @@ for the legacy path — the fields list itself is kept as a read-only
 proposed-vs-current display, since it is still useful for a reviewer to see
 what a Proposal contains. This is safe because
 `getOrCreateSurveyReviewSessionForProposal` already runs unconditionally for
-every Proposal in `app/admin/review/[id]/page.tsx`, so a Survey review
+every Proposal in `app/admin/changes/[id]/page.tsx`, so a Survey review
 session always exists by the time a reviewer reaches the panel — Survey
 review is the only Review Decision producer left. (A *separate*, unrelated
 "Apply source" chip label inside the Survey Review Workbench header —

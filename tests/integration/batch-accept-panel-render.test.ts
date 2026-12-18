@@ -18,7 +18,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { describe, expect, it } from 'vitest';
 
-import { BatchAcceptPanel } from '@/app/admin/review/batch-accept-panel';
+import { BatchAcceptPanel } from '@/app/admin/changes/batch-accept-panel';
 import type { RankedProposal } from '@/lib/admin/review-repository';
 
 const mockRouter = {

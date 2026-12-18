@@ -10,16 +10,16 @@ import { expect, test, type Page } from '@playwright/test';
 test('renders Survey workbench on a real pending proposal detail page', async ({ page }) => {
   const consoleErrors = collectConsoleErrors(page);
 
-  await page.goto('/admin/review');
+  await page.goto('/admin/changes');
   await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
 
-  const firstProposal = page.locator('a[href^="/admin/review/"]').first();
+  const firstProposal = page.locator('a[href^="/admin/changes/"]').first();
   if (await firstProposal.count() === 0) {
     test.skip(true, 'No pending proposals are available in this environment.');
   }
 
   await firstProposal.click();
-  await expect(page).toHaveURL(/\/admin\/review\/[^?]+/);
+  await expect(page).toHaveURL(/\/admin\/changes\/[^?]+/);
 
   const surveyPanel = page.getByTestId('real-proposal-survey-workbench');
   await expect(surveyPanel).toBeVisible();
@@ -44,16 +44,16 @@ test('persists Survey review decisions on a real pending proposal detail page', 
   test.skip(test.info().project.name !== 'chromium-desktop', 'single-project persistence check avoids racing on live proposal events');
   const consoleErrors = collectConsoleErrors(page);
 
-  await page.goto('/admin/review');
+  await page.goto('/admin/changes');
   await expect(page.getByRole('heading', { name: 'Camp changes' })).toBeVisible();
 
-  const firstProposal = page.locator('a[href^="/admin/review/"]').first();
+  const firstProposal = page.locator('a[href^="/admin/changes/"]').first();
   if (await firstProposal.count() === 0) {
     test.skip(true, 'No pending proposals are available in this environment.');
   }
 
   await firstProposal.click();
-  await expect(page).toHaveURL(/\/admin\/review\/[^?]+/);
+  await expect(page).toHaveURL(/\/admin\/changes\/[^?]+/);
 
   const surveyPanel = page.getByTestId('real-proposal-survey-workbench');
   await expect(surveyPanel.getByTestId('review-fields')).toBeVisible();

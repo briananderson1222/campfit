@@ -1,6 +1,6 @@
 /**
  * tests/integration/batch-accept-panel-view.test.ts — pure unit coverage for
- * `app/admin/review/batch-accept-panel-view.ts` (campfit#51, Wave 3 Task
+ * `app/admin/changes/batch-accept-panel-view.ts` (campfit#51, Wave 3 Task
  * 3.2, R1/R2/AC1/AC2), mirroring `candidates-panel-view.test.ts`'s exact
  * style. No DB.
  */
@@ -11,7 +11,7 @@ import {
   classifyBatchAcceptResponse,
   corroboratedFieldChips,
   lanesFromRankedQueue,
-} from '@/app/admin/review/batch-accept-panel-view';
+} from '@/app/admin/changes/batch-accept-panel-view';
 import type { RankedProposal } from '@/lib/admin/review-repository';
 
 function proposal(overrides: Partial<RankedProposal> = {}): RankedProposal {

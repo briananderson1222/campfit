@@ -1,9 +1,9 @@
 /**
  * tests/integration/aggregator-detail-page.test.ts — Server Component
- * wiring + real-markup coverage for `app/admin/aggregators/[id]/page.tsx`
+ * wiring + real-markup coverage for `app/admin/discovery/[id]/page.tsx`
  * (campfit#93, Wave 3 Task 3.2 + Wave 4 Task 4.2's wiring).
  *
- * `AggregatorDetailPage` is an `async` Server Component (a plain function,
+ * `DiscoverySourcePage` is an `async` Server Component (a plain function,
  * no hooks) — called directly, per `admin-crawl-failures-page.test.ts`'s
  * precedent. `@/lib/admin/access`, the aggregator repository, `next/
  * navigation`'s `notFound`, `./tos-decision-form`, and `./run-discovery-
@@ -38,7 +38,7 @@ vi.mock('next/navigation', () => ({
   notFound: () => notFound(),
 }));
 
-vi.mock('@/app/admin/aggregators/[id]/tos-decision-form', async () => {
+vi.mock('@/app/admin/discovery/[id]/tos-decision-form', async () => {
   const { createElement } = await import('react');
   return {
     TosDecisionForm: (props: { aggregatorId: string; mode?: string }) =>
@@ -46,7 +46,7 @@ vi.mock('@/app/admin/aggregators/[id]/tos-decision-form', async () => {
   };
 });
 
-vi.mock('@/app/admin/aggregators/[id]/run-discovery-button', async () => {
+vi.mock('@/app/admin/discovery/[id]/run-discovery-button', async () => {
   const { createElement } = await import('react');
   return {
     RunDiscoveryButton: (props: { aggregatorId: string; tosApproved: boolean }) =>
@@ -54,7 +54,7 @@ vi.mock('@/app/admin/aggregators/[id]/run-discovery-button', async () => {
   };
 });
 
-import AggregatorDetailPage from '@/app/admin/aggregators/[id]/page';
+import DiscoverySourcePage from '@/app/admin/discovery/[id]/page';
 
 function baseAggregator(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -80,11 +80,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('AggregatorDetailPage — not-found paths', () => {
+describe('DiscoverySourcePage — not-found paths', () => {
   it('calls notFound() when the aggregator row does not exist, never checking auth', async () => {
     getAggregatorSource.mockResolvedValue(null);
 
-    await expect(AggregatorDetailPage({ params: Promise.resolve({ id: 'missing' }) })).rejects.toThrow(NotFoundSentinel);
+    await expect(DiscoverySourcePage({ params: Promise.resolve({ id: 'missing' }) })).rejects.toThrow(NotFoundSentinel);
     expect(requireAdminAccess).not.toHaveBeenCalled();
   });
 
@@ -92,17 +92,17 @@ describe('AggregatorDetailPage — not-found paths', () => {
     getAggregatorSource.mockResolvedValue(baseAggregator({ communitySlug: 'boulder' }));
     requireAdminAccess.mockResolvedValue({ error: 'Forbidden', status: 403 });
 
-    await expect(AggregatorDetailPage({ params: Promise.resolve({ id: 'agg-1' }) })).rejects.toThrow(NotFoundSentinel);
+    await expect(DiscoverySourcePage({ params: Promise.resolve({ id: 'agg-1' }) })).rejects.toThrow(NotFoundSentinel);
     expect(requireAdminAccess).toHaveBeenCalledWith({ communitySlug: 'boulder', allowModerator: true });
   });
 });
 
-describe('AggregatorDetailPage — ToS gate rendering (R1/AC1, prominence)', () => {
+describe('DiscoverySourcePage — ToS gate rendering (R1/AC1, prominence)', () => {
   it('renders the prominent TosDecisionForm in "initial" mode when tosDecision is null, and RunDiscoveryButton with tosApproved=false', async () => {
     getAggregatorSource.mockResolvedValue(baseAggregator());
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
 
-    const page = await AggregatorDetailPage({ params: Promise.resolve({ id: 'agg-1' }) });
+    const page = await DiscoverySourcePage({ params: Promise.resolve({ id: 'agg-1' }) });
     const html = renderToStaticMarkup(page as ReactElement);
 
     expect(html).toContain('tos-form:agg-1:initial');
@@ -121,7 +121,7 @@ describe('AggregatorDetailPage — ToS gate rendering (R1/AC1, prominence)', () 
     }));
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
 
-    const page = await AggregatorDetailPage({ params: Promise.resolve({ id: 'agg-1' }) });
+    const page = await DiscoverySourcePage({ params: Promise.resolve({ id: 'agg-1' }) });
     const html = renderToStaticMarkup(page as ReactElement);
 
     expect(html).toContain('ToS Approved');
@@ -141,7 +141,7 @@ describe('AggregatorDetailPage — ToS gate rendering (R1/AC1, prominence)', () 
     }));
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
 
-    const page = await AggregatorDetailPage({ params: Promise.resolve({ id: 'agg-1' }) });
+    const page = await DiscoverySourcePage({ params: Promise.resolve({ id: 'agg-1' }) });
     const html = renderToStaticMarkup(page as ReactElement);
 
     expect(html).toContain('ToS Declined');
@@ -149,23 +149,23 @@ describe('AggregatorDetailPage — ToS gate rendering (R1/AC1, prominence)', () 
   });
 });
 
-describe('AggregatorDetailPage — candidates panel wiring (R3/AC3)', () => {
+describe('DiscoverySourcePage — candidates panel wiring (R3/AC3)', () => {
   it('mounts the real CandidatesPanel scoped to this aggregator id (renders its initial loading state, no fetch during static render)', async () => {
     getAggregatorSource.mockResolvedValue(baseAggregator());
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
 
-    const page = await AggregatorDetailPage({ params: Promise.resolve({ id: 'agg-1' }) });
+    const page = await DiscoverySourcePage({ params: Promise.resolve({ id: 'agg-1' }) });
     const html = renderToStaticMarkup(page as ReactElement);
     expect(html).toContain('Loading candidates');
   });
 });
 
-describe('AggregatorDetailPage — header content', () => {
+describe('DiscoverySourcePage — header content', () => {
   it('renders the aggregator name/url/status/community as real markup', async () => {
     getAggregatorSource.mockResolvedValue(baseAggregator({ status: 'REGISTERED' }));
     requireAdminAccess.mockResolvedValue({ access: { isAdmin: true, communities: [] } });
 
-    const page = await AggregatorDetailPage({ params: Promise.resolve({ id: 'agg-1' }) });
+    const page = await DiscoverySourcePage({ params: Promise.resolve({ id: 'agg-1' }) });
     const html = renderToStaticMarkup(page as ReactElement);
 
     expect(html).toContain('Camp Finder');

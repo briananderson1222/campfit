@@ -87,7 +87,7 @@ function ResultRow({ result, row, onFollow }: { result: LinkResult; row?: Intake
                   {state && <>
                     {' · '}
                     {state.state === 'review' && state.proposal
-                      ? <Link href={`/admin/review/${state.proposal}`} prefetch={false} onClick={onFollow} className="underline">{CAMP_STATE.review}</Link>
+                      ? <Link href={`/admin/changes/${state.proposal}`} prefetch={false} onClick={onFollow} className="underline">{CAMP_STATE.review}</Link>
                       : <span className={state.state === 'failed' ? 'text-terracotta-600' : undefined}>{CAMP_STATE[state.state]}</span>}
                   </>}
                 </li>
@@ -220,8 +220,8 @@ export function LinkIntake({ communities, initialText = '', initialFile, autoSta
             ? <button type="button" className="min-h-11 font-semibold underline" onClick={stop}>Stop after this link</button>
             : <>
               <button type="button" className="min-h-11 font-semibold underline" onClick={() => { announced.current = false; reset(); }}>Add more links</button>
-              <Link href="/admin/review" prefetch={false} onClick={onFollow} className="inline-flex min-h-11 items-center underline">Review proposed details</Link>
-              <Link href="/admin/directory?tab=drafts" prefetch={false} onClick={onFollow} className="inline-flex min-h-11 items-center underline">Camp drafts</Link>
+              <Link href="/admin/changes" prefetch={false} onClick={onFollow} className="inline-flex min-h-11 items-center underline">Review proposed details</Link>
+              <Link href="/admin/drafts?tab=drafts" prefetch={false} onClick={onFollow} className="inline-flex min-h-11 items-center underline">Camp drafts</Link>
             </>}
         </div>
         {!running && <p className="text-xs text-bark-500">New camps are drafts. Nothing is public until you review and publish it.</p>}

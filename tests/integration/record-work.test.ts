@@ -77,13 +77,13 @@ it('counts only this record’s open flags and lists its pending corrections old
       key: 'correction-r-old',
       title: 'Correction',
       why: 'A family reported wrong information · Sent Dec 3, 2026',
-      action: { label: 'Review correction', href: '/admin/review?tab=reports&report=r-old' },
+      action: { label: 'Review correction', href: '/admin/changes?tab=corrections&report=r-old' },
     },
     {
       key: 'correction-r-new',
       title: 'Correction',
       why: 'A family reported the camp closed · Sent Dec 5, 2026',
-      action: { label: 'Review correction', href: '/admin/review?tab=reports&report=r-new' },
+      action: { label: 'Review correction', href: '/admin/changes?tab=corrections&report=r-new' },
     },
     {
       key: 'flags',
@@ -103,8 +103,8 @@ it('a provider page sends each pending change to the review that can open it', a
   ]);
   const items = providerWorkItems({ id: 'arts', name: 'Maple Arts' }, campChanges, providerChanges);
   expect(items.map((item) => [item.title, item.action.label, item.action.href])).toEqual([
-    ['Clay Explorers', 'Review camp changes', '/admin/review/clay-review?providerId=arts'],
-    ['Maple Arts', 'Review provider changes', '/admin/provider-review/arts-review?providerId=arts'],
+    ['Clay Explorers', 'Review camp changes', '/admin/changes/clay-review?providerId=arts'],
+    ['Maple Arts', 'Review provider changes', '/admin/provider-changes/arts-review?providerId=arts'],
   ]);
   expect(items[0].why).toBe('Camp changes · 2 fields · Suggested Dec 1, 2026 · 80% crawler confidence');
   expect(items[1].why).toBe('Provider changes · Address · Suggested Dec 2, 2026');
@@ -125,7 +125,7 @@ it('a camp page lists only its pending changes and what is left of each', async 
   expect(items).toHaveLength(1);
   expect(items[0]).toMatchObject({
     why: '1 field to review · 1 already applied · Suggested Dec 1, 2026 · 80% crawler confidence',
-    action: { label: 'Review camp changes', href: '/admin/review/clay-review?campId=clay' },
+    action: { label: 'Review camp changes', href: '/admin/changes/clay-review?campId=clay' },
   });
   expect(campChangeItems('paint', await getAdminCampPendingProposals('paint'))).toEqual([]);
 });
@@ -152,13 +152,13 @@ it('the provider page puts open work first and links each change to its own revi
   expect(navOrder(html)).toEqual(['open-work', 'details', 'camps', 'crawling', 'history']);
   expect(sectionOrder(html)).toEqual(['open-work', 'details', 'camps', 'crawling', 'history']);
   // The camp change used to point at the provider review, which cannot find it.
-  expect(html).toContain('href="/admin/review/clay-review?providerId=arts"');
-  expect(html).not.toContain('/admin/provider-review/clay-review');
-  expect(html).toContain('href="/admin/provider-review/arts-review?providerId=arts"');
+  expect(html).toContain('href="/admin/changes/clay-review?providerId=arts"');
+  expect(html).not.toContain('/admin/provider-changes/clay-review');
+  expect(html).toContain('href="/admin/provider-changes/arts-review?providerId=arts"');
   expect(html).toContain('2 open flags on this provider');
   expect(html).not.toContain('Nothing is waiting on you');
   expect(html).toContain('Open work<span class="rounded-full bg-pine-100 px-2 text-xs leading-5 tabular-nums text-pine-700">3<');
-  expect(html).toContain('href="/admin/directory?tab=history&amp;entity=arts"');
+  expect(html).toContain('href="/admin/drafts?tab=history&amp;entity=arts"');
   expect(html).toContain('href="/admin/providers/arts?archived=1#camps"');
   expect(html).not.toContain('View as provider');
 });
@@ -187,18 +187,18 @@ it('the camp page uses the same sections and gathers what is waiting under open 
   expect(navOrder(html)).toEqual(['open-work', 'details', 'sessions', 'crawling', 'history']);
   expect(sectionOrder(html)).toEqual(['open-work', 'details', 'sessions', 'crawling', 'history']);
   expect(html).toContain('Return to source check');
-  expect(html).toContain('href="/admin/crawl-failures?campId=clay"');
+  expect(html).toContain('href="/admin/source-checks?campId=clay"');
   const openWork = html.slice(html.indexOf('<section id="open-work"'), html.indexOf('<section id="details"'));
-  expect(openWork).toContain('href="/admin/review/clay-review?campId=clay"');
-  expect(openWork).toContain('href="/admin/review?tab=reports&amp;report=r-old"');
+  expect(openWork).toContain('href="/admin/changes/clay-review?campId=clay"');
+  expect(openWork).toContain('href="/admin/changes?tab=corrections&amp;report=r-old"');
   expect(openWork).toContain('href="#flags"');
   // Other pages link to these anchors.
   expect(openWork).toContain('id="verification"');
   for (const id of ['camp-city', 'schedules', 'pricing', 'flags', 'camp-websiteUrl'])
     expect(html, id).toContain(`id="${id}"`);
   const history = html.slice(html.indexOf('<section id="history"'));
-  expect(history).toContain('href="/admin/directory?tab=history&amp;entity=clay"');
-  expect(history).toContain('href="/admin/directory?tab=duplicates&amp;q=Clay%20Explorers"');
+  expect(history).toContain('href="/admin/drafts?tab=history&amp;entity=clay"');
+  expect(history).toContain('href="/admin/drafts?tab=duplicates&amp;q=Clay%20Explorers"');
   // A flag's note stays in the flags panel, where it is resolved.
   expect(openWork).not.toContain('Check weekend hours');
 });

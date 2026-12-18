@@ -14,14 +14,14 @@ export function ProviderAttention({
   const total = reports.length + (inbox?.access ?? 0) + (inbox?.additions ?? 0);
   if (!total && !inbox?.leads) return null;
   const links = [
-    { href: '/admin/review?tab=reports&origin=missing', label: 'Missing details', count: missing.length },
+    { href: '/admin/changes?tab=corrections&origin=missing', label: 'Missing details', count: missing.length },
     {
-      href: '/admin/review?tab=reports&origin=provider',
+      href: '/admin/changes?tab=corrections&origin=provider',
       label: 'All provider reports',
       count: reports.length,
     },
-    { href: '/admin/inbox?view=provider', label: 'New camp requests and inquiries', count: inbox?.additions },
-    { href: '/admin/inbox?view=access', label: 'Access requests', count: inbox?.access },
+    { href: '/admin/requests?view=provider', label: 'New camp requests and inquiries', count: inbox?.additions },
+    { href: '/admin/requests?view=access', label: 'Access requests', count: inbox?.access },
   ];
   return (
     <section
@@ -43,7 +43,7 @@ export function ProviderAttention({
           {missing.slice(0, 3).map((item) => (
             <li key={item.id}>
               <Link
-                href={'/admin/review?tab=reports&origin=missing&report=' + encodeURIComponent(item.id)}
+                href={'/admin/changes?tab=corrections&origin=missing&report=' + encodeURIComponent(item.id)}
                 className="font-semibold underline"
                 prefetch={false}
               >
@@ -71,7 +71,7 @@ export function ProviderAttention({
       {!!inbox?.leads && (
         <p>
           <Link
-            href="/admin/directory?tab=providers&community=denver"
+            href="/admin/drafts?tab=leads&community=denver"
             className="font-semibold underline"
             prefetch={false}
           >

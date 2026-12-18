@@ -38,7 +38,7 @@ const totals = async (id: string) => (await chatEvalOverview()).runs.find((run) 
 it('adds the starter questions once, takes a staff question, and refuses one the model never sees', async () => {
   expect(await addStarterCases(ADMIN)).toEqual({ added: STARTER_CASES.length });
   expect(await addStarterCases(ADMIN)).toEqual({ added: 0 });
-  await addChatCase({ message: 'Which camps lost their dates this week?', reports: ['coverage'], page: 'listing-checks' }, ADMIN);
+  await addChatCase({ message: 'Which camps lost their dates this week?', reports: ['coverage'], page: 'source-checks' }, ADMIN);
   await expect(addChatCase({ message: 'Which camps lost their dates this week?', reports: ['coverage'] }, ADMIN)).rejects.toThrow('already a case');
   await expect(addChatCase({ message: 'What can you do?', reports: ['work'] }, ADMIN)).rejects.toBeInstanceOf(EvalRequestError);
   await expect(addChatCase({ message: 'How is Cedar Hollow?', reports: ['listing'] }, ADMIN)).rejects.toThrow('camp name');
@@ -49,7 +49,7 @@ it('adds the starter questions once, takes a staff question, and refuses one the
   expect(overview.cases.keyword).toBeGreaterThan(8);
   expect(overview.cases.keyword).toBeLessThan(overview.cases.active);
   const staff = overview.caseList.find((row) => row.source === 'staff')!;
-  expect(staff).toMatchObject({ page: 'listing-checks', reports: ['coverage'], query: null });
+  expect(staff).toMatchObject({ page: 'source-checks', reports: ['coverage'], query: null });
   expect(await setChatCaseRetired(staff.id, true, ADMIN)).toBe(true);
   expect(await setChatCaseRetired(staff.id, true, ADMIN)).toBe(false);
   expect((await chatEvalOverview()).cases).toMatchObject({ active: STARTER_CASES.length, retired: 1 });

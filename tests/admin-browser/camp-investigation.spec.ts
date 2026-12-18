@@ -132,7 +132,7 @@ test('a name-only discovery explains itself, previews quoted facts and only stag
       if (body.action === 'stage') return { json: { ok: true, proposalId: 'inv-staged' } };
       return { status: 400, json: { error: 'Unexpected' } };
     });
-    await page.goto('/admin/review/inv-discovery');
+    await page.goto('/admin/changes/inv-discovery');
 
     // The real review fills the page, with its queue controls. Ask CampFit waits in its launcher.
     const workbench = page.getByTestId('real-proposal-survey-workbench');
@@ -213,13 +213,13 @@ test('a name-only discovery explains itself, previews quoted facts and only stag
     await latest.getByRole('checkbox', { name: /Description:/ }).check();
     await latest.getByRole('button', { name: 'Review 1 selected' }).click();
     await latest.getByRole('group', { name: 'Confirm new review' }).getByRole('button', { name: 'Create review' }).click();
-    await page.waitForURL(ORIGIN + '/admin/review/inv-staged?from=inv-discovery#investigate');
+    await page.waitForURL(ORIGIN + '/admin/changes/inv-staged?from=inv-discovery#investigate');
     const staged = panel(page);
     await expect(staged).toBeVisible();
     await expectChosen(scope(staged, RECORD_SCOPE));
     await expect(staged.getByRole('log')).toContainText('Created a separate review with 1 fact.');
     await expect(staged.getByRole('log')).toContainText('Classes meet at our Denver studio.');
-    await expect(staged.getByRole('link', { name: 'Back to original proposal' })).toHaveAttribute('href', '/admin/review/inv-discovery');
+    await expect(staged.getByRole('link', { name: 'Back to original proposal' })).toHaveAttribute('href', '/admin/changes/inv-discovery');
 
     // The new review says why its evidence exists, not that a crawl found it.
     await expect(page.getByTestId('staff-suggestion-origin')).toContainText('Suggested in Ask CampFit from a staff re-read of the listing website');
@@ -242,7 +242,7 @@ test('a name-only discovery explains itself, previews quoted facts and only stag
     await expect(staged.getByRole('log')).not.toContainText('Created a separate review');
     await expect(staged.getByTestId('investigation-reply')).toHaveCount(0);
     await staged.getByRole('link', { name: 'Back to original proposal' }).click();
-    await page.waitForURL(ORIGIN + '/admin/review/inv-discovery');
+    await page.waitForURL(ORIGIN + '/admin/changes/inv-discovery');
     await expect(page.getByTestId('real-proposal-survey-workbench')).toBeVisible();
 
     // Leaving cleared it: the original review starts a fresh thread about itself.
@@ -291,7 +291,7 @@ test('proposal and camp pages switch to site chat, which names the page by key o
     const added = (body: Sent) =>
       JSON.stringify(Object.entries(body).filter(([key]) => key !== 'message' && key !== 'history'));
 
-    await page.goto('/admin/review/inv-discovery?from=inv-shot');
+    await page.goto('/admin/changes/inv-discovery?from=inv-shot');
     const workbench = page.getByTestId('real-proposal-survey-workbench');
     const ask = await openAsk(page);
     await expectChosen(scope(ask, RECORD_SCOPE));
@@ -311,7 +311,7 @@ test('proposal and camp pages switch to site chat, which names the page by key o
     expect(chats[0][PAGE_FIELD]).toBe('camp-change');
     for (const text of leaks) expect(added(chats[0])).not.toContain(text);
     await expect(workbench).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/review\/inv-discovery\?from=inv-shot$/);
+    await expect(page).toHaveURL(/\/admin\/changes\/inv-discovery\?from=inv-shot$/);
 
     // Back on this proposal, its thread is where it was. No site question reached it.
     await scope(ask, RECORD_SCOPE).click();
@@ -345,7 +345,7 @@ test('a moderator can diagnose and ask but not read, attach or stage', async ({ 
     await login(page, 'moderator');
     const sent = await mockInvestigation(page, () => ({ json: { ...FACTS, source: 'history', model: undefined } }));
     // Links to #investigate open the panel on this record.
-    await page.goto('/admin/review/inv-discovery#investigate');
+    await page.goto('/admin/changes/inv-discovery#investigate');
     const ask = panel(page);
     await expect(ask).toBeVisible();
     await expect(launcher(page)).toBeHidden();
@@ -372,7 +372,7 @@ test('a staff suggestion says where its quotes came from and links back only fro
     await mockInvestigation(page, () => ({ status: 400, json: { error: 'Unexpected' } }));
 
     // A ?from= link cannot attach an origin the record does not have.
-    await page.goto('/admin/review/inv-shot?from=inv-discovery#investigate');
+    await page.goto('/admin/changes/inv-shot?from=inv-discovery#investigate');
     await expect(page.getByTestId('staff-suggestion-origin')).toContainText('Suggested in Ask CampFit from a staff screenshot or pasted text');
     const notice = page.getByTestId('staff-suggestion-notice');
     await expect(notice).toContainText('Staff suggestion, not a crawl.');
@@ -388,13 +388,13 @@ test('a staff suggestion says where its quotes came from and links back only fro
     await expect(page.getByTestId('real-proposal-survey-workbench')).toBeVisible();
 
     // A crawl review only says which review linked to it, and only for the same camp.
-    await page.goto('/admin/review/inv-discovery?from=inv-shot#investigate');
+    await page.goto('/admin/changes/inv-discovery?from=inv-shot#investigate');
     await expect(ask).toBeVisible();
     await expect(ask).toContainText('Opened from another review for this camp.');
-    await expect(ask.getByRole('link', { name: 'Back to that proposal' })).toHaveAttribute('href', '/admin/review/inv-shot');
+    await expect(ask.getByRole('link', { name: 'Back to that proposal' })).toHaveAttribute('href', '/admin/changes/inv-shot');
     await expect(ask).not.toContainText('Created from another review');
     await expect(page.getByTestId('staff-suggestion-notice')).toHaveCount(0);
-    await page.goto('/admin/review/inv-discovery?from=inv-unknown#investigate');
+    await page.goto('/admin/changes/inv-discovery?from=inv-unknown#investigate');
     await expect(ask).toBeVisible();
     await expect(ask.getByRole('link', { name: /Back to/ })).toHaveCount(0);
   } finally {
@@ -501,7 +501,7 @@ test('pasting a flyer in chat reads it locally and sends only reviewed text with
     await page.route('**/api/admin/chat/models', route => route.fulfill({
       json: { models: [{ id: 'fixture@local', label: 'fixture', provider: 'local' }] },
     }));
-    await page.goto('/admin/review/inv-discovery');
+    await page.goto('/admin/changes/inv-discovery');
     const ask = await openAsk(page);
     await ask.getByLabel('Chat model').selectOption('fixture@local');
     const composer = ask.getByRole('textbox', { name: 'Ask CampFit about this camp' });

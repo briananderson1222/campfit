@@ -31,7 +31,6 @@ jobs:
     env:
       EXPECTED_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       PROD_SMOKE_BASE_URL: ${{ vars.PROD_SMOKE_BASE_URL }}
-      PROD_SMOKE_ADMIN_REVIEW_PATH: ${{ vars.PROD_SMOKE_ADMIN_REVIEW_PATH }}
       PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_PROD_ADMIN_EMAIL }}
       PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_PROD_ADMIN_PASSWORD }}
       # The paid chat model probe runs only on an explicit manual opt-in.
@@ -41,7 +40,7 @@ jobs:
       - name: Check smoke env
         run: |
           missing=""
-          for key in PLAYWRIGHT_ADMIN_EMAIL PLAYWRIGHT_ADMIN_PASSWORD PROD_SMOKE_BASE_URL PROD_SMOKE_ADMIN_REVIEW_PATH; do
+          for key in PLAYWRIGHT_ADMIN_EMAIL PLAYWRIGHT_ADMIN_PASSWORD PROD_SMOKE_BASE_URL; do
             eval "value=\${$key}"
             if [ -z "$value" ]; then
               missing="$missing $key"

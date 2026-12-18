@@ -24,7 +24,7 @@ const views = [
   {
     name: 'Discovery',
     unit: 'date events',
-    href: '/admin/crawls/coverage?view=missing',
+    href: '/admin/crawls/refresh?view=missing',
     link: 'Date queue',
     note: 'Each auto-add is one listing update. A later undo is a separate event.',
     series: [
@@ -37,7 +37,7 @@ const views = [
   {
     name: 'Reviews',
     unit: 'proposal events',
-    href: '/admin/review',
+    href: '/admin/changes',
     link: 'Camp changes',
     note: 'Opening and deciding a proposal count separately. Decisions use the recorded review date.',
     series: [

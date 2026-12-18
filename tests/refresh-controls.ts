@@ -30,7 +30,7 @@ export async function expectRefreshFilters(page: Page, expectUnreadable = false)
   const filters = page.getByRole('navigation', { name: 'Refresh filters' });
   await openFindings(page);
   await expect(filters.getByRole('link', { name: /^Registration this week \(\d+\)$/ }))
-    .toHaveAttribute('href', '/admin/crawls/coverage?view=openings');
+    .toHaveAttribute('href', '/admin/crawls/refresh?view=openings');
   await filters.getByRole('link', { name: /^Public without dates/ }).click();
   await expect(page.getByRole('heading', { name: 'Public without dates', exact: true })).toBeVisible();
   await openFindings(page);

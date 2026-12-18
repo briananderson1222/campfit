@@ -34,7 +34,7 @@ export const STARTER_CASES: readonly ChatCaseInput[] = [
   { message: 'Tell me about the Maple Street Art Camp listing.', reports: ['listing'], query: 'Maple Street Art Camp' },
   { message: 'Please flag Cedar Hollow Day Camp, its dates look wrong.', reports: ['listing'], query: 'Cedar Hollow Day Camp' },
   { message: 'How many are waiting on this page?', reports: ['reviews', 'work'], page: 'camp-changes' },
-  { message: 'Anything urgent here?', reports: ['failures', 'health', 'coverage'], page: 'listing-checks' },
+  { message: 'Anything urgent here?', reports: ['failures', 'health', 'coverage'], page: 'source-checks' },
   {
     message: 'And how many of those are blocked?', reports: ['failures'],
     history: [

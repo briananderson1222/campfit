@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
-import type { CampChangeLog, ChangeType } from './types';
+import type { ChangeType } from './types';
 
 type BaseChangeLogEntry = {
   changedBy: string;
@@ -102,25 +102,3 @@ export async function getAppliedChanges(proposalId: string) {
   });
 }
 
-export async function getChangeLogs(campId: string, limit = 50): Promise<CampChangeLog[]> {
-  const pool = getPool();
-  const result = await pool.query(
-    `SELECT * FROM "CampChangeLog" WHERE "campId" = $1 ORDER BY "changedAt" DESC LIMIT $2`,
-    [campId, limit]
-  );
-  return result.rows;
-}
-
-export async function getMostChangedFields(days = 30, limit = 10): Promise<{ field: string; count: number }[]> {
-  const pool = getPool();
-  const result = await pool.query(
-    `SELECT "fieldName" AS field, COUNT(*)::int AS count
-     FROM "CampChangeLog"
-     WHERE "changedAt" > now() - ($1 || ' days')::interval
-     GROUP BY "fieldName"
-     ORDER BY count DESC
-     LIMIT $2`,
-    [days, limit]
-  );
-  return result.rows;
-}
