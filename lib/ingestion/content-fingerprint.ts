@@ -37,8 +37,10 @@ const FINGERPRINT_VERSION = 1;
  *
  * 2 (Dec 2026): dates written 08/09/27, hours on "From:" and "Until:" lines,
  *   unnumbered list entries, numbered sessions on a camp's own page.
+ * 3 (Dec 2026): grades written "1st - 6th Graders", and dates read under no
+ *   heading of their own on a camp's own page.
  */
-export const READING_RULES_VERSION = 2;
+export const READING_RULES_VERSION = 3;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");
