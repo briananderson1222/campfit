@@ -187,6 +187,9 @@ test('model evaluations show runs by field, open a run, retire a case and stop a
     await expect(smallRow).toContainText('1 of 2');
     await expect(smallRow).toContainText('25%');
     await expect(smallRow).toContainText('1 of 4');
+    // One page was read: its two values are the ones a model could have got right.
+    await expect(smallRow).toContainText('50%');
+    await expect(smallRow).toContainText('1 of 2');
     await expect(smallRow).toContainText('Finished');
     const byField = page.getByRole('table', { name: 'Values right by field' });
     await expect(byField.getByRole('row').filter({ hasText: 'Pricing' })).toContainText('0 of 2');

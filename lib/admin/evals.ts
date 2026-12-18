@@ -16,7 +16,7 @@ import { getAdminCampDetail } from './camp-repository';
 import { ChatModelUnavailableError, listChatModels, resolveChatApiModel, type ChatModelRef } from './chat-models';
 import { CHAT_LIMITS, resolveChatModel, type ChatModel } from './chat';
 import { chatJob } from './chat-evals';
-import { accuracy, EvalRequestError, scoreCase, type CaseScore, type Expected, type RunTotals } from './eval-score';
+import { accuracy, EvalRequestError, providerFailure, scoreCase, type CaseScore, type Expected, type RunTotals } from './eval-score';
 
 type Db = Pick<PoolClient, 'query'>;
 
@@ -194,7 +194,8 @@ function outcomeOf(error: string): 'no-match' | 'cut-off' | 'error' {
 function reasonOf(error: string) {
   const known = /^(?:traverse-recrawl:)?(ambiguous-multi-item|no-items|program-mismatch):?\s*([\s\S]*)$/.exec(error);
   if (known) return known[2] ? known[2].replace(/\s+/g, ' ').slice(0, 240) : known[1];
-  if (/rate limit/i.test(error)) return 'rate limit';
+  const provider = providerFailure(error);
+  if (provider) return provider;
   if (/timed? ?out|aborted/i.test(error)) return 'timed out';
   if (/length limit|cut short|truncated/i.test(error)) return 'answer cut off';
   if (/did not submit|could not be used|No usable answer/i.test(error)) return 'no usable answer';
@@ -282,8 +283,8 @@ async function crawlerJob(run: { model: string; answerLimit: number; caseLimit: 
       let read: Awaited<ReturnType<typeof readCase>>;
       try {
         read = await readCase(row, provider, options.reader, await readerContext(row, db));
-      } catch {
-        read = { outcome: 'error', score: scoreCase(row.expected, {}), reason: 'read failed', tokens: null, calls: 0, cutoffs: 0, ms: 0 };
+      } catch (error) {
+        read = { outcome: 'error', score: scoreCase(row.expected, {}), reason: providerFailure(error) ?? 'read failed', tokens: null, calls: 0, cutoffs: 0, ms: 0 };
       }
       return {
         failed: read.outcome === 'error',
@@ -328,6 +329,7 @@ export async function runEvaluation(runId: string, options: Options = {}, db: Db
   const waiting = picked.filter((row) => !row.read).map((row) => row.id);
   const deadline = Date.now() + (options.deadlineMs ?? 140_000);
   let failures = 0;
+  let lastFailure = '';
   let held = true;
   const work = async () => {
     while (held && failures < 5 && waiting.length && Date.now() <= deadline) {
@@ -335,6 +337,7 @@ export async function runEvaluation(runId: string, options: Options = {}, db: Db
       const result = await read(id);
       if (!result) continue;
       failures = result.failed ? failures + 1 : 0;
+      if (result.failed && typeof result.values.reason === 'string') lastFailure = result.values.reason;
       const columns = Object.keys(result.values);
       // Written only while the run is still this call's: nothing lands after a stop.
       const saved = await db.query(
@@ -347,7 +350,11 @@ export async function runEvaluation(runId: string, options: Options = {}, db: Db
     }
   };
   await Promise.all(Array.from({ length: READERS }, work));
-  if (failures >= 5) { await finish('FAILED', 'Five reads in a row failed. Check the model’s key and the provider’s status.'); return 'finished'; }
+  if (failures >= 5) {
+    const why = /^The provider/.test(lastFailure) ? lastFailure : 'Check the model’s key and the provider’s status.';
+    await finish('FAILED', `Five in a row failed. ${why}`);
+    return 'finished';
+  }
   if (held && waiting.length) { await finish('QUEUED'); return 'paused'; }
   await finish('DONE');
   return 'finished';
@@ -356,6 +363,8 @@ export async function runEvaluation(runId: string, options: Options = {}, db: Db
 export type EvalRunSummary = RunTotals & {
   id: string; model: string; answerLimit: number; caseLimit: number; ruleReviews: boolean; status: string;
   startedBy: string; created: string; finished: string | null; reason: string | null; accuracy: number | null;
+  /** Applied values on the pages the model read. Every match is on one of them. */
+  readScored: number;
   /** Unfinished with no request reading it: the open page asks for the next step. */
   waiting: boolean;
 };
@@ -375,6 +384,7 @@ export async function evalOverview(db: Db = getPool()) {
          count(*) FILTER (WHERE x.outcome='no-match')::int AS "noMatch", count(*) FILTER (WHERE x.outcome='cut-off')::int AS "cutOff",
          count(*) FILTER (WHERE x.outcome='error')::int AS errors,
          COALESCE(sum(x.scored),0)::int AS scored, COALESCE(sum(x.matched),0)::int AS matched,
+         COALESCE(sum(x.scored) FILTER (WHERE x.outcome='read'),0)::int AS "readScored",
          COALESCE(sum(x.declined),0)::int AS declined, COALESCE(sum(x.repeated),0)::int AS repeated,
          COALESCE(sum(x.tokens),0)::int AS tokens, COALESCE(sum(x.calls),0)::int AS calls,
          COALESCE(sum(x.cutoffs),0)::int AS cutoffs, COALESCE(sum(x.ms),0)::int AS ms

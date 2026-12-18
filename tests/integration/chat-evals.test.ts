@@ -110,11 +110,11 @@ it('scores report choice, the camp named, a usable answer and its figures, and r
   expect(byReport.find((row) => row.report === 'failures')).toMatchObject({ asked: 1, routed: 0 });
 
   // A model that is down: every question fails, and the run stops after five in a row.
-  const down = standIn(() => { throw new Error('secret provider detail'); }, () => new Error('down'));
+  const down = standIn(() => { throw Object.assign(new Error('Provider authentication failed'), { cause: new Error('secret provider detail') }); }, () => new Error('down'));
   const third = await startRun();
   expect(await runEvaluation(third, { chatModel: down.model })).toBe('finished');
   const stopped = await totals(third);
-  expect(stopped).toMatchObject({ status: 'FAILED', right: 0, routed: 0 });
+  expect(stopped).toMatchObject({ status: 'FAILED', right: 0, routed: 0, reason: 'Five in a row failed. The provider refused the key.' });
   expect(stopped.failed).toBeGreaterThanOrEqual(5);
   expect(JSON.stringify(await chatRunDetail(third))).not.toContain('secret provider detail');
 });

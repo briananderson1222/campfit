@@ -11,7 +11,7 @@ import { allowedTools, answerChat, readSelection, routeMessage, type ChatModel }
 import { caseProblem, namesCamp, sampleReport, STARTER_CASES, unsupportedFigures, type ChatCaseInput } from './chat-eval-cases';
 import { isChatPageKey } from './chat-page';
 import { isToolName, type ChatHistoryEntry, type ToolName } from './chat-types';
-import { EvalRequestError } from './eval-score';
+import { EvalRequestError, providerFailure } from './eval-score';
 
 type Db = Pick<PoolClient, 'query'>;
 export type ChatCaseRow = { id: string; message: string; page: string | null; history: ChatHistoryEntry[]; reports: string[]; query: string | null };
@@ -26,6 +26,7 @@ export async function askCase(row: ChatCaseRow, model: ChatModel) {
   const tools = allowedTools(access);
   let picked: ToolName | null = null;
   let failed = false;
+  let why = 'The model request failed or timed out.';
   let tokens = 0;
   const runtime: ModelRuntime = {
     id: model.runtime.id,
@@ -40,6 +41,7 @@ export async function askCase(row: ChatCaseRow, model: ChatModel) {
         return result;
       } catch (error) {
         failed = true;
+        why = providerFailure(error) ?? why;
         throw error;
       }
     },
@@ -60,7 +62,7 @@ export async function askCase(row: ChatCaseRow, model: ChatModel) {
     failed,
     values: {
       picked, routed, named, answered, grounded, tokens: tokens || null, ms: Date.now() - started,
-      reason: failed ? 'The model request failed or timed out.' : null,
+      reason: failed ? why : null,
       // Written from a sample report, so there is nothing live in it.
       reply: answered ? response.reply.slice(0, 1500) : null,
     },
