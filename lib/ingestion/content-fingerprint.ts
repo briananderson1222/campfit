@@ -46,8 +46,12 @@ const FINGERPRINT_VERSION = 1;
  *   08/09/27".
  * 6 (Dec 2026): a fee stated under each session, and a page that fits one
  *   request read whole instead of in two (Traverse 5.1.7).
+ * 7 (Dec 2026): the program a camp's own page is headed for, when a second
+ *   part of the page only describes the place, a session's missing day read
+ *   from a line that writes both ("06/07/27 - 06/11/27"), and no location
+ *   taken from a P.O. Box.
  */
-export const READING_RULES_VERSION = 6;
+export const READING_RULES_VERSION = 7;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");

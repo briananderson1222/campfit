@@ -620,6 +620,44 @@ export function combineOptions(items: AssembledItem[], campName: string, pageNam
   };
 }
 
+/**
+ * A camp's own page is read in parts. A part further down, where the page
+ * describes the place or the organisation, comes back as an item under a
+ * shorter name: "Camp Blue Sky" below a page headed "Camp Blue Sky - 5th-6th
+ * Grade - 2-Week Overnight". Neither is named like the listing ("Blue Sky •
+ * 2 Weeks, Grades 5–6"), so nothing matched and the read failed every time.
+ *
+ * On a page no other listing uses, the program is the one the page's own
+ * title or main heading names. Returns the item whose name appears whole in
+ * one of them, when every other item goes by a shorter part of that same name
+ * and states no session, fee or age band. Those others are left out, and the
+ * reviewer is told. Returns nothing when two items could be the heading's
+ * program, when another item carries facts, or when the heading is unknown.
+ */
+export function headedProgram(items: AssembledItem[], pageNames: readonly string[]): AssembledItem | undefined {
+  if (items.length < 2 || items.some(item => item.multiProgram)) return;
+  const named = items.map(item => ({
+    item,
+    words: typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused ? nameWords(item.scalars.name.candidateValue) : [],
+  }));
+  if (named.some(entry => !entry.words.length)) return;
+  const within = (part: string[], whole: string[]) => ` ${whole.join(" ")} `.includes(` ${part.join(" ")} `);
+  const headings = pageNames.map(nameWords);
+  const [program, next] = [...named].sort((a, b) => b.words.length - a.words.length);
+  // One word, or two, is a brand or a place. A program's heading says more.
+  if (program.words.length < 3 || next.words.length === program.words.length) return;
+  if (!headings.some(heading => within(program.words, heading))) return;
+  const rest = named.filter(entry => entry !== program);
+  const facts = (item: AssembledItem) => item.schedules.length + (item.partialSchedules?.length ?? 0) + item.pricing.length + item.ageGroups.length;
+  if (rest.some(entry => !within(entry.words, program.words) || facts(entry.item) > 0)) return;
+  const left = [...new Set(rest.map(entry => String(entry.item.scalars.name!.candidateValue).trim()))];
+  return {
+    ...program.item,
+    droppedEntries: [...program.item.droppedEntries,
+      `The page is headed “${String(program.item.scalars.name!.candidateValue).trim()}”, and that program was read. Another part of the page, about ${left.map(name => `“${name}”`).join(" and ")}, gave no dates, fees or ages and was left out.`.slice(0, 600)],
+  };
+}
+
 /** A heading staff copied from the provider's page, or nothing usable. */
 export function staffHeading(value: string | null | undefined) {
   const heading = value?.trim();
@@ -661,7 +699,8 @@ type ItemSelection =
  *  - A reviewed heading requires one separate, cited match even on a unique URL.
  *  - 1 distinct item on a URL unique to the listing: assume it is about the
  *    requested camp (mirrors the retired legacy per-camp extractor's
- *    behavior, which had no multi-item concept at all).
+ *    behavior, which had no multi-item concept at all). An item with no name
+ *    and no session, fee or age band does not count as a second one.
  *  - Repeated name-only headings on independent chunks of a unique URL may be ignored.
  *  - On a unique URL, sessions and fees quoted from above their own item's name join the program at the top of the page.
  *  - Other multi-item pages: matched by normalized-name equality against the KNOWN camp's
@@ -704,7 +743,13 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
   if (items.length === 1 && !sharedPage) {
     return { item: items[0] };
   }
+  // A part of the page that named no program and gave no session, fee or age
+  // band is not a program: a footer's address, a row of social links.
+  const programs = sharedPage ? items : items.filter(item =>
+    (typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused) || item.multiProgram ||
+    item.schedules.length + (item.partialSchedules?.length ?? 0) + item.pricing.length + item.ageGroups.length > 0);
   if (!sharedPage) {
+    if (programs.length === 1 && !programs[0].multiProgram) return { item: programs[0] };
     const program = singleProgramWithRepeatedHeading(items) ?? joinHeadlessParts(items);
     if (program) return { item: program };
   }
@@ -717,7 +762,8 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     return { item: (sharedPage ? undefined : programBehindMention(items, matches[0], [campName])) ?? matches[0] };
   }
   // Only where the rules above would give up: a page of this camp alone.
-  const combined = sharedPage ? undefined : combineOwnPageItems(items, campName) ?? combineOptions(items, campName, pageNames);
+  const combined = sharedPage ? undefined
+    : combineOwnPageItems(items, campName) ?? combineOptions(items, campName, pageNames) ?? headedProgram(programs, pageNames);
   if (combined) return { item: combined };
   return {
     reason: "ambiguous-multi-item",
