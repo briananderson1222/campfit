@@ -44,7 +44,7 @@ async function main() {
       // A setup problem is not about the link. Try it again on the next run.
       if (discovery.status === 503 || discovery.status === 500) continue;
       totals.failed += 1;
-      // The crawler's browser loads a page's own files only, so a page built from another host's scripts stays blank.
+      // A page that needs choices clicked before it shows its camps cannot be read this way.
       await settleIntake(link.id, { status: 'failed', detail: discovery.error + ' A browser could not read it either. Add the camp by hand from its page.' });
       continue;
     }

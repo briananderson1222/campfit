@@ -22,7 +22,7 @@ Paste camp links into Ask CampFit, or paste a screenshot of them. An email or a 
 
 Links are read one at a time. For each one CampFit decides whether the page is about one camp or lists several. A page about one camp becomes that camp, however many sessions, themes or age groups it describes. A listing becomes each camp families sign up for separately, with its own page to crawl where it has one. A new provider is named from the site and can be corrected on its record. Camps already listed are skipped and linked. Every new camp is a draft, and its first crawl starts at once. Nothing is public until you review the proposed details and publish the draft.
 
-The website has no browser. A page that only shows its camps after JavaScript runs is saved, and the daily refresh opens it in a browser. That browser loads files from the page's own site only, so a page built from another host's scripts stays blank. Those links end as **could not be read**, and the camp is added by hand.
+The website has no browser. A page that only shows its camps after JavaScript runs is saved, and the daily refresh opens it in a browser. That browser connects to the page's own site only. Scripts, stylesheets and data a page loads from another host are fetched for it by the crawler under the same address checks as any crawl, so pages built by site builders render. A page that needs choices clicked before it shows its camps, such as a booking wizard, still ends as **could not be read**, and the camp is added by hand.
 
 Ask “How did those links go?” or choose **Added links** to see each link, the camps it drafted and how each first crawl went. No model reads the links you paste.
 
