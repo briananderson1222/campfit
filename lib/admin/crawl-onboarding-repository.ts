@@ -15,6 +15,20 @@ interface ProgramListing {
 }
 
 /** Only hold locks during the database write, after the network and extraction work. */
+/**
+ * What kind of camp a new draft is. A draft is a summer day camp until its
+ * page says otherwise, but one named for a school break is taken at its word:
+ * the first crawl checks the page against the listing's kind, and would
+ * refuse "Winter Break Camp" as another program's page.
+ */
+export function draftCampType(name: string): 'SUMMER_DAY' | 'WINTER_BREAK' | 'SCHOOL_BREAK' {
+  const text = name.toLowerCase().replace(/[’']/g, '');
+  if (/\bsummer\b/.test(text)) return 'SUMMER_DAY';
+  if (/\bwinter (?:break|camps?)\b/.test(text)) return 'WINTER_BREAK';
+  if (/\b(?:spring|fall|autumn|holiday|school) break\b|\bschools out\b/.test(text)) return 'SCHOOL_BREAK';
+  return 'SUMMER_DAY';
+}
+
 export async function storeDiscoveredPrograms({ domain, name, url, communitySlug, existingProviderId, stubs }: ProgramListing) {
   const client = await getPool().connect();
   try {
@@ -44,7 +58,14 @@ export async function storeDiscoveredPrograms({ domain, name, url, communitySlug
     );
     // Archived and merged listings count too, so a draft staff turned down does not come back.
     const listed = rows.filter(row => row.providerId === providerId || parseDomain(row.websiteUrl) === domain);
-    const newStubs = new Set(filterNewDiscoveries(stubs, listed.map(row => row.name)));
+    // A camp is already listed when a listing has its name, near enough. A
+    // camp the page links to a page of its own is not the listing that has a
+    // different page of its own, however alike the two are named: a provider's
+    // baseball camp is not its basketball camp.
+    const sameCamp = (stub: DiscoveredCampStub, row: (typeof listed)[number]) =>
+      filterNewDiscoveries([stub], [row.name]).length === 0 &&
+      !(stub.detailUrl && row.websiteUrl && linkKey(row.websiteUrl) !== linkKey(stub.detailUrl) && linkKey(row.websiteUrl) !== linkKey(url));
+    const newStubs = new Set(stubs.filter(stub => !listed.some(row => sameCamp(stub, row))));
     // A camp read from its own page is already listed when a listing has that
     // page, whatever each is called. A shared listing page proves nothing.
     const pages = new Map<string, typeof listed>();
@@ -59,7 +80,7 @@ export async function storeDiscoveredPrograms({ domain, name, url, communitySlug
     };
     for (const stub of [...newStubs]) if (ownPage(stub)) newStubs.delete(stub);
     const skippedCamps = stubs.filter(stub => !newStubs.has(stub)).map(stub => {
-      const match = ownPage(stub) ?? listed.find(row => filterNewDiscoveries([stub], [row.name]).length === 0);
+      const match = ownPage(stub) ?? listed.find(row => sameCamp(stub, row));
       return { name: stub.name, ...(match ? { campId: match.id, listedAs: match.name } : {}) };
     });
     const skippedNames = skippedCamps.map(camp => camp.name);
@@ -71,9 +92,9 @@ export async function storeDiscoveredPrograms({ domain, name, url, communitySlug
       const slug = `${base}-${randomUUID().slice(0, 8)}`;
       const { rows: [camp] } = await client.query<{ id: string }>(
         `INSERT INTO "Camp" ("directoryStatus", city, name, slug, "websiteUrl", "communitySlug", "dataConfidence", "campType", category, "campTypes", "categories", "providerId", "fieldSources")
-         VALUES ('DRAFT', '', $1, $2, $3, $4, 'PLACEHOLDER', 'SUMMER_DAY', 'OTHER', ARRAY['SUMMER_DAY'], ARRAY['OTHER'], $5, $6::jsonb)
+         VALUES ('DRAFT', '', $1, $2, $3, $4, 'PLACEHOLDER', $7::"CampType", 'OTHER', ARRAY[$7::text], ARRAY['OTHER'], $5, $6::jsonb)
          RETURNING id`,
-        [stub.name, slug, stub.detailUrl ?? url, communitySlug, providerId, JSON.stringify(buildDiscoveryFieldSources(stub))],
+        [stub.name, slug, stub.detailUrl ?? url, communitySlug, providerId, JSON.stringify(buildDiscoveryFieldSources(stub)), draftCampType(stub.name)],
       );
       newCampIds.push(camp.id);
       createdNames.push(stub.name);
