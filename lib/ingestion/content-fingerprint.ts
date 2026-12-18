@@ -27,6 +27,19 @@ const CLOUDFLARE_EMAIL_TOKEN = /\/cdn-cgi\/l\/email-protection#[0-9a-f]+/gi;
 /** Fingerprint format version. Bump it when the hashed shape changes, so old fingerprints stop matching. */
 const FINGERPRINT_VERSION = 1;
 
+/**
+ * The rules that decide which of the model's facts are kept: how a session's
+ * year is settled, which list entries count, how items become one camp. They
+ * are code, so neither the schema nor the hints change with them, and an
+ * unchanged page read under the old rules would otherwise never be read
+ * again. Bump this when a rule changes what a page yields. Each listing is
+ * then read once more at its next visit.
+ *
+ * 2 (Dec 2026): dates written 08/09/27, hours on "From:" and "Until:" lines,
+ *   unnumbered list entries, numbered sessions on a camp's own page.
+ */
+export const READING_RULES_VERSION = 2;
+
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");
 }
@@ -46,7 +59,7 @@ export interface ContentFingerprintRequest {
 export function fingerprintPreparedText(preparedText: string, request: ContentFingerprintRequest): string {
   const hints = Object.entries(request.fieldHints ?? {}).sort(([left], [right]) => left.localeCompare(right));
   const hash = createHash("sha256");
-  hash.update(JSON.stringify({ v: FINGERPRINT_VERSION, schema: request.targetSchema, hints, provider: request.provider ?? null }));
+  hash.update(JSON.stringify({ v: FINGERPRINT_VERSION, rules: READING_RULES_VERSION, schema: request.targetSchema, hints, provider: request.provider ?? null }));
   hash.update("\0");
   hash.update(normalizePreparedTextForFingerprint(preparedText), "utf8");
   return `sha256:${hash.digest("hex")}`;
