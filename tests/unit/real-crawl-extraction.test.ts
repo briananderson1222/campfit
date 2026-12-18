@@ -5,7 +5,7 @@
  */
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { providerHeading } from "@/lib/ingestion/program-headings";
-import { combineOwnPageItems, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
+import { combineOwnPageItems, joinHeadlessParts, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
 import { describe, expect, it } from "vitest";
 import { buildRelayExtractionSchema } from "@kontourai/traverse/relay";
 import { enumFieldsLeftUnrestricted } from "@kontourai/traverse/anthropic";
@@ -368,6 +368,52 @@ describe("repeated single-program headings on long pages", () => {
       expect(selection.item.schedules).toMatchObject([{ startDate: "2027-06-14", endDate: "2027-06-17" }]);
       expect(selection.item.schedules[0].displayLabel).toBeUndefined();
       expect(selection.item.conflictingValues).toEqual({});
+    });
+
+    it("gives dates and fees read under no heading of their own to the program above them", () => {
+      // A long page is read in parts. The lower part holds the dates and
+      // fees, and comes back named after a heading further down, or unnamed.
+      const at = (start: number, ...facts: ExtractionProposal[]) =>
+        facts.map(entry => ({ ...entry, provenance: { ...entry.provenance, locator: `chars:${start}-${start + 20}` } }));
+      const fee = (id: string, start: number, amount: number, text: string) => at(start,
+        fact(id, 0, "items[].pricing[].amount", amount, text, 0), fact(id, 0, "items[].pricing[].unit", "PER_SESSION", text, 0));
+      const camp = "Leader in Training Program (LIT)";
+      const heading = [...at(180, name("a", 0, "6th-8th Grade Leader in Training Program")),
+        ...at(260, fact("a", 0, "items[].description", "For current grades 6-8", "For current grades 6-8"))];
+      const dates = (id: string) => [
+        ...at(1700, ...session(id, 0, "2027-06-07", "2027-06-25", "Starts: 06/07/2027 Ends: 06/25/2027")),
+        ...fee(id, 1800, 2355, "Tuition: $2355"),
+      ];
+      const lower = [...dates("b"), ...at(3879, name("b", 0, "Dream Big Day Camp"),
+        fact("b", 0, "items[].description", "We encourage personal growth", "We encourage personal growth"),
+        fact("b", 0, "items[].city", "Parker", "Parker"))];
+
+      const items = assembleItems([...heading, ...lower]);
+      expect(items).toHaveLength(2);
+      expect(selectTargetItem(items, camp, true)).toHaveProperty("reason", "ambiguous-multi-item");
+      const selection = selectTargetItem(items, camp);
+      if (!("item" in selection)) throw new Error(selection.detail);
+      expect(selection.item.schedules).toMatchObject([{ startDate: "2027-06-07", endDate: "2027-06-25" }]);
+      expect(selection.item.pricing).toMatchObject([{ amount: 2355 }]);
+      // Only the dates and fees are taken. The rest describes whatever the part was named after.
+      expect(selection.item.scalars.name?.candidateValue).toBe("6th-8th Grade Leader in Training Program");
+      expect(selection.item.scalars.description?.candidateValue).toBe("For current grades 6-8");
+      expect(selection.item.scalars.city).toBeUndefined();
+      expect(selection.item.droppedEntries.join(" ")).toContain("in 2 parts");
+
+      // A part that came back with no name has no heading either.
+      const unnamed = selectTargetItem(assembleItems([...heading, ...dates("b")]), camp);
+      expect("item" in unnamed && unnamed.item.schedules).toMatchObject([{ startDate: "2027-06-07" }]);
+
+      // Dates under their own heading are that program's, whatever it is.
+      const headed = assembleItems([...heading, ...at(1600, name("b", 0, "Summer Camp")), ...dates("b")]);
+      expect(joinHeadlessParts(headed)).toBeUndefined();
+      expect(selectTargetItem(headed, camp)).toHaveProperty("reason", "ambiguous-multi-item");
+      // One answer that names both kept them apart on purpose.
+      expect(joinHeadlessParts(assembleItems([...heading, ...dates("a").map(entry => ({ ...entry, pathIndices: [1, ...(entry.pathIndices ?? []).slice(1)] })),
+        ...at(3879, name("a", 1, "Dream Big Day Camp"))]))).toBeUndefined();
+      // A second program with nothing of its own to give is not a headless part.
+      expect(joinHeadlessParts(assembleItems([...heading, ...lower, ...at(4200, name("c", 0, "Winter Camp"))]))).toBeUndefined();
     });
 
     it("keeps a category once however many parts of the page name it", () => {

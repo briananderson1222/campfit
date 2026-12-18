@@ -18,6 +18,8 @@ it.each([
   ['Entering Pre-K – 2nd grade', -1, 2],
   ['1st through 12th grades', 1, 12],
   ['Kindergarten only', 0, 0],
+  ['Open To 1st - 6th Graders', 1, 6],
+  ['2nd - 5th grade Graders', 2, 5],
 ] as const)('keeps the stated grades in both proposal paths for %s', (label, minGrade, maxGrade) => {
   const [item] = assembleItems(grades(label, minGrade, maxGrade));
   const expected = [{ label, minGrade, maxGrade, minAge: null, maxAge: null }];
@@ -33,6 +35,7 @@ it('keeps different grade bands with no age bounds distinct', () => {
 it('withholds the whole eligibility list if grades and ages were confused or a bound is missing', () => {
   for (const bad of [
     grades('ages 7-10', 7, 10), grades('Grades 1–4 and grades 6–8', 1, 8),
+    grades('1st - 4th graders and 6th graders', 1, 4), grades('Open to 7 - 10 year olds', 7, 10),
     grades('Grades 1–4 and 6', 1, 4), grades('Grades 1, 3–5', 3, 5),
     grades('Grades K–6', 0, 8), [field('minGrade', 1, 'Grades 1–4')],
     [field('minGrade', 1, 'Grades 1–4'), field('maxGrade', 6, 'Grades 2–6')],
