@@ -238,8 +238,7 @@ afterEach(async () => {
   await pool.query(`TRUNCATE "Camp" RESTART IDENTITY CASCADE;`);
   // A crawl links the camp to a provider it creates; other suites count providers.
   await pool.query(`TRUNCATE "Provider" RESTART IDENTITY CASCADE;`);
-  await pool.query(`TRUNCATE "CrawlRun" RESTART IDENTITY CASCADE;`);
-  await pool.query(`TRUNCATE "EvalCase", "EvalRun" CASCADE;`);
+  await pool.query(`TRUNCATE "CrawlRun", "EvalCase", "EvalRun" RESTART IDENTITY CASCADE;`);
   await pool.query(`TRUNCATE "SurfaceClaimDefinition", "SurfaceVerificationPolicy", "SurfaceClaimGroup" RESTART IDENTITY CASCADE;`);
 });
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
