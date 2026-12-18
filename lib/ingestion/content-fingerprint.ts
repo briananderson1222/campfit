@@ -42,10 +42,12 @@ const FINGERPRINT_VERSION = 1;
  * 4 (Dec 2026): a camp's entry in the page's menu no longer stands in for the
  *   program on the page, and a staff heading takes the dates read below it.
  * 5 (Dec 2026): hours stated under each session of a list, one tuition for a
- *   one-session camp, sessions named for their month instead of "Starts:
- *   08/09/27", and a page that fits one request read whole (Traverse 5.1.7).
+ *   one-session camp, and sessions named for their month instead of "Starts:
+ *   08/09/27".
+ * 6 (Dec 2026): a fee stated under each session, and a page that fits one
+ *   request read whole instead of in two (Traverse 5.1.7).
  */
-export const READING_RULES_VERSION = 5;
+export const READING_RULES_VERSION = 6;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");
