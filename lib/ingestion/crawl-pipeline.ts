@@ -41,7 +41,7 @@ import { runLookoutRecrawlForCamp } from './lookout-check-adapter';
 import { canCheckProviderPage, checkProviderPage } from './provider-drift';
 import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { budgetHistory } from '@/lib/admin/budget-history';
-import { largestLimit, responseLimit, type Attempt, type Sample } from './response-budget';
+import { largestLimit, responseLimit, smallerPartSize, type Attempt, type Sample } from './response-budget';
 import { usage } from './meter-extraction';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { crawlStore, crawlModel, crawlSettings } from './crawl-setup';
@@ -738,6 +738,7 @@ async function runKnownCampStrategy(
           let budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
           // Answers cut off at a smaller limit earlier in this same read.
           const cutOff: Attempt[] = [];
+          let partSize: number | undefined;
           let result: TraverseRecrawlResult;
           for (;;) {
           if (!datesOnly && !providers.has(limit))
@@ -759,6 +760,7 @@ async function runKnownCampStrategy(
                 catalog: options.retryExtraction,
                 ...(facts ? { facts } : {}),
                 responseLimit: limit,
+                ...(partSize ? { partSize } : {}),
                 pageCache,
                 current: camp as unknown as Camp,
                 fieldSources,
@@ -779,10 +781,13 @@ async function runKnownCampStrategy(
             // nothing, and it does not say how much room the page needs.
             // Ask once more now with the most room there is. What that
             // answer used becomes the page's known size for later reads.
-            if (mode !== 'auto' || facts || !budget.cutoffs || limit >= largestLimit) break;
+            // Still cut off with the most room there is: the page holds more
+            // than one answer can carry. Read it once more in parts.
+            if (mode !== 'auto' || facts || !budget.cutoffs || (limit >= largestLimit && partSize)) break;
             cutOff.unshift(budget);
+            if (limit >= largestLimit) partSize = smallerPartSize;
             limit = largestLimit;
-            budget = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
+            budget = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0,...(partSize ? {partSize} : {})};
           }
           // The log keeps the limit that worked and everything the read cost.
           if (cutOff.length) {

@@ -261,6 +261,20 @@ it('learns from a cutoff without an extra request and changes the next limit onl
     .toEqual([4096,4096,8192]);
 });
 
+it('reads a page in smaller parts once its whole answer is cut off at the largest limit', async () => {
+  const id = await seedCamp();
+  await getTestPool().query(`UPDATE "CrawlSchedule" SET "responseBudget"=0`);
+  fixture.html = listingHtml();
+  fixture.proposals = listingFields;
+  fixture.cutoff = true;
+  const read = (await crawl([id])).entry(id);
+  // The usual limit, then the largest, then the largest again in parts. No fourth try.
+  expect(fixture.runtimes.flatMap(r=>r.requests).map(r=>(r as {maxOutputTokens:number}).maxOutputTokens))
+    .toEqual([4096,16384,16384]);
+  expect(read.budget).toMatchObject({mode:'auto',limit:16384,partSize:3000,raisedFrom:[4096,16384],calls:3,cutoffs:1});
+  expect(campLogModelLine(read)).toContain('asked again after a cut-off at 4096, 16384 · read in parts of 3,000 characters');
+});
+
 it('rechecks only expired facts, logs their spend without learning from it, and leaves the next full read to extract', async () => {
   const { budgetHistory } = await import('@/lib/admin/budget-history');
   const pool = getTestPool();

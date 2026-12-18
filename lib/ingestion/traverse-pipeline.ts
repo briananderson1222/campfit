@@ -70,6 +70,7 @@
 import { preparedTextOf, rememberPreparedText } from "./prepared-text";
 import { unreadDates } from "./unread-dates";
 import { datesPageLink, type DatesPageLink } from "./dates-page-link";
+import { withPdfPages } from "./pdf-page";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
 import { fetchAndExtract, crawlSource } from "@kontourai/traverse/fetch";
 import type {
@@ -576,9 +577,10 @@ async function runFetchAndExtractAttempt(
     // funnel through this one attempt function.
     maxProviderCalls: deps.maxProviderCalls ?? DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE,
     maxTotalTokens: deps.maxTotalTokens ?? DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE,
-    fetchOptions: mode === "replay"
+    // The guard owns the request. A PDF it brings back is then read as a page.
+    fetchOptions: withPdfPages(mode === "replay"
       ? deps.fetchOptions
-      : createGuardedTraverseFetchOptions(deps.fetchOptions, "storedCrawlTarget"),
+      : createGuardedTraverseFetchOptions(deps.fetchOptions, "storedCrawlTarget")),
   };
   // HTTP validators apply only to plain requests. The same prepared-text
   // check also protects listings explicitly configured for a browser.
