@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { ConfidenceNote, ConfirmLine, TrustLegend } from '@/components/listing-confidence';
 import { fireEvent } from '@testing-library/react';
-import { DateEvidence } from '@/components/date-evidence';
+import { DateEvidence, TrustPill } from '@/components/date-evidence';
 import { denverDate, SUMMER_YEAR } from '@/lib/types';
 import type { BrowseCamp } from '@/lib/browse-camp';
 
@@ -88,9 +88,10 @@ describe('trust pill note', () => {
     expect(document.body.textContent).toContain('Staff verified the listing and session details');
   });
 
-  it('shows the Unverified pill on a camp page with nothing checked', () => {
-    const { container } = render(createElement(DateEvidence, { camp: { ...camp, schedules: [] }, dates: [], always: true }));
+  it('gives the camp page Verified or Unverified, never an AI check in its place', () => {
+    const { container } = render(createElement(TrustPill, { camp: { ...camp, dateChecks: { a: daysAgo(1), b: daysAgo(1) } }, dates: sessions }));
     expect(container.querySelector('[data-trust=unverified]')?.textContent).toContain('Unverified');
+    expect(container.querySelector('[data-date-evidence]')).toBeNull();
     expect(render(createElement(DateEvidence, { camp: { ...camp, schedules: [] }, dates: [] })).container.textContent).toBe('');
   });
 });

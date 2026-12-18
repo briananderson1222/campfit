@@ -39,7 +39,7 @@ import { cn, formatAgeBand, getAgeRangeSummary, lowestRate, priceUnit, formatCur
 import { SaveButton } from "@/components/save-button";
 import { CompareButton } from "@/components/compare-button";
 import { LinkifiedText } from "@/components/linkified-text";
-import { DateEvidence } from "@/components/date-evidence";
+import { TrustPill } from "@/components/date-evidence";
 import { checkedDays } from "@/lib/listing-evidence";
 import { ListingName, ProviderName } from "@/components/provider-name";
 import { overlappingSeries } from "@/lib/session-overlap";
@@ -238,7 +238,7 @@ export default async function CommunityDetailPage(
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <RegistrationPill camp={camp} />
-            <DateEvidence camp={{...camp, dateChecks}} dates={camp.schedules} always />
+            <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
           </div>
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
