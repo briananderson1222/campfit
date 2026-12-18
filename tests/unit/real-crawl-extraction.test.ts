@@ -339,6 +339,21 @@ describe("repeated single-program headings on long pages", () => {
       expect(selectTargetItem(items, "Winter Camp", true)).toHaveProperty("reason", "ambiguous-multi-item");
     });
 
+    it("never proposes a fee list when a fee was read under only some of the named sessions", () => {
+      const items = assembleItems([
+        name("a", 0, "Session 1"), fact("a", 0, "items[].pricing[].amount", 6600, "Tuition: $6,600", 0), fact("a", 0, "items[].pricing[].unit", "PER_SESSION", "Tuition: $6,600", 0),
+        name("a", 1, "Session 1A"), fact("a", 1, "items[].city", "Sedalia", "Sedalia"),
+        name("a", 2, "Session 1B"), fact("a", 2, "items[].city", "Sedalia", "Sedalia"),
+      ]);
+      const item = combineOwnPageItems(items, "Ramah in the Rockies")!;
+      // Approving a list replaces the listing's fees, so one session's fee alone is held back.
+      expect(item.pricing).toEqual([]);
+      expect(item.operatorWarnings.join(" ")).toContain("pricing change withheld: a fee was read under 1 of the 3 named sessions on the page");
+      // No fee under any session is not a short list: nothing is said about fees.
+      const none = combineOwnPageItems(assembleItems([name("a", 0, "Session 1"), name("a", 1, "Session 2")]), "Ramah in the Rockies")!;
+      expect(none.operatorWarnings.join(" ")).not.toContain("pricing change withheld");
+    });
+
     it("never proposes a session list when one named session's dates were not read", () => {
       const items = assembleItems([
         name("a", 0, "Winter Camp A"), ...session("a", 0, "2026-12-21", "2026-12-23", "December 21-23, 2026"),

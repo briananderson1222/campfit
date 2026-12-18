@@ -169,9 +169,10 @@ describe('a camp crawled from two pages', () => {
       const say = (fieldPath: string, candidateValue: unknown, excerpt: string): ExtractionProposal =>
         ({ fieldPath, candidateValue, confidence: 0.9, provenance: { excerpt, locator: 'provisional' }, extractor: 'stub:pages' });
       const proposals = content.includes('# Pine Camp')
-        ? [say('items[0].name', 'Pine Camp', 'Pine Camp'), say('items[0].contactPhone', '303-555-0142', 'Call 303-555-0142.')]
+        ? [say('items[0].name', 'Pine Camp', 'Pine Camp'), say('items[0].contactPhone', '303-555-0142', 'Call 303-555-0142.'), say('items[0].campTypes[0]', 'SLEEPAWAY', 'A week in the pines')]
         : [say('items[0].name', 'Dates & Rates', 'Dates & Rates'),
           say('items[0].contactPhone', '303-555-0199', 'Tuition: $450 per week'),
+          say('items[0].campTypes[0]', 'WINTER_BREAK', 'Dates & Rates'),
           say('items[0].schedules[0].startDate', '2027-06-07', 'Session 1: June 7 - June 11'), say('items[0].schedules[0].endDate', '2027-06-11', 'Session 1: June 7 - June 11'),
           say('items[0].schedules[1].startDate', '2027-06-14', 'Session 2: June 14 - June 18'), say('items[0].schedules[1].endDate', '2027-06-18', 'Session 2: June 14 - June 18'),
           say('items[0].pricing[0].amount', 450, 'Tuition: $450 per week'), say('items[0].pricing[0].unit', 'PER_WEEK', 'Tuition: $450 per week')];
@@ -190,10 +191,12 @@ describe('a camp crawled from two pages', () => {
     // The two pages were asked separately.
     expect(seen.map((content) => content.includes('# Pine Camp'))).toEqual([true, false]);
     expect(Object.fromEntries(Object.entries(result.proposedChanges).map(([field, diff]) => [field, diff.sourceUrl]))).toEqual({
-      contactPhone: MAIN, schedules: DATES, pricing: DATES,
+      contactPhone: MAIN, campTypes: MAIN, schedules: DATES, pricing: DATES,
     });
     // What the main page says about the camp stands.
     expect(result.proposedChanges.contactPhone!.new).toBe('303-555-0142');
+    // So does what kind of camp it is: the dates page's guess is not added to it.
+    expect(result.proposedChanges.campTypes?.new ?? ['SLEEPAWAY']).toEqual(['SLEEPAWAY']);
     expect((result.proposedChanges.schedules!.new as { startDate: string }[]).map((session) => session.startDate)).toEqual(['2027-06-07', '2027-06-14']);
     expect((result.rawExtraction as { sourcePages?: string[] }).sourcePages).toEqual([MAIN, DATES]);
     // One stored record is the evidence for every value.

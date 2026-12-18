@@ -463,6 +463,12 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   const heading = (item: AssembledItem) => numberedSessions.length >= 2 && !session(item);
   const unread = !repeated && named.some(item => !heading(item) && !item.schedules.length && !item.partialSchedules?.length);
   const partial = unread || named.some(item => item.partialSchedules?.length);
+  // A fee under a named session is that session's. Fees read under only some
+  // of the sessions are a short list, and approving it would replace the
+  // listing's fees with it.
+  const sessionItems = named.filter(item => !heading(item));
+  const priced = sessionItems.filter(item => item.pricing.length).length;
+  const shortFees = !repeated && priced > 0 && priced < sessionItems.length;
   const note = repeated
     ? `The page gave this camp's details in ${named.length} parts. They were combined. Check each value against the page.`
     : `The page lists ${named.length} named sessions of this camp: ${named.map(item => String(item.scalars.name!.candidateValue).trim()).join(", ")}. Each became a session. Check each one against the page.`;
@@ -479,7 +485,7 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
       : once(union(sessions), row => [row.displayLabel ?? plainLabel(row.label), row.startDate, row.endDate, row.startTime, row.endTime]),
     ...(partial ? { partialSchedules: union(named.map((item, index) => item.partialSchedules ?? sessions[index])) } : {}),
     // A fee under a named session is that session's fee. Say whose it is.
-    pricing: withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => item.pricing.map(row =>
+    pricing: shortFees || withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => item.pricing.map(row =>
       repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${plainLabel(row.label)}`.slice(0, 160) }))),
       row => [row.displayLabel ?? plainLabel(row.label), row.amount, row.unit]),
     // A type or category named in three parts of the page is still one.
@@ -488,7 +494,8 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),
     droppedEntries: [...named.flatMap(item => item.droppedEntries), note],
     operatorWarnings: [...new Set([...named.flatMap(item => item.operatorWarnings),
-      ...(unread ? ["sessions change withheld: the dates of at least one named session on the page could not be read."] : [])])],
+      ...(unread ? ["sessions change withheld: the dates of at least one named session on the page could not be read."] : []),
+      ...(shortFees ? [`pricing change withheld: a fee was read under ${priced} of the ${sessionItems.length} named sessions on the page, so the list is short and approving it could delete the others. Check each session’s fee on the page.`] : [])])],
     warnings: [...new Set(named.flatMap(item => item.warnings))],
     allProposals: named.flatMap(item => item.allProposals),
   };
@@ -752,9 +759,9 @@ export function selectAcrossPages(
     }
   }
   if (chosen.length > 1) {
-    const once = <Row extends { value: string }>(all: Row[]) => all.filter((row, index) => all.findIndex(other => other.value === row.value) === index);
-    merged.campTypes = once(chosen.flatMap(item => item.campTypes));
-    merged.categories = once(chosen.flatMap(item => item.categories));
+    // What kind of camp it is: the main page's answer stands, as for any other detail.
+    merged.campTypes = chosen.find(item => item.campTypes.length)?.campTypes ?? [];
+    merged.categories = chosen.find(item => item.categories.length)?.categories ?? [];
     merged.refusedValues = Object.assign({}, ...chosen.map(item => item.refusedValues));
     merged.conflictingValues = Object.fromEntries(chosen.flatMap(item => Object.entries(item.conflictingValues))
       .filter(([field]) => !merged.scalars[field as keyof AssembledItem["scalars"]]));
