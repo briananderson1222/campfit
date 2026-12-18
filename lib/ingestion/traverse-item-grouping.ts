@@ -744,7 +744,8 @@ function assignSessionTimes(
   const outside = new Map<string, number>();
   lines.forEach((line, index) => {
     if (sessionLineSet.has(index)) return;
-    for (const range of readTimes(preparedText.slice(line.start, line.end)).ranges) outside.set(`${range.start}|${range.end}`, index);
+    // A range a line mentions in parentheses is an aside, not the camp day (session-time.ts).
+    for (const range of readTimes(preparedText.slice(line.start, line.end).replace(/\([^()]*\)/g, " ")).ranges) outside.set(`${range.start}|${range.end}`, index);
   });
 
   // One session, one stated time, and no other time anywhere on the page:
@@ -837,7 +838,10 @@ function assignSessionTimes(
     const index = covered[0]!;
     const line = lines[index]!;
     const rest = preparedText.slice(line.start, span[0]) + " " + preparedText.slice(span[1], line.end);
-    if (readTimes(rest).times.size > 0) {
+    // What the rest of the line says in parentheses is an aside ("(optional
+    // before care 7:30-9 a.m.)"), as it is when the whole line is cited
+    // (session-time.ts). Another time outside them leaves the session's unsettled.
+    if (readTimes(rest.replace(/\([^()]*\)/g, " ")).times.size > 0) {
       notes.push(`"${pair.start.excerpt}": its line states other times too, so which one this session has is not settled`);
       continue;
     }
@@ -863,7 +867,11 @@ function assignSessionTimes(
       notes.push(`"${pair.start.excerpt}": no session's dates could be placed on the page, so a page-wide time cannot be told from a session's`);
       continue;
     }
-    if (index >= Math.min(...sessionIndices) - 1) {
+    // "Dates: June 7-11 or June 21-25" with "Times: 9 a.m. to 4 p.m." on the
+    // next line: one line carries every session, so the time under it is not
+    // the last card's. It is the time of all of them.
+    const oneLine = rows.length > 1 && sessionIndices.length === 1 && sessionsOnLine(sessionIndices[0]!).length === rows.length;
+    if (index >= Math.min(...sessionIndices) - 1 && !(oneLine && index === sessionIndices[0]! + 1)) {
       // Only text BEFORE the session list (and not right above it) can be the
       // camp's daily time. After or among the session lines it may be the
       // last card's own time. Refused, never attributed.

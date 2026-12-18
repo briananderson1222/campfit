@@ -362,6 +362,36 @@ describe('a time is not guessed', () => {
     expect(item.schedules.map((s) => [s.startDate, s.startTime, s.endTime])).toEqual([['2027-06-14', null, null], ['2027-06-21', null, null]]);
     expect(item.operatorWarnings.join('\n')).toContain('its line states other times too');
   });
+
+  it('a time cited from a line whose other times are an aside in parentheses is that line\'s own', async () => {
+    const times = 'Times: 9 a.m. to 4 p.m. (optional before and/or after care 7:30-9 a.m. and/or 4-5:30 p.m.)';
+    const cited = [answer('items[].schedules[].startTime', '9:00 AM', 'Times: 9 a.m. to 4 p.m.'), answer('items[].schedules[].endTime', '4:00 PM', 'Times: 9 a.m. to 4 p.m.')];
+    const above = await extract([times, GAP, DATES_W1, DATES_W2], [...SESSION_DATES, ...cited]);
+    expect(above.item.schedules.map((s) => [s.startTime, s.endTime])).toEqual([['9:00 AM', '4:00 PM'], ['9:00 AM', '4:00 PM']]);
+    // An aside cited as the session's own time is not.
+    const care = await extract([times, GAP, DATES_W1, DATES_W2], [
+      ...SESSION_DATES,
+      answer('items[].schedules[].startTime', '7:30 AM', '7:30-9 a.m.'),
+      answer('items[].schedules[].endTime', '9:00 AM', '7:30-9 a.m.'),
+    ]);
+    expect(care.item.schedules.map((s) => [s.startTime, s.endTime])).toEqual([[null, null], [null, null]]);
+  });
+
+  it('a time on the line under the one line that carries every session is the time of all of them', async () => {
+    const dates = 'Dates: June 14-18 or June 21-25, 2027';
+    const both = [
+      answer('items[].name', 'Larkspur Meadow Day Camp', 'Larkspur Meadow Day Camp'),
+      answer('items[].schedules[].startDate', '2027-06-14', dates), answer('items[].schedules[].endDate', '2027-06-18', dates),
+      answer('items[].schedules[].startDate', '2027-06-21', dates), answer('items[].schedules[].endDate', '2027-06-25', dates),
+      answer('items[].schedules[].startTime', '9:00 AM', 'Times: 9 a.m. to 4 p.m.'), answer('items[].schedules[].endTime', '4:00 PM', 'Times: 9 a.m. to 4 p.m.'),
+    ];
+    const under = await extract([dates, 'Times: 9 a.m. to 4 p.m. (optional after care 4-5:30 p.m.)', 'Location: Northwest Denver Campus'], both);
+    expect(under.item.schedules.map((s) => [s.startDate, s.startTime, s.endTime])).toEqual([['2027-06-14', '9:00 AM', '4:00 PM'], ['2027-06-21', '9:00 AM', '4:00 PM']]);
+    // Further down the page it may be about something else.
+    const below = await extract([dates, 'Location: Northwest Denver Campus', 'Times: 9 a.m. to 4 p.m.'], both);
+    expect(below.item.schedules.map((s) => [s.startTime, s.endTime])).toEqual([[null, null], [null, null]]);
+  });
+
 });
 
 describe('a time belongs to a session only when the page text settles it', () => {
