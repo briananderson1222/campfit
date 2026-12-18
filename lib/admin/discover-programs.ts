@@ -137,7 +137,8 @@ export async function readPrograms(url: string, read: Reader, browser: boolean, 
   let rendered = false;
   let discovery = await read({ rendered, second: false });
   // Some pages only show their camps after JavaScript runs.
-  if (browser && discovery && (discovery.needsBrowser || nothing(discovery))) {
+  // A PDF has no scripts to run, so a browser would read the same text.
+  if (browser && discovery && !discovery.page?.fromPdf && (discovery.needsBrowser || nothing(discovery))) {
     rendered = true;
     discovery = await read({ rendered, second: false }) ?? discovery;
   }
@@ -168,6 +169,12 @@ export async function readPrograms(url: string, read: Reader, browser: boolean, 
   if (season && page.kind === 'listing' && page.stubs.length > 1) {
     return {
       error: `This page lists the ${season} season, which is over. Hand over the provider's page for ${summerYear(now)}, or add the camp by hand.`,
+      status: 422,
+    } as const;
+  }
+  if (!page.stubs.length && discovery.page?.fromPdf) {
+    return {
+      error: 'This PDF was read, and it names no separately registered camps. If it is one camp\'s schedule or price grid, set it as that camp\'s website and crawl the camp.',
       status: 422,
     } as const;
   }

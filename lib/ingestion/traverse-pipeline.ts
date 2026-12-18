@@ -71,6 +71,7 @@ import { preparedTextOf, rememberPreparedText } from "./prepared-text";
 import { unreadDates } from "./unread-dates";
 import { datesPageLink, type DatesPageLink } from "./dates-page-link";
 import { withPdfPages } from "./pdf-page";
+import { pageIdentity } from "./page-identity";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
 import { fetchAndExtract, crawlSource } from "@kontourai/traverse/fetch";
 import type {
@@ -1188,6 +1189,8 @@ export interface TraverseCampFetchResult extends TraverseCoreFetchResult {
   pastSeasonOnly?: boolean;
   /** The one same-site page this page links to as "Dates & Rates" (dates-page-link.ts). */
   datesPage?: DatesPageLink;
+  /** What the page calls itself in its own markup: its title and main heading (page-identity.ts). */
+  pageNames?: string[];
   /** every item traverse's per-item grouping found on the page, in item-index order. */
   items: AssembledItem[];
 }
@@ -1221,7 +1224,9 @@ export async function runTraverseFetchAndAssemble(
   const read = preparedTextOf(far.extraction);
   const unread = page?.contentType === 'html' && read !== undefined ? unreadDates(page.body, read) : [];
   const datesPage = page?.contentType === 'html' ? datesPageLink(page.body, page.url) : null;
-  return { ...core, items, ...(datesPage ? { datesPage } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
+  const identity = page?.contentType === 'html' ? pageIdentity(page.body) : {};
+  const pageNames = [identity.title, identity.heading].filter((name): name is string => !!name);
+  return { ...core, items, ...(datesPage ? { datesPage } : {}), ...(pageNames.length ? { pageNames } : {}), ...(oldHeading ? {pastSeasonOnly:true} : {}), ...(calendarWarning ? {calendarWarning}:{}), ...(documents.length ? { scheduleDocuments: documents } : {}), ...(unread.length ? { unreadDates: unread } : {}) };
 }
 
 /**

@@ -5,7 +5,7 @@
  */
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { providerHeading } from "@/lib/ingestion/program-headings";
-import { combineOwnPageItems, joinHeadlessParts, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
+import { combineOptions, combineOwnPageItems, joinHeadlessParts, selectTargetItem } from "@/lib/ingestion/traverse-recrawl-adapter";
 import { describe, expect, it } from "vitest";
 import { buildRelayExtractionSchema } from "@kontourai/traverse/relay";
 import { enumFieldsLeftUnrestricted } from "@kontourai/traverse/anthropic";
@@ -457,6 +457,43 @@ describe("repeated single-program headings on long pages", () => {
       // A shared page still gives the heading's own item and nothing more.
       const shared = selectTargetItem(items, "Leader in Training Program (LIT)", true, "6th-8th Grade Leader in Training Program");
       expect("item" in shared && shared.item.schedules).toEqual([]);
+    });
+
+    it("reads a grid headed for the camp as one camp with many ways to attend", () => {
+      // Sessions across the top, options down the side. Each option comes back as an item.
+      const fee = (id: string, index: number, amount: number, text: string) => [
+        fact(id, index, "items[].pricing[].amount", amount, text, 0), fact(id, index, "items[].pricing[].unit", "PER_SESSION", text, 0)];
+      const one = session("a", 0, "2027-06-07", "2027-06-18", "June 7 - June 18, 2027");
+      const two = session("a", 0, "2027-06-21", "2027-07-02", "June 21 - July 2, 2027").map(entry => ({ ...entry, pathIndices: [0, 1] }));
+      const items = assembleItems([
+        name("a", 0, "Explorers"), ...one, ...two, ...fee("a", 0, 1220, "$1,220 per session"),
+        fact("a", 0, "items[].city", "Denver", "Denver"), fact("a", 0, "items[].description", "For rising kindergartners", "For rising kindergartners"),
+        // Runs in the first session only, and costs more.
+        name("b", 0, "Field Trips"), ...session("b", 0, "2027-06-07", "2027-06-18", "June 7 - June 18, 2027"), ...fee("b", 0, 1350, "$1,350 per session"),
+        fact("b", 0, "items[].city", "Denver", "Denver"), fact("b", 0, "items[].description", "A trip every day", "A trip every day"),
+      ]);
+      expect(items).toHaveLength(2);
+      const title = ["SUMMER 2027 CAMP ALDER GRID"];
+      const selection = selectTargetItem(items, "Alder Camp", false, undefined, title);
+      if (!("item" in selection)) throw new Error(selection.detail);
+      const { item } = selection;
+      // The sessions the options run in, once each. A fee says whose it is.
+      expect(item.schedules.map(row => [row.startDate, row.endDate])).toEqual([["2027-06-07", "2027-06-18"], ["2027-06-21", "2027-07-02"]]);
+      expect(item.pricing.map(row => [row.displayLabel, row.amount])).toEqual([["Explorers", 1220], ["Field Trips", 1350]]);
+      // What every option agrees on is the camp's. What they say of themselves is not.
+      expect(item.scalars.city?.candidateValue).toBe("Denver");
+      expect(item.scalars.description).toBeUndefined();
+      expect(item.scalars.name).toBeUndefined();
+      expect(item.droppedEntries.join(" ")).toContain("lists 2 ways to attend it: Explorers, Field Trips");
+
+      // Not on a page other listings use, nor one headed for something else, nor with no heading known.
+      expect(selectTargetItem(items, "Alder Camp", true, undefined, title)).toHaveProperty("reason", "ambiguous-multi-item");
+      expect(selectTargetItem(items, "Alder Camp", false, undefined, ["Birch Day School Programs"])).toHaveProperty("reason", "ambiguous-multi-item");
+      expect(selectTargetItem(items, "Alder Camp")).toHaveProperty("reason", "ambiguous-multi-item");
+      expect(combineOptions(items.slice(0, 1), "Alder Camp", title)).toBeUndefined();
+      // An option that names the listing still wins by its name.
+      const named = assembleItems([name("a", 0, "Alder Camp"), ...one, name("b", 0, "Field Trips"), fact("b", 0, "items[].city", "Denver", "Denver")]);
+      expect(selectTargetItem(named, "Alder Camp", false, undefined, title)).toEqual({ item: named[0] });
     });
 
     it("keeps a category once however many parts of the page name it", () => {

@@ -13,6 +13,9 @@
  * text the model read, as it does for a web page.
  */
 
+/** The page says of itself that it was a PDF, so nothing treats it as a web page a browser might read better. */
+export const PDF_PAGE_MARK = "campfit-source";
+
 /** A PDF larger than this is a brochure, not a schedule. It is not read. */
 export const MAX_PDF_BYTES = 8_000_000;
 const MAX_PDF_PAGES = 12;
@@ -185,7 +188,7 @@ async function parse(bytes: Uint8Array): Promise<string | null> {
       pages.push(`<section>\n${pageHtml(pieces, width)}\n</section>`);
     }
     if (!pages.length) return null;
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(title.slice(0, 120))}</title></head><body><main>\n${pages.join("\n")}\n</main></body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="${PDF_PAGE_MARK}" content="pdf"><title>${escape(title.slice(0, 120))}</title></head><body><main>\n${pages.join("\n")}\n</main></body></html>`;
   } finally {
     await pdf.loadingTask.destroy().catch(() => undefined);
   }

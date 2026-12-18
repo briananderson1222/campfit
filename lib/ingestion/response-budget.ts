@@ -14,8 +14,9 @@ export const retryLimit = 4096;
 export const largestLimit = 16384;
 // A page whose answer is cut off even with that much room is dense: a price
 // grid, a catalogue. It is read again in parts of this many characters, so
-// each part gets an answer of its own.
-export const smallerPartSize = 3000;
+// each part gets an answer of its own. Small enough that a grid goes one
+// section to a request: at 3,000 a twelve-program grid still lost programs.
+export const smallerPartSize = 1200;
 export type Attempt = {
   model: string;
   limit: number;
