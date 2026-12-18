@@ -314,4 +314,3 @@ export type ChatEditPreview = {
   expiresInMinutes: number;
 };
 
-export type ChatEditSaved = { ok: true; campId: string; field: ChatEditField; value: string };

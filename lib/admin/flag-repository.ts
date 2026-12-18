@@ -43,14 +43,6 @@ const scopedFlags = `
   LEFT JOIN "Person" person ON f."entityType"='PERSON' AND person.id=f."entityId"
   WHERE ($1::text[] IS NULL OR coalesce(c."communitySlug",p."communitySlug") = ANY($1))`;
 
-export async function getOpenFlagCount(scope: string[] | undefined) {
-  const result = await getPool().query<{ count: number }>(
-    `SELECT count(*)::int AS count ${scopedFlags} AND f.status='OPEN'`,
-    [scope ?? null],
-  );
-  return result.rows[0].count;
-}
-
 /**
  * One flag for a direct link, open or closed. Null when it is unknown or
  * outside the caller's communities, so the caller shows the normal list.
