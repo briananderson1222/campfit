@@ -173,6 +173,25 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   return { provider, ref, datumProvider: resolved?.provider ?? profileSpecs[0]!.profile, model, baseUrl, maxTokens };
 }
 
+/**
+ * A provider for one named API model at one answer limit, for evaluation
+ * runs. The same adapter, retries, list numbering and quote matching as a
+ * crawl, so a candidate model is measured on the path a crawl would take.
+ * Not metered against the crawl budget.
+ */
+export function extractionProviderFor(api: { model: string; apiKey: string; baseUrl?: string }, maxTokens: number): ExtractionProvider {
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new Error("The answer limit must be a positive integer");
+  const runtime = createModelRuntimeProfile({
+    ...parseModelRuntimeProfile(`anthropic:${api.model}`),
+    cwd: process.cwd(),
+    allowPromptedStructuredOutput: false,
+    apiKey: api.apiKey,
+    maxRetries: DEFAULT_EXTRACTION_MAX_RETRIES,
+    ...(api.baseUrl ? { baseUrl: api.baseUrl } : {}),
+  });
+  return citingPageText(createRelayExtractionProvider({ runtime: numberingListEntries(runtime), maxTokens }));
+}
+
 function configuredRuntimeSpecs() {
   return (process.env.TRAVERSE_RUNTIME_PROFILES || "")
     .split(",")
