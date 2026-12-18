@@ -17,7 +17,7 @@ export async function privateProviderCounts() {
   ] = await Promise.all([
     db.query<{ access: number; additions: number }>(`
     SELECT (SELECT count(*)::int FROM "ListingAccess" a WHERE ${active} AND a.approved IS NULL) AS access,
-      (SELECT count(*)::int FROM "PrivateRequest" WHERE topic='Provider' AND "createdAt">=now()-interval '30 days') AS additions`),
+      (SELECT count(*)::int FROM "PrivateRequest" WHERE topic IN ('Provider','Camp') AND "createdAt">=now()-interval '30 days') AS additions`),
     db.query<Parameters<typeof priorityLead>[0]>(
       `SELECT "communitySlug","sourceKey",name,"websiteUrl" FROM "ProviderCandidate"
       WHERE status='PENDING' AND "communitySlug"='denver' AND "websiteUrl"=ANY($1::text[])`,

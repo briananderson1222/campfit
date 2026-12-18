@@ -66,6 +66,21 @@ it('rejects invalid messages and does not claim delivery when sending fails', as
   expect(await contactStaff('', form)).toContain('couldn’t confirm');
 });
 
+it('takes a camp suggestion only with a link staff can open', async () => {
+  const suggestion = new FormData();
+  suggestion.set('topic', 'Camp');
+  suggestion.set('message', 'My kids loved the theatre camp on Colfax.');
+  expect(await contactStaff('', suggestion)).toContain('web address');
+  expect(storeRequest).not.toHaveBeenCalled();
+  suggestion.set('message', 'My kids loved this one: www.camp.example/summer');
+  network.mockResolvedValueOnce(Response.json({ id: 'sent' }));
+  expect(await contactStaff('', suggestion)).toBe('sent');
+  expect(storeRequest).toHaveBeenCalledWith(expect.any(String), expect.any(Number), 'real@example.test', 'Camp', 'My kids loved this one: www.camp.example/summer');
+  expect(JSON.parse(network.mock.calls[0]![1].body).subject).toBe('CampFit camp suggestion');
+  suggestion.set('topic', 'Other');
+  expect(await contactStaff('', suggestion)).toBe('Choose a topic.');
+});
+
 it('keeps the public address hidden until forwarding and explicit confirmation are present', () => {
   vi.stubEnv('RESEND_INBOUND_API_KEY', 'incoming');
   vi.stubEnv('RESEND_INBOUND_WEBHOOK_SECRET', 'signature');
