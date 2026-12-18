@@ -416,6 +416,49 @@ describe("repeated single-program headings on long pages", () => {
       expect(joinHeadlessParts(assembleItems([...heading, ...lower, ...at(4200, name("c", 0, "Winter Camp"))]))).toBeUndefined();
     });
 
+    it("reads the program on the page, not its entry in the page's menu", () => {
+      // The menu lists every program. Each entry states a name and a link, and no dates.
+      const menu = ["Baseball Camp", "Cooking Camp", "Soccer Camp"].flatMap((entry, index) => [name("a", index, entry),
+        fact("a", index, "items[].websiteUrl", "https://camp.example/" + index, entry)]);
+      const program = [name("b", 0, "Dream Big Baseball Camp – August"), ...session("b", 0, "2027-08-09", "2027-08-13", "Starts: 08/09/27 Ends: 08/13/27")];
+      const items = assembleItems([...menu, ...program]);
+      const selection = selectTargetItem(items, "Baseball Camp");
+      if (!("item" in selection)) throw new Error(selection.detail);
+      // The listing keeps the name it matched, and gains what the program states.
+      expect(selection.item.scalars.name?.candidateValue).toBe("Baseball Camp");
+      expect(selection.item.scalars.websiteUrl?.candidateValue).toBe("https://camp.example/0");
+      expect(selection.item.schedules).toMatchObject([{ startDate: "2027-08-09", endDate: "2027-08-13" }]);
+      expect(selection.item.schedules[0].displayLabel).toBeUndefined();
+      // The same holds when staff gave the heading the menu entry uses.
+      const headed = selectTargetItem(items, "Dream Big · Baseball", false, "Baseball Camp");
+      expect("item" in headed && headed.item.schedules).toMatchObject([{ startDate: "2027-08-09" }]);
+
+      // On a page other listings use, the menu entry is still all that matched.
+      expect(selectTargetItem(items, "Baseball Camp", true)).toEqual({ item: items[0] });
+      // The one program with facts is another program: the mention stands.
+      const other = assembleItems([...menu, name("b", 0, "Winter Camp"), ...session("b", 0, "2026-12-21", "2026-12-23", "December 21-23, 2026")]);
+      expect(selectTargetItem(other, "Baseball Camp")).toEqual({ item: other[0] });
+      // Two programs with facts: no telling which is this camp, so the mention stands.
+      const two = assembleItems([...menu, ...program, name("c", 0, "Baseball Camp for Teens"), ...session("c", 0, "2027-07-12", "2027-07-16", "July 12-16, 2027")]);
+      expect(selectTargetItem(two, "Baseball Camp")).toEqual({ item: two[0] });
+    });
+
+    it("joins dates read under no heading to the heading staff copied from the page", () => {
+      const at = (start: number, ...facts: ExtractionProposal[]) =>
+        facts.map(entry => ({ ...entry, provenance: { ...entry.provenance, locator: `chars:${start}-${start + 20}` } }));
+      const items = assembleItems([
+        ...at(180, name("a", 0, "6th-8th Grade Leader in Training Program")),
+        ...at(1700, ...session("b", 0, "2027-06-07", "2027-06-25", "Starts: 06/07/2027 Ends: 06/25/2027")),
+        ...at(3879, name("b", 0, "Dream Big Day Camp")),
+      ]);
+      const selection = selectTargetItem(items, "Leader in Training Program (LIT)", false, "6th-8th Grade Leader in Training Program");
+      if (!("item" in selection)) throw new Error(selection.detail);
+      expect(selection.item.schedules).toMatchObject([{ startDate: "2027-06-07", endDate: "2027-06-25" }]);
+      // A shared page still gives the heading's own item and nothing more.
+      const shared = selectTargetItem(items, "Leader in Training Program (LIT)", true, "6th-8th Grade Leader in Training Program");
+      expect("item" in shared && shared.item.schedules).toEqual([]);
+    });
+
     it("keeps a category once however many parts of the page name it", () => {
       const camp = "Winter Camp";
       const category = (id: string, index: number, text: string) => fact(id, index, "items[].categories[]", "MULTI_ACTIVITY", text, 0);

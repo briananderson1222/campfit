@@ -39,8 +39,10 @@ const FINGERPRINT_VERSION = 1;
  *   unnumbered list entries, numbered sessions on a camp's own page.
  * 3 (Dec 2026): grades written "1st - 6th Graders", and dates read under no
  *   heading of their own on a camp's own page.
+ * 4 (Dec 2026): a camp's entry in the page's menu no longer stands in for the
+ *   program on the page, and a staff heading takes the dates read below it.
  */
-export const READING_RULES_VERSION = 3;
+export const READING_RULES_VERSION = 4;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");

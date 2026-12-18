@@ -479,6 +479,33 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   };
 }
 
+/**
+ * A page's menu lists every program the provider runs, and each entry comes
+ * back as an item: a name, a link, sometimes a category. One of them has this
+ * camp's own name, so it matched the listing exactly, while the program on
+ * the page, headed "Dream Big Baseball Camp – August", went unread.
+ *
+ * When the matched item gives no session, fee or age band, exactly one item
+ * on the page does, and that item's name contains the camp's, the two are the
+ * same camp read in two places. Returns them joined, the matched item's
+ * statements standing where they differ, or nothing.
+ */
+function programBehindMention(items: AssembledItem[], mention: AssembledItem, names: string[]): AssembledItem | undefined {
+  const dated = (item: AssembledItem) =>
+    item.schedules.length + (item.partialSchedules?.length ?? 0) + item.pricing.length + item.ageGroups.length > 0;
+  if (dated(mention) || mention.multiProgram || !mention.scalars.name || mention.scalars.name.refused) return;
+  const programs = items.filter(dated);
+  if (programs.length !== 1 || programs[0].multiProgram) return;
+  const name = programs[0].scalars.name;
+  if (!name || name.refused || typeof name.candidateValue !== "string" || typeof mention.scalars.name.candidateValue !== "string") return;
+  const words = ` ${nameWords(name.candidateValue).join(" ")} `;
+  if (!names.some(target => nameWords(target).length > 0 && words.includes(` ${nameWords(target).join(" ")} `))) return;
+  return combineOwnPageItems(
+    [mention, { ...programs[0], scalars: { ...programs[0].scalars, name: mention.scalars.name } }],
+    mention.scalars.name.candidateValue,
+  );
+}
+
 /** Where a quote starts in the prepared page, from its `chars:` locator. */
 function startsAt(locator: string | undefined): number | undefined {
   const match = /^chars:(\d+)-\d+$/.exec(locator ?? "");
@@ -603,7 +630,12 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     const name = item?.scalars.name;
     if (matches.length === 1 && !item.multiProgram && name && !name.refused &&
         name.excerpt.split(/\r?\n/).some(line => normalizeItemName(line) === normalizeItemName(heading))) {
-      return { item };
+      if (sharedPage) return { item };
+      // The heading names the program. Its dates may still sit in a part of
+      // the page read without it, or under a longer form of its name.
+      const joined = joinHeadlessParts(items);
+      if (joined && joined.scalars.name === item.scalars.name) return { item: joined };
+      return { item: programBehindMention(items, item, [campName, heading]) ?? item };
     }
     return { reason: "ambiguous-multi-item", detail: `Expected one separate program headed “${heading}”. Check the program heading and link before retrying.` };
   }
@@ -620,7 +652,7 @@ export function selectTargetItem(items: AssembledItem[], campName: string, share
     return !!targetNorm && typeof candidate === "string" && normalizeItemName(candidate) === targetNorm;
   });
   if (matches.length === 1 && !matches[0].multiProgram) {
-    return { item: matches[0] };
+    return { item: (sharedPage ? undefined : programBehindMention(items, matches[0], [campName])) ?? matches[0] };
   }
   // Only where the rules above would give up: a page of this camp alone.
   const combined = sharedPage ? undefined : combineOwnPageItems(items, campName);
