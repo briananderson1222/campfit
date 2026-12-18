@@ -9,7 +9,7 @@ import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
 const pool = createPool(migrationPgConfig());
 const client = await pool.connect();
 try {
-  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback', '038_audience_settings', '039_merge_sessions', '040_session_booking', '041_provider_icons', '042_program_heading', '043_registration_season', '044_confirmed_registration_season', '045_link_intake', '046_listing_image_links', '047_review_kept', '048_camp_suggestions', '049_model_evals']) {
+  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback', '038_audience_settings', '039_merge_sessions', '040_session_booking', '041_provider_icons', '042_program_heading', '043_registration_season', '044_confirmed_registration_season', '045_link_intake', '046_listing_image_links', '047_review_kept', '048_camp_suggestions', '049_model_evals', '050_chat_evals']) {
     await runner({
       dbClient: client, dir: MIGRATIONS_DIR, migrationsTable: MIGRATIONS_TABLE,
       direction: 'up', file, checkOrder: false, verbose: false,
@@ -22,7 +22,7 @@ try {
   await client.query('SELECT cities FROM "PlanChoice" LIMIT 0');
   await client.query('SELECT "programHeading","registrationSeason","reviewKept" FROM "Camp" LIMIT 0');
   await client.query('SELECT url, area, status, outcome, browser FROM "LinkIntake" LIMIT 0');
-  const protectedTables = ['EvalCase','EvalRun','EvalResult','ListingImageLink','ProviderIcon','SessionBooking','AudienceSettings','DateWatch','CampSourceDecision','ListingAccess','CampReport','CatalogRelease','SavedSession', 'WeeklyDigest', 'SessionHours', 'FamilyPlan', 'PlanChoice', 'PlanSession', 'PrivateRequest', 'PublicActivity'];
+  const protectedTables = ['ChatEvalCase','ChatEvalResult','EvalCase','EvalRun','EvalResult','ListingImageLink','ProviderIcon','SessionBooking','AudienceSettings','DateWatch','CampSourceDecision','ListingAccess','CampReport','CatalogRelease','SavedSession', 'WeeklyDigest', 'SessionHours', 'FamilyPlan', 'PlanChoice', 'PlanSession', 'PrivateRequest', 'PublicActivity'];
   const protectedResult = await client.query(`
     SELECT relname FROM pg_class
     WHERE relnamespace = current_schema()::regnamespace AND relname = ANY($1::text[]) AND relrowsecurity
@@ -33,7 +33,7 @@ try {
   const { rows } = await client.query(`
     SELECT rolname FROM pg_roles
     WHERE rolname IN ('anon','authenticated') AND EXISTS (
-      SELECT FROM (VALUES ('"EvalCase"'), ('"EvalRun"'), ('"EvalResult"'), ('"ListingImageLink"'), ('"ProviderIcon"'), ('"SessionBooking"'), ('"AudienceSettings"'), ('"DateWatch"'), ('"CampSourceDecision"'), ('"ListingAccess"'), ('"CampReport"'), ('"CatalogRelease"'), ('"SavedSession"'), ('"WeeklyDigest"'), ('"SessionHours"'), ('"PublicActivity"'), ('"PrivateRequest"'), ('"FamilyPlan"'), ('"PlanChoice"'), ('"PlanSession"'), ('"DirectoryFollow"'), ('"ParentInvite"'), ('"ParentReferral"'), ('"SavedCamp"'), ('"User"')) t(name)
+      SELECT FROM (VALUES ('"ChatEvalCase"'), ('"ChatEvalResult"'), ('"EvalCase"'), ('"EvalRun"'), ('"EvalResult"'), ('"ListingImageLink"'), ('"ProviderIcon"'), ('"SessionBooking"'), ('"AudienceSettings"'), ('"DateWatch"'), ('"CampSourceDecision"'), ('"ListingAccess"'), ('"CampReport"'), ('"CatalogRelease"'), ('"SavedSession"'), ('"WeeklyDigest"'), ('"SessionHours"'), ('"PublicActivity"'), ('"PrivateRequest"'), ('"FamilyPlan"'), ('"PlanChoice"'), ('"PlanSession"'), ('"DirectoryFollow"'), ('"ParentInvite"'), ('"ParentReferral"'), ('"SavedCamp"'), ('"User"')) t(name)
       WHERE has_table_privilege(rolname, t.name, 'SELECT,INSERT,UPDATE,DELETE')
     )
   `);

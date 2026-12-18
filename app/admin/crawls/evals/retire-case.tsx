@@ -2,7 +2,7 @@
 
 import { useAdminSave } from '@/components/admin/use-admin-save';
 
-export function RetireCase({ id, name, retired }: { id: string; name: string; retired: boolean }) {
+export function RetireCase({ id, name, retired, chat }: { id: string; name: string; retired: boolean; chat?: boolean }) {
   const { saving, error, saveJson } = useAdminSave();
   return (
     <>
@@ -11,7 +11,7 @@ export function RetireCase({ id, name, retired }: { id: string; name: string; re
         className="min-h-11 text-sm font-semibold text-pine-700 underline underline-offset-4 disabled:opacity-50"
         disabled={saving}
         aria-label={`${retired ? 'Bring back' : 'Retire'} the case for ${name}`}
-        onClick={() => saveJson('/api/admin/evals/cases', { id, retired: !retired })}
+        onClick={() => saveJson(chat ? '/api/admin/evals/chat-cases' : '/api/admin/evals/cases', { id, retired: !retired })}
       >
         {retired ? 'Bring back' : 'Retire'}
       </button>
