@@ -25,7 +25,11 @@ describe('chat evaluation cases', () => {
     const report = sampleReport('reviews');
     const check = (reply: string, said = '') => unsupportedFigures(reply, 'reviews', report, said);
     expect(check('18 camp changes and 2 provider changes are waiting. The oldest has waited 9 days.')).toEqual([]);
-    expect(check('There are 20 changes waiting.')).toEqual(['20']);
+    // A sum, a difference or a percentage of two report figures is worked out, not invented.
+    expect(check('There are 20 changes waiting.')).toEqual([]);
+    expect(check('16 more camp changes than provider changes.')).toEqual([]);
+    expect(unsupportedFigures('About 72% of listings have dates, and 28% do not.', 'coverage', sampleReport('coverage'), '')).toEqual([]);
+    expect(check('There are 25 changes waiting.')).toEqual(['25']);
     // List numbering is not a figure; a year the person mentioned is theirs.
     expect(check('1. 18 camp changes\n2. 2 provider changes')).toEqual([]);
     expect(check('For 2027, 18 camp changes are waiting.', 'What about 2027?')).toEqual([]);
