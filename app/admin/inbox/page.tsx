@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { openRequests, deleteRequest } from '@/lib/private-requests';
+import { RequestLinks } from '@/components/admin/request-links';
 
 async function resolve(form: FormData) {
   'use server';
@@ -39,7 +40,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
   return <section className="space-y-5">
     <AdminHeading title="Private requests" description="Admins only · Review access and reply to messages." />
     <div className="max-w-3xl space-y-4">
-    {(view==='provider'||view==='access') && <p>{view==='provider'?'New camp requests and inquiries':'Pending access requests'} · <Link className="underline" href="/admin/inbox">Show all private requests</Link></p>}
+    {(view==='provider'||view==='access') && <p>{view==='provider'?'New camp requests, suggestions and inquiries':'Pending access requests'} · <Link className="underline" href="/admin/inbox">Show all private requests</Link></p>}
     {decision==='error' && <p role="alert">Decision failed. Use a public HTTPS page on the listed host without query parameters. You cannot approve yourself.</p>}
     {decision==='saved' && <p role="status">Access updated.</p>}
     {access.map(a=><form key={a.id} action={decide} className="glass-panel p-5 space-y-3 wrap-anywhere">
@@ -61,6 +62,7 @@ export default async function Inbox({searchParams}:{searchParams:Promise<{decisi
       <h2 className="font-bold">{row.topic} · {row.createdAt.toLocaleString('en-US', { timeZone: 'America/Denver' })} MT</h2>
       <a className="underline" href={'mailto:' + encodeURIComponent(row.email).replace('%40','@')}>Reply to {row.email}</a>
       <p className="whitespace-pre-wrap">{row.message}</p>
+      <RequestLinks message={row.message} />
       <form action={resolve} className="flex items-center flex-wrap gap-4">
         <input type="hidden" name="id" value={row.id} />
         <label><input type="checkbox" name="confirm" required /> I’ve handled this request</label>

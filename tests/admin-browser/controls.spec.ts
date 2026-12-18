@@ -395,10 +395,43 @@ test('private requests reach admins during mail outages and stay out of listing 
   await context.clearCookies();
   await login(page, 'admin', '/admin/inbox');
   await expect(page.getByText('Private question for the site owner.')).toBeVisible();
+  // A message without a link offers nothing to read.
+  await expect(page.getByRole('button', { name: /Add camps from/ })).toHaveCount(0);
   await page.getByLabel('I’ve handled this request').check();
   await page.getByRole('button',{name:'Delete message'}).click();
   await expect(page.getByText('No open requests.')).toBeVisible();
   expect((await db.query('SELECT count(*) FROM "CampReport"')).rows).toEqual(before);
+});
+
+test('a signed-in parent suggests a camp by its link and an admin hands it to the link intake', async ({ page, context }) => {
+  const db = getTestPool();
+  const camps = (await db.query('SELECT count(*) FROM "Camp"')).rows;
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Suggest a camp' }).click();
+  await expect(page.getByRole('link', { name: 'Sign in to send a message' })).toHaveAttribute('href', '/auth/login?next=%2Fcontact%3Ftopic%3Dcamp');
+  await login(page, 'parent', '/contact?topic=camp');
+  await expect(page.getByLabel('Topic')).toHaveValue('Camp');
+  const message = page.getByRole('textbox', { name: 'Message' });
+  await message.fill('The theatre camp near us is not listed.');
+  await page.getByRole('button', { name: 'Send private message' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'web address' })).toBeVisible();
+  await message.fill('Not listed yet: https://suggested-camp.example/summer-camps');
+  await page.getByRole('button', { name: 'Send private message' }).click();
+  await expect(page.getByText(/Your request is in the private CampFit inbox/)).toBeVisible();
+  // A suggestion lists nothing by itself.
+  expect((await db.query('SELECT count(*) FROM "Camp"')).rows).toEqual(camps);
+  await context.clearCookies();
+  await login(page, 'admin', '/admin/inbox?view=provider');
+  await expect(page.getByText('Not listed yet: https://suggested-camp.example/summer-camps')).toBeVisible();
+  await page.getByRole('button', { name: 'Add camps from this link' }).click();
+  // The same intake as everywhere else, with the link filled in and still editable. Nothing has been read.
+  const intake = page.getByTestId('request-link-intake');
+  await expect(intake.getByLabel('Camp links')).toHaveValue('https://suggested-camp.example/summer-camps');
+  await expect(intake.getByText('1 link found')).toBeVisible();
+  expect((await db.query('SELECT count(*) FROM "Camp"')).rows).toEqual(camps);
+  await page.getByLabel('I’ve handled this request').check();
+  await page.getByRole('button',{name:'Delete message'}).click();
+  await expect(page.getByText('No open requests.')).toBeVisible();
 });
 
 test('a provider can return after login and send a correction for staff review', async ({ page, browser }) => {

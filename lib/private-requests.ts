@@ -31,6 +31,6 @@ export async function openRequests(providerOnly=false) {
   const { rows } = await getPool().query<{
     id: string; email: string; topic: string; message: string; createdAt: Date;
   }>(`SELECT id,email,topic,message,"createdAt" FROM "PrivateRequest"
-      WHERE "createdAt" >= now() - interval '30 days' AND (NOT $1::boolean OR topic='Provider') ORDER BY "createdAt" LIMIT 50`,[providerOnly]);
+      WHERE "createdAt" >= now() - interval '30 days' AND (NOT $1::boolean OR topic IN ('Provider','Camp')) ORDER BY "createdAt" LIMIT 50`,[providerOnly]);
   return rows;
 }
