@@ -66,17 +66,6 @@ export async function getProposalCommunityScope(proposalId: string): Promise<{ c
   return rows[0] ?? null;
 }
 
-export async function getProviderProposalCommunitySlug(proposalId: string): Promise<string | null> {
-  const { rows } = await getPool().query<{ communitySlug: string | null }>(
-    `SELECT p."communitySlug"
-     FROM "ProviderChangeProposal" proposal
-     JOIN "Provider" p ON p.id = proposal."providerId"
-     WHERE proposal.id = $1`,
-    [proposalId],
-  );
-  return rows[0]?.communitySlug ?? null;
-}
-
 export async function getReportCommunitySlug(reportId: string): Promise<string | null> {
   const { rows } = await getPool().query<{ communitySlug: string | null }>(
     `SELECT c."communitySlug"

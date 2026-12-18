@@ -27,22 +27,8 @@ export function fieldNameForSurveyItem(item: { spec: { target: string }; metadat
   return stringLabel(item.metadata.labels?.field) ?? item.spec.target;
 }
 
-export function fieldLabelForSurveyItem(
-  item: { spec: { target: string }; metadata: { labels?: Record<string, string> } },
-  fieldLabels: Record<string, string> = {},
-): string {
-  const field = fieldNameForSurveyItem(item);
-  return fieldLabels[field] ?? humanizeFieldName(field);
-}
-
 export function statusLabel(value: string): string {
   return humanizeFieldName(value);
-}
-
-export function sourceAuthorityLabel(value: unknown): string {
-  if (!value || typeof value !== 'object') return 'not declared';
-  const record = value as Record<string, unknown>;
-  return String(record.authorityClass ?? record.declaredBy ?? 'declared');
 }
 
 export function formatSurveyDate(value: string): string {

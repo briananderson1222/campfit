@@ -1,4 +1,4 @@
-import { getStaffFlags, getOpenFlagCount, updateFlagStatus } from '@/lib/admin/flag-repository';
+import { getStaffFlags, updateFlagStatus } from '@/lib/admin/flag-repository';
 import { editSeason } from '@/lib/admin/season-editor';
 import { matchCampProvider } from '@/lib/ingestion/discovery/match-camp-provider';
 import { rejectProviderCandidate } from '@/lib/ingestion/discovery/candidate-repository';
@@ -320,10 +320,10 @@ it('withdraws only the reviewed hours note and returns the intact session to the
   expect((await db.query(`SELECT id FROM "CampChangeLog" WHERE "fieldName"='sessionHours'`)).rowCount).toBe(1);
 });
 
-it('keeps dashboard, search and flag decisions in sync across scoped communities', async () => {
+it('keeps flag counts, search and flag decisions in sync across scoped communities', async () => {
   await setup();
-  expect(await getOpenFlagCount(scoped)).toBe(1);
-  expect(await getOpenFlagCount(undefined)).toBe(2);
+  expect((await getStaffFlags({scope: scoped})).open).toBe(1);
+  expect((await getStaffFlags({scope: undefined})).open).toBe(2);
   const { flags } = await getStaffFlags({scope: scoped, query: 'MISSING'});
   expect(flags).toHaveLength(1);
   expect(flags[0]).toMatchObject({ name: 'Discovery', url: 'https://arts.example/new' });
@@ -331,7 +331,7 @@ it('keeps dashboard, search and flag decisions in sync across scoped communities
   const id = flags[0].id;
   expect(await updateFlagStatus(id, 'RESOLVED', 'admin')).toMatchObject({status: 'RESOLVED'});
   expect(await updateFlagStatus(id, 'DISMISSED', 'second')).toBeUndefined();
-  expect(await getOpenFlagCount(scoped)).toBe(0);
+  expect((await getStaffFlags({scope: scoped})).open).toBe(0);
   expect(await getStaffFlags({scope: scoped, closed:true})).toMatchObject({open:0, closed:1, flags:[{id, status:'RESOLVED'}]});
   expect(await updateFlagStatus(id, 'OPEN', 'admin')).toMatchObject({status:'OPEN'});
 });
