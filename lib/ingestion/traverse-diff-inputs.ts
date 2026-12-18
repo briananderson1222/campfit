@@ -41,7 +41,15 @@ export function scheduleRowCitation(row: AssembledItem["schedules"][number]): Ro
 
 /** One proposed session row's value. A time the page did not state stays null. */
 export function scheduleRowValue(row: AssembledItem["schedules"][number]) {
-  return { label: row.displayLabel ?? sessionLabel(row.label, row.startDate, row.endDate), startDate: row.startDate ?? "", endDate: row.endDate ?? "", startTime: row.startTime, endTime: row.endTime, earlyDropOff: null, latePickup: null };
+  return { label: row.displayLabel ?? sessionLabel(row.label, row.startDate, row.endDate), startDate: row.startDate ?? "", endDate: row.endDate ?? "", startTime: row.startTime, endTime: row.endTime, earlyDropOff: null, latePickup: null, ...sessionAges(row) };
+}
+
+/** A session's own grades and ages, only when the page stated them under it. */
+export function sessionAges(row: { minGrade?: number | null; maxGrade?: number | null; minAge?: number | null; maxAge?: number | null }) {
+  return {
+    ...(row.minGrade != null && row.maxGrade != null ? { minGrade: row.minGrade, maxGrade: row.maxGrade } : {}),
+    ...(row.minAge != null && row.maxAge != null ? { minAge: row.minAge, maxAge: row.maxAge } : {}),
+  };
 }
 
 /** An unreported confidence leaves the field out, which computeDiff reads as unknown. */

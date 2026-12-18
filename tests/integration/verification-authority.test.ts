@@ -1265,6 +1265,30 @@ describe("AC6 stable-sessions", () => {
     expect(rows.rows).toEqual([{ id: scheduleIds[0], startTime: "10:00", earlyDropOff: "8 AM", latePickup: "5:45 PM", archivedAt: null }]);
   });
 
+  it("writes a session's own grades when the page states them, and keeps them when it does not", async () => {
+    const pool = getTestPool();
+    const { campId, scheduleIds } = await seedCampWithSchedules(pool, [
+      { label: "Session A", startDate: "2026-07-06", endDate: "2026-07-10" },
+    ]);
+    const session = (label: string, startDate: string, endDate: string, grades: Partial<IncomingScheduleSnapshot> = {}): IncomingScheduleSnapshot =>
+      ({ label, startDate, endDate, startTime: null, endTime: null, earlyDropOff: null, latePickup: null, ...grades });
+    const reconcile = async (incoming: IncomingScheduleSnapshot[]) => {
+      const client = await pool.connect();
+      try { return await applyScheduleReconciliation(client, campId, incoming); } finally { client.release(); }
+    };
+    const stored = async () => (await pool.query(
+      `SELECT label, "minGrade", "maxGrade", "minAge", "maxAge" FROM "CampSchedule" WHERE "campId"=$1 AND "archivedAt" IS NULL ORDER BY label`, [campId])).rows;
+    await reconcile([session("Session A", "2026-07-06", "2026-07-10", { minGrade: 5, maxGrade: 10 }), session("Session B", "2026-07-13", "2026-07-17", { minAge: 6, maxAge: 9 })]);
+    expect(await stored()).toEqual([
+      { label: "Session A", minGrade: 5, maxGrade: 10, minAge: null, maxAge: null },
+      { label: "Session B", minGrade: null, maxGrade: null, minAge: 6, maxAge: 9 },
+    ]);
+    // A later page that states no grades leaves them, and the session keeps its id.
+    const again = await reconcile([session("Session A", "2026-07-06", "2026-07-10"), session("Session B", "2026-07-13", "2026-07-17")]);
+    expect(again.matchedIds).toContain(scheduleIds[0]);
+    expect((await stored()).map((row) => [row.minGrade, row.minAge])).toEqual([[5, null], [null, 6]]);
+  });
+
   it("removing a schedule in a new approval archives it (archivedAt set), doesn't delete it", async () => {
     const pool = getTestPool();
     const { campId, scheduleIds } = await seedCampWithSchedules(pool, [

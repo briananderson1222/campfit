@@ -93,6 +93,13 @@ export function keepUnstatedSessionTimes(currentItems: readonly unknown[], extra
       result.startTime = only.startTime;
       result.endTime = only.endTime;
     }
+    // Grades or ages entered for a session stay unless the page states its own.
+    for (const [low, high] of [['minGrade', 'maxGrade'], ['minAge', 'maxAge']] as const) {
+      if (row[low] == null && row[high] == null && only && typeof only[low] === 'number' && typeof only[high] === 'number') {
+        result[low] = only[low];
+        result[high] = only[high];
+      }
+    }
     // Carry care hours only for the same session, never across simultaneous tracks.
     const same = only && incomingCounts.get(key) === 1 ? [only] : matches.filter(candidate =>
       candidate.startTime === row.startTime && candidate.endTime === row.endTime && row.startTime && row.endTime);

@@ -624,3 +624,16 @@ describe('a later crawl and a stored session time', () => {
     expect((changes.schedules?.new as { startTime: string }[])[0]!.startTime).toBe('8:30 AM');
   });
 });
+
+describe('a session’s own grades in a crawl', () => {
+  it('compare only when a session has them, and stay when a crawl states none', async () => {
+    const { scheduleDomainIdentity } = await import('@/lib/ingestion/diff-policy');
+    const plain = { label: 'Week 1', startDate: '2027-06-07', endDate: '2027-06-11', startTime: null, endTime: null, earlyDropOff: null, latePickup: null };
+    // A session without grades compares exactly as before grades existed.
+    expect(scheduleDomainIdentity({ ...plain, minGrade: null, maxGrade: null })).toEqual(scheduleDomainIdentity(plain));
+    expect(scheduleDomainIdentity({ ...plain, minGrade: 2, maxGrade: 6 })).not.toEqual(scheduleDomainIdentity(plain));
+    const stored = [{ ...plain, minGrade: 2, maxGrade: 6 }];
+    expect(keepUnstatedSessionTimes(stored, [plain])).toEqual([{ ...plain, minGrade: 2, maxGrade: 6 }]);
+    expect(keepUnstatedSessionTimes(stored, [{ ...plain, minGrade: 3, maxGrade: 5 }])).toEqual([{ ...plain, minGrade: 3, maxGrade: 5 }]);
+  });
+});

@@ -83,6 +83,11 @@ export interface IncomingScheduleSnapshot {
   readonly endTime: string | null;
   readonly earlyDropOff: string | null;
   readonly latePickup: string | null;
+  /** A session's own grades and ages, when the page stated them under it (migration 055). */
+  readonly minGrade?: number | null;
+  readonly maxGrade?: number | null;
+  readonly minAge?: number | null;
+  readonly maxAge?: number | null;
 }
 
 /** An existing, non-archived `CampSchedule` row, as read back from Postgres before matching. */
@@ -199,12 +204,18 @@ export async function applyScheduleReconciliation(
 
   // Crawl proposals have citations for regular hours only. Leave each matched
   // session's care fields untouched, including any edits since the crawl.
+  // A session's grades or ages change only when the proposal states them.
   for (const { id, incoming: schedule } of matched) {
+    const grades = schedule.minGrade != null && schedule.maxGrade != null;
+    const ages = schedule.minAge != null && schedule.maxAge != null;
     await client.query(
       `UPDATE "CampSchedule"
-       SET label = $2, "startDate" = $3::date, "endDate" = $4::date, "startTime" = $5, "endTime" = $6
+       SET label = $2, "startDate" = $3::date, "endDate" = $4::date, "startTime" = $5, "endTime" = $6,
+         "minGrade" = CASE WHEN $7 THEN $8::int ELSE "minGrade" END, "maxGrade" = CASE WHEN $7 THEN $9::int ELSE "maxGrade" END,
+         "minAge" = CASE WHEN $10 THEN $11::int ELSE "minAge" END, "maxAge" = CASE WHEN $10 THEN $12::int ELSE "maxAge" END
        WHERE id = $1`,
-      [id, schedule.label, schedule.startDate, schedule.endDate, schedule.startTime, schedule.endTime],
+      [id, schedule.label, schedule.startDate, schedule.endDate, schedule.startTime, schedule.endTime,
+        grades, schedule.minGrade ?? null, schedule.maxGrade ?? null, ages, schedule.minAge ?? null, schedule.maxAge ?? null],
     );
   }
 
@@ -215,10 +226,15 @@ export async function applyScheduleReconciliation(
   const createdIds: string[] = [];
   for (const schedule of created) {
     const { rows: [insertedRow] } = await client.query<{ id: string }>(
-      `INSERT INTO "CampSchedule" (id, "campId", label, "startDate", "endDate", "startTime", "endTime", "earlyDropOff", "latePickup")
-       VALUES (gen_random_uuid()::text, $1, $2, $3::date, $4::date, $5, $6, $7, $8)
+      `INSERT INTO "CampSchedule" (id, "campId", label, "startDate", "endDate", "startTime", "endTime", "earlyDropOff", "latePickup",
+         "minGrade", "maxGrade", "minAge", "maxAge")
+       VALUES (gen_random_uuid()::text, $1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING id`,
-      [campId, schedule.label, schedule.startDate, schedule.endDate, schedule.startTime, schedule.endTime, schedule.earlyDropOff, schedule.latePickup],
+      [campId, schedule.label, schedule.startDate, schedule.endDate, schedule.startTime, schedule.endTime, schedule.earlyDropOff, schedule.latePickup,
+        schedule.minGrade != null && schedule.maxGrade != null ? schedule.minGrade : null,
+        schedule.minGrade != null && schedule.maxGrade != null ? schedule.maxGrade : null,
+        schedule.minAge != null && schedule.maxAge != null ? schedule.minAge : null,
+        schedule.minAge != null && schedule.maxAge != null ? schedule.maxAge : null],
     );
     createdIds.push(insertedRow!.id);
   }

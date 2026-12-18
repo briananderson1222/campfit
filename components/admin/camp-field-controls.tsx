@@ -8,6 +8,7 @@ import { CAMP_TYPE_DESCRIPTIONS } from '@/lib/types';
 import { validRegistrationDay } from '@/lib/admin/proposal-classification';
 import { formatCampDate } from '@/lib/date-format';
 import { safeExternalHref } from '@/lib/admin/safe-url';
+import { sessionAgesLabel, type SessionAges } from '@/lib/session-ages';
 
 type ArrayRow = Record<string, unknown>;
 type SocialLinksValue = Record<string, string>;
@@ -383,6 +384,7 @@ function SchedulesValue({ rows, highlight }: { rows: ArrayRow[]; highlight?: boo
           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
             {dateRange(row.startDate, row.endDate) ? <span>{dateRange(row.startDate, row.endDate)}</span> : null}
             {timeRange(row.startTime, row.endTime) ? <span>{timeRange(row.startTime, row.endTime)}</span> : null}
+            {sessionAgesLabel(row as SessionAges) ? <span className="font-semibold">{sessionAgesLabel(row as SessionAges)}</span> : null}
             {row.earlyDropOff ? <span>Early drop-off: {String(row.earlyDropOff)}</span> : null}
             {row.latePickup ? <span>Late pickup: {String(row.latePickup)}</span> : null}
           </div>
