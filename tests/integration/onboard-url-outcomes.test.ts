@@ -456,6 +456,30 @@ describe('handing over a link', () => {
     ]);
   });
 
+  it('drafts a camp with its own page beside a listed camp of the same name with another page, as the kind its name says', async () => {
+    const providerId = await insertProvider(pool, { name: 'Nike Sports Camps', domain: 'sports.example' });
+    await insertCamp(pool, { name: 'Nike Soccer Camp', providerId, websiteUrl: 'https://sports.example/soccer/regis-june' });
+    await insertCamp(pool, { name: 'Nike Girls Lacrosse Camp', providerId, websiteUrl: 'https://sports.example/welcome/regis' });
+    discoverCampsFromUrl.mockResolvedValue({
+      isListingPage: true, model: 'test', sourceRef: REF,
+      stubs: [
+        linked('Nike Soccer Camp', 'https://sports.example/soccer/regis-june'),
+        // The same name on a page of its own: another camp, not the one listed.
+        linked('Nike Soccer Camp', 'https://sports.example/soccer/regis-august'),
+        // Listed under the hub page itself, so its name is all there is to go on.
+        linked('Nike Girls Lacrosse Camp', 'https://sports.example/lacrosse/girls-regis'),
+        linked('Winter Break Clinic', 'https://sports.example/winter-clinic'),
+      ],
+    });
+    const data = await (await POST(postRequest({ url: 'https://sports.example/welcome/regis' }))).json();
+    expect(data).toMatchObject({ status: 'added', created: 2, skipped: 2 });
+    const { rows } = await pool.query(`SELECT name, "websiteUrl", "campType", "campTypes" FROM "Camp" WHERE "directoryStatus" = 'DRAFT' ORDER BY name`);
+    expect(rows).toEqual([
+      { name: 'Nike Soccer Camp', websiteUrl: 'https://sports.example/soccer/regis-august', campType: 'SUMMER_DAY', campTypes: ['SUMMER_DAY'] },
+      { name: 'Winter Break Clinic', websiteUrl: 'https://sports.example/winter-clinic', campType: 'WINTER_BREAK', campTypes: ['WINTER_BREAK'] },
+    ]);
+  });
+
   it('does not bring back a draft staff already turned down', async () => {
     const providerId = await insertProvider(pool, { name: 'Curious', domain: 'curious.example' });
     const campId = await insertCamp(pool, { name: 'Toy Design', providerId, websiteUrl: 'https://curious.example/camp/' });

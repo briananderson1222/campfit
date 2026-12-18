@@ -30,6 +30,12 @@ function bigrams(value: string): Set<string> {
   return result;
 }
 
+/** Where a quote sits in the text read: its first and last position. */
+function span(locator: string): [number, number] | undefined {
+  const found = /^chars:(\d+)-(\d+)$/.exec(locator);
+  return found ? [Number(found[1]), Number(found[2])] : undefined;
+}
+
 function diceCoefficient(left: string, right: string): number {
   const leftBigrams = bigrams(left);
   const rightBigrams = bigrams(right);
@@ -83,8 +89,15 @@ export function groupDiscoveryItems(
       const links = group.filter(p => {
         if (p.fieldPath !== "items[].detailUrl") return false;
         const label = p.provenance.excerpt.match(/^\[([^\]]+)\]\([^)]+\)$/)?.[1];
-        if (!label || !label.includes(String(name.candidateValue))) return false;
-        return !names.some(other => other.candidateValue !== name.candidateValue && label.includes(String(other.candidateValue)));
+        if (label) {
+          if (!label.includes(String(name.candidateValue))) return false;
+          return !names.some(other => other.candidateValue !== name.candidateValue && label.includes(String(other.candidateValue)));
+        }
+        // An address quoted on its own belongs to the name it is written
+        // straight after on the page: "[Name](address)".
+        const named = span(name.provenance.locator);
+        const linked = span(p.provenance.locator);
+        return !!named && !!linked && linked[0] >= named[0] && linked[0] <= named[1] + 3;
       });
       records.push({ index, fields: { name, ...(links.length === 1 ? { detailUrl: links[0] } : {}) } });
     }
@@ -99,7 +112,6 @@ export function groupDiscoveryItems(
       warnings.push(`items[${index}] dropped: missing verified name provenance`);
       continue;
     }
-    if (items.some((item) => diceCoefficient(name, item.name) >= DEDUPE_THRESHOLD)) continue;
 
     let detailUrl: string | null = null;
     let detailUrlExcerpt: string | null = null;
@@ -108,7 +120,8 @@ export function groupDiscoveryItems(
     if (rawUrl) {
       const linkExcerpt = fields.detailUrl?.provenance.excerpt ?? "";
       const linkLocator = fields.detailUrl?.provenance.locator ?? "";
-      if (linkExcerpt.includes(`](${rawUrl})`) && /^chars:\d+-\d+$/.test(linkLocator)) {
+      // The address as the page links it, or the address alone where the page has it.
+      if ((linkExcerpt.includes(`](${rawUrl})`) || linkExcerpt.trim() === rawUrl) && /^chars:\d+-\d+$/.test(linkLocator)) {
         try {
           detailUrl = safeExternalHref(new URL(rawUrl, finalUrl).toString()) ?? null;
           if (detailUrl) {
@@ -121,6 +134,14 @@ export function groupDiscoveryItems(
       }
       if (!detailUrl) warnings.push(`items[${index}].detailUrl dropped: ungrounded, unsafe, or invalid URL`);
     }
+
+    // The same program named twice, by a menu and by the page, is one. Two
+    // entries the page links to different pages of their own are two
+    // programs, however alike their names: "Nike Baseball Camp at Regis
+    // University" and "Nike Basketball Camp Regis University".
+    const ownPage = (link: string | null) => link?.replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
+    if (items.some((item) => diceCoefficient(name, item.name) >= DEDUPE_THRESHOLD &&
+        !(detailUrl && item.detailUrl && ownPage(detailUrl) !== ownPage(item.detailUrl)))) continue;
 
     const snippet = String(fields.snippet?.candidateValue ?? "").trim();
     const snippetExcerpt = fields.snippet?.provenance.excerpt ?? "";
