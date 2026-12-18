@@ -48,7 +48,7 @@ export type ChatRequest = {
   query?: string;
   /**
    * The admin page the chat is open on: a key from `chatPageForPath()` in
-   * ./chat-page, never a URL. Unknown keys are rejected. Omit on the dashboard.
+   * ./chat-page, never a URL. Unknown keys are rejected. Omit on the Work page.
    */
   page?: ChatPageKey;
 };

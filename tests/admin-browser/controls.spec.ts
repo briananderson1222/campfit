@@ -27,7 +27,7 @@ test('trust review, editors and family pages meet accessibility checks in both t
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
     for (const path of ['/admin','/admin/flags', '/admin/flags?view=history', '/admin/camps/clay', '/admin/providers/arts',
-      '/admin/source-checks', '/c/denver', '/c/denver/camps/print', '/calendar']) {
+      '/admin/source-checks', '/c/denver', '/c/denver/camps/print', '/c/denver/calendar']) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
       await expect(page.locator('h1').first()).toBeVisible();
@@ -1082,7 +1082,7 @@ test('admin navigation opens the active section and works across phone and deskt
   const navigation = page.getByRole('navigation', { name: 'Admin navigation' });
   await expect(navigation.getByRole('link', { name: 'Staff flags' })).toHaveAttribute('aria-current', 'page');
   await navigation.getByRole('link', { name: 'Source checks' }).click();
-  await expect(page).toHaveURL(/crawl-failures$/);
+  await expect(page).toHaveURL(/\/admin\/source-checks$/);
   await page.setViewportSize({ width: 320, height: 568 });
   await button(page, 'Open admin menu').click();
   await expect(navigation.getByRole('link', { name: 'Source checks' })).toHaveAttribute('aria-current', 'page');
@@ -1627,7 +1627,7 @@ test('a moderator follows a run to the correct changes and keeps the review filt
     WHERE id='shared-review'`);
   await login(page, 'moderator', '/admin/crawls?runId=link-review');
   await page.getByRole('link', { name: 'Review upcoming sessions for 1 camp' }).click();
-  await expect(page).toHaveURL(/review\?focus=upcoming$/);
+  await expect(page).toHaveURL(/\/admin\/changes\?focus=upcoming$/);
   await expect(page.locator('main').last().getByText('Printmaking', { exact: true })).toBeVisible();
   await expect(page.locator('main').last().getByText('Watercolor Workshop')).toHaveCount(0);
   await page.goBack();
@@ -1847,7 +1847,7 @@ test('find shared pages and missing dates, review pending work and repair a webs
   await expect(main.getByText(/Showing 0 of/)).toBeVisible();
   await main.getByLabel('Focus').selectOption('ALL');
   await main.getByRole('link', { name: 'Review proposal for Kiln Studio' }).click();
-  await expect(page).toHaveURL(/review\/[^/?]+\?campId=kiln$/);
+  await expect(page).toHaveURL(/\/admin\/changes\/[^/?]+\?campId=kiln$/);
 });
 
 test('families see only current sessions and old opening dates do not advertise registration', async ({ page }) => {
@@ -2551,9 +2551,7 @@ test('area selection scopes directory, onboarding and crawl previews without gra
   await page.getByRole('navigation',{name:'Camp views'}).getByRole('link',{name:/Missing dates/}).click();
   await expect(page).toHaveURL(/view=dates/);
   await expect(page.locator('summary').filter({hasText:/^\s*View/})).toContainText('Missing dates');
-  // An earlier Season readiness link lands on the same list.
-  await page.goto('/admin/drafts');
-  await expect(page).toHaveURL(/\/admin\/camps\?view=public$/);
+  await page.goto('/admin/camps?view=public');
   await page.setViewportSize({ width: 320, height: 760 });
   const filters = page.getByRole('button', { name: 'Filters', exact: true });
   await expect(page.locator('select[name=community]')).not.toBeVisible();
@@ -2852,7 +2850,7 @@ test('a phone reviewer returns from camp data, protects later edits and corrects
     await page.getByRole('link', {name:'Past registration dates'}).click();
     // The same proposal can already be on the unfiltered page. Wait for
     // the filtered queue link so the review keeps the correct return URL.
-    await expect(page).toHaveURL(/review\?focus=past-registration$/);
+    await expect(page).toHaveURL(/\/admin\/changes\?focus=past-registration$/);
     await page.locator('a[href^="/admin/changes/journal-review"][href*="focus=past-registration"]').first().click();
     await expect(page).toHaveURL(/journal-review/);
     const field = (key: string) => page.locator('[data-testid="review-field"][data-field="' + key + '"]');
@@ -3250,7 +3248,7 @@ test('a phone moderator opens a proposal directly and can jump to a missing fiel
     await page.goBack();
     await expect(search).toHaveValue('Studio Art');
     await review.click();
-    await expect(page).toHaveURL(/review\/compact-studio-review\?campId=compact-studio$/);
+    await expect(page).toHaveURL(/\/admin\/changes\/compact-studio-review\?campId=compact-studio$/);
     await expect(page.getByRole('navigation', { name: 'Review navigation' })).toContainText('1 of 1');
   } finally {
     await db.query(`DELETE FROM "Camp" WHERE id IN ('compact-studio','compact-robot')`);

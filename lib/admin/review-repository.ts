@@ -778,41 +778,6 @@ export interface UnverifiedCamp {
   updatedAt: string;
 }
 
-/** Camps that are not VERIFIED and have no pending proposal — need attention. */
-export async function getUnverifiedCamps(opts: {
-  limit?: number;
-  offset?: number;
-  communitySlugs?: string[];
-}): Promise<{ camps: UnverifiedCamp[]; total: number }> {
-  const pool = getPool();
-  const { limit = 50, offset = 0, communitySlugs } = opts;
-  const communityScope = communityScopeSql(communitySlugs, `c."communitySlug"`, 1);
-  const countCommunityScope = communityScopeSql(communitySlugs, `c."communitySlug"`, 1);
-
-  const base = `FROM "Camp" c
-    WHERE c."dataConfidence" != 'VERIFIED'
-      AND ${ACTIVE_CAMP_SQL}
-      ${communityScope.clause.trim()}
-      AND NOT EXISTS (
-        SELECT 1 FROM "CampChangeProposal" p
-        WHERE p."campId" = c.id AND p.status = 'PENDING'
-      )`;
-
-  const [rows, countRow] = await Promise.all([
-    pool.query(
-      `SELECT c.id, c.name, c.slug, c."communitySlug", c."dataConfidence",
-              c."websiteUrl", c."lastVerifiedAt", c."updatedAt"
-       ${base}
-       ORDER BY c."dataConfidence" ASC, c."updatedAt" ASC
-       LIMIT $${communityScope.values.length + 1} OFFSET $${communityScope.values.length + 2}`,
-      [...communityScope.values, limit, offset]
-    ),
-    pool.query(`SELECT COUNT(*) ${base.replace(communityScope.clause, countCommunityScope.clause)}`, countCommunityScope.values),
-  ]);
-
-  return { camps: rows.rows, total: parseInt(countRow.rows[0].count) };
-}
-
 export async function getPendingCount(communitySlugs?: string[]): Promise<number> {
   const pool = getPool();
   const communityScope = communityScopeSql(communitySlugs, `c."communitySlug"`, 1);

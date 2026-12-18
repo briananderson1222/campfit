@@ -264,11 +264,3 @@ export type CrawlProgressEvent =
   | { type: 'completed'; runId: string; stats: Pick<CrawlRun, 'processedCamps' | 'errorCount' | 'newProposals'> }
   | { type: 'failed'; runId: string; error: string };
 
-export interface AdminDashboardData {
-  pendingReviewCount: number;
-  recentRuns: CrawlRun[];
-  approvalRate: number;
-  avgConfidence: number;
-  mostChangedFields: { field: string; count: number }[];
-  siteFailureRates: { host: string; failureRate: number; total: number }[];
-}

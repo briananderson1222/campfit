@@ -7,7 +7,6 @@ import { AdminHeading } from '@/components/admin/workspace';
 import { areaName } from '@/lib/communities';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
-import { redirect } from 'next/navigation';
 import { Freshness } from './freshness';
 import { coverageSummary } from '@/lib/admin/refresh-plan';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';

@@ -41,7 +41,7 @@ type AdminChat = {
   mode: ChatMode;
   /** The investigation on this page, if any. */
   page: PageInvestigation | null;
-  /** Static context for the current admin page. Undefined on the dashboard and private pages. */
+  /** Static context for the current admin page. Undefined on the Work page and private pages. */
   context: ChatPage | undefined;
   /** Where the page's investigation renders its conversation. */
   slot: HTMLDivElement | null;

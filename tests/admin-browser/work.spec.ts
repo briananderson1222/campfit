@@ -84,9 +84,8 @@ test('the Work page separates work that needs staff, scheduled checks and resolu
     // Charts and outcome figures are not on the Work page.
     await expect(page.getByRole('region', { name: 'Outcomes' })).toHaveCount(0);
 
-    // Earlier dashboard links with an activity period open Insights.
-    await page.goto('/admin?period=7');
-    await expect(page).toHaveURL(/\/admin\/insights\?period=7$/);
+    // They are on Insights, with the activity period.
+    await page.goto('/admin/insights?period=7');
     await expect(page.getByRole('heading', { level: 1, name: 'Insights', exact: true })).toBeVisible();
     const outcomes = page.getByRole('region', { name: 'Outcomes' });
     await expect(outcomes.getByTestId('metric-recovery')).toContainText(/% of \d+ failing listings/);
