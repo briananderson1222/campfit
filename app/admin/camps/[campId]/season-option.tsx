@@ -2,6 +2,9 @@
 import { useState } from 'react';
 import { useHydrated } from '@/lib/use-hydrated';
 import { useAdminSave } from '@/components/admin/use-admin-save';
+import { gradeName } from '@/lib/session-ages';
+
+const GRADES = Array.from({ length: 14 }, (_, i) => i - 1);
 
 type Row = {
   id: string;
@@ -13,6 +16,10 @@ type Row = {
   startTime?: string | null;
   endTime?: string | null;
   scheduleId?:string|null;
+  minGrade?: number | null;
+  maxGrade?: number | null;
+  minAge?: number | null;
+  maxAge?: number | null;
   amount?: number;
   unit?: string;
 };
@@ -99,6 +106,27 @@ export function SeasonOption({
             End time
             <input className={input} name="endTime" placeholder="3:00 PM" defaultValue={row?.endTime ?? ''} />
           </label>
+          <fieldset className="grid min-w-0 grid-cols-2 gap-3 sm:col-span-2">
+            <legend className="mb-1 text-xs text-bark-500">
+              Only when this session is for different grades or ages than the rest of the camp
+            </legend>
+            {(['min', 'max'] as const).map((end) => (
+              <label key={end}>
+                {end === 'min' ? 'Lowest grade' : 'Highest grade'}
+                <select className={input} name={end + 'Grade'} defaultValue={row?.[`${end}Grade`] ?? ''}>
+                  <option value="">Same as camp</option>
+                  {GRADES.map((grade) => <option key={grade} value={grade}>{gradeName(grade)}</option>)}
+                </select>
+              </label>
+            ))}
+            {(['min', 'max'] as const).map((end) => (
+              <label key={end}>
+                {end === 'min' ? 'Youngest age' : 'Oldest age'}
+                <input className={input} type="number" min="0" max="25" step="1" name={end + 'Age'}
+                  placeholder="Same as camp" defaultValue={row?.[`${end}Age`] ?? ''} />
+              </label>
+            ))}
+          </fieldset>
         </>
       ) : (
         <>

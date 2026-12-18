@@ -63,6 +63,11 @@ export interface CampSchedule {
   endTime: string | null;
   earlyDropOff: string | null;
   latePickup: string | null;
+  /** Who this session is for, when the provider lists it with the session (migration 055). */
+  minGrade?: number | null;
+  maxGrade?: number | null;
+  minAge?: number | null;
+  maxAge?: number | null;
 }
 
 export interface CampPricing {

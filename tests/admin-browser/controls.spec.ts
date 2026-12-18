@@ -2001,7 +2001,7 @@ test('families can distinguish sessions on the same dates and download one choic
   `);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/c/denver/camps/studio');
-  const choices = page.getByRole('region', { name: 'Session dates' });
+  const choices = page.getByRole('region', { name: 'Sessions', exact: true });
   await expect(choices.getByRole('listitem')).toHaveCount(2);
   await expect(choices).toContainText('Jun 15 – Jun 18, 2099');
   await expect(page.getByText('January 8, 2099 at 9:00 AM MT')).toBeVisible();
