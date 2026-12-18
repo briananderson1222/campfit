@@ -72,7 +72,7 @@ Survey review workflow (human review; unchanged)
   Claude Code, Codex, OpenCode, or hosted execution. Multiple candidates opt
   into Dispatch fallback, budgets, and optional secret-free receipts.
   `TRAVERSE_MAX_TOKENS` overrides the extraction output token budget (default
-  4096 — see `lib/ingestion/response-budget.ts` for the production numbers
+  16384 — see `lib/ingestion/response-budget.ts` for the production numbers
   behind that, and the module doc for the one long listing a 2048 cap helped).
 
 ## Running it

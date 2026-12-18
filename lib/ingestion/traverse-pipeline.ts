@@ -484,17 +484,18 @@ export const DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE = 40;
  * `TraversePipelineDeps.maxTotalTokens` for an operator-chosen budget below
  * this backstop.
  *
- * 2026-12: the standard answer limit is 4,096 and can rise to 8,192
- * (response-budget.ts), above the 2,048 used in the arithmetic above. Reads
- * now send 12,000-character chunks, about 3,000 tokens, so a full 40-call
- * run at the highest limit is about 40 * (3_000 + 8_192) = 447_680 tokens,
- * still under this ceiling.
+ * 2026-12: the answer limit is now up to 16,384 (response-budget.ts), above
+ * the 2,048 used in the arithmetic above. This ceiling counts the tokens
+ * answers used, not their limit: reads send 12,000-character chunks, about
+ * 3,000 tokens, and an ordinary answer is about 2,300, so a full 40-call run
+ * is about 40 * (3_000 + 2_300) = 212_000 tokens. Only a run whose answers
+ * all ran to the limit would reach the ceiling early, after 24 calls.
  */
 export const DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE = 450_000;
 
 /**
  * Standard pages target 12,000 input characters. Focused retries target
- * 6,000 and allow a 4096-token answer for a smaller set of fields. The
+ * 6,000 for a smaller set of fields, with the same answer limit. The
  * separate source-wide call and token ceilings still apply. An explicit
  * TRAVERSE_CHUNK_SIZE must be an integer from 1000 to 32000. Anything else
  * is refused rather than clamped.
