@@ -140,6 +140,60 @@ describe("a session with a first day and no last day", () => {
   });
 });
 
+describe("a fee stated under each session", () => {
+  const read = (text: string, fees: string[], cite = (fee: string, index: number) => { let at = -1; for (let n = 0; n <= index; n++) at = text.indexOf(fee, at + 1); return at; }) => {
+    const where = (excerpt: string, from = 0) => { const i = text.indexOf(excerpt, from); return `chars:${i}-${i + excerpt.length}`; };
+    const fact = (fieldPath: string, row: number | null, candidateValue: unknown, excerpt: string, locator: string) =>
+      ({ fieldPath, pathIndices: row === null ? [0] : [0, row], candidateValue, provenance: { excerpt, locator }, extractor: "test" });
+    const weeks = ["June 7-11, 2027", "June 14-18, 2027", "June 21-25, 2027"];
+    const [item] = assembleItems([
+      fact("items[].name", null, "Adventure Camps", "Adventure Camps", where("Adventure Camps")),
+      ...weeks.flatMap((line, row) => [
+        fact("items[].schedules[].startDate", row, `2027-06-${["07", "14", "21"][row]}`, line, where(line)),
+        fact("items[].schedules[].endDate", row, `2027-06-${["11", "18", "25"][row]}`, line, where(line)),
+      ]),
+      ...fees.map((fee, row) => { const at = cite(fee, fees.slice(0, row).filter((other) => other === fee).length); return fact("items[].pricing[].amount", row, Number(fee.replace(/\D/g, "")), fee, `chars:${at}-${at + fee.length}`); }),
+    ] as never, { preparedText: text });
+    return item!;
+  };
+  const page = (fees: string[], top = "") => `# Adventure Camps\n\n${top}` + ["June 7-11, 2027", "June 14-18, 2027", "June 21-25, 2027"]
+    .map((dates, index) => `## Week ${index + 1}\n\n${dates}\n\nMonday: field trip\n\n${fees[index]}\n\n`).join("");
+
+  it("is one tuition a session when every session states the same amount", () => {
+    const fees = ["Tuition: $754", "Tuition: $754", "Tuition: $754"];
+    const item = read(page(fees), fees);
+    expect(item.pricing).toMatchObject([{ amount: 754, unit: "PER_SESSION" }]);
+    expect(item.pricing[0]!.displayLabel).toBeUndefined();
+    expect(item.operatorWarnings.join(" ")).toContain("proposed as that session's tuition");
+  });
+
+  it("is named for its session when the amounts differ", () => {
+    const fees = ["Tuition: $754", "Tuition: $604", "Tuition: $754"];
+    expect(read(page(fees), fees).pricing.map((fee) => [fee.amount, fee.unit, fee.displayLabel])).toEqual([
+      [754, "PER_SESSION", "June 7-11, 2027 · tuition"], [604, "PER_SESSION", "June 14-18, 2027 · tuition"], [754, "PER_SESSION", "June 21-25, 2027 · tuition"],
+    ]);
+  });
+
+  it("is left out, with the reason, when fees differ and were read under only some sessions", () => {
+    const text = page(["Tuition: $754", "Tuition: $604", "Tuition: $754"]);
+    const item = read(text, ["Tuition: $754", "Tuition: $604"]);
+    expect(item.pricing).toEqual([]);
+    expect(item.operatorWarnings.join(" ")).toContain("Fees were read under 2 of 3 sessions and they differ ($754, $604)");
+    // The same amount under some sessions is still one tuition.
+    const one = page(["Tuition: $754", "Tuition: $754", "Tuition: $754"]);
+    expect(read(one, ["Tuition: $754", "Tuition: $754"]).pricing).toMatchObject([{ amount: 754, unit: "PER_SESSION" }]);
+  });
+
+  it("is left out when a fee sits above the first session, a session states two amounts, or the fee names something narrower", () => {
+    const fees = ["Tuition: $754", "Tuition: $754", "Tuition: $754"];
+    expect(read(page(fees, "Registration fee: $50\n\n"), fees).pricing).toEqual([]);
+    const two = ["Tuition: $754", "Tuition: $754\n\nSibling tuition: $700", "Tuition: $754"];
+    expect(read(page(two), ["Tuition: $754", "Tuition: $754", "Tuition: $754"]).pricing).toEqual([]);
+    const weekly = ["Tuition: $754 per week", "Tuition: $754 per week", "Tuition: $754 per week"];
+    expect(read(page(weekly), weekly).pricing).toEqual([]);
+  });
+});
+
 describe("what a session is called", () => {
   it("is its month when its cited line is only a form date, and its own line otherwise", () => {
     expect(sessionLabel("**Starts:** 08/09/27", "2027-08-09")).toBe("August session");
