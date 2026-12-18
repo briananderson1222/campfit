@@ -255,7 +255,14 @@ describe('PATCH /api/admin/crawl-schedule', () => {
     expect(data.schedule.batchSize).toBe(10);
   });
 
-  it('rejects a batchSize outside {5, 10} with 400 and does not mutate the row', async () => {
+  it('accepts the largest offered batch size', async () => {
+    const res = await PATCH(patchRequest({ batchSize: 25 }));
+    expect(res.status).toBe(200);
+    const { rows } = await pool.query(`SELECT "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);
+    expect(rows[0].batchSize).toBe(25);
+  });
+
+  it('rejects a batchSize that is not one of the offered sizes with 400 and does not mutate the row', async () => {
     const res = await PATCH(patchRequest({ batchSize: 20 }));
     expect(res.status).toBe(400);
     const data = await res.json();

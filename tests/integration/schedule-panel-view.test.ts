@@ -1,4 +1,5 @@
 // Formatting and response handling. Interactive controls are exercised in admin-controls.test.tsx.
+import { BATCH_SIZES, isBatchSize } from '@/lib/admin/batch-sizes';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -14,8 +15,10 @@ import {
 } from '@/app/admin/crawls/schedule-panel-view';
 
 describe('BATCH_SIZE_OPTIONS / PRIORITY_COPY — matches the route\'s own server-side ceilings', () => {
-  it('offers exactly the {5,10} batch sizes the admin route validates (never 20/50)', () => {
-    expect(BATCH_SIZE_OPTIONS).toEqual([5, 10]);
+  it('offers exactly the batch sizes the admin route and the planner accept', () => {
+    expect(BATCH_SIZE_OPTIONS).toEqual([5, 10, 25]);
+    expect(BATCH_SIZE_OPTIONS).toBe(BATCH_SIZES);
+    expect([5, 10, 25, 20, 50, '10', null].map(isBatchSize)).toEqual([true, true, true, false, false, false, false]);
   });
 
   it('covers exactly the cron-automation priority vocabulary (stale, never_crawled)', () => {

@@ -17,6 +17,7 @@ import { budgetHistory } from '@/lib/admin/budget-history';
 import { budgets, budgetSuggestions, summarizeBudgets } from '@/lib/ingestion/response-budget';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
+import { BATCH_SIZES, isBatchSize } from '@/lib/admin/batch-sizes';
 import { getLastScheduledRun, getSchedule, updateSchedule, type CrawlSchedulePriority } from '@/lib/admin/schedule-repository';
 
 export const dynamic = 'force-dynamic';
@@ -27,10 +28,6 @@ const CRON_HOUR_UTC = 21;
  * plan's explicit restriction (never 'all'/'missing'/'coming_soon'/'specific'). */
 const VALID_PRIORITIES: CrawlSchedulePriority[] = ['stale', 'never_crawled'];
 
-/** Serverless-limit ceiling per the plan's batch-size math — 10 is the
- * largest allowed value (nothing above it is accepted, even though
- * `crawl-modal.tsx`'s own `LIMIT_OPTIONS` goes higher for manual runs). */
-const VALID_BATCH_SIZES = [5, 10];
 
 function computeNextRun(from: Date): string {
   const next = new Date(Date.UTC(
@@ -94,9 +91,9 @@ export async function PATCH(request: Request) {
   }
 
   if (body.batchSize !== undefined) {
-    if (!VALID_BATCH_SIZES.includes(body.batchSize)) {
+    if (!isBatchSize(body.batchSize)) {
       return NextResponse.json(
-        { error: `batchSize must be one of: ${VALID_BATCH_SIZES.join(', ')}` },
+        { error: `batchSize must be one of: ${BATCH_SIZES.join(', ')}` },
         { status: 400 },
       );
     }

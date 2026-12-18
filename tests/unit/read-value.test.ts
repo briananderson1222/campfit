@@ -143,3 +143,10 @@ it('costs a page in dollars when its model has a price, so a long page with a sh
   expect(plan.record.cost).toBeCloseTo(0.0228);
   expect(plan.value.cost).toBe(2);
 });
+
+it('reads up to 25 due listings a day, and refuses a size that is not offered', () => {
+  const due = Array.from({ length: 30 }, (_, i) => planSource({ ...row, id: 'due-' + i, tried: new Date(now - (20 + i) * day) }, now)).sort(readOrder);
+  expect(dailyBatch(due, { priority: 'stale', batchSize: 25 })).toHaveLength(25);
+  expect(dailyBatch(due, { priority: 'stale', batchSize: 10 })).toHaveLength(10);
+  expect(() => dailyBatch(due, { priority: 'stale', batchSize: 20 })).toThrow('Invalid daily crawl settings');
+});

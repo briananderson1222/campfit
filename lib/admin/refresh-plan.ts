@@ -1,3 +1,4 @@
+import { isBatchSize } from './batch-sizes';
 import { managedListing } from '@/lib/listing-scope';
 import { monitorEligible } from '@/lib/ingestion/program-moves';
 import { dateRetryProgram } from './date-retry';
@@ -552,7 +553,7 @@ export function cutoffTargets(plan: RefreshRow[], started: string, limit: number
 }
 
 export function dailyBatch(plan: RefreshRow[], schedule: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
-  if (![5, 10].includes(schedule.batchSize) || !['stale', 'never_crawled'].includes(schedule.priority)) {
+  if (!isBatchSize(schedule.batchSize) || !['stale', 'never_crawled'].includes(schedule.priority)) {
     throw new Error('Invalid daily crawl settings');
   }
   return plan

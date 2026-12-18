@@ -1,6 +1,7 @@
 import type { CrawlSchedule, CrawlSchedulePriority } from '@/lib/admin/schedule-repository';
+import { BATCH_SIZES, isBatchSize } from '@/lib/admin/batch-sizes';
 
-export const BATCH_SIZE_OPTIONS = [5, 10] as const;
+export const BATCH_SIZE_OPTIONS = BATCH_SIZES;
 
 export const PRIORITY_COPY: Record<CrawlSchedulePriority, { label: string; description: string }> = {
   stale: {
@@ -138,7 +139,7 @@ export function classifyScheduleLoad(outcome: ScheduleFetchOutcome): ScheduleLoa
       const schedule = data?.schedule;
       if (!data || !schedule || typeof schedule.enabled !== 'boolean' ||
           !Object.hasOwn(PRIORITY_COPY, schedule.priority) ||
-          !BATCH_SIZE_OPTIONS.some(size => size === schedule.batchSize) ||
+          !isBatchSize(schedule.batchSize) ||
           typeof data.nextRun !== 'string' || !Number.isFinite(Date.parse(data.nextRun))) {
         return { status: 'error', message: 'Could not confirm the crawl schedule. Reload to check the saved settings.' };
       }
