@@ -248,7 +248,8 @@ export async function getAdminCampDetail(campId: string, queryable: Pick<import(
     queryable.query<CampAgeGroup>(`SELECT * FROM "CampAgeGroup" WHERE "campId" = $1 ORDER BY "minAge" ASC NULLS LAST, id`, [campId]),
     queryable.query<CampSchedule>(`
       SELECT s.id, s.xmin::text AS version, s.label, s."startDate"::text AS "startDate", s."endDate"::text AS "endDate",
-        s."startTime", s."endTime", s."earlyDropOff", s."latePickup", h.guidance AS "hoursGuide", h.source AS "hoursSource",
+        s."startTime", s."endTime", s."earlyDropOff", s."latePickup",
+        s."minGrade", s."maxGrade", s."minAge", s."maxAge", h.guidance AS "hoursGuide", h.source AS "hoursSource",
         h.xmin::text AS "hoursVersion", to_char(h.observed AT TIME ZONE 'America/Denver','YYYY-MM-DD') AS "hoursObserved"
       FROM "CampSchedule" s LEFT JOIN "SessionHours" h ON h.session=s.id
       WHERE s."campId" = $1 AND s."archivedAt" IS NULL ORDER BY s."startDate" ASC, s.id`, [campId]),

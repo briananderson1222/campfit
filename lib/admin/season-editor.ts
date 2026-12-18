@@ -45,7 +45,29 @@ function validate(input: Record<string, unknown>, schedule: boolean) {
   ) {
     throw new DirectoryConflict('Enter both daily times with AM or PM, in order, or leave both blank.');
   }
-  return { label, startDate, endDate, startTime, endTime };
+  const [minGrade, maxGrade] = range(input.minGrade, input.maxGrade, -1, 12,
+    'Choose both grades, lowest first, or leave both blank.');
+  const [minAge, maxAge] = range(input.minAge, input.maxAge, 0, 25,
+    'Enter both ages in whole years, youngest first, or leave both blank.');
+  // A caller that does not send a range leaves the stored one alone.
+  return {
+    label, startDate, endDate, startTime, endTime,
+    ...(input.minGrade !== undefined || input.maxGrade !== undefined ? { minGrade, maxGrade } : {}),
+    ...(input.minAge !== undefined || input.maxAge !== undefined ? { minAge, maxAge } : {}),
+  };
+}
+
+/** A whole-number range for one session, both ends or neither. Absent fields keep the stored values. */
+function range(low: unknown, high: unknown, min: number, max: number, message: string): [number | null, number | null] {
+  const read = (value: unknown) => {
+    if (value === undefined || value === null || value === '') return null;
+    const n = typeof value === 'number' ? value : typeof value === 'string' && /^-?\d{1,2}$/.test(value.trim()) ? Number(value) : NaN;
+    if (!Number.isInteger(n) || n < min || n > max) throw new DirectoryConflict(message);
+    return n;
+  };
+  const [a, b] = [read(low), read(high)];
+  if ((a === null) !== (b === null) || (a !== null && b !== null && a > b)) throw new DirectoryConflict(message);
+  return [a, b];
 }
 
 // Work on one row under the same locks as Survey. Hidden fee qualifiers,

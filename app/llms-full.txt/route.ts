@@ -18,6 +18,7 @@ import { coverageText, reviewText, seasonCoverage } from '@/lib/season-coverage'
 import { trustStatus } from '@/lib/trust';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { lunchSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
+import { sessionAgesLabel } from "@/lib/session-ages";
 import { getAllCamps, getDistinctCommunities } from "@/lib/camp-repository";
 import {
   CATEGORY_LABELS,
@@ -80,7 +81,7 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
       const range = session.endDate && session.endDate !== session.startDate
         ? `${session.startDate} to ${session.endDate}` : session.startDate;
       const hours = sessionHours(session);
-      const details = [session.label, range, hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
+      const details = [session.label, range, sessionAgesLabel(session), hours, session.earlyDropOff && `Early drop-off ${session.earlyDropOff}`,
         session.latePickup && `Late pickup ${session.latePickup}`];
       for(const rate of camp.pricing.filter(p=>p.scheduleId===session.id && Number.isFinite(p.amount))) {
         details.push([sessionRateLabel(session,rate.label),formatCurrency(rate.amount)+priceUnit[rate.unit],rate.ageQualifier,rate.discountNotes].filter(Boolean).join(' '));

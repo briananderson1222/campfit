@@ -215,31 +215,27 @@ export function WatchDates({
       id={compact ? undefined : 'watch-dates'}
       aria-label="Schedule updates"
       className={
-        compact ? 'mt-3 text-sm' : 'scroll-mt-28 mt-5 rounded-xl bg-pine-50 dark:bg-pine-500/10 p-4 text-sm'
+        compact ? 'mt-3 text-sm' : 'scroll-mt-28 mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-pine-50 px-4 py-3 text-sm dark:bg-pine-500/10'
       }
     >
       {!compact && (
-        <div className="mb-3 flex items-start gap-3">
-          <CalendarDays aria-hidden className="shrink-0 text-pine-600" size={22} />
-          <div>
-            <h2 className="font-display font-bold text-base">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <CalendarDays aria-hidden className="mt-0.5 shrink-0 text-pine-600 dark:text-pine-300" size={20} />
+          <p className="min-w-0">
+            <span className="font-display font-bold">
               {updates
                 ? year + ' · ' + sessionCount + (sessionCount === 1 ? ' listed session' : ' listed sessions')
                 : year + ' schedule pending'}
-            </h2>
-            {nextDates && <p className="mt-0.5">Next session · {nextDates}</p>}
-            <p className="mt-1 text-bark-500">
-              {updates
-                ? 'Follow date and registration changes in Saved. Check availability with the provider.'
-                : 'Get new dates in Saved without using a save slot. Confirm fees and ages with the provider.'}
-            </p>
-          </div>
+            </span>
+            {nextDates && <span className="text-bark-600 dark:text-cream-300"> · Next {nextDates}</span>}
+            {!updates && <span className="block text-xs text-bark-500 dark:text-cream-400">Get the dates in Saved when they’re posted. It doesn’t use a save slot.</span>}
+          </p>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className={compact ? 'flex flex-wrap items-center gap-x-5 gap-y-2' : 'flex flex-wrap items-center gap-x-4 gap-y-1 max-sm:w-full'}>
         {!compact && updates && (
           <a
-            className="inline-flex items-center gap-1 min-h-11 font-semibold text-pine-700 hover:underline"
+            className="inline-flex items-center gap-1 min-h-11 font-semibold text-pine-700 hover:underline dark:text-pine-200"
             href="#session-heading"
           >
             View sessions <ChevronRight aria-hidden size={16} />

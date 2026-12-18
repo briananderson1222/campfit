@@ -236,7 +236,17 @@ it('edits a single session and linked fee, refuses stale changes and preserves r
   const read = async () =>
     (await db.query(`SELECT id,xmin::text version FROM "CampSchedule" WHERE "campId"='one'`)).rows[0];
   const update = { ...session, ...(await read()), action: 'update', label: 'Kayaking' };
-  await edit(update);
+  await expect(edit({ ...update, minGrade: '5' })).rejects.toThrow('grades');
+  await expect(edit({ ...update, minGrade: '6', maxGrade: '2' })).rejects.toThrow('grades');
+  await expect(edit({ ...update, minAge: '7', maxAge: '30' })).rejects.toThrow('ages');
+  await edit({ ...update, minGrade: '-1', maxGrade: '0', minAge: '', maxAge: '' });
+  const grades = async () => (await db.query(`SELECT "minGrade","maxGrade","minAge","maxAge" FROM "CampSchedule" WHERE "campId"='one'`)).rows[0];
+  expect(await grades()).toEqual({ minGrade: -1, maxGrade: 0, minAge: null, maxAge: null });
+  // An edit that does not send the grades keeps them. The public page shows them on the session.
+  await edit({ ...update, ...(await read()) });
+  expect(await grades()).toMatchObject({ minGrade: -1, maxGrade: 0 });
+  await edit({ ...update, ...(await read()), minGrade: '', maxGrade: '' });
+  expect(await grades()).toMatchObject({ minGrade: null, maxGrade: null });
   await expect(edit(update)).rejects.toThrow('changed');
   const fee = { action: 'add', field: 'pricing', label: 'Member', amount: '300.25', unit: 'PER_WEEK' };
   await expect(edit({ ...fee, amount: '-1' })).rejects.toThrow('fee');
@@ -254,7 +264,7 @@ it('edits a single session and linked fee, refuses stale changes and preserves r
   expect(
     (await db.query(`SELECT "archivedAt" FROM "CampSchedule" WHERE id=$1`, [remove.id])).rows[0].archivedAt,
   ).toBeTruthy();
-  expect(await getDirectoryHistory(scoped, 'Kayaking', 'one', 1)).toHaveLength(2);
+  expect(await getDirectoryHistory(scoped, 'Kayaking', 'one', 1)).toHaveLength(4);
 });
 it('queues unknown organizations once, respects rejection and matches only a unique active local provider', async () => {
   const rows = await setup();

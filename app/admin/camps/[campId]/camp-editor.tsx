@@ -2,6 +2,7 @@
 
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { SeasonOption } from './season-option';
+import { sessionAgesLabel } from '@/lib/session-ages';
 import { MorePages } from './more-pages';
 import { formatCampDate } from '@/lib/date-format';
 import { useAdminSave } from '@/components/admin/use-admin-save';
@@ -55,7 +56,7 @@ interface Camp {
   fieldTimeline?: Record<string, FieldTimeline>;
   createdAt: string; updatedAt: string;
   ageGroups: AgeGroup[];
-  schedules: { hoursGuide?: { note: string } | null; hoursSource?: string; hoursVersion?: string; hoursObserved?: string; id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null }[];
+  schedules: { hoursGuide?: { note: string } | null; hoursSource?: string; hoursVersion?: string; hoursObserved?: string; id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null; minGrade?: number | null; maxGrade?: number | null; minAge?: number | null; maxAge?: number | null }[];
   pricing: { scheduleId?:string|null; id: string; label: string; amount: number; unit: string }[];
 }
 
@@ -905,6 +906,7 @@ export function CampEditor({
             {camp.schedules.map(s => (
               <div key={s.id} id={'schedule-' + s.id} className="scroll-mt-24 flex flex-wrap items-center gap-3 rounded-lg p-2 text-sm target:ring-2 target:ring-pine-500">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{s.label || 'Session'}</span>
+                {sessionAgesLabel(s) && <span className="text-xs font-semibold">{sessionAgesLabel(s)}</span>}
                 <span className="text-bark-400 dark:text-bark-300 text-xs">
                   {formatCampDate(s.startDate)}
                   {' → '}

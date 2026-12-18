@@ -12,6 +12,8 @@ import { BackToResults } from "@/components/back-to-results";
 import { venueCity, venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
+import { sessionGroups, sessionLength } from "@/lib/session-groups";
+import { sessionAgesLabel } from "@/lib/session-ages";
 import { notFound, redirect } from "next/navigation";
 import {
   MapPin,
@@ -34,6 +36,7 @@ import {
   SUMMER_WEEKS, SUMMER_YEAR, scheduledInWeek, denverDate,
   primaryCategory,
   primaryCampType,
+  type Camp,
 } from "@/lib/types";
 import { cn, formatAgeBand, getAgeRangeSummary, lowestRate, priceUnit, formatCurrency } from "@/lib/utils";
 import { SaveButton } from "@/components/save-button";
@@ -118,6 +121,15 @@ export default async function CommunityDetailPage(
   const checks = await publicDateChecks([{ ...camp, schedules: everySession }]);
   const dateChecks = checkedDays(camp, checks);
   const overlaps = overlappingSeries(everySession);
+  // A session's own rates go on its row. One rate for the whole camp goes on
+  // every row; several are listed once under the sessions, as are extras.
+  const sharedRates = camp.pricing.filter(p => !p.scheduleId);
+  const linkedRates = camp.pricing.some(p => p.scheduleId && everySession.some(s => s.id === p.scheduleId));
+  const ratesFor = (id: string) => {
+    // Full price first, then member and other discounts, as providers list them.
+    const own = camp.pricing.filter(p => p.scheduleId === id).sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
+    return own.length || linkedRates || sharedRates.length !== 1 ? own : sharedRates;
+  };
   const someChecked = Object.keys(dateChecks).length > 0;
 
   const season = camp.schedules.filter(s => s.startDate.startsWith(SUMMER_YEAR+'-'))
@@ -176,7 +188,7 @@ export default async function CommunityDetailPage(
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
+    <div className="mx-auto max-w-4xl xl:max-w-6xl px-4 sm:px-6 py-8 sm:py-12">
       {camp.schedules.length > 0 && (
         <script
           type="application/ld+json"
@@ -187,73 +199,185 @@ export default async function CommunityDetailPage(
       {/* Breadcrumb */}
       <BackToResults area={params.community} />
       <ListingPicture campId={camp.id} variant="hero" className="-mx-4 mb-6 sm:mx-0" />
-      {/* Header */}
-      <div className="mb-8 animate-fade-up">
+      {/* Header: what the camp is, who runs it, where, and how to sign up. */}
+      <header className="mb-6 animate-fade-up">
         <p className="text-sm font-semibold mb-1 text-pine-700 dark:text-pine-200" title={CAMP_TYPE_DESCRIPTIONS[campTypeVal]}>
           {CATEGORY_LABELS[campCategory]} · {CAMP_TYPE_LABELS[campTypeVal]}
         </p>
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0 flex-1 basis-80">
-            <div className="flex items-start gap-3">
-              <ProviderIcon src={camp.providerIcon} size={48} />
-              <h1 className="min-w-0 font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
-                <ListingName camp={camp} />
-              </h1>
-            </div>
+        <div className="flex items-start gap-3">
+          <ProviderIcon src={camp.providerIcon} size={48} />
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-bark-700 dark:text-cream-100 tracking-tight">
+              <ListingName camp={camp} />
+            </h1>
             <ProviderName camp={camp} />
-            {website && (
-              <a
-                data-metric="provider_visit" href={website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm text-pine-600 hover:underline"
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                Provider website
-              </a>
-            )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm w-full text-bark-400 dark:text-cream-400">
-            {camp.address && (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-pine-400" />
-                {camp.address}
-                {venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
-                  href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
-                    encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
-              </span>
-            )}
-            {venueLabel(camp) && !camp.address && (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-pine-400" />
-                {venueLabel(camp)}
-              </span>
-            )}
-            {summary.hours && (
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-pine-400" />
-                {summary.hours}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2 items-center">
-            <RegistrationPill camp={camp} />
-            <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
-          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 text-sm text-bark-500 dark:text-cream-300">
+          {(camp.address || venueLabel(camp)) && (
+            <span className="inline-flex min-h-11 flex-wrap items-center gap-1.5 sm:min-h-8">
+              <MapPin className="w-4 h-4 shrink-0 text-pine-500" aria-hidden />
+              {camp.address || venueLabel(camp)}
+              {camp.address && venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
+                href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
+                  encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
+            </span>
+          )}
+          {summary.hours && (
+            <span className="inline-flex min-h-11 items-center gap-1.5 sm:min-h-8">
+              <Clock className="w-4 h-4 shrink-0 text-pine-500" aria-hidden />
+              {summary.hours}
+            </span>
+          )}
+          {website && (
+            <a
+              data-metric="provider_visit" href={website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 text-pine-700 hover:underline dark:text-pine-200 sm:min-h-8"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              Provider website
+            </a>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2 items-center">
+          <RegistrationPill camp={camp} />
+          <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
           nextDates={nextSession && sessionDateRange(nextSession.startDate, nextSession.endDate)} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
+        {/* On a phone the sidebar comes last, so its sign-up link is here instead. */}
+        {registrationLink && (
+          <a
+            data-metric="provider_visit" href={registrationLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary mt-3 w-full text-base py-3.5 lg:hidden"
+          >
+            {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
+            <ExternalLink className="w-4 h-4" aria-hidden />
+          </a>
+        )}
         <div className="mt-3 grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>button:last-of-type]:col-span-2 [&>button]:min-h-11 [&>button]:rounded-2xl">
           <SaveButton campId={camp.id} size="lg" showLabel />
           <CompareButton slug={camp.slug} className="justify-center text-sm" />
           <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
         </div>
-
-      </div>
+      </header>
       {/* Main content grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left column — main content */}
         <div className="lg:col-span-2 space-y-6">
+          {everySession.length > 0 && (
+            <section className="glass-panel p-6" aria-labelledby="session-heading">
+              <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
+                Sessions
+              </h2>
+              <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
+                {trust.verified ? trust.detail : "Check with the provider for available spots in each session."}
+                {everySession.some(s => s.booking) && " “Bookable” means the provider’s calendar offered the session when CampFit last read it. It can fill at any time."}
+              </p>
+              {sessionGroups(everySession, camp.name).map((group) => (
+                <div key={group.program ?? ""}>
+                  {group.program && (
+                    <h3 className="mt-4 border-b border-pine-200/70 pb-1.5 text-xs font-bold uppercase tracking-wide text-pine-700 dark:border-pine-700/60 dark:text-pine-200">
+                      {group.program}
+                    </h3>
+                  )}
+                  <ul className="divide-y divide-pine-200/50 dark:divide-pine-700/50">
+                    {group.sessions.map(({ session, label: shortLabel }) => {
+                      const { startDate, endDate, earlyDropOff, latePickup } = session;
+                      const offered = session.booking?.bookable !== false;
+                      const dates = endDate && endDate !== startDate
+                        ? `${formatCampDate(startDate, { month: "short", day: "numeric", ...(startDate.slice(0, 4) !== endDate.slice(0, 4) && { year: "numeric" }) })} – ${formatCampDate(endDate)}`
+                        : formatCampDate(startDate);
+                      const observed = checks.get(session.id);
+                      const hours = sessionHours(session);
+                      const label = session.label.trim() || camp.name;
+                      const length = sessionLength(startDate, endDate, campTypeVal === "SLEEPAWAY");
+                      const ages = sessionAgesLabel(session);
+                      const rates = ratesFor(session.id);
+                      return (
+                        <li key={session.id} id={`session-${session.id}`} className="scroll-mt-24 target:bg-pine-100 dark:target:bg-pine-900 py-3 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
+                          <div className="min-w-0 break-words">
+                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="font-semibold text-bark-700 dark:text-cream-100">{shortLabel.trim() || camp.name}</span>
+                              {ages && <span className="inline-flex rounded-full bg-pine-50 px-2 py-0.5 text-xs font-semibold text-pine-700 dark:bg-pine-900/40 dark:text-pine-200">{ages}</span>}
+                            </p>
+                            <p className="text-bark-500 dark:text-cream-300">
+                              {[dates, length, hours].filter(Boolean).map((part, i) => (
+                                <span key={i}>{i > 0 && " · "}<span className="whitespace-nowrap">{part}</span></span>
+                              ))}
+                            </p>
+                            {offered && (
+                              <div className="mt-1 flex">
+                                <a
+                                  data-metric="calendar_export" href={`${routes.campCalendarApi(camp.slug)}?session=${encodeURIComponent(session.id)}`}
+                                  download
+                                  aria-label={`Add ${label}, ${dates}${hours && `, ${hours}`} to calendar`}
+                                  className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-pine-700 underline-offset-2 hover:underline dark:text-pine-200 sm:min-h-8"
+                                  title="Downloads a calendar file (.ics) for this session"
+                                >
+                                  <CalendarPlus className="h-4 w-4" aria-hidden />
+                                  Add to calendar <span className="font-normal text-bark-400 dark:text-cream-400">.ics</span>
+                                </a>
+                              </div>
+                            )}
+                            {session.booking && (
+                              <p className={session.booking.bookable
+                                ? "font-semibold text-pine-700 dark:text-pine-200"
+                                : "font-semibold text-bark-500 dark:text-cream-300"}>
+                                {session.booking.bookable ? "Bookable" : "Not bookable"} on the provider’s calendar as of{" "}
+                                <time dateTime={session.booking.observed}>{formatCampDate(session.booking.observed)}</time>
+                              </p>
+                            )}
+                            {observed ? (
+                              <p className="mt-1 text-xs text-bark-500 dark:text-cream-300">
+                                AI checked dates on <time dateTime={observed}>{formatCampDate(observed)}</time>
+                                {dateCheckStale([observed]) && <span className="font-semibold text-amber-800 dark:text-amber-200"> · over a month ago</span>}
+                                {" · "}<Link href="/bot#date-checks" className="underline">What this covers</Link>
+                              </p>
+                            ) : someChecked && !trust.verified && (
+                              <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">Dates not checked yet</p>
+                            )}
+                            {overlaps.has(session.id) && (
+                              <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                                These dates overlap {overlaps.get(session.id)} on the provider’s site. One of them may be a mistake there. Confirm with the provider.
+                              </p>
+                            )}
+                            {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
+                            {latePickup && <p>Late pickup until {latePickup}</p>}
+                          </div>
+                          <div className="flex flex-wrap items-start gap-x-5 gap-y-2 sm:flex-nowrap sm:justify-end sm:text-right">
+                            {rates.map(p => (
+                              <p key={p.id} className="leading-tight">
+                                <span className="font-display text-base font-bold text-bark-700 dark:text-cream-100">{formatCurrency(p.amount)}</span>
+                                <span className="text-xs text-bark-400 dark:text-cream-400">{priceUnit[p.unit]}</span>
+                                {[p.scheduleId ? sessionRateLabel(session, p.label) : null, p.ageQualifier, p.discountNotes].filter(Boolean).map((text, i) => (
+                                  <span key={i} className="block max-w-44 text-xs text-bark-500 dark:text-cream-300">{text}</span>
+                                ))}
+                              </p>
+                            ))}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+              {sharedRates.length > 1 || (sharedRates.length === 1 && linkedRates) ? (
+                <div className="mt-3 border-t border-pine-200/50 pt-3 dark:border-pine-700/50">
+                  <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-bark-700 dark:text-cream-100">
+                    <DollarSign className="h-4 w-4 text-pine-400" aria-hidden />
+                    {linkedRates ? "Other prices" : "Prices"}
+                  </h3>
+                  <PriceList rates={sharedRates} />
+                </div>
+              ) : null}
+            </section>
+          )}
+
           {/* About */}
           <section className="glass-panel p-6 animate-fade-up stagger-1">
             <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-3">
@@ -308,76 +432,6 @@ export default async function CommunityDetailPage(
             </section>
           )}
 
-          {everySession.length > 0 && (
-            <section className="glass-panel p-6" aria-labelledby="session-heading">
-              <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
-                Session dates
-              </h2>
-              <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
-                {trust.verified ? trust.detail : "Check with the provider for available spots in each session."}
-                {everySession.some(s => s.booking) && " “Bookable” means the provider’s calendar offered the session when CampFit last read it. It can fill at any time."}
-              </p>
-              <ul className="divide-y divide-pine-200/50 dark:divide-pine-700/50">
-                {everySession.map((session) => {
-                  const { startDate, endDate, earlyDropOff, latePickup } = session;
-                  const offered = session.booking?.bookable !== false;
-                  const dates = endDate && endDate !== startDate
-                    ? `${formatCampDate(startDate, { month: "short", day: "numeric", ...(startDate.slice(0, 4) !== endDate.slice(0, 4) && { year: "numeric" }) })} – ${formatCampDate(endDate)}`
-                    : formatCampDate(startDate);
-                  const observed = checks.get(session.id);
-                  const hours = sessionHours(session);
-                  const label = session.label.trim() || camp.name;
-                  return (
-                    <li key={session.id} id={`session-${session.id}`} className="scroll-mt-24 target:bg-pine-100 dark:target:bg-pine-900 py-3 flex items-center justify-between gap-3">
-                      <div className="min-w-0 break-words text-sm">
-                        <p className="font-semibold text-bark-700 dark:text-cream-100">{label}</p>
-                        <p className="text-bark-500 dark:text-cream-300">{dates}{hours && ` · ${hours}`}</p>
-                        {session.booking && (
-                          <p className={session.booking.bookable
-                            ? "font-semibold text-pine-700 dark:text-pine-200"
-                            : "font-semibold text-bark-500 dark:text-cream-300"}>
-                            {session.booking.bookable ? "Bookable" : "Not bookable"} on the provider’s calendar as of{' '}
-                            <time dateTime={session.booking.observed}>{formatCampDate(session.booking.observed)}</time>
-                          </p>
-                        )}
-                        {camp.pricing.filter(p=>p.scheduleId===session.id).map(p=><p className="font-bold" key={p.id}>
-                          {formatCurrency(p.amount)}{priceUnit[p.unit]}
-                          {[sessionRateLabel(session,p.label),p.ageQualifier,p.discountNotes].filter(Boolean).map((text,i)=>
-                            <span key={i}> · {text}</span>)}
-                        </p>)}
-                        {observed ? (
-                          <p className="mt-1 text-xs text-bark-500 dark:text-cream-300">
-                            AI checked dates on <time dateTime={observed}>{formatCampDate(observed)}</time>
-                            {dateCheckStale([observed]) && <span className="font-semibold text-amber-800 dark:text-amber-200"> · over a month ago</span>}
-                            {' · '}<Link href="/bot#date-checks" className="underline">What this covers</Link>
-                          </p>
-                        ) : someChecked && !trust.verified && (
-                          <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">Dates not checked yet</p>
-                        )}
-                        {overlaps.has(session.id) && (
-                          <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">
-                            These dates overlap {overlaps.get(session.id)} on the provider’s site. One of them may be a mistake there. Confirm with the provider.
-                          </p>
-                        )}
-                        {earlyDropOff && <p>Early drop-off at {earlyDropOff}</p>}
-                        {latePickup && <p>Late pickup until {latePickup}</p>}
-                      </div>
-                      {offered && <a
-                        data-metric="calendar_export" href={`${routes.campCalendarApi(camp.slug)}?session=${encodeURIComponent(session.id)}`}
-                        download
-                        aria-label={`Add ${label}, ${dates}${hours && `, ${hours}`} to calendar`}
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-pine-600 bg-pine-100 dark:text-pine-200 dark:bg-pine-900"
-                        title="Download this session (.ics)"
-                      >
-                        <CalendarPlus className="h-5 w-5" />
-                      </a>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
           {/* Ages & Grades */}
           {camp.ageGroups.length > 0 && (
             <section className="glass-panel p-6 animate-fade-up stagger-3">
@@ -404,48 +458,40 @@ export default async function CommunityDetailPage(
         </div>
 
         {/* Right column — sidebar */}
-        <div className="space-y-6">
-          {/* Pricing */}
-          {camp.pricing.some(p=>!p.scheduleId) && (
+        <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          {/* CTA */}
+          {registrationLink && (
+            <a
+              data-metric="provider_visit" href={registrationLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary hidden w-full text-base py-4 lg:flex"
+            >
+              {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          )}
+
+          {/* Calendar export */}
+          {camp.schedules.length > 0 && (
+            <a
+              data-metric="calendar_export" href={routes.campCalendarApi(camp.slug)}
+              download
+              className="btn-secondary w-full text-sm py-3 flex items-center justify-center gap-2"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              {camp.schedules.length > 1 ? "Download all sessions (.ics)" : "Add to Calendar (.ics)"}
+            </a>
+          )}
+
+          {/* Pricing, when there are no sessions to put it on */}
+          {everySession.length === 0 && sharedRates.length > 0 && (
             <section className="glass-panel p-6 animate-fade-up stagger-1">
               <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
                 <DollarSign className="w-5 h-5 text-pine-400" />
                 Pricing
               </h2>
-              <div className="space-y-3">
-                {camp.pricing.filter(p=>!p.scheduleId).map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-start justify-between p-3 rounded-xl bg-cream-200/40 dark:bg-bark-600/40"
-                  >
-                    <div>
-                      <span className="text-sm font-medium text-bark-500 dark:text-cream-300">
-                        {p.label}
-                      </span>
-                      {p.ageQualifier && (
-                        <p className="text-xs text-bark-300 dark:text-cream-400">{p.ageQualifier}</p>
-                      )}
-                    </div>
-                    <div className="text-right shrink-0 ml-3">
-                      <span className="font-display font-bold text-bark-700 dark:text-cream-100">
-                        {formatCurrency(p.amount)}
-                      </span>
-                      <span className="text-xs text-bark-300 dark:text-cream-400 block">
-                        {priceUnit[p.unit]}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {camp.pricing.some((p) => !p.scheduleId && p.discountNotes) && (
-                <div className="mt-3 text-xs text-pine-500 space-y-1">
-                  {camp.pricing
-                    .filter((p) => !p.scheduleId && p.discountNotes)
-                    .map((p) => (
-                      <p key={p.id}>{p.discountNotes}</p>
-                    ))}
-                </div>
-              )}
+              <PriceList rates={sharedRates} />
             </section>
           )}
 
@@ -500,31 +546,6 @@ export default async function CommunityDetailPage(
             </div>
           </section>
 
-          {/* CTA */}
-          {registrationLink && (
-            <a
-              data-metric="provider_visit" href={registrationLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary w-full text-base py-4"
-            >
-              {effectiveStatus === "OPEN" ? "Register at Camp Website" : "Visit Camp Website"}
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          )}
-
-          {/* Calendar export */}
-          {camp.schedules.length > 0 && (
-            <a
-              data-metric="calendar_export" href={routes.campCalendarApi(camp.slug)}
-              download
-              className="btn-secondary w-full text-sm py-3 flex items-center justify-center gap-2"
-            >
-              <CalendarPlus className="w-4 h-4" />
-              {camp.schedules.length > 1 ? "Download all sessions (.ics)" : "Add to Calendar (.ics)"}
-            </a>
-          )}
-
           {website && <Link prefetch={false} className="text-sm block text-center underline py-2" href={'/provider/'+encodeURIComponent(camp.id)}>Manage this listing</Link>}
           {/* Report */}
           <div className="flex justify-center pt-2">
@@ -532,6 +553,26 @@ export default async function CommunityDetailPage(
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PriceList({ rates }: { rates: Camp["pricing"] }) {
+  return (
+    <div className="space-y-3">
+      {rates.map((p) => (
+        <div key={p.id} className="flex items-start justify-between p-3 rounded-xl bg-cream-200/40 dark:bg-bark-600/40">
+          <div className="min-w-0">
+            <span className="text-sm font-medium text-bark-500 dark:text-cream-300">{p.label}</span>
+            {p.ageQualifier && <p className="text-xs text-bark-300 dark:text-cream-400">{p.ageQualifier}</p>}
+            {p.discountNotes && <p className="text-xs text-pine-600 dark:text-pine-300">{p.discountNotes}</p>}
+          </div>
+          <div className="text-right shrink-0 ml-3">
+            <span className="font-display font-bold text-bark-700 dark:text-cream-100">{formatCurrency(p.amount)}</span>
+            <span className="text-xs text-bark-300 dark:text-cream-400 block">{priceUnit[p.unit]}</span>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

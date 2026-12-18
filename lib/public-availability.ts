@@ -156,7 +156,10 @@ export function sessionHours(session: Hours): string {
 // Imported rate labels may repeat the session title and date verbatim.
 export function sessionRateLabel(session: Pick<Camp['schedules'][number], 'label' | 'startDate'>, label: string) {
   const generated = session.label?.replace(/ \(ends .*$/, '') + ' · ' + session.startDate;
-  return label === session.label || label === generated ? '' : label;
+  if (label === session.label || label === generated) return '';
+  // "Session 1A · Standard" under Session 1A is its Standard rate.
+  const own = session.label?.trim() + ' · ';
+  return session.label?.trim() && label.startsWith(own) ? label.slice(own.length) : label;
 }
 
 export function scheduleSummary(schedules: Camp['schedules']) {

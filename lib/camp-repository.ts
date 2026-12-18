@@ -29,7 +29,8 @@ export const CAMP_COLLECTIONS_SQL = `
         'id', s."id", 'label', s."label",
         'startDate', s."startDate"::text, 'endDate', s."endDate"::text,
         'startTime', s."startTime", 'endTime', s."endTime",
-        'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup"
+        'earlyDropOff', s."earlyDropOff", 'latePickup', s."latePickup",
+        'minGrade', s."minGrade", 'maxGrade', s."maxGrade", 'minAge', s."minAge", 'maxAge', s."maxAge"
       ) || CASE WHEN h.session IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('hoursGuide', h.guidance) END
         || CASE WHEN b.session IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('booking', jsonb_build_object(
           'bookable', b.bookable, 'observed', to_char(b.observed AT TIME ZONE 'America/Denver', 'YYYY-MM-DD'))) END
