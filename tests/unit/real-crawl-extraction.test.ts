@@ -383,7 +383,7 @@ describe("repeated single-program headings on long pages", () => {
         ["Session 1", "2027-06-15", "2027-07-12"],
         ["Session 2", "2027-07-15", "2027-08-10"],
       ]);
-      expect(item.pricing.map(row => row.displayLabel)).toEqual(["Session 1 · Tuition: $6,600", "Session 2 · Tuition: $6,600"]);
+      expect(item.pricing.map(row => row.displayLabel)).toEqual(["Session 1 · Tuition", "Session 2 · Tuition"]);
       expect(item.operatorWarnings.join(" ")).not.toMatch(/(sessions|pricing) change withheld/);
 
       // The same name with other dates is another session, and its dates were not read.
