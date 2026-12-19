@@ -49,7 +49,9 @@ import { plainLabel } from "./plain-label";
 import { describeExtractionFailure, describeIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import type { ExtractionCoverageEntry, ExtractionModelSource, ExtractionProvider } from "@kontourai/traverse";
 import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetch";
-import { primaryCampType, summerYear, type Camp } from "@/lib/types";
+import { primaryCampType, summerYear, type Camp, type RegistrationStatus } from "@/lib/types";
+
+const REGISTRATION_STATUSES: readonly RegistrationStatus[] = ["OPEN", "FULL", "WAITLIST", "CLOSED", "COMING_SOON", "UNKNOWN"];
 import type { ProposedChanges } from "@/lib/admin/types";
 import { runTraverseFetchAndAssemble, type TraverseCampFetchResult } from "./traverse-pipeline";
 import { venueHeading, venueProgramProvider, completeVenueProgram } from "./venue-programs";
@@ -255,6 +257,13 @@ export interface TraverseRecrawlResult {
    * stable vocabulary instead of collapsing everything into OTHER.
    */
   error: string | null;
+  /**
+   * The registration status the camp's own pages stated in this read, when
+   * they stated one for the current season. An observation, not a change:
+   * it is recorded even when it matches the listing, so families can see
+   * when CampFit last saw it.
+   */
+  seenRegistration?: RegistrationStatus;
   /** Every half day on the provider's booking calendar, when it only adds to the listing (holiday-calendar.ts). */
   calendarSessions?: import('./holiday-calendar').HolidaySession[];
   /** The booking feed those sessions were read from, when it is not the provider page itself. */
@@ -1317,9 +1326,17 @@ export async function runTraverseRecrawlForCamp(
       : []),
   ];
 
+  // What the pages said about registration, when it was said for this
+  // season. A focused read asked about other facts; a held season is last year's.
+  const stated = item.scalars.registrationStatus;
+  const seenRegistration = !facts && stated && !stated.refused && !held.includes("registrationStatus") &&
+    typeof stated.candidateValue === "string" && REGISTRATION_STATUSES.includes(stated.candidateValue as RegistrationStatus) &&
+    stated.candidateValue !== "UNKNOWN"
+    ? stated.candidateValue as RegistrationStatus : undefined;
   return {
     ok: true,
     error: null,
+    ...(seenRegistration ? { seenRegistration } : {}),
     proposedChanges,
     overallConfidence: computeOverallConfidence(proposedChanges),
     matchedItemName: itemDisplayName(item),

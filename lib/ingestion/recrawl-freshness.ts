@@ -20,7 +20,8 @@
  * out, and returns whether the row existed so a deleted camp is observable.
  */
 import type { Pool } from 'pg';
-import type { Camp } from '../types';
+import type { Camp, RegistrationStatus } from '../types';
+import type { PageReach } from './page-reach';
 import { CRAWLABLE_SQL, PENDING_SQL } from '../admin/crawl-queue';
 
 export interface RecordRecrawlFreshnessInput {
@@ -72,20 +73,48 @@ export interface RecordCrawlAttemptInput {
    * page, so the next routine read must not be skipped as unchanged.
    */
   clearExtractedDigest?: boolean;
+  /** Whether the camp's main page loaded (page-reach.ts). Omit when the attempt says nothing about it. */
+  page?: PageReach;
+  /** The registration status the camp's pages stated for this season. */
+  seenRegistration?: RegistrationStatus;
+  /** The page was the same text as the last complete read, so what that read saw still stands. */
+  pageUnchanged?: boolean;
 }
 
 /**
  * Record one camp's crawl attempt: always `lastCrawlAttemptAt`; `lastCrawledAt`
  * only when it completed; the content digest only when one is given.
+ *
+ * Also what the attempt found on the camp's page (migration 058): a page that
+ * loaded clears any record of it being down; one that did not counts toward
+ * it, starting over when the camp's address has changed since. The
+ * registration status a read saw is recorded with its date, and a page found
+ * unchanged renews that date.
  */
 export async function recordCrawlAttempt(pool: Pool, input: RecordCrawlAttemptInput): Promise<boolean> {
   const result = await pool.query(
     `UPDATE "Camp"
         SET "lastCrawlAttemptAt" = COALESCE($1::timestamptz, now()),
             "lastCrawledAt" = CASE WHEN $2::boolean THEN COALESCE($1::timestamptz, now()) ELSE "lastCrawledAt" END,
-            "lastExtractedContentDigest" = CASE WHEN $5::boolean THEN NULL ELSE COALESCE($3, "lastExtractedContentDigest") END
+            "lastExtractedContentDigest" = CASE WHEN $5::boolean THEN NULL ELSE COALESCE($3, "lastExtractedContentDigest") END,
+            "pageReachedAt" = CASE WHEN $6 = 'reached' THEN COALESCE($1::timestamptz, now()) ELSE "pageReachedAt" END,
+            "pageDownChecks" = CASE WHEN $6 = 'reached' THEN 0
+              WHEN $6 IN ('missing', 'down') THEN
+                (CASE WHEN "pageDownUrl" IS DISTINCT FROM "websiteUrl" THEN 0 ELSE "pageDownChecks" END)
+                + CASE WHEN $6 = 'missing' THEN 2 ELSE 1 END
+              ELSE "pageDownChecks" END,
+            "pageDownSince" = CASE WHEN $6 = 'reached' THEN NULL
+              WHEN $6 IN ('missing', 'down') THEN
+                CASE WHEN "pageDownUrl" IS DISTINCT FROM "websiteUrl" OR "pageDownSince" IS NULL
+                  THEN COALESCE($1::timestamptz, now()) ELSE "pageDownSince" END
+              ELSE "pageDownSince" END,
+            "pageDownUrl" = CASE WHEN $6 = 'reached' THEN NULL WHEN $6 IN ('missing', 'down') THEN "websiteUrl" ELSE "pageDownUrl" END,
+            "registrationSeen" = COALESCE($7::"RegistrationStatus", "registrationSeen"),
+            "registrationSeenAt" = CASE WHEN $7::text IS NOT NULL OR ($8::boolean AND "registrationSeen" IS NOT NULL)
+              THEN COALESCE($1::timestamptz, now()) ELSE "registrationSeenAt" END
       WHERE id = $4`,
-    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId, input.clearExtractedDigest === true]
+    [input.attemptedAt ?? null, input.completed, input.extractedContentDigest ?? null, input.campId, input.clearExtractedDigest === true,
+      input.page ?? null, input.seenRegistration ?? null, input.pageUnchanged === true]
   );
   return (result.rowCount ?? 0) > 0;
 }

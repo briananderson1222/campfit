@@ -63,7 +63,12 @@ export function ConfidenceNote({ camp, sessions }: { camp: ConfidenceInput; sess
             {confirm.map((item) => (
               <li key={item.key} data-confirm-item={item.key} className="flex gap-2">
                 <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
-                <span className="min-w-0">{item.text}</span>
+                <span className="min-w-0">
+                  {item.text}
+                  {item.key === 'site-down' && camp.contactPhone && (
+                    <> <a href={`tel:${camp.contactPhone.replace(/[^\d+]/g, '')}`} className="font-semibold text-pine-700 underline dark:text-pine-200">{camp.contactPhone}</a></>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

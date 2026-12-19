@@ -77,6 +77,8 @@ interface Source {
   conflict: boolean;
   /** Coming sessions in one numbered series overlap: the provider's page may be wrong, so look again soon. */
   overlap?: boolean;
+  /** Registration is open or on a waitlist: the first coming session's start day (YYYY-MM-DD). It can close or fill any day. */
+  selling?: string | null;
   error: string | null;
   lastRead?: { model: string; partial: boolean; facts?: string[] | null } | null;
   attempts?: SourceAttempt[] | null;
@@ -130,6 +132,11 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
   const urgent = opens != null && opens >= now - 1.5 * day && opens <= now + 7 * day;
   const trend = sourceReadPattern(row.websiteUrl, problem, row.attempts ?? []);
   const quiet = !problem && trend.outcome === 'unchanged' && trend.streak >= 3;
+  // Registration that is open can close or fill. The nearer the first coming
+  // session, the more often the camp's page is read, so the registration
+  // filter and the camp page show what the camp says now.
+  const sellingDays = row.selling ? (Date.parse(row.selling + 'T12:00:00Z') - now) / day : null;
+  const selling = sellingDays === null ? null : sellingDays <= 30 ? 3 : sellingDays <= 120 ? 7 : null;
   // A failed full read may have a deterministic recovery. Keep the daily
   // interval, opening checks and all review holds. The next normal refresh
   // after a match must still examine the other fields.
@@ -199,9 +206,9 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
             ? 21
             : 14;
   // Only relax routine reads. Keep the original age limit for incomplete evidence.
-  const managedRoutine = row.managed && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
+  const managedRoutine = row.managed && !selling && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
     !urgent && !row.changed && !issue && !hold && !limitedRead(row.lastRead);
-  const interval = managedRoutine ? 28 : standardInterval;
+  const interval = managedRoutine ? 28 : selling && row.visible ? Math.min(selling, standardInterval) : standardInterval;
   // The SQL eligibility check is repeated under the pipeline's normal
   // safeguards. A source correction invalidates the old URL's cooldown.
   const regular = refreshWindow({
@@ -322,6 +329,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
                 ? 'Waiting for dates'
                 : row.overlap
                   ? 'Recheck overlapping dates'
+                : selling && interval === selling
+                  ? 'Registration open, sessions soon'
                 : managedRoutine
                   ? 'Provider-managed listing'
                   : quiet && !row.interest
@@ -451,6 +460,9 @@ export async function refreshPlan(
       c."registrationOpenDate"::text AS "openingDate", c."registrationOpenTime" AS "openingTime",
       CASE WHEN c."directoryStatus" ='PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
         THEN ${OPENING_INSTANT_SQL} END AS opens,
+      CASE WHEN c."directoryStatus"='PUBLISHED' AND c."registrationStatus" IN ('OPEN','WAITLIST') THEN
+        (SELECT min(s."startDate") FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+          AND s."startDate" >= (now() AT TIME ZONE 'America/Denver')::date)::text END AS selling,
       EXISTS (SELECT FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
         AND s."startDate" BETWEEN make_date($2,1,1) AND make_date($2,12,31)
         AND coalesce(s."endDate",s."startDate") >= greatest(s."startDate",(now() AT TIME ZONE 'America/Denver')::date)) AS dates,

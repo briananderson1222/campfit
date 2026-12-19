@@ -78,4 +78,15 @@ describe('helpers', () => {
     expect(dateCheckStale(['2026-11-15', '2026-12-15'], today)).toBe(true);
     expect(dateCheckStale([], today)).toBe(false);
   });
+
+  it('says when CampFit last read the camp’s website, and asks to call when it stopped loading', () => {
+    const read = familyConfidence({ ...base, pageReachedAt: '2026-12-15T18:00:00Z' }, { today, year });
+    expect(read.checked).toContain('CampFit last read the camp’s website on Dec 15.');
+    const down = familyConfidence({ ...base, pageReachedAt: '2026-12-10T18:00:00Z', pageDownSince: '2026-12-15T18:00:00Z' }, { today, year });
+    expect(down.checked.join(' ')).not.toMatch(/last read/);
+    expect(down.confirm[0]).toMatchObject({ key: 'site-down', short: 'website down' });
+    expect(down.confirm[0].text).toBe('The camp’s website hasn’t loaded since Dec 15, so CampFit can’t tell whether anything changed. Call the camp to confirm.');
+    expect(confirmSummary(down.confirm)).toEqual(['website down', 'dates', 'open spots']);
+  });
 });
+

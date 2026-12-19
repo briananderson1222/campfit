@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { getCampBySlug, getCampSlugs, getProviderListings } from "@/lib/camp-repository";
 import { ProviderListings } from "@/components/provider-listings";
+import { PillTip } from "@/components/pill-tip";
 import {
   CATEGORY_LABELS,
   CAMP_TYPE_LABELS,
@@ -247,6 +248,20 @@ export default async function CommunityDetailPage(
         <div className="mt-2 flex flex-wrap gap-2 items-center">
           <RegistrationPill camp={camp} />
           <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
+          {camp.pageDownSince && (
+            <PillTip pill={
+              <span data-site-down className="badge badge-contrast max-w-full whitespace-normal bg-amber-50 text-amber-800">
+                Camp website not loading
+              </span>
+            }>
+              <p className="font-semibold text-bark-700 dark:text-cream-100">The camp’s website isn’t loading</p>
+              <p className="mt-1">
+                CampFit couldn’t open it on its last checks, starting {formatCampDate(denverDate(new Date(camp.pageDownSince)), { month: "short", day: "numeric" })}.
+                The details here are what CampFit last confirmed, but they may have changed.
+                {camp.contactPhone ? <> Call the camp at <a href={`tel:${camp.contactPhone.replace(/[^\d+]/g, "")}`} className="font-semibold underline">{camp.contactPhone}</a> to confirm.</> : " Contact the camp to confirm."}
+              </p>
+            </PillTip>
+          )}
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
           nextDates={nextSession && sessionDateRange(nextSession.startDate, nextSession.endDate)} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>

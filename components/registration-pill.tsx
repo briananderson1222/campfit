@@ -1,11 +1,31 @@
 "use client";
 
-import { formatRegistrationDate } from "@/lib/date-format";
-import { STATUS_CONFIG, type Camp, type RegistrationStatus } from "@/lib/types";
+import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
+import { denverDate, STATUS_CONFIG, type Camp, type RegistrationStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PillTip } from "./pill-tip";
 
-type Registration = Pick<Camp, "registrationStatus" | "registrationOpenDate" | "registrationOpenTime">;
+type Registration = Pick<Camp, "registrationStatus" | "registrationOpenDate" | "registrationOpenTime">
+  & Partial<Pick<Camp, "registrationSeen" | "registrationSeenAt" | "pageDownSince">>;
+
+/** A reading older than this is not shown: registration can close or fill within weeks. */
+export const SEEN_DAYS = 45;
+
+const day = (iso: string) => formatCampDate(denverDate(new Date(iso)), { month: "short", day: "numeric" });
+
+/**
+ * How CampFit knows, in one sentence: what the camp's website said when
+ * CampFit last read it, or that the website isn't loading. Nothing when
+ * CampFit has no reading of its own.
+ */
+export function registrationEvidence(camp: Registration): string | null {
+  if (camp.pageDownSince) return `The camp’s website hasn’t loaded since ${day(camp.pageDownSince)}. Call the camp to confirm.`;
+  // An old reading says little about a status that changes in weeks.
+  if (!camp.registrationSeen || !camp.registrationSeenAt ||
+      Date.now() - Date.parse(camp.registrationSeenAt) > SEEN_DAYS * 86_400_000) return null;
+  if (camp.registrationSeen === camp.registrationStatus) return `CampFit last saw this on the camp’s website on ${day(camp.registrationSeenAt)}.`;
+  return `When CampFit read the camp’s website on ${day(camp.registrationSeenAt)}, it showed “${STATUS_CONFIG[camp.registrationSeen].label}”. Confirm with the camp.`;
+}
 
 /** What a registration status means to a family, in one or two sentences. */
 export function registrationNote(camp: Registration): string {
@@ -38,6 +58,7 @@ export function RegistrationPill({ camp, className }: { camp: Registration; clas
     }>
       <p className="font-semibold text-bark-700 dark:text-cream-100">Registration · {label}</p>
       <p className="mt-1">{registrationNote(camp)}</p>
+      {registrationEvidence(camp) && <p data-registration-evidence className="mt-1">{registrationEvidence(camp)}</p>}
     </PillTip>
   );
 }

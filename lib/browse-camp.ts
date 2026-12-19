@@ -21,6 +21,8 @@ export function browseCamp(camp: Camp) {
     ageGroups: camp.ageGroups.map(({ label, minAge, maxAge, minGrade, maxGrade }) =>
       ({ label, minAge, maxAge, minGrade, maxGrade })),
     pricing: camp.pricing.map(({ amount, unit }) => ({ amount, unit })),
+    // A card names a camp website that stopped loading among what to check.
+    ...(camp.pageDownSince ? { pageDownSince: camp.pageDownSince as string | null } : {}),
   };
 }
 

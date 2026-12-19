@@ -130,6 +130,13 @@ export interface Camp {
   dataConfidence: DataConfidence;
   lastVerifiedAt: string | null;
   lastCrawledAt?: string | null;
+  /** The last time CampFit loaded the camp's website (ISO). Not a verification. */
+  pageReachedAt?: string | null;
+  /** Since when the camp's website has not been loading (ISO), when CampFit is sure of it. */
+  pageDownSince?: string | null;
+  /** The registration status the camp's website stated when CampFit last saw one, and when. */
+  registrationSeen?: RegistrationStatus | null;
+  registrationSeenAt?: string | null;
   archivedAt?: string | null;
   archivedBy?: string | null;
   archiveReason?: string | null;
