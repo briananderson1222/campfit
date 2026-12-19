@@ -1,8 +1,9 @@
 # Public workflow privacy
 
 The repository is public, so anyone can read its GitHub Actions logs. The
-directory refresh workflow (`.github/workflows/scrape.yml`) reads production
-data, so its logs may contain only aggregate operations data.
+directory refresh workflow (`.github/workflows/scrape.yml`) and the browser
+crawls workflow (`.github/workflows/browser-crawls.yml`) read production
+data, so their logs may contain only aggregate operations data.
 
 ## What public logs may contain
 

@@ -238,7 +238,7 @@ afterEach(async () => {
   await pool.query(`TRUNCATE "Camp" RESTART IDENTITY CASCADE;`);
   // A crawl links the camp to a provider it creates; other suites count providers.
   await pool.query(`TRUNCATE "Provider" RESTART IDENTITY CASCADE;`);
-  await pool.query(`TRUNCATE "CrawlRun", "EvalCase", "EvalRun" RESTART IDENTITY CASCADE;`);
+  await pool.query(`TRUNCATE "CrawlRun", "EvalCase", "EvalRun", "BrowserCrawl" RESTART IDENTITY CASCADE;`);
   await pool.query(`TRUNCATE "SurfaceClaimDefinition", "SurfaceVerificationPolicy", "SurfaceClaimGroup" RESTART IDENTITY CASCADE;`);
 });
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
@@ -475,10 +475,12 @@ describe('program identity and citation checks before applying a proposal', () =
     const request = () => new Request('http://localhost/', { method: 'POST', body: '{}' });
     const manual = await recrawlRoute(request(), { params: Promise.resolve({ campId }) });
     const provider = await providerRecrawl(request(), { params: Promise.resolve({ providerId: 'pine' }) });
+    // The website hands both to the browser crawler instead of reading them without a browser.
     for (const response of [manual, provider]) {
-      expect(response.status).toBe(409);
-      expect((await response.json()).error).toContain('Refresh queue');
+      expect(response.status).toBe(202);
+      expect((await response.json()).browser).toMatchObject({ count: 1, dispatched: false });
     }
+    expect((await db.query('SELECT camps FROM "BrowserCrawl"')).rows).toEqual([{ camps: [campId] }]);
     expect((await db.query('SELECT id FROM "CrawlRun"')).rows).toHaveLength(0);
     const first = await crawl([campId]);
     expect(first.stored.errorCount).toBe(1);

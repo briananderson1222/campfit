@@ -1,0 +1,78 @@
+name: Browser crawls
+
+# Crawls staff start from the website for camps whose pages need a browser
+# (lib/admin/browser-crawl.ts). The website starts this workflow when it can;
+# otherwise this check finds waiting requests within ten minutes. A check with
+# nothing waiting stops after one database query.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campfit-browser-crawls
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Read waiting camps in a browser
+    if: github.ref == 'refs/heads/main'
+    # The hosted 24.04 image supplies Chromium libraries and a Postgres client.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # Prints a count only. Keep the query in step with WAITING_SQL in lib/admin/browser-crawl.ts.
+      - name: Check for waiting crawls
+        id: waiting
+        run: |
+          set -eo pipefail
+          count="$(psql -tAX -c "SELECT count(*) FROM \"BrowserCrawl\" WHERE finished IS NULL AND (started IS NULL OR started < clock_timestamp() - interval '45 minutes')")"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "Waiting requests: $count"
+        env:
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+          PGCONNECT_TIMEOUT: "15"
+
+      - name: Checkout
+        if: steps.waiting.outputs.count != '0'
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        if: steps.waiting.outputs.count != '0'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        if: steps.waiting.outputs.count != '0'
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        if: steps.waiting.outputs.count != '0'
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        if: steps.waiting.outputs.count != '0'
+        run: pnpm exec playwright install chromium
+
+      - name: Read waiting camps
+        if: steps.waiting.outputs.count != '0'
+        run: pnpm exec tsx scripts/browser-crawls.ts
+        env:
+          BROWSER_CRAWL_LIMIT: "5"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          PGHOST: ${{ secrets.PGHOST }}
+          PGPORT: ${{ secrets.PGPORT }}
+          PGDATABASE: ${{ secrets.PGDATABASE }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}

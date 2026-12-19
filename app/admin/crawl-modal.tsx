@@ -43,7 +43,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, 
   const [previewError, setPreviewError] = useState('');
   const [setup, setSetup] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
-  const { state, progress, start, reset, error, logHref, reviewHref, outcome } = useCrawl();
+  const { state, progress, start, reset, error, logHref, reviewHref, outcome, note } = useCrawl();
   const specific = priority === 'specific';
   const onboarding = priority === 'onboard_url';
   const camps = specific ? selected : results;
@@ -217,6 +217,7 @@ export function CrawlModal({ communities, retryWithCampIds, forceOpen, onClose, 
           ) : (
             <div role="status" className="space-y-2">
               <strong>{state === 'running' ? 'Crawl in progress…' : state === 'done' ? (progress?.errors ? 'Finished with errors' : 'Complete') : error}</strong>
+              {note && <p>{note}</p>}
               {outcome && <p>{outcome.created} programs added · {outcome.skipped} already listed{outcome.providerCreated && ' · New provider created'}</p>}
               {!!outcome?.skipped && <p className="text-sm">{outcome.skippedNames.join(', ')}</p>}
               {progress && <p>{progress.processed} of {progress.total} camps · {progress.proposals} proposals · {progress.errors} errors</p>}

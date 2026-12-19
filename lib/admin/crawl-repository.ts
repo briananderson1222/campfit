@@ -5,8 +5,6 @@ import type { CrawlRun, CrawlCampLogEntry, CrawlStatus } from './types';
 
 export type CrawlPreviewCamp = import('./crawl-priority').CrawlCandidate;
 
-export const BROWSER_CRAWL_MESSAGE = 'This provider needs a browser. Check the Refresh queue for its next scheduled crawl.';
-
 export async function getCampCrawlTarget(campId: string) {
   const { rows } = await getPool().query<{ id: string; websiteUrl: string | null; requiresRender: boolean }>(
     `SELECT c.id, CASE WHEN ${WEBSITE_SQL} THEN c."websiteUrl" END AS "websiteUrl",
