@@ -1,4 +1,4 @@
-import { BROWSER_CRAWL_MESSAGE } from '@/lib/admin/crawl-repository';
+import { queueBrowserCrawl } from '@/lib/admin/browser-crawl';
 import { after, NextResponse } from 'next/server';
 import {
   addCampAccreditation,
@@ -264,12 +264,14 @@ export async function POST(request: Request) {
       case 'trigger_camp_crawl':
         if (entityType !== 'CAMP' || !entityId) return NextResponse.json({ error: 'CAMP entityId required' }, { status: 400 });
         output = await startCampCrawl(entityId, auth.access.email);
-        reply = `Camp crawl started${typeof (output as { runId?: unknown })?.runId === 'string' ? ` (run ${(output as { runId: string }).runId})` : ''}.`;
+        reply = (output as { browser?: string }).browser ? BROWSER_QUEUED_REPLY
+          : `Camp crawl started${typeof (output as { runId?: unknown })?.runId === 'string' ? ` (run ${(output as { runId: string }).runId})` : ''}.`;
         break;
       case 'trigger_provider_crawl':
         if (entityType !== 'PROVIDER' || !entityId) return NextResponse.json({ error: 'PROVIDER entityId required' }, { status: 400 });
         output = await startProviderCrawl(entityId, auth.access.email);
-        reply = `Provider crawl started${typeof (output as { runId?: unknown })?.runId === 'string' ? ` (run ${(output as { runId: string }).runId})` : ''}.`;
+        reply = (output as { browser?: string }).browser ? BROWSER_QUEUED_REPLY
+          : `Provider crawl started${typeof (output as { runId?: unknown })?.runId === 'string' ? ` (run ${(output as { runId: string }).runId})` : ''}.`;
         break;
       case 'flag_entity':
         if (!entityType || !entityId) return NextResponse.json({ error: 'entityType and entityId required' }, { status: 400 });
@@ -567,16 +569,20 @@ function summarizeEntityContext(
   ].join(' ');
 }
 
+const BROWSER_QUEUED_REPLY = 'These pages need a browser, so the crawl went to the browser crawler. It starts within a few minutes and appears under Crawls.';
+
 async function startCampCrawl(campId: string, actor: string) {
-  await prepareAssistantCampCrawl(campId);
+  const { requiresRender } = await prepareAssistantCampCrawl(campId);
+  // No browser here (Vercel): the browser crawler on GitHub reads it.
+  if (requiresRender) return { browser: (await queueBrowserCrawl({ campIds: [campId], actor, options: { forceExtract: true } })).id };
   return startPipeline({ triggeredBy: actor, campIds: [campId] });
 }
 
 async function startProviderCrawl(providerId: string, actor: string) {
   const { provider, campIds } = await getProviderCrawlContext(providerId);
   if (!provider) throw new Error('Provider unavailable.');
-  if (provider.requiresRender) throw new Error(BROWSER_CRAWL_MESSAGE);
   if (!campIds.length) throw new Error('Use Discover programs on the provider page to add camps first.');
+  if (provider.requiresRender) return { browser: (await queueBrowserCrawl({ campIds, actor, options: { forceExtract: false } })).id };
   return startPipeline({ triggeredBy: actor, campIds });
 }
 
@@ -588,11 +594,7 @@ async function startPipeline(opts: { triggeredBy: string; campIds: string[] }) {
     rejectRunId = reject;
   });
 
-  // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
-  // this is a Vercel serverless route, which cannot launch headless Chromium (see
-  // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
-  // recrawled from here fails closed with traverse's typed `invalid-config`
-  // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
+  // No browser here (Vercel). Camps that need one go to the browser crawler.
   const completion = runCrawlPipeline({
     triggeredBy: opts.triggeredBy,
     trigger: 'MANUAL',

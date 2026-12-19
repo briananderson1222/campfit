@@ -143,7 +143,7 @@ function RequiresRenderToggle({ providerId, initial }: { providerId: string; ini
 // ── Provider crawl controls ───────────────────────────────────────────────────
 
 function ProviderCrawlSection({ providerId, campCount }: { providerId: string; campCount: number }) {
-  const { state, start, progress, error: errorMsg, reset, logHref } = useCrawl();
+  const { state, start, progress, error: errorMsg, reset, logHref, note } = useCrawl();
   const startCrawl = (discover: boolean) => start(`/api/admin/providers/${providerId}/crawl`, { discover });
 
   return (
@@ -195,6 +195,7 @@ function ProviderCrawlSection({ providerId, campCount }: { providerId: string; c
         </div>
       )}
 
+      {note && state === 'running' && <p role="status" className="text-sm text-bark-500">{note}</p>}
       {state === 'error' && (
         <div className="flex items-center gap-3">
           <XCircle className="w-4 h-4 text-red-400 shrink-0" />

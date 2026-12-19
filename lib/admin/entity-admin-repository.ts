@@ -1,4 +1,4 @@
-import { BROWSER_CRAWL_MESSAGE, getCampCrawlTarget } from './crawl-repository';
+import { getCampCrawlTarget } from './crawl-repository';
 import { writeChangeLogs } from './changelog-repository';
 import { changeArchive } from './directory-actions';
 import { clearApprovedPageFingerprints } from './camp-repository';
@@ -83,12 +83,12 @@ export async function updateAssistantProviderFields(providerId: string, entries:
   await updateAssistantEntityFields('Provider', providerId, entries, ASSISTANT_PROVIDER_UPDATE_FIELDS);
 }
 
-export async function prepareAssistantCampCrawl(campId: string): Promise<void> {
+/** Checks a camp can be crawled from the chat. Says whether its pages need the browser crawler. */
+export async function prepareAssistantCampCrawl(campId: string): Promise<{ requiresRender: boolean }> {
   const pool = getPool();
   const camp = await getCampCrawlTarget(campId);
   if (!camp) throw new Error('Camp not found');
   if (!camp.websiteUrl) throw new Error('Camp has no valid website to crawl');
-  if (camp.requiresRender) throw new Error(BROWSER_CRAWL_MESSAGE);
 
   // Let the crawl pipeline preserve existing work under the camp lock.
   // Starting a crawl must never discard a pending review on a failed fetch.
@@ -96,6 +96,7 @@ export async function prepareAssistantCampCrawl(campId: string): Promise<void> {
     `SELECT 1 FROM "CampChangeProposal" WHERE "campId"=$1 AND status='PENDING'`, [campId],
   );
   if (pending.rowCount) throw new Error('Review the pending changes before starting another crawl.');
+  return { requiresRender: camp.requiresRender };
 }
 
 export async function deletePersonRole(roleType: 'camp' | 'provider', roleId: string): Promise<number | null> {

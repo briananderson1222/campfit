@@ -7,7 +7,8 @@ import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
-import { BROWSER_CRAWL_MESSAGE, CrawlSchemaOutdatedError, getCampCrawlTarget } from '@/lib/admin/crawl-repository';
+import { CrawlSchemaOutdatedError, getCampCrawlTarget } from '@/lib/admin/crawl-repository';
+import { queueBrowserCrawl } from '@/lib/admin/browser-crawl';
 
 export const maxDuration = 300;
 
@@ -23,7 +24,6 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   const camp = await getCampCrawlTarget(params.campId);
 
   if (!camp) return NextResponse.json({ error: 'Camp not found' }, { status: 404 });
-  if (camp.requiresRender) return NextResponse.json({ error: BROWSER_CRAWL_MESSAGE }, { status: 409 });
   if (!camp.websiteUrl) return NextResponse.json({ error: 'Add a valid camp website before crawling.' }, { status: 400 });
 
   // A retry from the failure queue must not supersede a proposal, even
@@ -54,6 +54,15 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   if (body.datesOnly && !match) {
     return NextResponse.json({ error: 'Program changed. Reload the failure queue.' }, { status: 409 });
   }
+  // This camp's pages need a browser, which this server cannot run. The
+  // browser crawler on GitHub reads it; the button follows the request.
+  if (camp.requiresRender) {
+    const browser = await queueBrowserCrawl({
+      campIds: [camp.id], actor: auth.access.email,
+      options: { forceExtract: !retry || fullRecrawl, ...(version ? { replaceReview: version } : {}) },
+    });
+    return NextResponse.json({ browser: { ...browser, count: 1 } }, { status: 202 });
+  }
 
   let resolveRunId!: (id: string) => void;
   let rejectRunId!: (err: Error) => void;
@@ -62,11 +71,7 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
     rejectRunId = reject;
   });
 
-  // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
-  // this is a Vercel serverless route, which cannot launch headless Chromium (see
-  // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
-  // recrawled from here fails closed with traverse's typed `invalid-config`
-  // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
+  // No browser here (Vercel). A camp that needs one was queued above.
   const completion = runCrawlPipeline({
     // Stopped at maxDuration wherever it is: leave time to log what was not reached.
     finishBy: Date.now() + 270_000,

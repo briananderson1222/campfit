@@ -48,7 +48,7 @@ function Recrawl({ name, crawl, blocked, start, revision, cancel }: {
   const [started, setStarted] = useState(false);
   const submitted = useRef(false);
   const stale = initial !== revision;
-  const { progress, state, error, reviewHref, logHref } = crawl;
+  const { progress, state, error, reviewHref, logHref, note } = crawl;
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     // The review renders into the thread after the reply has already scrolled.
@@ -102,6 +102,7 @@ function Recrawl({ name, crawl, blocked, start, revision, cancel }: {
         : progress?.proposals ? 'The crawl created a new proposal. Check the suggestions before applying them.'
         : progress?.errors ? 'The crawl finished with errors. No new proposal was created.'
         : 'The crawl finished without a new proposal.')}</p>
+      {note && !error && state === 'running' && <p role="status">{note}</p>}
       {logHref && <Link prefetch={false} href={logHref} className="mr-3 inline-block py-2 underline">View crawl log</Link>}
       {reviewHref && !!progress?.proposals && <Link prefetch={false} href={reviewHref} className="inline-block py-2 underline">Open new suggestions</Link>}
     </section>

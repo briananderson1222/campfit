@@ -475,6 +475,7 @@ export function ReviewPanel({
         <p>{surveyReplaySummary.newlyApplicableCount} selected for the listing · {surveyItemCount-savedSurveyDecisionCount} undecided · {alreadyApplied.size} already applied</p>
         {surveyItemCount>savedSurveyDecisionCount && <a href="#review-choices" className="underline" onClick={()=>setSurveyCollapsed(false)}>Finish the remaining fields to resolve this review</a>}
       </div>}
+      {crawl.note && crawl.state === 'running' && <p role="status">{crawl.note}</p>}
       {crawl.error && <p role="alert">{crawl.error}</p>}
       {crawl.state === 'done' && <p role="status">
         {replaced ? 'A new proposal replaced this review.' : crawl.progress?.preserved

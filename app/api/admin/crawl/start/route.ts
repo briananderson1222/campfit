@@ -5,6 +5,7 @@ import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCrawlPreviewCampsByIds } from '@/lib/admin/crawl-repository';
 import { getCampIdsCommunitySlugs } from '@/lib/admin/community-access';
+import { campsNeedingBrowser, queueBrowserCrawl } from '@/lib/admin/browser-crawl';
 
 export const maxDuration = 300;
 
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
   if (!communities.length || available.length !== campIds.length) {
     return NextResponse.json({ error: 'A selected camp is no longer available. Refresh the preview.' }, { status: 409 });
   }
+  // Camps whose pages need a browser go to the browser crawler on GitHub;
+  // this server reads the rest.
+  const needBrowser = await campsNeedingBrowser(campIds);
+  const queued = needBrowser.length
+    ? { ...await queueBrowserCrawl({ campIds: needBrowser, actor: auth.access.email, options: { forceExtract: false } }), count: needBrowser.length }
+    : undefined;
+  const readHere = campIds.filter((id) => !needBrowser.includes(id));
+  if (!readHere.length) return NextResponse.json({ browser: queued }, { status: 202 });
 
   let resolveRunId!: (id: string) => void;
   let rejectRunId!: (err: Error) => void;
@@ -36,17 +45,13 @@ export async function POST(request: Request) {
   });
 
   // Start pipeline — it emits 'started' event with runId synchronously at boot
-  // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
-  // this is a Vercel serverless route, which cannot launch headless Chromium (see
-  // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
-  // recrawled from here fails closed with traverse's typed `invalid-config`
-  // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
+  // No browser here (Vercel). Camps that need one were queued above.
   const completion = runCrawlPipeline({
     // Stopped at maxDuration wherever it is: leave time to log what was not reached.
     finishBy: Date.now() + 270_000,
     triggeredBy: auth.access.email,
     trigger: 'MANUAL',
-    campIds,
+    campIds: readHere,
     dueOnly: body.dueOnly === true,
     model,
     discover,
@@ -68,7 +73,7 @@ export async function POST(request: Request) {
         setTimeout(() => reject(new Error('Timed out waiting for run to start')), 5000)
       ),
     ]);
-    return NextResponse.json({ runId });
+    return NextResponse.json({ runId, ...(queued ? { browser: queued } : {}) });
   } catch (err) {
     if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
     return NextResponse.json({ error: logAndMapPublicEgressError('[crawl/start] failed to start:', err) }, { status: 500 });

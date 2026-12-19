@@ -1,5 +1,5 @@
 import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
-import { BROWSER_CRAWL_MESSAGE } from '@/lib/admin/crawl-repository';
+import { queueBrowserCrawl } from '@/lib/admin/browser-crawl';
 import { after, NextResponse } from 'next/server';
 import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
@@ -24,9 +24,16 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
   const { provider, campIds } = await getProviderCrawlContext(params.providerId);
 
   if (!provider || !communitySlug) return NextResponse.json({ error: 'Provider not found' }, { status: 404 });
-  if (provider.requiresRender) return NextResponse.json({ error: BROWSER_CRAWL_MESSAGE }, { status: 409 });
   if (campIds.length === 0 && !discover) {
     return NextResponse.json({ error: 'No crawlable camps for this provider' }, { status: 400 });
+  }
+  // This provider's pages need a browser, which this server cannot run.
+  if (provider.requiresRender) {
+    if (!campIds.length) {
+      return NextResponse.json({ error: 'This provider’s pages need a browser to find its programs. Hand its link to Add from link, which reads such pages in a browser.' }, { status: 409 });
+    }
+    const browser = await queueBrowserCrawl({ campIds, actor: auth.access.email, options: { forceExtract: false } });
+    return NextResponse.json({ browser: { ...browser, count: campIds.length }, campCount: campIds.length, discover: false }, { status: 202 });
   }
 
   const firstCrawl = campIds.length === 0;
@@ -48,11 +55,7 @@ export async function POST(req: Request, props: { params: Promise<{ providerId: 
     rejectRunId = reject;
   });
 
-  // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
-  // this is a Vercel serverless route, which cannot launch headless Chromium (see
-  // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
-  // recrawled from here fails closed with traverse's typed `invalid-config`
-  // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
+  // No browser here (Vercel). A provider that needs one was queued above.
   const completion = runCrawlPipeline({
     // Stopped at maxDuration wherever it is: leave time to log what was not reached.
     finishBy: Date.now() + 270_000,
