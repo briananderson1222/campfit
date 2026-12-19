@@ -152,8 +152,9 @@ describe('focused read bookkeeping', () => {
     const pool = { query: async (_sql: string, params: unknown[]) => { calls.push(params); return { rowCount: 1 }; } };
     await recordCrawlAttempt(pool as never, { campId: 'c', completed: true, clearExtractedDigest: true });
     await recordCrawlAttempt(pool as never, { campId: 'c', completed: true, extractedContentDigest: 'd' });
-    expect(calls[0]).toEqual([null, true, null, 'c', true]);
-    expect(calls[1]).toEqual([null, true, 'd', 'c', false]);
+    // The last three say nothing about the camp's page: no page outcome, no registration seen, page not known unchanged.
+    expect(calls[0]).toEqual([null, true, null, 'c', true, null, null, false]);
+    expect(calls[1]).toEqual([null, true, 'd', 'c', false, null, null, false]);
   });
 });
 

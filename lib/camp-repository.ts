@@ -91,6 +91,11 @@ const CAMPS_WITH_RELATIONS_SQL = `
     c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
     c."registrationOpenDate"::text AS "registrationOpenDate",
     c."registrationCloseDate"::text AS "registrationCloseDate", c."registrationSeason",
+    -- What CampFit's last reads of the camp's website found (migration 058).
+    -- Down only after two failed reads of the address the listing still uses.
+    to_char(c."pageReachedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "pageReachedAt",
+    CASE WHEN c."pageDownChecks" >= 2 AND c."pageDownUrl" = c."websiteUrl" THEN to_char(c."pageDownSince" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') END AS "pageDownSince",
+    c."registrationSeen", to_char(c."registrationSeenAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "registrationSeenAt",
     (SELECT '/provider-icon/' || i.provider || '?v=' || left(i.digest, 12) FROM "ProviderIcon" i
       WHERE i.provider = c."providerId" AND i.image IS NOT NULL) AS "providerIcon",
     ${CAMP_COLLECTIONS_SQL}

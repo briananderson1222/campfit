@@ -150,3 +150,15 @@ it('reads up to 25 due listings a day, and refuses a size that is not offered', 
   expect(dailyBatch(due, { priority: 'stale', batchSize: 10 })).toHaveLength(10);
   expect(() => dailyBatch(due, { priority: 'stale', batchSize: 20 })).toThrow('Invalid daily crawl settings');
 });
+
+it('reads a listing with registration open more often as its first coming session nears', () => {
+  const ahead = (days: number) => new Date(now + days * day).toISOString().slice(0, 10);
+  const plan = (selling: string | null, extra = {}) => planSource({ ...row, tried: new Date(now - 4 * day), selling, ...extra }, now);
+  expect(plan(null)).toMatchObject({ interval: 14 });
+  expect(plan(ahead(200))).toMatchObject({ interval: 14 });
+  expect(plan(ahead(90))).toMatchObject({ interval: 7, reason: 'Registration open, sessions soon' });
+  expect(plan(ahead(20))).toMatchObject({ interval: 3, due: true, reason: 'Registration open, sessions soon' });
+  // Never lengthens a shorter interval, and an unpublished listing keeps its own.
+  expect(plan(ahead(90), { interest: true, dates: false })).toMatchObject({ interval: 3 });
+  expect(plan(ahead(20), { visible: false })).toMatchObject({ interval: 30 });
+});

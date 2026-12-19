@@ -51,6 +51,7 @@ import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal, type ReviewVersion } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordProgramDateMatch, recordRecrawlFreshness } from './recrawl-freshness';
+import { pageReach, type PageReach } from './page-reach';
 import { syncHolidaySessions } from '../admin/holiday-sync';
 import { recordExtractionMetrics } from '@/lib/admin/metrics-repository';
 import { buildDiscoveryFieldSources, discoverCampsFromUrl } from './llm-discovery';
@@ -61,7 +62,7 @@ import { createDiscoveryPlaceholderRepository, insertDiscoveryDraft } from './lo
 // until the owner accepts the complete DB-backed parity corpus.
 export const LOOKOUT_RECRAWL_ENABLED = process.env.LOOKOUT_RECRAWL === '1';
 import type { CrawlProgressEvent, CrawlRun, LLMExtractionResult } from '@/lib/admin/types';
-import { summerYear, type Camp } from '@/lib/types';
+import { summerYear, type Camp, type RegistrationStatus } from '@/lib/types';
 import { runTraversePipelineForSource } from './traverse-pipeline';
 import type { TraverseProposalSink, TraversePipelineDeps, TraversePipelineSourceResult } from './traverse-pipeline';
 import type { IngestionSourceConfig } from './sources';
@@ -740,6 +741,8 @@ async function runKnownCampStrategy(
         let scoped: { facts?: string[] } = {};
         let spent: { budget?: Attempt } = {};
         let clearDigest = false;
+        // What this attempt found on the camp's page, for families (page-reach.ts).
+        let seen: { page?: PageReach; seenRegistration?: RegistrationStatus; pageUnchanged?: boolean } = {};
         try {
           // Rebind after selection. A date-only retry must never fall through
           // to a paid extraction if a listing has since changed.
@@ -839,6 +842,14 @@ async function runKnownCampStrategy(
             if (limit >= largestLimit || outOfTime) partSize = smallerPartSize;
             limit = largestLimit;
             budget = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0,...(partSize ? {partSize} : {})};
+          }
+          // A date-only program check reads a calendar, not the camp's page.
+          if (!(program && dates && snapshotStore)) {
+            seen = {
+              page: pageReach(result.ok ? null : result.error),
+              ...(result.ok && result.seenRegistration ? { seenRegistration: result.seenRegistration } : {}),
+              ...(result.ok && result.contentUnchanged ? { pageUnchanged: true } : {}),
+            };
           }
           // The log keeps the limit that worked and everything the read cost.
           if (cutOff.length) {
@@ -1074,6 +1085,9 @@ async function runKnownCampStrategy(
             });
           } else {
             await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error });
+            // A thrown fetch failure still says the page did not load; nothing thrown says it did.
+            const page = pageReach(error);
+            if (page === 'missing' || page === 'down') seen = { page };
           }
         }
 
@@ -1086,6 +1100,7 @@ async function runKnownCampStrategy(
             completed: crawlCompleted,
             ...(extractedContentDigest ? { extractedContentDigest } : {}),
             ...(clearDigest ? { clearExtractedDigest: true } : {}),
+            ...seen,
           });
           if (!recorded) console.warn(`[crawl] crawl-attempt write skipped: camp ${camp.id} no longer exists`);
         } catch (err) {

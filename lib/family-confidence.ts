@@ -20,7 +20,8 @@ export const DATE_CHECK_STALE_DAYS = 30;
 /** A staff verification older than this is shown as worth rechecking. */
 export const VERIFICATION_STALE_DAYS = 180;
 
-export type ConfidenceInput = Pick<Camp, 'dataConfidence' | 'lastVerifiedAt' | 'registrationStatus'> & {
+export type ConfidenceInput = Pick<Camp, 'dataConfidence' | 'lastVerifiedAt' | 'registrationStatus'>
+  & Partial<Pick<Camp, 'pageReachedAt' | 'pageDownSince' | 'contactPhone'>> & {
   schedules: { id: string; startDate: string }[];
   dateChecks?: Record<string, string>;
   ageGroups?: readonly unknown[];
@@ -28,6 +29,7 @@ export type ConfidenceInput = Pick<Camp, 'dataConfidence' | 'lastVerifiedAt' | '
 };
 
 export type CheckKey =
+  | 'site-down'
   | 'dates-pending' | 'dates-unchecked' | 'dates-partial' | 'dates-stale'
   | 'verification-stale' | 'verification-expired'
   | 'ages' | 'price' | 'registration' | 'spots';
@@ -89,6 +91,16 @@ export function familyConfidence(
   const checked: string[] = [];
   const confirm: ConfidenceItem[] = [];
   const pending = !camp.schedules.some((s) => s.startDate.startsWith(year + '-'));
+
+  // The camp's own website stopped loading, so nothing can be compared with it now.
+  if (camp.pageDownSince) {
+    confirm.push({
+      key: 'site-down', short: 'website down',
+      text: `The camp’s website hasn’t loaded since ${shortDay(denverDate(new Date(camp.pageDownSince)))}, so CampFit can’t tell whether anything changed. Call the camp to confirm.`,
+    });
+  } else if (camp.pageReachedAt) {
+    checked.push(`CampFit last read the camp’s website on ${shortDay(denverDate(new Date(camp.pageReachedAt)))}.`);
+  }
 
   if (pending) {
     confirm.push({ key: 'dates-pending', short: `${year} dates`, text: `${year} session dates aren’t posted yet.` });
