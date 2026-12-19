@@ -5,7 +5,7 @@
  * reviewer work or an unquoted suggestion all leave it for a person.
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPool as getProductionPool } from '@/lib/db';
 import { DUE_SQL } from '@/lib/admin/crawl-queue';
 import { confirmSeenRegistration, SITE_READER } from '@/lib/admin/registration-confirm';
@@ -40,6 +40,10 @@ beforeEach(async () => {
     `INSERT INTO "Camp" (slug, name, "campType", category, "communitySlug", "websiteUrl", "registrationStatus", description, city, "directoryStatus")
      VALUES ($1, 'Lakeside Junior Chefs', 'SUMMER_DAY', 'COOKING', 'denver', $2, 'OPEN', 'Cooking camp', 'Denver', 'PUBLISHED') RETURNING id`,
     [`registration-confirm-${randomUUID().slice(0, 8)}`, url])).rows[0]!.id;
+});
+// Leave nothing behind: later files plan over every camp in the database.
+afterEach(async () => {
+  await getTestPool().query(`TRUNCATE "Camp", "CrawlRun", "ReviewBatchAcceptAudit" RESTART IDENTITY CASCADE`);
 });
 afterAll(async () => {
   await closeTestPool();
