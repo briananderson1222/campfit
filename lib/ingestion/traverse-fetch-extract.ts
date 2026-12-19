@@ -49,9 +49,12 @@ export type FetchAndExtractOutcome = FetchAndExtractResult & {
  * that was captured but never extracted (an earlier run that failed) is still
  * extracted instead of being skipped forever.
  */
+/** Traverse's options, with how many parts of a page go to the model at a time (one unless set). */
+export type FetchAndExtractInParts = FetchAndExtractOptions & { concurrency?: number };
+
 export async function fetchAndExtractWithRevalidation(
   config: SourceConfig,
-  opts: FetchAndExtractOptions,
+  opts: FetchAndExtractInParts,
   revalidate = false,
   unchanged?: UnchangedContentCheck,
   selectProvider?: SnapshotProvider,
@@ -122,6 +125,7 @@ export async function fetchAndExtractWithRevalidation(
     prep: opts.prep,
     chunkSize: opts.chunkSize,
     chunkOverlap: opts.chunkOverlap,
+    ...(opts.concurrency ? { concurrency: opts.concurrency } : {}),
     maxChunks: opts.maxChunks,
     maxProviderCalls: opts.maxProviderCalls,
     maxTotalTokens: opts.maxTotalTokens,

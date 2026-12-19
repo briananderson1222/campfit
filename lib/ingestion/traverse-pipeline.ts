@@ -97,7 +97,7 @@ import {
   type ExtractionProvider,
   type PreparedArtifact,
 } from "@kontourai/traverse";
-import { fetchAndExtractWithRevalidation, type FetchAndExtractOutcome, type SnapshotProvider } from "./traverse-fetch-extract";
+import { fetchAndExtractWithRevalidation, type FetchAndExtractInParts, type FetchAndExtractOutcome, type SnapshotProvider } from "./traverse-fetch-extract";
 import { CAMP_TARGET_SCHEMA, CAMP_FIELD_HINTS } from "./traverse-schema";
 import {
   buildTraverseItemProposalRecords,
@@ -198,6 +198,8 @@ export interface TraversePipelineDeps {
   maxContentChars?: number;
   /** Target characters per extraction chunk; defaults to {@link resolveExtractionChunkSize}. */
   chunkSize?: number;
+  /** How many parts of one page are sent to the model at a time. One unless a caller asks for more. */
+  partsAtOnce?: number;
   /**
    * Ceiling on `provider.extract()` calls issued for ONE source's page,
    * across every chunk `@kontourai/traverse`'s chunker splits it into
@@ -572,13 +574,14 @@ async function runFetchAndExtractAttempt(
     ...(render && renderTimeoutMs !== undefined ? { timeoutMs: renderTimeoutMs } : {}),
     ...(revalidateThisAttempt ? { revalidate: true } : {}),
   };
-  const opts: FetchAndExtractOptions = {
+  const opts: FetchAndExtractInParts = {
     ...extractionRequest(src, deps),
     provider: deps.provider,
     store: deps.store,
     mode,
     maxContentChars: deps.maxContentChars,
     chunkSize: deps.chunkSize ?? resolveExtractionChunkSize(process.env, src.catalog),
+    ...(deps.partsAtOnce ? { concurrency: deps.partsAtOnce } : {}),
     // Real, non-unbounded defaults (unlike `maxContentChars` above) — see
     // DEFAULT_MAX_PROVIDER_CALLS_PER_SOURCE / DEFAULT_MAX_TOTAL_TOKENS_PER_SOURCE's
     // docs for the maxChunks=40 arithmetic. Covers both the scheduled

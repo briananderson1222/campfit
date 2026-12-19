@@ -277,6 +277,46 @@ describe('a list written as headings', () => {
   });
 });
 
+describe('a web address is not a statement of a year', () => {
+  // A picture's upload folder dates the file. A file name may hold any digits.
+  const PICTURE = '<img src="https://larkspur.example.test/wp-content/uploads/2026/10/44a2dea8fe5d4556-1024x683.jpg" alt="Campers at the lake">';
+  const FLYER = '<a href="https://larkspur.example.test/wp-content/uploads/2025/12/flyer.pdf">Download the flyer</a>';
+
+  it('leaves the page its one year, though its pictures were uploaded in others', async () => {
+    const { item, preparedText } = await extract([PICTURE, 'Summer 2027 is here.', FLYER, '## Sessions', W1], session('2027-06-14', '2027-06-18', W1));
+    expect(preparedText).toContain('uploads/2026/10');
+    expect(preparedText).toContain('uploads/2025/12');
+    expect(item.schedules.map((s) => [s.startDate, s.endDate, s.yearCitation?.excerpt])).toEqual([['2027-06-14', '2027-06-18', 'Summer 2027 is here.']]);
+  });
+
+  it('is not another year under a year heading', async () => {
+    const { item } = await extract(['## 2027 Camp Dates', PICTURE, W1], session('2027-06-14', '2027-06-18', W1));
+    expect(item.schedules.map((s) => [s.startDate, s.yearCitation?.excerpt])).toEqual([['2027-06-14', '## 2027 Camp Dates']]);
+  });
+
+  it('what a link shows still counts', async () => {
+    const shown = '<a href="https://larkspur.example.test/dates">See our 2026 dates</a>';
+    const { item } = await extract(['Summer 2027 is here.', shown, '## Sessions', W1], session('2027-06-14', '2027-06-18', W1));
+    expect(item.schedules).toEqual([]);
+    expect(yearNote(item)).toContain('the page states 2 different years (2026, 2027)');
+  });
+});
+
+describe('an aside in brackets after a year', () => {
+  it('is not the rest of a range', () => {
+    expect([...yearsStatedIn('Camps run June 7 – August 20, 2027 (11 weeks)')]).toEqual([2027]);
+    expect([...yearsStatedIn('Summer 2027 [12 spots left]')]).toEqual([2027]);
+    // A dash still reads as a range, as before.
+    expect([...yearsStatedIn('Summer 2027 - 12 spots left')].sort()).toEqual([2012, 2027]);
+    expect([...yearsStatedIn('2026-27 school year (2027 camps)')].sort()).toEqual([2026, 2027]);
+  });
+
+  it('leaves the page its one year', async () => {
+    const { item } = await extract(['Summer 2027 programs', 'Camps run June 7 – August 20, 2027 (11 weeks).', '## Sessions', W1], session('2027-06-14', '2027-06-18', W1));
+    expect(item.schedules.map((s) => [s.startDate, s.yearCitation?.excerpt])).toEqual([['2027-06-14', 'Summer 2027 programs']]);
+  });
+});
+
 describe('a range across a year boundary', () => {
   const LINE = 'Winter week: December 28 - January 3';
 

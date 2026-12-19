@@ -21,6 +21,15 @@ const steps = [4096, 8192, largestLimit] as const;
 // each part gets an answer of its own. Small enough that a grid goes one
 // section to a request: at 3,000 a twelve-program grid still lost programs.
 export const smallerPartSize = 1200;
+// A page read in parts is a dozen answers. Sent one at a time they outlast
+// the time one read is given, so several go at once. More at once does not
+// make it much faster: the slowest part sets the time. Eleven parts of one
+// price grid took 190 seconds four at a time, 185 six at a time and 221 all
+// at once (Dec 18, 2026). So a read in parts is also given longer, up to
+// what the crawl has left.
+export const partsAtOnce = 6;
+export const readTimeMs = 150_000;
+export const readInPartsTimeMs = 300_000;
 export type Attempt = {
   model: string;
   limit: number;
@@ -41,8 +50,10 @@ export type Attempt = {
   recommendation?: number;
   /** Smaller limits tried first in the same read, each cut off. Their calls and tokens are counted in this attempt. */
   raisedFrom?: number[];
-  /** Set when the page was read in parts of this many characters after its whole answer was cut off at the largest limit. */
+  /** Set when the page was read in parts of this many characters: its whole answer was cut off at the largest limit, or did not come in time. */
   partSize?: number;
+  /** Set when the read ran out of time before the model had answered. */
+  timedOut?: boolean;
 };
 export type Sample = { url: string; budget: Attempt };
 
@@ -55,6 +66,17 @@ export function responseLimit(history: Sample[], url: string, model: string, foc
   // No read of this page with this model and schema: nothing says it is small.
   if (!previous.length) return focused ? retryLimit : standardLimit;
   return recommendResponseLimit(steps, previous.map(s => ({ ...s, manual: s.mode === 'fixed' || s.mode === 'environment' })));
+}
+
+/**
+ * The part size to start a page at, or nothing to read it whole. A page is
+ * read in parts from the start when its last read was, or when its last
+ * whole-page answer did not come in the time a read is given. Asking for the
+ * whole page again would spend minutes and a full answer on nothing.
+ */
+export function partsFor(history: Sample[], url: string, model: string, focused: boolean): number | undefined {
+  const last = history.find((s) => s.url === url && s.budget.model === model && s.budget.focused === focused && s.budget.calls > 0)?.budget;
+  return last && (last.partSize || last.timedOut) ? smallerPartSize : undefined;
 }
 
 export function summarizeBudgets(history: Sample[]) {

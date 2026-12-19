@@ -56,8 +56,13 @@ const FINGERPRINT_VERSION = 1;
  * 9 (Dec 2026): hours cited from part of a line whose other times are an
  *   aside, and hours on the line under the one line that carries every
  *   session's dates.
+ * 10 (Dec 2026): years in the addresses of a page's links and pictures are
+ *   not years the page states, a bracket after a year is not the rest of a
+ *   range, a session stated twice is not a missing one, and a part answered
+ *   without the extraction form is asked once more. Also counts #354's
+ *   session heading that takes the year of its parent heading.
  */
-export const READING_RULES_VERSION = 9;
+export const READING_RULES_VERSION = 10;
 
 export function normalizePreparedTextForFingerprint(preparedText: string): string {
   return preparedText.replace(CLOUDFLARE_EMAIL_TOKEN, "/cdn-cgi/l/email-protection#");

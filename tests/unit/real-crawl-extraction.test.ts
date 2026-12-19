@@ -366,6 +366,32 @@ describe("repeated single-program headings on long pages", () => {
       expect(item.operatorWarnings.join(" ")).toContain("sessions change withheld");
     });
 
+    it("does not count a session the page states twice as a missing one", () => {
+      const fee = (id: string, index: number, amount: number, text: string) => [
+        fact(id, index, "items[].pricing[].amount", amount, text, 0), fact(id, index, "items[].pricing[].unit", "PER_SESSION", text, 0),
+      ];
+      const list = [
+        name("a", 0, "Session 1"), ...session("a", 0, "2027-06-15", "2027-07-12", "June 15 – July 12, 2027"), ...fee("a", 0, 6600, "Tuition: $6,600"),
+        name("a", 1, "Session 2"), ...session("a", 1, "2027-07-15", "2027-08-10", "July 15 – Aug. 10, 2027"), ...fee("a", 1, 6600, "Tuition: $6,600"),
+      ];
+      // A table under the list states Session 1 again, with no year beside its dates, so they are not read there.
+      const again = (start: string, end: string) => [name("b", 2, "Session 1"), ...session("b", 2, start, end, "Tue., June 15 – Mon., July 12")];
+      const items = assembleItems([...list, ...again("2027-06-15", "2027-07-12")]);
+      expect(items[2]).toMatchObject({ schedules: [], refusedValues: { schedules: ["2027-06-15", "2027-07-12"] } });
+      const item = combineOwnPageItems(items, "Ramah in the Rockies")!;
+      expect(item.schedules.map(row => [row.displayLabel, row.startDate, row.endDate])).toEqual([
+        ["Session 1", "2027-06-15", "2027-07-12"],
+        ["Session 2", "2027-07-15", "2027-08-10"],
+      ]);
+      expect(item.pricing.map(row => row.displayLabel)).toEqual(["Session 1 · Tuition", "Session 2 · Tuition"]);
+      expect(item.operatorWarnings.join(" ")).not.toMatch(/(sessions|pricing) change withheld/);
+
+      // The same name with other dates is another session, and its dates were not read.
+      const other = combineOwnPageItems(assembleItems([...list, ...again("2027-08-12", "2027-08-20")]), "Ramah in the Rockies")!;
+      expect(other.schedules).toEqual([]);
+      expect(other.operatorWarnings.join(" ")).toContain("sessions change withheld");
+    });
+
     it("joins one camp read in parts of a long page, the first statement standing", () => {
       const camp = "Nike Basketball Camp Regis University";
       const items = assembleItems([
