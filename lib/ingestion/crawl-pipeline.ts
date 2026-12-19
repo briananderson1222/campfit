@@ -51,6 +51,7 @@ import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { createProposal, type ReviewVersion } from '@/lib/admin/review-repository';
 import { asCrawlSchemaError, CrawlSchemaOutdatedError, recordUnstartedCrawlFailure } from '@/lib/admin/crawl-repository';
 import { recordCrawlAttempt, recordProgramDateMatch, recordRecrawlFreshness } from './recrawl-freshness';
+import { confirmSeenRegistration } from '@/lib/admin/registration-confirm';
 import { pageReach, type PageReach } from './page-reach';
 import { syncHolidaySessions } from '../admin/holiday-sync';
 import { recordExtractionMetrics } from '@/lib/admin/metrics-repository';
@@ -1089,6 +1090,17 @@ async function runKnownCampStrategy(
             const page = pageReach(error);
             if (page === 'missing' || page === 'down') seen = { page };
           }
+        }
+
+        // A second read that agrees with a new registration status waiting in
+        // review applies it. Before the attempt is recorded, which overwrites
+        // what the last read saw. Best-effort, like the write below.
+        if (!dateWriteHandled && (seen.seenRegistration || seen.pageUnchanged)) {
+          await confirmSeenRegistration(pool, {
+            campId: camp.id, runId, seen: seen.seenRegistration, pageUnchanged: seen.pageUnchanged,
+          }).catch((err: unknown) => {
+            console.warn(`[crawl] registration confirm failed for camp ${camp.id} (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
+          });
         }
 
         // Scheduling state, written for every attempt so the queue advances

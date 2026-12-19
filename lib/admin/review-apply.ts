@@ -735,6 +735,30 @@ export async function applyBatchAcceptedClaims(
   return { outcomes, claims };
 }
 
+const SITE_CONFIRMED_NOTES = 'Applied automatically: two reads of the camp’s website, at least half a day apart, showed this registration status.';
+
+/**
+ * A registration status two separate reads of the camp's own page agreed on
+ * (lib/admin/registration-confirm.ts). Every batch-accept check applies
+ * except where the second observation comes from: that read leaves no
+ * proposal of its own, because the open review keeps it from making one.
+ * The suggestion must quote the page.
+ */
+export async function applySiteConfirmedRegistration(
+  pool: Pool,
+  opts: { proposalId: string; actor: string },
+): Promise<BatchAcceptClaimRecord[]> {
+  const field = 'registrationStatus';
+  const proposal = await getProposal(opts.proposalId);
+  const diff = proposal?.proposedChanges[field];
+  if (!proposal || proposal.status !== 'PENDING' || !diff?.excerpt?.trim() || proposal.individualOnly ||
+      proposal.newerFields?.includes(field) || !isBatchSelectableFieldClaim(diff, true, field)) return [];
+  const { claims } = await applyBatchAcceptedFieldsForProposal(pool, {
+    proposal, fields: [field], actor: opts.actor, history: [], notes: SITE_CONFIRMED_NOTES,
+  });
+  return claims;
+}
+
 /**
  * Applies one Proposal's already-validated, already-corroborated field
  * selections inside a single transaction (values, evidence and the
@@ -751,9 +775,10 @@ async function applyBatchAcceptedFieldsForProposal(
     fields: string[];
     actor: string;
     history: readonly ProposalHistoryRow[];
+    notes?: string;
   },
 ): Promise<{ outcomes: BatchAcceptOutcome[]; claims: BatchAcceptClaimRecord[] }> {
-  const { proposal, fields, actor, history } = opts;
+  const { proposal, fields, actor, history, notes = BATCH_ACCEPT_REVIEWER_NOTES } = opts;
   const reviewedAt = new Date().toISOString();
   const client = await pool.connect();
 
@@ -805,7 +830,7 @@ async function applyBatchAcceptedFieldsForProposal(
         reviewedAt,
         proposalCreatedAt: proposal.createdAt,
         extractionModel: proposal.extractionModel,
-        reviewerNotes: BATCH_ACCEPT_REVIEWER_NOTES,
+        reviewerNotes: notes,
         ...(proposalSnapshot ?? {}),
       });
     }
@@ -833,7 +858,7 @@ async function applyBatchAcceptedFieldsForProposal(
       });
       await refreshCampVerificationCacheOnLockedClient(client, proposal.campId);
     }
-    await transitionProposalStatus(client, proposal.id, keepPending, newlyAppliedFields, actor, BATCH_ACCEPT_REVIEWER_NOTES, undefined);
+    await transitionProposalStatus(client, proposal.id, keepPending, newlyAppliedFields, actor, notes, undefined);
 
     // Subsequent reviews use this history to protect newer edits.
     await writeChangeLogs(changeLogs, client);
@@ -861,7 +886,7 @@ async function applyBatchAcceptedFieldsForProposal(
       approvedFields: newlyAppliedFields,
       rejectedFields: [],
       proposedChanges: narrowedChanges,
-      reviewerNotes: BATCH_ACCEPT_REVIEWER_NOTES,
+      reviewerNotes: notes,
       extractionModel: proposal.extractionModel,
       overallConfidence: proposal.overallConfidence,
       finalDecision: !keepPending,
