@@ -1,7 +1,7 @@
 import { listingTitle } from '@/lib/listing-title';
 import type { Camp } from '@/lib/types';
 
-type Named = Pick<Camp, 'organizationName' | 'name'> & Partial<Pick<Camp, 'providerName' | 'city' | 'neighborhood' | 'address'>>;
+type Named = Pick<Camp, 'organizationName' | 'name'> & Partial<Pick<Camp, 'providerName' | 'city' | 'neighborhood' | 'address' | 'namePlaces'>>;
 
 /** The program's title. The provider goes on the line under it (ProviderName). */
 export function ListingName({ camp }: { camp: Named }) {

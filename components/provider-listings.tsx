@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { sessionDateRange } from '@/lib/date-format';
 import { nextSession, orderProviderListings } from '@/lib/provider-listings';
 import { routes } from '@/lib/routes';
+import { ListingName } from '@/components/provider-name';
 import { CAMP_TYPE_LABELS, primaryCampType, type Camp } from '@/lib/types';
 
 const shown = 6;
@@ -16,7 +17,7 @@ function Row({ listing }: { listing: Camp }) {
         className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 hover:bg-pine-50 dark:hover:bg-pine-900/30"
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold wrap-anywhere text-bark-700 dark:text-cream-100">{listing.name}</span>
+          <span className="block font-semibold wrap-anywhere text-bark-700 dark:text-cream-100"><ListingName camp={listing} /></span>
           <span className="block text-sm text-bark-400 dark:text-cream-400">
             {CAMP_TYPE_LABELS[primaryCampType(listing)]} ·{' '}
             {next ? 'Next session ' + sessionDateRange(next.startDate, next.endDate) : 'Dates not posted yet'}

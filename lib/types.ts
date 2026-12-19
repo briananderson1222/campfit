@@ -148,6 +148,8 @@ export interface Camp {
   providerIcon?: string | null;
   /** The provider record's name. Matched against to title a listing, never shown (lib/listing-title.ts). */
   providerName?: string | null;
+  /** Directory places the name mentions, so a "Provider – Place" name is not titled by the place (listing-title.ts). */
+  namePlaces?: string[];
 }
 
 export interface Provider {

@@ -24,7 +24,7 @@ export function DateEvidence({ camp, dates }: { camp: BrowseCamp; dates: BrowseC
 export function TrustPill({ camp, dates }: { camp: BrowseCamp; dates: BrowseCamp['schedules'] }) {
   if (!isTrustDisplayEnabled()) return null;
   return (
-    <PillTip wide pill={<TrustBadge camp={camp} className="badge-contrast" />}>
+    <PillTip wide pill={<TrustBadge inTip camp={camp} className="badge-contrast" />}>
       <ConfidenceNote camp={camp} sessions={dates} />
     </PillTip>
   );
@@ -32,7 +32,7 @@ export function TrustPill({ camp, dates }: { camp: BrowseCamp; dates: BrowseCamp
 
 function datePill(camp: BrowseCamp, dates: BrowseCamp['schedules']) {
   const evidence = dateEvidence(camp, dates);
-  if (evidence.status === 'verified') return <TrustBadge camp={camp} className="badge-contrast" />;
+  if (evidence.status === 'verified') return <TrustBadge inTip camp={camp} className="badge-contrast" />;
   if (!evidence.total) return null;
   if (!evidence.covered)
     return (
