@@ -47,7 +47,11 @@ async function main() {
       });
       await recordBrowserCrawlRun(request.id, run.id);
       await finishBrowserCrawl(request.id);
-      totals.read += request.camps.length;
+      // A camp whose page the browser could not open (a 403, say) is an
+      // error on the run, not a read.
+      const failed = new Set(run.errorLog.map((entry) => entry.campId).filter((id) => request.camps.includes(id))).size;
+      totals.read += request.camps.length - failed;
+      totals.failed += failed;
     } catch (error) {
       totals.failed += request.camps.length;
       // The admin sees why; the public log only counts it.
