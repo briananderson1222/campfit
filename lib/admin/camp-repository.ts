@@ -61,7 +61,7 @@ export async function clearApprovedPageFingerprints(
 }
 
 export const ADMIN_CAMP_EDITABLE_FIELDS: ReadonlySet<string> = new Set([
-  'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails',
+  'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes', 'interestingDetails', 'paymentTerms',
   'campType', 'category', 'campTypes', 'categories', 'registrationStatus', 'registrationOpenDate', 'registrationOpenTime', 'registrationCloseDate',
   'lunchIncluded', 'city', 'neighborhood', 'address', 'state', 'zip',
   'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks', 'programHeading', 'registrationSeason', 'morePages',

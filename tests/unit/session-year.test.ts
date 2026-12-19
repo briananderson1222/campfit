@@ -213,6 +213,34 @@ describe('the nearest heading only', () => {
   });
 });
 
+describe('a session under its own heading', () => {
+  // Shwayder's dates page: each session is headed by its name, under a section heading that states the year.
+  const A = 'June 15th - 27th';
+  const B = 'July 20th - 25th';
+  const SECTIONS = ['## 2027 Session Dates & Rates', '### Session 1A', '2 Weeks', A, '$4000 Standard', '### Session 2B', '1 Week', B, '$2000 Standard',
+    'The balance of the fees is due in full by April 1, 2027.', '## 2026 Application Dates for the 2027 Season', 'Open to All: September 2, 2026'];
+  const both = [...session('2027-06-15', '2027-06-27', A), ...session('2027-07-20', '2027-07-25', B)];
+
+  it('takes the year of the section heading over the session headings, though another section states another year', async () => {
+    const { item } = await extract(SECTIONS, both);
+    expect(item.schedules.map((s) => [s.startDate, s.endDate, s.yearCitation?.excerpt])).toEqual([
+      ['2027-06-15', '2027-06-27', '## 2027 Session Dates & Rates'],
+      ['2027-07-20', '2027-07-25', '## 2027 Session Dates & Rates'],
+    ]);
+  });
+
+  it('is refused when the section itself states another year', async () => {
+    const { item } = await extract([...SECTIONS.slice(0, 5), 'Same weeks as 2026.', ...SECTIONS.slice(5)], both);
+    expect(item.schedules).toEqual([]);
+    expect(yearNote(item)).toContain('the heading over it states none');
+  });
+
+  it('is refused when the section heading states two years', async () => {
+    const { item } = await extract(['## 2026-2027 Session Dates', ...SECTIONS.slice(1)], both);
+    expect(item.schedules).toEqual([]);
+  });
+});
+
 describe('a list written as headings', () => {
   // Every line of a session is a heading, so the heading nearest a date is its label.
   const A = 'Tue., June 15 – Mon., July 12 (28 Days)';

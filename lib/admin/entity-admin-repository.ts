@@ -20,7 +20,7 @@ export type AiActionStatus = 'REQUESTED' | 'CONFIRMED' | 'REJECTED' | 'COMPLETED
 
 export const ASSISTANT_CAMP_UPDATE_FIELDS = new Set([
   'name', 'organizationName', 'providerId', 'websiteUrl', 'description', 'notes',
-  'interestingDetails', 'campType', 'category', 'campTypes', 'categories',
+  'interestingDetails', 'paymentTerms', 'campType', 'category', 'campTypes', 'categories',
   'registrationStatus', 'registrationOpenDate', 'lunchIncluded',
   'city', 'neighborhood', 'address', 'state', 'zip', 'applicationUrl',
   'contactEmail', 'contactPhone', 'socialLinks',
@@ -530,7 +530,7 @@ export class AttestationValidationError extends Error {
 }
 
 const ALLOWED_ATTESTATION_FIELDS: Record<AdminEntityType, readonly string[]> = {
-  CAMP: ['name', 'organizationName', 'description', 'websiteUrl', 'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks', 'interestingDetails', 'city', 'state', 'zip', 'neighborhood', 'address', 'lunchIncluded', 'registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'campTypes', 'categories', 'ageGroups', 'schedules', 'pricing', 'provider'],
+  CAMP: ['name', 'organizationName', 'description', 'websiteUrl', 'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks', 'interestingDetails', 'paymentTerms', 'city', 'state', 'zip', 'neighborhood', 'address', 'lunchIncluded', 'registrationStatus', 'registrationOpenDate', 'registrationCloseDate', 'campTypes', 'categories', 'ageGroups', 'schedules', 'pricing', 'provider'],
   PROVIDER: ['name', 'websiteUrl', 'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks', 'city', 'neighborhood', 'address', 'notes', 'crawlRootUrl', 'people', 'accreditation'],
   PERSON: ['fullName', 'bio', 'contacts'],
 };

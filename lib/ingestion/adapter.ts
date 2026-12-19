@@ -34,6 +34,8 @@ export interface CampInput {
   contactPhone?: string | null;
   socialLinks?: Record<string, string> | null;
   interestingDetails: string | null;
+  /** Deposit and balance terms as the provider states them. */
+  paymentTerms?: string | null;
 
   city: string;
   region: string | null;

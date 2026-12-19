@@ -47,7 +47,7 @@ interface Camp {
   contactEmail?: string | null;
   contactPhone?: string | null;
   socialLinks?: Record<string, string> | null;
-  interestingDetails: string | null; city: string | null; neighborhood: string | null;
+  interestingDetails: string | null; paymentTerms?: string | null; city: string | null; neighborhood: string | null;
   address: string | null; lunchIncluded: boolean | null;
   registrationOpenDate: string | null; registrationOpenTime: string | null; registrationCloseDate: string | null; registrationStatus: string | null;
   registrationSeason?: number | null;
@@ -854,6 +854,7 @@ export function CampEditor({
           <EditableField key={JSON.stringify(["description", camp.description])} campId={camp.id} field="description" label="Description (public)" value={camp.description} type="textarea"
             onAttest={attestProp('description')} isAttested={isAttested('description')} timeline={fieldTimeline.description} />
           <EditableField campId={camp.id} field="interestingDetails" label="Interesting Details (public callout)" value={camp.interestingDetails} type="textarea" timeline={fieldTimeline.interestingDetails} />
+          <EditableField campId={camp.id} field="paymentTerms" label="Payment terms (public: deposit and when the balance is due)" value={camp.paymentTerms ?? null} type="textarea" timeline={fieldTimeline.paymentTerms} />
           <EditableField campId={camp.id} field="notes" label="Internal Notes (admin only — not shown publicly)" value={camp.notes} type="textarea" timeline={fieldTimeline.notes} />
         </dl>
       </div>
