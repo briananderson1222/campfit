@@ -51,6 +51,11 @@
  * "The page" is the page the date is on. A listing read from several pages
  * is one text (page-openings.ts); a year on the camp's main page neither
  * gives nor blocks the year of a date on its dates page.
+ *
+ * The years a section or a page states are the ones in its words. The
+ * addresses its links and pictures point to are left out (`yearsShownIn`):
+ * a picture's upload folder dates the file, not the camp. A session's own
+ * line and a heading are still read whole.
  */
 import { pageSpan } from "./page-openings";
 
@@ -79,7 +84,9 @@ export function statesADate(text: string): boolean {
  *    ("10:00" with the hour 0-23 and minutes 00-59, or "9 am" with the
  *    hour 1-12) interrupts the chain. It also stops at a date written
  *    year first ("2027-06-14") or a complete numeric date after a range
- *    separator ("06/21/2027-06/25/2027");
+ *    separator ("06/21/2027-06/25/2027"), and at an opening bracket, which
+ *    starts an aside and not the rest of a range ("August 20, 2027 (11
+ *    weeks)" states 2027 and not 2011);
  *  - a numeric date's two-digit year ("6/14/26"), an abbreviated year ("Summer
  *    '26") and a fiscal year ("FY27", "FY'27").
  * Any Unicode decimal digit (full-width, Arabic-Indic, Devanagari,
@@ -98,7 +105,7 @@ export function statesADate(text: string): boolean {
  * (`clearYearsIn`); otherwise it is not a year excerpt.
  */
 const FOUR_DIGIT_YEAR_RE = /(?<![\d$£€])((?:19|20)\d{2})(?=\d{1,2}:\d{2}|(?!\d))/g;
-const CHAINED_TWO_DIGITS_RE = /^(?:[^\p{L}\p{N}\n]+|\s*(?:to|through|thru|till|until|and|or|&)\s+)['’‘]?(\d{2})(?!\d)/iu;
+const CHAINED_TWO_DIGITS_RE = /^(?:[^\p{L}\p{N}\n([{]+|\s*(?:to|through|thru|till|until|and|or|&)\s+)['’‘]?(\d{2})(?!\d)/iu;
 const NUMERIC_DATE_SHORT_YEAR_RE = /(?<![\d/])\d{1,2}\/\d{1,2}\/(\d{2})(?![\d/])/g;
 const ABBREVIATED_YEAR_RE = /(?<![A-Za-z\d])['’‘](\d{2})(?![\d'’])/g;
 const FISCAL_YEAR_RE = /(?<![A-Za-z])FY[\s'’‘\-‐‑‒–—―−]*(\d{2})(?!\d)/gi;
@@ -326,6 +333,21 @@ function isHeading(text: string): boolean {
   return /^#{1,6}\s/.test(text.trimStart());
 }
 
+/**
+ * Text without the addresses its links and pictures point to. An address is
+ * not something the page says to a reader: a picture's upload folder
+ * ("/uploads/2026/10/") dates the file, and a file name may hold any digits.
+ * What a link shows ("[2026 dates](...)") stays.
+ */
+function withoutAddresses(text: string): string {
+  return text.replace(/\]\((?:[^()\n]|\([^()\n]*\))*\)/g, "]()");
+}
+
+/** Every year a stretch of the page states to a reader: its own words, not its links' addresses. */
+function yearsShownIn(text: string): Set<number> {
+  return yearsStatedIn(withoutAddresses(text));
+}
+
 /** A line's text without surrounding space, with the exact locator of what is kept. */
 function lineCitation(text: string, line: Line): YearCitation {
   const raw = text.slice(line.start, line.end);
@@ -432,7 +454,7 @@ export function sessionYearFromPage(
       }
     }
     const sectionYears = new Set<number>();
-    for (let index = heading + 1; index < sectionEnd; index++) for (const y of yearsStatedIn(lineText(index))) sectionYears.add(y);
+    for (let index = heading + 1; index < sectionEnd; index++) for (const y of yearsShownIn(lineText(index))) sectionYears.add(y);
     sectionYears.delete(stated);
     if (sectionYears.size > 0) {
       return { ok: false, why: `the heading over it states ${stated}, but the text under that heading also states ${yearList(sectionYears)}; which one applies is not settled` };
@@ -456,7 +478,7 @@ export function sessionYearFromPage(
     if (over >= 0 && stated?.size === 1 && level(over) <= highest) {
       const only = [...stated][0]!;
       const others = new Set<number>();
-      for (let index = over + 1; index <= lastCovered; index++) for (const y of yearsStatedIn(lineText(index))) others.add(y);
+      for (let index = over + 1; index <= lastCovered; index++) for (const y of yearsShownIn(lineText(index))) others.add(y);
       others.delete(only);
       if (others.size === 0) {
         if (only !== year) return { ok: false, why: `its year (${year}) is not the year the heading over its list ("${lineText(over).trim()}") states (${only})` };
@@ -481,7 +503,7 @@ export function sessionYearFromPage(
         if (isHeading(lineText(index)) && level(index) <= level(parent)) { sectionEnd = index; break; }
       }
       const others = new Set<number>();
-      for (let index = parent + 1; index < sectionEnd; index++) for (const y of yearsStatedIn(lineText(index))) others.add(y);
+      for (let index = parent + 1; index < sectionEnd; index++) for (const y of yearsShownIn(lineText(index))) others.add(y);
       others.delete(only);
       if (others.size === 0) {
         if (only !== year) return { ok: false, why: `its year (${year}) is not the year the heading over its section ("${lineText(parent).trim()}") states (${only})` };
@@ -490,7 +512,7 @@ export function sessionYearFromPage(
     }
   }
 
-  const pageYears = yearsStatedIn(preparedText.slice(span.start, span.end));
+  const pageYears = yearsShownIn(preparedText.slice(span.start, span.end));
   if (pageYears.size === 0) return { ok: false, why: "no text on the page states a year" };
   if (pageYears.size > 1) {
     return { ok: false, why: `the page states ${pageYears.size} different years (${yearList(pageYears)}) and the heading over it states none; which one applies is not settled` };

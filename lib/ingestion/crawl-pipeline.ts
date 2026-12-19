@@ -36,12 +36,12 @@ import { CRAWLABLE_SQL, DUE_SQL, PENDING_SQL, REGISTRATION_ENDED_SQL, STALE_REVI
 import { getPool } from '@/lib/db';
 import type { ExtractionProvider } from '@kontourai/traverse';
 import type { FetchSourceOptions, SnapshotStore } from '@kontourai/traverse/fetch';
-import { runTraverseRecrawlForCamp } from './traverse-recrawl-adapter';
+import { OUT_OF_ANSWER_TIME, runTraverseRecrawlForCamp } from './traverse-recrawl-adapter';
 import { runLookoutRecrawlForCamp } from './lookout-check-adapter';
 import { canCheckProviderPage, checkProviderPage } from './provider-drift';
 import type { TraverseRecrawlResult } from './traverse-recrawl-adapter';
 import { budgetHistory } from '@/lib/admin/budget-history';
-import { largestLimit, responseLimit, smallerPartSize, type Attempt, type Sample } from './response-budget';
+import { largestLimit, partsFor, readInPartsTimeMs, readTimeMs, responseLimit, smallerPartSize, type Attempt, type Sample } from './response-budget';
 import { usage } from './meter-extraction';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { crawlStore, crawlModel, crawlSettings } from './crawl-setup';
@@ -775,7 +775,9 @@ async function runKnownCampStrategy(
           let budget:Attempt = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0};
           // Answers cut off at a smaller limit earlier in this same read.
           const cutOff: Attempt[] = [];
-          let partSize: number | undefined;
+          // A page whose last read needed parts, or ran out of time whole, starts in parts.
+          let partSize: number | undefined = mode === 'auto' && !facts ? partsFor(history,camp.websiteUrl,model,focused) : undefined;
+          if (partSize) budget.partSize = partSize;
           let result: TraverseRecrawlResult;
           for (;;) {
           if (!datesOnly && !providers.has(limit))
@@ -815,7 +817,7 @@ async function runKnownCampStrategy(
                 priorContentFingerprint: skipEligibleFingerprint(camp, options.forceExtract === true || (!!options.retryUrls && options.trigger !== 'SCHEDULED') || !!options.staleReviewsOnly),
                 askAgain: options.forceExtract === true,
                 ...(options.finishBy !== undefined
-                  ? { extractionTimeoutMs: Math.max(10_000, Math.min(150_000, options.finishBy - Date.now() - 20_000)) } : {}),
+                  ? { extractionTimeoutMs: Math.max(10_000, Math.min(partSize ? readInPartsTimeMs : readTimeMs, options.finishBy - Date.now() - 20_000)) } : {}),
               }));
             // A cut-off answer is thrown away whole, so what it cost bought
             // nothing, and it does not say how much room the page needs.
@@ -823,11 +825,18 @@ async function runKnownCampStrategy(
             // answer used becomes the page's known size for later reads.
             // Still cut off with the most room there is: the page holds more
             // than one answer can carry. Read it once more in parts.
-            if (mode !== 'auto' || facts || !budget.cutoffs || (limit >= largestLimit && partSize)) break;
+            // An answer that did not come in the time a read is given says
+            // the same: the page is a price grid or a catalogue, and a longer
+            // wait would only end at the limit. Parts are short answers sent
+            // several at a time. A read already in parts has nothing left to try.
+            const outOfTime = !result.ok && result.error === OUT_OF_ANSWER_TIME;
+            if (outOfTime) budget.timedOut = true;
+            const again = budget.cutoffs ? !(limit >= largestLimit && partSize) : outOfTime && !partSize;
+            if (mode !== 'auto' || facts || !again) break;
             // No time for another pass: keep what this one gave.
             if (options.finishBy !== undefined && Date.now() + TIME_TO_RETRY_MS > options.finishBy) break;
             cutOff.unshift(budget);
-            if (limit >= largestLimit) partSize = smallerPartSize;
+            if (limit >= largestLimit || outOfTime) partSize = smallerPartSize;
             limit = largestLimit;
             budget = {model,limit,focused,mode,calls:0,cutoffs:0,reported:0,tokens:0,peak:0,errors:0,...(partSize ? {partSize} : {})};
           }

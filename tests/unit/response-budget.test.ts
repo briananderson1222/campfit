@@ -102,3 +102,16 @@ it('counts only the latest recommendation per page and profile', () => {
   expect(budgetSuggestions([sample({ limit: 4096 }), limited])).toEqual([]);
   expect(budgetSuggestions([sample(), limited])).toEqual([{ model: 'glm-5.2', focused: false, from: 2048, to: 4096, pages: 1 }]);
 });
+it('starts a page in parts when its last read was in parts or ran out of time', async () => {
+  const { partsFor, smallerPartSize } = await import('@/lib/ingestion/response-budget');
+  // History is newest first: only the last read of the page counts.
+  expect(partsFor([sample({ partSize: smallerPartSize })], 'one', 'glm-5.2', false)).toBe(smallerPartSize);
+  expect(partsFor([sample({ timedOut: true })], 'one', 'glm-5.2', false)).toBe(smallerPartSize);
+  expect(partsFor([sample(), sample({ timedOut: true })], 'one', 'glm-5.2', false)).toBeUndefined();
+  // Another page, model or schema, or a read that made no call, says nothing.
+  expect(partsFor([sample({ timedOut: true })], 'other', 'glm-5.2', false)).toBeUndefined();
+  expect(partsFor([sample({ timedOut: true })], 'one', 'glm-5.4', false)).toBeUndefined();
+  expect(partsFor([sample({ timedOut: true })], 'one', 'glm-5.2', true)).toBeUndefined();
+  expect(partsFor([sample({ timedOut: true, calls: 0 }), sample()], 'one', 'glm-5.2', false)).toBeUndefined();
+  expect(partsFor([], 'one', 'glm-5.2', false)).toBeUndefined();
+});

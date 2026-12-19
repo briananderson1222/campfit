@@ -66,6 +66,8 @@ import { withholdDecidedChanges, type DecidedFieldSource, type KeptField } from 
 import type { IngestionSourceConfig } from "./sources";
 import { pageAt } from "./page-openings";
 import { readingPagesApart } from "./pages-apart";
+import { partsAtOnce, readInPartsTimeMs, readTimeMs } from "./response-budget";
+import { askingAgainWhenUnanswered } from "./ask-again";
 import { MAX_MORE_PAGES, pageKey } from "@/lib/admin/more-pages-input";
 
 
@@ -100,8 +102,9 @@ export interface TraverseRecrawlOptions {
   responseLimit?: number;
   /**
    * Read the page in parts of at most this many characters. Set only after
-   * the whole page's answer was cut off at the largest limit: a dense page
-   * needs more answers, not a longer one.
+   * the whole page's answer was cut off at the largest limit, or did not
+   * come in the time a read is given: a dense page needs more answers, not
+   * a longer one.
    */
   partSize?: number;
   /** Only within one refresh, never between jobs. */
@@ -479,12 +482,26 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   // so it may only fill a listing that has none.
   // On a page of numbered sessions, an item that only names the camp is its heading, not a session.
   const heading = (item: AssembledItem) => numberedSessions.length >= 2 && !session(item);
-  const unread = !repeated && named.some(item => !heading(item) && !item.schedules.length && !item.partialSchedules?.length);
+  // A page may state a session twice: in a list, and again in a table under
+  // it. The two come back as two items of one name. When the dates of one
+  // could not be read, the session is not missing: the other gave it. Only
+  // when every date the unread one gave is a date of that session.
+  const statedAgain = (item: AssembledItem) => {
+    const gave = item.refusedValues.schedules ?? [];
+    const name = normalizeItemName(String(item.scalars.name!.candidateValue));
+    const days = new Set(named.filter(other => other !== item && normalizeItemName(String(other.scalars.name!.candidateValue)) === name)
+      .flatMap(other => other.schedules.flatMap(row => [row.startDate, row.endDate])));
+    return gave.length > 0 && gave.every(day => days.has(day)) ? named.find(other => other !== item && other.schedules.length > 0
+      && normalizeItemName(String(other.scalars.name!.candidateValue)) === name) : undefined;
+  };
+  const dateless = (item: AssembledItem) => !item.schedules.length && !item.partialSchedules?.length;
+  const unread = !repeated && named.some(item => !heading(item) && dateless(item) && !statedAgain(item));
   const partial = unread || named.some(item => item.partialSchedules?.length);
   // A fee under a named session is that session's. Fees read under only some
   // of the sessions are a short list, and approving it would replace the
-  // listing's fees with it.
-  const sessionItems = named.filter(item => !heading(item));
+  // listing's fees with it. A session stated twice is one session, and its
+  // fees are the ones beside the dates that were read, when any are.
+  const sessionItems = named.filter(item => !heading(item) && !(dateless(item) && statedAgain(item)));
   const priced = sessionItems.filter(item => item.pricing.length).length;
   const shortFees = !repeated && priced > 0 && priced < sessionItems.length;
   const note = repeated
@@ -504,7 +521,7 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     ...(partial ? { partialSchedules: union(named.map((item, index) => item.partialSchedules ?? sessions[index])) } : {}),
     // A fee under a named session is that session's fee. Say whose it is,
     // and which of its rates it is ("Session 1A · Standard" for "$4000 Standard").
-    pricing: shortFees || withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => item.pricing.map(row =>
+    pricing: shortFees || withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => (dateless(item) && statedAgain(item)?.pricing.length ? [] : item.pricing).map(row =>
       repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${feeTierName(row.label) || plainLabel(row.label)}`.slice(0, 160) }))),
       row => [row.displayLabel ?? plainLabel(row.label), row.amount, row.unit]),
     // A type or category named in three parts of the page is still one.
@@ -797,6 +814,9 @@ export function selectAcrossPages(
   return { selection: { item: merged }, listPages, unmatched };
 }
 
+/** What a read reports when the time it is given ran out before the model had answered. */
+export const OUT_OF_ANSWER_TIME = "No usable answer. The model ran out of time.";
+
 type FieldProposalOf = NonNullable<AssembledItem["scalars"][keyof AssembledItem["scalars"]]>;
 
 /** A heading staff copied from the provider's page, or nothing usable. */
@@ -1014,12 +1034,14 @@ export async function runTraverseRecrawlForCamp(
   // clock on the first model call so fetch failures remain distinguishable.
   let deadline: AbortSignal | undefined;
   // Each page of a listing is read as it would be alone (pages-apart.ts).
-  const model = morePages.length ? readingPagesApart(opts.provider) : opts.provider;
+  // A part answered in words is asked once more (ask-again.ts), each page on its own.
+  const asked = opts.partSize ? askingAgainWhenUnanswered(opts.provider) : opts.provider;
+  const model = morePages.length ? readingPagesApart(asked) : asked;
   const fetchResult = cached ?? await runTraverseFetchAndAssemble(src, {
     provider: {
       name: opts.provider.name,
       async extract(input) {
-        deadline ??= AbortSignal.timeout(opts.extractionTimeoutMs ?? 150_000);
+        deadline ??= AbortSignal.timeout(opts.extractionTimeoutMs ?? (opts.partSize ? readInPartsTimeMs : readTimeMs));
         const signal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline;
         signal.throwIfAborted();
         return model.extract({ ...input, signal });
@@ -1038,7 +1060,9 @@ export async function runTraverseRecrawlForCamp(
     // RENDER). Reuses `opts.store` (the existing filesystem SnapshotStore) for
     // the prior-snapshot validator lookup; no new cache.
     revalidate: true,
-    ...(opts.partSize ? { chunkSize: opts.partSize } : {}),
+    // A page read in parts is a dozen short answers. Sent one at a time they
+    // outlast the time one read is given, so several go at once.
+    ...(opts.partSize ? { chunkSize: opts.partSize, partsAtOnce } : {}),
     selectProvider: venue ? venueProgramProvider : reviewed ? priorGuideProvider : undefined,
     priorContentFingerprint: opts.priorContentFingerprint ?? null,
     fetchOptions: opts.fetchOptions,
@@ -1054,7 +1078,7 @@ export async function runTraverseRecrawlForCamp(
   if (deadline?.aborted) {
     // Never offer a partial replacement, even if earlier chunks succeeded.
     fetchResult.ok = false;
-    fetchResult.extractionError = "No usable answer. The model ran out of time.";
+    fetchResult.extractionError = OUT_OF_ANSWER_TIME;
     delete fetchResult.contentFingerprint;
   }
   if (!cached) cache?.set(key, fetchResult);
