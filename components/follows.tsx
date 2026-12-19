@@ -235,7 +235,7 @@ export function WatchDates({
       <div className={compact ? 'flex flex-wrap items-center gap-x-5 gap-y-2' : 'flex flex-wrap items-center gap-x-4 gap-y-1 max-sm:w-full'}>
         {!compact && updates && (
           <a
-            className="inline-flex items-center gap-1 min-h-11 font-semibold text-pine-700 hover:underline dark:text-pine-200"
+            className="max-sm:hidden inline-flex items-center gap-1 min-h-11 font-semibold text-pine-700 hover:underline dark:text-pine-200"
             href="#session-heading"
           >
             View sessions <ChevronRight aria-hidden size={16} />

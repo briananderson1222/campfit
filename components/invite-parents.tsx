@@ -8,7 +8,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 
 type Choice = { name: string; slug: string };
 
-export function InviteParents({ camps, fromSaved = false }: { camps: Choice[]; fromSaved?: boolean }) {
+export function InviteParents({ camps, fromSaved = false, shortOnPhone = false }: { camps: Choice[]; fromSaved?: boolean; shortOnPhone?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const ready = useHydrated();
   const [chosen, setChosen] = useState<string[]>([]);
@@ -60,7 +60,7 @@ export function InviteParents({ camps, fromSaved = false }: { camps: Choice[]; f
   return (
     <>
       <button type="button" disabled={!ready} onClick={open} className="btn-secondary min-h-11">
-        <UserPlus className="size-4" /> Invite a friend
+        <UserPlus className="size-4" /> Invite<span className={shortOnPhone ? "max-sm:sr-only" : undefined}> a friend</span>
       </button>
       <dialog ref={dialog} aria-labelledby="invite-title"
         className="fixed m-auto max-h-[85dvh] w-[min(28rem,92vw)] rounded-3xl p-5 sm:p-6 bg-cream-50 text-bark-600 dark:bg-bark-700 dark:text-cream-100 shadow-xl backdrop:bg-black/45">

@@ -61,7 +61,24 @@ const ORGANIZATION_SQL = `COALESCE((
     GROUP BY trim(o."organizationName") ORDER BY count(*) DESC, trim(o."organizationName") LIMIT 1
   ), NULLIF(trim(c."organizationName"), ''))`;
 
+// Every place the directory knows: cities, each neighborhood ("Virginia
+// Village and Central Park" is two), and street names ("1500 S Broadway").
+// A listing carries the ones its name mentions (listing-title.ts).
+const NAME_KEY = (column: string) => `lower(regexp_replace(replace(${column}, '&', 'and'), '[^[:alnum:]]', '', 'g'))`;
+const DIRECTORY_PLACES_SQL = `directory_places AS MATERIALIZED (
+    SELECT DISTINCT place, ${NAME_KEY('place')} AS key FROM (
+      SELECT trim(part) AS place FROM "Camp" d, LATERAL regexp_split_to_table(
+        concat_ws('|', d.city, d.neighborhood,
+          regexp_replace(split_part(d.address, ',', 1), '^[[:space:]]*[0-9]+[[:alpha:]]?[[:space:]]+([NSEW]\\.?[[:space:]]+)?', '')),
+        '[[:space:]]+and[[:space:]]+|[|,/()]') AS part
+      WHERE d."archivedAt" IS NULL
+    ) parts WHERE length(place) > 2 AND place !~ '^[0-9]'
+  )`;
+const NAME_PLACES_SQL = `ARRAY(SELECT dp.place FROM directory_places dp
+    WHERE length(dp.key) > 2 AND strpos(${NAME_KEY('c.name')}, dp.key) > 0 ORDER BY dp.place)`;
+
 const CAMPS_WITH_RELATIONS_SQL = `
+  WITH ${DIRECTORY_PLACES_SQL}
   SELECT
     c.id, c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, NULL::text AS notes, c."campType", c.category,
     c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
@@ -69,6 +86,7 @@ const CAMPS_WITH_RELATIONS_SQL = `
     c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
     c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", ${ORGANIZATION_SQL} AS "organizationName", c."providerId",
     (SELECT NULLIF(trim(p.name), '') FROM "Provider" p WHERE p.id = c."providerId") AS "providerName",
+    ${NAME_PLACES_SQL} AS "namePlaces",
     c."campTypes", c."categories", c.state, c.zip,
     c."communitySlug", ${COMMUNITY_LABEL_SQL} AS "displayName",
     c."registrationOpenDate"::text AS "registrationOpenDate",

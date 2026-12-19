@@ -82,7 +82,9 @@ describe('trust pill note', () => {
     const verified = { ...camp, dataConfidence: 'VERIFIED' as const, lastVerifiedAt: new Date().toISOString() };
     const { container, getByRole } = render(createElement(DateEvidence, { camp: verified, dates: sessions }));
     expect(container.querySelector('[data-trust=verified]')).not.toBeNull();
-    const pill = getByRole('button', { expanded: false });
+    // The pill is named by what it shows, and its note is the only tooltip.
+    const pill = getByRole('button', { name: /^Verified/, expanded: false });
+    expect(container.querySelector('[data-trust=verified]')?.getAttribute('title')).toBeNull();
     fireEvent.click(pill);
     expect(pill.getAttribute('aria-expanded')).toBe('true');
     expect(document.body.textContent).toContain('Staff verified the listing and session details');

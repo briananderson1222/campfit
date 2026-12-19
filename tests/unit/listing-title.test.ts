@@ -30,6 +30,16 @@ describe('listingTitle', () => {
       .toEqual({ title: 'Ta Da Gymnastics • Broadway', provider: null });
   });
 
+  it('keeps a name whose rest is a place the directory knows, even when this listing does not say so', () => {
+    expect(title('Camp Galileo – Lowry', { organizationName: 'Camp Galileo', city: 'Denver', namePlaces: ['Denver', 'Lowry'] }))
+      .toEqual({ title: 'Camp Galileo – Lowry', provider: null });
+    expect(title('Ta Da Gymnastics • Broadway', { organizationName: 'Ta Da Gymnastics', namePlaces: ['Broadway'] }))
+      .toEqual({ title: 'Ta Da Gymnastics • Broadway', provider: null });
+    // A place inside a program's name is not the whole rest: it is still the program.
+    expect(title('Colorado Mountain Club – Moab Adventure', { organizationName: 'Colorado Mountain Club', namePlaces: ['Moab'] }))
+      .toEqual({ title: 'Moab Adventure', provider: 'Colorado Mountain Club' });
+  });
+
   it('never splits on a sub-brand or a provider record it does not match exactly', () => {
     expect(title('Avid4 Blue Sky • 1 Week, Grades 1–2', { providerName: 'Avid4', organizationName: 'Avid4 Adventure' }))
       .toEqual({ title: 'Avid4 Blue Sky • 1 Week, Grades 1–2', provider: 'Avid4 Adventure' });

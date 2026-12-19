@@ -10,6 +10,12 @@ type Named = {
   city?: string | null;
   neighborhood?: string | null;
   address?: string | null;
+  /**
+   * Places anywhere in the directory (cities, neighborhoods, streets) that the
+   * name mentions: "Lowry" in "Camp Galileo – Lowry" even when this listing's
+   * own neighborhood is blank. Matched whole, so "Moab Adventure" stays a program.
+   */
+  namePlaces?: readonly string[] | null;
 };
 
 const SEPARATOR = /\s+[•·–—|-]\s+/;
@@ -23,7 +29,8 @@ export function nameKey(text: string) {
  * The program title and the provider line. A name written "Provider – Program"
  * or "Program · Provider" is split when that part names the provider exactly
  * (its organization or provider record), and the rest is more than the place
- * it meets ("Swimming Simply – Wheat Ridge" stays whole). The provider line is
+ * it meets ("Swimming Simply – Wheat Ridge" and "Camp Galileo – Lowry" stay
+ * whole). The provider line is
  * left out when the title already says it.
  */
 export function listingTitle(camp: Named): { title: string; provider: string | null } {
@@ -41,6 +48,7 @@ export function listingTitle(camp: Named): { title: string; provider: string | n
     ] as const) {
       const restKey = nameKey(rest);
       const atPlace = places.some((place) => restKey === place || restKey.startsWith(place)) ||
+        (camp.namePlaces ?? []).some((place) => nameKey(place) === restKey) ||
         (!!camp.address && restKey.length > 3 && nameKey(camp.address).includes(restKey));
       if (owners.includes(nameKey(brand)) && restKey && !atPlace) {
         return { title: rest, provider: organization ?? brand.trim() };

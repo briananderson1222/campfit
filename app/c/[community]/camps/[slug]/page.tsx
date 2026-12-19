@@ -215,12 +215,14 @@ export default async function CommunityDetailPage(
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 text-sm text-bark-500 dark:text-cream-300">
           {(camp.address || venueLabel(camp)) && (
-            <span className="inline-flex min-h-11 flex-wrap items-center gap-1.5 sm:min-h-8">
-              <MapPin className="w-4 h-4 shrink-0 text-pine-500" aria-hidden />
-              {camp.address || venueLabel(camp)}
-              {camp.address && venueCity(camp) && /\d/.test(camp.address) && <a className="underline" target="_blank" rel="noreferrer"
-                href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
-                  encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a>}
+            <span className="inline-flex min-h-11 items-start gap-1.5 py-2.5 sm:min-h-8 sm:py-1.5">
+              <MapPin className="mt-0.5 w-4 h-4 shrink-0 text-pine-500" aria-hidden />
+              <span className="min-w-0">
+                {camp.address || venueLabel(camp)}
+                {camp.address && venueCity(camp) && /\d/.test(camp.address) && <>{" · "}<a className="whitespace-nowrap underline" target="_blank" rel="noreferrer"
+                  href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
+                    encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a></>}
+              </span>
             </span>
           )}
           {summary.hours && (
@@ -259,10 +261,10 @@ export default async function CommunityDetailPage(
             <ExternalLink className="w-4 h-4" aria-hidden />
           </a>
         )}
-        <div className="mt-3 grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap max-sm:[&>button:last-of-type]:col-span-2 [&>button]:min-h-11 [&>button]:rounded-2xl">
+        <div className="mt-3 grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap [&>button]:min-h-11 [&>button]:rounded-2xl max-sm:[&>button]:px-2">
           <SaveButton campId={camp.id} size="lg" showLabel />
           <CompareButton slug={camp.slug} className="justify-center text-sm" />
-          <InviteParents camps={[{ name: camp.name, slug: camp.slug }]} />
+          <InviteParents shortOnPhone camps={[{ name: camp.name, slug: camp.slug }]} />
         </div>
       </header>
       {/* Main content grid */}
@@ -274,10 +276,13 @@ export default async function CommunityDetailPage(
               <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
                 Sessions
               </h2>
-              <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
-                {trust.verified ? trust.detail : "Check with the provider for available spots in each session."}
-                {everySession.some(s => s.booking) && " “Bookable” means the provider’s calendar offered the session when CampFit last read it. It can fill at any time."}
-              </p>
+              {/* What was verified is on the header's Verified pill; say here only what a family must still check. */}
+              {(!trust.verified || everySession.some(s => s.booking)) && (
+                <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
+                  {!trust.verified && "Check with the provider for available spots in each session."}
+                  {everySession.some(s => s.booking) && " “Bookable” means the provider’s calendar offered the session when CampFit last read it. It can fill at any time."}
+                </p>
+              )}
               {sessionGroups(everySession, camp.name).map((group) => (
                 <div key={group.program ?? ""}>
                   {group.program && (

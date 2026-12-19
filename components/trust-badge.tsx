@@ -26,12 +26,15 @@ export function TrustBadge({
   variant = "badge",
   className,
   display,
+  inTip = false,
 }: {
   camp: TrustBadgeCamp;
   variant?: "badge" | "dot";
   className?: string;
   /** Canonical ClaimStore projection, composed at a server read boundary. */
   display?: TrustDisplay;
+  /** Inside a PillTip, whose note explains it: the visible label is the name, with no browser tooltip on top. */
+  inTip?: boolean;
 }) {
   if (!isTrustDisplayEnabled()) return null;
 
@@ -77,14 +80,12 @@ export function TrustBadge({
           : "bg-amber-50 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300",
         className,
       )}
-      title={status.accessibleName}
-      role="img"
-      aria-label={status.accessibleName}
+      {...(!inTip && { title: status.accessibleName, role: "img", "aria-label": status.accessibleName })}
       data-trust={verified ? "verified" : "unverified"}
       data-evidence-state={status.evidenceState}
       data-trust-origin={status.trustOrigin}
     >
-      <Icon className="w-3 h-3" />
+      <Icon className="w-3 h-3" aria-hidden />
       {status.label}
     </span>
   );
