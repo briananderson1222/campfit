@@ -942,6 +942,19 @@ function textUnderEachSession(
 const NOT_A_SESSION_RATE = /\b(?:per|each|every|weekly|daily|hourly|monthly|weeks?|days?|hours?|months?|nights?|deposit|registration|materials?|supply|supplies|lunch|extended|aftercare|before care|after care|discount|sibling|early|late|from|starting|up to|payment|installment)\b|\//i;
 
 /**
+ * The tier a fee's own text names once its amount is taken out: "$6015
+ * Standard" is the Standard rate, "$5215 Temple Emanuel Member" the member
+ * rate. Empty when the text states more or fewer than one amount, names
+ * nothing else, or names a period, an extra, a part payment or a discount.
+ */
+export function feeTierName(excerpt: string): string {
+  const text = plainLabel(excerpt);
+  if (dollarAmounts(text) !== 1) return "";
+  const name = text.replace(/\$\s*\d[\d,]*(?:\.\d{2})?/, "").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").trim();
+  return name && !NOT_A_SESSION_RATE.test(name) ? name : "";
+}
+
+/**
  * Rates a page lists under each session, more than one a session: "Session 1
  * ... Rates $6015 Standard $5215 Temple Emanuel Member". A session's rates
  * count only when every dollar amount under it was read as a fee with no
@@ -965,13 +978,11 @@ function sessionTiers(
     const at = /^chars:(\d+)-\d+$/.exec(stated.locator);
     const session = at ? under.findIndex((block) => Number(at[1]) >= block.from && Number(at[1]) < block.to) : -1;
     if (session < 0) continue;
-    const text = plainLabel(stated.excerpt);
-    const name = text.replace(/\$\s*\d[\d,]*(?:\.\d{2})?/, "").replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").trim();
-    bySession.set(session, [...(bySession.get(session) ?? []), { row, name: dollarAmounts(text) === 1 ? name : "" }]);
+    bySession.set(session, [...(bySession.get(session) ?? []), { row, name: feeTierName(stated.excerpt) }]);
   }
   const tiered = [...bySession].filter(([session, fees]) =>
     fees.length >= 2 && dollarAmounts(under[session]!.text) === fees.length &&
-    fees.every((fee) => fee.name && !NOT_A_SESSION_RATE.test(fee.name)) &&
+    fees.every((fee) => fee.name) &&
     new Set(fees.map((fee) => fee.name.toLowerCase())).size === fees.length);
   if (!tiered.length) return none;
   if (tiered.length < sessions) {

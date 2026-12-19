@@ -25,7 +25,7 @@ export type CaseScore = {
   repeated: number;
 };
 
-const TEXT = new Set(['description', 'interestingDetails', 'name']);
+const TEXT = new Set(['description', 'interestingDetails', 'paymentTerms', 'name']);
 const LISTS: Partial<Record<string, (row: Record<string, unknown>) => string>> = {
   schedules: (row) => `${day(row.startDate)}|${day(row.endDate) || day(row.startDate)}`,
   pricing: (row) => `${Number(row.amount)}|${row.unit ?? ''}`,

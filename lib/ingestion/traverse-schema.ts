@@ -173,6 +173,11 @@ export const CAMP_TARGET_SCHEMA: TargetFieldSchema[] = [
     description: "Any additional notable detail about THIS camp/program worth surfacing to a parent (e.g. a unique offering, notable instructor, or amenity) that isn't captured by the other fields.",
   },
   {
+    path: "items[].paymentTerms",
+    type: "string",
+    description: "How a family pays for THIS camp/program, when the page states it: the deposit due at registration (its amount, per camper or per session, and whether it is refundable) and when the balance is due. Copy the page's terms in one or two sentences. Not tuition itself, and not discounts.",
+  },
+  {
     path: "items[].schedules[].startDate",
     type: "date",
     description: "One session's start date (ISO YYYY-MM-DD if possible) for THIS camp. A camp with multiple sessions gets multiple schedules[] entries — do not merge separate sessions into one date range.",
@@ -255,6 +260,7 @@ export const CAMP_FIELD_HINTS: Record<string, string> = {
   "items[].pricing[].amount": "Omit deposits and installment payments. Report the numeric dollar amount only, without the '$' sign or any unit suffix (the unit goes in pricing[].unit).",
   "items[].pricing[].unit": "Pair each unit with the SAME price entry's amount, from the same excerpt (e.g. '$450 per session' -> PER_SESSION). Do not assume PER_WEEK.",
   "items[].name": "Keep fieldPath as declared. Use pathIndices [program] for the name and [program, row] for each session, age group or fee, counting from zero. Separate summer, winter and school breaks, and separate counselor training from camper sessions. Keep dates and fees with their program. Use the same item index for every field of that program.",
+  "items[].paymentTerms": "Quote the sentences that state the deposit and the balance due date together, as written (e.g. 'Registration must be accompanied by a non-refundable deposit of $350, per camper, per session. The balance of the fees is due in full by April 1, 2027.'). Leave unset when the page states neither.",
   "items[].state": "Must be a 2-letter US state abbreviation only (e.g. 'CO'), not a full state name.",
   "items[].zip": "Must be a 5-digit US zip code only.",
   "items[].registrationOpenDate": "Quote the full registration opening date including its own year. Omit if the year is missing. Never borrow the year from session dates or another deadline.",
@@ -278,7 +284,7 @@ export const SCALAR_SCHEMA_PATHS = [
   "name", "organizationName", "description", "category", "registrationStatus",
   "registrationOpenDate", "registrationCloseDate", "lunchIncluded",
   "applicationUrl", "websiteUrl", "contactEmail", "contactPhone",
-  "city", "neighborhood", "address", "state", "zip", "interestingDetails",
+  "city", "neighborhood", "address", "state", "zip", "interestingDetails", "paymentTerms",
 ] as const;
 
 export type ScalarSchemaPath = (typeof SCALAR_SCHEMA_PATHS)[number];

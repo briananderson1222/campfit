@@ -22,7 +22,7 @@ export const CAMP_SCALAR_FIELDS: readonly string[] = [
   'name', 'organizationName', 'description', 'campType', 'category', 'registrationStatus',
   'registrationOpenDate', 'registrationCloseDate', 'lunchIncluded', 'address', 'neighborhood', 'city',
   'websiteUrl', 'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks',
-  'interestingDetails', 'state', 'zip',
+  'interestingDetails', 'paymentTerms', 'state', 'zip',
 ];
 
 /** Relation fields (`FieldDiff.new` is an array of child rows) and the table each one replaces. */

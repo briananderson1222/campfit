@@ -320,8 +320,8 @@ describe("repeated single-program headings on long pages", () => {
         name("a", 1, "Winter Camp B"), fact("a", 1, "items[].pricing[].amount", 300, "$300 Standard", 0), fact("a", 1, "items[].pricing[].unit", "PER_SESSION", "$300 Standard", 0),
       ]);
       expect(combineOwnPageItems(priced, "Winter Camp")!.pricing).toMatchObject([
-        { amount: 225, label: "$225 Standard", displayLabel: "Winter Camp A · $225 Standard" },
-        { amount: 300, label: "$300 Standard", displayLabel: "Winter Camp B · $300 Standard" },
+        { amount: 225, label: "$225 Standard", displayLabel: "Winter Camp A · Standard" },
+        { amount: 300, label: "$300 Standard", displayLabel: "Winter Camp B · Standard" },
       ]);
       expect(item.schedules.map(row => [row.displayLabel, row.startDate, row.endDate])).toEqual([
         ["Winter Camp A", "2026-12-21", "2026-12-23"],

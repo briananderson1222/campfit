@@ -113,6 +113,11 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
     lines.push(``);
   }
 
+  if (camp.paymentTerms) {
+    lines.push(`**Payment:** ${camp.paymentTerms}`);
+    lines.push(``);
+  }
+
   if (camp.interestingDetails) {
     lines.push(`> ${camp.interestingDetails}`);
     lines.push(``);

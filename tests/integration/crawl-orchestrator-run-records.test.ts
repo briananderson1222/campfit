@@ -364,8 +364,8 @@ describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () =
       { id: 'schedule-b', label: 'Value B', startDate: '2000-06-08', endDate: '2000-06-12', startTime: null, endTime: null, earlyDropOff: null, latePickup: null },
     ]);
     expect(hydrated!.pricing).toEqual([
-      { id: 'price-a', label: 'Value A', amount: 100, unit: 'PER_WEEK', durationWeeks: null, ageQualifier: null, discountNotes: null },
-      { id: 'price-b', label: 'Value B', amount: 200, unit: 'PER_WEEK', durationWeeks: null, ageQualifier: null, discountNotes: null },
+      { id: 'price-a', label: 'Value A', amount: 100, unit: 'PER_WEEK', durationWeeks: null, ageQualifier: null, discountNotes: null, scheduleId: null },
+      { id: 'price-b', label: 'Value B', amount: 200, unit: 'PER_WEEK', durationWeeks: null, ageQualifier: null, discountNotes: null, scheduleId: null },
     ]);
   });
 

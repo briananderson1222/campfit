@@ -24,6 +24,7 @@ import {
   Calendar,
   CalendarPlus,
   DollarSign,
+  Wallet,
   Users,
   Sunset,
 } from "lucide-react";
@@ -380,6 +381,7 @@ export default async function CommunityDetailPage(
                   <PriceList rates={sharedRates} />
                 </div>
               ) : null}
+              <PaymentTerms terms={camp.paymentTerms} />
             </section>
           )}
 
@@ -490,13 +492,14 @@ export default async function CommunityDetailPage(
           )}
 
           {/* Pricing, when there are no sessions to put it on */}
-          {everySession.length === 0 && sharedRates.length > 0 && (
+          {everySession.length === 0 && (sharedRates.length > 0 || camp.paymentTerms) && (
             <section className="glass-panel p-6 animate-fade-up stagger-1">
               <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-4 flex items-center gap-2">
                 <DollarSign className="w-5 h-5 text-pine-400" />
                 Pricing
               </h2>
               <PriceList rates={sharedRates} />
+              <PaymentTerms terms={camp.paymentTerms} />
             </section>
           )}
 
@@ -559,6 +562,17 @@ export default async function CommunityDetailPage(
         </div>
       </div>
     </div>
+  );
+}
+
+/** The deposit and when the balance is due, as the provider states them. */
+function PaymentTerms({ terms }: { terms?: string | null }) {
+  if (!terms?.trim()) return null;
+  return (
+    <p className="mt-3 flex items-start gap-2 border-t border-pine-200/50 pt-3 text-sm text-bark-500 dark:border-pine-700/50 dark:text-cream-300">
+      <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-pine-400" aria-hidden />
+      <span><span className="font-semibold text-bark-700 dark:text-cream-100">Payment: </span>{terms.trim()}</span>
+    </p>
   );
 }
 

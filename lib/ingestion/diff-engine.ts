@@ -48,7 +48,7 @@ const SCALAR_FIELDS = [
   'name', 'organizationName', 'description', 'registrationStatus',
   'registrationOpenDate', 'registrationCloseDate', 'lunchIncluded', 'address', 'neighborhood',
   'city', 'websiteUrl', 'applicationUrl', 'contactEmail', 'contactPhone', 'socialLinks',
-  'interestingDetails', 'state', 'zip',
+  'interestingDetails', 'paymentTerms', 'state', 'zip',
 ] as const;
 
 const ARRAY_FIELDS = ['ageGroups', 'schedules', 'pricing'] as const;

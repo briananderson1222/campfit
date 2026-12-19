@@ -224,7 +224,7 @@ export function CampFieldInput({
 
   const stringValue = String(value ?? '');
   const isDate = field.toLowerCase().includes('date');
-  const isLong = stringValue.length > 80 || ['description', 'interestingDetails', 'notes'].includes(field);
+  const isLong = stringValue.length > 80 || ['description', 'interestingDetails', 'paymentTerms', 'notes'].includes(field);
   if (isLong) {
     return (
       <textarea

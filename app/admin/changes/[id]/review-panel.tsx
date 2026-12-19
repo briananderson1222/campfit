@@ -41,7 +41,7 @@ const FIELD_LABELS: Record<string, string> = {
   address: 'Address', neighborhood: 'Neighborhood', city: 'City',
   state: 'State', zip: 'ZIP', websiteUrl: 'Website URL', applicationUrl: 'Application URL',
   contactEmail: 'Contact Email', contactPhone: 'Contact Phone', socialLinks: 'Social Links',
-  interestingDetails: 'Interesting Details',
+  interestingDetails: 'Interesting Details', paymentTerms: 'Payment Terms',
   ageGroups: 'Age Groups', schedules: 'Schedules', pricing: 'Pricing',
   notes: 'Notes', sourceType: 'Source Type', dataConfidence: 'Data Confidence',
   lastVerifiedAt: 'Last Verified', communitySlug: 'Community', region: 'Region',
@@ -51,13 +51,13 @@ const FIELD_LABELS: Record<string, string> = {
 const CAMP_META_FIELDS = [
   'registrationStatus', 'campType', 'category', 'city', 'neighborhood',
   'address', 'lunchIncluded', 'dataConfidence', 'lastVerifiedAt', 'websiteUrl',
-  'description', 'interestingDetails', 'notes',
+  'description', 'interestingDetails', 'paymentTerms', 'notes',
 ];
 
 // Fields that are safe to inline-edit as plain text
 const INLINE_EDITABLE = new Set([
   'name', 'description', 'city', 'neighborhood', 'address',
-  'websiteUrl', 'interestingDetails', 'notes',
+  'websiteUrl', 'interestingDetails', 'paymentTerms', 'notes',
   'registrationStatus', 'campType', 'category',
 ]);
 

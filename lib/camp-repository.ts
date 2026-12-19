@@ -82,7 +82,7 @@ const CAMPS_WITH_RELATIONS_SQL = `
   SELECT
     c.id, c.slug, ${PUBLIC_NAME_SQL} AS name, c.description, NULL::text AS notes, c."campType", c.category,
     c."websiteUrl", c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
-    c."interestingDetails", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
+    c."interestingDetails", c."paymentTerms", c.city, c.region, c.neighborhood, c.address, c.latitude, c.longitude,
     c."lunchIncluded", c."registrationOpenTime", c."registrationStatus",
     c."dataConfidence", c."lastVerifiedAt", c."sourceUrl", ${ORGANIZATION_SQL} AS "organizationName", c."providerId",
     (SELECT NULLIF(trim(p.name), '') FROM "Provider" p WHERE p.id = c."providerId") AS "providerName",

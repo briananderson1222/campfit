@@ -391,7 +391,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                ${SEASON_REGISTRATION_SQL}, c."lunchIncluded",
                c.address, c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
-               c."interestingDetails", c."providerId", c."organizationName", c."programHeading",
+               c."interestingDetails", c."paymentTerms", c."providerId", c."organizationName", c."programHeading",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', ag.id, 'label', ag.label, 'minAge', ag."minAge", 'maxAge', ag."maxAge",
                  'minGrade', ag."minGrade", 'maxGrade', ag."maxGrade"
@@ -405,7 +405,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                  FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL), '[]') AS "schedules",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', pr.id, 'label', pr.label, 'amount', pr.amount::float, 'unit', pr.unit,
-                 'durationWeeks', pr."durationWeeks", 'ageQualifier', pr."ageQualifier", 'discountNotes', pr."discountNotes"
+                 'durationWeeks', pr."durationWeeks", 'ageQualifier', pr."ageQualifier", 'discountNotes', pr."discountNotes",
+                 'scheduleId', pr."scheduleId"
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
@@ -429,7 +430,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                ${SEASON_REGISTRATION_SQL}, c."lunchIncluded",
                c.address, c."applicationUrl", c."contactEmail", c."contactPhone", c."socialLinks",
-               c."interestingDetails", c."providerId", c."organizationName", c."programHeading",
+               c."interestingDetails", c."paymentTerms", c."providerId", c."organizationName", c."programHeading",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', ag.id, 'label', ag.label, 'minAge', ag."minAge", 'maxAge', ag."maxAge",
                  'minGrade', ag."minGrade", 'maxGrade', ag."maxGrade"
@@ -443,7 +444,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
                  FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL), '[]') AS "schedules",
                COALESCE((SELECT json_agg(jsonb_build_object(
                  'id', pr.id, 'label', pr.label, 'amount', pr.amount::float, 'unit', pr.unit,
-                 'durationWeeks', pr."durationWeeks", 'ageQualifier', pr."ageQualifier", 'discountNotes', pr."discountNotes"
+                 'durationWeeks', pr."durationWeeks", 'ageQualifier', pr."ageQualifier", 'discountNotes', pr."discountNotes",
+                 'scheduleId', pr."scheduleId"
                ) ORDER BY pr.amount ASC NULLS LAST, pr.label ASC, pr.id ASC)
                  FROM "CampPricing" pr WHERE pr."campId" = c.id), '[]') AS "pricing",
                COALESCE(c."fieldSources", '{}') AS "fieldSources",
@@ -697,7 +699,7 @@ async function runKnownCampStrategy(
                       neighborhood: null, description: null, campType: null, category: null,
                       registrationStatus: null, registrationOpenDate: null, registrationCloseDate: null, lunchIncluded: null,
                       address: null, applicationUrl: null, contactEmail: null, contactPhone: null, socialLinks: null,
-                      interestingDetails: null, providerId: refCamp.providerId,
+                      interestingDetails: null, paymentTerms: null, providerId: refCamp.providerId,
                       ageGroups: [] as Camp['ageGroups'],
                       schedules: [] as Camp['schedules'],
                       pricing: [] as Camp['pricing'],

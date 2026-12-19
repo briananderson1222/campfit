@@ -29,7 +29,7 @@ export async function getSavedCamps(userId: string): Promise<SavedCamp[]> {
       campTypes: row.campTypes ?? (row.campType ? [row.campType] : []),
       categories: row.categories ?? (row.category ? [row.category] : []),
       state: row.state ?? null, zip: row.zip ?? null, websiteUrl: row.websiteUrl,
-      interestingDetails: row.interestingDetails, city: row.city, region: row.region,
+      interestingDetails: row.interestingDetails, paymentTerms: row.paymentTerms ?? null, city: row.city, region: row.region,
       neighborhood: row.neighborhood, address: row.address, latitude: row.latitude, longitude: row.longitude,
       lunchIncluded: row.lunchIncluded, registrationOpenDate: row.registrationOpenDate,
       registrationCloseDate: row.registrationCloseDate, registrationOpenTime: row.registrationOpenTime, registrationStatus: row.registrationStatus,

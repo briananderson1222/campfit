@@ -30,7 +30,15 @@
  *     higher level (that would close its section), nothing from it down to
  *     the session's line may state another year, and the date is in that
  *     year. A session written as ordinary text keeps rule 1: a sub-heading
- *     with no year between a year heading and the session still breaks it.
+ *     with no year between a year heading and the session still breaks it,
+ *     except under rule 2b.
+ *  2b. A session under its own heading. Many pages head each session with
+ *     its name and no year ("## 2027 Session Dates & Rates" / "### Session
+ *     1A" / "June 15th - 27th"). When the nearest heading states no number
+ *     that could be a year, the heading it sits under (the nearest above it
+ *     of a higher level) may give the year: it must clearly state exactly
+ *     one, the whole of its section (to the next heading of its level or
+ *     higher) must state no other year, and the date is in that year.
  *  3. Only year on the page. No heading gives the year (or there
  *     is none), the WHOLE page states exactly one year, the date is in it,
  *     and a line above the session states it without stating a date (a
@@ -293,7 +301,7 @@ export interface YearCitation {
 }
 
 export type SessionYear =
-  | { ok: true; year: number; citation: YearCitation; rule: "governing-heading" | "heading-list" | "only-year-on-page" }
+  | { ok: true; year: number; citation: YearCitation; rule: "governing-heading" | "heading-list" | "parent-heading" | "only-year-on-page" }
   | { ok: false; why: string };
 
 interface Line {
@@ -453,6 +461,31 @@ export function sessionYearFromPage(
       if (others.size === 0) {
         if (only !== year) return { ok: false, why: `its year (${year}) is not the year the heading over its list ("${lineText(over).trim()}") states (${only})` };
         return { ok: true, year, citation: lineCitation(preparedText, lines[over]!), rule: "heading-list" };
+      }
+    }
+  }
+
+  // A session under its own heading ("### Session 1A"), in a section whose
+  // heading states the year ("## 2027 Session Dates & Rates").
+  if (heading >= 0 && headingNumbers.size === 0) {
+    const level = (index: number) => /^#+/.exec(lineText(index).trimStart())![0].length;
+    let parent = -1;
+    for (let index = heading - 1; index >= pageFirst; index--) {
+      if (isHeading(lineText(index)) && level(index) < level(heading)) { parent = index; break; }
+    }
+    const stated = parent >= 0 ? clearYearsIn(lineText(parent)) : null;
+    if (parent >= 0 && stated?.size === 1) {
+      const only = [...stated][0]!;
+      let sectionEnd = pageEnd;
+      for (let index = Math.max(parent, lastCovered) + 1; index < pageEnd; index++) {
+        if (isHeading(lineText(index)) && level(index) <= level(parent)) { sectionEnd = index; break; }
+      }
+      const others = new Set<number>();
+      for (let index = parent + 1; index < sectionEnd; index++) for (const y of yearsStatedIn(lineText(index))) others.add(y);
+      others.delete(only);
+      if (others.size === 0) {
+        if (only !== year) return { ok: false, why: `its year (${year}) is not the year the heading over its section ("${lineText(parent).trim()}") states (${only})` };
+        return { ok: true, year, citation: lineCitation(preparedText, lines[parent]!), rule: "parent-heading" };
       }
     }
   }

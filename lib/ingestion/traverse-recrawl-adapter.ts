@@ -58,7 +58,8 @@ import { providerHeading, sectionReader, venueReader } from "./program-headings"
 import { unreadDatesNote } from "./unread-dates";
 import { completeProgramAges, priorGuideProvider } from "./prior-guide-provider";
 import { itemDisplayName } from "./traverse-extractor";
-import type { AssembledItem } from "./traverse-item-grouping";
+import { feeTierName, type AssembledItem } from "./traverse-item-grouping";
+import { sessionForFee } from "@/lib/admin/fee-session";
 import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
 import { computeDiff, computeOverallConfidence } from "./diff-engine";
 import { withholdDecidedChanges, type DecidedFieldSource, type KeptField } from "./decided-changes";
@@ -454,8 +455,25 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   // A list one item could not read in full would replace the listing's whole
   // list on approval. Leave such a list out, as a single item would.
   const withheld = (pattern: RegExp) => named.some(item => item.operatorWarnings.some(warning => pattern.test(warning)));
-  const sessions = named.map((item, index) => item.schedules.map(row =>
-    repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: String(item.scalars.name!.candidateValue).trim() }));
+  // A named session's one grade or age band is that session's ("Session 1A
+  // ... 2nd - 6th"), when every named session states exactly one and they
+  // differ. The camp's age groups are proposed as they always were.
+  const bandOf = (item: AssembledItem) => item.ageGroups.length === 1 ? item.ageGroups[0]! : undefined;
+  const bandKey = (band: AssembledItem["ageGroups"][number]) => JSON.stringify([band.minGrade ?? null, band.maxGrade ?? null, band.minAge, band.maxAge]);
+  const sessionsNamed = named.filter((item, index) => !own(words[index]) && session(item));
+  const ownBands = !repeated && sessionsNamed.length >= 2 && sessionsNamed.every(item => bandOf(item) && item.schedules.length > 0) &&
+    new Set(sessionsNamed.map(item => bandKey(bandOf(item)!))).size > 1;
+  const withBand = (item: AssembledItem, row: AssembledItem["schedules"][number]) => {
+    const band = ownBands && sessionsNamed.includes(item) ? bandOf(item) : undefined;
+    if (!band) return row;
+    return {
+      ...row,
+      ...(band.minGrade != null && band.maxGrade != null ? { minGrade: band.minGrade, maxGrade: band.maxGrade } : {}),
+      ...(band.minAge != null && band.maxAge != null ? { minAge: band.minAge, maxAge: band.maxAge } : {}),
+    };
+  };
+  const sessions = named.map((item, index) => item.schedules.map(row => withBand(item,
+    repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: String(item.scalars.name!.candidateValue).trim() })));
   // A named session whose dates were not read leaves the list short without
   // saying so. A short list would replace the listing's sessions on approval,
   // so it may only fill a listing that has none.
@@ -484,9 +502,10 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     schedules: partial || withheld(/^(Schedule|sessions) change withheld/) ? []
       : once(union(sessions), row => [row.displayLabel ?? plainLabel(row.label), row.startDate, row.endDate, row.startTime, row.endTime]),
     ...(partial ? { partialSchedules: union(named.map((item, index) => item.partialSchedules ?? sessions[index])) } : {}),
-    // A fee under a named session is that session's fee. Say whose it is.
+    // A fee under a named session is that session's fee. Say whose it is,
+    // and which of its rates it is ("Session 1A · Standard" for "$4000 Standard").
     pricing: shortFees || withheld(/pric\w* (change )?withheld/i) ? [] : once(union(named.map((item, index) => item.pricing.map(row =>
-      repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${plainLabel(row.label)}`.slice(0, 160) }))),
+      repeated || row.displayLabel || own(words[index]) ? row : { ...row, displayLabel: `${String(item.scalars.name!.candidateValue).trim()} · ${feeTierName(row.label) || plainLabel(row.label)}`.slice(0, 160) }))),
       row => [row.displayLabel ?? plainLabel(row.label), row.amount, row.unit]),
     // A type or category named in three parts of the page is still one.
     // Named sessions may differ in kind, so theirs are joined. The same camp
@@ -498,6 +517,7 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
     refusedValues: Object.assign({}, ...named.map(item => item.refusedValues)),
     droppedEntries: [...named.flatMap(item => item.droppedEntries), note],
     operatorWarnings: [...new Set([...named.flatMap(item => item.operatorWarnings),
+      ...(ownBands ? ["Each named session's own grades or ages were read under its name. Check them against the page."] : []),
       ...(unread ? ["sessions change withheld: the dates of at least one named session on the page could not be read."] : []),
       ...(shortFees ? [`pricing change withheld: a fee was read under ${priced} of the ${sessionItems.length} named sessions on the page, so the list is short and approving it could delete the others. Check each session’s fee on the page.`] : [])])],
     warnings: [...new Set(named.flatMap(item => item.warnings))],
@@ -804,6 +824,24 @@ export function fillEmptySessionList(item: AssembledItem, current: Pick<Camp, "s
     ],
     droppedEntries: [...item.droppedEntries, note],
   };
+}
+
+/**
+ * A fee list that leaves out a session's linked fees cannot be approved: the
+ * review refuses it (review-apply.ts), because the session would be left with
+ * no price of its own. Such a list is not proposed. Each proposed fee belongs
+ * to the session its label names (fee-session.ts), as it will on approval.
+ * Returns the note saying why, or nothing when the list may be proposed.
+ */
+export function sessionFeesLeftOut(labels: readonly string[], current: Pick<Camp, "schedules" | "pricing">): string | undefined {
+  if (!labels.length) return;
+  const sessions = current.schedules.filter((session) => session.id).map((session) => ({ id: session.id, label: session.label ?? "" }));
+  const linked = new Set(current.pricing.flatMap((fee) => fee.scheduleId && sessions.some((session) => session.id === fee.scheduleId) ? [fee.scheduleId] : []));
+  if (!linked.size) return;
+  const named = new Set(labels.map((label) => sessionForFee(label, sessions)));
+  const missing = sessions.filter((session) => linked.has(session.id) && !named.has(session.id)).map((session) => session.label.trim() || "an unnamed session");
+  if (!missing.length) return;
+  return `pricing change withheld: the fees read from the page leave out ${missing.length} session(s) that have their own fees (${missing.slice(0, 4).join(", ")}${missing.length > 4 ? ", …" : ""}). Approving them would remove those sessions' prices. Check each session's fees on the page.`;
 }
 
 type ItemSelectionFailureReason = "no-items" | "ambiguous-multi-item" | "program-mismatch";
@@ -1145,6 +1183,9 @@ export async function runTraverseRecrawlForCamp(
     if (session) session.label = opts.campName;
     if (session && rate) rate.label = opts.campName + " · " + session.startDate;
   }
+  // Fees named as they will be on approval, so a list that drops a session's own fees is not proposed.
+  const feesLeftOut = extracted.pricing && sessionFeesLeftOut(extracted.pricing.map((fee) => fee.label), opts.current);
+  if (feesLeftOut) delete extracted.pricing;
   // A single age heading cannot replace multiple bands or grade restrictions.
   const preserveEligibility = (agesOnly || !!venue) && (opts.current.ageGroups.length > 1 ||
     opts.current.ageGroups.some(group => group.minGrade != null || group.maxGrade != null));
@@ -1180,7 +1221,7 @@ export async function runTraverseRecrawlForCamp(
   const proposedChanges = decided.changes;
   if (facts) for (const field of Object.keys(proposedChanges)) if (!facts.includes(field)) delete proposedChanges[field];
   // Every fact names the page it was read from, by where its quote sits.
-  const pageNotes: string[] = [];
+  const pageNotes: string[] = feesLeftOut ? [feesLeftOut] : [];
   if (across) {
     const starts = pages.slice(1).map(page => page.start);
     for (const diff of Object.values(proposedChanges)) {
