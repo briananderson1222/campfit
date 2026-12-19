@@ -44,10 +44,25 @@ export const REGISTRATION_ENDED_SQL = `(c."registrationSeason" < registration_se
   AND coalesce(c."registrationCloseDate" >= ${today}, false) IS FALSE)`;
 export const SOURCE_CHANGED_SQL = `EXISTS (SELECT 1 FROM "CampChangeLog" fix WHERE fix."campId" = c.id
     AND fix."fieldName" IN ('websiteUrl','programHeading','morePages') AND fix."changedAt" > COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt"))`;
+// Statuses a camp's own page can state. Keep in step with
+// CONFIRMABLE_REGISTRATION in lib/admin/registration-confirm.ts.
+const CONFIRMABLE_REGISTRATION_SQL = `('OPEN','FULL','WAITLIST','CLOSED','COMING_SOON')`;
+// A crawl read a new registration status, and it waits in a review nobody has
+// started. An open review normally stops scheduled reads, but registration
+// can close or fill any day, so the page is read once more, a day later. If
+// that read shows the same status, it is applied
+// (lib/admin/registration-confirm.ts). Only once: an attempt more than an
+// hour after the review was made means the second read already happened.
+export const REGISTRATION_TO_CONFIRM_SQL = `EXISTS (SELECT 1 FROM "CampChangeProposal" proposal
+  WHERE proposal."campId" = c.id AND ${NO_REVIEW_WORK_SQL}
+    AND proposal."crawlRunId" IS NOT NULL AND proposal."sourceUrl" = c."websiteUrl"
+    AND proposal."proposedChanges"->'registrationStatus'->>'new' IN ${CONFIRMABLE_REGISTRATION_SQL}
+    AND proposal."proposedChanges"->'registrationStatus'->>'new' IS DISTINCT FROM c."registrationStatus"::text
+    AND COALESCE(c."lastCrawlAttemptAt", '-infinity') < proposal."createdAt" + interval '1 hour')`;
 export const DUE_SQL = `${NAMED_CAMP_SQL} AND (COALESCE(c."lastCrawlAttemptAt", c."lastCrawledAt", '-infinity') <= now() - interval '24 hours'
   OR ${OPENING_DUE_SQL}
   OR ${SOURCE_CHANGED_SQL})
-  AND NOT ${PENDING_SQL}`;
+  AND (NOT ${PENDING_SQL} OR ${REGISTRATION_TO_CONFIRM_SQL})`;
 
 // The same gaps drive staff counts, manual previews and scheduled ranking.
 // A free camp has a price row. Archived or finished dates cannot be booked.

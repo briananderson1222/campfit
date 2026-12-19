@@ -162,3 +162,9 @@ it('reads a listing with registration open more often as its first coming sessio
   expect(plan(ahead(90), { interest: true, dates: false })).toMatchObject({ interval: 3 });
   expect(plan(ahead(20), { visible: false })).toMatchObject({ interval: 30 });
 });
+
+it('reads once more a day after a review suggests a new registration status, and otherwise waits for the review', () => {
+  const plan = (extra = {}) => planSource({ ...row, tried: new Date(now - 2 * day), pending: true, ...extra }, now);
+  expect(plan()).toMatchObject({ due: false, reason: 'Finish review' });
+  expect(plan({ confirm: true })).toMatchObject({ interval: 1, due: true, reason: 'Confirm registration change' });
+});

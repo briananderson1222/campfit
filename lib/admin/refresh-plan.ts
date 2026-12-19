@@ -23,6 +23,7 @@ import {
   SOURCE_CHANGED_SQL,
   WEBSITE_SQL,
   OPENING_INSTANT_SQL,
+  REGISTRATION_TO_CONFIRM_SQL,
 } from './crawl-queue';
 import { SUPERSEDED_FIELDS_SQL, PAST_REGISTRATION_SQL } from './review-conflicts';
 import { asCrawlSchemaError } from './crawl-repository';
@@ -74,6 +75,8 @@ interface Source {
   dates: boolean;
   interest: boolean;
   pending: boolean;
+  /** The open review suggests a new registration status, and one more read a day later can confirm it (REGISTRATION_TO_CONFIRM_SQL). */
+  confirm?: boolean;
   conflict: boolean;
   /** Coming sessions in one numbered series overlap: the provider's page may be wrong, so look again soon. */
   overlap?: boolean;
@@ -167,7 +170,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
           )))));
   const hold = row.conflict
     ? 'Recheck changed or past evidence'
-    : row.pending
+    : row.pending && !row.confirm
       ? 'Finish review'
       : !row.named
         ? 'Fix name'
@@ -208,7 +211,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
   // Only relax routine reads. Keep the original age limit for incomplete evidence.
   const managedRoutine = row.managed && !selling && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
     !urgent && !row.changed && !issue && !hold && !limitedRead(row.lastRead);
-  const interval = managedRoutine ? 28 : selling && row.visible ? Math.min(selling, standardInterval) : standardInterval;
+  const interval = row.confirm ? 1 : managedRoutine ? 28 : selling && row.visible ? Math.min(selling, standardInterval) : standardInterval;
   // The SQL eligibility check is repeated under the pipeline's normal
   // safeguards. A source correction invalidates the old URL's cooldown.
   const regular = refreshWindow({
@@ -225,7 +228,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
   // A reviewed deterministic reader answers only its own fields, so it is
   // never brought forward. Lookout reads the whole schema, so under
   // LOOKOUT_RECRAWL=1 the ordinary cadence stands.
-  const facts = row.visible && !hold && !problem && !row.changed && !dateOnly && !retry && lastAttempt != null &&
+  const facts = row.visible && !hold && !row.confirm && !problem && !row.changed && !dateOnly && !retry && lastAttempt != null &&
     process.env.LOOKOUT_RECRAWL !== '1' &&
     !specialReader({ websiteUrl: row.websiteUrl, area: row.area, slug: row.slug, name: row.name, heading: row.heading })
     ? factRecheck({ reads: row.reads, url: row.websiteUrl, now, maxAge: standardInterval * day, reviews: row.fields ?? [] })
@@ -319,6 +322,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
         ? 'Updated source'
         : urgent
           ? 'Registration opening'
+          : row.confirm
+            ? 'Confirm registration change'
           : expired
             ? 'Recheck expired facts'
             : !row.tried
@@ -511,7 +516,7 @@ export async function refreshPlan(
         AND (SELECT "responseBudget" FROM "CrawlSchedule" WHERE id='default')=0
         THEN json_build_object('started',issue."startedAt",'budget',history.budget)
       END AS "cutoffRead",
-      reviews.pending, coalesce(reviews.conflict,false) AS conflict, ${OVERLAPPING_SERIES_SQL} AS overlap
+      reviews.pending, (${REGISTRATION_TO_CONFIRM_SQL}) AS confirm, coalesce(reviews.conflict,false) AS conflict, ${OVERLAPPING_SERIES_SQL} AS overlap
     FROM "Camp" c LEFT JOIN (${RECENT_CRAWL_ISSUES_SQL}) issue ON ${OPEN_CRAWL_ISSUE_SQL}
     LEFT JOIN "Provider" provider ON provider.id=c."providerId" AND provider."communitySlug"=c."communitySlug"
     LEFT JOIN history ON history.camp = c.id
