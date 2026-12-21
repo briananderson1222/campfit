@@ -1,0 +1,19 @@
+{
+  "district": "synthetic-hill-country",
+  "name": "Synthetic Hill Country Schools",
+  "community": "austin",
+  "schoolYear": "2030-31",
+  "timeZone": "America/Chicago",
+  "sourceUrl": "https://calendar.example/synthetic-hill-country",
+  "reviewedOn": "2030-12-01",
+  "summerStart": "2031-06-02",
+  "summerEnd": "2031-08-08",
+  "partial": false,
+  "days": [
+    { "date": "2031-03-10", "kind": "CLOSED", "dismissal": null },
+    { "date": "2031-03-11", "kind": "CLOSED", "dismissal": null },
+    { "date": "2031-03-12", "kind": "CLOSED", "dismissal": null },
+    { "date": "2031-03-13", "kind": "CLOSED", "dismissal": null },
+    { "date": "2031-03-14", "kind": "CLOSED", "dismissal": null }
+  ]
+}

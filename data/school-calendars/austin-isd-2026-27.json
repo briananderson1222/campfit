@@ -1,0 +1,19 @@
+{
+  "district": "aisd-standard",
+  "name": "Austin ISD (standard calendar)",
+  "community": "austin",
+  "schoolYear": "2026-27",
+  "timeZone": "America/Chicago",
+  "sourceUrl": "https://www.austinisd.org/calendar",
+  "reviewedOn": "2026-12-20",
+  "summerStart": "2027-05-28",
+  "summerEnd": "2027-08-11",
+  "partial": true,
+  "days": [
+    { "date": "2027-03-15", "kind": "CLOSED", "dismissal": null },
+    { "date": "2027-03-16", "kind": "CLOSED", "dismissal": null },
+    { "date": "2027-03-17", "kind": "CLOSED", "dismissal": null },
+    { "date": "2027-03-18", "kind": "CLOSED", "dismissal": null },
+    { "date": "2027-03-19", "kind": "CLOSED", "dismissal": null }
+  ]
+}

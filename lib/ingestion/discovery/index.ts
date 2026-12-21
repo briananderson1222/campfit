@@ -7,7 +7,9 @@
 import { denverRecCenterSource } from "./sources/denver-rec-centers";
 import programs from '@/data/discovery/denver-camp-programs.json';
 import referrals from '@/data/discovery/denver-camp-referrals.json';
-import type { DiscoverySource } from "./types";
+import albuquerque from '@/data/discovery/albuquerque-camp-programs.json';
+import austin from '@/data/discovery/austin-camp-programs.json';
+import type { DiscoverySource, RawProviderCandidate } from "./types";
 
 const denverPrograms: DiscoverySource = {
   key: "denver-camp-programs",
@@ -37,7 +39,24 @@ const denverReferrals: DiscoverySource = {
   },
 };
 
-export const DISCOVERY_SOURCES: DiscoverySource[] = [denverRecCenterSource, denverPrograms, denverReferrals];
+// New areas are opt-in only (--source); the default and the manual workflow stay
+// on Denver. A fixed check date keeps an offline dry run's report identical.
+function checkedPages(key: string, label: string, communitySlug: string, leads: RawProviderCandidate[]): DiscoverySource {
+  return {
+    key, label, communitySlug, respectPriorDecisions: true,
+    async discover() {
+      return {
+        candidates: leads.map(entry => ({ ...entry })),
+        discoveryQuery: "Official camp program pages checked December 20, 2026",
+        retrievedAt: new Date("2026-12-20T00:00:00.000Z"),
+      };
+    },
+  };
+}
+const albuquerquePrograms = checkedPages("albuquerque-camp-programs", "Albuquerque camp programs", "albuquerque", albuquerque);
+const austinPrograms = checkedPages("austin-camp-programs", "Austin camp programs", "austin", austin);
+
+export const DISCOVERY_SOURCES: DiscoverySource[] = [denverRecCenterSource, denverPrograms, denverReferrals, albuquerquePrograms, austinPrograms];
 
 export function getDiscoverySource(key: string): DiscoverySource | undefined {
   return DISCOVERY_SOURCES.find((s) => s.key === key);

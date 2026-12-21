@@ -1,9 +1,19 @@
 import { getPool } from '@/lib/db';
+import { ENTITLED_STATUSES } from '@/lib/billing-access';
+
+/** Where an account's Premium comes from; more than one can be true. */
+export type PremiumAccess = { subscription: boolean; season: boolean; complimentary: boolean };
+
+const ENTITLED_SQL = ENTITLED_STATUSES.map(status => `'${status}'`).join(',');
+/** SQL: the account at `userRef` has a subscription granting Premium now. */
+const paidSubscriptionSql = (userRef: string) => `EXISTS (SELECT 1 FROM "BillingSubscription" bs
+  WHERE bs."userId" = ${userRef} AND bs."allowedPrice" AND bs.status IN (${ENTITLED_SQL}))`;
 
 export type AdminUserProfile = {
   id: string;
   name?: string;
   tier: 'FREE' | 'PREMIUM' | null;
+  premium: PremiumAccess;
   isAdmin: boolean;
   assignments: Array<{ communitySlug: string; role: 'ADMIN' | 'MODERATOR' }>;
   savedCount: number;
@@ -12,6 +22,13 @@ export type AdminUserProfile = {
 export async function getAdminUserProfiles(): Promise<AdminUserProfile[]> {
   const { rows } = await getPool().query<AdminUserProfile>(
     `SELECT u.id, u.tier, u."isAdmin", u.name,
+      json_build_object(
+        -- A billing-granted tier without a synced row is a subscriber from before billing sync.
+        'subscription', ${paidSubscriptionSql('u.id')} OR (u.tier = 'PREMIUM' AND u."premiumFromBilling"),
+        'season', EXISTS (SELECT 1 FROM "BillingSeasonPass" bsp
+          WHERE bsp."userId" = u.id AND bsp.status = 'paid' AND bsp."endsAt" > now()),
+        'complimentary', u.tier = 'PREMIUM' AND NOT u."premiumFromBilling"
+      ) AS premium,
       COALESCE(
         json_agg(
           json_build_object('communitySlug', cma."communitySlug", 'role', cma.role)
@@ -41,7 +58,14 @@ export async function updateAdminUser(
               COALESCE($3::"UserTier", 'FREE'), COALESCE($4::boolean, false)
        WHERE $2 <> '' OR EXISTS (SELECT 1 FROM "User" WHERE id = $1)
        ON CONFLICT (id) DO UPDATE SET
-         tier = COALESCE($3, "User".tier),
+         -- Staff grant or remove complimentary Premium only (docs/billing.md).
+         -- A grant to a subscriber outlasts the subscription. Removing it, or
+         -- "Free" on a payer, leaves the tier with the paid subscription.
+         tier = CASE WHEN $3 = 'FREE' AND ("User"."premiumFromBilling" OR ${paidSubscriptionSql('"User".id')})
+                     THEN "User".tier ELSE COALESCE($3::"UserTier", "User".tier) END,
+         "premiumFromBilling" = CASE WHEN $3 = 'PREMIUM' THEN false
+                     WHEN $3 = 'FREE' AND ${paidSubscriptionSql('"User".id')} THEN true
+                     ELSE "User"."premiumFromBilling" END,
          "isAdmin" = COALESCE($4, "User"."isAdmin"), "updatedAt" = now()`,
       [userId, patch.email, patch.tier, patch.isAdmin],
     );

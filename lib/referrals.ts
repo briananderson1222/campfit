@@ -45,11 +45,26 @@ export async function recordReferral(user: Account, proof: unknown, db: PoolClie
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 24 * 60 * 60 * 1000) return;
   const key = await signingKey(code, db);
   if (!key || !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(key, code, time, nonce)))) return;
+  const { rows: [inviter] } = await db.query<{ userId: string; email: string }>(
+    `SELECT i."userId", u.email FROM "ParentInvite" i JOIN "User" u ON u.id = i."userId" WHERE i.code = $1`, [code]);
+  // No reward for inviting yourself, including a +tag or Gmail dot variant of your own address.
+  if (!inviter || inviter.userId === user.id || sameMailbox(inviter.email, user.email)) return;
+  // One referral per new account (primary key) and per signed visit (unique nonce): a replayed proof adds nothing.
   await db.query(
-    `INSERT INTO "ParentReferral" ("recipientId", "inviterId", "signupNonce")
-     SELECT $1, i."userId", $4 FROM "ParentInvite" i JOIN "User" u ON u.id = i."userId"
-     WHERE i.code = $2 AND i."userId" <> $1 AND lower(u.email) <> lower($3)
-     ON CONFLICT DO NOTHING`, [user.id, code, user.email, nonce]);
+    `INSERT INTO "ParentReferral" ("recipientId", "inviterId", "signupNonce") VALUES ($1, $2, $3)
+     ON CONFLICT DO NOTHING`, [user.id, inviter.userId, nonce]);
+}
+
+/** Whether two addresses deliver to the same mailbox: case, +tags and, for Gmail, dots ignored. */
+export function sameMailbox(a: string, b: string) {
+  return canonicalEmail(a) === canonicalEmail(b);
+}
+
+function canonicalEmail(address: string) {
+  const [local = '', domain = ''] = address.trim().toLowerCase().split(/@(?=[^@]*$)/);
+  const gmail = domain === 'gmail.com' || domain === 'googlemail.com';
+  const base = local.split('+')[0];
+  return (gmail ? base.replaceAll('.', '') : base) + '@' + (gmail ? 'gmail.com' : domain);
 }
 
 export async function qualifyReferral(user: Account, db: PoolClient) {

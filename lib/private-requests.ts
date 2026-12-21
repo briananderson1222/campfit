@@ -1,3 +1,6 @@
+import { pruneHouseholds } from './household-repository';
+import { pruneInsights } from './insight-store';
+import { pruneGrowth } from './growth-store';
 import { getPool } from './db';
 
 export async function storeRequest(sender: string, bucket: number, email: string, topic: string, message: string) {
@@ -15,12 +18,18 @@ export async function prunePrivateData() {
   const db = getPool();
   await db.query(`DELETE FROM "PrivateRequest" WHERE "createdAt" < now() - interval '30 days'`);
   await db.query(`DELETE FROM "PublicActivity" WHERE day < (now() AT TIME ZONE 'America/Denver')::date - 89`);
+  // Provider insight counts (migration 066, optional): 90-day retention.
+  await pruneInsights(db);
+  // Growth step totals (migration 068, optional): 90-day retention.
+  await pruneGrowth(db);
   await db.query(`UPDATE "ListingAccess" SET closed=now(), email=NULL, "closedBy"='expired'
     WHERE closed IS NULL AND (approved <= now()-interval '1 year'
       OR (approved IS NULL AND requested <= now()-interval '30 days'))`);
   await db.query(`DELETE FROM "FamilyPlan"
     WHERE ((partner IS NULL OR "guestCode" IS NOT NULL) AND "createdAt" < now() - interval '7 days')
        OR season < EXTRACT(YEAR FROM (now() AT TIME ZONE 'America/Denver') + interval '4 months')`);
+  // Household plans (migration 064, optional): deleted after September 30 of their summer, switch on or off. Last, so it cannot hold up the rest.
+  await pruneHouseholds(db);
 }
 
 export async function deleteRequest(id: string) {

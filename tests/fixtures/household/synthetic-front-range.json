@@ -1,0 +1,18 @@
+{
+  "district": "synthetic-front-range",
+  "name": "Synthetic Front Range Schools",
+  "community": "denver",
+  "schoolYear": "2030-31",
+  "timeZone": "America/Denver",
+  "sourceUrl": "https://calendar.example/synthetic-front-range",
+  "reviewedOn": "2030-12-01",
+  "summerStart": "2031-06-09",
+  "summerEnd": "2031-08-15",
+  "partial": true,
+  "days": [
+    { "date": "2031-02-14", "kind": "TEACHER_WORKDAY", "dismissal": null },
+    { "date": "2031-03-17", "kind": "CLOSED", "dismissal": null },
+    { "date": "2031-05-23", "kind": "EARLY_DISMISSAL", "dismissal": null },
+    { "date": "2031-06-06", "kind": "EARLY_DISMISSAL", "dismissal": "12:00" }
+  ]
+}

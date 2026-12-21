@@ -13,6 +13,8 @@ export interface Care {
   days: number[];
 }
 type Option = { camp: Camp; session: CampSchedule; chosen?: boolean };
+/** Final basket totals (lib/care-quote.ts basketTotals). Null: not every item is quoted. */
+type Totals = (items: Option[]) => { complete: boolean; knownCents: number } | null;
 const covers = (s: CampSchedule, day: string) => s.startDate <= day && (s.endDate || s.startDate) >= day;
 function windowFor({ camp, session }: Option) {
   const { start, end } = regularHours(session);
@@ -37,7 +39,7 @@ export function matchesCare(camp: Camp, care: Care) {
   });
 }
 
-export function careWeek(start: string, options: Option[], care: Care) {
+export function careWeek(start: string, options: Option[], care: Care, opts: { totals?: Totals } = {}) {
   const days = care.days.map((i) => new Date(Date.parse(start) + i * 86400000).toISOString().slice(0, 10));
   const planned = options.filter((o) => o.chosen);
   const dayStatus = days.map((day) =>
@@ -81,9 +83,17 @@ export function careWeek(start: string, options: Option[], care: Care) {
     dayStatus.every((status) => status === 'full') &&
     relevant.every((o) => candidates.includes(o) && cost(o) !== null);
   const total = comparable ? relevant.reduce((n, o) => n + cost(o)!, 0) : null;
-  return {
-    dayStatus,
-    best,
-    savings: best && total !== null && total > best.cost ? (total - best.cost) / 100 : null,
-  };
+  let savings = best && total !== null && total > best.cost ? (total - best.cost) / 100 : null;
+  let withinBudget = best && care.budget !== null ? best.cost <= 100 * care.budget : null;
+  if (opts.totals && best) {
+    // Fees can span choices (a season fee, a shared bundle), so tuition is not additive. Compare the final
+    // totals of the current plan and the bounded alternative, and claim nothing unless both are complete.
+    const current = comparable ? opts.totals(planned) : null;
+    const alternative = opts.totals([...keep, ...best.items]);
+    savings = current?.complete && alternative?.complete && alternative.knownCents < current.knownCents
+      ? (current.knownCents - alternative.knownCents) / 100 : null;
+    const own = care.budget === null ? null : opts.totals(best.items);
+    withinBudget = own?.complete ? own.knownCents <= 100 * care.budget! : null;
+  }
+  return { dayStatus, best, savings, withinBudget };
 }

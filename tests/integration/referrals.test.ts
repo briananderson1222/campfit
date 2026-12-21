@@ -43,15 +43,17 @@ it('requires a real public save and verified email, then rewards both accounts o
   await updateParent({ ...friend, email_confirmed_at: undefined }, 'c2');
   expect((await savePlan(friend.id)).freeSaveLimit).toBe(5);
   expect((await savePlan(parent.id)).freeSaveLimit).toBe(5);
-  expect((await updateParent(friend, 'c2')).body.rewarded).toBe(true);
-  expect((await updateParent(friend, 'c2')).body.rewarded).toBe(false);
+  expect((await updateParent(friend, 'c2')).body).toEqual({ success: true, rewarded: true, freeSaveLimit: 10 });
+  expect((await updateParent(friend, 'c2')).body).toEqual({ success: true, rewarded: false });
   await deleteSavedCamp(friend.id, 'c2');
   await updateParent(account('replay', proof), 'c2');
   expect((await savePlan('replay')).freeSaveLimit).toBe(5);
   const nextProof = await signupProof(code);
   await updateParent(account('another', nextProof), 'c2');
-  for (const id of ['parent', 'friend', 'another']) {
-    expect(await savePlan(id)).toEqual({ isPremium: false, freeSaveLimit: 10 });
+  // Each distinct qualified connection adds 5 for both families.
+  expect(await savePlan('parent')).toMatchObject({ isPremium: false, freeSaveLimit: 15 });
+  for (const id of ['friend', 'another']) {
+    expect(await savePlan(id)).toMatchObject({ isPremium: false, freeSaveLimit: 10 });
   }
   const other = account('other');
   await updateParent(other);
@@ -68,6 +70,8 @@ it('rejects existing accounts, self-referrals and false or expired signup claims
   await updateParent({ ...account('expired', proof), created_at: '2099-01-01' }, 'c1');
   await updateParent(account('tampered', proof.slice(0, -2) + (proof.endsWith('aa') ? 'bb' : 'aa')), 'c1');
   await updateParent(account('raw', code), 'c1');
+  // The inviter's own mailbox under a +tag (or Gmail dots) is still the inviter.
+  await updateParent({ ...account('alias', proof), email: 'Parent+camp@example.org' }, 'c1');
   expect((await getTestPool().query('SELECT * FROM "ParentReferral"')).rowCount).toBe(0);
   expect((await savePlan(parent.id)).freeSaveLimit).toBe(5);
 });
@@ -90,4 +94,30 @@ it('serializes the fifth and tenth save, supports retries at capacity and keeps 
   await getTestPool().query(`UPDATE "User" SET tier='PREMIUM' WHERE id='parent'`);
   for (const id of rest) expect((await updateParent(parent, id)).status).toBe(200);
   expect(await getSavedCampIds(parent.id)).toHaveLength(11);
+});
+
+it('adds 5 per distinct qualified friend for both families, counts incoming rewards and stops at 25', async () => {
+  const { parent, code } = await setup();
+  const friends: User[] = [];
+  for (let n = 1; n <= 6; n++) {
+    const friend = account('friend' + n, await signupProof(code));
+    const result = await updateParent(friend, 'c' + n);
+    expect(result.body.rewarded).toBe(true);
+    friends.push(friend);
+    expect((await savePlan(parent.id)).freeSaveLimit).toBe(Math.min(25, 5 + 5 * n));
+  }
+  expect((await savePlan('friend6')).freeSaveLimit).toBe(10);
+  // A referred parent who invites others keeps the incoming reward and earns more, to the same cap.
+  const friendCode = await getInviteCode('friend1');
+  for (let n = 1; n <= 4; n++) {
+    await updateParent(account('next' + n, await signupProof(friendCode)), 'c' + n);
+    expect((await savePlan('friend1')).freeSaveLimit).toBe(Math.min(25, 10 + 5 * n));
+  }
+  // Historic rows count without any backfill: limits are read from qualified referrals.
+  await getTestPool().query(`UPDATE "ParentReferral" SET "createdAt" = NULL`);
+  expect((await savePlan(parent.id)).freeSaveLimit).toBe(25);
+  // Removing a camp never takes a reward back; a replayed qualification adds nothing.
+  await deleteSavedCamp('friend2', 'c2');
+  expect((await updateParent(friends[1], 'c3')).body.rewarded).toBe(false);
+  expect((await savePlan(parent.id)).freeSaveLimit).toBe(25);
 });

@@ -17,12 +17,19 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { activityLabels } from '@/lib/public-metrics';
 import {
+  listingGeography,
   publicActivity,
   getParentActivity,
   getDashboardMetrics,
   getVerifiedCoverageMetric,
 } from '@/lib/admin/metrics-repository';
 import { mailSetup } from '@/lib/contact';
+import { growthMetrics } from '@/lib/admin/growth-metrics';
+import { GrowthFunnels } from '../growth-funnels';
+import { campaignSignups } from '@/lib/admin/user-directory';
+import { previewMetrics } from '@/lib/admin/preview-metrics';
+import { ListingGeography } from '../listing-geography';
+import { RegistrationPreview } from '../registration-preview';
 import { registrationAlertSummary } from '@/lib/notification-repository';
 import { digestReady } from '@/lib/weekly-digest';
 
@@ -41,7 +48,7 @@ export default async function AdminInsights({
   const days = period === '1' ? 1 : period === '7' ? 7 : 30;
   // Moderators see only their assigned communities in every list and metric.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [work, history, outcomes, runs, coverage, quality, alerts, activity, traffic] = await Promise.all([
+  const [work, history, outcomes, runs, coverage, quality, alerts, activity, traffic, growth, preview, signups, places] = await Promise.all([
     workInput(scope),
     operationDays(scope),
     outcomeMetrics(scope),
@@ -51,6 +58,12 @@ export default async function AdminInsights({
     auth.access.isAdmin ? registrationAlertSummary() : null,
     auth.access.isAdmin ? getParentActivity() : null,
     auth.access.isAdmin ? publicActivity(days) : null,
+    // Admin only: account-wide referral and billing outcomes.
+    auth.access.isAdmin ? growthMetrics() : null,
+    // Admin only: free Premium preview, bounded to its own window.
+    auth.access.isAdmin ? previewMetrics() : null,
+    auth.access.isAdmin ? campaignSignups().catch(() => null) : null,
+    auth.access.isAdmin ? listingGeography() : null,
   ]);
   const { plan } = work;
 
@@ -87,6 +100,9 @@ export default async function AdminInsights({
             ['Recent crawls', 'crawls'],
             ...(traffic ? [['Public activity', 'activity']] : []),
             ...(activity ? [['Parent activity', 'parents']] : []),
+            ...(places ? [['Locations', 'places']] : []),
+            ...(growth ? [['Growth', 'growth']] : []),
+            ...(preview ? [['Registration preview', 'preview']] : []),
             ...(alerts ? [['Email delivery', 'mail']] : []),
           ].map(([label, id]) => (
             <li key={id}>
@@ -306,6 +322,9 @@ export default async function AdminInsights({
           </details>
         </section>
       )}
+      {places && <ListingGeography rows={places} />}
+      {growth && <GrowthFunnels data={growth} />}
+      {preview && <RegistrationPreview data={preview} signups={signups} />}
       {alerts && <MailStatus alerts={alerts} />}
     </div>
   );

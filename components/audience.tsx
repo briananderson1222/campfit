@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { listedArea, stateFor } from '@/lib/communities';
 import { pageActivity } from '@/lib/public-metrics';
+import { campaignVisit, clearCampaign } from './registration-campaign';
 import { optedOut } from './site-metrics';
 
 type Stream = { stream: string; version: number };
@@ -68,6 +70,7 @@ function clearLegacyCookies() {
 }
 
 function clearCookies() {
+  clearCampaign();
   try {
     for (const part of document.cookie.split(';')) {
       const name = part.trim().split('=')[0];
@@ -127,7 +130,7 @@ function start(config: Stream, path: string) {
       page_title: page,
       page_referrer: referrer(),
       content_group: page,
-      ...(area ? { area } : {}),
+      ...(area && listedArea(area) ? { area, directory_state: stateFor(area) } : {}),
       ...(camp ? { camp } : {}),
     };
     const settings = {
@@ -249,6 +252,7 @@ export function Audience() {
         JSON.stringify({ allow, version: state.config.version, expires: Date.now() + lifetime * 1000 }),
       );
       if (!allow) clearCookies();
+      else if (pageActivity(path)) campaignVisit(!optedOut(), false);
       setState({ ...state, allow });
       setFailed(false);
     } catch {
@@ -277,7 +281,7 @@ export function Audience() {
           </p>
           <p>
             Google Analytics helps us understand repeat visits, which camp pages are viewed, approximate cities
-            and which links or ads bring visitors. You can
+            and which links bring visitors. CampFit can also match a promotion and its directory to a new account for 90 days. You can
             change your choice in{' '}
             {privacy ? (
               'this section'

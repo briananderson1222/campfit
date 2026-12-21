@@ -1,13 +1,16 @@
 import { denverDate, primaryCategory, primaryCampType, type Camp, type RegistrationStatus } from './types';
-import { CAMPFIT_TIME_ZONE } from './date-format';
+import { listingZone } from './date-format';
 import { clockMinutes } from './ingestion/session-time';
 import { registrationSeason } from './registration-season';
+import { civilToday } from './registration-events';
 
-const denverClock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: CAMPFIT_TIME_ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
-});
+/** `communitySlug` sets the zone of the listed dates and time; without it, Denver as before. */
+type Registration = Pick<Camp, 'registrationStatus' | 'registrationOpenDate' | 'registrationCloseDate' | 'registrationOpenTime'>
+  & { communitySlug?: string | null };
 
-type Registration = Pick<Camp, 'registrationStatus' | 'registrationOpenDate' | 'registrationCloseDate' | 'registrationOpenTime'>;
+const zoneOf = (camp: Registration) => listingZone(camp);
+/** Today where the listing is. An unknown zone keeps Denver's date, the directory's default day. */
+const todayFor = (camp: Registration, now: Date) => civilToday(zoneOf(camp) ?? 'America/Denver', now);
 
 function registrationStatus(camp: Registration, today: string, now: Date): RegistrationStatus {
   const { registrationStatus: status, registrationOpenDate: opening, registrationCloseDate: closing } = camp;
@@ -16,9 +19,12 @@ function registrationStatus(camp: Registration, today: string, now: Date): Regis
   if (!opening) return status;
   if (opening > today) return 'COMING_SOON';
   if (opening === today && (status === 'COMING_SOON' || status === 'OPEN' || status === 'UNKNOWN')) {
+    // The listed time is a wall time in the listing's zone. With no known zone it cannot be placed.
     const start = clockMinutes(camp.registrationOpenTime);
-    if (start !== null) {
-      const [hour, minute] = denverClock.format(now).split(':').map(Number);
+    const zone = zoneOf(camp);
+    if (start !== null && zone) {
+      const [hour, minute] = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
+        .format(now).split(':').map(Number);
       if (hour * 60 + minute < start) return 'COMING_SOON';
     }
   }
@@ -39,7 +45,7 @@ export function registrationEnded(
 // Resolve a future opening the same way on saved cards and in calendar exports.
 // An earlier closing date means the registration window needs review.
 export function upcomingOpening(camp: Registration, now: Date) {
-  const today = denverDate(now);
+  const today = todayFor(camp, now);
   const { registrationOpenDate: opening, registrationCloseDate: closing } = camp;
   if (!opening || opening < today || (closing && closing < opening)) return null;
   const status = registrationStatus(camp, today, now);
@@ -67,7 +73,8 @@ export function publicAddress(address: string | null): string {
 // session the provider's calendar is not offering appears only on the camp's
 // own page (`everySession`), marked as such.
 export function publicAvailability(saved: Camp, now = new Date(), everySession = false): Camp {
-  const today = denverDate(now);
+  // Austin's day turns over on Central time.
+  const today = todayFor(saved, now);
   // Last season's status says nothing about this one. The saved values stay
   // for staff; families see "check the website" until someone confirms them.
   const camp: Camp = registrationEnded(saved, now)

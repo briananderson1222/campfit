@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { GrowthPing } from '@/components/growth';
 import { SaveButton } from '@/components/save-button';
 import { SignupForm } from '@/components/signup-form';
 import { getCampBySlug } from '@/lib/camp-repository';
@@ -43,7 +44,8 @@ export default async function InvitePage({ searchParams }: { searchParams: Param
           </h1>
           <p className="my-4">{user ? 'Save a favorite to your own private list.' : 'Explore camps with a friend. Only you can see what you save.'}</p>
           {proof && <p className="rounded-2xl p-4 bg-pine-100 text-pine-800 text-sm mb-5">
-            <strong>10 free saves each.</strong> Join here as a new parent, verify your email and save any camp to unlock the bonus for both families.
+            <GrowthPing event="invite_landing" />
+            <strong>5 extra free saves each.</strong> Join here as a new parent, verify your email and save any camp to unlock the bonus for both families.
           </p>}
           {!user && camps.length > 1 &&
             <a href="#join" className="btn-primary md:hidden mb-4">Join free</a>}

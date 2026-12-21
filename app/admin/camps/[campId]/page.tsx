@@ -22,6 +22,12 @@ import { MissingRequirementsPanel } from '@/components/admin/missing-requirement
 import { CAMP_SECTIONS, RecordLinks, RecordNav, RecordOpenWork, RecordWorkList, recordSections } from '@/components/admin/record-sections';
 import { campChangeItems, waitingItems } from '@/components/admin/record-work';
 import { recordWaiting } from '@/lib/admin/record-work-repository';
+import { getStaffPrep, registrationPrepRollout } from '@/lib/registration-prep-repository';
+import { inRolloutScope } from '@/lib/rollout';
+import { denverDate } from '@/lib/types';
+import { RegistrationPrepPanel } from './registration-prep';
+import { loadRegistrationEventsSection } from './registration-events-section';
+import { loadCareQuotesSection } from './care-quotes-section';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +73,15 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
     console.error('[admin/camps] getCampFieldTimeline failed:', err);
     return {};
   });
+  // Registration prep: nothing is read or shown while its switch is off.
+  const prepRollout = registrationPrepRollout();
+  const prepRecords = prepRollout.mode === 'off' ? null : await getStaffPrep(camp.id).catch((err) => {
+    console.error('[admin/camps] getStaffPrep failed:', err instanceof Error ? err.message : err);
+    return 'unavailable' as const;
+  });
+  const prepInScope = inRolloutScope(prepRollout, { id: camp.id, communitySlug: camp.communitySlug });
+  // Pilot panels: each reads nothing and is null while its switch is off.
+  const [registrationEvents, careQuotes] = await Promise.all([loadRegistrationEventsSection(camp), loadCareQuotesSection(camp)]);
 
   // Pending changes are reviewed first: a new crawl would replace what the reviewer is reading.
   const crawlable = !camp.archivedAt && Boolean(camp.websiteUrl) && !pendingProposals.length;
@@ -155,6 +170,19 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
         provider={camp.provider}
         domain={domain}
         coverage={coverage}
+        registrationEvents={registrationEvents}
+        careQuotes={careQuotes}
+        registrationPrep={prepRecords && (
+          <RegistrationPrepPanel
+            campId={camp.id}
+            program={{ campType: camp.campType, campTypes: camp.campTypes ?? [] }}
+            records={prepRecords}
+            audience={prepRollout.mode === 'on' && prepInScope ? 'families'
+              : prepRollout.mode === 'staff' && prepRollout.accounts.size > 0 && prepInScope ? 'pilot' : 'staff'}
+            archived={Boolean(camp.archivedAt)}
+            today={denverDate()}
+          />
+        )}
         history={
           <>
             <RecordLinks

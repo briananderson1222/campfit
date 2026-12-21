@@ -86,16 +86,17 @@ export function FollowButton({ area, name, filters, hasQuery, options, restore }
     } finally { setPending(false); }
   }
 
-  return <div id="follow" className="flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+  return <div id="follow" className="flex scroll-mt-28 flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 text-sm">
     {saved === key ? <a className="btn-secondary" href="/dashboard">Following · View in Saved</a> :
       <button type="button" className="inline-flex items-center gap-2 min-h-11 font-bold text-pine-700 dark:text-pine-200 hover:underline" onClick={save} disabled={!hydrated || pending}>
         <Bell size={16} aria-hidden/>
-        {pending ? 'Saving…' : returned ? 'Confirm follow' : label === 'All camps' ? 'Follow ' + name : 'Follow these filters'}
+        {/* Narrow screens show the verb; the rest stays in the button's name. */}
+        {pending ? 'Saving…' : returned ? 'Confirm follow' : <>Follow<span className="max-sm:sr-only">{label === 'All camps' ? ' ' + name : ' these filters'}</span></>}
       </button>}
     <div>
       {(returned || saved === key) && label !== 'All camps' && <span className="font-semibold">{label} </span>}
       <span className="max-md:hidden">New matches in <Link className="underline" href="/dashboard">Saved</Link>.</span>
-      {hasQuery && <p>Search text is excluded.</p>}
+      {hasQuery && <p className="max-sm:text-xs">Search text is excluded.</p>}
       {error && <p role="alert">{error}</p>}
     </div>
   </div>;
@@ -131,7 +132,7 @@ export function FollowedSearches({ follows, digest }: { follows: Feed; digest?: 
 
   return <section id="following" aria-label="Following" className="scroll-mt-24 glass-panel mb-6 p-5 text-sm">
     <h2 className="font-display text-xl font-bold">Following</h2>
-    <p className="my-2">Follow <Link className="underline" href="/c/colorado">a place or search</Link> for new matches. Follow a camp for schedule and registration updates.</p>
+    <p className="my-2">Follow <Link className="underline" href="/">a place or search</Link> for new matches. Follow a camp for schedule and registration updates.</p>
     {rows.length ? digest : <p id="weekly">Weekly email is optional once you follow a search.</p>}
     {error && <p role="alert">{error}</p>}
     {rows.map(row => <div key={row.id} className="border-t border-cream-300 py-3">

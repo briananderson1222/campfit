@@ -6,6 +6,7 @@ import { track } from "@vercel/analytics";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { pageActivity, publicEvent, type Activity } from "@/lib/public-metrics";
+import { sendReferral } from "./insight-signals";
 
 export function optedOut() {
   return navigator.webdriver || navigator.doNotTrack === '1' ||
@@ -55,8 +56,10 @@ function send(event:Activity) {
 
 // A settled change counts once. Never send the search, filters or member ID.
 export function useSearchOutcome(active: boolean, pending: boolean, key: string, matches: boolean, restored = '',
-  recovery?:'search_widen_city'|'search_widen_week') {
+  recovery?:'search_widen_city'|'search_widen_week', onEmpty?: () => void) {
   const hadEmpty = useRef(false);
+  const emptyHandler = useRef(onEmpty);
+  useEffect(() => { emptyHandler.current = onEmpty; });
   const lastRestore = useRef('');
   const suppress = useRef('');
   useEffect(() => {
@@ -74,6 +77,7 @@ export function useSearchOutcome(active: boolean, pending: boolean, key: string,
       count(matches ? 'search_results' : 'search_empty');
       if (matches && hadEmpty.current) count('search_recovered');
       if (!matches && recovery) count(recovery);
+      if (!matches && !optedOut()) emptyHandler.current?.();
       hadEmpty.current = !matches;
     }, 900);
     return () => window.clearTimeout(timer);
@@ -94,15 +98,16 @@ export function SiteMetrics() {
       const action = event.target.closest('[data-metric]')?.getAttribute('data-metric');
       if (action === 'provider_visit' || action === 'calendar_export' || action === 'open_filters' || action === 'open_session') {
         count(action);
-        track(action);
+        if (process.env.NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV !== '1') track(action);
       }
+      if (action === 'provider_visit') sendReferral(event.target);
     }
     // React removes the filter-open marker as soon as the panel opens. Read it first.
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
   }, [path]);
 
-  if (!pageActivity(path)) return null;
+  if (process.env.NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV === '1' || !pageActivity(path)) return null;
   return <>
     <Analytics beforeSend={beforeSend} />
     <SpeedInsights beforeSend={beforeSend} />

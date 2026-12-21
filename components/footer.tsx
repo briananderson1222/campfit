@@ -1,13 +1,19 @@
 import { usePathname } from 'next/navigation';
 import Link from "next/link";
-import { Compass } from "lucide-react";
+import { Compass, MessageSquareHeart } from "lucide-react";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 import { InstallCampFit, type InstallOptions } from "./install-campfit";
+import { useLang } from "@/lib/i18n/lang-context";
+import { premiumCopy } from "@/components/premium/copy";
+import { contactCopy } from "@/app/contact/copy";
 
 export function Footer({ install }: { install: InstallOptions }) {
   const inArea = usePathname().startsWith('/c/');
   const { slug } = useCommunity();
+  const { lang } = useLang();
+  const plans = premiumCopy(lang).link;
+  const feedback = contactCopy(lang).feedbackLink;
   return (
     <footer className="mt-24 border-t border-cream-400/40 bg-pine-600 text-pine-100">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
@@ -37,6 +43,7 @@ export function Footer({ install }: { install: InstallOptions }) {
               <FooterLink href={inArea ? routes.community(slug) : routes.home()}>Browse Camps</FooterLink>
               {inArea && <FooterLink href={routes.communityCalendar(slug)}>Weekly Calendar</FooterLink>}
               <FooterLink href="/dashboard">Saved Camps</FooterLink>
+              <FooterLink href="/premium">{plans}</FooterLink>
             </div>
           </div>
 
@@ -48,8 +55,12 @@ export function Footer({ install }: { install: InstallOptions }) {
             <div className="flex flex-col gap-2.5">
               <FooterLink href="/provider">Add or manage a camp</FooterLink>
               <FooterLink href="/contact?topic=camp">Suggest a camp</FooterLink>
+              <FooterLink href="/contact?topic=feedback">
+                <span className="inline-flex items-center gap-1.5"><MessageSquareHeart className="w-4 h-4" aria-hidden />{feedback}</span>
+              </FooterLink>
               <FooterLink href="/contact">Contact CampFit</FooterLink>
               <FooterLink href="/privacy">Privacy Policy</FooterLink>
+              <FooterLink href="/terms">Terms of Use</FooterLink>
             </div>
           </div>
         </div>

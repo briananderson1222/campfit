@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { count } from '@/components/site-metrics';
 import { usePathname, useRouter } from "next/navigation";
+import { LangProvider } from "@/lib/i18n/lang-context";
+import { RewardText, SaveLimitOffer } from "@/components/premium/limit-offer";
 
 interface SavesContextValue {
   savedIds: Set<string>;
@@ -19,6 +21,8 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
+  const [rewarded, setRewarded] = useState(false);
+  const [limitHit, setLimitHit] = useState<{ campId: string; limit: number } | null>(null);
   const revision = useRef(0);
 
   useEffect(() => {
@@ -39,6 +43,8 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
     if (pending.has(campId)) return false;
     setPending(prev => new Set(prev).add(campId));
     setMessage('');
+    setRewarded(false);
+    setLimitHit(null);
     try {
       const res = await fetch(save ? "/api/saves" : "/api/saves?campId=" + encodeURIComponent(campId), {
         method: save ? "POST" : "DELETE",
@@ -52,14 +58,15 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
       if (res.status === 403) {
         const { limit } = await res.json();
         if (!limit) throw new Error();
-        setMessage(limit === 5 ? "Save limit reached. Invite a friend from Saved to unlock 10 saves, or remove a camp." : "Save limit reached. Remove a camp from Saved to make room.");
+        // Offer Premium beside the free ways to make room (components/premium/limit-offer.tsx).
+        setLimitHit({ campId, limit });
         return false;
       }
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error();
       if (save) count('camp_saved');
       if (result.rewarded) {
-        setMessage("You both unlocked 10 free saves!");
+        setRewarded(true);
         router.refresh();
       }
       revision.current++;
@@ -85,7 +92,11 @@ export function SavesProvider({ children }: { children: React.ReactNode }) {
   return (
     <SavesContext.Provider value={{ savedIds, setSaved, isSaved: id => savedIds.has(id), isSaving: id => pending.has(id) }}>
       {children}
-      {message && <div role="alert" className="save-message fixed bottom-[calc(1rem+var(--safe-bottom))] left-[calc(1rem+var(--safe-left))] right-[calc(1rem+var(--safe-right))] mx-auto max-w-md z-50 rounded-xl bg-bark-700 text-white p-4 shadow-lg">
+      {limitHit && <LangProvider><SaveLimitOffer key={limitHit.campId} {...limitHit} onClose={() => setLimitHit(null)} /></LangProvider>}
+      {rewarded && !limitHit && <div role="alert" className="save-message fixed bottom-[calc(1rem+var(--safe-bottom))] left-[calc(1rem+var(--safe-left))] right-[calc(1rem+var(--safe-right))] mx-auto max-w-md z-50 rounded-xl bg-bark-700 text-white p-4 shadow-lg">
+        <LangProvider><RewardText /></LangProvider> <button className="underline" onClick={() => setRewarded(false)}>Dismiss</button>
+      </div>}
+      {message && !limitHit && <div role="alert" className="save-message fixed bottom-[calc(1rem+var(--safe-bottom))] left-[calc(1rem+var(--safe-left))] right-[calc(1rem+var(--safe-right))] mx-auto max-w-md z-50 rounded-xl bg-bark-700 text-white p-4 shadow-lg">
         {message} <button className="underline" onClick={() => setMessage('')}>Dismiss</button>
       </div>}
     </SavesContext.Provider>

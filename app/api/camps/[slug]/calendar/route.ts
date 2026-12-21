@@ -1,4 +1,4 @@
-import { directory } from '@/lib/communities';
+import { communityTimeZone, directory } from '@/lib/communities';
 import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
  * GET /api/camps/[slug]/calendar — Download .ics file for a camp.
@@ -19,7 +19,7 @@ function toIcsDate(dateStr: string): string {
   return dateStr.replace(/-/g, "");
 }
 
-function buildIcs(events: { uid: string; summary: string; description: string; location: string; dtstart: string; dtend: string; url: string }[]): string {
+function buildIcs(events: { uid: string; summary: string; description: string; location: string; dtstart: string; dtend: string; url: string }[], zone: string | null): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -27,7 +27,8 @@ function buildIcs(events: { uid: string; summary: string; description: string; l
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "X-WR-CALNAME:CampFit",
-    "X-WR-TIMEZONE:America/Denver",
+    // Whole-day events: this only names the camp's zone (Central for Austin), and nothing for an unknown community.
+    ...(zone ? [`X-WR-TIMEZONE:${zone}`] : []),
   ];
 
   for (const evt of events) {
@@ -85,7 +86,7 @@ export async function GET(request: Request, props: { params: Promise<{ slug: str
     return NextResponse.json({ error: "No scheduled dates are available." }, { status: 404 });
   }
 
-  const icsContent = buildIcs(events);
+  const icsContent = buildIcs(events, communityTimeZone(camp.communitySlug));
   const filename = `${camp.slug}-camp.ics`;
 
   return new Response(icsContent, {

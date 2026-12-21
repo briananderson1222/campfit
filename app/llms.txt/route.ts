@@ -1,4 +1,4 @@
-import { directory } from '@/lib/communities';
+import { communityLabel, directory } from '@/lib/communities';
 import { getCampSlugs, getDistinctCommunities } from '@/lib/camp-repository';
 import { denverDate, summerYear } from '@/lib/types';
 
@@ -23,7 +23,7 @@ export async function GET() {
     '## Local directories',
     '',
     ...communities.map(c =>
-      `- [${c.displayName} camps](${BASE}/c/${c.communitySlug}) · [Summer ${year} by week](${BASE}/c/${c.communitySlug}/calendar)`),
+      `- [${communityLabel(c.communitySlug, c.displayName)} camps](${BASE}/c/${c.communitySlug}) · [Summer ${year} by week](${BASE}/c/${c.communitySlug}/calendar)`),
     '',
     `## All camps (${camps.length})`,
     '',

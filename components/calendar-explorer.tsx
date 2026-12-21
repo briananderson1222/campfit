@@ -1,6 +1,6 @@
 "use client";
 
-import { NearbyFilter, useNearby } from './nearby';
+import { DistanceChip, DistanceFields, LocateButton, locateHere, showDistance, useLocator, useNearby } from './nearby';
 import { withinRadius, type Nearby } from '@/lib/geo/nearby';
 import { useListHistory } from "@/lib/use-list-history";
 import { venueCities } from "@/lib/venue";
@@ -11,7 +11,7 @@ import { aftercareLabel, pickupOptions, type PickupTime } from '@/lib/aftercare'
 import { calendarAftercare, type CalendarCamp } from "@/lib/browse-camp";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
-import { memo, useDeferredValue, useState, useMemo } from "react";
+import { memo, useCallback, useDeferredValue, useId, useState, useMemo } from "react";
 import { DirectoryHeading } from "./directory-heading";
 import { CalendarDays } from "lucide-react";
 import { SearchBar, type SearchMode } from "./search-bar";
@@ -46,7 +46,13 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
   const index = SUMMER_WEEKS.findIndex(item => item.start === selectedWeek);
   const ready = useHydrated();
   const [aftercare, setAftercare] = useState<PickupTime>();
-  const [near, setNear] = useNearby();
+  const [near, setNearby] = useNearby();
+  const locator = useLocator();
+  // A ZIP, a cleared distance or a restored list supersedes a pending location request.
+  const { cancel } = locator;
+  const setNear = useCallback((value?: Nearby) => { cancel(); setNearby(value); }, [cancel, setNearby]);
+  const zipField = useId();
+  const editDistance = () => { setMode("open"); showDistance(zipField); };
   const {query, setQuery, inputRef} = useSearchInput();
   const [expanded,setExpanded] = useState({ key:"",limit:20 });
   const [restoredSearch,setRestoredSearch] = useState("");
@@ -124,9 +130,11 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
         </div>
       ) : (
       <>
-      <SearchBar ready={ready} inputRef={inputRef} activeFilters={activeFilters.length}
+      <SearchBar ready={ready} inputRef={inputRef} activeFilters={activeFilters.length + (near ? 1 : 0)}
         mode={mode} setMode={setMode} value={query} onChange={setQuery}
-        onReset={resetFilters} count={filteredCamps.length} summary={activeFilters.join(' · ')} calendar>
+        onReset={resetFilters} count={filteredCamps.length} summary={activeFilters.join(' · ')} calendar
+        locate={<LocateButton locator={locator} ready={ready} onLocate={() => locateHere(locator, slug, displayName, near, setNearby)} />}>
+        <DistanceFields id={zipField} slug={slug} place={displayName} near={near} change={setNear} editing={cancel} ready={ready} />
         <div className="grid gap-2 grid-flow-col auto-cols-fr">
           <label className="grid min-w-0">
             <select aria-label="Summer week" disabled={!ready} value={selectedWeek} onChange={event => setSelectedWeek(event.target.value)}
@@ -212,7 +220,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
           </div>
         </div>
       </SearchBar>
-      <NearbyFilter near={near} change={setNear} unknown={unknown} ready={ready} />
+      <DistanceChip near={near} locator={locator} unknown={unknown} change={setNear} edit={editDistance} />
       <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
         <p role="status" className="text-sm font-semibold text-bark-400 py-2">
           Showing {Math.min(limit, filteredCamps.length)} of {filteredCamps.length > limit ? filteredCamps.length : camps.length}

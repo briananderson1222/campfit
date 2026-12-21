@@ -1,9 +1,14 @@
-import { statewide } from "@/lib/communities";
+import { inDirectory } from "@/lib/communities";
 import { sharedSlugs } from "@/lib/invite-links";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getCampBySlug } from "@/lib/camp-repository";
 import { CompareClient } from "@/components/compare-client";
+import { careRulesFor } from "@/lib/care-quote-repository";
+import { lazyViewer } from "@/lib/lazy-viewer";
+import { denverDate } from "@/lib/types";
+import { registrationTimelineFor } from "@/lib/registration-events-repository";
+import { prepViewer } from "@/lib/registration-prep-repository";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +43,18 @@ export default async function CommunityComparePage(
   const camps = await Promise.all(
     slugList.map((slug) => getCampBySlug(slug))
   );
-  const validCamps = camps.filter(camp => camp && (community === statewide || camp.communitySlug === community)) as NonNullable<(typeof camps)[number]>[];
+  const validCamps = camps.filter(camp => camp && inDirectory(community, camp.communitySlug)) as NonNullable<(typeof camps)[number]>[];
+  // Registration dates and care quotes read nothing while their switches are
+  // off, and share one viewer lookup for this request.
+  const viewer = lazyViewer(() => prepViewer());
+  const [registrationDates, care] = await Promise.all([
+    registrationTimelineFor(validCamps, viewer),
+    careRulesFor(validCamps.map(camp => camp.id), viewer),
+  ]);
 
   return (
     <Suspense>
-      <CompareClient initialCamps={validCamps} />
+      <CompareClient initialCamps={validCamps} registrationDates={registrationDates} care={care} today={denverDate()} />
     </Suspense>
   );
 }

@@ -9,8 +9,9 @@ the first place. A discovered provider, once a human approves the candidate,
 becomes a real `Provider` row that the crawl pipeline then picks up (the
 "feeds #50 / I20" edge).
 
-Scope is **Denver metro only** — a hard boundary. New metros and auto-onboarding
-without review are explicit non-goals.
+Each source is scoped to one community, a hard boundary. The default source and
+the manual workflow stay on Denver. Auto-onboarding without review is an explicit
+non-goal.
 
 ## Pipeline
 
@@ -65,6 +66,30 @@ For Chabad Denver North, check these programs separately.
 - [Mile High CGI summer camp](https://www.chabaddenvernorth.com/camp) links to a registration form and a 2026 handbook. The handbook says ages 5–11 while the page and form say 5–12. The summer pricing and venue need fresh confirmation for 2027.
 - [Alef Academy](https://www.alef.academy/) is a division of Chabad Denver North. Its [school calendar](https://www.alef.academy/school-calendar) shows Camp Alef beginning June 2 and ending August 11, 2027. June 11, June 18 and July 5 are closed. Verify individual sessions and whether enrollment is open to other families.
 
+### Albuquerque and Austin camp programs
+
+Two opt-in sources list official camp pages checked on December 20, 2026: [Albuquerque](../data/discovery/albuquerque-camp-programs.json) (`albuquerque-camp-programs`) and [Austin](../data/discovery/austin-camp-programs.json) (`austin-camp-programs`). Each mixes free or low-cost city, YMCA and Boys & Girls Clubs programs with school, museum, STEM, arts and nature camps. Leads go to that area's review queue only. The notes on each lead are for staff and never become listing fields, schedules or prices. Many pages still show 2026. Never carry those dates or fees into 2027.
+
+Run `pnpm discover --source albuquerque-camp-programs --offline` to preview without a database. It checks the area boundary and duplicates within the file, and prints the same report each time. It cannot see existing providers, camps or past decisions. Run `--dry-run` against the database for that check, and omit both flags to queue leads for review. Neither source is allowed in the manual workflow.
+
+Programs whose pages already give 2027 details are prepared as drafts in `data/sessions/<area>-2027.json`, each tied to its lead. See [2027 session drafts](session-drafts.md) for the format, checks and staff steps. Those files hold the sourced dates, hours, prices and caveats; this page does not repeat them (for example, Ballet Austin's Junior Summer Intensive is June 7–18, 2027 at $1,345 for the two weeks).
+
+Albuquerque at a glance:
+
+- **Dated 2027 sessions:** Albuquerque Academy Think Summer (one six-week session, closure dates to be announced), Sandia Prep SummerPrep and Main Stage musicals, Championship Basketball Academy, Camp Invention (two Rio Rancho schools and Saint Therese), Learners Chess, BioPark spring break, and the Real Madrid Foundation (June 7–11, Kraemer Fields) and Arsenal (July 26–30, venue TBD, camp kit extra) soccer camps, plus January 4 school-day-off camps at Explora, the Nuclear Museum and the JCC, and Explora's January 18 and February 15 days.
+- **Dates pending:** [Rock 101 Summer Sessions](https://www.rock101nm.com/summer-session-details) (Young Guns, Old School) and [Summer FreeBirds](https://www.rock101nm.com/summer-free-birds) say the 2027 line-up is coming soon. Camp BioPark summer, City community center spring break, Stone Age spring break climbing camp, UNM Children's Campus and Redwood Literacy are also waiting on dates.
+- **Lead only, recheck for 2027:** arts and music pages that show 2026 or no year (NDI New Mexico, Harwood Art Center, Flamenco Works, Albuquerque Youth Symphony, Canvas and Coffee, New Mexico Young Actors, Stitchology), sports and recreation leads (New Mexico United, Isotopes clinics, gyms, rinks and horse camps), UNM RAD Camp and the UNM Engineering and Computing Summer Academy, and the YMCA, Boys & Girls Clubs, Keshet, Rio Grande Nature Center and Natural History Museum. Cottonwood Gulch lists 2027 treks but runs them outside the metro, and Ultimate Ninja's camp dates give no year, so both stay leads.
+
+Austin at a glance (run `npx tsx scripts/session-drafts.ts` for current counts):
+
+- **Dated 2027 sessions:** city camps at the MACC and Carver Museum; YMCA summer and spring break (March 15–19) at the Y centers and Camp Moody, and Camp Twin Lakes overnight; Sunshine Camps at Zilker; Earth Native's four nature camps (three at McKinney Falls, Mission Wild in Georgetown); UTeach's week-long camps and three five-week academy camps (June 14–July 22, no camp June 21 or June 28–July 1); Ballet Austin, Film Camp, Paramount Theatre, Texas Arts Project, Rock Camp ATX, Art Barn ATX and Cordovan Art School's five studios; Griffin School (June 7–11); Camp Doublecreek, Camp El Ranchito, Barça Academy (Round Rock) and Camp Fire's Camp Balcones; Shalom Austin spring break days; and Camp ¡Vámonos! on January 4.
+- **Dates pending:** Girlstart, Creative Action, The Contemporary Austin, St. Andrew's, Austin Bat Cave, Austin Playhouse, Texas Climbing Adventures, Steve & Kate's and Kidventure. Each page says 2027 details are coming; none has a session until it lists dates.
+- **Lead only, recheck for 2027:** Boys & Girls Clubs, Thinkery, Mad Science, Coding with Kids, Snapology, Brentwood Christian, kidsActing, Austin Yacht Club, Avila Soccer, Austin Bouldering Project, Camp 512, ATX Kids Club, Round Rock Parks and Recreation, Austin Zoo and Jump! Gymnastics. Their pages show 2026, no year or no camp dates.
+
+A venue address or ZIP is set only where a 2027 page or the provider's own location page gives it. For example, Sunshine Camps uses the co-located Zilker Lodge address from its own pages. Steve & Kate's venue is shown only beside 2026 details, so it stays in the staff note. Texas Climbing Adventures keeps only the 78704 ZIP, because its page and Wheatsville's own site give different street numbers for the pickup point. Venues with several possible sites (Y centers, Creative Action, The Contemporary Austin) have no address. School of Rock refused automated requests and is left out.
+
+City programs on cabq.gov (community centers, Camp BioPark, BioPark spring break) are drafted under the one City lead, because each lead needs its own domain. These pages could not be checked and are left out: ZACH Theatre camps (the page redirects to a ticketing session), Bernalillo County community centers, School of Rock, VSA North Fourth, Studio of Ballet Arts, Bosque School and Manzano Day School (all refused automated requests), and Lady Bird Johnson Wildflower Center (says it is not hosting children's camp).
+
 ### Manual intake on main
 
 In the directory refresh workflow, choose `provider-leads` and specify either `denver-camp-referrals` (limit 1) or `denver-camp-programs` (limit 7). The limit must match the full selected file. Preview with `dry_run=true` before dispatching with `dry_run=false` on the same main revision. Only aggregate counts appear in public logs. The job uses the existing queue and does not crawl sites, invoke a model, approve providers or publish camps. Both curated sources skip matches with past decisions, archived providers and existing camp sites.
@@ -75,9 +100,10 @@ In the directory refresh workflow, choose `provider-leads` and specify either `d
 npm run discover           # run the default source, write candidates to the queue
 npm run discover:dry        # classify + report, write nothing
 npx tsx scripts/discover.ts --source denver-rec-centers
+npx tsx scripts/discover.ts --source austin-camp-programs --offline  # no database
 ```
 
-The job reads the `Provider` table + existing queue to dedupe (even in dry-run)
+Except with `--offline`, the job reads the `Provider` table + existing queue to dedupe (even in dry-run)
 and creates the `ProviderCandidate` table on first run via
 `ensureProviderCandidateSchema()` (idempotent) if the additive migration has not
 been applied yet.
@@ -97,6 +123,9 @@ DDL. After merge, append the migration to `SCHEMA_FILES` ordered after 012.
   AC1 metro boundary, AC2 dedupe (re-run idempotency, domain match, name match,
   near-duplicate surfacing, intra-run dedupe), AC3 approval gate (no Provider
   without approval; single-use approve; reject), AC4 provenance.
+- `tests/unit/area-discovery-sources.test.ts` — the Albuquerque and Austin leads
+  (area, distinct domains, notes without prices) and the offline dry run
+  (no database, same report each time, refuses to write).
 
 ## Links handed over by staff
 

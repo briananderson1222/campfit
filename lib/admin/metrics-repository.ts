@@ -342,3 +342,16 @@ export async function publicActivity(days: 1 | 7 | 30 = 30) {
     GROUP BY event`, [days - 1]);
   return Object.fromEntries(rows.map(row => [row.event,row.total]));
 }
+
+/** Current public listings and retained saves grouped by camp location.
+ * No search location, family profile or user identifier leaves this query. */
+export async function listingGeography() {
+  const { rows } = await getPool().query<{ area: string; city: string; state: string | null; camps: number; saves: number }>(`
+    WITH saved AS (SELECT "campId", count(*) AS n FROM "SavedCamp" GROUP BY 1)
+    SELECT c."communitySlug" AS area, coalesce(nullif(trim(c.city),''),'City unavailable') AS city,
+      nullif(upper(trim(c.state)), '') AS state, count(*)::int AS camps, coalesce(sum(s.n),0)::int AS saves
+    FROM "Camp" c LEFT JOIN saved s ON s."campId"=c.id
+    WHERE ${PUBLIC_CAMP_SQL}
+    GROUP BY 1,2,3`);
+  return rows;
+}

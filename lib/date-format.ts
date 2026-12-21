@@ -1,4 +1,14 @@
+import { communityTimeZone } from './communities';
+
 export const CAMPFIT_TIME_ZONE = 'America/Denver';
+
+/**
+ * The zone of a listing's own registration dates and time: its community's
+ * (Central for Austin, Mountain for Colorado and Albuquerque), null for an
+ * unknown community. A record without a community field keeps Denver.
+ */
+export const listingZone = (camp: { communitySlug?: string | null }) =>
+  'communitySlug' in camp ? communityTimeZone(camp.communitySlug) : CAMPFIT_TIME_ZONE;
 
 type DateInput = Date | string | number;
 
@@ -36,13 +46,25 @@ function normalizeDateInput(value: DateInput): Date {
   return new Date(value);
 }
 
+/** What families read beside a listing's wall time: MT or CT. Null for any other or unknown zone. */
+export function zoneLabel(zone: string | null | undefined): 'MT' | 'CT' | null {
+  return zone === 'America/Denver' ? 'MT' : zone === 'America/Chicago' ? 'CT' : null;
+}
+
+/**
+ * "Jan 5, 2027 at 9:00 AM CT". `zone` is the listing's community zone
+ * (communityTimeZone); a listing with no known zone shows the date alone
+ * rather than a time in a zone it may not use.
+ */
 export function formatRegistrationDate(
   date: string,
   time: string | null | undefined,
   options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' },
+  zone: string | null = CAMPFIT_TIME_ZONE,
 ): string {
   const day = formatCampDate(date, options);
-  return time?.trim() ? `${day} at ${time.trim()} MT` : day;
+  const label = zoneLabel(zone);
+  return time?.trim() && label ? `${day} at ${time.trim()} ${label}` : day;
 }
 
 export function sessionDateRange(start: string, end: string) {

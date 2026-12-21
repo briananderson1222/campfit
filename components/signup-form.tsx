@@ -58,7 +58,7 @@ export function SignupForm({ next, invitation }: { next: string; invitation?: st
       <h2 className="font-display text-2xl font-extrabold auth-title mb-2">Check your email</h2>
       <p className="auth-muted text-sm mb-6">
         Open the confirmation link sent to <strong>{email}</strong> in this browser.
-        {invitation && " Then save a camp to unlock 10 saves for both families."}
+        {invitation && " Then save a camp to unlock 5 extra saves for both families."}
       </p>
       <Link href={login} className="btn-secondary">Sign in</Link>
     </div>

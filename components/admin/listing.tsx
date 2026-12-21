@@ -4,7 +4,7 @@ import { areaName, directory } from '@/lib/communities';
 import type { DirectoryRecord } from '@/lib/admin/directory-repository';
 import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { safeExternalHref } from '@/lib/admin/safe-url';
-import { placesPath } from '@/lib/places';
+import { cityPath } from '@/lib/places';
 import { CAMP_TYPE_LABELS, type CampType } from '@/lib/types';
 import { venueCity } from '@/lib/venue';
 
@@ -47,7 +47,7 @@ export function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
       </Link>
       {row.kind === 'camp' && row.visible && venueCity(row) && <p className="text-sm">
         Managed in {areaName(row.community)} · <Link prefetch={false} className="underline"
-          href={placesPath({cities:[venueCity(row)]})}>See public camps in {venueCity(row)}</Link>
+          href={cityPath(row.community, venueCity(row))}>See public camps in {venueCity(row)}</Link>
       </p>}
       {venueReview(row) && <p className="font-semibold">
         {venueReview(row)} · {areaName(row.community)} list{row.neighborhood && ' · ' + row.neighborhood}

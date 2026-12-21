@@ -1,4 +1,4 @@
-import { statewide } from '@/lib/communities';
+import { communityLabel, statewide } from '@/lib/communities';
 import { publicMetadata } from '@/lib/seo/public-metadata';
 import { routes } from '@/lib/routes';
 import { coverageText } from '@/lib/season-coverage';
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props) {
   const { community } = await params;
   const { camps, coverage } = await directory(community);
   if (!camps.length) return {};
-  const name = community === statewide ? 'Colorado' : camps[0].displayName;
+  const name = community === statewide ? 'Colorado' : communityLabel(community, camps[0].displayName);
   const season = coverage.sessions ? ` ${coverage.year}` : '';
   const intro = coverage.sessions ? coverageText(coverage) + '.' : `Browse kids’ camps near ${name}.`;
   return publicMetadata(routes.community(community), `${name} Kids Camps${season} | Dates, Ages & Prices`,

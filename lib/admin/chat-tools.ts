@@ -2,7 +2,7 @@ import type { AdminAccess } from './access';
 import type { ChatCard, ChatReport, ToolName } from './chat-types';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
-import { areas, statewide } from '@/lib/communities';
+import { directory, statewide } from '@/lib/communities';
 import { summerYear } from '@/lib/types';
 import { coverageSummary, refreshPlan } from './refresh-plan';
 import { refreshAction, refreshEvidenceHref, refreshTarget } from './refresh-action';
@@ -76,7 +76,7 @@ function row(title: string, detail: string, href?: string, campId?: string): Row
 function area(slug: string | null | undefined) {
   if (!slug) return null;
   if (slug === statewide) return 'Colorado';
-  return areas.find((a) => a.slug === slug)?.name ?? null;
+  return directory.areas.find((a) => a.slug === slug)?.name ?? null;
 }
 
 function shortDate(value: Date | string | null | undefined) {

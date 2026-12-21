@@ -2,6 +2,9 @@ import Link from 'next/link';
 import { providerListings } from '@/lib/listing-access';
 import { account } from './account';
 import { ProviderTools } from './provider-tools';
+import { ProviderNav } from './provider-nav';
+import { providerSees, seasonRollout } from '@/lib/provider-season-repository';
+import { insightsRollout } from '@/lib/insight-store';
 
 export const metadata = { title: 'Add or manage a camp', robots: { index: false, follow: false } };
 export default async function ProviderHome() {
@@ -18,6 +21,11 @@ export default async function ProviderHome() {
       </header>
       {user ? (
         <>
+          <ProviderNav
+            current="listings"
+            season={providerSees(seasonRollout(), user.id)}
+            insights={providerSees(insightsRollout(), user.id)}
+          />
           <p>
             Signed in as <strong>{user.email}</strong>
           </p>

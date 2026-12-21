@@ -2,9 +2,10 @@
 
 CampFit is a Denver-focused platform that helps parents discover, compare,
 save, and get notified about kids' summer and school-break camps. It's a
-freemium Next.js app: free browsing/search/save, with a paid tier
-(Stripe-billed) unlocking unlimited saves, richer notifications, and calendar
-export. Camp data is ingested from public camp-provider sites via an
+freemium Next.js app: searching, comparing, calendars, following and a limited
+number of saves are free; Premium (Stripe-billed) removes the save limit and,
+where those features are switched on, adds household planning across campers
+and watching eligible full sessions in one step (see `/premium`). Camp data is ingested from public camp-provider sites via an
 LLM-driven extraction pipeline and reviewed by an admin before it reaches the
 public directory. The canonical production domain is **https://camp.fit**.
 

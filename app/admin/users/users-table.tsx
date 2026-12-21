@@ -2,7 +2,8 @@
 
 import { areaName } from '@/lib/communities';
 import { useState } from "react";
-import { Shield, ShieldOff, Crown, User as UserIcon } from "lucide-react";
+import { Shield, ShieldOff, Crown, CalendarDays, Gift, User as UserIcon } from "lucide-react";
+import type { PremiumAccess } from "@/lib/admin/user-repository";
 import { cn } from "@/lib/utils";
 import { Button, Checkbox, Dialog } from "@kontourai/ui/react";
 
@@ -11,8 +12,10 @@ interface UserRow {
   email: string;
   name: string | null;
   createdAt: string;
+  campaign?: string | null;
   lastSignInAt: string | null;
   tier: "FREE" | "PREMIUM" | null;
+  premium: PremiumAccess;
   isAdmin: boolean | null;
   configuredAdmin?: boolean;
   assignments: Array<{ communitySlug: string; role: "ADMIN" | "MODERATOR" }>;
@@ -24,6 +27,15 @@ interface ConfirmModal {
   email: string;
   action: "make_admin" | "remove_admin" | "upgrade" | "downgrade" | "save_moderators";
 }
+
+const PREMIUM_SOURCES = [
+  { key: "subscription", label: "Subscription", Icon: Crown },
+  { key: "season", label: "Season pass", Icon: CalendarDays },
+  { key: "complimentary", label: "Complimentary", Icon: Gift },
+] as const;
+
+const isPremium = (user: Pick<UserRow, "premium">) =>
+  user.premium.subscription || user.premium.season || user.premium.complimentary;
 
 export function UsersTable({ initialUsers, communities }: { initialUsers: UserRow[]; communities: string[] }) {
   const [users, setUsers] = useState(initialUsers);
@@ -45,12 +57,12 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
       description: "Community moderator assignments will stay in place.",
     },
     upgrade: {
-      label: "Upgrade to Premium",
-      description: "This user will get Premium features without a Stripe subscription.",
+      label: "Grant complimentary Premium",
+      description: "Premium without payment. It stays if a paid subscription ends.",
     },
     downgrade: {
-      label: "Downgrade to Free",
-      description: "This user will lose Premium features.",
+      label: "Remove complimentary Premium",
+      description: "A paid subscription or season pass keeps Premium.",
     },
     save_moderators: {
       label: "Save Moderator Communities",
@@ -96,6 +108,9 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
         u.id === modal.userId ? {
           ...u,
           ...patch,
+          ...(modal.action === "upgrade" || modal.action === "downgrade"
+            ? { premium: { ...u.premium, complimentary: modal.action === "upgrade" } }
+            : null),
           ...(modal.action === "save_moderators"
             ? { assignments: [...u.assignments.filter(a => a.role !== "MODERATOR"), ...patch.assignments as UserRow["assignments"]] }
             : null),
@@ -119,7 +134,7 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
       || (user.name ?? "").toLowerCase().includes(query)
       || user.assignments.some((assignment) => assignment.communitySlug.toLowerCase().includes(query));
 
-    const matchesTier = tierFilter === "ALL" || (user.tier ?? "FREE") === tierFilter;
+    const matchesTier = tierFilter === "ALL" || (isPremium(user) ? "PREMIUM" : "FREE") === tierFilter;
 
     const hasModeratorAssignments = user.assignments.some(a => a.role === "MODERATOR");
     const matchesAccess = accessFilter === "ALL"
@@ -188,18 +203,19 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
                   <div className="font-medium text-bark-700">{u.name ?? u.email.split("@")[0]}</div>
                   <div className="text-xs text-bark-400">{u.email}</div>
                 </td>
-                <td className="px-4 py-3 text-bark-500">{fmt(u.createdAt)}</td>
+                <td className="px-4 py-3 text-bark-500">{fmt(u.createdAt)}{u.campaign && <span className="block text-xs font-bold">Preview · {u.campaign}</span>}</td>
                 <td className="px-4 py-3 text-bark-400">{fmt(u.lastSignInAt)}</td>
                 <td className="px-4 py-3">
-                  <span className={cn(
-                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium",
-                    u.tier === "PREMIUM"
-                      ? "bg-amber-50 text-amber-600 border border-amber-200"
-                      : "bg-cream-200 text-bark-400 border border-cream-300"
-                  )}>
-                    {u.tier === "PREMIUM" && <Crown className="w-3 h-3" />}
-                    {u.tier ?? "FREE"}
-                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {PREMIUM_SOURCES.filter(source => u.premium[source.key]).map(({ key, label, Icon }) => (
+                      <span key={key} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-600 border border-amber-200">
+                        <Icon className="w-3 h-3" aria-hidden />{label}
+                      </span>
+                    ))}
+                    {!isPremium(u) && (
+                      <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-cream-200 text-bark-400 border border-cream-300">FREE</span>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-bark-500">{u.savedCount}</td>
                 <td className="px-4 py-3">
@@ -224,19 +240,19 @@ export function UsersTable({ initialUsers, communities }: { initialUsers: UserRo
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2 justify-end">
-                    {u.tier === "PREMIUM" ? (
+                    {u.premium.complimentary ? (
                       <button
                         onClick={() => openAction(u, "downgrade")}
                         className="text-xs text-bark-400 hover:text-red-500 transition-colors"
                       >
-                        Downgrade
+                        Remove complimentary
                       </button>
                     ) : (
                       <button
                         onClick={() => openAction(u, "upgrade")}
                         className="text-xs text-pine-500 hover:text-pine-700 font-medium transition-colors"
                       >
-                        Upgrade
+                        {isPremium(u) ? "Grant complimentary" : "Upgrade"}
                       </button>
                     )}
                     {u.configuredAdmin ? (

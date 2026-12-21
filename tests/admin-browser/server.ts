@@ -111,6 +111,7 @@ await closeTestPool();
 // dev server can restart between sign-in and the protected navigation.
 const env: NodeJS.ProcessEnv = {
   NODE_ENV: 'production',
+  CAMPFIT_REGISTRATION_PREVIEW: '0',
   CAMPFIT_BROWSER_AUDIT: '1',
   PATH: process.env.PATH,
   HOME: process.env.HOME,
@@ -130,6 +131,31 @@ const env: NodeJS.ProcessEnv = {
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'campfit-local-anon',
   SUPABASE_SERVICE_ROLE_KEY: 'campfit-local-service',
   ADMIN_EMAILS: users[0].email,
+  // Household planning for staff and the fixture parent as a pilot account.
+  CAMPFIT_HOUSEHOLD_PLANNER: 'staff',
+  CAMPFIT_HOUSEHOLD_PLANNER_ACCOUNTS: 'parent',
+  // Staff write and preview registration prep; the fixture parent is a pilot account.
+  CAMPFIT_REGISTRATION_PREP: 'staff',
+  CAMPFIT_REGISTRATION_PREP_ACCOUNTS: 'parent',
+  // Staff review care and fees and preview full-day quotes; the fixture parent is a pilot account.
+  CAMPFIT_CARE_QUOTES: 'staff',
+  CAMPFIT_CARE_QUOTES_ACCOUNTS: 'parent',
+  // Staff record and preview registration dates; the fixture parent is a pilot account for dates and reminders.
+  CAMPFIT_REGISTRATION_EVENTS: 'staff',
+  CAMPFIT_REGISTRATION_EVENTS_ACCOUNTS: 'parent',
+  CAMPFIT_REGISTRATION_REMINDERS: 'staff',
+  CAMPFIT_REGISTRATION_REMINDERS_ACCOUNTS: 'parent',
+  // Provider season view and insights for the fixture parent as a pilot director.
+  CAMPFIT_PROVIDER_SEASON: 'staff',
+  CAMPFIT_PROVIDER_SEASON_ACCOUNTS: 'parent',
+  CAMPFIT_PROVIDER_INSIGHTS: 'staff',
+  CAMPFIT_PROVIDER_INSIGHTS_ACCOUNTS: 'parent',
+  // Session availability: admins import and bind, staff preview, the fixture parent is a pilot account. Email stays shadow.
+  CAMPFIT_AVAILABILITY: 'staff',
+  CAMPFIT_AVAILABILITY_ACCOUNTS: 'parent',
+  CAMPFIT_AVAILABILITY_INGEST: 'staff',
+  CAMPFIT_AVAILABILITY_ALERTS: 'staff',
+  CAMPFIT_AVAILABILITY_ALERTS_ACCOUNTS: 'parent',
   NEXT_PUBLIC_APP_URL: origin,
 };
 const nextCli = 'node_modules/next/dist/bin/next';

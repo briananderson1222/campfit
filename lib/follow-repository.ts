@@ -101,6 +101,13 @@ function followSummary(row: Follow, camps: Camp[]) {
   };
 }
 
+/** The signed-in parent's follows, without matching any camps: home page shortcuts only. */
+export async function followShortcutRows(userId: string) {
+  const { rows } = await getPool().query<Pick<Follow, 'communitySlug' | 'filters'>>(`SELECT "communitySlug", filters
+    FROM "DirectoryFollow" WHERE "userId"=$1 ORDER BY "createdAt" DESC LIMIT 20`, [userId]);
+  return rows;
+}
+
 export async function getFollows(userId: string, areas = new Map<string, Promise<Camp[]>>()) {
   const { rows } = await getPool().query<Follow>(`SELECT id, "communitySlug", filters, seen FROM "DirectoryFollow"
     WHERE "userId"=$1 ORDER BY "createdAt" DESC`, [userId]);

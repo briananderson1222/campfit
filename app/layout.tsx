@@ -1,13 +1,16 @@
 import { directory } from '@/lib/communities';
 import type { Metadata, Viewport } from "next";
 import { SiteMetrics } from "@/components/site-metrics";
+import { COLLECT_SWITCH } from '@/lib/insight-signals';
+import { readRollout } from '@/lib/rollout';
 import { ThemeProvider } from "next-themes";
 import { SavesProvider } from "@/lib/saves-context";
 import { SiteShell } from "@/components/site-shell";
 import "./globals.css";
 
 const BASE_URL = directory.origin;
-const siteTitle = `${directory.brand} — Find Kids Camps in ${directory.region}`;
+const siteTitle = `${directory.brand} — Find Kids Camps`;
+const siteDescription = "Compare kids’ camps by age, activity, schedule and price. Check registration dates and save your picks.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -15,8 +18,7 @@ export const metadata: Metadata = {
     default: siteTitle,
     template: `%s | ${directory.brand}`,
   },
-  description:
-    "Compare Colorado camps by age, activity, schedule and price. Check registration dates and save your picks.",
+  description: siteDescription,
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -29,14 +31,12 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: BASE_URL,
     title: siteTitle,
-    description:
-      "Compare Colorado camps by age, activity, schedule and price. Check registration dates and save your picks.",
+    description: siteDescription,
   },
   twitter: {
     card: "summary_large_image",
     title: siteTitle,
-    description:
-      "Compare Colorado camps by age, activity, schedule and price. Check registration dates and save your picks.",
+    description: siteDescription,
   },
   other: {
     // llms.txt standard — https://llmstxt.org/
@@ -58,7 +58,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      // Provider insight signals are sent only while collection is "on" (lib/insight-signals.ts).
+      data-insights={readRollout(COLLECT_SWITCH).mode === 'on' ? 'on' : undefined}
+      suppressHydrationWarning
+    >
       <body className="min-h-dvh flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <SavesProvider>

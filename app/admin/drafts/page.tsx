@@ -1,4 +1,4 @@
-import { priorityLead } from '@/lib/admin/aftercare-drafts';
+import { preparedSessionDrafts, priorityLead } from '@/lib/admin/aftercare-drafts';
 import { leadReview } from '@/lib/admin/provider-lead-review';
 import { AdminHeading } from '@/components/admin/workspace';
 import { Plus } from 'lucide-react';
@@ -169,6 +169,7 @@ export default async function DraftsPage({ searchParams }: { searchParams: Promi
                   </p>
                   {c.provenanceExcerpt && <p>{c.provenanceExcerpt}</p>}
                   {priorityLead(c) && <p className="font-semibold">Aftercare until 5 PM · Two location drafts prepared for staff review after onboarding.</p>}
+                  {preparedSessionDrafts(c) > 0 && <p className="font-semibold">2027 sessions · {preparedSessionDrafts(c)} program drafts prepared for staff review after onboarding.</p>}
                   <LeadNotes lead={c} />
                   {c.possibleDuplicateOfName && (
                     <p className="text-amber-800">Possible duplicate of {c.possibleDuplicateOfName}</p>

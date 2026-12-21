@@ -2,36 +2,58 @@
 
 import { WatchDates } from './follows';
 import { SUMMER_YEAR } from '@/lib/types';
-import { InviteParents } from "@/components/invite-parents";
-import { useState } from "react";
+import { InviteRewards } from "@/components/invite-rewards";
+import { useEffect, useState } from "react";
+import { isPaidPremium, usePlanStatus } from "@/components/premium/billing";
+import { MembershipSummary } from "@/components/premium/membership";
+import { CheckoutReturn } from "@/components/premium/checkout-return";
 import Link from "next/link";
 import { SavedWeeks } from "./saved-weeks";
+import type { CareQuoteListing } from "@/lib/care-quote";
 import { useSaves } from "@/lib/saves-context";
 import { countdown } from "@/lib/opening";
-import { formatRegistrationDate } from "@/lib/date-format";
+import { formatRegistrationDate, listingZone } from "@/lib/date-format";
 import {
   Heart, Mail,
-  Trash2, ExternalLink, Crown, MapPin, Calendar, CalendarArrowDown, Loader2,
+  Trash2, ExternalLink, MapPin, Calendar, CalendarArrowDown,
 } from "lucide-react";
 import {
   CATEGORY_LABELS, CATEGORY_COLORS, STATUS_CONFIG, SavedCamp, primaryCategory,
 } from "@/lib/types";
 import { cn, priceUnit, formatCurrency, lowestRate } from "@/lib/utils";
 import { routes } from "@/lib/routes";
+import type { PrepChecklist } from "@/lib/registration-prep";
+import { SavedRegistrationPrep } from "./registration-prep";
+import type { TimelineEvent } from "@/lib/registration-events";
+import { SavedRegistrationDates } from "./registration-timeline";
 
 interface DashboardClientProps {
   initialSaves: SavedCamp[];
+  /** Show the link to the household planner (CAMPFIT_HOUSEHOLD_PLANNER). */
+  household?: boolean;
+  /** Registration prep checklists by camp ID. Empty while the switch is off. */
+  prep?: Record<string, PrepChecklist>;
+  /** Registration dates by camp ID. Empty while the switch is off. */
+  registrationDates?: Record<string, TimelineEvent[]>;
+  /** Care quote rules by camp ID (lib/care-quote-repository.ts). Empty while the switch is off. */
+  care?: Record<string, CareQuoteListing>;
   watched?: string[];
   following?: React.ReactNode;
   userEmail: string;
   isPremium: boolean;
-  canUpgrade: boolean;
   freeSaveLimit: number;
+  /** Set when Stripe Checkout returns to Saved (?upgraded=true or ?checkout=cancelled). */
+  checkout?: 'upgraded' | 'cancelled';
 }
 
-export function DashboardClient({ initialSaves, watched, following, userEmail, isPremium, canUpgrade, freeSaveLimit }: DashboardClientProps) {
+export function DashboardClient({ initialSaves, household, prep, registrationDates, watched, following, userEmail, isPremium, freeSaveLimit, care, checkout }: DashboardClientProps) {
   const { setSaved, isSaving } = useSaves();
   const [savedCamps, setSavedCamps] = useState<SavedCamp[]>(initialSaves);
+  // A refresh after Checkout (or a saved pending camp) brings a new list from the server.
+  useEffect(() => setSavedCamps(initialSaves), [initialSaves]);
+  const { status, setStatus } = usePlanStatus();
+  // Paid or complimentary only: preview members keep earning invite saves for after the preview.
+  const premium = status ? isPaidPremium(status) : isPremium;
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState<string | null>(null);
 
@@ -52,23 +74,6 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
     }
   }
 
-  const [openingBilling, setOpeningBilling] = useState(false);
-
-  const openBilling = async () => {
-    setOpeningBilling(true);
-    setError("");
-    try {
-      const res = await fetch(isPremium ? "/api/stripe/portal" : "/api/stripe/checkout", { method: "POST" });
-      const { url, error } = await res.json();
-      if (res.ok && url) window.location.href = url;
-      else setError(error || "Billing is currently unavailable.");
-    } catch {
-      setError("Could not open billing. Try again.");
-    } finally {
-      setOpeningBilling(false);
-    }
-  };
-
   const removeCamp = async (savedId: string, campId: string) => {
     if (await setSaved(campId, false)) {
       setSavedCamps((camps) => camps.filter((c) => c.id !== savedId));
@@ -88,12 +93,10 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
               Saved Camps
             </h1>
           </div>
-          <p className="text-bark-400 ml-[52px]">
-            {isPremium
-            ? `${savedCamps.length} saves · Premium · Unlimited saves`
-            : `${savedCamps.length} of ${freeSaveLimit} saves used (Free plan)`}
-            <span className="block text-xs text-bark-400">{userEmail}</span>
-          </p>
+          <div className="ml-[52px] space-y-1">
+            <MembershipSummary status={status} used={savedCamps.length} freeSaveLimit={freeSaveLimit} isPremium={isPremium} />
+            <p className="text-xs text-bark-400">{userEmail}</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -110,45 +113,25 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
               Export all saved sessions (.ics)
             </a>
           )}
-          {(isPremium || canUpgrade) && <button
-            onClick={openBilling}
-            disabled={openingBilling}
-            className={cn(isPremium ? "btn-secondary" : "btn-primary", "min-h-11 text-sm gap-1.5 disabled:opacity-60")}
-          >
-            {openingBilling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4" />}
-            {isPremium ? "Manage subscription" : "Upgrade"}
-          </button>}
         </div>
       </div>
 
+      <CheckoutReturn checkout={checkout} onStatus={setStatus} />
       {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
       {savedCamps.length > 0 && <nav aria-label="Saved sections" className="flex flex-wrap gap-x-5 mb-4 text-sm font-semibold">
         <a className="underline py-3" href="#saved-weeks">Summer plan</a>
+        {household && <Link className="underline py-3" href="/dashboard/household" prefetch={false}>Plan for 2+ campers</Link>}
         <a className="underline py-3" href="#saved-list">Saved camps</a>
         <a className="underline py-3" href="#following">Following</a>
       </nav>}
-      {/* Save limit bar */}
-      {!isPremium && savedCamps.length > 0 && <div className="mb-5 animate-fade-up stagger-1">
-        <div className="h-2 rounded-full bg-cream-300/60 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-pine-400 to-pine-500 transition-all duration-500"
-            style={{ width: `${Math.min((savedCamps.length / freeSaveLimit) * 100, 100)}%` }}
-          />
-        </div>
-        {canUpgrade && savedCamps.length >= freeSaveLimit - 1 && (
-          <p className="text-xs text-amber-500 mt-2 flex items-center gap-1">
-            <Crown className="w-3 h-3" />
-            Upgrade to Premium for unlimited saves
-          </p>
-        )}
-      </div>}
-
       {savedCamps.length > 0 && (
         <p className="mb-4 text-sm text-bark-500 dark:text-cream-300">
           Registration emails may not arrive. Check opening dates on each camp’s website.
         </p>
       )}
-      <SavedWeeks saves={savedCamps} />
+      {registrationDates && <SavedRegistrationDates dates={registrationDates}
+        camps={savedCamps.map(({ camp }) => ({ id: camp.id, name: camp.name, href: routes.campDetail(camp.communitySlug, camp.slug) }))} />}
+      <SavedWeeks saves={savedCamps} care={care} />
       {/* Saved camps list */}
       <div id="saved-list" className="scroll-mt-24 space-y-4 mb-6">
         {savedCamps.length === 0 ? (
@@ -220,11 +203,16 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
                   {camp.registrationOpenDate && (
                     <span className="flex items-center gap-1.5 text-amber-500">
                       <Calendar className="w-3.5 h-3.5" />
-                      {countdown(camp.registrationOpenDate) ? 'Opens '+countdown(camp.registrationOpenDate) : 'Listed opening'} ·{" "}
-                      {formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}
+                      {countdown(camp.registrationOpenDate, undefined, listingZone(camp)) ? 'Opens '+countdown(camp.registrationOpenDate, undefined, listingZone(camp)) : 'Listed opening'} ·{" "}
+                      {formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, undefined, listingZone(camp))}
                     </span>
                   )}
                 </div>
+                {prep?.[camp.id] && (
+                  <div className="-mt-1 mb-4">
+                    <SavedRegistrationPrep prep={prep[camp.id]} campName={camp.name} />
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between pt-3 border-t border-cream-300/60">
                   <label className="inline-flex items-center gap-2 text-sm">
@@ -256,15 +244,8 @@ export function DashboardClient({ initialSaves, watched, following, userEmail, i
       </div>
       {following}
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <section className="glass-panel p-4 flex flex-col items-start gap-4 justify-between">
-          <div className="min-w-0">
-            <h2 className="font-display font-bold text-lg">{!isPremium && freeSaveLimit === 5 ? "Double your free saves" : "Invite a friend"}</h2>
-            <p className="text-sm mt-1">{!isPremium && freeSaveLimit === 5
-              ? "You both get 10 saves when a new parent joins, verifies their email and saves a camp."
-              : "Send a link with up to three camps. Your list stays private."}</p>
-          </div>
-          <InviteParents fromSaved camps={savedCamps.map(({ camp }) => ({ name: camp.name, slug: camp.slug }))} />
-        </section>
+        <InviteRewards freeSaveLimit={freeSaveLimit} isPremium={premium}
+          camps={savedCamps.map(({ camp }) => ({ name: camp.name, slug: camp.slug }))} />
 
         <section className="glass-panel p-4 flex flex-col items-start gap-4 justify-between">
           <div className="min-w-0">

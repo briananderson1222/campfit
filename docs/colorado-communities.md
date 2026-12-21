@@ -1,4 +1,4 @@
-# Colorado communities and follows
+# Communities and follows
 
 ## Assign responsibility
 
@@ -19,11 +19,36 @@ Use a day-camp commute as the starting point for a local directory. Keep the pro
 
 The area configuration is in `lib/communities.ts`. Empty areas can receive moderator assignments and provider leads. Public browsing starts with the first published listing. Test actual travel times and parent search patterns before splitting the larger regions further.
 
+### Pilot directories outside Colorado
+
+| Directory | State | Time zone | Search aliases |
+| --- | --- | --- | --- |
+| Albuquerque | NM | Mountain (`America/Denver`) | abq |
+| Austin | TX | Central (`America/Chicago`) | atx |
+
+Each pilot is its own directory at `/c/albuquerque` or `/c/austin`. **All Colorado**, its counts, city filters, follows, calendar, compare and family plans cover only Colorado communities. Every other community, including one not yet configured, counts as Colorado. Staff can assign a pilot, add leads and create drafts before it has listings. Families see it on the home page, sitemap and feeds only after its first published listing. Until then a pilot ZIP on the home page reads "coming soon", with no link to Colorado.
+
+A listing without a recorded state uses its directory's state for drive-time links, event markup and date-page checks.
+
+### Home page
+
+States and communities are configured once in `lib/communities.ts` (`states`, `areas`, `pilots`). The home page groups live communities by state and hides any state or community without published listings. When more than one state is live, a row of state tiles sits under the search box. Each tile opens its statewide directory if the state has one, otherwise its only community, otherwise its section. Colorado's section starts with **All Colorado**. New Mexico and Texas list only their communities, never a statewide view. One search box covers cities, states by code or name ("tx", "New Mexico"), aliases ("abq", "atx"), a place with its state ("Austin, TX") and ZIP codes. **Explore all Colorado** appears only when the search found something in Colorado, or nothing at all.
+
 1. A global admin manages permissions in **Users → Edit communities**, makes cross-region ownership decisions and manages crawl schedules, email setup and account activity. Assign only the areas a moderator needs.
 2. In **Camps → View → Public camps**, select an area. Check the provider domain before creating a record. Leave existing statewide providers with their current owner. Escalate a domain conflict for geographic review. Duplicating a provider splits updates and evidence.
 3. Local moderators can onboard a site, inspect the crawl preview, check sources, review corrections and publish in their areas. A manual camp begins in Drafts. Check the real city, provider link, eligibility, dates and pricing. Open the original schedule to resolve exceptions. A season range does not establish weekly attendance.
 4. Publish independently of verification. An automated source observation is evidence for the date review. Only record a human attestation after a staff member checks the corresponding claim.
 5. Check the public listing, calendar, invites and machine-readable feed. For an overnight program, preserve the actual venue and travel requirements. A future statewide overnight search can reference the same listing without creating another owner or duplicate sessions.
+
+### Signed-in home page
+
+Anonymous visitors see the shared page. A signed-in parent also sees up to three compact groups between the search box and the state tiles. They disappear while typing a search. Nothing redirects, filters or opens on its own.
+
+- **Your areas**: each live area or statewide search the parent follows, once, most recent first. Camp follows add their area. Areas without published listings are left out. The server reads only the signed-in account's follows (`followShortcutRows`), without matching camps.
+- **Nearby camps**: **Save a home ZIP for nearby camps** stores the ZIP in this browser's local storage, under the account ID, only after **Save** (`lib/home-zip.ts`). It is never sent to CampFit or put in a URL. The button opens the ZIP's directory and passes the distance in tab memory, as the home page ZIP search does. **Change** and **Remove** are always available. If the browser refuses the removal, the page says so. A ZIP in a directory without listings reads "coming soon".
+- **Continue exploring**: up to four searches, starting with recent ones from this tab and then followed ones. A signed-in parent's chosen filters become a recent search 1.5 seconds after a change, in session storage under the account ID (`lib/recent-searches.ts`). Each recent search holds only the area and known structured filters: never typed text, a distance, a ZIP or a camp. Malformed stored values are dropped. **Clear recent** removes them, and so does signing out, for every account in the tab. **Manage followed** opens Saved. A recent link reopens the area with `#recent-search` and restores its filters from its own slot, without showing it as followed or starting a follow. It can reopen **schedule pending**, which a follow still cannot select.
+
+These groups hide as soon as the browser session no longer matches the account that rendered the page. That covers a sign-out or account switch in another tab, a return to the tab, and a page shown again from the back button. On the personalized page, a small **Explore other areas** heading sits above the state tiles.
 
 ## Find and fix gaps
 
@@ -41,13 +66,18 @@ Age, grade and pricing records apply to the camp and can vary by session. **Lowe
 
 ### Find camps nearby
 
-Enter a Colorado ZIP on the home page for a statewide search within 10 miles. On a camp list or summer calendar choose **Near me** to adjust the radius, enter a different ZIP or request the device location once. The radius intersects the current area and other filters. Choose **Clear distance** to see camps without a usable position or follow a search. Distance is calculated in the browser. Location stays in tab memory for navigation and clears on reload.
+Enter a ZIP on the home page to search within 10 miles. A Colorado ZIP searches all of Colorado. An Albuquerque or Austin ZIP searches only that pilot directory.
+
+The locate button inside the home search field (**Camps near my location**) asks for the device location only when tapped. It opens the directory around the nearest supported ZIP area center within 25 miles (`nearestCommunity`) with a 10-mile radius. It never picks a market farther away. If location is off or unsupported, the position is outside every supported area, or the area has no published camps yet, a short message appears and the ZIP search keeps focus. Typing cancels a pending request, so a late answer never replaces a newer search.
+
+On a camp list or summer calendar, the same button sits beside **Filters** and applies the device location to the current area, keeping your other filters and radius. A position outside the area, or a location that is off, shows a message with **Enter a ZIP**, which opens Filters at the ZIP field. **ZIP code** and **Distance** come first in Filters, with a local example ZIP (80206, 87102 or 78701). **Apply** uses a ZIP without asking for the device location. A ZIP from another market gets a hint instead of an empty list. Typing a ZIP cancels a pending location request. Changing **Distance** updates an active distance at once. An active distance counts as one filter and shows as one compact chip below the search bar. Tap it to jump to the ZIP field in Filters, or tap ✕ (**Clear distance**) to see camps without a usable position or follow a search. The list sorts nearest first. Distance is calculated in the browser. The device position is never put in a URL, analytics, storage or history. It stays in tab memory for navigation and clears on reload.
 
 The list starts with the closest matches. Distances are straight-line estimates. Confirm the actual drop-off address for the selected session, especially for camps with several venues. Displayed distances can use a ZIP area center at either end.
 
 - The 527 Colorado ZIP area points in [colorado-zips.json](../lib/geo/colorado-zips.json) use the latitude and longitude of the internal point from the [2024 Census ZCTA Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2024_Gazetteer/2024_Gaz_zcta_national.zip), rounded to five decimal places. These represent geographic areas and omit some mailing codes.
 - The 63 [venue estimates](../lib/geo/venue-points.json) come from the [Census Geocoder](https://geocoding.geo.census.gov/geocoder/) public address ranges, checked December 16, 2026. Only public camp street addresses with a single matching Colorado municipality were included. Match the complete lowercased city and listed address when maintaining this table. An address change stops matching the old entry. Keep material about families and searches out of this table.
-- Use listing coordinates first, then a matching street estimate, then a Colorado venue ZIP. A city alone cannot qualify. Only the point and its precision are added to browse results.
+- Pilot ZIP points are described in [zip-areas.md](../lib/geo/zip-areas.md).
+- Use listing coordinates first, then a matching street estimate, then a venue ZIP in the listing's state. A city alone cannot qualify. Only the point and its precision are added to browse results.
 
 ## Measure activity
 

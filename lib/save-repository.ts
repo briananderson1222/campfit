@@ -89,9 +89,13 @@ export async function updateParent(user: User, campId?: string, proof: unknown =
         return { status: 404, body: { error: 'Camp unavailable' } };
       }
     }
+    // `rewarded`: this save qualified the account's own referral, so both
+    // families earned 5 more free saves (each up to 25). `freeSaveLimit` is
+    // the account's new limit then.
     const rewarded = await qualifyReferral(user, db);
+    const freeSaveLimit = rewarded ? (await savePlan(user.id, db)).freeSaveLimit : undefined;
     await db.query('COMMIT');
-    return { status: 200, body: { success: true, rewarded } };
+    return { status: 200, body: { success: true, rewarded, freeSaveLimit } };
   } catch (error) {
     await db.query('ROLLBACK');
     throw error;
@@ -127,11 +131,18 @@ export async function setRegistrationEmail(userId: string, campId: string, enabl
 
 // The authenticated account must own the save. No client-supplied camp or
 // account ID can attach an unrelated session to a family's plan.
-export async function setPlannedSession(user: string, session: string, selected: boolean) {
+// 'assigned': a camper in the household plan attends it (migration 064
+// refuses the delete), so an old or replayed request cannot clear it.
+export async function setPlannedSession(user: string, session: string, selected: boolean): Promise<boolean | 'assigned'> {
   const db = getPool();
   if (!selected) {
-    await db.query(`DELETE FROM "SavedSession" ss USING "SavedCamp" sc
-      WHERE ss.save=sc.id AND sc."userId"=$1 AND ss.session=$2`, [user,session]);
+    try {
+      await db.query(`DELETE FROM "SavedSession" ss USING "SavedCamp" sc
+        WHERE ss.save=sc.id AND sc."userId"=$1 AND ss.session=$2`, [user,session]);
+    } catch (error) {
+      if ((error as { code?: string }).code === 'CFHH1') return 'assigned';
+      throw error;
+    }
     return true;
   }
   const result = await db.query(`INSERT INTO "SavedSession"(save,session)

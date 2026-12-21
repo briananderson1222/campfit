@@ -14,12 +14,17 @@ import { seasonSessions, seasonCoverage } from '@/lib/season-coverage';
 import { routes } from '@/lib/routes';
 import { checkedDays, listingRank } from '@/lib/listing-evidence';
 import { isVerifiedRankingEnabled } from '@/lib/trust';
+import { mixedAvailabilityFor } from '@/lib/session-availability-repository';
 
 export const directory = cache(async (slug: string) => {
   const camps = await getDirectoryCamps(slug);
-  const checks = await publicDateChecks(camps);
+  // One batched read, only while CAMPFIT_AVAILABILITY is fully on (lib/session-availability-repository.ts).
+  const [checks, mixed] = await Promise.all([publicDateChecks(camps), mixedAvailabilityFor(camps)]);
   const coverage = seasonCoverage(camps, checks);
-  const listings = camps.map((c) => ({ ...browseCamp(c), location: venuePoint(c), dateChecks: checkedDays(c, checks) }));
+  const listings = camps.map((c) => ({
+    ...browseCamp(c), location: venuePoint(c), dateChecks: checkedDays(c, checks),
+    ...(mixed.has(c.id) && { availabilityMixed: true as const }),
+  }));
   const rank = isVerifiedRankingEnabled()
     ? listingRank
     : (c: (typeof listings)[number]) => (seasonSessions(c).length ? 0 : 1);

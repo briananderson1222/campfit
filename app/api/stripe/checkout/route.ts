@@ -1,54 +1,35 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { upsertSaveUser } from "@/lib/save-repository";
-import { getUserTier } from "@/lib/tier";
-import { getStripe, checkoutPriceId } from "@/lib/stripe";
-import { getStripeCustomerId, setStripeCustomerId } from "@/lib/stripe-repository";
+import { startCheckout } from "@/lib/billing-checkout";
+import type { BillingPlan } from "@/lib/billing-config";
 
-export async function POST() {
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/** Body {plan: 'monthly' | 'season'}. An empty body means monthly, as before plans existed. */
+async function readPlan(request?: Request): Promise<BillingPlan | null> {
+  const text = request ? await request.text() : "";
+  if (!text.trim()) return "monthly";
+  try {
+    const plan = (JSON.parse(text) as { plan?: unknown } | null)?.plan ?? "monthly";
+    return plan === "monthly" || plan === "season" ? plan : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(request?: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-
   if (!user) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401, headers: NO_STORE });
   }
-
-  const price = checkoutPriceId();
-  if (!price) {
-    return NextResponse.json({ error: "Upgrades are currently unavailable." }, { status: 503 });
+  const plan = await readPlan(request);
+  if (!plan) {
+    return NextResponse.json({ error: "Choose a monthly or season plan." }, { status: 400, headers: NO_STORE });
   }
-  if (await getUserTier(user.id) === "PREMIUM") {
-    return NextResponse.json({ error: "You already have Premium. Refresh to manage it." }, { status: 409 });
-  }
-
-  // An account can upgrade before its first save creates the local user row.
-  await upsertSaveUser({ id: user.id, email: user.email ?? "", name: user.user_metadata?.name ?? "" });
-  const stripe = getStripe();
-  // Get or create Stripe customer
-  let customerId = await getStripeCustomerId(user.id);
-
-  if (!customerId) {
-    const customer = await stripe.customers.create({
-      email: user.email,
-      metadata: { userId: user.id },
-    }, { idempotencyKey: "campfit-customer-" + user.id });
-    customerId = customer.id;
-    await setStripeCustomerId(user.id, customerId);
-  }
-
-  const origin = process.env.NEXT_PUBLIC_APP_URL ?? "https://camp.fit";
-
-  const session = await stripe.checkout.sessions.create({
-    customer: customerId,
-    mode: "subscription",
-    line_items: [{ price, quantity: 1 }],
-    success_url: `${origin}/dashboard?upgraded=true`,
-    cancel_url: `${origin}/dashboard`,
-    allow_promotion_codes: true,
-    subscription_data: {
-      metadata: { userId: user.id },
-    },
-  });
-
-  return NextResponse.json({ url: session.url });
+  const result = await startCheckout(
+    { id: user.id, email: user.email ?? "", name: user.user_metadata?.name ?? "" },
+    plan,
+  );
+  return NextResponse.json(result.body, { status: result.status, headers: NO_STORE });
 }

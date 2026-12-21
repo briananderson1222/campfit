@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { canonicalTime, minutesOfCanonical } from '@/lib/ingestion/session-time';
 import { clearApprovedPageFingerprints } from './camp-repository';
@@ -14,6 +15,66 @@ import {
   revokeArchivedSessionClaims,
 } from './verification-authority';
 import { sessionClaimId, VERIFIED_SESSION_ATTRIBUTES } from './verification-policy';
+
+/**
+ * Re-derive the cached verification after an edit that only withdrew claims.
+ * The one refresh in this module (refresh only: nothing here records evidence),
+ * shared by editSeason and applyLockedSessionTimes.
+ */
+async function refreshAfterEdit(client: PoolClient, campId: string) {
+  await refreshCampVerificationCacheOnLockedClient(client, campId);
+}
+
+const SESSION_TIME_COLUMNS = ['startTime', 'endTime', 'earlyDropOff', 'latePickup'] as const;
+export type SessionTimes = Partial<Record<(typeof SESSION_TIME_COLUMNS)[number], string>>;
+
+/**
+ * Staff-approved daily times for existing sessions (provider season updates,
+ * lib/provider-season-repository.ts), inside the caller's transaction. The
+ * caller holds lockCampForClaimWrites and has recorded the staff decision.
+ *
+ * Withdrawal only, like a manual edit: writes only the four time columns, as
+ * canonical times, on current sessions of this camp; records no evidence;
+ * withdraws each changed session's time claim and the camp's schedules
+ * claim; then refreshes. The cache can stay or fall, never rise.
+ */
+export async function applyLockedSessionTimes(
+  client: PoolClient,
+  campId: string,
+  sessions: { id: string; values: SessionTimes }[],
+  opts: { actor: string; method: string; notes: string },
+) {
+  if (!sessions.length) return;
+  for (const { id, values } of sessions) {
+    const keys = Object.keys(values);
+    if (!keys.length || keys.some((k) => !(SESSION_TIME_COLUMNS as readonly string[]).includes(k)) ||
+        Object.values(values).some((v) => typeof v !== 'string' || canonicalTime(v) !== v))
+      throw new DirectoryConflict('Only canonical session times can be applied.');
+    const { rows: [old] } = await client.query(
+      `SELECT * FROM "CampSchedule" WHERE id=$1 AND "campId"=$2 AND "archivedAt" IS NULL FOR UPDATE`, [id, campId],
+    );
+    if (!old) throw new DirectoryConflict('This session changed. Refresh before applying.');
+    const start = values.startTime ?? old.startTime;
+    const end = values.endTime ?? old.endTime;
+    if (start && end && canonicalTime(start) && canonicalTime(end) &&
+        minutesOfCanonical(canonicalTime(start)!) >= minutesOfCanonical(canonicalTime(end)!))
+      throw new DirectoryConflict('Daily times must be in order.');
+    const { rows: [updated] } = await client.query(
+      `UPDATE "CampSchedule" SET ${keys.map((k, i) => `"${k}"=$${i + 2}`).join(',')} WHERE id=$1 RETURNING *`,
+      [id, ...keys.map((k) => values[k as keyof SessionTimes])],
+    );
+    await withdrawVerification(client, [sessionClaimId(id, 'time')], {
+      ...opts, createdAt: (await nextClaimEventTime(client, campId)).toISOString(),
+    });
+    await writeChangeLogs([{
+      campId, proposalId: null, oldValue: old, newValue: updated, fieldName: 'schedules', changeType: 'UPDATE', changedBy: opts.actor,
+    }], client);
+  }
+  await withdrawEditedFields(client, campId, ['schedules'], opts);
+  await clearApprovedPageFingerprints(client, campId, ['schedules']);
+  await client.query('UPDATE "Camp" SET "updatedAt"=now() WHERE id=$1', [campId]);
+  await refreshAfterEdit(client, campId);
+}
 
 function validDay(s: unknown): s is string {
   if (typeof s !== 'string' || !/^20\d{2}-\d\d-\d\d$/.test(s)) return false;
@@ -204,7 +265,7 @@ export async function editSeason(campId: string, input: Record<string, unknown>,
       ],
       client,
     );
-    await refreshCampVerificationCacheOnLockedClient(client, campId);
+    await refreshAfterEdit(client, campId);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

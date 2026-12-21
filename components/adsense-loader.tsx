@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 
 export function AdsenseLoader() {
   useEffect(() => {
+    // The private preview never loads ads.
+    if (process.env.NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV === "1") return;
     let active = true;
     // A slow account lookup can finish after navigation to a private page.
     const loadIfPublic = () => {

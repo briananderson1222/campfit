@@ -1,0 +1,4720 @@
+[
+  {
+    "provider": "Austin Parks and Recreation",
+    "site": "https://www.austintexas.gov/parks/programs/summer-camps",
+    "communitySlug": "austin",
+    "slug": "austin-macc-raices-summer-camp",
+    "name": "Raíces Summer Camp at the Mexican American Cultural Center",
+    "url": "https://www.austintexas.gov/macc/esb-macc-education-department",
+    "calendar": "https://www.austintexas.gov/macc/esb-macc-education-department",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Bilingual cultural arts day camp run by the Emma S. Barrientos Mexican American Cultural Center. Three-week sessions of performance, visual arts, dance, music and cooking, split into ages 5–8 and 9–12.",
+    "note": "Dates and hours from the MACC Education page (2027). Each child may register for one three-week session. Fees differ by residency (resident and non-resident rates on the page; financial aid lowers them), so no price is set. Venue unconfirmed: the city summer camps page lists the MACC specialty camp 'at the Asian American Resource Center', while the MACC page names no location, so the address is left blank. The city week table closes camp on June 18 (Juneteenth), which falls in Session 1, but the MACC page prints 'no camp June 18' under Session 3; it also notes no camp July 5 in Session 2. WebTrac listings are not yet posted.",
+    "minAge": 5,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Session 1",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Session 2 (no camp July 5)",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-16",
+        "startTime": "8:00 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Session 3",
+        "startDate": "2027-07-19",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Austin Parks and Recreation",
+    "site": "https://www.austintexas.gov/parks/programs/summer-camps",
+    "communitySlug": "austin",
+    "slug": "austin-macc-siembra-spring-break-camp",
+    "name": "Siembra Spring Break Camp at the Mexican American Cultural Center",
+    "url": "https://www.austintexas.gov/macc/esb-macc-education-department",
+    "calendar": "https://www.austintexas.gov/macc/esb-macc-education-department",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "ARTS",
+    "campType": "SCHOOL_BREAK",
+    "description": "Free drop-in spring break camp during AISD spring break, with visual and performing arts and Mexican, Mexican American and Latino arts and culture. Groups for ages 5–8 and 9–12.",
+    "note": "Dates and hours from the MACC Education page (2027). Drop-in: families choose any of the five days, whole or part day. Capped at 24 students per day, so attendance on a given day is not guaranteed. No fee. The page says the MACC will host it but gives no location; address left blank. Registration link not yet posted.",
+    "minAge": 5,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Spring break, drop-in",
+        "startDate": "2027-03-15",
+        "endDate": "2027-03-19",
+        "startTime": "8:00 AM",
+        "endTime": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Austin Parks and Recreation",
+    "site": "https://www.austintexas.gov/parks/programs/summer-camps",
+    "communitySlug": "austin",
+    "slug": "austin-carver-museum-summer-camp",
+    "name": "Summer Camp at the George Washington Carver Museum and Cultural Center",
+    "url": "https://www.austintexas.gov/parks/programs/summer-camps",
+    "calendar": "https://www.austintexas.gov/parks/programs/summer-camps",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "1165 Angelina Street",
+    "zip": "78702",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "City cultural and arts summer camp at the Carver Museum and Cultural Center in East Austin, run in three-week sessions.",
+    "note": "Sessions are the Carver-only dates on the city 2027 summer camps page; the Carver site page has no 2027 camp details. Check before publishing: Session 1 skips the week of June 14–18; Session 2 is listed as starting Monday July 5, which is a city-wide closure day in the week table; Session 3 ends August 13, a week after the city season ends August 6. Fees differ by residency (resident and non-resident rates per three-week session), so no price is set. Ages and hours for Carver are not published. Specialty camps are limited to three weeks per child per site.",
+    "sessions": [
+      {
+        "label": "Session 1 (no camp June 14–18)",
+        "startDate": "2027-06-07",
+        "endDate": "2027-07-02"
+      },
+      {
+        "label": "Session 2",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-23"
+      },
+      {
+        "label": "Session 3",
+        "startDate": "2027-07-26",
+        "endDate": "2027-08-13"
+      }
+    ]
+  },
+  {
+    "provider": "Greater Austin YMCA",
+    "site": "https://www.austinymca.org/camp/summer-day/",
+    "communitySlug": "austin",
+    "slug": "austin-ymca-y-center-full-day-summer-camp",
+    "name": "YMCA Full-Day Summer Camp at Austin Y Centers",
+    "url": "https://www.austinymca.org/camp/summer-day/",
+    "calendar": "https://www.austinymca.org/camp/summer-day/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Weekly full-day YMCA camp for ages 5–12 at Austin Y centers (East Communities, Northwest Family, Southwest Family and Townlake), with swimming, sports, games and field trips. Weeks offered vary by center; check your center when you register.",
+    "note": "Weeks 1–10 from the YMCA 2027 Summer Camp Weeks table, which says dates depend on camp location; no center has its own dated schedule, so this is one program, not per-center grids, and has no address. The Y Centers section gives June 1–August 13, but week 11 (Aug 9–13) is marked 'select camps', so it is left out. Weekly fee differs for Y members and guests, with a lower rate for the 4-day Memorial Day week, so no price is set. Extended care 7am–6pm costs extra per week. Registration for 2027 is open; financial assistance is available.",
+    "minAge": 5,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Week 1 (4 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 3",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 5",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 6",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 9",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      },
+      {
+        "label": "Week 10",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "6:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Greater Austin YMCA",
+    "site": "https://www.austinymca.org/camp/summer-day/",
+    "communitySlug": "austin",
+    "slug": "austin-ymca-camp-moody-adventure-camp",
+    "name": "Full-Day Adventure Camp at YMCA Camp Moody",
+    "url": "https://www.austinymca.org/camp/summer-day/",
+    "calendar": "https://www.austinymca.org/camp/summer-day/",
+    "checkedOn": "2026-12-20",
+    "city": "Buda",
+    "state": "TX",
+    "address": "1220 Old San Antonio Rd",
+    "zip": "78610",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Outdoor full-day YMCA camp for ages 8–14 at Camp Moody in Buda: canoeing, fishing, archery, zipline, challenge course and hiking, mostly outdoors.",
+    "note": "Dates (June 1–August 6, 2027), hours, ages and address from the Camp Moody section of the YMCA summer page; weeks follow the YMCA 2027 week table within those dates. Week 1 is a 4-day week with no camp May 31. Weekly fee differs for Y members and guests (holiday-week rate too), so no price is set. ACA-accredited. The separate two-week Teen Leadership Program (ages 15–16) is not included.",
+    "minAge": 8,
+    "maxAge": 14,
+    "sessions": [
+      {
+        "label": "Week 1 (4 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 3",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 5",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 6",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 9",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      },
+      {
+        "label": "Week 10",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "7:30 AM",
+        "endTime": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Greater Austin YMCA",
+    "site": "https://www.austinymca.org/camp/summer-day/",
+    "communitySlug": "austin",
+    "url": "https://www.austinymca.org/camp/school-break-camps/",
+    "calendar": "https://www.austinymca.org/camp/school-break-camps/",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-ymca-y-center-spring-break-camp",
+    "name": "YMCA Spring Break Camp at Austin Y Centers",
+    "city": "Austin",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SCHOOL_BREAK",
+    "description": "Full-day YMCA spring break camp for ages 5–12 at Y centers (East Communities, Hays Communities, North Austin, Northwest Family, Southwest, Springs and Townlake): swimming, games, arts and crafts and STEM projects. Snacks are provided; pack a lunch.",
+    "note": "Dates, hours, ages and centers from the Spring Break section of the YMCA School Break Camps page. Camp fees are 'details to come soon', so no price is set; Y members save 10% and financial assistance is available for school-age camps. Partner school sites are to be announced and are not included. One program for the named centers, so no address.",
+    "minAge": 5,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Spring break week",
+        "startDate": "2027-03-15",
+        "endDate": "2027-03-19",
+        "startTime": "8:00 AM",
+        "endTime": "6:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Greater Austin YMCA",
+    "site": "https://www.austinymca.org/camp/summer-day/",
+    "communitySlug": "austin",
+    "url": "https://www.austinymca.org/camp/school-break-camps/",
+    "calendar": "https://www.austinymca.org/camp/school-break-camps/",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-ymca-camp-moody-spring-break-camp",
+    "name": "Spring Break Outdoor Adventure Camp at YMCA Camp Moody",
+    "city": "Buda",
+    "address": "1220 Old San Antonio Rd",
+    "zip": "78610",
+    "category": "NATURE",
+    "campType": "SCHOOL_BREAK",
+    "description": "Outdoor YMCA spring break camp for ages 8–13 at Camp Moody in Buda: swimming, archery, canoeing, hiking, gaga ball, challenge course and zipline.",
+    "note": "Dates, hours and ages from the Spring Break section of the YMCA School Break Camps page, which gives Camp Moody 8 am–5 pm for spring break (its fall break section also shows 7:30 am–5:30 pm, so confirm). Address as on the YMCA summer page for Camp Moody. Camp fees are 'details to come soon', so no price is set; Y members save 10%.",
+    "minAge": 8,
+    "maxAge": 13,
+    "sessions": [
+      {
+        "label": "Spring break week",
+        "startDate": "2027-03-15",
+        "endDate": "2027-03-19",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Austin Sunshine Camps",
+    "site": "https://www.sunshinecamps.org/summer-camp-program/",
+    "communitySlug": "austin",
+    "slug": "austin-sunshine-camps-zilker-summer-camp",
+    "name": "Austin Sunshine Camps Overnight Summer Camp at Zilker Park",
+    "url": "https://www.sunshinecamps.org/summer-camp-program/",
+    "calendar": "https://www.sunshinecamps.org/summer-camp-program/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "Zilker Lodge, 2225 Andrew Zilker Road",
+    "zip": "78746",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SLEEPAWAY",
+    "description": "Free overnight camp in Zilker Park for children who qualify for free or reduced lunch or are in foster care. Canoeing, swimming, challenge courses and arts and crafts.",
+    "note": "2027 session dates from the summer camp page. These are the 10-day, 9-night stays for ages 9 and up; 8-year-olds attend 7-day, 6-night stays whose 2027 dates are not published, so they are not listed and minAge is 9. Zilker hosts ages 8–11; the Lake Travis site (ages 12–15, about an hour away) is left out. Free for eligible families; eligibility is free or reduced lunch or foster care, plus a CampBrain application. Applications are 'coming soon' with no date. Location: the Where to Find Us page (https://www.sunshinecamps.org/where-to-find-us/) places the offices, Zilker Lodge and the summer camp for ages 8–11 together in Zilker Park, and the Zilker Lodge venue page (https://www.sunshinecamps.org/venue/zilker-lodge/) and https://www.zilkerlodge.com/ give 2225 Andrew Zilker Road, Austin 78746, and the US Census geocoder matches that address (https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=2225%20Andrew%20Zilker%20Rd%2C%20Austin%2C%20TX&benchmark=Public_AR_Current&format=json). The camp has no separate street address, so the co-located Lodge address and its ZIP are used. The all-gender cabin option in Session 4 is at Lake Travis.",
+    "minAge": 9,
+    "maxAge": 11,
+    "sessions": [
+      {
+        "label": "Session 1",
+        "startDate": "2027-06-13",
+        "endDate": "2027-06-22"
+      },
+      {
+        "label": "Session 2",
+        "startDate": "2027-06-27",
+        "endDate": "2027-07-06"
+      },
+      {
+        "label": "Session 3",
+        "startDate": "2027-07-11",
+        "endDate": "2027-07-20"
+      },
+      {
+        "label": "Session 4",
+        "startDate": "2027-07-25",
+        "endDate": "2027-08-03"
+      }
+    ]
+  },
+  {
+    "provider": "Austin Sunshine Camps",
+    "site": "https://www.sunshinecamps.org/summer-camp-program/",
+    "communitySlug": "austin",
+    "slug": "austin-sunshine-camps-zilker-spring-break-camp",
+    "name": "Austin Sunshine Camps Spring Break Camp at Zilker Park",
+    "url": "https://www.sunshinecamps.org/spring-break-camp/",
+    "calendar": "https://www.sunshinecamps.org/spring-break-camp/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "Zilker Lodge, 2225 Andrew Zilker Road",
+    "zip": "78746",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SCHOOL_BREAK",
+    "description": "Free 7-day, 6-night overnight spring break camp in Zilker Park for ages 8–11 who live in Travis County and qualify for free or reduced lunch or are in foster care.",
+    "note": "2027 dates from the spring break camp page; it runs at both camp sites, and only Zilker (ages 8–11, per the Zilker page) is listed. Eligibility: Travis County resident, free or reduced lunch or foster care, plus a CampBrain application. Free for eligible families. No drop-off or pickup times are published. Location: the Where to Find Us page (https://www.sunshinecamps.org/where-to-find-us/) places the offices, Zilker Lodge and the summer camp for ages 8–11 together in Zilker Park, and the Zilker Lodge venue page (https://www.sunshinecamps.org/venue/zilker-lodge/) and https://www.zilkerlodge.com/ give 2225 Andrew Zilker Road, Austin 78746, and the US Census geocoder matches that address (https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=2225%20Andrew%20Zilker%20Rd%2C%20Austin%2C%20TX&benchmark=Public_AR_Current&format=json). The camp has no separate street address, so the co-located Lodge address and its ZIP are used.",
+    "minAge": 8,
+    "maxAge": 11,
+    "sessions": [
+      {
+        "label": "Spring break stay (7 days, 6 nights)",
+        "startDate": "2027-03-14",
+        "endDate": "2027-03-20"
+      }
+    ]
+  },
+  {
+    "provider": "Ballet Austin Academy",
+    "site": "https://balletaustin.org/academy/summer-intensive/",
+    "communitySlug": "austin",
+    "slug": "austin-ballet-austin-junior-summer-intensive",
+    "name": "Ballet Austin Junior Summer Intensive",
+    "url": "https://balletaustin.org/academy/summer-intensive/",
+    "calendar": "https://balletaustin.org/academy/summer-intensive/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "501 W. 3rd Street",
+    "zip": "78701",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week, half-day ballet intensive for ages 9–13 at the Ballet Austin studios, with daily technique and a mix of contemporary, jazz, tap, hip hop and musical theatre classes.",
+    "note": "Dates and tuition from the 2027 Summer Intensive page. A placement class at 9:00 am on day one sorts students into Level 2 (9:00 am–2:00 pm) or Level 1 (11:30 am–4:30 pm), so no single session time is set. No early drop-off. Tuition assistance is limited and requested after acceptance; the page's assistance text mentions auditioning, so confirm whether juniors need one.",
+    "minAge": 9,
+    "maxAge": 13,
+    "sessions": [
+      {
+        "label": "Two-week session",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-18",
+        "price": {
+          "amount": 1345,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Ballet Austin Academy",
+    "site": "https://balletaustin.org/academy/summer-intensive/",
+    "communitySlug": "austin",
+    "slug": "austin-ballet-austin-senior-summer-intensive",
+    "name": "Ballet Austin Senior Summer Intensive",
+    "url": "https://balletaustin.org/academy/summer-intensive/",
+    "calendar": "https://balletaustin.org/academy/summer-intensive/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "501 W. 3rd Street",
+    "zip": "78701",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Audition-based pre-professional ballet intensive for ages 11–22, offered as two three-week sessions or one six-week session, with about five hours of classes each weekday.",
+    "note": "Dates and commuter tuition from the 2027 Summer Intensive page. Admission is by audition. Daily schedules are posted after level placement, so no times are set. Optional dormitory housing (ages 11+, at The Callaway House) costs extra and is not included in these prices.",
+    "minAge": 11,
+    "maxAge": 22,
+    "sessions": [
+      {
+        "label": "Session 1 (3 weeks)",
+        "startDate": "2027-06-21",
+        "endDate": "2027-07-09",
+        "price": {
+          "amount": 2520,
+          "unit": "PER_SESSION",
+          "label": "Three-week session tuition"
+        }
+      },
+      {
+        "label": "Session 2 (3 weeks)",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-30",
+        "price": {
+          "amount": 2520,
+          "unit": "PER_SESSION",
+          "label": "Three-week session tuition"
+        }
+      },
+      {
+        "label": "Six-week session",
+        "startDate": "2027-06-21",
+        "endDate": "2027-07-30",
+        "price": {
+          "amount": 4300,
+          "unit": "PER_SESSION",
+          "label": "Six-week session tuition"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Earth Native Wilderness School",
+    "site": "https://www.earthnativeschool.com/bushcraft-survival-camp",
+    "communitySlug": "austin",
+    "slug": "austin-earth-native-bushcraft-survival-camp",
+    "name": "Bushcraft Survival Camp at McKinney Falls State Park",
+    "url": "https://www.earthnativeschool.com/bushcraft-survival-camp",
+    "calendar": "https://www.earthnativeschool.com/bushcraft-survival-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "McKinney Falls State Park, 5808 McKinney Falls Pkwy",
+    "zip": "78744",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Outdoor wilderness skills day camp for ages 9–13 in McKinney Falls State Park: fire, tool making, fishing and nature games.",
+    "note": "Weeks, hours, ages and weekly prices from the 2027 dates on the camp page. No camp the weeks of July 5–9 and July 12–16. Optional 4 pm pickup costs extra per day. Campers need a specific carving knife (sold separately at registration). Not a state-licensed child care facility, as the page states.",
+    "minAge": 9,
+    "maxAge": 13,
+    "sessions": [
+      {
+        "label": "Week 1 (4 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 380,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 3",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 5",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 6",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Earth Native Wilderness School",
+    "site": "https://www.earthnativeschool.com/bushcraft-survival-camp",
+    "communitySlug": "austin",
+    "url": "https://www.earthnativeschool.com/nature-quest-camp",
+    "calendar": "https://www.earthnativeschool.com/nature-quest-camp",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-earth-native-nature-quest-camp",
+    "name": "Nature Quest Camp at McKinney Falls State Park",
+    "city": "Austin",
+    "address": "McKinney Falls State Park, 5808 McKinney Falls Pkwy",
+    "zip": "78744",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Outdoor nature day camp for ages 6–10 in McKinney Falls State Park: wildlife tracking, plant identification, nature games and exploring Onion Creek.",
+    "note": "Weeks, hours, ages, location and weekly prices from the 2027 dates on the camp page, the same weeks and price tiers as Bushcraft. No camp the weeks of July 5–9 and July 12–16. Optional 4 pm pickup costs extra per day. Enrollment opens January 4 at 9 am. Not a state-licensed child care facility, as the page states.",
+    "minAge": 6,
+    "maxAge": 10,
+    "sessions": [
+      {
+        "label": "Week 1 (4 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 380,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 3",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 5",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 6",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "latePickup": "4:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Earth Native Wilderness School",
+    "site": "https://www.earthnativeschool.com/bushcraft-survival-camp",
+    "communitySlug": "austin",
+    "url": "https://www.earthnativeschool.com/forest-explorers-camp",
+    "calendar": "https://www.earthnativeschool.com/forest-explorers-camp",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-earth-native-forest-explorers-camp",
+    "name": "Forest Explorers Camp at McKinney Falls State Park",
+    "city": "Austin",
+    "address": "McKinney Falls State Park, 5808 McKinney Falls Pkwy",
+    "zip": "78744",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Outdoor nature day camp for ages 4–5 in McKinney Falls State Park, with animal tracking, stories, hiking, climbing and building.",
+    "note": "Weeks, hours, ages, location and weekly prices from the 2027 dates on the camp page, the same weeks and price tiers as Bushcraft. No camp the weeks of July 5–9 and July 12–16. The page says extended hours are not available for this camp. Enrollment opens January 4 at 9 am. Not a state-licensed child care facility, as the page states.",
+    "minAge": 4,
+    "maxAge": 5,
+    "sessions": [
+      {
+        "label": "Week 1 (4 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 380,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 3",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 5",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 6",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Earth Native Wilderness School",
+    "site": "https://www.earthnativeschool.com/bushcraft-survival-camp",
+    "communitySlug": "austin",
+    "url": "https://www.earthnativeschool.com/mission-wild-camp-georgetown",
+    "calendar": "https://www.earthnativeschool.com/mission-wild-camp-georgetown",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-earth-native-mission-wild-camp-georgetown",
+    "name": "Mission Wild Summer Camp at Garey Park",
+    "city": "Georgetown",
+    "address": "Garey Park, 6450 RM 2243",
+    "zip": "78628",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Outdoor nature day camp for ages 6–10 at Garey Park in Georgetown: map and compass navigation, river ecology on the South San Gabriel, plant identification, fort building and nature games.",
+    "note": "Weeks, hours, ages, location and weekly prices from the 2027 dates on the camp page, the same weeks and price tiers as Bushcraft. No camp the weeks of July 5–9 and July 12–16. The page offers no extended hours. Every camper needs a City of Georgetown waiver, completed separately from enrollment. Earth Native's overnight camps in Bastrop are outside this area and not listed. Enrollment opens January 4 at 9 am. Not a state-licensed child care facility, as the page states.",
+    "minAge": 6,
+    "maxAge": 10,
+    "sessions": [
+      {
+        "label": "Week 1 (4 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 380,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 3",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 5",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 475,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 6",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      },
+      {
+        "label": "Week 9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 395,
+          "unit": "PER_WEEK",
+          "label": "Per week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "UTeach Outreach",
+    "site": "https://outreach.uteach.utexas.edu/camps",
+    "communitySlug": "austin",
+    "slug": "austin-ut-chemistry-camp",
+    "name": "UT Chemistry Camp",
+    "url": "https://outreach.uteach.utexas.edu/chemistry-camp",
+    "calendar": "https://outreach.uteach.utexas.edu/chemistry-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "103 W 24th St",
+    "zip": "78712",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long hands-on chemistry day camp at UT Austin for students finishing 2nd–4th grade, with experiments, campus exploration and games.",
+    "note": "Dates, hours and venue from the 2027 information on the camp page. Eligibility is by grade completed by summer 2027 (2nd–4th), stored here as rising grades 3–5. Price is not set because the early-bird rate rises on February 1, 2027. Held in Painter Hall; street address from the UT building directory (PAI).",
+    "minGrade": 3,
+    "maxGrade": 5,
+    "sessions": [
+      {
+        "label": "Session I",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM"
+      },
+      {
+        "label": "Session II",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "UTeach Outreach",
+    "site": "https://outreach.uteach.utexas.edu/camps",
+    "communitySlug": "austin",
+    "slug": "austin-ut-research-in-life-sciences-camp",
+    "name": "UT Research in Life Sciences Camp",
+    "url": "https://outreach.uteach.utexas.edu/life-science-summer-camps",
+    "calendar": "https://outreach.uteach.utexas.edu/life-science-summer-camps",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "103 W 24th St",
+    "zip": "78712",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long life sciences day camp at UT Austin for students finishing 4th–6th grade, with hands-on experiments and college and career exploration.",
+    "note": "Dates, hours and venue from the 2027 information on the camp page. Eligibility is by grade completed by summer 2027 (4th–6th), stored here as rising grades 5–7. Price is not set because the early-bird rate rises on February 1, 2027. Held in Painter Hall; street address from the UT building directory (PAI).",
+    "minGrade": 5,
+    "maxGrade": 7,
+    "sessions": [
+      {
+        "label": "Session I",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM"
+      },
+      {
+        "label": "Session II",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "UTeach Outreach",
+    "site": "https://outreach.uteach.utexas.edu/camps",
+    "communitySlug": "austin",
+    "url": "https://outreach.uteach.utexas.edu/physics-and-math-camp",
+    "calendar": "https://outreach.uteach.utexas.edu/physics-and-math-camp",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-ut-physics-and-math-camp",
+    "name": "UT Physics & Math Camp",
+    "city": "Austin",
+    "address": "",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Five-week UT Austin STEM academy camp for students finishing 7th or 8th grade, Monday–Thursday, June 14–July 22, 2027, 9 AM–4 PM, with no camp June 21 or June 28–July 1: physics, advanced mathematical problem solving, algebraic structures and electrical engineering, with lab tours and career speakers. Admission is by application.",
+    "note": "Dates, days, hours and price from the 2027 Information on the camp page; the price includes materials, snacks, lunch and a t-shirt, and there are no scholarships. Eligibility is by grade completed by summer 2027 (7th or 8th), stored here as rising grades 8–9. Competitive application (opened December 1): UT EID, student survey, grade report and minimum grades (85 in math, science and English). One of three separate academy camps, not for high school credit. The page names only The University of Texas at Austin as the location, so no address or ZIP is set.",
+    "minGrade": 8,
+    "maxGrade": 9,
+    "sessions": [
+      {
+        "label": "Five-week session, Mon–Thu (no camp June 21 or June 28–July 1)",
+        "startDate": "2027-06-14",
+        "endDate": "2027-07-22",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 2700,
+          "unit": "PER_SESSION",
+          "label": "Per student, includes lunch and snacks"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "UTeach Outreach",
+    "site": "https://outreach.uteach.utexas.edu/camps",
+    "communitySlug": "austin",
+    "url": "https://outreach.uteach.utexas.edu/research-statistics-camp",
+    "calendar": "https://outreach.uteach.utexas.edu/research-statistics-camp",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-ut-research-and-statistics-camp",
+    "name": "UT Research & Statistics Camp",
+    "city": "Austin",
+    "address": "",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Five-week UT Austin STEM academy camp for students finishing 8th or 9th grade, Monday–Thursday, June 14–July 22, 2027, 9 AM–4 PM, with no camp June 21 or June 28–July 1: an independent research project with research and inquiry, statistics and technical writing, plus lab tours and career speakers. Admission is by application.",
+    "note": "Dates, days, hours and price from the 2027 Information on the camp page; the price includes materials, snacks, lunch and a t-shirt, and there are no scholarships. Eligibility is by grade completed by summer 2027 (8th or 9th), stored here as rising grades 9–10. Competitive application (opened December 1): UT EID, student survey, grade report and minimum grades (85 in math, science and English). One of three separate academy camps, not for high school credit. The page names only The University of Texas at Austin as the location, so no address or ZIP is set.",
+    "minGrade": 9,
+    "maxGrade": 10,
+    "sessions": [
+      {
+        "label": "Five-week session, Mon–Thu (no camp June 21 or June 28–July 1)",
+        "startDate": "2027-06-14",
+        "endDate": "2027-07-22",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 2700,
+          "unit": "PER_SESSION",
+          "label": "Per student, includes lunch and snacks"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "UTeach Outreach",
+    "site": "https://outreach.uteach.utexas.edu/camps",
+    "communitySlug": "austin",
+    "url": "https://outreach.uteach.utexas.edu/engineering-and-computer-science-camp",
+    "calendar": "https://outreach.uteach.utexas.edu/engineering-and-computer-science-camp",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-ut-engineering-and-computer-science-camp",
+    "name": "UT Engineering & Computer Science Camp",
+    "city": "Austin",
+    "address": "",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Five-week UT Austin STEM academy camp for students finishing 9th or 10th grade, Monday–Thursday, June 14–July 22, 2027, 9 AM–4 PM, with no camp June 21 or June 28–July 1: engineering, computational thinking and programming in Scratch and Python, with lab tours and career speakers. Admission is by application.",
+    "note": "Dates, days, hours and price from the 2027 Information on the camp page; the price includes materials, snacks, lunch and a t-shirt, and there are no scholarships. Eligibility is by grade completed by summer 2027 (9th or 10th), stored here as rising grades 10–11. Competitive application (opened December 1): UT EID, student survey, grade report and minimum grades (85 in math, science and English). One of three separate academy camps, not for high school credit. The page names only The University of Texas at Austin as the location, so no address or ZIP is set.",
+    "minGrade": 10,
+    "maxGrade": 11,
+    "sessions": [
+      {
+        "label": "Five-week session, Mon–Thu (no camp June 21 or June 28–July 1)",
+        "startDate": "2027-06-14",
+        "endDate": "2027-07-22",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 2700,
+          "unit": "PER_SESSION",
+          "label": "Per student, includes lunch and snacks"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Film Camp",
+    "site": "https://film.camp/summer-film-camp",
+    "communitySlug": "austin",
+    "slug": "austin-film-camp-north",
+    "name": "Summer Film Camp at The Magellan School (Austin North)",
+    "url": "https://film.camp/summer-film-camp",
+    "calendar": "https://film.camp/summer-film-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "7501 N Capital of Texas Hwy",
+    "zip": "78731",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long filmmaking and acting camp at The Magellan School for ages 7–17: campers write, shoot, act in and edit a short film.",
+    "note": "Weeks, hours, ages, address and weekly price from the 2027 summer film camp page, which lists every week for this campus. Campers split into ages 7–12 and 13–17 rooms. Early drop-off from 8am and late pickup to 5pm each cost extra per day. A 10% early-bird discount applies when enrolling 30+ days ahead; sibling discounts and payment plans exist. The page lists a July 5–9 week.",
+    "minAge": 7,
+    "maxAge": 17,
+    "sessions": [
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Film Camp",
+    "site": "https://film.camp/summer-film-camp",
+    "communitySlug": "austin",
+    "slug": "austin-film-camp-south",
+    "name": "Summer Film Camp at Photogroup Studios (Austin South)",
+    "url": "https://film.camp/summer-film-camp",
+    "calendar": "https://film.camp/summer-film-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "321 W Ben White Blvd #106a",
+    "zip": "78704",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long filmmaking and acting camp at Photogroup Studios for ages 7–17: campers write, shoot, act in and edit a short film.",
+    "note": "Weeks, hours, ages, address and weekly price from the 2027 summer film camp page, which lists every week for this campus. Campers split into ages 7–12 and 13–17 rooms. Early drop-off from 8am and late pickup to 5pm each cost extra per day. A 10% early-bird discount applies when enrolling 30+ days ahead; sibling discounts and payment plans exist. The page lists a July 5–9 week.",
+    "minAge": 7,
+    "maxAge": 17,
+    "sessions": [
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 599,
+          "unit": "PER_WEEK",
+          "label": "Per camper per week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Girlstart",
+    "site": "https://girlstart.org/our-programs/summer-camp/austin/",
+    "communitySlug": "austin",
+    "url": "https://girlstart.org/our-programs/summer-camp/austin/",
+    "calendar": "https://girlstart.org/our-programs/summer-camp/austin/",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-girlstart-summer-camp",
+    "name": "Girlstart Summer Camp Austin",
+    "city": "Austin",
+    "address": "1400 W. Anderson Lane",
+    "zip": "78757",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long STEM summer camps just for girls at the Girlstart STEM Center, with hands-on activities, technology and team building.",
+    "note": "The page says Summer 2027 info is coming soon and registration opens in February. Its grades (girls entering 4th–8th in 2026–2027) and the linked 2026 themes and dates are not used; confirm 2027 grades and weeks. Address from the Summer Camp Location on the page. Scholarship details are on a linked section.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Creative Action",
+    "site": "https://www.creativeaction.org/summer-camp",
+    "communitySlug": "austin",
+    "url": "https://www.creativeaction.org/summer-camp",
+    "calendar": "https://www.creativeaction.org/summer-camp",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-creative-action-summer-camp",
+    "name": "Creative Action Summer Art Camps",
+    "city": "Austin",
+    "address": "",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "All-day summer arts camps led by professional teaching artists, from painting to podcasting to puppetry, with hands-on projects and outdoor play.",
+    "note": "The page says 2027 camp themes, locations and dates will be announced Friday, January 8, with registration opening Monday, January 11 (VIP email list for first access). It promises brand-new locations, so no venue is set; 2026 ages, hours and sites are not used.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "The Contemporary Austin Art School",
+    "site": "https://thecontemporaryaustin.org/kids-summer-schedule/",
+    "communitySlug": "austin",
+    "url": "https://thecontemporaryaustin.org/kids-summer-schedule/",
+    "calendar": "https://thecontemporaryaustin.org/kids-summer-schedule/",
+    "checkedOn": "2026-12-20",
+    "state": "TX",
+    "slug": "austin-contemporary-austin-kids-summer-art-classes",
+    "name": "The Contemporary Austin Kids' Summer Art Classes",
+    "city": "Austin",
+    "address": "",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Weekly morning and afternoon summer art classes for kids at The Contemporary Austin Art School, with an optional supervised lunch between classes.",
+    "note": "Kids' summer registration opens February 2027; weeks, courses and fees will be in the course catalog. The page lists the Jones Center (700 Congress Ave, 78701) and Laguna Gloria (3809 W 35th St, 78703) without saying where classes meet, so no address. Supervised lunch is 12–1 PM Monday–Friday as a paid add-on. The page's supervision rule covers ages 4–17; confirm class ages.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Griffin School",
+    "site": "https://griffinschool.org/Summer-Camps",
+    "communitySlug": "austin",
+    "slug": "austin-griffin-school-summer-arts-camps",
+    "name": "Griffin School Half-Day Summer Arts Camps",
+    "url": "https://griffinschool.org/Summer-Camps",
+    "calendar": "https://griffinschool.org/Summer-Camps",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "5001 Evans Ave",
+    "zip": "78751",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "One-week, half-day high school arts electives on the Griffin School campus for rising 7th–9th graders, taught by the school's arts faculty.",
+    "note": "The week of June 7–11, 2027 is confirmed on the page; the 2027 camp list is announced in January. Summer 2026 offered Visual Art, Digital Art, Fashion, Printmaking and Music Performance Ensemble. Half-day times and fees are not listed. Aimed at prospective students. Grades are the grade entering in fall. Source: griffinschool.org Summer Camps page.",
+    "minGrade": 7,
+    "maxGrade": 9,
+    "sessions": [
+      {
+        "label": "Half-day camp week",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11"
+      }
+    ]
+  },
+  {
+    "provider": "St. Andrew's Episcopal School",
+    "site": "https://www.sasaustin.org/student-life/summer-camp-at-st-andrews",
+    "communitySlug": "austin",
+    "slug": "austin-st-andrews-summer-camp",
+    "name": "Summer at St. Andrew's",
+    "url": "https://www.sasaustin.org/student-life/summer-camp-at-st-andrews",
+    "calendar": "https://www.sasaustin.org/student-life/summer-camp-at-st-andrews",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Weekly summer camps and classes at St. Andrew's Episcopal School's two Austin campuses.",
+    "note": "The page gives the 2027 season, Tuesday June 1 to Friday July 2, 2027, with camp details coming in early 2027, so no sessions are set. Camps meet at 1112 W 31st St (78705) or 5901 Southwest Pkwy (78735), set per camp, so no address. The linked 2026 catalog had early arrival and aftercare 8 AM–5 PM at 31st Street only, for a weekly fee, and no lunch provided. Source: sasaustin.org Summer Camp page.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Austin Bat Cave",
+    "site": "https://austinbatcave.org/youth-camps/",
+    "communitySlug": "austin",
+    "slug": "austin-bat-cave-creative-writing-camps",
+    "name": "Austin Bat Cave Half-Day Creative Writing Camps",
+    "url": "https://austinbatcave.org/youth-camps/",
+    "calendar": "https://austinbatcave.org/youth-camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Free half-day creative writing camps exploring genres like fan fiction, poetry, sci-fi and Dungeons & Dragons.",
+    "note": "The page lists Half-Day Summer Camps in June 2027 with more information coming soon: no dates, venue, ages or times yet. Camps are free; families are asked to consider a donation at registration. Source: austinbatcave.org youth camps page.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Paramount Theatre Summer Camps",
+    "site": "https://www.austintheatre.org/learn-engage/camps/",
+    "communitySlug": "austin",
+    "slug": "austin-camp-paramount-state-theatre",
+    "name": "Camp Paramount at the State Theatre",
+    "url": "https://www.austintheatre.org/learn-engage/camps/",
+    "calendar": "https://www.austintheatre.org/learn-engage/camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "719 Congress Ave",
+    "zip": "78701",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week full-day musical theatre camp: voice, acting, dance and production training ending in a Friday performance. Monday–Friday, 9:00 AM–4:00 PM.",
+    "note": "Dates, venues, hours and tuition from the Summer Camps 2027 page. Grades are rising grades (the grade entering in fall 2027). Early care 8–9 AM and late care 4–5 PM are bought separately per session; prices not stated in the page text. Scholarships on application. Presale for 2026 families January 13, 2027 at noon; open registration January 20, 2027 at noon. Each session ends with a Friday 5 PM performance. State 1 is a 9-day session (no camp Memorial Day, May 31) at a reduced price.",
+    "minGrade": 1,
+    "maxGrade": 10,
+    "sessions": [
+      {
+        "label": "CP State 1 (9 days, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 850,
+          "unit": "PER_SESSION",
+          "label": "9-day session"
+        }
+      },
+      {
+        "label": "CP State 2",
+        "startDate": "2027-06-21",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 925,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      },
+      {
+        "label": "CP State 3",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 925,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      },
+      {
+        "label": "CP State 4",
+        "startDate": "2027-07-26",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 925,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Paramount Theatre Summer Camps",
+    "site": "https://www.austintheatre.org/learn-engage/camps/",
+    "communitySlug": "austin",
+    "slug": "austin-camp-paramount-doss",
+    "name": "Camp Paramount at Doss Elementary",
+    "url": "https://www.austintheatre.org/learn-engage/camps/",
+    "calendar": "https://www.austintheatre.org/learn-engage/camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "7005 Northledge Dr",
+    "zip": "78731",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week full-day musical theatre camp: voice, acting, dance and production training ending in a Friday performance. Monday–Friday, 9:00 AM–4:00 PM.",
+    "note": "Dates, venues, hours and tuition from the Summer Camps 2027 page. Grades are rising grades (the grade entering in fall 2027). Early care 8–9 AM and late care 4–5 PM are bought separately per session; prices not stated in the page text. Scholarships on application. Presale for 2026 families January 13, 2027 at noon; open registration January 20, 2027 at noon. Each session ends with a Friday 5 PM performance. The page does not mention a Juneteenth (June 18) closure; the performance is listed for that Friday at the State Theatre.",
+    "minGrade": 1,
+    "maxGrade": 10,
+    "sessions": [
+      {
+        "label": "CP Doss",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 925,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Paramount Theatre Summer Camps",
+    "site": "https://www.austintheatre.org/learn-engage/camps/",
+    "communitySlug": "austin",
+    "slug": "austin-camp-paramount-trinity",
+    "name": "Camp Paramount at Trinity Episcopal School",
+    "url": "https://www.austintheatre.org/learn-engage/camps/",
+    "calendar": "https://www.austintheatre.org/learn-engage/camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "3901 Bee Cave Rd",
+    "zip": "78746",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week full-day musical theatre camp: voice, acting, dance and production training ending in a Friday performance. Monday–Friday, 9:00 AM–4:00 PM.",
+    "note": "Dates, venues, hours and tuition from the Summer Camps 2027 page. Grades are rising grades (the grade entering in fall 2027). Early care 8–9 AM and late care 4–5 PM are bought separately per session; prices not stated in the page text. Scholarships on application. Presale for 2026 families January 13, 2027 at noon; open registration January 20, 2027 at noon. Each session ends with a Friday 5 PM performance. Trinity 2 runs in partnership with Trinity's Shine program. Trinity 1 includes Friday, June 18 (Juneteenth); the page does not mention a closure.",
+    "minGrade": 1,
+    "maxGrade": 10,
+    "sessions": [
+      {
+        "label": "CP Trinity 1",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 925,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      },
+      {
+        "label": "CP Trinity 2",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 925,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Paramount Theatre Summer Camps",
+    "site": "https://www.austintheatre.org/learn-engage/camps/",
+    "communitySlug": "austin",
+    "slug": "austin-paramount-story-wranglers",
+    "name": "Camp Story Wranglers at Doss Elementary",
+    "url": "https://www.austintheatre.org/learn-engage/camps/",
+    "calendar": "https://www.austintheatre.org/learn-engage/camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "7005 Northledge Dr",
+    "zip": "78731",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week full-day camp where campers write and stage an original sketch-style show, with songwriting, costume and prop design and acting. Monday–Friday, 9:00 AM–4:00 PM.",
+    "note": "Dates, venues, hours and tuition from the Summer Camps 2027 page. Grades are rising grades (the grade entering in fall 2027). Early care 8–9 AM and late care 4–5 PM are bought separately per session; prices not stated in the page text. Scholarships on application. Presale for 2026 families January 13, 2027 at noon; open registration January 20, 2027 at noon. Each session ends with a Friday 5 PM performance.",
+    "minGrade": 3,
+    "maxGrade": 7,
+    "sessions": [
+      {
+        "label": "Camp Story Wranglers",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 900,
+          "unit": "PER_SESSION",
+          "label": "Two-week session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Paramount Theatre Summer Camps",
+    "site": "https://www.austintheatre.org/learn-engage/camps/",
+    "communitySlug": "austin",
+    "slug": "austin-paramount-summer-songwriting-workshop",
+    "name": "Paramount Summer Songwriting Workshop",
+    "url": "https://www.austintheatre.org/learn-engage/camps/",
+    "calendar": "https://www.austintheatre.org/learn-engage/camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "200 E 8th St",
+    "zip": "78701",
+    "category": "MUSIC",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week afternoon songwriting workshop with a professional songwriter and guest musicians, ending in a final sharing. Monday–Friday, 1:00–5:00 PM.",
+    "note": "Dates, hours, venue (Central Presbyterian Church) and tuition from the Summer Camps 2027 page. Grades are rising grades. The final sharing is June 25 at 4 PM at a location to be announced. No early or late care for this half-day workshop. Scholarships on application.",
+    "minGrade": 7,
+    "maxGrade": 12,
+    "sessions": [
+      {
+        "label": "Summer Songwriting Workshop",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-25",
+        "startTime": "1:00 PM",
+        "endTime": "5:00 PM",
+        "price": {
+          "amount": 800,
+          "unit": "PER_SESSION",
+          "label": "Two-week workshop"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Texas Arts Project",
+    "site": "https://www.impactarts.org/tap-camp",
+    "communitySlug": "austin",
+    "slug": "austin-texas-arts-project-junior-day-camp",
+    "name": "Texas Arts Project Junior Day Camp",
+    "url": "https://www.impactarts.org/tap-camp",
+    "calendar": "https://www.impactarts.org/tap-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "6500 St. Stephen's Dr",
+    "zip": "78746",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Weeklong musical theatre day intensive at St. Stephen's Episcopal School with daily singing, acting and dance classes, lunch, and a final public showcase.",
+    "note": "Dates and ages from the TAP Camp 2027 page (June 13–18, 2027 starts on a Sunday per the page). Grades 3–8 are also stated. The showcase is Friday, June 18 at 6 PM in the Helm Theatre. Daily hours and tuition are not in the page text; a 25 USD nonrefundable deposit holds a spot and balances are due June 7.",
+    "minAge": 9,
+    "maxAge": 13,
+    "minGrade": 3,
+    "maxGrade": 8,
+    "sessions": [
+      {
+        "label": "Junior Day Camp week",
+        "startDate": "2027-06-13",
+        "endDate": "2027-06-18"
+      }
+    ]
+  },
+  {
+    "provider": "Texas Arts Project",
+    "site": "https://www.impactarts.org/tap-camp",
+    "communitySlug": "austin",
+    "slug": "austin-texas-arts-project-senior-overnight-camp",
+    "name": "Texas Arts Project Senior Overnight Camp",
+    "url": "https://www.impactarts.org/tap-camp",
+    "calendar": "https://www.impactarts.org/tap-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "6500 St. Stephen's Dr",
+    "zip": "78746",
+    "category": "THEATER",
+    "campType": "SLEEPAWAY",
+    "description": "Weeklong residential musical theatre intensive for teens at St. Stephen's Episcopal School, with extended training, guest-artist workshops and a featured role in the final showcase.",
+    "note": "Dates and ages from the TAP Camp 2027 page; grades 9–12 are also stated. Dormitory housing, three meals a day and round-the-clock supervision are included. The showcase is Friday, June 18 at 6 PM. Tuition is not in the page text.",
+    "minAge": 14,
+    "maxAge": 18,
+    "minGrade": 9,
+    "maxGrade": 12,
+    "sessions": [
+      {
+        "label": "Senior Overnight Camp week",
+        "startDate": "2027-06-12",
+        "endDate": "2027-06-18"
+      }
+    ]
+  },
+  {
+    "provider": "Austin School of Music",
+    "site": "https://www.austinschoolofmusic.com/events",
+    "communitySlug": "austin",
+    "slug": "austin-rock-camp-atx-opening-acts",
+    "name": "Rock Camp ATX Opening Acts",
+    "url": "https://www.austinschoolofmusic.com/events",
+    "calendar": "https://www.austinschoolofmusic.com/events",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "1905 Matthews Ln",
+    "zip": "78745",
+    "category": "MUSIC",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week rock band camp for ages 8–12 at the Austin School of Music, ending in a performance at a professional music venue.",
+    "note": "Session dates and ages from the Summer 2027 Rock Camp ATX listing on the events page. No daily hours. The page lists 550 USD for Opening Acts without saying whether it is per session, so no price is set. Sign-up is by email.",
+    "minAge": 8,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Session 1",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-26"
+      },
+      {
+        "label": "Session 2",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-24"
+      }
+    ]
+  },
+  {
+    "provider": "Austin School of Music",
+    "site": "https://www.austinschoolofmusic.com/events",
+    "communitySlug": "austin",
+    "slug": "austin-rock-camp-atx-headliners",
+    "name": "Rock Camp ATX Headliners",
+    "url": "https://www.austinschoolofmusic.com/events",
+    "calendar": "https://www.austinschoolofmusic.com/events",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "1905 Matthews Ln",
+    "zip": "78745",
+    "category": "MUSIC",
+    "campType": "SUMMER_DAY",
+    "description": "Two-week rock band camp for ages 13–18 at the Austin School of Music, ending in a performance at a professional music venue.",
+    "note": "Session dates and ages from the Summer 2027 Rock Camp ATX listing on the events page. No daily hours. The page lists 650 USD for Headliners without saying whether it is per session, so no price is set. Sign-up is by email.",
+    "minAge": 13,
+    "maxAge": 18,
+    "sessions": [
+      {
+        "label": "Session 1",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-26"
+      },
+      {
+        "label": "Session 2",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-24"
+      }
+    ]
+  },
+  {
+    "provider": "Art Barn ATX",
+    "site": "https://www.artbarnatx.com/summer-camp/",
+    "communitySlug": "austin",
+    "slug": "austin-art-barn-summer-camp",
+    "name": "Art Barn ATX Summer Art Camp",
+    "url": "https://www.artbarnatx.com/summer-camp/",
+    "calendar": "https://www.artbarnatx.com/summer-camp/",
+    "checkedOn": "2026-12-20",
+    "city": "Leander",
+    "state": "TX",
+    "address": "14284 FM 2769",
+    "zip": "78641",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day weekly summer art camp near Volente Beach on Lake Travis, mixing studio art with outdoor play, animals and archery, technology free. Monday–Thursday, 9:00 AM–3:30 PM; drop-off from 8:45 AM.",
+    "note": "2027 weeks and themes from the Summer Camp 2027 list; registration opens live January 12, 2027 at 6 PM. Hours come from the page's general camp schedule. Campers must be at least 6 and have finished kindergarten; weeks 1, 2 and 5 are limited to older grades as labelled. The lower list of weeks on the page (June 2–5 onward, marked WAITLIST) is from an earlier year. Address from the Directions & Parking page (https://www.artbarnatx.com/directions-and-parking/: 14284 FM 2769, 'Leander, Austin, Volente, or Cedar Park', TX 78641) and the Contact page (https://www.artbarnatx.com/contact/: Volente, TX 78641). The mailing city is ambiguous; the site's first-listed city, Leander, is used. No price set.",
+    "minAge": 6,
+    "sessions": [
+      {
+        "label": "Week 1 (incoming 7th grade and older): Advanced Projects",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-10",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      },
+      {
+        "label": "Week 2 (incoming 4th grade and older): Hand Sewing & Spa",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      },
+      {
+        "label": "Week 3: Four Seasons",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-24",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      },
+      {
+        "label": "Week 4: Whimsy & Wonder",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-01",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      },
+      {
+        "label": "Week 5 (incoming 4th grade and older): Hand Sewing & Spa",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-15",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      },
+      {
+        "label": "Week 6: Whimsy & Wonder",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-22",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      },
+      {
+        "label": "Week 7: Four Seasons",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-29",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-cedar-park-full-day-art-camp-5-7",
+    "name": "Cordovan Full-Day Art Camp, Ages 5–7 (Cedar Park)",
+    "url": "https://cordovanartschool.com/location/cedar-park/",
+    "calendar": "https://cordovanartschool.com/location/cedar-park/",
+    "checkedOn": "2026-12-20",
+    "city": "Cedar Park",
+    "state": "TX",
+    "address": "200 Buttercup Creek Blvd, Suite 122",
+    "zip": "78613",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Cedar Park location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. The 4-day June 1–4 week (Tuesday–Friday) has its own lower tuition. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 5,
+    "maxAge": 7,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 449,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-cedar-park-full-day-art-camp-8-12",
+    "name": "Cordovan Full-Day Art Camp, Ages 8–12 (Cedar Park)",
+    "url": "https://cordovanartschool.com/location/cedar-park/",
+    "calendar": "https://cordovanartschool.com/location/cedar-park/",
+    "checkedOn": "2026-12-20",
+    "city": "Cedar Park",
+    "state": "TX",
+    "address": "200 Buttercup Creek Blvd, Suite 122",
+    "zip": "78613",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Cedar Park location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. The 4-day June 1–4 week (Tuesday–Friday) has its own lower tuition. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 8,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 449,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-cedar-park-full-day-art-camp-12-16",
+    "name": "Cordovan Full-Day Art Camp, Ages 12–16 (Cedar Park)",
+    "url": "https://cordovanartschool.com/location/cedar-park/",
+    "calendar": "https://cordovanartschool.com/location/cedar-park/",
+    "checkedOn": "2026-12-20",
+    "city": "Cedar Park",
+    "state": "TX",
+    "address": "200 Buttercup Creek Blvd, Suite 122",
+    "zip": "78613",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Five-day full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM.",
+    "note": "Full-day weeks and tuition from the Cedar Park location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 12,
+    "maxAge": 16,
+    "sessions": [
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "Five-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Austin Playhouse",
+    "site": "https://www.austinplayhouse.com/camps",
+    "communitySlug": "austin",
+    "slug": "austin-playhouse-summer-camp",
+    "name": "Austin Playhouse Summer Camp",
+    "url": "https://www.austinplayhouse.com/camps",
+    "calendar": "https://www.austinplayhouse.com/camps",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Youth theatre summer camp from the Austin Playhouse company; 2027 dates to be announced.",
+    "note": "The camps page says Summer 2027 dates are to be announced soon and gives no ages, hours, venue or fees. Add sessions once posted.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Camp Doublecreek",
+    "site": "https://www.campdoublecreek.com/fees",
+    "communitySlug": "austin",
+    "slug": "austin-camp-doublecreek-dc-adventures",
+    "name": "Camp Doublecreek at DC Adventures",
+    "url": "https://www.campdoublecreek.com/camp-at-dc-adventures",
+    "calendar": "https://www.campdoublecreek.com/theme",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "7815 Spicewood Springs Rd",
+    "zip": "78759",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Outdoor day camp on a private Northwest Austin property with a rock wall, high ropes and zip line, games and sports, and an optional DC Riding horseback add-on.",
+    "note": "Sources: https://www.campdoublecreek.com/fees (Summer 2027 Fees: opening week June 1–4 at 480 USD with no camp May 31, then 600 USD/week June 7–Aug 13) and https://www.campdoublecreek.com/theme (2027 theme weeks, each date listed after its description, Western Week June 1–4 through Adventure Aug 9–13). Week 5 (July 5–9) starts on Monday, July 5, the observed Independence Day holiday; neither page mentions a closure, so staff should confirm whether camp meets that day. Families drive campers here; drop-off 7:30–8:00 AM, pickup 5:00–5:30 PM (https://www.campdoublecreek.com/hours). DC Riding is an extra 100 USD/week add-on for 1st grade and up. 15 USD sibling discount and 15 USD/week discount for four or more weeks; 100 USD nonrefundable deposit. A fees-page block whose dates fit 2026 is ignored. No ages are stated for this site.",
+    "sessions": [
+      {
+        "label": "Opening Week: Western Week (Tue–Fri, no camp May 31)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 480,
+          "unit": "PER_SESSION",
+          "label": "4-day opening week"
+        }
+      },
+      {
+        "label": "Week 1: Game On!",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 2: DC Cup",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 3: Superhero",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 4: Pirates & Mermaids",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 5: Red, White & Gold Olympics",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 6: Camp Challenge",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 7: Dancing w/ the Counselors",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 8: Splash Bash",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 9: Carnival",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      },
+      {
+        "label": "Week 10: Adventure",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "8:00 AM",
+        "endTime": "5:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM",
+        "price": {
+          "amount": 600,
+          "unit": "PER_WEEK",
+          "label": "Weekly tuition"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp El Ranchito at Shield Ranch",
+    "site": "https://www.shieldranch.com/el-ranchito/",
+    "communitySlug": "austin",
+    "slug": "austin-shield-ranch-nature-discovery-camp",
+    "name": "El Ranchito Nature Discovery Camp",
+    "url": "https://www.shieldranch.com/el-ranchito/",
+    "calendar": "https://www.shieldranch.com/el-ranchito/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "NATURE",
+    "campType": "SLEEPAWAY",
+    "description": "Six-day overnight nature camp on Shield Ranch, about 20 miles southwest of Austin: hiking, swimming in creeks and swimming holes, trips to Westcave and Reimers Ranch, campfires, stargazing and high-adventure activities.",
+    "note": "Source: https://www.shieldranch.com/el-ranchito/ (Summer 2027). Grades are rising grades. Camp is on Shield Ranch Barton Creek in Travis County, described as about 20 miles southwest of Austin (https://www.shieldranch.com/barton-creek/); no street address or ZIP is published, so none is set and the city is the general area. Applications opened November 7; deadline May 31, 2027. Tuition includes lodging, meals, transportation and gear; about 90% of families attend on scholarship (full-scholarship families pay from 50 USD; Dell Children's CHIP/STAR Medicaid families attend free), so no price is set.",
+    "minGrade": 4,
+    "maxGrade": 8,
+    "sessions": [
+      {
+        "label": "Session 1 (rising 6th–8th)",
+        "startDate": "2027-06-20",
+        "endDate": "2027-06-25",
+        "minGrade": 6,
+        "maxGrade": 8
+      },
+      {
+        "label": "Session 2 (rising 4th–5th)",
+        "startDate": "2027-06-27",
+        "endDate": "2027-07-02",
+        "minGrade": 4,
+        "maxGrade": 5
+      },
+      {
+        "label": "Session 3 (rising 4th–5th)",
+        "startDate": "2027-07-11",
+        "endDate": "2027-07-16",
+        "minGrade": 4,
+        "maxGrade": 5
+      },
+      {
+        "label": "Session 4 (rising 6th–8th)",
+        "startDate": "2027-07-18",
+        "endDate": "2027-07-23",
+        "minGrade": 6,
+        "maxGrade": 8
+      }
+    ]
+  },
+  {
+    "provider": "Camp El Ranchito at Shield Ranch",
+    "site": "https://www.shieldranch.com/el-ranchito/",
+    "communitySlug": "austin",
+    "slug": "austin-shield-ranch-conservation-corps",
+    "name": "El Ranchito Conservation Corps",
+    "url": "https://www.shieldranch.com/el-ranchito/",
+    "calendar": "https://www.shieldranch.com/el-ranchito/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "NATURE",
+    "campType": "SLEEPAWAY",
+    "description": "Thirteen-day overnight conservation work and outdoor adventure program for high schoolers on Shield Ranch, about 20 miles southwest of Austin, with climbing, canoeing and a state park camping trip.",
+    "note": "Source: https://www.shieldranch.com/el-ranchito/ (Summer 2027). Grades are rising 9th–12th. Members receive a 400 USD stipend; a Leadership Track for ages 16–17 is new for 2027. Camp is on Shield Ranch Barton Creek, about 20 miles southwest of Austin (https://www.shieldranch.com/barton-creek/); no street address or ZIP is published, so none is set. Application deadline May 31, 2027; scholarship-based tuition, so no price is set.",
+    "minGrade": 9,
+    "maxGrade": 12,
+    "sessions": [
+      {
+        "label": "Session 1",
+        "startDate": "2027-06-20",
+        "endDate": "2027-07-02"
+      },
+      {
+        "label": "Session 2",
+        "startDate": "2027-07-11",
+        "endDate": "2027-07-23"
+      }
+    ]
+  },
+  {
+    "provider": "Barça Academy US",
+    "site": "https://fcbarcelona.us/camps/dates-locations/",
+    "communitySlug": "austin",
+    "slug": "austin-barca-academy-soccer-camp",
+    "name": "Barça Academy Soccer Camp, Round Rock",
+    "url": "https://fcbarcelona.us/camps/",
+    "calendar": "https://fcbarcelona.us/camps/dates-locations/",
+    "checkedOn": "2026-12-20",
+    "city": "Round Rock",
+    "state": "TX",
+    "address": "2001 North Kenney Fort Blvd",
+    "zip": "78665",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Five-day soccer camp for boys and girls led by FC Barcelona coaches, with technical and tactical sessions in the Barça method and practice games.",
+    "note": "Sources: https://fcbarcelona.us/camps/dates-locations/ (\"FC Barcelona Soccer Camps 2027\": Austin, TX, boys and girls, June 14–18, Round Rock Multipurpose Complex, 8 AM–2 PM) and https://fcbarcelona.us/camps/ (ages 6 to 17, Monday–Friday). Venue address from the City of Round Rock venue page https://www.roundrocktexas.gov/venue/round-rock-multipurpose-complex/ (in Old Settlers Park). The listed price is a struck-through promotion, so none is set. Players must buy the official Nike training kit separately; it ships from January 2027.",
+    "minAge": 6,
+    "maxAge": 17,
+    "sessions": [
+      {
+        "label": "Summer camp week",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Texas Climbing Adventures",
+    "site": "https://www.texasclimbingadventures.com/youth-climbing-camps.html",
+    "communitySlug": "austin",
+    "slug": "austin-texas-climbing-adventures-youth-camp",
+    "name": "Texas Climbing Adventures Youth Rock Climbing Camp",
+    "url": "https://www.texasclimbingadventures.com/youth-climbing-camps.html",
+    "calendar": "https://www.texasclimbingadventures.com/youth-climbing-camps.html",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "zip": "78704",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Five-day outdoor rock climbing camp for kids 8 and up: campers are dropped off and picked up at a South Lamar pickup point (confirm the meeting point with the provider) and climb at Reimers Ranch with AMGA-certified guides, all gear provided.",
+    "note": "Source: https://www.texasclimbingadventures.com/youth-climbing-camps.html says \"2027 Summer Camp … Details in March 2027\" with camps starting in June, so dates are pending. The pick-up and drop-off point is Wheatsville Co-op on South Lamar. The camp page gives 4001 S Lamar Blvd, Austin 78704, but Wheatsville's own site (https://wheatsville.coop/) gives 4101 South Lamar, so no street address is set; the ZIP 78704 is kept. Confirm the meeting point with the provider. Climbing happens at Reimers Ranch. Drop-off 8–8:30 AM, pickup 3:30 PM. The undated cost line is not applied to 2027.",
+    "minAge": 8,
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Camp Fire Central Texas",
+    "site": "https://www.camp-fire.org/camp-balcones-summer-camp",
+    "communitySlug": "austin",
+    "slug": "austin-camp-fire-camp-balcones",
+    "name": "Camp Balcones at Emma Long Metropolitan Park",
+    "url": "https://www.camp-fire.org/camp-balcones-summer-camp",
+    "calendar": "https://www.camp-fire.org/camp-balcones-summer-camp",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "1600 City Park Rd",
+    "zip": "78730",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Weekly nature and science day camp in Emma Long Metropolitan Park with a theme each week plus swimming, hiking, archery, canoeing and crafts.",
+    "note": "Week dates and themes from the 2027 Weekly Camp Themes list. The page's intro still says camp begins June 1, 2026, and it gives two different day schedules (8:00 AM–4:00 PM in the intro, 9:00 AM–4:00 PM with 8:00 AM drop-off in the program details), so no hours or price are set; confirm both. Week 1 starts on Memorial Day (May 31) and week 3 includes Juneteenth (June 18); the page mentions no closures. Campers must have completed kindergarten. Drop-off is at Turkey Creek Pavilion; optional van transport and late pickup are extra.",
+    "minAge": 6,
+    "maxAge": 14,
+    "sessions": [
+      {
+        "label": "Week 1: Trail to the Environment",
+        "startDate": "2027-05-31",
+        "endDate": "2027-06-04"
+      },
+      {
+        "label": "Week 2: National Art Experience: Animals",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11"
+      },
+      {
+        "label": "Week 3: Get Outside – Summer Ecology",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18"
+      },
+      {
+        "label": "Week 4: Trail to the Future",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25"
+      },
+      {
+        "label": "Week 5: Camping 101",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02"
+      }
+    ]
+  },
+  {
+    "provider": "Shalom Austin",
+    "site": "https://shalomaustin.org/breakcamps/",
+    "communitySlug": "austin",
+    "slug": "austin-shalom-austin-spring-break-camps-k-8",
+    "name": "Shalom Austin JCamps Spring Break Camps (K–8)",
+    "url": "https://shalomaustin.org/breakcamps/",
+    "calendar": "https://shalomaustin.org/breakcamps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "7300 Hart Lane",
+    "zip": "78731",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SCHOOL_BREAK",
+    "description": "School-break day camps at the Dell JCC campus for kindergarten through 8th grade, on spring school holidays.",
+    "note": "Days from the Spring 2027 table on the Break Camps page (kindergarten–8th grade column). Hours, fees and registration prerequisites are not given for spring; do not carry over the winter break details. Staff should confirm before publishing.",
+    "minGrade": 0,
+    "maxGrade": 8,
+    "sessions": [
+      {
+        "label": "Wednesday, March 10",
+        "startDate": "2027-03-10",
+        "endDate": "2027-03-10"
+      },
+      {
+        "label": "Spring break week",
+        "startDate": "2027-03-15",
+        "endDate": "2027-03-19"
+      },
+      {
+        "label": "Friday, March 26",
+        "startDate": "2027-03-26",
+        "endDate": "2027-03-26"
+      },
+      {
+        "label": "Friday, April 30",
+        "startDate": "2027-04-30",
+        "endDate": "2027-04-30"
+      }
+    ]
+  },
+  {
+    "provider": "Shalom Austin",
+    "site": "https://shalomaustin.org/breakcamps/",
+    "communitySlug": "austin",
+    "slug": "austin-shalom-austin-break-camp-3s-pre-k",
+    "name": "Shalom Austin JCamps Break Camp (3s & Pre-K)",
+    "url": "https://shalomaustin.org/breakcamps/",
+    "calendar": "https://shalomaustin.org/breakcamps/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "7300 Hart Lane",
+    "zip": "78731",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SCHOOL_BREAK",
+    "description": "School-holiday day camp at the Dell JCC campus for 3-year-olds and Pre-K.",
+    "note": "The Spring 2027 table lists only April 30 for 3s & Pre-K. Hours, fees and prerequisites are not given; confirm before publishing.",
+    "minGrade": -1,
+    "maxGrade": -1,
+    "sessions": [
+      {
+        "label": "Friday, April 30",
+        "startDate": "2027-04-30",
+        "endDate": "2027-04-30"
+      }
+    ]
+  },
+  {
+    "provider": "Camp ¡Vámonos!",
+    "site": "https://www.campvamonos.com/calendar/",
+    "communitySlug": "austin",
+    "slug": "austin-camp-vamonos-winter-holiday-camp",
+    "name": "Camp ¡Vámonos! Winter Holiday Camp",
+    "url": "https://www.campvamonos.com/",
+    "calendar": "https://www.campvamonos.com/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "WINTER_BREAK",
+    "description": "Small bilingual holiday day camp with free play, hikes and outings by foot and public transit, baking and art. 9:00 AM–5:30 PM.",
+    "note": "The home page lists winter holiday days December 21, 22, 28 and 29, 2026 and January 4, 2027; only January 4 is in this 2027 file. Enroll by phone or email; a 50% deposit holds a spot. No street address or ages are published.",
+    "sessions": [
+      {
+        "label": "Monday, January 4",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "startTime": "9:00 AM",
+        "endTime": "5:30 PM",
+        "price": {
+          "amount": 52,
+          "unit": "PER_DAY",
+          "label": "Per child per day"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "YMCA of Central Texas",
+    "site": "https://ymcactx.org/locations/camp/",
+    "communitySlug": "austin",
+    "slug": "austin-ymca-camp-twin-lakes-overnight",
+    "name": "YMCA Camp Twin Lakes Traditional Overnight Camp",
+    "url": "https://ymcactx.org/camp/overnight/",
+    "calendar": "https://ymcactx.org/camp/overnight/",
+    "checkedOn": "2026-12-20",
+    "city": "Cedar Park",
+    "state": "TX",
+    "address": "1902 S Bell Blvd",
+    "zip": "78613",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SLEEPAWAY",
+    "description": "Weeklong traditional overnight camp at YMCA Camp Twin Lakes, Sunday check-in 3:00–4:00 PM to Friday pickup 6:00–7:00 PM, with climbing, zip lines, archery, boating and swimming.",
+    "note": "Weeks from the 2027 overnight week cards. The page's FAQ says overnight runs in weeks 2–4 and 6–9, which conflicts with the Week 5 card (June 27–July 2), so week 5 is left out, and weeks 3, 6 and 9 have no cards. Ages differ (8–14 on the camp overview, 8–16 in the FAQ), so no ages are set. Member and non-member rates differ, so no price is set. The address 1902 S Bell Blvd is from the YMCA of Central Texas page; the page gives no ZIP, so 78613 is from the US Census geocoder match for that address (https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=1902%20S%20Bell%20Blvd%2C%20Cedar%20Park%2C%20TX&benchmark=Public_AR_Current&format=json). Counselor-in-Training weeks are separate and not drafted.",
+    "sessions": [
+      {
+        "label": "Week 2",
+        "startDate": "2027-06-06",
+        "endDate": "2027-06-11"
+      },
+      {
+        "label": "Week 4",
+        "startDate": "2027-06-20",
+        "endDate": "2027-06-25"
+      },
+      {
+        "label": "Week 7",
+        "startDate": "2027-07-11",
+        "endDate": "2027-07-16"
+      },
+      {
+        "label": "Week 8",
+        "startDate": "2027-07-18",
+        "endDate": "2027-07-23"
+      }
+    ]
+  },
+  {
+    "provider": "Steve & Kate's Camp",
+    "site": "https://steveandkatescamp.com/austin/",
+    "communitySlug": "austin",
+    "slug": "austin-steve-and-kates-camp-austin-south",
+    "name": "Steve & Kate's Camp Austin – South",
+    "url": "https://steveandkatescamp.com/austin/",
+    "calendar": "https://steveandkatescamp.com/austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Summer day camp where kids choose their own activities through the day; 2027 dates to be announced.",
+    "note": "The location page says 2027 summer camp details are coming soon. The page shows Headwaters School – Creek Campus (9607 Brodie Ln, 78748) beside 2026 details only, so no address or ZIP is set; confirm the 2027 venue. Ages, hours and fees are not set.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Kidventure",
+    "site": "https://kidventure.com/austin-summer-camp/",
+    "communitySlug": "austin",
+    "slug": "austin-kidventure-summer-day-camp",
+    "name": "Kidventure Austin Summer Day Camp",
+    "url": "https://kidventure.com/austin-summer-camp/",
+    "calendar": "https://kidventure.com/austin-summer-camp/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Austin-area summer day camp from Kidventure; 2027 dates and locations to be announced.",
+    "note": "The Austin page's 2027 Summer Camp Registration section says next year's lineup is being planned and gives no dates, sites, ages or fees. Kidventure runs several Austin locations, so no address is set.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-georgetown-full-day-art-camp-5-7",
+    "name": "Cordovan Full-Day Art Camp, Ages 5–7 (Georgetown)",
+    "url": "https://cordovanartschool.com/location/georgetown/",
+    "calendar": "https://cordovanartschool.com/location/georgetown/",
+    "checkedOn": "2026-12-20",
+    "city": "Georgetown",
+    "state": "TX",
+    "address": "816 S. Main St",
+    "zip": "78626",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Georgetown location page, which lists each 2027 week with its own morning and afternoon themes. The page lists no extended care for full-day camps here, so none is set. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 5,
+    "maxAge": 7,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 399,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-georgetown-full-day-art-camp-8-12",
+    "name": "Cordovan Full-Day Art Camp, Ages 8–12 (Georgetown)",
+    "url": "https://cordovanartschool.com/location/georgetown/",
+    "calendar": "https://cordovanartschool.com/location/georgetown/",
+    "checkedOn": "2026-12-20",
+    "city": "Georgetown",
+    "state": "TX",
+    "address": "816 S. Main St",
+    "zip": "78626",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Georgetown location page, which lists each 2027 week with its own morning and afternoon themes. The page lists no extended care for full-day camps here, so none is set. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 8,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 399,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-georgetown-winter-full-day-art-camp",
+    "name": "Cordovan Winter Full-Day Art Camp (Georgetown)",
+    "url": "https://cordovanartschool.com/location/georgetown/",
+    "calendar": "https://cordovanartschool.com/location/georgetown/",
+    "checkedOn": "2026-12-20",
+    "city": "Georgetown",
+    "state": "TX",
+    "address": "816 S. Main St",
+    "zip": "78626",
+    "category": "ARTS",
+    "campType": "WINTER_BREAK",
+    "description": "Two-day full-day winter art camp, 9:00 AM–4:00 PM, with separate groups for ages 5–7 and 8–12.",
+    "note": "January 4–5, 2027 full-day camp from the Georgetown location page, one session for each of its two age groups (5–7 and 8–12). The page lists no extended care for full-day camps here, so none is set. December 2026 camps on the page are outside this 2027 file.",
+    "minAge": 5,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Ages 5–7",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-05",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 198,
+          "unit": "PER_SESSION",
+          "label": "2-day full-day camp"
+        }
+      },
+      {
+        "label": "Ages 8–12",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-05",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 198,
+          "unit": "PER_SESSION",
+          "label": "2-day full-day camp"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-nw-austin-full-day-art-camp-5-7",
+    "name": "Cordovan Full-Day Art Camp, Ages 5–7 (NW Austin)",
+    "url": "https://cordovanartschool.com/location/nw-austin/",
+    "calendar": "https://cordovanartschool.com/location/nw-austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "8108 Mesa Dr, Suite B-102",
+    "zip": "78759",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the NW Austin location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 5,
+    "maxAge": 7,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 469,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-nw-austin-full-day-art-camp-8-12",
+    "name": "Cordovan Full-Day Art Camp, Ages 8–12 (NW Austin)",
+    "url": "https://cordovanartschool.com/location/nw-austin/",
+    "calendar": "https://cordovanartschool.com/location/nw-austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "8108 Mesa Dr, Suite B-102",
+    "zip": "78759",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the NW Austin location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 8,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 469,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-nw-austin-full-day-art-camp-12-16",
+    "name": "Cordovan Full-Day Art Camp, Ages 12–16 (NW Austin)",
+    "url": "https://cordovanartschool.com/location/nw-austin/",
+    "calendar": "https://cordovanartschool.com/location/nw-austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "8108 Mesa Dr, Suite B-102",
+    "zip": "78759",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the NW Austin location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 12,
+    "maxAge": 16,
+    "sessions": [
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 569,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-round-rock-full-day-art-camp-5-7",
+    "name": "Cordovan Full-Day Art Camp, Ages 5–7 (Round Rock)",
+    "url": "https://cordovanartschool.com/location/round-rock/",
+    "calendar": "https://cordovanartschool.com/location/round-rock/",
+    "checkedOn": "2026-12-20",
+    "city": "Round Rock",
+    "state": "TX",
+    "address": "3810 Gattis School Road, Suite 108",
+    "zip": "78664",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Round Rock location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 5,
+    "maxAge": 7,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 449,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-round-rock-full-day-art-camp-8-12",
+    "name": "Cordovan Full-Day Art Camp, Ages 8–12 (Round Rock)",
+    "url": "https://cordovanartschool.com/location/round-rock/",
+    "calendar": "https://cordovanartschool.com/location/round-rock/",
+    "checkedOn": "2026-12-20",
+    "city": "Round Rock",
+    "state": "TX",
+    "address": "3810 Gattis School Road, Suite 108",
+    "zip": "78664",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Round Rock location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 8,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 449,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-round-rock-full-day-art-camp-12-16",
+    "name": "Cordovan Full-Day Art Camp, Ages 12–16 (Round Rock)",
+    "url": "https://cordovanartschool.com/location/round-rock/",
+    "calendar": "https://cordovanartschool.com/location/round-rock/",
+    "checkedOn": "2026-12-20",
+    "city": "Round Rock",
+    "state": "TX",
+    "address": "3810 Gattis School Road, Suite 108",
+    "zip": "78664",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the Round Rock location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 12,
+    "maxAge": 16,
+    "sessions": [
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-sw-austin-full-day-art-camp-5-7",
+    "name": "Cordovan Full-Day Art Camp, Ages 5–7 (SW Austin)",
+    "url": "https://cordovanartschool.com/location/sw-austin/",
+    "calendar": "https://cordovanartschool.com/location/sw-austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "9217 Highway 290 W, Suite 140",
+    "zip": "78736",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the SW Austin location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 5,
+    "maxAge": 7,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/9",
+        "startDate": "2027-08-09",
+        "endDate": "2027-08-13",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-sw-austin-full-day-art-camp-8-12",
+    "name": "Cordovan Full-Day Art Camp, Ages 8–12 (SW Austin)",
+    "url": "https://cordovanartschool.com/location/sw-austin/",
+    "calendar": "https://cordovanartschool.com/location/sw-austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "9217 Highway 290 W, Suite 140",
+    "zip": "78736",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the SW Austin location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted. Two more ages 8–12 full-day entries carry no week heading and repeat the July 26–30 dates (likely August 2 and 9); they are left out until the page is fixed.",
+    "minAge": 8,
+    "maxAge": 12,
+    "sessions": [
+      {
+        "label": "Week of 6/1 (4 days)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 499,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/7",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/14",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 6/28",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-02",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/5",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/19",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/26",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/16",
+        "startDate": "2027-08-16",
+        "endDate": "2027-08-20",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Cordovan Art School",
+    "site": "https://cordovanartschool.com/location/cedar-park/",
+    "communitySlug": "austin",
+    "slug": "austin-cordovan-sw-austin-full-day-art-camp-12-16",
+    "name": "Cordovan Full-Day Art Camp, Ages 12–16 (SW Austin)",
+    "url": "https://cordovanartschool.com/location/sw-austin/",
+    "calendar": "https://cordovanartschool.com/location/sw-austin/",
+    "checkedOn": "2026-12-20",
+    "city": "Austin",
+    "state": "TX",
+    "address": "9217 Highway 290 W, Suite 140",
+    "zip": "78736",
+    "category": "ARTS",
+    "campType": "SUMMER_DAY",
+    "description": "Full-day art camp combining a morning and an afternoon theme: drawing, painting, mixed media and other techniques. Monday–Friday, 9:00 AM–4:00 PM with lunch noon–1 PM (4-day week Tuesday–Friday).",
+    "note": "Full-day weeks and tuition from the SW Austin location page, which lists each 2027 week with its own morning and afternoon themes. Extended care (drop-off from 7:30 AM, pickup by 6:00 PM) is an add-on for registered full-day campers at a separate fee. Campers bring lunch, water and two snacks. Juneteenth (Friday, June 18) and the July 5 holiday fall in listed 5-day weeks and the page does not mention closures; confirm. Half-day morning or afternoon camps are also listed and not drafted.",
+    "minAge": 12,
+    "maxAge": 16,
+    "sessions": [
+      {
+        "label": "Week of 6/21",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 7/12",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      },
+      {
+        "label": "Week of 8/2",
+        "startDate": "2027-08-02",
+        "endDate": "2027-08-06",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "6:00 PM",
+        "price": {
+          "amount": 549,
+          "unit": "PER_SESSION",
+          "label": "5-day full-day week"
+        }
+      }
+    ]
+  }
+]

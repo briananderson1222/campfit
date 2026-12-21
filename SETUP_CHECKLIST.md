@@ -18,17 +18,17 @@
 5. Paste the Client ID and Client Secret → Save
 
 ### 2. Stripe (monetization)
-1. Create account at [stripe.com](https://stripe.com)
-2. Create a Product: "CampFit Premium" → Price: $8/month recurring
-3. Copy the Price ID (starts with `price_...`)
-4. Go to Stripe → Developers → Webhooks → Add endpoint:
-   - URL: `https://camp.fit/api/stripe/webhook`
-   - Events: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
-   - Copy the Signing Secret (starts with `whsec_...`)
-5. Add to Vercel → Settings → Environment Variables (Production):
-   - `STRIPE_SECRET_KEY` = your secret key (starts with `sk_live_...`)
-   - `STRIPE_PRICE_ID` = the price ID from step 2
-   - `STRIPE_WEBHOOK_SECRET` = the signing secret from step 4
+Full behavior and checks: [docs/billing.md](docs/billing.md). Prove every step in a Stripe sandbox with test keys before entering live ones.
+1. Create a Product "CampFit Premium" with a monthly recurring price (licensed, every 1 month). Confirm the amount in Stripe; the app reads and shows Stripe's price and never sets one.
+2. In Checkout settings, turn on **Limit customers to one subscription**. Configure the customer portal: payment method updates, invoice history and cancellation at period end.
+3. Add a webhook endpoint `https://camp.fit/api/stripe/webhook` for: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`. Copy its signing secret.
+4. Add to Vercel → Settings → Environment Variables (Production), then redeploy:
+   - `STRIPE_SECRET_KEY` (`sk_live_...`; a restricted key also works with write access to Customers, Checkout Sessions, Customer portal, and read access to Subscriptions, Prices, Payment Intents and Disputes)
+   - `STRIPE_PRICE_ID` = the monthly price ID
+   - `STRIPE_WEBHOOK_SECRET` = the signing secret
+   - Optional: `STRIPE_ALLOWED_PRICE_IDS` for older monthly prices that should keep granting Premium
+   - Optional season-pass experiment, off unless both are set: `STRIPE_SEASON_PRICE_ID` (a one-time price) and `STRIPE_SEASON_ENDS_AT` (an instant with a zone, e.g. `2027-09-01T06:00:00Z`)
+5. Deploy migration `067_billing` (run by `scripts/deploy-invitations.ts`) before the code that reads it.
 
 ### 3. Resend (email notifications)
 1. Create account at [resend.com](https://resend.com)

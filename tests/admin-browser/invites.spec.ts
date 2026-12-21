@@ -52,7 +52,7 @@ test('invitation from Saved returns after email confirmation and rewards both fa
   try {
     await guest.goto(url);
     await expect(guest.getByRole('link', { name: 'Printmaking' })).toBeVisible();
-    await expect(guest.getByText('10 free saves each.')).toBeVisible();
+    await expect(guest.getByText('5 extra free saves each.')).toBeVisible();
     await expect(guest.locator('main')).not.toContainText('Private');
     expect(await guest.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
     await guest.getByLabel('Email', { exact: true }).fill('friend@campfit.test');
@@ -69,11 +69,15 @@ test('invitation from Saved returns after email confirmation and rewards both fa
     expect((await db.query('SELECT "qualifiedAt" FROM "ParentReferral" WHERE "recipientId" = $1', ['friend'])).rows)
       .toEqual([{ qualifiedAt: null }]);
     await guest.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(guest.getByRole('alert').filter({ hasText: 'both unlocked 10' })).toBeVisible();
+    await expect(guest.getByRole('alert').filter({ hasText: 'unlocked 5 extra saves' })).toBeVisible();
     await guest.getByRole('link', { name: 'View saved camps' }).click();
     await expect(guest.getByRole('main').getByText('1 of 10 saves used', { exact: false })).toBeVisible();
     await page.goto('/dashboard');
     await expect(page.getByRole('main').getByText(/of 10 saves used/)).toBeVisible();
+    const rewards = page.getByRole('region', { name: 'Earn more free saves' });
+    await expect(rewards).toContainText('10 of 25 free saves unlocked');
+    await expect(rewards).toContainText('15 free saves for you');
+    expect(await rewards.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   } finally {
     await guest.close();
   }
@@ -90,7 +94,7 @@ test('Google invitation survives the callback and qualifies on a different camp 
     await expect(guest.getByRole('link', { name: 'View saved camps' })).toBeVisible();
     await guest.goto('/c/denver/camps/print');
     await guest.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(guest.getByRole('alert').filter({ hasText: 'both unlocked 10' })).toBeVisible();
+    await expect(guest.getByRole('alert').filter({ hasText: 'unlocked 5 extra saves' })).toBeVisible();
     await page.goto('/dashboard');
     await expect(page.getByRole('main').getByText(/of 10 saves used/)).toBeVisible();
   } finally {
@@ -111,7 +115,7 @@ test('guest invitations exclude unrelated parameters and offer a manual copy fal
   await page.goto('/invite?ref=made-up&camps=print,print,unknown');
   await expect(page.getByRole('link', { name: 'Printmaking' })).toHaveCount(1);
   await expect(page.getByText('Some camps are no longer available.')).toBeVisible();
-  await expect(page.getByText('10 free saves each.')).toHaveCount(0);
+  await expect(page.getByText('5 extra free saves each.')).toHaveCount(0);
   await page.goto('/invite?camps=print&camps=paint');
   await expect(page.getByRole('article')).toHaveCount(0);
 });

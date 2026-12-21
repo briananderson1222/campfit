@@ -19,6 +19,8 @@ interface SearchBarProps {
   calendar?: boolean;
   count: number;
   onReset: () => void;
+  /** A one-tap control beside Filters, shown in every mode. */
+  locate?: ReactNode;
   children: ReactNode;
 }
 
@@ -34,6 +36,7 @@ export function SearchBar({
   calendar,
   count,
   onReset,
+  locate,
   children,
 }: SearchBarProps) {
   const id = useId();
@@ -67,7 +70,7 @@ export function SearchBar({
     <>
       <div ref={start} className={styles.anchor} />
       <div className={styles.toolbar} onKeyDown={escape}>
-        <div className="relative flex gap-2 items-center">
+        <div className="relative flex gap-2 max-[360px]:gap-1.5 items-center">
           {/* Keep the same input through hydration and every disclosure change. */}
           <div hidden={compact} className="relative min-w-0 flex-1">
             <Search
@@ -90,6 +93,7 @@ export function SearchBar({
               className="input-field h-12 min-w-0 pl-10 pr-2 text-base"
             />
           </div>
+          {locate}
           <button
             ref={toggle}
             type="button"
@@ -123,15 +127,19 @@ export function SearchBar({
                 </span>
               </>
             ) : (
-              <SlidersHorizontal aria-hidden size={16} className="max-[360px]:hidden" />
+              <SlidersHorizontal aria-hidden size={16} className="shrink-0" />
             )}
             {(!compact || description) && (
-              <span className="shrink-0">Filters{activeFilters ? ' (' + activeFilters + ')' : ''}</span>
+              // Under 360px the icon and count stand in for the word, leaving the search field room.
+              <span className="shrink-0">
+                <span className={compact ? undefined : 'max-[360px]:sr-only'}>Filters</span>
+                {!!activeFilters && ' (' + activeFilters + ')'}
+              </span>
             )}
             <ChevronDown
               aria-hidden
               size={16}
-              className={cn('shrink-0 motion-safe:transition-transform', open && 'rotate-180')}
+              className={cn('shrink-0 motion-safe:transition-transform', !compact && 'max-[360px]:hidden', open && 'rotate-180')}
             />
           </button>
         </div>

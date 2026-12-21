@@ -3,6 +3,7 @@
 import { useHydrated } from '@/lib/use-hydrated';
 import { useState } from 'react';
 import { careWeek, type Care } from '@/lib/care-plan';
+import { basketTotals, DEFAULT_CARE_REQUEST, type CareQuoteListing, type Weekday } from '@/lib/care-quote';
 import { CATEGORY_LABELS } from '@/lib/types';
 import { formatCurrency } from '@/lib/utils';
 
@@ -13,17 +14,23 @@ export function CarePlanner({
   options,
   start,
   label,
+  quotes,
 }: {
   options: Parameters<typeof careWeek>[1];
   start: string;
   label: string;
+  /** Care quote rules by camp ID. With them, savings and budget claims use complete final totals only. */
+  quotes?: Record<string, CareQuoteListing>;
 }) {
   const [care, setCare] = useState<Care>();
   const [error, setError] = useState('');
   // The browser's default GET would otherwise put family preferences in the URL.
   const hydrated = useHydrated();
   if (!hydrated) return null;
-  const result = care && careWeek(start, options, care);
+  const totals = care && quotes && Object.keys(quotes).length
+    ? basketTotals(quotes, { ...DEFAULT_CARE_REQUEST, dropOff: care.start, pickUp: care.end, weekdays: care.days.map((d) => (d + 1) as Weekday) })
+    : undefined;
+  const result = care && careWeek(start, options, care, { totals });
   return (
     <details className="rounded-xl border border-pine-300 p-4 text-sm">
       <summary className="font-bold cursor-pointer">Check care gaps and compare tuition</summary>
@@ -130,8 +137,7 @@ export function CarePlanner({
               <p className="font-bold">
                 Lowest estimated tuition among matching saves · {formatCurrency(result.best.cost / 100)}
                 {result.savings !== null && ' · Save ' + formatCurrency(result.savings)}
-                {care.budget !== null &&
-                  (result.best.cost > 100 * care.budget ? ' · Over budget' : ' · Within budget')}
+                {result.withinBudget !== null && (result.withinBudget ? ' · Within budget' : ' · Over budget')}
               </p>
               {result.best.items.map(({ session, camp }) => (
                 <p key={session.id}>

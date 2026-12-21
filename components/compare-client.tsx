@@ -31,19 +31,28 @@ import {
   primaryCampType,
 } from "@/lib/types";
 import { cn, priceUnit, formatCurrency, formatAgeBand } from "@/lib/utils";
-import { formatRegistrationDate } from "@/lib/date-format";
+import { formatRegistrationDate, listingZone } from "@/lib/date-format";
 import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
 import { TrustBadge } from "@/components/trust-badge";
 import { routes } from "@/lib/routes";
+import { CompareCareRows } from "@/components/care-quote";
+import type { CareQuoteListing } from "@/lib/care-quote";
+import type { TimelineEvent } from "@/lib/registration-events";
+import { RegistrationNextDate } from "@/components/registration-timeline";
 
 const MAX_COMPARE = 3;
 
 interface CompareClientProps {
   initialCamps: Camp[];
+  /** Registration dates by camp ID. Empty while the switch is off. */
+  registrationDates?: Record<string, TimelineEvent[]>;
+  /** Care quote rules by camp ID. Empty while CAMPFIT_CARE_QUOTES is off. */
+  care?: Record<string, CareQuoteListing>;
+  today?: string;
 }
 
-export function CompareClient({ initialCamps }: CompareClientProps) {
+export function CompareClient({ initialCamps, registrationDates, care, today = "" }: CompareClientProps) {
   const router = useRouter();
   const camps = initialCamps;
   const { setComparison } = useCompare();
@@ -268,6 +277,8 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
                 ))}
               </CompareRow>
 
+              {care && <CompareCareRows camps={camps} care={care} today={today} />}
+
               <CompareRow label="Hours" icon={<Clock className="w-3.5 h-3.5" />}>
                 {camps.map((c) => {
                   const s = scheduleSummary(c.schedules);
@@ -342,10 +353,13 @@ export function CompareClient({ initialCamps }: CompareClientProps) {
               <CompareRow label="Registration" icon={<CalendarDays className="w-3.5 h-3.5" />}>
                 {camps.map((c) => (
                   <td key={c.id} className="px-3 py-3 align-top">
-                    {c.registrationOpenDate ? (
+                    {/* Reviewed dates where their switch shows them, else the listing's opening. */}
+                    {registrationDates?.[c.id] ? (
+                      <RegistrationNextDate events={registrationDates[c.id]} />
+                    ) : c.registrationOpenDate ? (
                       <span className="text-sm text-amber-600 font-medium">
                         Opens{" "}
-                        {formatRegistrationDate(c.registrationOpenDate, c.registrationOpenTime)}
+                        {formatRegistrationDate(c.registrationOpenDate, c.registrationOpenTime, undefined, listingZone(c))}
                       </span>
                     ) : (
                       <span className="text-sm text-bark-400">—</span>
