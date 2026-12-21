@@ -29,6 +29,7 @@ test('a moderator approves a suggested catalog fix from Work with its evidence, 
       ('cf-river-austin','Fixture River Arts','cf-river-austin','austin','https://riverarts-fixture.org');
     INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","applicationUrl","organizationName","providerId","campType",category) VALUES
       ('cf-unlinked','cf-unlinked','Fixture Pottery','denver','https://riverarts-fixture.org/pottery',NULL,'Fixture River Arts',NULL,'SUMMER_DAY','ARTS'),
+      ('cf-manual','cf-manual','Fixture Needs Provider','denver','https://other-fixture.org/',NULL,NULL,NULL,'SUMMER_DAY','ARTS'),
       ('cf-austin','cf-austin','Fixture Austin Paint','austin','https://riverarts-fixture.org/paint',NULL,'Fixture River Arts',NULL,'SUMMER_DAY','ARTS'),
       ('cf-booking','cf-booking','Fixture Dance','denver','https://reg-fixture.org/dance','https://reg-fixture.org/book?season=${past}',NULL,'cf-river','SUMMER_DAY','ARTS')`);
   try {
@@ -62,6 +63,15 @@ test('a moderator approves a suggested catalog fix from Work with its evidence, 
     // The other community's listing was never offered and is unchanged.
     const austin = await db.query(`SELECT "providerId" FROM "Camp" WHERE id='cf-austin'`);
     expect(austin.rows[0].providerId).toBeNull();
+
+    // The manual provider shortcut must focus the field without nesting its term and description in an extra wrapper.
+    await panel.getByRole('button', { name: /^Providers ·/ }).click();
+    await rows.getByRole('link', { name: 'Edit Fixture Needs Provider' }).click();
+    const field = page.locator('dl > #camp-provider');
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+    await expect(field.locator(':scope > dt')).toHaveText('Organization');
+    await expect(field.getByRole('button', { name: 'Edit organization' })).toBeVisible();
   } finally {
     await cleanup();
   }
