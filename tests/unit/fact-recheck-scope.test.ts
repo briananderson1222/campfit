@@ -171,9 +171,12 @@ const row = (extra: Record<string, unknown> = {}) => ({
 });
 
 it('spaces only successful routine reads for approved provider listings', () => {
-  const managed = { managed: true, tried: new Date(ago(15)), completed: new Date(ago(15)) };
+  const managed = { managed: true, lastRead: { model: 'gpt', partial: false, run: 'read', url }, tried: new Date(ago(15)), completed: new Date(ago(15)) };
   const plan = (extra: Record<string,unknown>) => planSource(row({...managed,...extra}),now);
   expect(plan({})).toMatchObject({interval:28,due:false});
+  expect(plan({lastRead:null})).toMatchObject({interval:14, due:true, delta:{state:'uncertain'}});
+  expect(plan({websiteUrl:url + '/other'})).toMatchObject({interval:14, delta:{changed:['page']}, previousRun:'read', evidenceRun:null});
+  expect(plan({evidenceChanged:true})).toMatchObject({interval:14, delta:{changed:['configuration']}});
   expect(plan({tried:new Date(ago(29)),completed:new Date(ago(29))}).due).toBe(true);
   expect(plan({interest:true}).interval).toBe(7);
   expect(plan({opens:new Date(now+day)}).interval).toBe(1);

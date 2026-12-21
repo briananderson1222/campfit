@@ -75,6 +75,8 @@ describe('work lanes', () => {
         ],
       }),
     );
+    expect(work.digest).toEqual({ failure: 0, change: 3, overdue: 1 });
+    expect(work.targets.overdue?.key).toBe('proposal:p3');
     expect(work.needs.map((item) => item.key)).toEqual(['proposal:p3', 'proposal:p1', 'proposal:p2']);
     expect(work.needs.find((item) => item.key === 'proposal:p2')).toMatchObject({
       started: true,
@@ -93,6 +95,8 @@ describe('work lanes', () => {
     const unnamed = row('blank', { named: false, name: '' });
     const work = buildWork(input({ plan: [failed, unnamed], checks: new Set(['broken']), failing: new Map([['broken', days(4)]]) }));
     // A source check belongs to the Source checks queue, where its action opens.
+    expect(work.digest.failure).toBe(1);
+    expect(work.targets.failure?.key).toBe('listing:broken');
     const broken = work.needs.find((item) => item.key === 'listing:broken')!;
     expect(broken).toMatchObject({
       kind: 'source',

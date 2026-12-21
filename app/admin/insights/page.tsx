@@ -2,8 +2,7 @@ import { AudienceSettings } from '../audience-settings';
 import { OperationChart } from '../operation-chart';
 import { Meter, OperationLinks, OperationSummary } from '../operation-summary';
 import { OperationOutcomes } from '../operation-outcomes';
-import { operationDays } from '@/lib/admin/operations';
-import { coverageSummary } from '@/lib/admin/refresh-plan';
+import { operationDays, operationSummary } from '@/lib/admin/operations';
 import { ageSummary, buildWork } from '@/lib/admin/work-queue';
 import { workInput } from '@/lib/admin/work-repository';
 import { outcomeMetrics } from '@/lib/admin/outcome-metrics';
@@ -65,17 +64,7 @@ export default async function AdminInsights({
     auth.access.isAdmin ? campaignSignups().catch(() => null) : null,
     auth.access.isAdmin ? listingGeography() : null,
   ]);
-  const { plan } = work;
-
-  // Same counts as operations(), from the plan already loaded for the work list.
-  const system = {
-    days: history,
-    coverage: coverageSummary(plan),
-    ready: plan.filter((r) => r.due).length,
-    automatic: plan.filter((r) => r.dateOnly && r.due).length,
-    unreadable: plan.filter((r) => r.visible && !r.dates && r.watch.proof[0]?.error).length,
-    failures: plan.filter((r) => r.problem).length,
-  };
+  const system = { days: history, ...operationSummary(work.plan) };
   // The age of open work uses the same list as the Work page.
   const { needs } = buildWork(work);
   const searches = (traffic?.search_results ?? 0) + (traffic?.search_empty ?? 0);
@@ -86,8 +75,8 @@ export default async function AdminInsights({
         title="Insights"
         description={(scope ? scope.map(areaName).join(', ') : 'All communities') + ' · How the directory and the crawler are doing.'}
       >
-        <Link href="/admin" className="btn-secondary">
-          Open work
+        <Link href="/admin?work=needs#work" prefetch={false} className="btn-secondary">
+          Open work ({needs.length})
         </Link>
       </AdminHeading>
 
@@ -244,6 +233,16 @@ export default async function AdminInsights({
               </p>
             </div>
           )}
+          <section className="my-4 space-y-2 border-y border-current/10 py-4" aria-label="After a search">
+            <h3 className="font-semibold">After a search with matches</h3>
+            <p>{traffic.search_results ?? 0} searches with matches · {traffic.search_provider ?? 0} provider clicks
+              · {traffic.search_save ?? 0} saves · {traffic.search_plan ?? 0} session picks</p>
+            <p className="text-xs admin-text-subtle">We count the first of each action in the same tab within
+              30 minutes. Actions can overlap or cross reporting periods. A click does not confirm a booking.</p>
+            <Link href="/admin/crawls/refresh?view=overdue" className="inline-block py-2 font-semibold underline">
+              Check public listings missing recent evidence →
+            </Link>
+          </section>
           <details>
             <summary className="cursor-pointer font-semibold">All events and counting rules</summary>
             <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">

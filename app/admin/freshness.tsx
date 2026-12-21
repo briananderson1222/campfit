@@ -17,15 +17,17 @@ const stamp = new Intl.DateTimeFormat('en-US', {
  */
 export function Freshness({
   checked,
+  limited,
   total,
   due,
   last,
   communities,
 }: {
-  /** Public camps crawled successfully in the last 30 days. */
+  /** Current, full reads of the same provider page only. */
   checked: number;
+  limited: number;
   total: number;
-  /** Public camps the next crawl would read. */
+  /** Due public listings, before holds, budget and batch selection. */
   due: number;
   last: { id: string; startedAt: Date | string } | null;
   communities?: string[];
@@ -38,19 +40,25 @@ export function Freshness({
     >
       <div className="min-w-[min(100%,15rem)] flex-1 space-y-2">
         <h2 id="freshness-heading" className="font-display text-base font-bold">
-          Checked against provider sites
+          Full provider page reads
         </h2>
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <strong className="font-display text-3xl tabular-nums">{percent}%</strong>
+          <strong className="font-display text-3xl tabular-nums">{total ? percent + '%' : '—'}</strong>
           <span className="text-sm admin-text-subtle">
             {checked} of {total} public camps in the last 30 days
           </span>
         </p>
         <Meter value={checked} total={total} tone={percent >= 80 ? 'pine' : percent >= 50 ? 'gold' : 'rust'} />
         <p className="flex flex-wrap gap-x-4 text-xs admin-text-subtle">
-          <Link href="/admin/crawls/refresh?view=due" prefetch={false} className="inline-flex min-h-11 items-center underline">
-            {due} due now
-          </Link>
+          {total > checked && <Link href="/admin/crawls/refresh?view=evidence" prefetch={false} className="inline-flex min-h-11 items-center font-bold underline">
+            Inspect {total - checked} without a full read
+          </Link>}
+          {limited > 0 && <Link href="/admin/crawls/refresh?view=limited" prefetch={false} className="inline-flex min-h-11 items-center underline">
+            Review limited checks ({limited})
+          </Link>}
+          {due > 0 && <Link href="/admin/crawls/refresh?view=public-due" prefetch={false} className="inline-flex min-h-11 items-center underline">
+            View due public camps ({due})
+          </Link>}
           {last ? (
             <Link
               href={'/admin/crawls?runId=' + encodeURIComponent(last.id)}

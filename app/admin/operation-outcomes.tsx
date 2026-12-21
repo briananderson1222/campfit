@@ -141,6 +141,18 @@ export function OperationOutcomes({
         </Metric>
 
         <Metric
+          testId="metric-coverage"
+          title="Correction reports closed"
+          value={pct(share(metrics.coverage.closed, metrics.coverage.reports))}
+          unit={metrics.coverage.reports ? 'of ' + number(metrics.coverage.reports) + ' reports opened' : 'No new reports'}
+        >
+          <p>{metrics.coverage.closed} reviewed or dismissed. Of {metrics.coverage.reviewed} distinct camps
+            with reviewed reports, {metrics.coverage.dated} are public with upcoming or current summer dates.</p>
+          <p className="text-xs admin-text-subtle">Coverage reflects today’s listings. Other edits may have changed them since review.</p>
+          <Link href="/admin/changes?tab=corrections" prefetch={false} className="inline-block py-2 font-semibold underline">Investigate open corrections →</Link>
+        </Metric>
+
+        <Metric
           testId="metric-age"
           title="Unresolved work age"
           value={days(age.median)}

@@ -58,7 +58,7 @@ test('a pilot parent plans two campers, keeps the plan, and the one-camper plan 
   // Two campers by number only, on the synthetic district calendar.
   await page.getByLabel('Fall grade').selectOption('3');
   // Camp ends at 5 PM: the default 5:30 PM pickup would leave a half-hour gap.
-  await page.getByLabel('Pickup', { exact: true }).fill('17:00');
+  await page.getByRole('form').filter({ has: page.getByLabel('Fall grade') }).getByLabel('Pickup', { exact: true }).fill('17:00');
   await expect(page.getByLabel('School calendar')).toHaveValue('hh-cal');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Add camper', exact: true }).click();

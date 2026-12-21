@@ -4,12 +4,17 @@ import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/t
 test.beforeAll(assertTestDatabase);
 test.afterAll(closeTestPool);
 
-async function login(page: Page, role: string, path = '/admin') {
-  await page.goto(path);
-  await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
+async function openCatalogFromWork(page: Page) {
+  await page.goto('/admin');
+  await page.getByPlaceholder('you@example.com').fill('moderator@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  await page.waitForURL('http://127.0.0.1:3198' + path);
+  await page.waitForURL('http://127.0.0.1:3198/admin');
+  await page.getByRole('link', { name: 'Review catalog findings' }).click();
+  await expect(page).toHaveURL(/\/admin\/source-checks#catalog$/);
+  const panel = page.locator('details#catalog');
+  await expect(panel).toHaveAttribute('open', '');
+  return panel;
 }
 
 // A calendar year that has fully ended.
@@ -34,10 +39,8 @@ test('a moderator approves a suggested catalog fix from Work with its evidence, 
       ('cf-booking','cf-booking','Fixture Dance','denver','https://reg-fixture.org/dance','https://reg-fixture.org/book?season=${past}',NULL,'cf-river','SUMMER_DAY','ARTS')`);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
-    await login(page, 'moderator', '/admin');
-    const panel = page.locator('details#catalog');
+    const panel = await openCatalogFromWork(page);
     await expect(panel.locator('summary')).toContainText('ready to fix');
-    await panel.locator('summary').click();
     await panel.getByRole('button', { name: /^Ready to fix · \d+$/ }).click();
     const rows = panel.getByRole('list', { name: 'Catalog findings' });
     await expect(rows).not.toContainText('Fixture Austin Paint');
@@ -88,9 +91,7 @@ test('a moderator reviews grouped upcoming catalog venues and fills approved bla
          'excerpt','Camp meets at 2020 Clay St, Denver, CO 80211.'))),
       ('cf-draw','cf-draw','Fixture Draw','denver','https://studio.example/draw','cf-venue','SUMMER_DAY','ARTS','Denver','',current_date+5,NULL)`);
     await page.setViewportSize({ width: 375, height: 812 });
-    await login(page, 'moderator');
-    const panel = page.locator('details#catalog');
-    await panel.locator('summary').click();
+    const panel = await openCatalogFromWork(page);
     await panel.getByRole('button', { name: /^Upcoming ·/ }).click();
     const group = panel.getByRole('list', { name: 'Findings for Fixture Studio' });
     await expect(group.getByRole('link', { name: /^Edit / }).first()).toHaveAccessibleName('Edit Fixture Clay');

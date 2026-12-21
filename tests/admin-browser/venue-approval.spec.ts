@@ -19,8 +19,10 @@ test('catalog venue approval shows the source and fills only blank fields on mob
     await page.getByPlaceholder('you@example.com').fill('moderator@campfit.test');
     await page.getByPlaceholder('••••••••').fill('fixture-only');
     await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await page.getByRole('link', { name: 'Review catalog findings' }).click();
+    await expect(page).toHaveURL(/\/admin\/source-checks#catalog$/);
     const catalog = page.locator('#catalog');
-    await catalog.locator('summary').click();
+    await expect(catalog).toHaveAttribute('open', '');
     await catalog.getByRole('button', { name: /^Reviewed venues/ }).click();
     const row = catalog.locator('[data-catalog-kind="correction"]').filter({ hasText: 'Fixture Soccer' });
     await expect(row.getByRole('link', { name: /Source/ })).toHaveAttribute('href', r.source);

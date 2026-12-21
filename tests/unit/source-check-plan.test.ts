@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dailySelection, planSource } from '@/lib/admin/refresh-plan';
+import { coverageSummary, dailySelection, planSource } from '@/lib/admin/refresh-plan';
 
 const now = Date.parse('2026-12-21T18:00:00Z');
 const hour = 3600000;
@@ -73,4 +73,16 @@ it('keeps unpriced reads out of limited batches and preserves priority and no-mo
   expect(limited.overBudget).toBe(2);
   expect(dailySelection(plan, { ...options, plannedCents: 0 }).selected.map(r => r.id)).toEqual(['free']);
   expect(() => dailySelection(plan, { ...options, plannedCents: -1 })).toThrow();
+});
+
+it('only counts current, complete source evidence toward full public coverage', () => {
+  const lastRead = { model: 'test', partial: false, url: camp.websiteUrl, run: 'run-1' };
+  const plan = [
+    planSource({ ...camp, lastRead }, now),
+    planSource({ ...camp, lastRead, visible: false }, now),
+    planSource({ ...camp, lastRead, changed: true }, now),
+    planSource({ ...camp, lastRead: { ...lastRead, partial: true } }, now),
+    planSource(camp, now), // No log to establish full scope.
+  ];
+  expect(coverageSummary(plan)).toMatchObject({ public: 4, full: 1, recent: 3, limited: 2 });
 });

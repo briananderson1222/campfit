@@ -89,6 +89,8 @@ test('the Work page separates work that needs staff, scheduled checks and resolu
     await expect(page.getByRole('heading', { level: 1, name: 'Insights', exact: true })).toBeVisible();
     const outcomes = page.getByRole('region', { name: 'Outcomes' });
     await expect(outcomes.getByTestId('metric-recovery')).toContainText(/% of \d+ failing listings/);
+    await expect(page.getByRole('region', { name: 'After a search' })).toBeVisible();
+    await expect(outcomes.getByTestId('metric-coverage')).toContainText('Correction reports closed');
     await expect(outcomes.getByTestId('metric-cost')).toContainText('Pricing is not configured');
     await expect(outcomes.getByTestId('metric-age')).toContainText(/median for \d+ open items/);
   } finally {
@@ -104,6 +106,9 @@ test('moderators see only their communities, without model usage, at 320 pixels 
     await login(page, 'moderator');
     const work = page.getByRole('region', { name: 'Work', exact: true });
     await page.goto('/admin?work=needs&all=proposal#work');
+    const alerts = page.getByRole('region', { name: 'Work alerts' });
+    await expect(alerts.getByRole('link', { name: /Waiting over 7 days/ })).toHaveAttribute('href', '/admin/changes/work-open?campId=work-denver');
+    await expect(alerts.locator('a[href*="work-far"]')).toHaveCount(0);
     await expect(work).toContainText('Work Denver Pottery');
     await expect(work).not.toContainText('Work Boulder Climbing');
     // Private requests are for site admins only.
@@ -113,6 +118,7 @@ test('moderators see only their communities, without model usage, at 320 pixels 
     const outcomes = page.getByRole('region', { name: 'Outcomes' });
     await expect(outcomes.getByTestId('metric-age')).toBeVisible();
     await expect(outcomes.getByTestId('metric-cost')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'After a search' })).toHaveCount(0);
     await expect(outcomes).not.toContainText('Review and extraction quality');
     await page.goto('/admin?work=needs#work');
     await openWorkLane(page, 'Resolved');

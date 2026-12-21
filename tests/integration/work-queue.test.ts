@@ -14,7 +14,8 @@ import {
   workInput,
 } from '@/lib/admin/work-repository';
 import { buildWork } from '@/lib/admin/work-queue';
-import { extractionCost, outcomeMetrics, providerFailures, recoveryMetric, reviewerCorrections } from '@/lib/admin/outcome-metrics';
+import { SUMMER_YEAR } from '@/lib/types';
+import { reviewCoverage, extractionCost, outcomeMetrics, providerFailures, recoveryMetric, reviewerCorrections } from '@/lib/admin/outcome-metrics';
 
 beforeAll(assertTestDatabase);
 afterAll(closeTestPool);
@@ -273,4 +274,19 @@ it('measures reviewer corrections and model tokens with their denominators', asy
   expect(cost).toMatchObject({ modelSuccesses: 1, successes: 3, attempts: 2, calls: 3, reported: 2, tokens: 900 });
   expect((await outcomeMetrics(['denver'])).cost).toBeNull();
   expect((await outcomeMetrics(undefined)).cost).toMatchObject({ tokens: 900 });
+});
+
+it('scopes correction resolution and counts a dated camp once across reviewed reports', async () => {
+  await seedListings();
+  const db = getTestPool();
+  await db.query(`INSERT INTO "CampReport"(id,"campId",type,description,status,"createdAt") VALUES
+    ('a','paint','OTHER','x','REVIEWED',now()),('b','paint','OTHER','y','REVIEWED',now()),
+    ('c','clay','OTHER','x','DISMISSED',now()),('d','solo','OTHER','x','PENDING',now()),
+    ('e','hike','OTHER','x','REVIEWED',now()),('f','solo','OTHER','x','PENDING',now()-interval '40 days')`);
+  await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate")
+    VALUES ('paint','One',make_date($1,6,1),make_date($1,12,31))`, [SUMMER_YEAR]);
+  expect(await reviewCoverage(['denver'])).toEqual({ reports: 4, closed: 3, reviewed: 1, dated: 1 });
+  expect(await reviewCoverage([])).toEqual({ reports: 0, closed: 0, reviewed: 0, dated: 0 });
+  await db.query(`UPDATE "Camp" SET "archivedAt"=now() WHERE id='paint'`);
+  expect(await reviewCoverage()).toEqual({ reports: 5, closed: 4, reviewed: 2, dated: 0 });
 });

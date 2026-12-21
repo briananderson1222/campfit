@@ -1,3 +1,4 @@
+import { sourceDelta } from '@kontourai/directory';
 import { humanizeFieldName } from './survey-presentation';
 import type { RefreshRow } from './refresh-plan';
 import { dateLeads } from '@/lib/ingestion/date-links';
@@ -9,7 +10,8 @@ export function refreshAction(row: RefreshRow, check: boolean, year: number) {
   const w = row.watch;
   const missing = row.visible && !row.dates;
   const monitor = missing && monitoredPage(w.proof);
-  const ageChange = monitor && monitor.providerAges && w.listedAges && monitor.providerAges !== w.listedAges;
+  const ageChange = monitor && sourceDelta(['ages'], { ages: w.listedAges },
+    { ages: monitor.providerAges }).state === 'changed';
   if (row.pending) {
     const fields = row.reviewFields.map(humanizeFieldName);
     const subject = fields.slice(0, 2).join(', ') + (fields.length > 2 ? ' +' + (fields.length - 2) : '');
