@@ -67,6 +67,7 @@ export async function PATCH(request: Request) {
   const data = await request.json().catch(() => null);
   if (typeof data?.session === "string" && typeof data.selected === "boolean") {
     const saved = await setPlannedSession(user.id, data.session, data.selected);
+    if (saved === "assigned") return NextResponse.json({ success: false, error: "A camper in your household plan attends this session. Unassign it there first." }, { status: 409 });
     return NextResponse.json({ success: saved }, { status: saved ? 200 : 404 });
   }
   if (typeof data?.campId !== "string" || typeof data.notifyEmail !== "boolean") {

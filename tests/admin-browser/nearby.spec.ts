@@ -61,12 +61,19 @@ test('nearby search stays local from the home page through both lists and calend
     await expect(cards).toContainText('Nearby Studio');
     await expect(cards).toContainText('About 0.2 mi');
     await expect(page.getByText(/1 camp hidden/)).toBeVisible();
-    const near = page.getByRole('button', { name: /Within .* mi of/ });
+    // The compact chip opens the distance fields inside Filters.
+    const near = page.getByRole('button', { name: /Change distance$/ });
     await near.click();
-    await page.getByLabel('Colorado ZIP').fill('99999');
+    await expect(page.getByRole('button', { name: 'Toggle filters' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByLabel('ZIP code', { exact: true })).toBeFocused();
+    // Another market's ZIP gets a hint instead of an empty list.
+    await page.getByLabel('ZIP code', { exact: true }).fill('78701');
+    await page.getByRole('button', { name: 'Apply distance' }).click();
+    await expect(page.getByText(/78701 is in Austin. Enter a Colorado ZIP such as 80206/)).toBeVisible();
+    await page.getByLabel('ZIP code', { exact: true }).fill('99999');
     await page.getByRole('button', { name: 'Apply distance' }).click();
     await expect(page.getByText(/Enter a five-digit/)).toBeVisible();
-    await page.getByLabel('Colorado ZIP').fill('80206');
+    await page.getByLabel('ZIP code', { exact: true }).fill('80206');
     await page.getByRole('combobox', {name: 'Distance'}).selectOption('25');
     await page.getByRole('button', { name: 'Apply distance' }).click();
     await expect(cards).toHaveCount(2);
@@ -89,18 +96,91 @@ test('nearby search stays local from the home page through both lists and calend
     await context.setGeolocation({latitude:39.73037,longitude:-104.95251});
     for (const path of ['/c/denver','/c/denver/calendar']) {
       await page.goto(path);
-      await page.getByRole('button',{name:'Near me',exact:true}).click();
+      // One tap beside Filters, without opening them.
+      await page.getByRole('button',{name:'Camps near my location'}).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.getByRole('button',{name:'Use my location'}).click();
       await expect(near).toHaveText(/my location/);
       await expect(page.getByText('Nearby Studio',{exact:true}).first()).toBeVisible();
       await expect(page.getByText('Nearby Mountain',{exact:true})).toHaveCount(0);
       await assertLocal();
       await page.reload();
-      await expect(page.getByRole('button',{name:'Near me',exact:true})).toBeEnabled();
+      await expect(page.getByRole('button',{name:'Camps near my location'})).toBeEnabled();
       await expect(page.getByText('Nearby Mountain',{exact:true}).first()).toBeVisible();
     }
     await assertLocal();
+  } finally {
+    await clean();
+  }
+});
+
+test('one tap on the home page opens camps near the device, or falls back to a ZIP', async ({ page, context }) => {
+  const db = getTestPool();
+  const clean = () => db.query(`DELETE FROM "Camp" WHERE id LIKE 'locate-fixture-%'`);
+  await clean();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug",city,address,"campType",category)
+      VALUES ('locate-fixture-a','locate-fixture-a','Locate Studio','denver','Denver','1100 Fillmore St','SUMMER_DAY','ARTS')`);
+    await db.query(`INSERT INTO "CampSchedule"("campId",label,"startDate","endDate") VALUES ('locate-fixture-a','Summer session',$1,$2)`,
+      [SUMMER_WEEKS[1].start, SUMMER_WEEKS[1].end]);
+    await page.addInitScript(() => {
+      const original = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      navigator.geolocation.getCurrentPosition = (...args) => {
+        (window as unknown as { prompts: number }).prompts = ((window as unknown as { prompts?: number }).prompts ?? 0) + 1;
+        return original(...args);
+      };
+    });
+    const count = () => page.evaluate(() => (window as unknown as { prompts?: number }).prompts ?? 0);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto('/');
+    const search = page.getByLabel('Search your city');
+    const locate = page.getByRole('button', { name: 'Camps near my location' });
+    // Visiting, focusing and typing never ask for the location.
+    await search.click();
+    await search.fill('Denv');
+    expect(await count()).toBe(0);
+
+    // Denied: a friendly message, and the ZIP search stays focused.
+    await locate.click();
+    await expect(page.locator('#home-locate-error')).toHaveText(/Location is off for CampFit. Enter a ZIP code instead./);
+    await expect(search).toBeFocused();
+    await expect(page).toHaveURL(/\/$/);
+    // On a list, the same message offers the ZIP field in Filters.
+    await page.goto('/c/colorado');
+    await page.getByRole('button', { name: 'Camps near my location' }).click();
+    await expect(page.getByText('Location is off for CampFit. Enter a ZIP code instead.')).toBeVisible();
+    await page.getByRole('button', { name: 'Enter a ZIP' }).click();
+    await expect(page.getByLabel('ZIP code', { exact: true })).toBeFocused();
+    await expect(page.getByLabel('ZIP code', { exact: true })).toHaveAttribute('placeholder', '80206');
+    await page.goto('/');
+
+    // A browser without location sharing gets the same ZIP fallback.
+    const bare = await context.newPage();
+    await bare.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true }));
+    await bare.goto('/');
+    await bare.getByRole('button', { name: 'Camps near my location' }).click();
+    await expect(bare.locator('#home-locate-error')).toHaveText('This browser can’t share your location. Enter a ZIP code instead.');
+    await expect(bare.getByLabel('Search your city')).toBeFocused();
+    await bare.close();
+
+    await context.grantPermissions(['geolocation']);
+    // Repeated taps each use the current position, never a cached earlier one.
+    // Far from every supported area: no other market is chosen.
+    await context.setGeolocation({ latitude: 35.687, longitude: -105.938 });
+    await locate.click();
+    await expect(page.locator('#home-locate-error')).toHaveText(/doesn’t cover your location yet/);
+    // A supported area without published camps.
+    await context.setGeolocation({ latitude: 30.2672, longitude: -97.7431 });
+    await locate.click();
+    await expect(page.locator('#home-locate-error')).toHaveText('Austin camps are coming soon. Enter a ZIP code to check another area.');
+
+    await context.setGeolocation({ latitude: 39.73037, longitude: -104.95251 });
+    await locate.click();
+    await expect(page).toHaveURL(/\/c\/colorado$/);
+    await expect(page.getByRole('button', { name: /Change distance$/ })).toContainText('Within 10 mi of my location');
+    await page.getByLabel('Search camps', { exact: true }).fill('Locate Studio');
+    await expect(page.locator('.camp-card')).toContainText('Locate Studio');
+    expect(await page.evaluate(() => JSON.stringify([location.href, localStorage, sessionStorage, history.state]))).not.toMatch(/39\.73|104\.95/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await clean();
   }

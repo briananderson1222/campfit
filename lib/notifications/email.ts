@@ -3,7 +3,7 @@
  * Sends registration-opens alerts for saved camps.
  */
 
-import { formatRegistrationDate } from "@/lib/date-format";
+import { formatRegistrationDate, listingZone } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import { Resend } from "resend";
 
@@ -40,7 +40,7 @@ export async function sendRegistrationAlert(alert: RegistrationAlert) {
 
   const formattedDate = formatRegistrationDate(alert.registrationDate, alert.registrationTime, {
     weekday: "long", month: "long", day: "numeric", year: "numeric",
-  });
+  }, listingZone(alert));
   const website = safeExternalHref(alert.websiteUrl);
   const escapeHtml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;").replaceAll('"', "&quot;");

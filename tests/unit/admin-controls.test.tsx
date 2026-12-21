@@ -141,6 +141,7 @@ it('saves moderator assignments independently of global admin access', async () 
   render(<UsersTable initialUsers={[{
     id: 'u', email: 'admin@camp.test', createdAt: '2026-01-01', lastSignInAt: null,
     name: 'Admin', tier: 'FREE', isAdmin: true, configuredAdmin: true, savedCount: 0,
+    premium: { subscription: false, season: false, complimentary: false },
     assignments: [{ communitySlug: 'denver', role: 'MODERATOR' }],
   }]} communities={['denver', 'boulder']} />);
   expect(screen.queryByText('Revoke admin')).toBeNull();
@@ -153,6 +154,30 @@ it('saves moderator assignments independently of global admin access', async () 
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     email: 'admin@camp.test', assignments: [{ communitySlug: 'boulder', role: 'MODERATOR' }],
   });
+});
+
+it('shows where Premium comes from and offers only complimentary changes', () => {
+  const row = (id: string, premium: { subscription: boolean; season: boolean; complimentary: boolean }) => ({
+    id, email: `${id}@camp.test`, createdAt: '2026-01-01', lastSignInAt: null, name: id,
+    tier: premium.subscription || premium.complimentary ? 'PREMIUM' as const : 'FREE' as const,
+    isAdmin: false, savedCount: 0, assignments: [], premium,
+  });
+  render(<UsersTable initialUsers={[
+    row('payer', { subscription: true, season: false, complimentary: false }),
+    row('pass', { subscription: false, season: true, complimentary: false }),
+    row('gift', { subscription: true, season: false, complimentary: true }),
+    row('free', { subscription: false, season: false, complimentary: false }),
+  ]} communities={[]} />);
+  const cells = (name: string) => within(screen.getByText(`${name}@camp.test`).closest('tr')!);
+  expect(cells('payer').getByText('Subscription')).toBeTruthy();
+  expect(cells('payer').getByText('Grant complimentary')).toBeTruthy();
+  expect(cells('payer').queryByText('Remove complimentary')).toBeNull();
+  expect(cells('pass').getByText('Season pass')).toBeTruthy();
+  expect(cells('pass').queryByText('Remove complimentary')).toBeNull();
+  expect(cells('gift').getByText('Complimentary')).toBeTruthy();
+  expect(cells('gift').getByText('Remove complimentary')).toBeTruthy();
+  expect(cells('free').getByText('FREE')).toBeTruthy();
+  expect(cells('free').getByText('Upgrade')).toBeTruthy();
 });
 
 it('validates the website before saving and keeps the URL after a failed save', async () => {

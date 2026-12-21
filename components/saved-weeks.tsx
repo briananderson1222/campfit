@@ -1,6 +1,8 @@
 "use client";
 
 import { CarePlanner } from "./care-planner";
+import { SavedCareCost } from "./care-quote";
+import type { CareQuoteListing } from "@/lib/care-quote";
 import { conversion } from "./site-metrics";
 import { ideasForWeek } from "@/app/dashboard/suggestions";
 import Link from "next/link";
@@ -12,11 +14,11 @@ import { scheduledInWeek, STATUS_CONFIG, SUMMER_WEEKS, SUMMER_YEAR, type SavedCa
 import { summerPlan, sessionEstimate } from "@/lib/summer-plan";
 import { formatCurrency } from "@/lib/utils";
 
-export function SavedWeeks({ saves }: { saves: SavedCamp[] }) {
+export function SavedWeeks({ saves, care }: { saves: SavedCamp[]; care?: Record<string, CareQuoteListing> }) {
   const [selected, setSelected] = useState("");
   const [edits, setEdits] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<boolean | "assigned">(false);
   const options = useMemo(() => saves.flatMap(({camp, selectedSessions}) =>
     camp.schedules.filter(s => SUMMER_WEEKS.some(w => scheduledInWeek({schedules:[s]}, w)))
       .map(session => ({camp, session, pricing: camp.pricing, chosen: edits[session.id] ?? selectedSessions?.includes(session.id)}))), [edits,saves]);
@@ -37,6 +39,7 @@ export function SavedWeeks({ saves }: { saves: SavedCamp[] }) {
     try {
       const response = await fetch('/api/saves', { method:'PATCH', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({session,selected}) });
+      if (response.status === 409) { setError("assigned"); return; }
       if (!response.ok || !(await response.json()).success) throw new Error();
       if(selected) conversion("search_plan");
       setEdits(prev => ({...prev, [session]:selected}));
@@ -58,6 +61,7 @@ export function SavedWeeks({ saves }: { saves: SavedCamp[] }) {
     </a>}
     {plan.count > 0 && <p className="text-sm">Estimate for one camper. Sessions with unclear rates are excluded. Confirm eligibility, fees and discounts.
       {plan.conflicts.size > 0 && <strong className="block mt-1">Check possible overlaps for {plan.conflicts.size} sessions.</strong>}</p>}
+    {care && Object.keys(care).length > 0 && <SavedCareCost care={care} items={options.filter(o => o.chosen)} />}
     <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2">
       {weeks.map(w => <button key={w.start} type="button" className="plan-week" aria-pressed={w===active}
         onClick={() => setSelected(w.start)} aria-label={w.label + ', ' + (w.conflict ? 'possible overlap' : w.count ? w.count+' planned' : 'open week')}>
@@ -74,9 +78,10 @@ export function SavedWeeks({ saves }: { saves: SavedCamp[] }) {
       {[...areas].map(([slug,name]) => <Link key={slug} prefetch={false} className="underline text-sm py-2"
         href={routes.community(slug)+'?week='+active.start}>Find camps in {name} this week</Link>)}
     </div>
-    <CarePlanner options={options} start={active.start} label={active.label} />
+    <CarePlanner options={options} start={active.start} label={active.label} quotes={care} />
     <Suggestions key={JSON.stringify([active.start,options.filter(o => o.chosen).map(o => o.session.id),saves.map(s => s.id)])} start={active.start} />
-    {error && <p role="alert">Couldn’t save that session. Refresh to check the latest dates.</p>}
+    {error && <p role="alert">{error === "assigned" ? "A camper in your household plan attends this session. Unassign it there first."
+      : "Couldn’t save that session. Refresh to check the latest dates."}</p>}
     <div key={active.start} className="reveal-content space-y-3 text-sm" aria-live="polite">
       {!active.items.length && <p>No saved camps meet this week.</p>}
       {active.items.map(item => {

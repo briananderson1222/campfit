@@ -1,7 +1,10 @@
 import type { Camp } from '../types';
 import { venueCity } from '../venue';
-import { zipPoint, type VenuePoint } from './nearby';
+import { zipPoint, zipState, type VenuePoint, type ZipState } from './nearby';
 import points from './venue-points.json';
+
+const stateNames = new Map<string, ZipState>([['co', 'CO'], ['colorado', 'CO'], ['nm', 'NM'], ['new mexico', 'NM'], ['tx', 'TX'], ['tex', 'TX'], ['texas', 'TX']]);
+const normalState = (name: string) => name.trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
 
 // Match only the published address and city together, never a program name,
 // provider HQ, neighborhood or guessed centroid of a whole city.
@@ -13,14 +16,19 @@ export function venuePoint(camp: Pick<Camp, 'city' | 'neighborhood' | 'state' | 
       Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && (latitude || longitude)) {
     return { point: [latitude, longitude], via: 'venue' };
   }
-  if (camp.state && !/^(CO|Colorado)$/i.test(camp.state.trim())) return;
+  const state = camp.state?.trim() ? stateNames.get(normalState(camp.state)) : undefined;
+  if (camp.state?.trim() && !state) return;
+  // The street table only holds Colorado venues.
   const key = (venueCity(camp) + '|' + address).toLowerCase();
-  const position = (points as Record<string, number[]>)[key];
+  const position = state && state !== 'CO' ? undefined : (points as Record<string, number[]>)[key];
   if (position) return { point: [position[0], position[1]], via: 'venue' };
   // A five-digit street number is not a ZIP.
-  const embedded = address.match(/\b(?:CO\.?|Colorado)\s+(\d{5})(?:-\d{4})?\)?$/i)?.[1];
+  const embedded = address.match(/\b(CO\.?|Colorado|N\.?M\.?|New\s+Mexico|Tex(?:\.|as)?|TX)\s+(\d{5})(?:-\d{4})?\)?$/i);
   const recorded = camp.zip?.trim().match(/^(\d{5})(?:-\d{4})?$/)?.[1];
-  if (recorded && embedded && recorded !== embedded) return;
-  const point = zipPoint(recorded || embedded || '');
+  if (recorded && embedded && recorded !== embedded[2]) return;
+  const zip = recorded || embedded?.[2] || '';
+  const area = zipState(zip);
+  if (!area || (state && state !== area) || (embedded && stateNames.get(normalState(embedded[1])) !== area)) return;
+  const point = zipPoint(zip);
   if (point) return { point, via: 'zip' };
 }

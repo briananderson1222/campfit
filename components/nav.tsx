@@ -5,6 +5,9 @@ import Link from "next/link";
 import { InstallCampFit, type InstallOptions } from "./install-campfit";
 import { useRef, useState, useEffect } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
+import { pageActivity } from '@/lib/public-metrics';
+import { campaignVisit, clearCampaign } from './registration-campaign';
+import { growthDeclined } from './growth';
 import { usePathname, useRouter } from "next/navigation";
 import {
   Compass,
@@ -18,8 +21,10 @@ import {
   LogOut,
   User,
   LayoutDashboard,
+  Crown,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { clearRecent, tabStore } from "@/lib/recent-searches";
 import { cn } from "@/lib/utils";
 import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
@@ -28,6 +33,7 @@ import { LangToggle } from "@/components/lang-toggle";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLang } from "@/lib/i18n/lang-context";
+import { premiumCopy } from "@/components/premium/copy";
 
 export function Nav({ install }: { install: InstallOptions }) {
   const toggle = useRef<HTMLButtonElement>(null);
@@ -42,21 +48,27 @@ export function Nav({ install }: { install: InstallOptions }) {
     : "/auth/login";
   const { slug: communitySlug } = useCommunity();
   const { compareList } = useCompare();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const plans = premiumCopy(lang).link;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [managerId, setManagerId] = useState<string | null>(null);
   const userId = user?.id;
+  useEffect(() => {
+    if (userId || pageActivity(pathname) || pathname === '/premium') campaignVisit(!growthDeclined(), !!userId);
+  }, [pathname, userId]);
   const canManageSite = !!userId && managerId === userId;
 
   useEffect(() => {
     const supabase = createClient();
     // Supabase sends INITIAL_SESSION on subscription, then subsequent changes.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_, session) => {
+      (event, session) => {
         setUser(session?.user ?? null);
         if (!session) setManagerId(null);
+        // Recent searches belong to the account that made them (lib/recent-searches.ts).
+        if (event === "SIGNED_OUT") { clearRecent(tabStore()); clearCampaign(); }
       }
     );
     return () => subscription.unsubscribe();
@@ -91,6 +103,7 @@ export function Nav({ install }: { install: InstallOptions }) {
     try {
       const { error } = await createClient().auth.signOut();
       if (error) throw error;
+      clearRecent(tabStore());
       setMobileOpen(false);
       setUserMenuOpen(false);
       router.replace("/");
@@ -185,6 +198,15 @@ export function Nav({ install }: { install: InstallOptions }) {
                     >
                       <User className="w-4 h-4" />
                       {t("nav.myDashboard")}
+                    </Link>
+                    <Link
+                      href="/premium"
+                      prefetch={false}
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-bark-500 dark:text-cream-300 hover:bg-cream-200/60 dark:hover:bg-bark-600/60 transition-colors"
+                    >
+                      <Crown className="w-4 h-4" />
+                      {plans}
                     </Link>
                     {canManageSite && (
                       <Link
@@ -287,6 +309,13 @@ export function Nav({ install }: { install: InstallOptions }) {
                 >
                   <LayoutDashboard className="w-5 h-5" />
                   {t("nav.adminPortal")}
+                </Link>
+              )}
+              {user && (
+                <Link href="/premium" prefetch={false} onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-3 py-3 rounded-xl text-bark-500 dark:text-cream-300 hover:bg-cream-200/60 dark:hover:bg-bark-600/60 font-medium transition-colors">
+                  <Crown className="w-5 h-5" />
+                  {plans}
                 </Link>
               )}
               {user && signOutFailed && <p role="alert" className="text-sm">{t("nav.signOutFailed")}</p>}

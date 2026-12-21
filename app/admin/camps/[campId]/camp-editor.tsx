@@ -28,6 +28,7 @@ import {
   parseEditableValue,
 } from '@/components/admin/camp-field-controls';
 import { FieldTimelineNote } from '@/components/admin/field-timeline';
+import { communityTimeZone } from '@/lib/communities';
 import type { FieldTimeline } from '@/lib/admin/field-metadata';
 
 import { denverDate, type CampType, type FieldSource } from '@/lib/types';
@@ -726,13 +727,19 @@ function CrawlSource({ camp, pending }: { camp: Camp; pending: number }) {
 // ── Main editor ───────────────────────────────────────────────────────────────
 
 export function CampEditor({
-  camp, pendingProposals = [], siteHints, domain = '', provider = null, coverage = null, history,
+  camp, pendingProposals = [], siteHints, domain = '', provider = null, coverage = null, history, registrationPrep, registrationEvents, careQuotes,
 }: {
   camp: Camp; pendingProposals?: PendingProposal[];
   siteHints?: SiteHint[]; domain?: string; provider?: Provider | null;
   coverage?: CoverageResult | null;
   /** Rendered first in the History section: the record's links and status panel. */
   history?: ReactNode;
+  /** Staff checklist of steps before registration opens. Absent while its switch is off. */
+  registrationPrep?: ReactNode;
+  /** Staff care and fee rules for full-day quotes. Renders nothing while its switch is off. */
+  careQuotes?: ReactNode;
+  /** Staff registration dates (openings, closings, aid, lotteries). Absent while its switch is off. */
+  registrationEvents?: ReactNode;
 }) {
   // Next updates history without setting the browser's CSS :target on a client transition.
   // Move keyboard focus with the viewport so Tab reaches the editor for the requested field.
@@ -838,7 +845,7 @@ export function CampEditor({
           <EditableField key={JSON.stringify(["registrationStatus", camp.registrationStatus])} campId={camp.id} field="registrationStatus" label="Registration Status" value={camp.registrationStatus} type="select"
             onAttest={attestProp('registrationStatus')} isAttested={isAttested('registrationStatus')} timeline={fieldTimeline.registrationStatus} />
           <EditableField campId={camp.id} field="registrationOpenDate" label="Registration Open Date" value={camp.registrationOpenDate} type="date" timeline={fieldTimeline.registrationOpenDate} />
-          <EditableField campId={camp.id} field="registrationOpenTime" label="Registration opening time (Mountain time, AM or PM)" value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
+          <EditableField campId={camp.id} field="registrationOpenTime" label={`Registration opening time (${communityTimeZone(camp.communitySlug) === 'America/Chicago' ? 'Central time' : communityTimeZone(camp.communitySlug) ? 'Mountain time' : 'local time; families see the date only'}, AM or PM)`} value={camp.registrationOpenTime} timeline={fieldTimeline.registrationOpenTime} />
           <EditableField campId={camp.id} field="registrationCloseDate" label="Registration Close Date" value={camp.registrationCloseDate} type="date" timeline={fieldTimeline.registrationCloseDate} />
           <RegistrationSeasonField key={String(camp.registrationSeason)} camp={camp} />
           {/* dataConfidence is derived (lib/admin/verification-authority.ts is the sole computer of it) — read-only here; MarkVerifiedButton above is the only UI action that can move it. */}
@@ -888,6 +895,8 @@ export function CampEditor({
       {/* Age groups — editable */}
       <AgeGroupsEditor campId={camp.id} initial={camp.ageGroups}
         isAttested={isAttested('ageGroups')} onAttest={attestProp('ageGroups')} />
+      {registrationPrep}
+      {registrationEvents}
       </RecordSection>
 
       <RecordSection id="sessions" title="Sessions">
@@ -945,6 +954,7 @@ export function CampEditor({
           </div>
         </div>
       )}
+      {careQuotes}
 
       </RecordSection>
 

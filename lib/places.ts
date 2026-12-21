@@ -1,5 +1,5 @@
 import { selectedValues } from '@kontourai/directory';
-import { areas, statewide } from './communities';
+import { areas, inColorado, statewide } from './communities';
 import { routes } from './routes';
 import type { CampFilters } from './types';
 
@@ -12,6 +12,11 @@ export function placesPath(places: Places, calendar = false) {
   for (const slug of places.areas ?? []) params.append('area', slug);
   const base = calendar ? routes.communityCalendar(statewide) : routes.community(statewide);
   return base + (params.size ? '?' + params : '');
+}
+
+/** A city's camps in the directory that holds them: statewide for Colorado, else the community's own. */
+export function cityPath(community: string, city: string) {
+  return inColorado(community) ? placesPath({ cities: [city] }) : routes.community(community) + '?' + new URLSearchParams({ city });
 }
 
 export function requestedPlaces(query: PlaceQuery, cities: string[]): Places | null {

@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { sessionHours } from '@/lib/public-availability';
 import { boardFor, plansFor } from '@/lib/family-plans';
 import { getDistinctCommunities } from '@/lib/camp-repository';
-import { areaName } from '@/lib/communities';
+import { areaName, communityLabel } from '@/lib/communities';
 import { CATEGORY_LABELS, SUMMER_WEEKS, SUMMER_YEAR } from '@/lib/types';
 import { routes } from '@/lib/routes';
 import { SharePlan } from './share';
@@ -49,7 +49,7 @@ async function Plans({ userId }: { userId: string }) {
       <p>You’ll get a private link to share. Only friends with the verified emails below can join. No child details needed.</p>
       <label className="block">Camp area<select name="area" className="input-field block w-full mt-1" required>
         <option value="colorado">Colorado · choose cities together</option>
-        {areas.map(a => <option key={a.communitySlug} value={a.communitySlug}>{a.displayName}</option>)}
+        {areas.map(a => <option key={a.communitySlug} value={a.communitySlug}>{communityLabel(a.communitySlug, a.displayName)}</option>)}
       </select></label>
       <label className="block">Friend’s account email<input className="input-field block w-full mt-1" type="email" name="email" required autoComplete="off" maxLength={254} /></label>
       <label className="block">Second friend’s email (optional)<input type="email" autoComplete="off" name="extra" maxLength={254} className="input-field block w-full mt-1"/></label>

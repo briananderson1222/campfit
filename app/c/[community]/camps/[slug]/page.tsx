@@ -1,6 +1,6 @@
-import { directory } from '@/lib/communities';
+import { directory, stateFor } from '@/lib/communities';
 import { InviteParents } from "@/components/invite-parents";
-import { formatCampDate, formatRegistrationDate, sessionDateRange } from "@/lib/date-format";
+import { formatCampDate, formatRegistrationDate, listingZone, sessionDateRange } from "@/lib/date-format";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -59,6 +59,16 @@ import { truncateAtWord, joinMetaDescription } from "@/lib/seo/meta-description"
 import { trustStatus } from "@/lib/trust";
 import { RegistrationPill } from "@/components/registration-pill";
 import { dateCheckStale } from "@/lib/family-confidence";
+import { RegistrationPrep } from "@/components/registration-prep";
+import { prepViewer, registrationPrepFor } from "@/lib/registration-prep-repository";
+import { CareQuotePanel } from "@/components/care-quote";
+import { careRulesFor } from "@/lib/care-quote-repository";
+import { RegistrationTimeline } from "@/components/registration-timeline";
+import { registrationTimelineFor } from "@/lib/registration-events-repository";
+import { shownOpening } from "@/lib/registration-events";
+import { AvailabilityOverview, SessionAvailability } from "@/components/session-availability";
+import { sessionAvailabilityFor } from "@/lib/session-availability-repository";
+import { lazyViewer } from "@/lib/lazy-viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +128,23 @@ export default async function CommunityDetailPage(
   if (camp.slug !== params.slug) redirect(`/c/${camp.communitySlug}/camps/${camp.slug}`);
   const everySession = (await loadEverySession(params.slug))?.schedules ?? camp.schedules;
   const trust = trustStatus(camp);
-  const siblings = await getProviderListings(camp);
+  // Pilot reads (registration prep, care quotes, registration dates, observed
+  // session status) read nothing while their switches are off, and share one
+  // viewer lookup for this request, made only if one of them needs it.
+  const viewer = lazyViewer(() => prepViewer());
+  const [siblings, prepByCamp, careByCamp, datesByCamp, availability] = await Promise.all([
+    getProviderListings(camp),
+    registrationPrepFor([camp.id], viewer),
+    careRulesFor([camp.id], viewer),
+    registrationTimelineFor([camp], viewer),
+    sessionAvailabilityFor(camp, everySession.map(s => s.id), viewer),
+  ]);
+  const prep = prepByCamp[camp.id];
+  const care = careByCamp[camp.id];
+  const registrationDates = datesByCamp[camp.id];
+  // With a timeline, every other opening mention follows it (the listing's own fields otherwise).
+  const opening = shownOpening(camp, registrationDates);
+  const enrollUrl = safeExternalHref(camp.applicationUrl) ?? safeExternalHref(camp.websiteUrl) ?? null;
   // Include the sessions the calendar is not offering: their dates were read too.
   const checks = await publicDateChecks([{ ...camp, schedules: everySession }]);
   const dateChecks = checkedDays(camp, checks);
@@ -142,6 +168,9 @@ export default async function CommunityDetailPage(
   const nextSession = [...camp.schedules].sort((a,b) => a.startDate.localeCompare(b.startDate)).find(s => s.startDate >= today)
     ?? season.find(s => s.startDate >= today);
   const effectiveStatus = camp.registrationStatus;
+  const listedOpening = !registrationDates && camp.registrationOpenDate && camp.registrationOpenDate >= today && effectiveStatus !== "OPEN"
+    ? formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, { month: "long", day: "numeric", year: "numeric" }, listingZone(camp))
+    : null;
   const website = safeExternalHref(camp.websiteUrl);
   const registrationLink = effectiveStatus === "OPEN" ? safeExternalHref(camp.applicationUrl) ?? website : website;
   const campCategory = primaryCategory(camp);
@@ -176,7 +205,7 @@ export default async function CommunityDetailPage(
               "@type": "PostalAddress",
               streetAddress: camp.address,
               addressLocality: venueCity(camp) || undefined,
-              addressRegion: camp.state || undefined,
+              addressRegion: camp.state || stateFor(camp.communitySlug),
               addressCountry: "US",
             },
           },
@@ -223,7 +252,7 @@ export default async function CommunityDetailPage(
                 {camp.address || venueLabel(camp)}
                 {camp.address && venueCity(camp) && /\d/.test(camp.address) && <>{" · "}<a className="whitespace-nowrap underline" target="_blank" rel="noreferrer"
                   href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
-                    encodeURIComponent([camp.address,venueCity(camp),camp.state || 'CO'].join(', '))}>Check drive time ↗</a></>}
+                    encodeURIComponent([camp.address,venueCity(camp),camp.state || stateFor(camp.communitySlug)].join(', '))}>Check drive time ↗</a></>}
               </span>
             </span>
           )}
@@ -246,7 +275,7 @@ export default async function CommunityDetailPage(
           )}
         </div>
         <div className="mt-2 flex flex-wrap gap-2 items-center">
-          <RegistrationPill camp={camp} />
+          <RegistrationPill camp={{ ...camp, ...opening }} />
           <TrustPill camp={{...camp, dateChecks}} dates={camp.schedules} />
           {camp.pageDownSince && (
             <PillTip pill={
@@ -265,6 +294,12 @@ export default async function CommunityDetailPage(
         </div>
         <WatchDates updates={!pendingDates} sessionCount={season.length}
           nextDates={nextSession && sessionDateRange(nextSession.startDate, nextSession.endDate)} area={camp.communitySlug} campId={camp.id} slug={camp.slug} year={SUMMER_YEAR}/>
+        {/* Pilot panels sit above Sessions: a shortcut keeps the sessions one tap away. Absent with every pilot off. */}
+        {everySession.length > 0 && (registrationDates || prep || care || availability) && (
+          <a href="#session-heading" className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-pine-700 underline-offset-2 hover:underline dark:text-pine-200">
+            <span aria-hidden>↓</span>{availability ? "Jump to sessions and availability" : "Jump to sessions"}
+          </a>
+        )}
         {/* On a phone the sidebar comes last, so its sign-up link is here instead. */}
         {registrationLink && (
           <a
@@ -287,11 +322,15 @@ export default async function CommunityDetailPage(
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left column — main content */}
         <div className="lg:col-span-2 space-y-6">
+          {registrationDates && <RegistrationTimeline events={registrationDates} campName={camp.name} />}
+          {prep && <RegistrationPrep prep={prep} campName={camp.name} opening={listedOpening} />}
+          {care && camp.schedules.length > 0 && <CareQuotePanel campId={camp.id} sessions={camp.schedules} pricing={camp.pricing} listing={care} today={today} />}
           {everySession.length > 0 && (
             <section className="glass-panel p-6" aria-labelledby="session-heading">
               <h2 id="session-heading" className="scroll-mt-28 font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-2">
                 Sessions
               </h2>
+              {availability && <AvailabilityOverview views={everySession.map(s => availability.views[s.id] ?? null)} />}
               {/* What was verified is on the header's Verified pill; say here only what a family must still check. */}
               {(!trust.verified || everySession.some(s => s.booking)) && (
                 <p className="mb-2 text-sm text-bark-500 dark:text-cream-300">
@@ -331,6 +370,12 @@ export default async function CommunityDetailPage(
                                 <span key={i}>{i > 0 && " · "}<span className="whitespace-nowrap">{part}</span></span>
                               ))}
                             </p>
+                            {availability?.views[session.id] && (
+                              <SessionAvailability sessionId={session.id} sessionLabel={`${label}, ${dates}`}
+                                view={availability.views[session.id]} now={availability.now} officialUrl={enrollUrl}
+                                preview={availability.preview}
+                                alerts={availability.alerts && { signedIn: availability.alerts.signedIn, watch: availability.alerts.watches[session.id] ?? null }} />
+                            )}
                             {offered && (
                               <div className="mt-1 flex">
                                 <a
@@ -557,13 +602,13 @@ export default async function CommunityDetailPage(
                   value={`Until ${summary.latePickup}`}
                 />
               )}
-              {camp.registrationOpenDate && (
+              {!registrationDates && camp.registrationOpenDate && (
                 <DetailRow
                   icon={<Calendar className="w-4 h-4 text-pine-400" />}
                   label={camp.registrationSeason
                     ? registrationSeasonLabel(camp.registrationSeason, camp) + " registration opens"
                     : "Registration Opens"}
-                  value={formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, { month: "long", day: "numeric", year: "numeric" })}
+                  value={formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, { month: "long", day: "numeric", year: "numeric" }, listingZone(camp))}
                 />
               )}
             </div>

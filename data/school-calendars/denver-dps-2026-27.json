@@ -1,0 +1,18 @@
+{
+  "district": "denver-public-schools",
+  "name": "Denver Public Schools",
+  "community": "denver",
+  "schoolYear": "2026-27",
+  "timeZone": "America/Denver",
+  "sourceUrl": "https://www.dpsk12.org/page/calendars",
+  "reviewedOn": "2026-12-20",
+  "summerStart": "2027-06-07",
+  "summerEnd": "2027-08-20",
+  "partial": true,
+  "days": [
+    { "date": "2027-01-04", "kind": "TEACHER_WORKDAY", "dismissal": null },
+    { "date": "2027-02-26", "kind": "TEACHER_WORKDAY", "dismissal": null },
+    { "date": "2027-04-30", "kind": "TEACHER_WORKDAY", "dismissal": null },
+    { "date": "2027-06-04", "kind": "EARLY_DISMISSAL", "dismissal": null }
+  ]
+}

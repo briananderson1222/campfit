@@ -1,0 +1,144 @@
+{
+  "district": "albuquerque-public-schools",
+  "name": "Albuquerque APS · Grades 1–12",
+  "community": "albuquerque",
+  "schoolYear": "2026-27",
+  "timeZone": "America/Denver",
+  "sourceUrl": "https://www.aps.edu/schools/school-calendars-and-grading-periods",
+  "reviewedOn": "2026-12-20",
+  "summerStart": "2027-05-28",
+  "summerEnd": "2027-08-05",
+  "partial": true,
+  "days": [
+    {
+      "date": "2026-09-07",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-10-09",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-10-12",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-11-03",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-11-11",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-11-25",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-11-26",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-11-27",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-21",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-22",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-23",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-24",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-25",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-28",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-29",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-30",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2026-12-31",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-01-01",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-01-04",
+      "kind": "TEACHER_WORKDAY",
+      "dismissal": null
+    },
+    {
+      "date": "2027-01-18",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-02-15",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-03-22",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-03-23",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-03-24",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-03-25",
+      "kind": "CLOSED",
+      "dismissal": null
+    },
+    {
+      "date": "2027-03-26",
+      "kind": "CLOSED",
+      "dismissal": null
+    }
+  ]
+}

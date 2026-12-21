@@ -1,0 +1,1028 @@
+[
+  {
+    "provider": "Albuquerque Academy Think Summer",
+    "site": "https://www.aa.edu/public-programs/think-summer/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-academy-think-summer-full-day",
+    "name": "Think Summer Full-Day Camp",
+    "url": "https://www.aa.edu/public-programs/think-summer/",
+    "calendar": "https://www.aa.edu/public-programs/think-summer/#schedule",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "6400 Wyoming Blvd NE",
+    "zip": "87109",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Six-week full-day academic and recreation camp on the Albuquerque Academy campus for children entering kindergarten through grade 6, grouped by grade.",
+    "note": "Think Summer 2027 runs June 14–July 23 as one six-week program; the page offers no weekly enrollment. It closes for Juneteenth and Independence Day and will tell families the closure dates before the session. Grades are the grade entering in fall. Online registration opens in February 2027 (no day given). The page lists no tuition; the linked guide is still the 2026 edition (2027 coming soon). Full day needs age 5 by August 31; entering K–3 stay in a self-contained camp all day. Campers bring a sack lunch. Before care 7:15–8:00 AM and after care 3:40–5:30 PM are for enrolled students; the page gives no cost for them.",
+    "minAge": 5,
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Six-week full-day program",
+        "startDate": "2027-06-14",
+        "endDate": "2027-07-23",
+        "startTime": "8:10 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:15 AM",
+        "latePickup": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Albuquerque Academy Think Summer",
+    "site": "https://www.aa.edu/public-programs/think-summer/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-academy-think-summer-half-day",
+    "name": "Think Summer Half-Day Camps",
+    "url": "https://www.aa.edu/public-programs/think-summer/#half",
+    "calendar": "https://www.aa.edu/public-programs/think-summer/#schedule",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "6400 Wyoming Blvd NE",
+    "zip": "87109",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Six-week morning or afternoon academic and recreation camps at Albuquerque Academy for students entering grades 1–12.",
+    "note": "Think Summer 2027 runs June 14–July 23 as one six-week program; the page offers no weekly enrollment. It closes for Juneteenth and Independence Day and will tell families the closure dates before the session. Grades are the grade entering in fall. Online registration opens in February 2027 (no day given). The page lists no tuition; the linked guide is still the 2026 edition (2027 coming soon). Some camps run as two- or three-period blocks; families can also add single 50-minute classes. Afternoon campers bring a sack lunch. Entering grades 1–3 on campus at lunch must be in a full- or half-day camp. Extended care (7:15–8:00 AM, 3:40–5:30 PM) is offered to enrolled students but is not set here because the page does not tie it to half-day camps.",
+    "minGrade": 1,
+    "maxGrade": 12,
+    "sessions": [
+      {
+        "label": "Six-week A.M. half-day camps",
+        "startDate": "2027-06-14",
+        "endDate": "2027-07-23",
+        "startTime": "8:10 AM",
+        "endTime": "12:05 PM"
+      },
+      {
+        "label": "Six-week P.M. half-day camps",
+        "startDate": "2027-06-14",
+        "endDate": "2027-07-23",
+        "startTime": "12:05 PM",
+        "endTime": "3:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "National Museum of Nuclear Science & History",
+    "site": "https://www.nuclearmuseum.org/educate/2026-fall_winter-2",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-nuclear-museum-winter-wonder-lab",
+    "name": "Winter Wonder Lab",
+    "url": "https://www.nuclearmuseum.org/educate/2026-fall_winter-2",
+    "calendar": "https://www.nuclearmuseum.org/educate/2026-fall_winter-2",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "601 Eubank Blvd SE",
+    "zip": "87123",
+    "category": "STEM",
+    "campType": "SCHOOL_BREAK",
+    "description": "One-day winter science camp at the National Museum of Nuclear Science & History exploring ice, snow, freezing and how living things cope with cold.",
+    "note": "The 2027 Camps page lists Winter Wonder Lab on Monday, January 4, 2027 as a professional development day camp and shows both WAITLIST and REGISTER TODAY!, so availability is unclear. Grades K–6, 8:30 AM–3:30 PM and extended care 7:30 AM–5:30 PM (no extra cost) come from the page's Science is Everywhere single-day camp facts, headed This Fall; the camp FAQ confirms 7:30 AM drop-off and 5:30 PM pickup for every camp. The same block lists 85 USD per single-day session; not set as a price until confirmed for this date. Late pickup after 5:30 PM is charged. No summer 2027 camps are posted yet.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Winter Wonder Lab",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "startTime": "8:30 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Ronald Gardenswartz Jewish Community Center of Greater Albuquerque",
+    "site": "https://jccabq.org/summer-camps/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-jcc-camp-chai-winter-adventure",
+    "name": "Camp Chai Winter Adventure Camp",
+    "url": "https://jccabq.org/jcccamps/",
+    "calendar": "https://jccabq.org/jcccamps/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "5520 Wyoming Blvd NE",
+    "zip": "87109",
+    "category": "MULTI_ACTIVITY",
+    "campType": "WINTER_BREAK",
+    "description": "Winter break day camp at the JCC with sports, games, creative projects and camper-choice activities, booked by the day.",
+    "note": "The break camp page lists December 21–23 and 28–31, 2026 and January 4, 2027; only January 4 is in this 2027 file. Families can book single days or the whole camp. The page gives no hours, ages or rates, and the Daxko registration page could not be read. Summer Camp Chai (ages 5–12, 9 AM–4 PM) still shows 2026 sessions only.",
+    "sessions": [
+      {
+        "label": "January 4 camp day",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04"
+      }
+    ]
+  },
+  {
+    "provider": "Explora Science Center and Children's Museum",
+    "site": "https://www.explora.us/programs/camps/summer-camps/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-explora-winter-break-camp",
+    "name": "Explora Winter Break Camp",
+    "url": "https://www.explora.us/programs/camps/winter-break-camps/",
+    "calendar": "https://www.explora.us/programs/camps/winter-break-camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "1701 Mountain Rd NW",
+    "zip": "87104",
+    "category": "STEM",
+    "campType": "WINTER_BREAK",
+    "description": "Single-day hands-on STEAM camps at Explora, grouped by grade, with a half-day option for pre-K and kindergarten.",
+    "note": "Rates: full day 85 members / 95 non-members; half day 45 / 55; before or after care 10 per session or 20 for both when pre-registered (USD, no single rate for everyone, so none is set). Grade levels for winter camps are the grade the child is in now. Before care 8–9 AM and aftercare 4–5:30 PM are set only on full-day sessions; the page does not say they pair with half day. Financial assistance on request. The page also lists December 21–23 and 28–30, 2026, which are outside this 2027 file. Each camp has its own registration.",
+    "minGrade": -1,
+    "maxGrade": 8,
+    "sessions": [
+      {
+        "label": "Pre-K & K half day: Be a Mad Hatter",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "minGrade": -1,
+        "maxGrade": 0,
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM"
+      },
+      {
+        "label": "Grades K–2: Pi All Around",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "minGrade": 0,
+        "maxGrade": 2,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      },
+      {
+        "label": "Grades K–2: Moving Forces",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "minGrade": 0,
+        "maxGrade": 2,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      },
+      {
+        "label": "Grades 3–5: Red or Green?",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "minGrade": 3,
+        "maxGrade": 5,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      },
+      {
+        "label": "Grades 5–8: X Studio: New Dimensions",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "minGrade": 5,
+        "maxGrade": 8,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Explora Science Center and Children's Museum",
+    "site": "https://www.explora.us/programs/camps/summer-camps/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-explora-schools-out-camp",
+    "name": "Explora School's Out Camps",
+    "url": "https://www.explora.us/programs/camps/winter-schools-out-camps/",
+    "calendar": "https://www.explora.us/programs/camps/winter-schools-out-camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "1701 Mountain Rd NW",
+    "zip": "87104",
+    "category": "STEM",
+    "campType": "SCHOOL_BREAK",
+    "description": "Single-day hands-on STEAM camps at Explora on school holidays, grouped by grade, with a half-day option for pre-K and kindergarten.",
+    "note": "Rates: full day 85 members / 95 non-members; half day 45 / 55; before or after care 10 per session or 20 for both when pre-registered (USD, no single rate for everyone, so none is set). Grade levels for winter camps are the grade the child is in now. Before care 8–9 AM and aftercare 4–5:30 PM are set only on full-day sessions; the page does not say they pair with half day. Financial assistance on request. The page also still shows a January 15, 2024 block and old fall farm camps at Los Ranchos; ignore those.",
+    "minGrade": -1,
+    "maxGrade": 8,
+    "sessions": [
+      {
+        "label": "Pre-K & K half day: Engineering Roadways",
+        "startDate": "2027-01-18",
+        "endDate": "2027-01-18",
+        "minGrade": -1,
+        "maxGrade": 0,
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM"
+      },
+      {
+        "label": "Grades K–5: Hearing, Tasting, Smelling",
+        "startDate": "2027-01-18",
+        "endDate": "2027-01-18",
+        "minGrade": 0,
+        "maxGrade": 5,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      },
+      {
+        "label": "Grades 5–8: Chemistry of Carbohydrates",
+        "startDate": "2027-01-18",
+        "endDate": "2027-01-18",
+        "minGrade": 5,
+        "maxGrade": 8,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      },
+      {
+        "label": "Pre-K & K half day: Toy Builders",
+        "startDate": "2027-02-15",
+        "endDate": "2027-02-15",
+        "minGrade": -1,
+        "maxGrade": 0,
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM"
+      },
+      {
+        "label": "Grades K–5: Chime Time",
+        "startDate": "2027-02-15",
+        "endDate": "2027-02-15",
+        "minGrade": 0,
+        "maxGrade": 5,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      },
+      {
+        "label": "Grades 5–8: Code Cracking: Mastering DNA",
+        "startDate": "2027-02-15",
+        "endDate": "2027-02-15",
+        "minGrade": 5,
+        "maxGrade": 8,
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "earlyDropOff": "8:00 AM",
+        "latePickup": "5:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Championship Basketball Academy",
+    "site": "https://www.championshipbasketballacademy.com/camps",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-championship-basketball-summer-camp",
+    "name": "Championship Basketball Academy Summer Camp",
+    "url": "https://www.championshipbasketballacademy.com/camps",
+    "calendar": "https://www.championshipbasketballacademy.com/camps",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "7800 Las Lomitas Dr NE",
+    "zip": "87113",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day full-day basketball camps for boys and girls of all skill levels with drills, skill stations, contests and league-style games.",
+    "note": "The page marks all 2027 camp info as subject to change. Each camp runs Monday–Thursday. The 2027 blocks list 249 USD early bird and 275 USD regular with no early-bird deadline, and an older general block lists other rates (225, 249, 300 walk-up), so no price is set. Grade K–12 and ages 5–18 both appear on the page; 6–7 year olds play on 9 ft hoops.",
+    "minAge": 5,
+    "maxAge": 18,
+    "minGrade": 0,
+    "maxGrade": 12,
+    "sessions": [
+      {
+        "label": "Summer Camp #1",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-24",
+        "startTime": "8:30 AM",
+        "endTime": "3:00 PM"
+      },
+      {
+        "label": "Summer Camp #2",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-15",
+        "startTime": "8:30 AM",
+        "endTime": "3:00 PM"
+      },
+      {
+        "label": "Summer Camp #3",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-29",
+        "startTime": "8:30 AM",
+        "endTime": "3:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Championship Basketball Academy",
+    "site": "https://www.championshipbasketballacademy.com/camps",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-championship-basketball-spring-break-camp",
+    "name": "Championship Basketball Academy Spring Break Camp",
+    "url": "https://www.championshipbasketballacademy.com/camps",
+    "calendar": "https://www.championshipbasketballacademy.com/camps",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "7800 Las Lomitas Dr NE",
+    "zip": "87113",
+    "category": "SPORTS",
+    "campType": "SCHOOL_BREAK",
+    "description": "Four-day full-day spring break basketball camp for boys and girls of all skill levels.",
+    "note": "The page marks all 2027 camp info as subject to change. The spring break block gives dates and hours but no grades or price; grades K–12 and ages 5–18 come from the page's general description of its spring and summer full-day camps.",
+    "minAge": 5,
+    "maxAge": 18,
+    "minGrade": 0,
+    "maxGrade": 12,
+    "sessions": [
+      {
+        "label": "Spring Break Camp",
+        "startDate": "2027-03-22",
+        "endDate": "2027-03-25",
+        "startTime": "8:30 AM",
+        "endTime": "3:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Sandia Preparatory School SummerPrep",
+    "site": "https://www.sandiaprep.org/summerprep",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-sandia-prep-summerprep",
+    "name": "SummerPrep at Sandia Prep",
+    "url": "https://www.sandiaprep.org/summerprep/summerprep-catalog",
+    "calendar": "https://www.sandiaprep.org/summerprep/important-dates-and-times",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "532 Osuna Rd NE",
+    "zip": "87113",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Summer program at Sandia Prep with academic, arts, tech and sports classes in two-week sessions plus one-week specialty camps; open to students from any school. Closed June 18 (Juneteenth) and July 5 (Independence Day).",
+    "note": "Closed June 18 (Juneteenth) and July 5 (Independence Day); the published session ranges include those days. Families build a full day (seven periods) or half day (morning four periods, afternoon three) with no gaps; tuition is set per class in the 2027 catalog, so no session price is set. Grades follow the grade entering in fall 2027 and vary by class. Specialty camps use morning (8:30 AM–12:00 PM) and afternoon (12:45–3:30 PM) blocks; some run off campus. Before care from 7:30 AM and after care to 5:45 PM cost extra (weekly, no amount listed). Main Stage theater and Great Outdoors offsite camps start at 8:00 AM. Registration opens January 21, 2027 at 7:00 AM with a 50% deposit.",
+    "sessions": [
+      {
+        "label": "Session One (closed June 18, Juneteenth)",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-18",
+        "startTime": "8:30 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:45 PM"
+      },
+      {
+        "label": "Session Two",
+        "startDate": "2027-06-21",
+        "endDate": "2027-07-02",
+        "startTime": "8:30 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:45 PM"
+      },
+      {
+        "label": "Session Three (closed July 5, Independence Day)",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-16",
+        "startTime": "8:30 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:45 PM"
+      },
+      {
+        "label": "Specialty Camp Week 7",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-23",
+        "startTime": "8:30 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:45 PM"
+      },
+      {
+        "label": "Specialty Camp Week 8",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:30 AM",
+        "endTime": "3:30 PM",
+        "earlyDropOff": "7:30 AM",
+        "latePickup": "5:45 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Sandia Preparatory School SummerPrep",
+    "site": "https://www.sandiaprep.org/summerprep",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-sandia-prep-main-stage-musical",
+    "name": "SummerPrep Main Stage Musical",
+    "url": "https://www.sandiaprep.org/summerprep/summerprep-catalog",
+    "calendar": "https://www.sandiaprep.org/summerprep/important-dates-and-times",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "532 Osuna Rd NE",
+    "zip": "87113",
+    "category": "THEATER",
+    "campType": "SUMMER_DAY",
+    "description": "Three-week morning musical theater production at Sandia Prep ending in public performances, for students entering grades 1–10. No class June 18 (Juneteenth) or July 5 (Independence Day).",
+    "note": "Each production is a four-period morning class with its own catalog page (Shrek JR: ?id=450640, How to Train Your Dragon JR: ?id=450641), each listing 750 USD tuition. Performances (ticketed, times in catalog): Shrek JR June 25–27; Dragon JR July 16–18. Closed June 18 (Juneteenth) and July 5 (Independence Day); the published session ranges include those days. Campers can add afternoon SummerPrep classes for a full day; before and after care cost extra.",
+    "minGrade": 1,
+    "maxGrade": 10,
+    "sessions": [
+      {
+        "label": "Theater Session A: Shrek The Musical JR (closed June 18; shows June 25–27)",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 750,
+          "unit": "PER_SESSION",
+          "label": "Tuition"
+        }
+      },
+      {
+        "label": "Theater Session B: How to Train Your Dragon JR (closed July 5; shows July 16–18)",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-16",
+        "startTime": "8:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 750,
+          "unit": "PER_SESSION",
+          "label": "Tuition"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Rock 101 Music Academy",
+    "site": "https://www.rock101nm.com/summer-session-details",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-rock-101-young-guns",
+    "name": "Rock 101 Young Guns Summer Session",
+    "url": "https://www.rock101nm.com/summer-session-details",
+    "calendar": "https://www.rock101nm.com/summer-session-details",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "9315 Candelaria Rd NE",
+    "zip": "87112",
+    "category": "MUSIC",
+    "campType": "SUMMER_DAY",
+    "description": "One-week morning band camp for ages 7–11: campers try each instrument, train on one in a small group, form a band and play a Friday concert. Monday–Friday, 9:00 AM–12:00 PM, with the concert Friday at 5:30 PM.",
+    "note": "The Summer Sessions page says the 2027 line-up is coming soon and lists no 2027 weeks or rates. Each session is one week, Monday–Friday, at Rock 101 Heights, ending in a Friday concert at 5:30 PM. Instruments: guitar, bass, drums, piano, ukulele or vocals, taught in beginner, intermediate or advanced groups of 3–4 per instructor. The page writes the age range as 7 - 11 +.",
+    "minAge": 7,
+    "maxAge": 11,
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Rock 101 Music Academy",
+    "site": "https://www.rock101nm.com/summer-session-details",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-rock-101-old-school",
+    "name": "Rock 101 Old School Summer Session",
+    "url": "https://www.rock101nm.com/summer-session-details",
+    "calendar": "https://www.rock101nm.com/summer-session-details",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "9315 Candelaria Rd NE",
+    "zip": "87112",
+    "category": "MUSIC",
+    "campType": "SUMMER_DAY",
+    "description": "One-week afternoon band camp for ages 12–18: campers try each instrument, train on one in a small group, form a band and play a Friday concert. Monday–Friday, 1:00–4:00 PM, with the concert Friday at 5:30 PM.",
+    "note": "The Summer Sessions page says the 2027 line-up is coming soon and lists no 2027 weeks or rates. Each session is one week, Monday–Friday, at Rock 101 Heights, ending in a Friday concert at 5:30 PM. Instruments: guitar, bass, drums, piano, ukulele or vocals, taught in beginner, intermediate or advanced groups of 3–4 per instructor.",
+    "minAge": 12,
+    "maxAge": 18,
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Rock 101 Music Academy",
+    "site": "https://www.rock101nm.com/summer-session-details",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-rock-101-summer-freebirds",
+    "name": "Rock 101 Summer FreeBirds",
+    "url": "https://www.rock101nm.com/summer-free-birds",
+    "calendar": "https://www.rock101nm.com/summer-free-birds",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "MUSIC",
+    "campType": "SUMMER_DAY",
+    "description": "Weeklong morning music camp for ages 3–6 to try ukulele, piano, guitar, drums, percussion and singing, ending in a short Friday concert. Monday–Friday, 9:00 AM–12:00 PM; the concert runs 11:30 AM–12:00 PM Friday.",
+    "note": "The Summer FreeBirds page says the 2027 line-up is coming soon and lists no 2027 weeks or rates. It names two Rock 101 locations, Heights (Covenant Presbyterian Church, 9315 Candelaria Rd NE) and EDO (First Presbyterian Church, 261 Locust St NE), without saying which hosts FreeBirds, so no address is set. A daily snack is included; multi-session and sibling discounts and scholarships are mentioned.",
+    "minAge": 3,
+    "maxAge": 6,
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "City of Albuquerque Youth & Family Services",
+    "site": "https://cabq.gov/family/community-centers/youth-programs",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-city-community-center-spring-break",
+    "name": "City Community Center Spring Break Youth Program",
+    "url": "https://www.cabq.gov/family/crei/youth-programs",
+    "calendar": "https://www.cabq.gov/family/crei/youth-programs",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SCHOOL_BREAK",
+    "description": "Spring break day program at City of Albuquerque community centers during APS spring break, Monday–Friday, 7:30 AM–5:30 PM.",
+    "note": "The Youth & Teen Programs page lists a 2027 Spring Break Youth Program during APS Spring Break with registration and program dates TBD. It names no sites, ages, grades or fees for spring break, so none are set; do not borrow the summer or winter break rules. Add the week once the City posts it.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "City of Albuquerque Youth & Family Services",
+    "site": "https://cabq.gov/family/community-centers/youth-programs",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-biopark-spring-break-half-day",
+    "name": "ABQ BioPark Spring Break Half-Day Camp (Grades K–1)",
+    "url": "https://www.cabq.gov/artsculture/biopark/camps-classes/spring-break-camps",
+    "calendar": "https://www.cabq.gov/artsculture/biopark/camps-classes/spring-break-camps",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "NATURE",
+    "campType": "SCHOOL_BREAK",
+    "description": "Two-day half-day spring break camp at the ABQ BioPark with games, crafts and animal and plant activities. Choose the Zoo or the Aquarium & Botanic Garden; both two-day sessions at one facility repeat the same camp, so book one per facility. Drop off 8:45–9:00 AM and pick up 12:15–12:30 PM; no care before or after.",
+    "note": "Run by the City's Arts & Culture BioPark, reviewed under the City lead. Sessions are at the Zoo or the Aquarium & Botanic Garden, chosen at registration, so no address is set. Do not book two sessions at one facility. Drop-off 8:45–9:00 AM, pickup 12:15–12:30 PM. No care before or after; late pickup costs 10 USD plus 5 per 5 minutes. Tuition 65 USD per camper per two-day session; Society members get 10% off. The 2027 camp descriptions are still to come; the 2026 offerings on the page are examples. Registration opens February 3, 2027, at 9 AM via ASAP. The page says spring break camps are typically for grades K–5 and the final schedule is coming. Its refund policy still cites a 2026 deadline, so recheck the fees before publishing.",
+    "minGrade": 0,
+    "maxGrade": 1,
+    "sessions": [
+      {
+        "label": "Monday–Tuesday session",
+        "startDate": "2027-03-22",
+        "endDate": "2027-03-23",
+        "startTime": "8:45 AM",
+        "endTime": "12:30 PM",
+        "price": {
+          "amount": 65,
+          "unit": "PER_SESSION",
+          "label": "Per camper, two-day session"
+        }
+      },
+      {
+        "label": "Wednesday–Thursday session",
+        "startDate": "2027-03-24",
+        "endDate": "2027-03-25",
+        "startTime": "8:45 AM",
+        "endTime": "12:30 PM",
+        "price": {
+          "amount": 65,
+          "unit": "PER_SESSION",
+          "label": "Per camper, two-day session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "City of Albuquerque Youth & Family Services",
+    "site": "https://cabq.gov/family/community-centers/youth-programs",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-biopark-spring-break-full-day",
+    "name": "ABQ BioPark Spring Break Full-Day Camp (Grades 2–5)",
+    "url": "https://www.cabq.gov/artsculture/biopark/camps-classes/spring-break-camps",
+    "calendar": "https://www.cabq.gov/artsculture/biopark/camps-classes/spring-break-camps",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "NATURE",
+    "campType": "SCHOOL_BREAK",
+    "description": "Two-day spring break camp at the ABQ BioPark with games, crafts and behind-the-scenes tours. Choose the Zoo or the Aquarium & Botanic Garden; both two-day sessions at one facility repeat the same camp, so book one per facility. Drop off 8:45–9:00 AM and pick up 3:45–4:00 PM; bring lunch. No care before or after.",
+    "note": "Run by the City's Arts & Culture BioPark, reviewed under the City lead. Sessions are at the Zoo or the Aquarium & Botanic Garden, chosen at registration, so no address is set. Do not book two sessions at one facility. Drop-off 8:45–9:00 AM, pickup 3:45–4:00 PM; bring lunch. No care before or after; late pickup costs 10 USD plus 5 per 5 minutes. Tuition 120 USD per camper per two-day session; Society members get 10% off. The 2027 camp descriptions are still to come; the 2026 offerings on the page are examples. Registration opens February 3, 2027, at 9 AM via ASAP. The page says spring break camps are typically for grades K–5 and the final schedule is coming. Its refund policy still cites a 2026 deadline, so recheck the fees before publishing.",
+    "minGrade": 2,
+    "maxGrade": 5,
+    "sessions": [
+      {
+        "label": "Monday–Tuesday session",
+        "startDate": "2027-03-22",
+        "endDate": "2027-03-23",
+        "startTime": "8:45 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 120,
+          "unit": "PER_SESSION",
+          "label": "Per camper, two-day session"
+        }
+      },
+      {
+        "label": "Wednesday–Thursday session",
+        "startDate": "2027-03-24",
+        "endDate": "2027-03-25",
+        "startTime": "8:45 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 120,
+          "unit": "PER_SESSION",
+          "label": "Per camper, two-day session"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "City of Albuquerque Youth & Family Services",
+    "site": "https://cabq.gov/family/community-centers/youth-programs",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-camp-biopark-summer",
+    "name": "Camp BioPark Summer Camp",
+    "url": "https://www.cabq.gov/artsculture/biopark/camps-classes/camp-biopark",
+    "calendar": "https://www.cabq.gov/artsculture/biopark/camps-classes/camp-biopark",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "NATURE",
+    "campType": "SUMMER_DAY",
+    "description": "Summer nature camps at the ABQ BioPark Zoo and Aquarium & Botanic Garden, grouped by grade, with guided walks, hands-on science, games and crafts.",
+    "note": "Run by the City's Arts & Culture BioPark, reviewed under the City lead. The page says the 2027 summer schedule will be released in 2027; registration opens March 3, 2027, at 9 AM via ASAP. Groups: Discover! (K–1), Explore! (2–3), Adventure! (4–6) and Investigate! (7–9), by the grade entered in fall. The 2026 sessions, hours and fees are examples only. Society members get 10% off.",
+    "minGrade": 0,
+    "maxGrade": 9,
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Learners Chess",
+    "site": "https://learnerschess.org/chesscamps/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-learners-chess-central-single-day",
+    "name": "Learners Chess Single-Day Camps – Central Albuquerque",
+    "url": "https://learnerschess.org/chesscamps/",
+    "calendar": "https://learnerschess.org/chesscamps/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "532 Adams NE",
+    "category": "ACADEMIC",
+    "campType": "SCHOOL_BREAK",
+    "description": "Full-day chess camps on school days off, with lessons at each player's level, puzzles, team games like bughouse and outdoor recess. Campers bring their own lunch.",
+    "note": "Days, venue and 8:30 AM–4:30 PM hours are from the public camp calendar embedded on the chess camps page. The calendar also has an unexplained 8:00 AM start column, so no early drop-off is set. The January 4 entry says mornings, afternoons or full days, with before and after care, but gives no care hours. The Jumbula registration page blocked our check, so tuition and ages are unconfirmed. Summer 2027 chess days (June 1–August 5: single days, week-long and 4-day weeks) are on the calendar without venues or hours, so they are not drafted. Summer sites listed: 532 Adams NE, Montessori of the Rio Grande (North Valley), NE Heights (location TBD), Rio Rancho and Santa Fe.",
+    "sessions": [
+      {
+        "label": "Winter Chess Camp",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Presidents' Day Chess Camp",
+        "startDate": "2027-02-15",
+        "endDate": "2027-02-15",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-22",
+        "endDate": "2027-03-22",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-23",
+        "endDate": "2027-03-23",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-24",
+        "endDate": "2027-03-24",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-25",
+        "endDate": "2027-03-25",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-26",
+        "endDate": "2027-03-26",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Chess Camp",
+        "startDate": "2027-03-29",
+        "endDate": "2027-03-29",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Chess Camp",
+        "startDate": "2027-03-30",
+        "endDate": "2027-03-30",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Learners Chess",
+    "site": "https://learnerschess.org/chesscamps/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-learners-chess-rio-rancho-single-day",
+    "name": "Learners Chess Single-Day Camps – Rio Rancho",
+    "url": "https://learnerschess.org/chesscamps/",
+    "calendar": "https://learnerschess.org/chesscamps/",
+    "checkedOn": "2026-12-20",
+    "city": "Rio Rancho",
+    "state": "NM",
+    "address": "Church of Christ-Rio Rancho, 1006 22nd St SE #1",
+    "zip": "87124",
+    "category": "ACADEMIC",
+    "campType": "SCHOOL_BREAK",
+    "description": "Full-day chess camps on school days off, with lessons at each player's level, puzzles, team games like bughouse and outdoor recess. Campers bring their own lunch.",
+    "note": "Days, venue and 8:30 AM–4:30 PM hours are from the public camp calendar embedded on the chess camps page. The calendar also has an unexplained 8:00 AM start column, so no early drop-off is set. The January 4 entry says mornings, afternoons or full days, with before and after care, but gives no care hours. The Jumbula registration page blocked our check, so tuition and ages are unconfirmed. Summer 2027 chess days (June 1–August 5: single days, week-long and 4-day weeks) are on the calendar without venues or hours, so they are not drafted. Summer sites listed: 532 Adams NE, Montessori of the Rio Grande (North Valley), NE Heights (location TBD), Rio Rancho and Santa Fe.",
+    "sessions": [
+      {
+        "label": "Winter Chess Camp",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-04",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-22",
+        "endDate": "2027-03-22",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-23",
+        "endDate": "2027-03-23",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-24",
+        "endDate": "2027-03-24",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-25",
+        "endDate": "2027-03-25",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Spring Break Chess Camp",
+        "startDate": "2027-03-26",
+        "endDate": "2027-03-26",
+        "startTime": "8:30 AM",
+        "endTime": "4:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/nm62/13950",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-camp-invention-joe-harris-elementary",
+    "name": "Camp Invention at Joe Harris Elementary (Rio Rancho)",
+    "url": "https://www.invent.org/program-search/camp-invention/nm62/13923",
+    "calendar": "https://www.invent.org/program-search/camp-invention/nm62/13923",
+    "checkedOn": "2026-12-20",
+    "city": "Rio Rancho",
+    "state": "NM",
+    "address": "2100 10th St SE",
+    "zip": "87124",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long National Inventors Hall of Fame STEM camp with hands-on invention, engineering and problem-solving challenges.",
+    "note": "For children entering grades K–6. Camper price 315 USD with payment plans; discount codes apply at checkout. Leaders-in-Training for grades 7–9 is a separate option and not drafted. Curriculum can vary by site. Rio Rancho Public Schools runs two weeks: this one and Ernest Stapleton in July.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up week",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 315,
+          "unit": "PER_SESSION",
+          "label": "Camper, one week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/nm62/13950",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-camp-invention-ernest-stapleton-elementary",
+    "name": "Camp Invention at Ernest Stapleton Elementary (Rio Rancho)",
+    "url": "https://www.invent.org/program-search/camp-invention/nm62/11406",
+    "calendar": "https://www.invent.org/program-search/camp-invention/nm62/11406",
+    "checkedOn": "2026-12-20",
+    "city": "Rio Rancho",
+    "state": "NM",
+    "address": "3100 Stapleton Ave NE",
+    "zip": "87124",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long National Inventors Hall of Fame STEM camp with hands-on invention, engineering and problem-solving challenges.",
+    "note": "For children entering grades K–6. Camper price 315 USD with payment plans; discount codes apply at checkout. Leaders-in-Training for grades 7–9 is a separate option and not drafted. Curriculum can vary by site. July 5, 2027 is the observed Independence Day holiday; confirm camp runs that Monday. This page shows the Discover curriculum.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Discover week",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 315,
+          "unit": "PER_SESSION",
+          "label": "Camper, one week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/nm62/13950",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-camp-invention-saint-therese",
+    "name": "Camp Invention at Saint Therese Catholic School",
+    "url": "https://www.invent.org/program-search/camp-invention/nm62/13950",
+    "calendar": "https://www.invent.org/program-search/camp-invention/nm62/13950",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "311 Shropshire Place NW",
+    "zip": "87107",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Week-long National Inventors Hall of Fame STEM camp with hands-on invention, engineering and problem-solving challenges.",
+    "note": "For children entering grades K–6. Camper price 295 USD with payment plans; discount codes apply at checkout. Leaders-in-Training for grades 7–9 is a separate option and not drafted. Curriculum can vary by site.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up week",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 295,
+          "unit": "PER_SESSION",
+          "label": "Camper, one week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "UNM Children's Campus",
+    "site": "https://childcare.unm.edu/programs/summer-camp.html",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-unm-childrens-campus-summer-camp",
+    "name": "UNM Children's Campus Summer Camp",
+    "url": "https://childcare.unm.edu/programs/summer-camp.html",
+    "calendar": "https://childcare.unm.edu/programs/summer-camp.html",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "1210 University Blvd NE",
+    "zip": "87102",
+    "category": "MULTI_ACTIVITY",
+    "campType": "SUMMER_DAY",
+    "description": "Summer camp run by the University of New Mexico Children's Campus.",
+    "note": "The page says to check back soon for 2027 details and gives no dates, ages, eligibility or fees. The address is the Children's Campus; confirm where camp meets and whether it is open beyond UNM families.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Redwood Literacy",
+    "site": "https://www.redwoodliteracy.com/dyslexia-camp-albuquerque/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-redwood-literacy-dyslexia-camp",
+    "name": "Redwood Literacy Albuquerque Dyslexia Camp",
+    "url": "https://www.redwoodliteracy.com/dyslexia-camp-albuquerque/",
+    "calendar": "https://www.redwoodliteracy.com/dyslexia-camp-albuquerque/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "ACADEMIC",
+    "campType": "SUMMER_DAY",
+    "description": "Small-group summer reading and writing camp for children with dyslexia, with daily rotations through decoding, comprehension, writing and assistive-technology stations.",
+    "note": "The page is titled 2027 Albuquerque Dyslexia Camp but asks families to subscribe for 2027 updates; no 2027 dates, venue, grades or price. Summer 2026 ran June 15–July 24, weekdays 9 AM–12 PM, for grades 1–6, priced per instructional hour, at Cottonwood Montessori in Corrales. Redwood is based in Chicago; the camp is led by local specialists.",
+    "datesPending": true,
+    "sessions": []
+  },
+  {
+    "provider": "Real Madrid Foundation Clinics USA",
+    "site": "https://rmfclinicsusa.com/camps-in-albuquerque",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-real-madrid-foundation-soccer-camp",
+    "name": "Real Madrid Foundation Soccer Summer Camp",
+    "url": "https://rmfclinicsusa.com/info-484-soccer-summer-camp-albuquerque-2027",
+    "calendar": "https://rmfclinicsusa.com/camps-in-albuquerque",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "2811 Karsten Ct SE",
+    "zip": "87102",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Five-day soccer camp run by Real Madrid Foundation coaches for boys and girls of all levels, players and goalkeepers, grouped by level with about one coach per 14 players. At Kraemer Fields, Monday–Friday 8:00 AM–2:00 PM; early drop-off and late pickup cost extra.",
+    "note": "The registration page is headed Albuquerque 2027 and offers installments due January 1, March 1 and May 15. Camp is at Kraemer Fields. The page shows 599 USD struck through to 524 USD for only the next 20 registrations, so no price is set. Early drop-off (7:00–8:00 AM) and late pickup (2:00–3:00 PM) cost 50 USD each or 75 USD together.",
+    "minAge": 5,
+    "maxAge": 17,
+    "sessions": [
+      {
+        "label": "Summer camp week",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "earlyDropOff": "7:00 AM",
+        "latePickup": "3:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Arsenal Soccer Camps US",
+    "site": "https://arsenalsoccercampsus.com/soccer-camp-albuquerque/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-arsenal-soccer-camp",
+    "name": "Arsenal Football Development Soccer Camp",
+    "url": "https://arsenalsoccercampsus.com/soccer-camp-albuquerque/",
+    "calendar": "https://arsenalsoccercampsus.com/soccer-camp-albuquerque/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Five-day soccer camp with Arsenal Football Development coaches for boys and girls of all levels: morning technical sessions and afternoon game play. Venue to be announced (the page says Location TBD). Every player must buy the official camp kit at registration, at extra cost.",
+    "note": "The page lists July 26–30, 2027 and Location TBD, so no address is set. Eligibility is by birth year (2010–2021), so no ages are set. It lists 599 USD with a 449 USD early bird for 10 spots, so no single price is set; the required camp kit is extra. Bring cleats, shin guards, water, sunscreen and a packed lunch; lunch is not provided.",
+    "sessions": [
+      {
+        "label": "Summer camp week",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Stone Age Climbing Gym",
+    "site": "https://climbstoneage.com/camps/",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-stone-age-spring-climbing-camp",
+    "name": "Stone Age Spring Break Climbing Camp",
+    "url": "https://climbstoneage.com/camps/",
+    "calendar": "https://climbstoneage.com/camps/",
+    "checkedOn": "2026-12-20",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "",
+    "category": "SPORTS",
+    "campType": "SCHOOL_BREAK",
+    "description": "One-week morning climbing camp during APS Spring Break: kids learn to belay and climb under close staff supervision, with games and team-building on and off the wall. Monday–Friday, 9:00 AM–12:00 PM; the 2027 week and gym are not posted yet.",
+    "note": "The page lists the spring camp as \"Dates: 2027 TBD\" at 275 USD, Monday–Friday 9:00 AM–noon during the APS Spring Break. It does not say which gym (Midtown, 4130 Cutler Ave NE, or North, 6200 Alameda Blvd NE) hosts it, or give ages, so no address or ages are set. Members get 10% off and siblings 10% off (not combinable). Full refund for cancellations 3 days before camp.",
+    "datesPending": true,
+    "sessions": []
+  }
+]

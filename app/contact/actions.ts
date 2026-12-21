@@ -12,7 +12,7 @@ const failed = 'We couldn’t confirm delivery. Keep a copy of your message and 
 export async function contactStaff(_: string, form: FormData): Promise<string> {
   const topic = form.get('topic');
   const message = form.get('message');
-  if (topic !== 'Privacy' && topic !== 'Provider' && topic !== 'Camp') return 'Choose a topic.';
+  if (topic !== 'Privacy' && topic !== 'Provider' && topic !== 'Camp' && topic !== 'Feedback') return 'Choose a topic.';
   if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
     return 'Enter a message of up to 4,000 characters.';
   }
@@ -34,7 +34,7 @@ export async function contactStaff(_: string, form: FormData): Promise<string> {
     }
     if (!to || !from || !key) return 'received';
     const result = await new Resend(key).emails.send({
-      from, to, replyTo: user.email, subject: topic === 'Camp' ? 'CampFit camp suggestion' : `CampFit ${topic.toLowerCase()} request`,
+      from, to, replyTo: user.email, subject: topic === 'Camp' ? 'CampFit camp suggestion' : topic === 'Feedback' ? 'CampFit site feedback' : `CampFit ${topic.toLowerCase()} request`,
       text: `From ${user.email}\n\n${message.trim()}`,
     }, { idempotencyKey: `campfit-contact/${id}/${bucket}` }).catch(() => null);
     return result?.data?.id ? 'sent' : 'received';

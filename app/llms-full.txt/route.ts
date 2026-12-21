@@ -1,6 +1,7 @@
+import { listingZone, zoneLabel } from '@/lib/date-format';
 import { registrationSeasonLabel } from "@/lib/registration-season";
 import { venueCity } from '@/lib/venue';
-import { directory } from '@/lib/communities';
+import { communityLabel, directory } from '@/lib/communities';
 /**
  * GET /llms-full.txt — Complete CampFit camp data as markdown.
  * https://llmstxt.org/
@@ -37,7 +38,7 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
   lines.push(``);
 
   const meta: string[] = [
-    `**Community:** ${camp.displayName}`,
+    `**Community:** ${communityLabel(camp.communitySlug, camp.displayName)}`,
     `**Category:** ${CATEGORY_LABELS[camp.category]}`,
     `**Type:** ${CAMP_TYPE_LABELS[camp.campType]}`,
   ];
@@ -103,7 +104,8 @@ function campToMarkdown(camp: Camp, checks: ReadonlyMap<string, string>): string
 
   if (camp.registrationOpenDate) {
     const season = camp.registrationSeason ? ` (${registrationSeasonLabel(camp.registrationSeason, camp)})` : "";
-    lines.push(`**Registration opens:** ${camp.registrationOpenDate}${camp.registrationOpenTime ? ` at ${camp.registrationOpenTime} MT` : ""}${season}`);
+    const zone = zoneLabel(listingZone(camp));
+    lines.push(`**Registration opens:** ${camp.registrationOpenDate}${camp.registrationOpenTime && zone ? ` at ${camp.registrationOpenTime} ${zone}` : ""}${season}`);
     lines.push(``);
   }
 

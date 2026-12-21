@@ -584,6 +584,33 @@ test('private requests reach admins during mail outages and stay out of listing 
   expect((await db.query('SELECT count(*) FROM "CampReport"')).rows).toEqual(before);
 });
 
+test('site feedback goes from the footer through sign-in to the admins-only inbox', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Send feedback' }).click();
+  await expect(page.getByRole('link', { name: /^Site feedback/ })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('link', { name: 'Sign in to send a message' })).toHaveAttribute('href', '/auth/login?next=%2Fcontact%3Ftopic%3Dfeedback');
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+  await login(page, 'parent', '/contact?topic=feedback');
+  await expect(page.getByLabel('Topic')).toHaveValue('Feedback');
+  await page.getByRole('textbox', { name: 'Message' }).fill('Feedback: the week picker was easy to use.');
+  await page.getByRole('button', { name: 'Send private message' }).click();
+  await expect(page.getByText(/Your request is in the private CampFit inbox/)).toBeVisible();
+  await context.clearCookies();
+  await login(page, 'moderator');
+  await page.goto('/admin/requests');
+  await expect(page.locator('body')).not.toContainText('the week picker was easy to use');
+  await context.clearCookies();
+  await login(page, 'admin', '/admin/requests?view=provider');
+  await expect(page.locator('body')).not.toContainText('the week picker was easy to use');
+  await page.goto('/admin/requests');
+  await expect(page.getByRole('heading', { name: /^Feedback · / })).toBeVisible();
+  await expect(page.getByText('Feedback: the week picker was easy to use.')).toBeVisible();
+  await page.getByLabel('I’ve handled this request').check();
+  await page.getByRole('button', { name: 'Delete message' }).click();
+  await expect(page.getByText('No open requests.')).toBeVisible();
+});
+
 test('a signed-in parent suggests a camp by its link and an admin hands it to the link intake', async ({ page, context }) => {
   const db = getTestPool();
   const camps = (await db.query('SELECT count(*) FROM "Camp"')).rows;
@@ -2442,22 +2469,34 @@ test('members see the right billing action and can retry a failed portal request
   const db = getTestPool();
   await page.setViewportSize({ width: 320, height: 680 });
   await login(page, 'parent', '/dashboard');
-  await expect(page.getByRole('main').getByText(/of 5 saves used/)).toBeVisible();
-  await expect(button(page, 'Upgrade')).toHaveCount(0);
-  expect((await page.request.post('/api/stripe/checkout')).status()).toBe(503);
+  const main = page.getByRole('main');
+  await expect(main.getByText(/of 5 saves used/)).toBeVisible();
+  // Billing is off in tests: no paid buttons anywhere, and Checkout refuses.
+  await expect(main.getByRole('button', { name: /^Choose / })).toHaveCount(0);
+  expect((await page.request.post('/api/stripe/checkout', { data: { plan: 'monthly' } })).status()).toBe(503);
   await db.query(`UPDATE "User" SET tier='PREMIUM' WHERE id='parent'`);
   try {
+    // Complimentary Premium has no Stripe customer: labelled, unlimited, no billing button.
     await page.reload();
-    await expect(page.getByRole('main').getByText(/Unlimited saves/)).toBeVisible();
-    await expect(button(page, 'Upgrade')).toHaveCount(0);
+    await expect(main.getByText('Premium · complimentary')).toBeVisible();
+    await expect(main.getByText(/saves · Unlimited/)).toBeVisible();
+    await expect(button(page, 'Manage billing')).toHaveCount(0);
+    await expect(button(page, 'Update payment method')).toHaveCount(0);
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
-    const manage = button(page, 'Manage subscription');
-    await manage.click();
-    await expect(page.locator('main').getByRole('alert')).toContainText('No subscription found');
+    // A failed payment offers the portal, and a failed portal request can be retried.
+    await page.route('**/api/stripe/status', route => route.fulfill({ json: {
+      premium: false, source: 'subscription', status: 'past_due', canManage: true, canCheckout: false,
+      endsAt: null, cancelAtPeriodEnd: false, offers: [],
+    } }));
+    await page.reload();
+    const update = button(page, 'Update payment method');
+    await update.click();
+    await expect(main.getByRole('alert').filter({ hasText: 'Could not open billing' })).toBeVisible();
     await page.route('**/api/stripe/portal', route => route.fulfill({ json: { url: '/dashboard?portal=test' } }));
-    await manage.click();
+    await update.click();
     await expect(page).toHaveURL(/dashboard\?portal=test/);
   } finally {
+    await page.unroute('**/api/stripe/status');
     await db.query(`UPDATE "User" SET tier='FREE' WHERE id='parent'`);
   }
 });

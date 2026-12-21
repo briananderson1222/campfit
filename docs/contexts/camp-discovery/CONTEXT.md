@@ -32,6 +32,10 @@ _Avoid_: Assignment, association
 The local planning market parents browse in CampFit, such as the Denver metro area. A Community may include Camps in multiple **Cities** when parents reasonably consider them part of the same camp search.
 _Avoid_: City, municipality
 
+**Pilot Directory**:
+A **Community** outside Colorado, currently Albuquerque, NM and Austin, TX. It stands alone: the statewide Colorado directory never includes, counts or links its Camps.
+_Avoid_: Market, region
+
 **City**:
 The address locality for a **Camp** or **Provider**, such as Denver, Aurora, Evergreen, or Commerce City. City is a filterable location concept and may differ from the Camp's **Community**.
 _Avoid_: Community
@@ -127,6 +131,18 @@ _Avoid_: Full
 **Unknown**:
 A **Registration Status** meaning CampFit does not currently know whether registration is available.
 _Avoid_: Closed
+
+**Registration Window**:
+When signup for a **Camp** or **Session** opens or closes, and for whom. A passed opening date is not an observation that a Session is **Open**.
+_Avoid_: Registration status
+
+**Observed Session Availability**:
+The provider's own **Registration Status** for one **Session** at one time, from an authorized source, with an expiry. Expired, it reads as "check provider".
+_Avoid_: Seat count, Bookable
+
+**Family Enrollment Status**:
+A parent's own record that a family planned, registered, waitlisted or kept a backup for a **Session**. Never inferred from provider availability.
+_Avoid_: Registration status
 
 **Saved Camp**:
 A **Camp** a parent keeps for later planning.

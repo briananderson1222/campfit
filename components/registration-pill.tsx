@@ -1,11 +1,12 @@
 "use client";
 
-import { formatCampDate, formatRegistrationDate } from "@/lib/date-format";
+import { formatCampDate, formatRegistrationDate, listingZone } from "@/lib/date-format";
 import { denverDate, STATUS_CONFIG, type Camp, type RegistrationStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PillTip } from "./pill-tip";
 
 type Registration = Pick<Camp, "registrationStatus" | "registrationOpenDate" | "registrationOpenTime">
+  & { communitySlug?: string | null }
   & Partial<Pick<Camp, "registrationSeen" | "registrationSeenAt" | "pageDownSince">>;
 
 /** A reading older than this is not shown: registration can close or fill within weeks. */
@@ -30,7 +31,7 @@ export function registrationEvidence(camp: Registration): string | null {
 /** What a registration status means to a family, in one or two sentences. */
 export function registrationNote(camp: Registration): string {
   const opens = camp.registrationOpenDate && formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime,
-    { month: "long", day: "numeric", year: "numeric" });
+    { month: "long", day: "numeric", year: "numeric" }, listingZone(camp));
   const notes: Record<RegistrationStatus, string> = {
     OPEN: "Registration is open on the provider’s site. CampFit can’t see how many spots are left, so check before you plan around a session.",
     COMING_SOON: opens
@@ -48,7 +49,7 @@ export function registrationNote(camp: Registration): string {
 export function RegistrationPill({ camp, className }: { camp: Registration; className?: string }) {
   const status = STATUS_CONFIG[camp.registrationStatus];
   const label = camp.registrationStatus === "COMING_SOON" && camp.registrationOpenDate
-    ? `Opens ${formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime)}`
+    ? `Opens ${formatRegistrationDate(camp.registrationOpenDate, camp.registrationOpenTime, undefined, listingZone(camp))}`
     : status.label;
   return (
     <PillTip pill={

@@ -16,6 +16,8 @@ import {
   getRegistrationAlertRecipients,
   getUpcomingRegistrationCamps,
 } from "@/lib/notification-repository";
+import { legacyRecipientsToSkip } from "@/lib/registration-events-repository";
+import { runRegistrationReminders } from "@/lib/registration-reminders";
 
 export async function GET(request: Request) {
   // Verify the request comes from Vercel Cron
@@ -35,8 +37,11 @@ export async function GET(request: Request) {
   for (const camp of camps) {
     // Find users who have saved this camp and have email notifications on
     const users = await getRegistrationAlertRecipients(camp.id);
+    // One sender per opening: skip anyone the new reminder sender owns or already emailed.
+    const skip = await legacyRecipientsToSkip(camp, users.map((user) => user.userId));
 
     for (const user of users) {
+      if (skip.has(user.userId)) continue;
       const claim = await claimRegistrationAlert(camp, user);
       if (!claim) continue;
       try {
@@ -60,11 +65,17 @@ export async function GET(request: Request) {
     }
   }
 
+  // Reviewed registration date reminders: null (and absent here) while their switches are off.
+  const registration = await runRegistrationReminders().catch((err) => {
+    console.error("Registration reminders failed", err instanceof Error ? err.message : err);
+    return { failed: 1 } as const;
+  });
   const digests = await runDigests();
   return NextResponse.json({
+    ...(registration ? { registration } : {}),
     ...(digests.sent || digests.failed ? { digests } : {}),
     sent,
     camps: camps.length,
     failed,
-  }, { status: failed || digests.failed ? 502 : 200 });
+  }, { status: failed || digests.failed || registration?.failed ? 502 : 200 });
 }

@@ -16,7 +16,7 @@
 import type { Pool } from "pg";
 
 import { getPool } from "@/lib/db";
-import { classifyCandidate, normalizeDomain, normalizeName } from "./dedupe";
+import { classifyCandidate, normalizeDomain, normalizeName, type DedupeTarget } from "./dedupe";
 import { directory } from "../../communities";
 import {
   enqueueCandidate,
@@ -57,57 +57,36 @@ export interface RunDiscoveryOptions {
   dryRun?: boolean;
   /** A manual workflow must match the exact number of leads on the selected source. */
   expectedCount?: number;
+  /** Dry run with no database: boundary and in-run duplicate checks only. */
+  offline?: boolean;
   pool?: Pool;
+}
+
+interface DedupeState {
+  providers: DedupeTarget[];
+  queued: DedupeTarget[];
+  coveredDomains: Set<string>;
+  priorNames: Set<string>;
 }
 
 export async function runDiscovery(
   source: DiscoverySource,
   options: RunDiscoveryOptions = {},
 ): Promise<DiscoverySummary> {
-  const pool = options.pool ?? getPool();
   const dryRun = options.dryRun ?? false;
+  if (options.offline && !dryRun) throw new Error("Offline discovery must be a dry run");
+  const pool = options.offline ? null : options.pool ?? getPool();
 
   const result = await source.discover();
 
-  // Production already has the queue. Only local callers may bootstrap legacy databases.
   if (options.expectedCount !== undefined) {
     if (!source.respectPriorDecisions || !result.candidates.length || result.candidates.length !== options.expectedCount) {
       throw new Error("Unexpected provider selection");
     }
-  } else {
-    await ensureProviderCandidateSchema(pool);
   }
-
-  // Dedupe targets are loaded once up front; near-duplicate matching stays
-  // against the onboarded-provider snapshot, while exact matching also folds in
-  // candidates enqueued earlier in THIS run so intra-run duplicates are caught.
-  const providers = await listProviderDedupeTargets(source.communitySlug, pool);
-  const queued = await listPendingCandidateDedupeTargets(source.communitySlug, pool);
-
-  // Provider domains are unique across areas. Never attach names or IDs
-  // from another moderator's territory to a local suggestion.
-  const domains = result.candidates.map(c => normalizeDomain(c.websiteUrl)).filter(Boolean);
-  const coveredDomains = new Set((await pool.query<{ domain: string }>(
-    `SELECT domain FROM "Provider" WHERE "communitySlug" <> $1 AND domain = ANY($2::text[])
-     UNION SELECT domain FROM "ProviderCandidate" WHERE "communitySlug" <> $1
-       AND domain = ANY($2::text[]) AND status = 'PENDING'`, [source.communitySlug, domains],
-  )).rows.map(row => row.domain));
-
-  // A camp can exist without a linked provider. Treat even archived sites and
-  // reviewed candidates as covered, without surfacing records from another area.
-  const priorNames = new Set<string>();
-  if (source.respectPriorDecisions) {
-    const prior = await pool.query<{ name: string; domain: string | null; url: string | null }>(`
-      SELECT name, domain, "websiteUrl" AS url FROM "Provider" WHERE "archivedAt" IS NOT NULL
-      UNION ALL SELECT name, domain, "websiteUrl" FROM "ProviderCandidate" WHERE status <> 'PENDING'
-      UNION ALL SELECT name, NULL, "websiteUrl" FROM "Camp"`);
-    for (const row of prior.rows) {
-      const host = normalizeDomain(row.url);
-      if (row.domain) coveredDomains.add(row.domain);
-      if (host) coveredDomains.add(host);
-      priorNames.add(normalizeName(row.name));
-    }
-  }
+  const { providers, queued, coveredDomains, priorNames } = pool
+    ? await loadDedupeState(source, result.candidates, pool, options.expectedCount === undefined)
+    : { providers: [], queued: [], coveredDomains: new Set<string>(), priorNames: new Set<string>() };
 
   const summary: DiscoverySummary = {
     sourceKey: source.key,
@@ -161,7 +140,7 @@ export async function runDiscovery(
 
     // (3) Enqueue new + near-duplicate candidates with provenance.
     const nearMatch = verdict.kind === "near-duplicate" ? verdict : null;
-    if (dryRun) {
+    if (dryRun || !pool) {
       summary.outcomes.push({
         candidate: raw,
         disposition: nearMatch ? "enqueued-near-duplicate" : "enqueued-new",
@@ -205,4 +184,47 @@ export async function runDiscovery(
   }
 
   return summary;
+}
+
+async function loadDedupeState(
+  source: DiscoverySource,
+  candidates: RawProviderCandidate[],
+  pool: Pool,
+  bootstrap: boolean,
+): Promise<DedupeState> {
+  // Production already has the queue. Only local callers may bootstrap legacy databases.
+  if (bootstrap) await ensureProviderCandidateSchema(pool);
+
+  // Dedupe targets are loaded once up front; near-duplicate matching stays
+  // against the onboarded-provider snapshot, while exact matching also folds in
+  // candidates enqueued earlier in THIS run so intra-run duplicates are caught.
+  const providers = await listProviderDedupeTargets(source.communitySlug, pool);
+  const queued = await listPendingCandidateDedupeTargets(source.communitySlug, pool);
+
+  // Provider domains are unique across areas. Never attach names or IDs
+  // from another moderator's territory to a local suggestion.
+  const domains = candidates.map(c => normalizeDomain(c.websiteUrl)).filter(Boolean);
+  const coveredDomains = new Set((await pool.query<{ domain: string }>(
+    `SELECT domain FROM "Provider" WHERE "communitySlug" <> $1 AND domain = ANY($2::text[])
+     UNION SELECT domain FROM "ProviderCandidate" WHERE "communitySlug" <> $1
+       AND domain = ANY($2::text[]) AND status = 'PENDING'`, [source.communitySlug, domains],
+  )).rows.map(row => row.domain));
+
+  // A camp can exist without a linked provider. Treat even archived sites and
+  // reviewed candidates as covered, without surfacing records from another area.
+  const priorNames = new Set<string>();
+  if (source.respectPriorDecisions) {
+    const prior = await pool.query<{ name: string; domain: string | null; url: string | null }>(`
+      SELECT name, domain, "websiteUrl" AS url FROM "Provider" WHERE "archivedAt" IS NOT NULL
+      UNION ALL SELECT name, domain, "websiteUrl" FROM "ProviderCandidate" WHERE status <> 'PENDING'
+      UNION ALL SELECT name, NULL, "websiteUrl" FROM "Camp"`);
+    for (const row of prior.rows) {
+      const host = normalizeDomain(row.url);
+      if (row.domain) coveredDomains.add(row.domain);
+      if (host) coveredDomains.add(host);
+      priorNames.add(normalizeName(row.name));
+    }
+  }
+
+  return { providers, queued, coveredDomains, priorNames };
 }

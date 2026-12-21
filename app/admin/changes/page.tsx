@@ -21,6 +21,7 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { BatchAcceptPanel } from './batch-accept-panel';
 import { ShadowAutoAcceptBadge } from '@/components/admin/shadow-auto-accept-badge';
 import { NewCampMarker } from './new-camp-marker';
+import { SEASON_REPORT_PREFIX } from '@/lib/provider-season';
 
 export const dynamic = 'force-dynamic';
 
@@ -353,6 +354,7 @@ export default async function ChangesPage(
                 </div>
                 {report.providerProposal && <Link className="underline" href={'/admin/changes/'+encodeURIComponent(report.providerProposal)}>Check proposed changes</Link>}
                 {report.recrawlRequest && <Link className="underline" href={'/admin/camps/'+encodeURIComponent(report.campId)+'#investigate'}>Review website recheck request</Link>}
+                {report.listingAccess && report.description.startsWith(SEASON_REPORT_PREFIX) && <Link className="underline" href={'/admin/provider-season/'+encodeURIComponent(report.id)}>Review season changes</Link>}
                 <ReportActions reportId={report.id} campName={report.campName} campSlug={report.campSlug}
                   communitySlug={report.communitySlug} description={report.description} />
               </article>

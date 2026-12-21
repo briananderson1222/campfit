@@ -11,7 +11,8 @@ export function preferences(f: CampFilters): Preferences {
     week: f.week, aftercare: f.aftercare, dayHours: f.dayHours, sessionYear: f.sessionYear, maxCost: f.maxCost, grade: f.ageGroup?.minGrade };
 }
 
-export function parsePreferences(input: unknown, options: ReturnType<typeof browseOptions>): Preferences | null {
+/** `pending` reopens a browsing search with schedules pending; a follow can never select it. */
+export function parsePreferences(input: unknown, options: ReturnType<typeof browseOptions>, { pending = false } = {}): Preferences | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const { cities, areas: regions, ...rest } = input as Record<string,unknown>;
   if ((cities !== undefined || regions !== undefined) && 'city' in rest) return null;
@@ -24,7 +25,7 @@ export function parsePreferences(input: unknown, options: ReturnType<typeof brow
     dayHours: ['09-16'] as const,
     grade: AGE_RANGES.map(range => range.minGrade),
     maxCost: [200, 300, 500],
-    dateView: ['summer', 'upcoming'] as const,
+    dateView: pending ? ['summer', 'upcoming', 'pending'] as const : ['summer', 'upcoming'] as const,
     sessionYear: [SUMMER_YEAR],
     week: SUMMER_WEEKS.map(w => w.start),
   }, rest);

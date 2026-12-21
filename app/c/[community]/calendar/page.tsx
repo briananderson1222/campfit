@@ -1,5 +1,5 @@
 import { venuePoint } from '@/lib/geo/venue-point';
-import { statewide } from '@/lib/communities';
+import { communityLabel, statewide } from '@/lib/communities';
 import { DirectoryView } from '@/components/directory-view';
 import type { PlaceQuery } from '@/lib/places';
 import { calendarCamp } from '@/lib/browse-camp';
@@ -19,8 +19,9 @@ export async function generateMetadata({ params }: { params: Promise<{ community
     'Compare summer camp weeks and venues across Colorado cities and regions.');
   const [camp] = await loadCamps(community);
   if (!camp) return {};
-  return publicMetadata(`/c/${community}/calendar`, `${camp.displayName} Summer Camp Calendar ${SUMMER_YEAR}`,
-    `Find summer camps by week in ${camp.displayName} for ${SUMMER_YEAR}. Compare dates and hours, then check availability with each provider.`);
+  const name = communityLabel(community, camp.displayName);
+  return publicMetadata(`/c/${community}/calendar`, `${name} Summer Camp Calendar ${SUMMER_YEAR}`,
+    `Find summer camps by week in ${name} for ${SUMMER_YEAR}. Compare dates and hours, then check availability with each provider.`);
 }
 
 export default async function CommunityCalendarPage(

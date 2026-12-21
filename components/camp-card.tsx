@@ -32,6 +32,7 @@ import { SaveButton } from "@/components/save-button";
 import { ProviderIcon } from "@/components/provider-icon";
 import { routes } from "@/lib/routes";
 import { ListingPicture } from "@/components/listing-picture";
+import { MixedAvailabilityMark } from "@/components/session-availability";
 
 export function CampCard({ near, camp, dates, weeklyOnly }: {
   near?: Nearby;
@@ -78,6 +79,7 @@ export function CampCard({ near, camp, dates, weeklyOnly }: {
         </Link>
         <div className="flex flex-wrap items-center gap-2 mb-3 pr-12">
           <RegistrationPill camp={camp} />
+          {camp.availabilityMixed && <MixedAvailabilityMark />}
           <DateEvidence camp={camp} dates={dates} />
         </div>
         {/* The card already says when dates, ages, price or registration are missing. */}

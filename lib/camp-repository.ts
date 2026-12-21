@@ -1,4 +1,4 @@
-import { statewide } from './communities';
+import { outsideColorado, statewide } from './communities';
 import { publicAvailability } from './public-availability';
 import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-camp';
 /**
@@ -111,8 +111,10 @@ const CAMPS_WITH_RELATIONS_SQL = `
 // A public search scope only. Never use a virtual area for staff queries.
 export async function getDirectoryCamps(area: string): Promise<Camp[]> {
   if (area !== statewide) return getAllCamps(area);
+  // Statewide is every Colorado community, including legacy unconfigured ones.
   const result = await getPool().query<Camp>(
-    `${CAMPS_WITH_RELATIONS_SQL} GROUP BY c."id" ORDER BY c."name", c."id"`
+    `${CAMPS_WITH_RELATIONS_SQL} AND c."communitySlug" <> ALL($1::text[]) GROUP BY c."id" ORDER BY c."name", c."id"`,
+    [outsideColorado]
   );
   return result.rows.map(camp => publicAvailability(camp));
 }

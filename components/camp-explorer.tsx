@@ -1,19 +1,23 @@
 "use client";
 
+import { campaignSource } from '@/lib/registration-campaign';
+import { HomePreview } from './premium/preview';
 import { aftercareEnd, pickupOptions } from '@/lib/aftercare';
 import { AftercareFilter } from './aftercare-filter';
 import { PlacesPicker } from './places-picker';
 import { placesPath, type Places } from '@/lib/places';
 import { WeekCalendar } from './week-calendar';
 import { calendarCamp } from '@/lib/browse-camp';
-import { NearbyFilter, useNearby } from './nearby';
+import { DistanceChip, DistanceFields, LocateButton, locateHere, showDistance, useLocator, useNearby } from './nearby';
 import { withinRadius, type Nearby } from '@/lib/geo/nearby';
 import { useListHistory } from "@/lib/use-list-history";
 import { useSearchOutcome } from './site-metrics';
-import { Fragment, memo, useDeferredValue, useMemo, useState } from "react";
+import { ResultsFeedback } from './results-feedback';
+import { sendDemand } from './insight-signals';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Map } from "lucide-react";
-import { DirectoryHeading } from "./directory-heading";
+import { ChevronDown, Map, X } from "lucide-react";
+import { DirectoryHeading, headingAction } from "./directory-heading";
 import { FollowButton } from "./follows";
 import { CampCard } from "./camp-card";
 import { describePreferences, preferences } from "@/lib/follow-filters";
@@ -28,6 +32,9 @@ import { browseOptions, filterCamps, searchCamps } from "@/lib/camp-search";
 import { useSearchInput } from "@/lib/use-search-input";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useCommunity } from "@/lib/community-context";
+import { communityTimeZone, inColorado } from "@/lib/communities";
+import { rememberSearch, takeRecentRestore, tabStore } from "@/lib/recent-searches";
+import { createClient } from "@/lib/supabase/client";
 import { routes } from "@/lib/routes";
 
 interface CampExplorerProps {
@@ -44,7 +51,13 @@ const batch = 18;
 export function CampExplorer({ camps, coverage, initialWeek, initialCity, initialPlaces, calendar }: CampExplorerProps) {
   const { slug, displayName } = useCommunity();
   const ready = useHydrated();
-  const [near, setNear] = useNearby();
+  const [near, setNearby] = useNearby();
+  const locator = useLocator();
+  // A ZIP, a cleared distance or a restored list supersedes a pending location request.
+  const { cancel } = locator;
+  const setNear = useCallback((value?: Nearby) => { cancel(); setNearby(value); }, [cancel, setNearby]);
+  const zipField = useId();
+  const editDistance = () => { setMode("open"); showDistance(zipField); };
   const { query, setQuery, inputRef } = useSearchInput();
   const options = useMemo(() => browseOptions(camps), [camps]);
   const [mode, setMode] = useState<SearchMode>("search");
@@ -57,6 +70,22 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   const [expanded, setExpanded] = useState({key:"", limit:batch});
   const limit = expanded.key === resultKey ? expanded.limit : batch;
   const [restoredSearch, setRestoredSearch] = useState("");
+  // A signed-in parent's chosen filters become a recent search in this tab
+  // (lib/recent-searches.ts). Typed text and distance are never included.
+  const chosen = JSON.stringify(preferences(filters));
+  // A home page recent link reopens its filters here, never as a follow.
+  useEffect(() => {
+    if (location.hash !== "#recent-search") return;
+    const restored = takeRecentRestore(tabStore(), slug, options);
+    if (restored) setFilters(restored);
+  }, [slug, options]);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => createClient().auth.getSession().then(({ data }) => {
+      if (data.session) rememberSearch(tabStore(), data.session.user.id, slug, JSON.parse(chosen));
+    }, () => {}), 1500);
+    return () => clearTimeout(timer);
+  }, [chosen, slug, ready]);
   useListHistory("camps:"+slug+":"+SUMMER_YEAR+":"+(initialWeek ?? "")+":"+(initialCity ?? "")+(initialPlaces ? ":places" : ""),
     {filters,query,sort,mode,limit,near}, saved => {
       setNear(saved.near);
@@ -75,6 +104,8 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   const activeFilters = [filters.week, filters.city || filters.neighborhood, filters.cities, filters.areas,
     filters.ageGroup, filters.campType, filters.maxCost, filters.category,
     filters.aftercare, filters.dayHours, filters.dateView || filters.sessionYear].filter(Boolean).length;
+  // The distance counts as a filter; the chip, not the summary, describes it.
+  const summary = describePreferences(preferences(filters));
   const { matches: results, unknown } = useMemo(() => {
     const { matches: rows, unknown } = withinRadius(searchCamps(camps, { ...effective, query: search }), near, row => row.camp);
     if (sort === "name") rows.sort((a, b) => a.camp.name.localeCompare(b.camp.name, 'en'));
@@ -104,8 +135,12 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
     filterCamps(inRange,{...effective,city:undefined,cities:undefined,areas:undefined,query:search}).length > 0;
   const widenWeek = !results.length && !!filters.week &&
     filterCamps(inRange,{...effective,week:undefined,query:search}).length > 0;
+  // Area demand for provider insights: only a week and/or activity search, never text, places or other filters.
+  const demandOnly = !search.trim() && !near && Object.entries(filters).every(([key, value]) =>
+    value === undefined || key === 'week' || key === 'category');
   useSearchOutcome(filtered, query !== search, JSON.stringify([filters, search, near]), results.length > 0, restoredSearch,
-    widenCity ? 'search_widen_city' : widenWeek ? 'search_widen_week' : undefined);
+    widenCity ? 'search_widen_city' : widenWeek ? 'search_widen_week' : undefined,
+    demandOnly && !calendar ? () => sendDemand(slug, filters.week, filters.category) : undefined);
   const opening = results.reduce<BrowseCamp | undefined>((first, {camp}) =>
     camp.registrationStatus === 'COMING_SOON' && camp.registrationOpenDate &&
     (!first?.registrationOpenDate || camp.registrationOpenDate < first.registrationOpenDate) ? camp : first, undefined);
@@ -114,10 +149,14 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-1 sm:pt-4">
       <DirectoryHeading near={near} calendar={calendar} switchHref={initialPlaces ? placesPath(filters,!calendar) :
-        weeks.length ? routes.communityCalendar(slug) : undefined}>
+        weeks.length ? routes.communityCalendar(slug) : undefined}
+        actions={!initialPlaces && inColorado(slug) && <Link className={headingAction}
+          href={placesPath({cities:filters.city?[filters.city]:undefined})}>
+          <Map size={18} aria-hidden/><span className="max-lg:sr-only">Multiple cities</span>
+        </Link>}>
         {calendar ? <p>Summer {SUMMER_YEAR} · Check availability with the provider.</p> :
           <details className="group max-w-xl">
-            <summary className="flex min-h-9 cursor-pointer items-center gap-2 hover:underline">
+            <summary className="flex min-h-9 cursor-pointer items-center gap-1.5 hover:underline">
               <span>{coverage.listings} with {coverage.year} dates · {camps.length - coverage.listings} pending</span>
               <ChevronDown aria-hidden size={16} className="shrink-0 group-open:rotate-180" />
               <span className="sr-only">How we check dates</span>
@@ -126,9 +165,11 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
             <p className="py-2">{reviews} <Link className="underline" href="/bot#date-checks">Review process</Link></p>
           </details>}
       </DirectoryHeading>
-      <SearchBar activeFilters={activeFilters} inputRef={inputRef} mode={mode} setMode={setMode}
+      <SearchBar activeFilters={activeFilters + (near ? 1 : 0)} inputRef={inputRef} mode={mode} setMode={setMode}
         ready={ready} value={query} onChange={setQuery} count={results.length}
-        onReset={()=>{setFilters({}); setNear(undefined);}} summary={activeFilters ? describePreferences(preferences(filters)) : ""}>
+        onReset={()=>{setFilters({}); setNear(undefined);}} summary={activeFilters && summary !== "All camps" ? summary : ""}
+        locate={<LocateButton locator={locator} ready={ready} onLocate={() => locateHere(locator, slug, displayName, near, setNearby)} />}>
+        <DistanceFields id={zipField} slug={slug} place={displayName} near={near} change={setNear} editing={cancel} ready={ready} />
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="grid grid-flow-col auto-cols-fr gap-2 empty:hidden">
             {weeks.length > 0 && <label className="grid min-w-0 gap-1 text-sm font-semibold">
@@ -197,26 +238,26 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
         <CampFiltersPanel options={options} weeks={weeks} filters={filters} statewide={!!initialPlaces}
           onFiltersChange={setFilters}/>
       </SearchBar>
-      <NearbyFilter near={near} change={setNear} unknown={unknown} ready={ready} />
-      <div className="flex flex-wrap items-center justify-between gap-x-3 mt-1">
-        {!initialPlaces && <Link className="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-pine-700 dark:text-pine-200 hover:underline"
-          href={placesPath({cities:filters.city?[filters.city]:undefined})}>
-          <Map size={16} aria-hidden/>Multiple cities
-        </Link>}
-        {filtered && results.length > 0 && <button className="text-sm underline min-h-11" onClick={clear}>Clear all filters</button>}
-        {near ? <p className="text-sm">Clear distance to follow a search. Your location stays private.</p> : pending ? <p className="text-sm">Follow a camp for dates. Week and hour filters need a schedule.</p> :
-          <FollowButton area={slug} name={displayName} filters={effective} options={options} restore={setFilters} hasQuery={!!query.trim()}/>}
-      </div>
-      <section aria-busy={query !== search} className="mt-1 pb-12">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3">
-          <h2 aria-live="polite" className="font-display text-xl font-bold">
-            {calendar && limit < results.length && <span>{limit} of </span>}
-            {results.length} {results.length === 1 ? 'camp' : 'camps'}{filtered ? ' found' : ''}
-          </h2>
-          <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold">
-            <span className="max-sm:sr-only">Sort</span>
+      <DistanceChip near={near} locator={locator} unknown={unknown} change={setNear} edit={editDistance} />
+      {/* Count, follow and sort share one row where there is room; phones keep count and sort first. */}
+      <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-0 mt-1 mb-2">
+        <h2 aria-live="polite" className="font-display text-lg sm:text-xl font-bold whitespace-nowrap">
+          {calendar && limit < results.length && <span>{limit} of </span>}
+          {results.length} {results.length === 1 ? 'camp' : 'camps'}{filtered && <span className="max-lg:sr-only"> found</span>}
+        </h2>
+        <div className="order-last basis-full sm:order-none sm:basis-auto flex min-w-0 flex-wrap items-center gap-x-2 sm:gap-x-3">
+          {ready && campaignSource(new URLSearchParams(window.location.search)) && <HomePreview />}
+          {near ? <p className="text-sm">Clear distance to follow a search. Your location stays private.</p> : pending ? <p className="text-sm">Follow a camp for dates. Week and hour filters need a schedule.</p> :
+            <FollowButton area={slug} name={displayName} filters={effective} options={options} restore={setFilters} hasQuery={!!query.trim()}/>}
+          {filtered && results.length > 0 && <button type="button" aria-label="Clear all filters" title="Clear all filters" onClick={clear}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-bark-500 hover:bg-pine-50 dark:text-cream-300 dark:hover:bg-pine-900/40 lg:w-auto lg:px-2 lg:gap-1 lg:text-sm lg:underline">
+            <X size={18} aria-hidden /><span className="max-lg:hidden">Clear all filters</span>
+          </button>}
+        </div>
+          <label className="ml-auto flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <span className="max-lg:sr-only">Sort</span>
             <select disabled={!ready} value={sort} onChange={e => setSort(e.target.value)}
-              className="input-field h-11 min-w-0 flex-1 px-2 py-2 text-sm font-normal sm:w-auto" aria-label="Sort camps">
+              className="input-field h-11 w-auto min-w-0 max-w-[11rem] px-2 py-2 text-sm font-normal" aria-label="Sort camps">
               <option value="default">{near ? 'Nearest first' : 'Recommended'}</option>
               <option value="date">Next session</option>
               <option value="opening">Registration opens</option>
@@ -224,13 +265,14 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
               <option value="name">Name (A–Z)</option>
             </select>
           </label>
-        </div>
+      </div>
+      <section aria-busy={query !== search} className="pb-12">
         {opening && !calendar && sort === 'default' && <p className="mb-3 text-sm">
           <Link className="font-semibold underline" prefetch={false} href={routes.campDetail(opening.communitySlug ?? slug, opening.slug)}>{opening.name}</Link>
-          {' '}opens {formatRegistrationDate(opening.registrationOpenDate!, opening.registrationOpenTime)}.
+          {' '}opens {formatRegistrationDate(opening.registrationOpenDate!, opening.registrationOpenTime, undefined, communityTimeZone(opening.communitySlug ?? slug))}.
         </p>}
         {sort === "price" && <p className="text-sm mb-4">Camps without a weekly rate appear last. Check which sessions the rate covers.</p>}
-        {sort === "opening" && <p className="text-sm mb-4">Upcoming openings appear first. Times are Mountain time. Check availability with the provider.</p>}
+        {sort === "opening" && <p className="text-sm mb-4">Upcoming openings appear first. Times are {communityTimeZone(slug) === 'America/Chicago' ? 'Central time' : communityTimeZone(slug) ? 'Mountain time' : 'each camp’s local time'}. Check availability with the provider.</p>}
         {!results.length ? (
           <div className="text-center py-10 space-y-3">
             <h3 className="font-display font-bold text-lg">No camps found</h3>
@@ -245,6 +287,8 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
           <WeekCalendar near={near} camps={calendarRows} selectedWeek={filters.week}/>
           {limit < results.length && <button className="btn-secondary mt-5" onClick={()=>setExpanded({key:resultKey,limit:limit+batch})}>Show more camps</button>}
         </> : <CampResults near={near} limit={limit} onMore={() => setExpanded({key:resultKey, limit:limit+batch})} rows={results} groupPending={!near && sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
+        {/* After settled search or filter results only, including none; never while typing. */}
+        <ResultsFeedback active={filtered && query === search} settleKey={JSON.stringify([filters, search, near])} />
       </section>
     </div>
   );

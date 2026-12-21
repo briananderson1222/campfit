@@ -1,0 +1,306 @@
+[
+  {
+    "id": "a1",
+    "slug": "a1",
+    "name": "Synthetic program A1",
+    "providerId": "prov-a",
+    "organizationName": "Synthetic provider A",
+    "websiteUrl": "https://prov-a.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"a1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":0,"maxGrade":5}
+    ],
+    "schedules": [
+      {"id":"a1-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM","booking":{"bookable":true,"observed":"2026-12-15"}},
+      {"id":"a1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM","booking":{"bookable":true,"observed":"2026-12-15"}},
+      {"id":"a1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM","booking":{"bookable":true,"observed":"2026-12-15"}},
+      {"id":"a1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM","booking":{"bookable":true,"observed":"2026-12-15"}},
+      {"id":"a1-w5","label":"Week 5","startDate":"2027-07-06","endDate":"2027-07-09","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM"},
+      {"id":"a1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM"},
+      {"id":"a1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM"},
+      {"id":"a1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM"},
+      {"id":"a1-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM"},
+      {"id":"a1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"09:00","endTime":"16:00","earlyDropOff":"7:30 AM","latePickup":"6:00 PM"}
+    ],
+    "pricing": [
+      {"id":"a1-w1-rate","scheduleId":"a1-w1","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w2-rate","scheduleId":"a1-w2","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w3-rate","scheduleId":"a1-w3","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w4-rate","scheduleId":"a1-w4","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w5-rate","scheduleId":"a1-w5","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w6-rate","scheduleId":"a1-w6","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w7-rate","scheduleId":"a1-w7","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w8-rate","scheduleId":"a1-w8","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w9-rate","scheduleId":"a1-w9","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"a1-w10-rate","scheduleId":"a1-w10","label":"Weekly tuition","amount":400,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "a2",
+    "slug": "a2",
+    "name": "Synthetic program A2",
+    "providerId": "prov-a",
+    "organizationName": "Synthetic provider A",
+    "websiteUrl": "https://prov-a.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"a2-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":6,"maxGrade":8}
+    ],
+    "schedules": [
+      {"id":"a2-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"a2-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"a2-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"a2-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"a2-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null}
+    ],
+    "pricing": [
+      {"id":"rate-Weekly tuition-0","scheduleId":null,"label":"Weekly tuition","amount":350,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "b1",
+    "slug": "b1",
+    "name": "Synthetic program B1",
+    "providerId": "prov-b",
+    "organizationName": "Synthetic provider B",
+    "websiteUrl": "https://prov-b.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"b1-age-1","label":"Synthetic band","minAge":6,"maxAge":12,"minGrade":null,"maxGrade":null}
+    ],
+    "schedules": [
+      {"id":"b1-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w5","label":"Week 5","startDate":"2027-07-06","endDate":"2027-07-09","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}},
+      {"id":"b1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-12-18"}}
+    ],
+    "pricing": [
+      {"id":"rate-Member-0","scheduleId":null,"label":"Member","amount":300,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"rate-Non-member-1","scheduleId":null,"label":"Non-member","amount":340,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "c1",
+    "slug": "c1",
+    "name": "Synthetic program C1",
+    "providerId": "prov-c",
+    "organizationName": "Synthetic provider C",
+    "websiteUrl": "https://prov-c.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"c1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":0,"maxGrade":8}
+    ],
+    "schedules": [
+      {"id":"c1-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w5","label":"Week 5","startDate":"2027-07-06","endDate":"2027-07-09","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null},
+      {"id":"c1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":null,"endTime":null,"earlyDropOff":null,"latePickup":null}
+    ],
+    "pricing": [
+      {"id":"rate-Weekly tuition-0","scheduleId":null,"label":"Weekly tuition","amount":250,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "c2",
+    "slug": "c2",
+    "name": "Synthetic program C2",
+    "providerId": "prov-c",
+    "organizationName": "Synthetic provider C",
+    "websiteUrl": "https://prov-c.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"c2-age-1","label":"Synthetic band","minAge":4,"maxAge":6,"minGrade":null,"maxGrade":null}
+    ],
+    "schedules": [
+      {"id":"c2-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":"09:00","endTime":"12:30","earlyDropOff":null,"latePickup":null},
+      {"id":"c2-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"09:00","endTime":"12:30","earlyDropOff":null,"latePickup":null},
+      {"id":"c2-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"09:00","endTime":"12:30","earlyDropOff":null,"latePickup":null},
+      {"id":"c2-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"09:00","endTime":"12:30","earlyDropOff":null,"latePickup":null}
+    ],
+    "pricing": [
+      {"id":"c2-w1-rate","scheduleId":"c2-w1","label":"Weekly tuition","amount":180,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"c2-w2-rate","scheduleId":"c2-w2","label":"Weekly tuition","amount":180,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"c2-w3-rate","scheduleId":"c2-w3","label":"Weekly tuition","amount":180,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"c2-w4-rate","scheduleId":"c2-w4","label":"Weekly tuition","amount":180,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "d1",
+    "slug": "d1",
+    "name": "Synthetic program D1",
+    "providerId": "prov-d",
+    "organizationName": "Synthetic provider D",
+    "websiteUrl": "https://prov-d.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"d1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":2,"maxGrade":8}
+    ],
+    "schedules": [
+      {"id":"d1-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w5","label":"Week 5","startDate":"2027-07-06","endDate":"2027-07-09","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}},
+      {"id":"d1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"09:00","endTime":"15:00","earlyDropOff":null,"latePickup":null,"booking":{"bookable":true,"observed":"2026-10-01"}}
+    ],
+    "pricing": []
+  },
+  {
+    "id": "e1",
+    "slug": "e1",
+    "name": "Synthetic program E1",
+    "providerId": "prov-e",
+    "organizationName": "Synthetic provider E",
+    "websiteUrl": "https://prov-e.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [],
+    "schedules": [
+      {"id":"e1-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w5","label":"Week 5","startDate":"2027-07-06","endDate":"2027-07-09","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"e1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"08:30","endTime":"17:30","earlyDropOff":null,"latePickup":null}
+    ],
+    "pricing": [
+      {"id":"rate-Weekly tuition-0","scheduleId":null,"label":"Weekly tuition","amount":375,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "f1",
+    "slug": "f1",
+    "name": "Synthetic program F1",
+    "providerId": "prov-f",
+    "organizationName": "Synthetic provider F",
+    "websiteUrl": "https://prov-f.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"f1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":3,"maxGrade":7}
+    ],
+    "schedules": [
+      {"id":"f1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"09:00","endTime":"16:00","earlyDropOff":null,"latePickup":"5:30 PM"},
+      {"id":"f1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"09:00","endTime":"16:00","earlyDropOff":null,"latePickup":"5:30 PM"},
+      {"id":"f1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"09:00","endTime":"16:00","earlyDropOff":null,"latePickup":"5:30 PM"},
+      {"id":"f1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"09:00","endTime":"16:00","earlyDropOff":null,"latePickup":"5:30 PM"},
+      {"id":"f1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"09:00","endTime":"16:00","earlyDropOff":null,"latePickup":"5:30 PM"}
+    ],
+    "pricing": [
+      {"id":"f1-w2-Track one","scheduleId":"f1-w2","label":"Track one","amount":310,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w2-Track two","scheduleId":"f1-w2","label":"Track two","amount":360,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w4-Track one","scheduleId":"f1-w4","label":"Track one","amount":310,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w4-Track two","scheduleId":"f1-w4","label":"Track two","amount":360,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w6-Track one","scheduleId":"f1-w6","label":"Track one","amount":310,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w6-Track two","scheduleId":"f1-w6","label":"Track two","amount":360,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w8-Track one","scheduleId":"f1-w8","label":"Track one","amount":310,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w8-Track two","scheduleId":"f1-w8","label":"Track two","amount":360,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w10-Track one","scheduleId":"f1-w10","label":"Track one","amount":310,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"f1-w10-Track two","scheduleId":"f1-w10","label":"Track two","amount":360,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "g1",
+    "slug": "g1",
+    "name": "Synthetic program G1",
+    "providerId": "prov-g",
+    "organizationName": "Synthetic provider G",
+    "websiteUrl": "https://prov-g.example.test/",
+    "communitySlug": "synthetic-south",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"g1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":-1,"maxGrade":8}
+    ],
+    "schedules": [
+      {"id":"g1-w1","label":"Week 1","startDate":"2027-06-07","endDate":"2027-06-11","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w2","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w4","label":"Week 4","startDate":"2027-06-28","endDate":"2027-07-02","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w5","label":"Week 5","startDate":"2027-07-06","endDate":"2027-07-09","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w6","label":"Week 6","startDate":"2027-07-12","endDate":"2027-07-16","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w8","label":"Week 8","startDate":"2027-07-26","endDate":"2027-07-30","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w9","label":"Week 9","startDate":"2027-08-02","endDate":"2027-08-06","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null},
+      {"id":"g1-w10","label":"Week 10","startDate":"2027-08-09","endDate":"2027-08-13","startTime":"08:00","endTime":"18:00","earlyDropOff":null,"latePickup":null}
+    ],
+    "pricing": [
+      {"id":"g1-w1-rate","scheduleId":"g1-w1","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w2-rate","scheduleId":"g1-w2","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w3-rate","scheduleId":"g1-w3","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w4-rate","scheduleId":"g1-w4","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w5-rate","scheduleId":"g1-w5","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w6-rate","scheduleId":"g1-w6","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w7-rate","scheduleId":"g1-w7","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w8-rate","scheduleId":"g1-w8","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w9-rate","scheduleId":"g1-w9","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"g1-w10-rate","scheduleId":"g1-w10","label":"Weekly tuition","amount":420,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "h1",
+    "slug": "h1",
+    "name": "Synthetic program H1",
+    "providerId": "prov-h",
+    "organizationName": "Synthetic provider H",
+    "websiteUrl": "https://prov-h.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SLEEPAWAY",
+    "ageGroups": [
+      {"id":"h1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":3,"maxGrade":8}
+    ],
+    "schedules": [
+      {"id":"h1-w3","label":"Week 3","startDate":"2027-06-21","endDate":"2027-06-25","startTime":"08:00","endTime":"17:00","earlyDropOff":null,"latePickup":null},
+      {"id":"h1-w7","label":"Week 7","startDate":"2027-07-19","endDate":"2027-07-23","startTime":"08:00","endTime":"17:00","earlyDropOff":null,"latePickup":null}
+    ],
+    "pricing": [
+      {"id":"h1-w3-rate","scheduleId":"h1-w3","label":"Weekly tuition","amount":900,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null},
+      {"id":"h1-w7-rate","scheduleId":"h1-w7","label":"Weekly tuition","amount":900,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  },
+  {
+    "id": "i1",
+    "slug": "i1",
+    "name": "Synthetic program I1",
+    "providerId": "prov-i",
+    "organizationName": "Synthetic provider I",
+    "websiteUrl": "https://prov-i.example.test/",
+    "communitySlug": "synthetic-north",
+    "campType": "SUMMER_DAY",
+    "ageGroups": [
+      {"id":"i1-age-1","label":"Synthetic band","minAge":null,"maxAge":null,"minGrade":0,"maxGrade":8}
+    ],
+    "schedules": [
+      {"id":"i1-past","label":"Last summer","startDate":"2026-06-08","endDate":"2026-06-12","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null},
+      {"id":"i1-unoffered","label":"Week 2","startDate":"2027-06-14","endDate":"2027-06-18","startTime":"08:00","endTime":"17:30","earlyDropOff":null,"latePickup":null,"booking":{"bookable":false,"observed":"2026-12-19"}}
+    ],
+    "pricing": [
+      {"id":"rate-Weekly tuition-0","scheduleId":null,"label":"Weekly tuition","amount":300,"unit":"PER_WEEK","durationWeeks":null,"ageQualifier":null,"discountNotes":null}
+    ]
+  }
+]

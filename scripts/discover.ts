@@ -9,7 +9,9 @@
  *   npx tsx scripts/discover.ts                      # default source, write to queue
  *   npx tsx scripts/discover.ts --dry-run             # classify + report, no writes
  *   npx tsx scripts/discover.ts --source denver-rec-centers
- *   npx tsx scripts/discover.ts --community denver
+ *   npx tsx scripts/discover.ts --source albuquerque-camp-programs --offline
+ *                                                     # dry run with no database:
+ *                                                     # area + in-file duplicates only
  *
  * DB connection resolves via resolvePgConfig() (PGHOST/... or DATABASE_URL),
  * the same way the traverse scrape job does. `ensureProviderCandidateSchema`
@@ -32,11 +34,12 @@ const report = enterPublicReporting();
 loadLocalEnv();
 
 function parseArgs(argv: string[]) {
-  const dryRun = argv.includes("--dry-run");
+  const offline = argv.includes("--offline");
+  const dryRun = offline || argv.includes("--dry-run");
   const sourceKey = argv.includes("--source")
     ? argv[argv.indexOf("--source") + 1]
     : DEFAULT_DISCOVERY_SOURCE_KEY;
-  return { dryRun, sourceKey };
+  return { dryRun, offline, sourceKey };
 }
 
 function buildPool(): Pool {
@@ -57,11 +60,12 @@ function buildPool(): Pool {
   });
 }
 
-function printSummary(summary: DiscoverySummary, dryRun: boolean): void {
+function printSummary(summary: DiscoverySummary, dryRun: boolean, offline: boolean): void {
   console.log(`\nSource:      ${summary.sourceLabel} (${summary.sourceKey})`);
   console.log(`Community:   ${summary.communitySlug}`);
   console.log(`Query:       ${summary.discoveryQuery}`);
   console.log(`Retrieved:   ${summary.retrievedAt.toISOString()}`);
+  if (offline) console.log("Offline:     no database read; existing providers and past decisions were not checked");
   console.log(
     `\nDiscovered ${summary.discovered} | ` +
       `enqueued-new ${summary.enqueuedNew} | ` +
@@ -81,7 +85,7 @@ function printSummary(summary: DiscoverySummary, dryRun: boolean): void {
 }
 
 async function main() {
-  const { dryRun, sourceKey } = parseArgs(process.argv.slice(2));
+  const { dryRun, offline, sourceKey } = parseArgs(process.argv.slice(2));
 
   if (publicCi() && (process.env.GITHUB_REF !== "refs/heads/main" ||
       process.env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
@@ -99,6 +103,12 @@ async function main() {
 
   console.log(`\nCampFit provider discovery${dryRun ? " (DRY RUN)" : ""}`);
 
+  if (offline) {
+    if (publicCi()) throw new Error("Invalid provider discovery dispatch");
+    printSummary(await runDiscovery(source, { dryRun, offline }), dryRun, offline);
+    return;
+  }
+
   // Discovery reads the Provider table + existing queue to dedupe even in
   // dry-run, so a DB connection is always needed; dry-run only suppresses writes.
   const pool = buildPool();
@@ -112,7 +122,7 @@ async function main() {
         possibleDuplicates: summary.enqueuedNearDuplicate, skipped: summary.skippedDuplicate,
         excluded: summary.excludedOutOfMetro,
       });
-    } else printSummary(summary, dryRun);
+    } else printSummary(summary, dryRun, false);
   } finally {
     await pool.end();
   }

@@ -7,6 +7,7 @@ import { corroborate, discoveryLinks } from '@kontourai/directory';
 import { buildSnapshotSourceRef, fetchSource, type RenderImpl, type RobotsRules } from '@kontourai/traverse/fetch';
 import { createGuardedFetch, EgressUrlPolicyError } from '@/lib/security/egress-url-policy';
 import { denverDate, summerYear } from '@/lib/types';
+import { stateFor, stateNameFor } from '@/lib/communities';
 import { snapshotIntegrityProblem } from './snapshot-integrity';
 import { browserFallback, browserOutcome, readSource, staticOutcome, type MethodRead, type ReadMethod } from './read-methods';
 import { CAMPFIT_FETCH_USER_AGENT, createCampfitSnapshotStore } from './traverse-snapshot-store';
@@ -136,7 +137,7 @@ export function readDatePage(html: string, subject: Subject, now: Date) {
           !same(e.name, subject.name) ||
           !same(address?.streetAddress, subject.address) ||
           !same(address?.addressLocality, subject.city) ||
-          !['CO', 'Colorado'].includes(address?.addressRegion) ||
+          ![stateFor(subject.area), stateNameFor(subject.area)].includes(address?.addressRegion) ||
           e.eventStatus !== 'https://schema.org/EventScheduled' ||
           e.eventSchedule ||
           e.subEvent ||

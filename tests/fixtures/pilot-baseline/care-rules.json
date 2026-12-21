@@ -1,0 +1,40 @@
+[
+  {
+    "campId": "a1", "season": 2027, "revision": 1, "sourceUrl": "https://prov-a.example.test/fees", "reviewedOn": "2026-12-18",
+    "closedDates": ["2027-07-14"], "operatingWeekdays": [1, 2, 3, 4, 5],
+    "options": [
+      { "id": "a1-am", "kind": "EARLY", "availability": "OFFERED", "label": "Morning care", "start": 450, "end": 540, "weekdays": null, "exceptDates": [], "sessions": "ALL", "separateEnrollment": false },
+      { "id": "a1-pm", "kind": "LATE", "availability": "OFFERED", "label": "Afternoon care", "start": 960, "end": 1080, "weekdays": null, "exceptDates": [], "sessions": "ALL", "separateEnrollment": false }
+    ],
+    "fees": [
+      { "id": "a1-am-fee", "role": "CARE", "label": "Morning care", "amountCents": 4000, "currency": "USD", "unit": "PER_WEEK", "condition": "ELECTIVE", "eligibility": "ALL", "careOption": "a1-am", "sessions": "ALL", "validFrom": null, "validTo": null, "weekdays": null, "creditedToTuition": false, "billingKey": null },
+      { "id": "a1-pm-fee", "role": "CARE", "label": "Afternoon care", "amountCents": 9000, "currency": "USD", "unit": "PER_WEEK", "condition": "ELECTIVE", "eligibility": "ALL", "careOption": "a1-pm", "sessions": "ALL", "validFrom": null, "validTo": null, "weekdays": null, "creditedToTuition": false, "billingKey": null },
+      { "id": "a1-reg", "role": "REGISTRATION", "label": "Season registration", "amountCents": 5000, "currency": "USD", "unit": "PER_CHILD_SEASON", "condition": "REQUIRED", "eligibility": "ALL", "careOption": null, "sessions": "ALL", "validFrom": null, "validTo": null, "weekdays": null, "creditedToTuition": false, "billingKey": null }
+    ]
+  },
+  {
+    "campId": "a2", "season": 2027, "revision": 1, "sourceUrl": "https://prov-a.example.test/fees", "reviewedOn": "2026-12-18",
+    "closedDates": [], "operatingWeekdays": [1, 2, 3, 4, 5], "options": [], "fees": []
+  },
+  {
+    "campId": "b1", "season": 2027, "revision": 1, "sourceUrl": "https://prov-b.example.test/fees", "reviewedOn": "2026-12-18",
+    "closedDates": [], "operatingWeekdays": [1, 2, 3, 4, 5], "options": [],
+    "fees": [
+      { "id": "b1-reg", "role": "REGISTRATION", "label": "Registration", "amountCents": 2500, "currency": "USD", "unit": "PER_SESSION", "condition": "REQUIRED", "eligibility": "ALL", "careOption": null, "sessions": "ALL", "validFrom": null, "validTo": null, "weekdays": null, "creditedToTuition": false, "billingKey": null }
+    ]
+  },
+  {
+    "campId": "e1", "season": 2027, "revision": 1, "sourceUrl": "https://prov-e.example.test/fees", "reviewedOn": "2026-12-18",
+    "closedDates": [], "operatingWeekdays": [1, 2, 3, 4, 5], "options": [],
+    "fees": [
+      { "id": "e1-materials", "role": "MATERIALS", "label": "Materials", "amountCents": null, "currency": "USD", "unit": "PER_SESSION", "condition": "REQUIRED", "eligibility": "ALL", "careOption": null, "sessions": "ALL", "validFrom": null, "validTo": null, "weekdays": null, "creditedToTuition": false, "billingKey": null }
+    ]
+  },
+  {
+    "campId": "g1", "season": 2027, "revision": 1, "sourceUrl": "https://prov-g.example.test/fees", "reviewedOn": "2026-12-18",
+    "closedDates": [], "operatingWeekdays": [1, 2, 3, 4, 5], "options": [],
+    "fees": [
+      { "id": "g1-trip", "role": "OTHER", "label": "Field trip", "amountCents": null, "currency": "USD", "unit": "PER_SESSION", "condition": "REQUIRED", "eligibility": "ALL", "careOption": null, "sessions": ["g1-w1"], "validFrom": null, "validTo": null, "weekdays": null, "creditedToTuition": false, "billingKey": null }
+    ]
+  }
+]

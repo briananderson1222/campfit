@@ -8,6 +8,8 @@ import { authReturnPath } from "@/lib/auth-return-path";
 import { useHydrated } from "@/lib/use-hydrated";
 import { createClient } from "@/lib/supabase/client";
 
+const privatePreview = process.env.NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV === "1";
+
 export default function LoginPage() {
   return (
     <Suspense>
@@ -98,7 +100,12 @@ function LoginForm() {
         </div>
 
         <div className="auth-card p-6 sm:p-8">
-          {/* Google Sign In */}
+          {privatePreview ? (
+            <p className="auth-muted mb-5 text-sm">
+              Test accounts only. Sign in as parent, premium, provider, moderator or admin at <strong>@campfit.test</strong> with the demo password.
+            </p>
+          ) : (
+          <>
           <button
             onClick={handleGoogleLogin}
             disabled={!ready || googleLoading || loading}
@@ -122,6 +129,9 @@ function LoginForm() {
             <span className="text-xs auth-muted font-medium">or</span>
             <div className="flex-1 h-px auth-divider" />
           </div>
+
+          </>
+          )}
 
           {/* Email form */}
           <form method="post" onSubmit={handleEmailLogin} className="space-y-4">
@@ -155,9 +165,9 @@ function LoginForm() {
                 <label htmlFor="login-password" className="block text-xs font-semibold auth-label uppercase tracking-wider">
                   Password
                 </label>
-                <Link href="/auth/forgot-password" className="text-xs auth-link">
+                {!privatePreview && <Link href="/auth/forgot-password" className="text-xs auth-link">
                   Forgot password?
-                </Link>
+                </Link>}
               </div>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 auth-muted" />
@@ -190,12 +200,12 @@ function LoginForm() {
           </form>
         </div>
 
-        <p className="text-center text-sm auth-muted mt-6">
+        {!privatePreview && <p className="text-center text-sm auth-muted mt-6">
           Don&apos;t have an account?{" "}
           <Link href={next === "/invite" || next.startsWith("/invite?") ? next : `/auth/signup?next=${encodeURIComponent(next)}`} className="auth-link font-medium">
             Sign up free
           </Link>
-        </p>
+        </p>}
       </div>
     </div>
   );

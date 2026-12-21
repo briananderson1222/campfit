@@ -1,0 +1,13 @@
+{
+  "district": "albuquerque-public-schools-kindergarten",
+  "name": "Albuquerque APS · Kindergarten",
+  "community": "albuquerque",
+  "schoolYear": "2026-27",
+  "timeZone": "America/Denver",
+  "sourceUrl": "https://www.aps.edu/schools/school-calendars-and-grading-periods/school-calendars-2027-2028",
+  "reviewedOn": "2026-12-20",
+  "summerStart": "2027-05-28",
+  "summerEnd": "2027-08-09",
+  "partial": true,
+  "days": []
+}

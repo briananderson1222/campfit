@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata = publicMetadata('/privacy', 'Privacy Policy',
   'How CampFit collects, uses and protects your information. Draft under review.');
 
-const LAST_UPDATED = "DRAFT — 2026-12-16";
+const LAST_UPDATED = "DRAFT — 2026-12-20";
 
 type Block =
   | { kind: "p"; text: string }
@@ -94,7 +94,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Invitations. Anyone with your link can see the public camps you choose and an invitation code. When a new parent signs up through a referral, we associate the two account IDs and record when the reward is earned. The change in save limit may tell the inviter someone qualified. We do not show either family the other’s email, saved list, notes or registration activity. CampFit does not access your contacts.",
+          "Invitations. Anyone with your link can see the public camps you choose and an invitation code. When a new parent signs up through a referral, we associate the two account IDs and record when they signed up and when the reward is earned. Each friend who joins, verifies their email and saves a camp gives both families 5 more free saves, up to 25. The change in save limit may tell the inviter someone qualified. Staff see only totals, such as how many referrals qualified, never who invited whom. We do not show either family the other’s email, saved list, notes or registration activity. CampFit does not access your contacts.",
       },
       {
         kind: "p",
@@ -104,12 +104,17 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
+          "Household plans. Where offered, you can plan for up to four campers on one page. Until you choose to keep the plan in your account, it stays in that browser tab and nothing is sent to us. If you keep it, we store a camper number (“Camper 1”), care hours and weekdays, an optional age or fall grade, the district calendar or summer dates you choose, days you mark as needing care, family care or travel, and which saved sessions each camper attends with your planned, registered, waitlisted or backup label. We never ask for children’s names, birth dates, schools or addresses. Household plans are visible only to your account. They are not shared with Plan together participants and are not used in invitations, emails or public counts. A calendar export includes camper numbers only if you ask. Delete a household plan at any time from its page; deleting it keeps your saved camps. Household plans are deleted automatically after September 30 of their summer.",
+      },
+      {
+        kind: "p",
+        text:
           "Followed searches and date watches. We store the camp and year for a date watch. For searches we store the area, the filters you choose (including age band, neighborhood, week, activity and budget) and which matches you have seen. If you start following while signed out, we temporarily keep the filters in your browser tab to restore them after sign-in for up to 15 minutes. We exclude free-text searches. Unfollow in Saved to remove a search or date watch. Notification preferences. We store your email preferences for saved camps and record whether we sent each registration alert. You can change these preferences in your dashboard. We do not send push or SMS notifications.",
       },
       {
         kind: "p",
         text:
-          "Payment information. Premium payments are processed entirely by Stripe on Stripe-hosted pages. Your card number and payment details are entered on Stripe and never pass through or get stored on CampFit servers. We store only a Stripe customer and subscription identifier and your account tier (Free or Premium). We send Stripe your email and CampFit account ID so it can create your customer record.",
+          "Payment information. Premium payments are processed entirely by Stripe on Stripe-hosted pages. Your card number and payment details are entered on Stripe and never pass through or get stored on CampFit servers. To decide and show your Premium access, we store your account tier (Free or Premium) and whether it comes from a payment or a complimentary grant, and the Stripe records behind it: your Stripe customer ID; each subscription's ID, price, status, start, renewal, cancellation and end dates; each Checkout session's ID, plan, link, status and expiry; any season pass's amount, currency, payment reference, status and dates; whether each subscription invoice was paid or failed and when; and the ID, type and processing outcome of each billing event Stripe sends us. These records never include card details. They are kept while your account exists and deleted with it, except that billing event IDs, types and outcomes stay without the link to your account. Stripe keeps its own records as described below. We send Stripe your email and CampFit account ID so it can create your customer record.",
       },
       {
         kind: "p",
@@ -124,12 +129,22 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. These include searches with and without results, successful saves and clicks on sessions. We also count opens of new matches and whether a search led to a save, plan addition or provider click. This uses a 30-minute cutoff stored in your tab. Only the action name is sent. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
+          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. These include searches with and without results, successful saves and clicks on sessions. We also count opens of new matches and whether a search led to a save, plan addition or provider click. This uses a 30-minute cutoff stored in your tab. Only the action name is sent. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We also keep daily totals of invitation and Premium steps, such as opening or copying an invite, viewing Premium, choosing a plan, starting or cancelling checkout and opening billing, of planner and alert actions, and of yes or no answers to “Did you find what you needed?” after a search. Only the step name is sent, from any page including private ones, never the page address, invite code, price, account or payment details, and nothing goes to another company. We skip these when the browser sends Global Privacy Control or Do Not Track, or when you declined optional analytics, and delete them after 90 days. Subscription totals come from our billing records, not your browser. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
+      },
+      {
+        kind: "p",
+        text:
+          "If you allow analytics, we remember the first registration promotion link you follow for up to 24 hours in your browser. If you create and confirm an account during that time, CampFit can show site admins the source (such as email or social) and the public directory you opened on your account for 90 days. We do not send account details to Google.",
       },
       {
         kind: "p",
         text:
           "Optional Google Analytics. When enabled, we ask before loading Google Analytics on the home page, directory, calendar, comparison and camp pages. We remember your choice in this browser for 180 days. If you agree, Google can use first-party cookies for up to 180 days to estimate returning visitors. Google processes your IP address to estimate your city. We send the address of the public page you view (an area, its calendar or a camp listing), campaign tags from the link or ad that brought you (such as utm_source or an ad click ID), the address of the linking page without its query string, and actions such as successful searches, saves and provider clicks. We exclude search text, filters, ZIP codes, private pages and account IDs. Advertising personalization and Google signals are disabled. Change your choice at the top of this page. Declining clears these analytics cookies. We honor Global Privacy Control and Do Not Track.",
+      },
+      {
+        kind: "p",
+        text:
+          "Provider counts. Where offered, we count clicks from a public camp page to that provider, and directory searches that found no camps by area, summer week and activity. We store only daily totals for each listing or area, never a visitor, account, IP address, search text, ZIP code or location. We skip these counts when the browser sends Global Privacy Control or Do Not Track, or when you declined optional analytics, and delete the totals after 90 days. An approved camp representative sees four-week totals for their own listings and area, with any count under 10 hidden. Corrections and “Confirm unchanged” statements a representative sends are kept with the listing’s review history.",
       },
       {
         kind: "p",
@@ -189,7 +204,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "We keep your account and saved data for as long as your account is active. Camp problem reports are retained so we can maintain accurate listings. Stripe retains billing records under its own policies and applicable law. The product does not currently enforce an automated deletion schedule; if you ask us to delete your account, we will do so manually.",
+          "We keep your account and saved data for as long as your account is active. Camp problem reports are retained so we can maintain accurate listings. Stripe retains billing records under its own policies and applicable law. Some records are deleted automatically each day: messages sent through the contact form after 30 days, daily page, action, growth and provider totals after 90 days, shared plans after their season, and household plans after September 30 of their summer. There is no automated deletion schedule for the rest of your account and saved data; if you ask us to delete your account, we will do so manually.",
       },
     ],
   },

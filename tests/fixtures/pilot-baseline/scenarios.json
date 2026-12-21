@@ -1,0 +1,22 @@
+[
+  { "id": "S01", "summary": "Rising kindergartner, school-day hours, first week of June", "grade": 0, "age": 5, "from": "2027-06-07", "to": "2027-06-11", "dropOff": "09:00", "pickUp": "15:00" },
+  { "id": "S02", "summary": "Rising 1st grader, full workday, mid-June", "grade": 1, "age": 6, "from": "2027-06-14", "to": "2027-06-18", "dropOff": "08:30", "pickUp": "17:30" },
+  { "id": "S03", "summary": "Rising 2nd grader, full workday, late June", "grade": 2, "age": 7, "from": "2027-06-21", "to": "2027-06-25", "dropOff": "08:00", "pickUp": "17:30" },
+  { "id": "S04", "summary": "Rising 3rd grader, long workday, week before July 4", "grade": 3, "age": 8, "from": "2027-06-28", "to": "2027-07-02", "dropOff": "07:30", "pickUp": "18:00" },
+  { "id": "S05", "summary": "Rising 4th grader, four-day week after the holiday", "grade": 4, "age": 9, "from": "2027-07-06", "to": "2027-07-09", "dropOff": "09:00", "pickUp": "16:00" },
+  { "id": "S06", "summary": "Rising 5th grader, full workday, mid-July", "grade": 5, "age": 10, "from": "2027-07-12", "to": "2027-07-16", "dropOff": "08:30", "pickUp": "17:30" },
+  { "id": "S07", "summary": "Rising 6th grader, school-day hours, late July", "grade": 6, "age": 11, "from": "2027-07-19", "to": "2027-07-23", "dropOff": "09:00", "pickUp": "15:00" },
+  { "id": "S08", "summary": "Rising 7th grader, workday, end of July", "grade": 7, "age": 12, "from": "2027-07-26", "to": "2027-07-30", "dropOff": "08:00", "pickUp": "17:00" },
+  { "id": "S09", "summary": "Rising 8th grader, extended school day, early August", "grade": 8, "age": 13, "from": "2027-08-02", "to": "2027-08-06", "dropOff": "09:00", "pickUp": "16:00" },
+  { "id": "S10", "summary": "Rising 1st grader, full workday, mid-August", "grade": 1, "age": 6, "from": "2027-08-09", "to": "2027-08-13", "dropOff": "08:30", "pickUp": "17:30" },
+  { "id": "S11", "summary": "Preschooler, mornings only, mid-June", "grade": -1, "age": 4, "from": "2027-06-14", "to": "2027-06-18", "dropOff": "09:00", "pickUp": "noon" },
+  { "id": "S12", "summary": "Rising 2nd grader, full workday, two weeks in June", "grade": 2, "age": 7, "from": "2027-06-07", "to": "2027-06-18", "dropOff": "08:30", "pickUp": "17:30" },
+  { "id": "S13", "summary": "Rising 3rd grader, full workday, two weeks in July", "grade": 3, "age": 8, "from": "2027-07-12", "to": "2027-07-23", "dropOff": "08:00", "pickUp": "17:30" },
+  { "id": "S14", "summary": "Rising 4th grader, Monday, Wednesday and Friday, late June", "grade": 4, "age": 9, "from": "2027-06-21", "to": "2027-06-25", "weekdays": [1, 3, 5], "dropOff": "09:00", "pickUp": "15:00" },
+  { "id": "S15", "summary": "Rising kindergartner, long workday, late July", "grade": 0, "age": 5, "from": "2027-07-19", "to": "2027-07-23", "dropOff": "08:00", "pickUp": "18:00" },
+  { "id": "S16", "summary": "Rising 5th grader, Tuesday and Thursday, week before July 4", "grade": 5, "age": 10, "from": "2027-06-28", "to": "2027-07-02", "weekdays": [2, 4], "dropOff": "09:00", "pickUp": "16:00" },
+  { "id": "S17", "summary": "Rising 6th grader, workday, two weeks in August", "grade": 6, "age": 11, "from": "2027-08-02", "to": "2027-08-13", "dropOff": "08:30", "pickUp": "17:00" },
+  { "id": "S18", "summary": "Rising 3rd grader, late pickup, end of July", "grade": 3, "age": 8, "from": "2027-07-26", "to": "2027-07-30", "dropOff": "09:00", "pickUp": "17:30" },
+  { "id": "S19", "summary": "Rising 7th grader, workday, mid-June", "grade": 7, "age": 12, "from": "2027-06-14", "to": "2027-06-18", "dropOff": "08:30", "pickUp": "16:30" },
+  { "id": "S20", "summary": "Rising 2nd grader, early drop-off, mid-August", "grade": 2, "age": 7, "from": "2027-08-09", "to": "2027-08-13", "dropOff": "07:30", "pickUp": "17:30" }
+]

@@ -81,6 +81,16 @@ it('takes a camp suggestion only with a link staff can open', async () => {
   expect(await contactStaff('', suggestion)).toBe('Choose a topic.');
 });
 
+it('takes private site feedback as its own admin topic', async () => {
+  const feedback = new FormData();
+  feedback.set('topic', 'Feedback');
+  feedback.set('message', 'The calendar was hard to read on my phone.');
+  network.mockResolvedValueOnce(Response.json({ id: 'sent' }));
+  expect(await contactStaff('', feedback)).toBe('sent');
+  expect(storeRequest).toHaveBeenCalledWith(expect.any(String), expect.any(Number), 'real@example.test', 'Feedback', 'The calendar was hard to read on my phone.');
+  expect(JSON.parse(network.mock.calls[0]![1].body).subject).toBe('CampFit site feedback');
+});
+
 it('keeps the public address hidden until forwarding and explicit confirmation are present', () => {
   vi.stubEnv('RESEND_INBOUND_API_KEY', 'incoming');
   vi.stubEnv('RESEND_INBOUND_WEBHOOK_SECRET', 'signature');

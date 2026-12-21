@@ -283,3 +283,52 @@
   width: auto;
   margin: clamp(-1.75rem, -3vw, -0.625rem) var(--gutter) 2rem;
 }
+
+/* Short or near-square viewports (a laptop in landscape, a folding phone, a
+   small phone): search, near me, the state shortcuts and personal shortcuts
+   come first. Everything follows the viewport's own height and width; the
+   DOM never changes, so the search keeps its value and focus on resize. */
+@media (max-height: 50rem) {
+  .discovery .banner {
+    padding-block: clamp(0.75rem, 3.5vh, 2.5rem) clamp(3rem, 9vh, 5rem);
+  }
+  .discovery .scene svg {
+    height: clamp(2.75rem, min(10vw, 11vh), 6rem);
+  }
+  .discovery .scene .lodge {
+    width: min(34%, 13rem, 45vh);
+  }
+  .eyebrow {
+    margin-bottom: 0.25rem;
+  }
+  .title {
+    font-size: min(clamp(1.75rem, 5.5vh, 3.75rem), 9vw);
+    line-height: 1.05;
+  }
+  .discovery .body {
+    margin-top: clamp(-1.5rem, -3vh, -0.5rem);
+  }
+  /* Narrow: keep the stacked tile (three fit on one row at 320 px), just without spare height. */
+  .discovery :global(.city-picker-tile) {
+    min-height: 0;
+  }
+  .discovery :global(.city-picker-card) {
+    min-height: 3.25rem;
+  }
+}
+/* Wide enough for the heading on one line: spend the height on choices instead. */
+@media (max-height: 50rem) and (min-width: 40rem) {
+  .title br {
+    display: none;
+  }
+  /* Wide: state code and name on one line, the count beneath. Three tiles still share a row. */
+  .discovery :global(.city-picker-tile) {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: 0.375rem;
+    row-gap: 0;
+  }
+  .discovery :global(.city-picker-tile) > :last-child {
+    flex-basis: 100%;
+  }
+}

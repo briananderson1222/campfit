@@ -6,7 +6,7 @@ import { PUBLIC_CAMP_SQL } from './public-camp';
 import { getDirectoryCamps } from './camp-repository';
 import { CATEGORY_LABELS, SUMMER_WEEKS, SUMMER_YEAR, denverDate, type Camp } from './types';
 import { venueCity, venueCities } from './venue';
-import { areas, statewide } from './communities';
+import { listedArea, outsideColorado, statewide } from './communities';
 import { regularHours } from './public-availability';
 import { mayConflict, sessionEstimate } from './summer-plan';
 
@@ -60,7 +60,7 @@ export async function inviteOrJoin(parent: Parent, input: { code: string } | { a
       const email = input.email.trim().toLowerCase();
       const extra = input.extra?.trim().toLowerCase();
       const valid = (value:string) => value!==parent.email.toLowerCase() && value.length<=254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
-      if ((input.area === statewide || areas.some(a => a.slug === input.area)) && valid(email) && (!extra || (valid(extra) && extra!==email))) {
+      if (listedArea(input.area) && valid(email) && (!extra || (valid(extra) && extra!==email))) {
         const code = randomUUID(), third = randomUUID();
         const { rows } = await db.query(`INSERT INTO "FamilyPlan"(owner,season,area,invitation,recipient,"guestCode","guestHash")
           SELECT $1,$2,$3,$4,$5,$6,$7 WHERE (SELECT count(*) FROM "FamilyPlan" WHERE owner=$1 AND ${active}) < 10
@@ -110,12 +110,12 @@ export async function changePlan(user: string, id: string, form: FormData) {
   }
   if (action !== 'attending' && action !== 'interested') return false;
   return (await db.query(`INSERT INTO "PlanSession"(plan,member,session,status)
-    SELECT p.id,$1,s.id,$5 FROM "FamilyPlan" p JOIN "Camp" c ON (c."communitySlug"=p.area OR p.area=$9)
+    SELECT p.id,$1,s.id,$5 FROM "FamilyPlan" p JOIN "Camp" c ON (c."communitySlug"=p.area OR (p.area=$9 AND c."communitySlug"<>ALL($10::text[])))
     JOIN "CampSchedule" s ON s."campId"=c.id
     WHERE p.id IN (${plan}) AND s.id=$4 AND s."archivedAt" IS NULL AND ${PUBLIC_CAMP_SQL}
       AND s."startDate" <= $6::date AND coalesce(s."endDate",s."startDate") >= greatest($7::date,$8::date,s."startDate")
     ON CONFLICT (plan,member,session) DO UPDATE SET status=EXCLUDED.status`,
-    [...params,session,action,SUMMER_WEEKS.at(-1)!.end,calendar[0],denverDate(),statewide])).rowCount === 1;
+    [...params,session,action,SUMMER_WEEKS.at(-1)!.end,calendar[0],denverDate(),statewide,outsideColorado])).rowCount === 1;
 }
 
 export async function plansFor(user: string) {
