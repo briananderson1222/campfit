@@ -1,4 +1,7 @@
 import denver2027 from '@/data/venue-repairs/denver-2027.json';
+import locations2027 from '@/data/venue-repairs/locations-2027.json';
+import { zipState } from '@/lib/geo/nearby';
+import { areas, pilots, stateOf } from '@/lib/communities';
 import { normalizeDomain, normalizeName } from '@/lib/ingestion/discovery/dedupe';
 import { addressIssues, embeddedPlace, type VenueRecord } from '@/lib/venue-address';
 import { pendingVenue, streetAddress } from '@/lib/venue';
@@ -51,10 +54,77 @@ export type TrackedRelease = {
   repairs: readonly TrackedRepair[];
 };
 
-/** Reviewed venue corrections kept in the repository, with their release marker. */
-export const trackedVenueReleases: readonly TrackedRelease[] = [
-  { ...denver2027, community: 'denver', actor: 'campfit-venue-repairs-2027' },
+/** The change-log author of every reviewed venue release, so one release never reads another's writes as staff edits. */
+export const VENUE_RELEASE_ACTOR = 'campfit-venue-repairs-2027';
+
+/**
+ * Reviewed venue corrections kept in the repository, each with its own
+ * release marker, applied in this order. The Denver release came first; later
+ * checks for any community are batches in locations-2027.json. A later batch
+ * never replaces a street address, only fills a missing venue, state or ZIP.
+ */
+export const trackedVenueReleases: readonly (TrackedRelease & { strict: boolean })[] = [
+  { ...denver2027, community: 'denver', actor: VENUE_RELEASE_ACTOR, strict: false },
+  ...locations2027.map((batch) => ({ ...batch, actor: VENUE_RELEASE_ACTOR, strict: true })),
 ];
+
+const communitySlugs = new Set<string>([...areas.map((a) => a.slug), ...pilots.map((p) => p.slug)]);
+function https(v: unknown) {
+  if (typeof v !== 'string' || !/^https:\/\/[^\s]+$/.test(v)) return false;
+  try {
+    const url = new URL(v);
+    return !url.username && !url.password && !!url.hostname;
+  } catch { return false; }
+}
+const filled = (v: unknown) => typeof v === 'string' && !!v.trim() && v === v.trim();
+const day = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v + 'T00:00:00Z').toISOString().startsWith(v);
+
+/**
+ * What is wrong with the tracked releases, as one line each; empty when every
+ * batch is complete and consistent. The release refuses to write anything
+ * while a problem remains.
+ */
+export function venueReleaseProblems(releases: readonly (TrackedRelease & { strict?: boolean })[] = trackedVenueReleases): string[] {
+  const problems: string[] = [];
+  const names = new Set<string>();
+  const slugs = new Map<string, string>();
+  for (const [i, b] of releases.entries()) {
+    const at = (b && typeof b.release === 'string' && b.release) || 'batch ' + (i + 1);
+    const bad = (what: string) => problems.push(at + ': ' + what);
+    if (!b || typeof b !== 'object') { bad('not an object'); continue; }
+    if (typeof b.release !== 'string' || !/^venue-repairs-2027-[a-z0-9-]+$/.test(b.release)) bad('release must be venue-repairs-2027-…');
+    else if (names.has(b.release)) bad('release repeated');
+    else names.add(b.release);
+    if (!communitySlugs.has(b.community)) bad('unknown community ' + String(b.community));
+    if (!day(b.checkedOn)) bad('checkedOn must be YYYY-MM-DD');
+    if (!filled(b.attribution)) bad('attribution missing');
+    if (!Array.isArray(b.repairs) || !b.repairs.length) { bad('no repairs'); continue; }
+    const state = stateOf(b.community).abbr;
+    for (const r of b.repairs) {
+      const of = (what: string) => bad((r && typeof r.slug === 'string' ? r.slug : '?') + ' ' + what);
+      if (!r || typeof r !== 'object' || !filled(r.slug)) { bad('repair without slug'); continue; }
+      if (slugs.has(r.slug)) of('also in ' + slugs.get(r.slug));
+      slugs.set(r.slug, at);
+      if (!https(r.url)) of('url must be https');
+      if (!https(r.source)) of('source must be https');
+      if (!filled(r.city)) of('city missing');
+      if (typeof r.expectedAddress !== 'string') of('expectedAddress must be a string');
+      if (!filled(r.address)) of('address missing');
+      if (r.state !== state) of('state must be ' + state);
+      if (typeof r.zip !== 'string' || !/^\d{5}$/.test(r.zip)) of('zip must be 5 digits');
+      else if (r.state === state && zipState(r.zip) !== state) of('ZIP must be in ' + state);
+      if (!filled(r.address)) continue;
+      if (b.strict !== false && !streetAddress(r.address)) of('street address required');
+      const inside = embeddedPlace(r.address);
+      if (inside?.state && inside.state !== r.state) of('address names state ' + inside.state);
+      if (inside?.zip && inside.zip !== r.zip) of('address names ZIP ' + inside.zip);
+      if (inside?.city && typeof r.city === 'string' && inside.city.toLowerCase() !== r.city.toLowerCase()) of('address names city ' + inside.city);
+      if (b.strict !== false && typeof r.expectedAddress === 'string' && streetAddress(r.expectedAddress) && r.expectedAddress.trim() !== r.address)
+        of('would replace the street ' + r.expectedAddress.trim());
+    }
+  }
+  return problems;
+}
 
 export type CorrectionCamp = {
   id: string;
@@ -68,6 +138,10 @@ export type CorrectionCamp = {
   pending: { id: string; fields: string[] }[];
   /** Change-log rows: location fields at any time, other fields since the check. */
   edits: { field: string; at: string; proposal: string | null; release: boolean }[];
+  /** Open provider listing access on the camp. */
+  access?: boolean;
+  /** An open review flag on the camp. */
+  flagged?: boolean;
 };
 
 const text = (v: string | null | undefined) => v?.trim() ?? '';
@@ -97,6 +171,8 @@ export function correctionReview(release: Pick<TrackedRelease, 'checkedOn'> & { 
   if (text(camp.state) && text(camp.state) !== r.state)
     notes.push({ icon: 'held', text: 'Recorded state ' + text(camp.state), held: true });
   if (text(camp.zip) && text(camp.zip) !== r.zip) notes.push({ icon: 'held', text: 'Recorded ZIP ' + text(camp.zip), held: true });
+  if (camp.access) notes.push({ icon: 'held', text: 'Provider has listing access', held: true });
+  if (camp.flagged) notes.push({ icon: 'flag', text: 'Open flag holds the release', held: true });
   for (const p of camp.pending) {
     const touches = p.fields.filter((f) => located.has(f));
     notes.push({

@@ -2,6 +2,7 @@ import { trackedVenueReleases, LOCATION_FIELDS } from './catalog-venues';
 import { denverDate } from '@/lib/types';
 import { datedBooking } from '@/lib/ingestion/catalog-checks';
 import { isProviderDomain, isValidHttpUrl, parseDomain } from './onboarding-validation';
+import type { VenueFill } from './venue-hints';
 
 // Deterministic corrections a person can approve in one click. No model,
 // no network read. Each rule offers a fix only when the saved record alone
@@ -40,6 +41,8 @@ export type FixFacts = {
   upcomingYears: number[];
   /** Active, unmerged providers in the camp's community. */
   providers: FixProvider[];
+  /** Venue details from a verified listing at the same place or the listing's stored provider page. */
+  hint?: VenueFill;
 };
 
 export type Evidence = { icon: 'domain' | 'organization' | 'community' | 'season' | 'sessions' | 'website'; text: string };
@@ -80,6 +83,7 @@ function providerDomain(p: FixProvider) {
 /** Why a finding has no one-click fix even though a rule would offer one. */
 export function heldBy(facts: FixFacts, action: FixAction) {
   if (action === 'fill-venue') {
+    if (facts.hasAccess) return 'Review existing provider access first';
     return [...LOCATION_FIELDS, 'websiteUrl'].some(field => facts.pending.includes(field))
       ? 'Review the pending venue or website change first' : undefined;
   }
@@ -150,6 +154,7 @@ function fillVenue(f: FixFacts): CatalogFix | undefined {
   if (!venue || venue.flagged) return;
   const matches = trackedVenueReleases.filter(r => r.community === f.area)
     .flatMap(release => release.repairs.filter(r => r.slug === venue.slug).map(r => ({ release, r })));
+  if (!matches.length) return fillFromHint(f);
   if (matches.length !== 1) return;
   const [{ release, r }] = matches;
   if (venue.city !== r.city || f.websiteUrl !== r.url) return;
@@ -167,6 +172,25 @@ function fillVenue(f: FixFacts): CatalogFix | undefined {
     label: 'Fill missing venue details',
     evidence: [{ icon: 'community', text: r.city }, { icon: 'website', text: 'Same program website' }],
     basis: JSON.stringify([release.release, release.checkedOn, r, fields]),
+  };
+}
+
+// A hint fills blanks only. A manual hint (tentative page, suite, a venue
+// name to replace, a conflict) is shown for staff to enter by hand, never
+// applied. The hint is recomputed with the locked record before the write.
+function fillFromHint(f: FixFacts): CatalogFix | undefined {
+  const venue = f.venue!;
+  const h = f.hint;
+  if (!h || h.manual || !h.fields.length || (venue.city ?? '').trim() !== h.city) return;
+  for (const [key, value] of h.fields) {
+    if (venue[key]?.trim() || venue.edited.includes(key) || !value) return;
+  }
+  return {
+    action: 'fill-venue',
+    fields: h.fields,
+    label: h.kind === 'shared' ? 'Fill from the verified listing' : 'Fill from the provider page',
+    evidence: h.evidence,
+    basis: JSON.stringify(['hint', h.kind, h.source, h.basis, h.fields]),
   };
 }
 

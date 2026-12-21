@@ -76,3 +76,32 @@ test('a moderator approves a suggested catalog fix from Work with its evidence, 
     await cleanup();
   }
 });
+
+test('a moderator reviews grouped upcoming catalog venues and fills approved blanks on a phone', async ({ page }) => {
+  await cleanup();
+  const db = getTestPool();
+  try {
+    await db.query(`INSERT INTO "Provider"(id,name,slug,"communitySlug") VALUES ('cf-venue','Fixture Studio','cf-venue','denver');
+      INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","providerId","campType",category,city,address,"registrationOpenDate","fieldSources") VALUES
+      ('cf-clay','cf-clay','Fixture Clay','denver','https://studio.example/clay','cf-venue','SUMMER_DAY','ARTS','Denver','',current_date+3,
+       jsonb_build_object('address',jsonb_build_object('approvedAt',now()-interval '1 day','sourceUrl','https://studio.example/clay',
+         'excerpt','Camp meets at 2020 Clay St, Denver, CO 80211.'))),
+      ('cf-draw','cf-draw','Fixture Draw','denver','https://studio.example/draw','cf-venue','SUMMER_DAY','ARTS','Denver','',current_date+5,NULL)`);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await login(page, 'moderator');
+    const panel = page.locator('details#catalog');
+    await panel.locator('summary').click();
+    await panel.getByRole('button', { name: /^Upcoming ·/ }).click();
+    const group = panel.getByRole('list', { name: 'Findings for Fixture Studio' });
+    await expect(group.getByRole('link', { name: /^Edit / }).first()).toHaveAccessibleName('Edit Fixture Clay');
+    await expect(group.getByRole('group', { name: 'Venue hint for Fixture Clay' })).toContainText('2020 Clay St, CO 80211');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await group.getByRole('button', { name: 'Apply: Fill from the provider page' }).click();
+    await expect(panel.getByRole('link', { name: 'Edit Fixture Clay' })).toHaveCount(0);
+    await expect(panel.getByRole('link', { name: 'Edit Fixture Draw' })).toBeVisible();
+    const rows = await db.query(`SELECT address,state,zip FROM "Camp" WHERE "providerId"='cf-venue' ORDER BY id`);
+    expect(rows.rows).toEqual([{ address: '2020 Clay St', state: 'CO', zip: '80211' }, { address: '', state: null, zip: null }]);
+  } finally {
+    await cleanup();
+  }
+});
