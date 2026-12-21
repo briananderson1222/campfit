@@ -4,7 +4,14 @@ import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { applyProviderRepairs } from '@/scripts/provider-repairs-2027';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider","ProviderCandidate","ReviewFlag" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 const dps = 'https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer';
 

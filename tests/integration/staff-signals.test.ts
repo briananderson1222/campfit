@@ -4,7 +4,14 @@ import { rememberPage } from '@/lib/admin/catalog-checks';
 import { staffLeads } from '@/lib/admin/staff-signals';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider","CatalogPageCheck" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 it('stores staff categories only and lists each shared public page once', async () => {
   const db = getTestPool();

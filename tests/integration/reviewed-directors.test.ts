@@ -5,7 +5,14 @@ import { staffingLead } from '@/lib/staffing';
 import reviewed from '@/data/staffing/reviewed.json';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider","Person" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 it('checks the source and camp again and records one role even if two reviewers approve together', async () => {
   const db = getTestPool();

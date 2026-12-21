@@ -4,7 +4,14 @@ import { catalogFindings, type Finding } from '@/lib/admin/catalog-checks';
 import { applyCatalogFix } from '@/lib/admin/catalog-fixes';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider","CatalogPageCheck" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 const admin = { email: 'admin@campfit.test', isAdmin: true, communities: [] as string[] };
 const moderator = { email: 'moderator@campfit.test', isAdmin: false, communities: ['denver'] };

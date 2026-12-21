@@ -8,7 +8,14 @@ import {
 } from '@/lib/admin/catalog-checks';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider","CatalogPageCheck" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 it('finds stale links, mismatched ownership, venues and unlisted dates in scope, losing old findings on repair', async () => {
   const db = getTestPool();

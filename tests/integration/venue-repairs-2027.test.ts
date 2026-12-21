@@ -4,7 +4,14 @@ import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { applyVenueRepairs, venueRelease, venueRepairs } from '@/scripts/venue-repairs-2027';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 const by = (slug: string) => venueRepairs.find((r) => r.slug === slug)!;
 const dam = by('art-and-nature-ages-5-6');
