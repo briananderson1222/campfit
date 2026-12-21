@@ -10,7 +10,7 @@ import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
 import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
 import type { DatePage } from '@/lib/ingestion/date-discovery';
-import { announcedRefresh, canObserveFields, planSourceCheck, sourceBatch, sourceEvidence, sourceHealth, sourceRegistry } from '@kontourai/directory';
+import { automationPolicy, sourceDelta, announcedRefresh, canObserveFields, planSourceCheck, sourceBatch, sourceEvidence, sourceHealth, sourceRegistry } from '@kontourai/directory';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
@@ -190,6 +190,17 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
         : !row.valid || manual || clockMismatch
           ? 'Check source'
           : null;
+  // Only extend the interval when the last complete read still describes
+  // the saved page and no intervening edit changed its program or links.
+  const delta = sourceDelta(['page', 'configuration'],
+    row.completed ? { page: row.lastRead?.url, configuration: true } : null,
+    { page: row.websiteUrl, configuration: !row.changed && !row.evidenceChanged });
+  const automation = automationPolicy({
+    permitted: sources.permits(source, 'refresh'), held: !!hold,
+    complete: !!row.lastRead?.run && !limitedRead(row.lastRead) && !problem && !row.pending &&
+      lastAttempt !== null && row.completed?.getTime() === lastAttempt,
+    delta,
+  });
   // Retry only an actual standard-read cutoff that can learn a larger
   // ceiling: one logged at an earlier starting limit (2,048, then 4,096). Never shorten the independent date-check interval.
   const read = row.cutoffRead;
@@ -218,11 +229,11 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
         ? 3
         : !row.dates || row.interest
           ? 7
-          : quiet
+          : quiet && automation.reuse
             ? 21
             : policy.interval / day;
   // Only relax routine reads. Keep the original age limit for incomplete evidence.
-  const managedRoutine = row.managed && !selling && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
+  const managedRoutine = automation.reuse && row.managed && !selling && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
     !urgent && !row.changed && !issue && !hold && !limitedRead(row.lastRead);
   const interval = row.confirm ? 1 : managedRoutine ? 28 : selling && row.visible ? Math.min(selling, standardInterval) : standardInterval;
   // The SQL eligibility check is repeated under the pipeline's normal
@@ -236,7 +247,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     ? observed : null;
   const regular = planSourceCheck({
     now,
-    allowed: !hold && sources.permits(source, 'refresh'),
+    allowed: automation.observe,
     attempt: at === null ? null : {
       at,
       outcome: observed !== at ? 'failed' : limited ? 'partial' : 'complete',
@@ -370,7 +381,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
                   ? 'Registration open, sessions soon'
                 : managedRoutine
                   ? 'Provider-managed listing'
-                  : quiet && !row.interest
+                  : quiet && automation.reuse && !row.interest
                     ? 'Three unchanged reads'
                     : 'Routine check');
   return {
@@ -386,6 +397,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     reviewFields: [...new Set(row.fields?.flat() ?? [])].sort(),
     conflict: row.conflict,
     health,
+    delta,
+    previousRun: row.completed ? row.lastRead?.run ?? null : null,
     evidenceRun: evidence.observedAt === null ? null : row.lastRead?.run ?? null,
     recent: evidence.state === 'current' || evidence.state === 'limited',
     // Last success describes historical scope even when its URL or timestamp rules out freshness.

@@ -1,3 +1,4 @@
+import { workQueue } from '@kontourai/directory';
 import { humanizeFieldName } from './survey-presentation';
 import type { RefreshRow } from './refresh-plan';
 import { lastAttempt, refreshAction, refreshNext, type NextStep } from './refresh-action';
@@ -193,14 +194,6 @@ function fieldList(fields: string[]) {
   return names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '');
 }
 
-function byUrgencyThenAge(a: WorkItem, b: WorkItem) {
-  return (
-    Number(!!b.urgent) - Number(!!a.urgent) ||
-    (a.since?.getTime() ?? Infinity) - (b.since?.getTime() ?? Infinity) ||
-    a.key.localeCompare(b.key)
-  );
-}
-
 function byNextAuto(a: WorkItem, b: WorkItem) {
   const at = (item: WorkItem) => (item.next.kind === 'auto' ? (item.next.at?.getTime() ?? 0) : 0);
   return at(a) - at(b) || a.key.localeCompare(b.key);
@@ -219,6 +212,7 @@ export function buildWork(input: WorkInput) {
   const rows = new Map(input.plan.map((row) => [row.id, row]));
   const deferred = new Map(input.deferred.map((d) => [d.camp, d]));
   const needs: WorkItem[] = [];
+  const failures = new Set<string>();
   const handled: WorkItem[] = [];
 
   for (const p of input.proposals) {
@@ -375,10 +369,21 @@ export function buildWork(input: WorkInput) {
       item.why = 'Staff asked to check later · ' + decision.reason;
       item.next = { kind: 'auto', label: 'Returns to Source checks', at: later.revisit };
     }
+    if (row.problem || (!row.dates && row.watch.proof[0]?.error && !row.watch.reviewed)) failures.add(item.key);
     (decision.group === 'check' ? needs : handled).push(item);
   }
 
-  return { needs: needs.sort(byUrgencyThenAge), handled: handled.sort(byNextAuto) };
+  const now = Date.now();
+  const { open, digest, targets } = workQueue(needs, item => ({
+    state: item.started ? 'started' : 'open',
+    urgent: item.urgent, since: item.since?.getTime() ?? null, tie: item.key,
+    signals: {
+      failure: Number(failures.has(item.key)),
+      overdue: Number(!!item.since && now - item.since.getTime() > 7 * day),
+      change: Number(item.kind === 'proposal' || item.kind === 'provider'),
+    },
+  }));
+  return { needs: open, handled: handled.sort(byNextAuto), digest, targets };
 }
 
 // Kinds appear in this order everywhere, so each one is always in the same

@@ -233,6 +233,16 @@ export default async function AdminInsights({
               </p>
             </div>
           )}
+          <section className="my-4 space-y-2 border-y border-current/10 py-4" aria-label="After a search">
+            <h3 className="font-semibold">After a search with matches</h3>
+            <p>{traffic.search_results ?? 0} searches with matches · {traffic.search_provider ?? 0} provider clicks
+              · {traffic.search_save ?? 0} saves · {traffic.search_plan ?? 0} session picks</p>
+            <p className="text-xs admin-text-subtle">We count the first of each action in the same tab within
+              30 minutes. Actions can overlap or cross reporting periods. A click does not confirm a booking.</p>
+            <Link href="/admin/crawls/refresh?view=overdue" className="inline-block py-2 font-semibold underline">
+              Check public listings missing recent evidence →
+            </Link>
+          </section>
           <details>
             <summary className="cursor-pointer font-semibold">All events and counting rules</summary>
             <dl className="my-4 grid grid-cols-2 gap-4 lg:grid-cols-4">

@@ -191,6 +191,9 @@ it('limits website checks per camp and binds feedback to the current authorized 
   expect(await decideListing(admin, id, 'approve', 'https://camp.test/team')).toBe(true);
   expect((await providerListings(member.id, member.email))[0]).toMatchObject({ approved: true, match: true });
   expect((await providerListings('other', member.email))[0].approved).toBe(false);
+  // Management alone cannot extend a check with no evidence of the saved page.
+  expect((await plan()).interval).toBe(14);
+  await db.query(`UPDATE "CrawlRun" SET "campLog"='[{"campId":"studio","url":"https://camp.test/","status":"ok","model":"test"}]' WHERE id='run'`);
   expect(await plan()).toMatchObject({ interval: 28, due: false });
   await db.query(`UPDATE "User" SET email='changed@camp.test' WHERE id='rep'`);
   expect((await plan()).interval).toBe(14);

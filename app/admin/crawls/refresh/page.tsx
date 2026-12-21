@@ -383,6 +383,14 @@ export default async function RefreshQueuePage({
                     {r.health.evidence.observedAt != null && ` · ${stamp.format(r.health.evidence.observedAt)}`}
                     {r.evidenceRun && admin && <> · <Link className="underline" href={'/admin/crawls?runId=' + encodeURIComponent(r.evidenceRun)}>Read log</Link></>}
                   </p>
+                  {r.completed && r.delta.state !== 'same' && (
+                    <p className="text-sm">
+                      {r.delta.changed.length > 0 && <>Source changed · {r.delta.changed.join(', ')}. </>}
+                      {r.delta.unknown.length > 0 && <>Cannot compare · {r.delta.unknown.join(', ')}. </>}
+                      Check the current provider page before relying on older evidence.
+                      {r.previousRun && !r.evidenceRun && admin && <> <Link className="underline" href={'/admin/crawls?runId=' + encodeURIComponent(r.previousRun)}>Earlier read log</Link></>}
+                    </p>
+                  )}
                   {r.limited && <p className="text-sm">Last success · {r.limited}</p>}
                   {r.urgent && r.openingDate && (
                     <p className="font-semibold">

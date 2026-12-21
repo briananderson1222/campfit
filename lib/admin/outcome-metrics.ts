@@ -1,3 +1,6 @@
+import { outcomeRate } from '@kontourai/directory';
+import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
+import { summerYear } from '@/lib/types';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { classifyError, crawlResultLabels, failureReason } from './crawl-error-kind';
@@ -189,22 +192,45 @@ export async function reviewerCorrections(scope?: string[], days = OUTCOME_DAYS,
   return { ...rows[0], since: start };
 }
 
+// Cohort by opening time, not by close time. Multiple reports for the
+// same listing count separately for resolution, once for current coverage.
+export async function reviewCoverage(scope?: string[], days = OUTCOME_DAYS, db: Db = getPool()) {
+  const { rows } = await db.query<{
+    reports: number; closed: number; reviewed: number; dated: number;
+  }>(`WITH reports AS (
+       SELECT r.status, r."campId" FROM "CampReport" r JOIN "Camp" c ON c.id=r."campId"
+       WHERE r."createdAt" BETWEEN now()-make_interval(days=>$2) AND now()
+         AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))
+     ), reviewed AS (
+       SELECT c.id, (${PUBLIC_CAMP_SQL}) AND EXISTS (
+         SELECT FROM "CampSchedule" s WHERE s."campId"=c.id AND s."archivedAt" IS NULL
+           AND s."startDate" BETWEEN make_date($3,1,1) AND make_date($3,12,31)
+           AND coalesce(s."endDate",s."startDate") >= greatest(s."startDate",(now() AT TIME ZONE 'America/Denver')::date)
+       ) AS dated FROM "Camp" c WHERE c.id IN (SELECT "campId" FROM reports WHERE status='REVIEWED')
+     )
+     SELECT count(*)::int reports, count(*) FILTER (WHERE status IN ('REVIEWED','DISMISSED'))::int closed,
+       (SELECT count(*)::int FROM reviewed) reviewed, (SELECT count(*)::int FROM reviewed WHERE dated) dated
+     FROM reports`, [scope ?? null, days, summerYear(new Date())]);
+  return rows[0];
+}
+
 export async function outcomeMetrics(scope: string[] | undefined, db: Db = getPool()) {
-  const [recovery, providers, cost, corrections] = await Promise.all([
+  const [recovery, providers, cost, corrections, coverage] = await Promise.all([
     recoveryMetric(scope, OUTCOME_DAYS, db),
     providerFailures(scope, OUTCOME_DAYS, db),
     // Model usage is site-wide. Moderators never see it.
     scope ? null : extractionCost(OUTCOME_DAYS, db),
     reviewerCorrections(scope, OUTCOME_DAYS, db),
+    reviewCoverage(scope, OUTCOME_DAYS, db),
   ]);
-  return { days: OUTCOME_DAYS, recovery, providers, cost, corrections };
+  return { days: OUTCOME_DAYS, recovery, providers, cost, corrections, coverage };
 }
 
 export type OutcomeMetrics = Awaited<ReturnType<typeof outcomeMetrics>>;
 
 /** A share only when the denominator exists. Missing data is never zero. */
 export function share(part: number, whole: number) {
-  return whole > 0 ? Math.round((100 * part) / whole) : null;
+  return outcomeRate(part, whole);
 }
 
 export function tokensPerSuccess(cost: ExtractionCost) {
