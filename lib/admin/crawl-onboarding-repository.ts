@@ -35,7 +35,13 @@ export async function storeDiscoveredPrograms({ domain, name, url, communitySlug
     await client.query('BEGIN');
     // Two operators may submit the same listing before its provider exists.
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`onboard:${domain}`]);
-    const existing = existingProviderId ? null : await findProviderByDomain(domain, client);
+    // This community's own branch of a multi-city provider. A domain that
+    // only another community's provider uses is never linked or copied here.
+    const existing = existingProviderId ? null : await findProviderByDomain(domain, client, { communitySlug });
+    if (existing && existing.communitySlug !== communitySlug) {
+      await client.query('ROLLBACK');
+      return { error: 'This site belongs to a provider in another community. An administrator can add a branch for this community first.', status: 409 } as const;
+    }
     const providerCreated = !existingProviderId && !existing;
     const providerId = existingProviderId ?? existing?.id ?? (await createProvider({
       name, websiteUrl: url, crawlRootUrl: url, communitySlug,

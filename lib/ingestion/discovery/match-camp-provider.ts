@@ -1,11 +1,7 @@
 import type { Pool } from 'pg';
-import { parseDomain, isValidHttpUrl } from '@/lib/admin/onboarding-validation';
+import { parseDomain, isValidHttpUrl, isProviderDomain } from '@/lib/admin/onboarding-validation';
 import { writeChangeLogs } from '@/lib/admin/changelog-repository';
 import { normalizeName } from './dedupe';
-
-// A booking platform, social profile or school platform can serve unrelated operators.
-const sharedHosts =
-  /(^|\.)(active\.com|activecommunities\.com|activityhero\.com|amilia\.com|campbrainregistration\.com|campminder\.com|campsite\.camp|campmanagement\.com|campdoc\.com|facebook\.com|google\.com|instagram\.com|jackrabbitclass\.com|jumbula\.com|myvscloud\.com|register\.communitypass\.net|signupgenius\.com|teamsideline\.com|hisawyer\.com|eventbrite\.com|wixsite\.com|wordpress\.com)$/;
 
 export async function matchCampProvider(
   pool: Pool,
@@ -17,7 +13,7 @@ export async function matchCampProvider(
   },
 ): Promise<string | null> {
   const domain = parseDomain(camp.websiteUrl);
-  if (camp.providerId || !domain || !isValidHttpUrl(camp.websiteUrl) || sharedHosts.test(domain)) return null;
+  if (camp.providerId || !isProviderDomain(domain) || !isValidHttpUrl(camp.websiteUrl)) return null;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -34,6 +30,9 @@ export async function matchCampProvider(
       [camp.id, camp.communitySlug, camp.websiteUrl],
     );
     let action = null;
+    // A multi-city provider has one branch per community. Only the camp's own
+    // community branch may claim it; another community's branch, or any row at
+    // all on the domain, still stops a new suggestion (the global safeguard).
     const active = providers.filter((p) => !p.archivedAt && p.communitySlug === camp.communitySlug);
     if (row && active.length === 1) {
       const provider = active[0];

@@ -153,4 +153,21 @@ describe('Albuquerque 2027 sessions', () => {
     for (const provider of ['Cottonwood Gulch Expeditions', 'Ultimate Ninja Gym', 'New Mexico United', 'Enchanted Equine Adventures'])
       expect(drafts.some((d) => d.provider === provider), provider).toBe(false);
   });
+
+  it('keep the two Nike Swim Camp sessions at UNM with their own ages, and no draft for the add-on clinic', () => {
+    const swim = bySlug('albuquerque-nike-swim-camp-unm');
+    expect(swim).toMatchObject({ address: '300 Cornell Dr SE', zip: '87106', minAge: 9, maxAge: 18, campType: 'SUMMER_DAY' });
+    expect(swim.sessions.map((s) => [s.label, s.startDate, s.endDate, s.startTime, s.endTime, s.price?.amount])).toEqual([
+      ['Session I (ages 9–18)', '2027-06-01', '2027-06-04', '9:00 AM', '3:00 PM', 319],
+      ['Session II (ages 12–18)', '2027-06-07', '2027-06-10', '9:00 AM', '3:00 PM', 319],
+    ]);
+    expect(swim.note).toMatch(/Starts & Turns clinic .*June 11/);
+  });
+
+  it('hold the new lead-only providers until they publish readable 2027 sessions', () => {
+    for (const name of ['UNM Lobo Athletics Summer Camps', 'SOL Forest School', 'Tuskegee Airmen Inc. Albuquerque Chapter']) {
+      expect(leads.some((l) => l.name === name), name).toBe(true);
+      expect(drafts.some((d) => d.provider === name), name).toBe(false);
+    }
+  });
 });

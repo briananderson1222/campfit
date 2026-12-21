@@ -3005,7 +3005,7 @@
     "name": "Steve & Kate's Camp Austin – South",
     "url": "https://steveandkatescamp.com/austin/",
     "calendar": "https://steveandkatescamp.com/austin/",
-    "checkedOn": "2026-12-20",
+    "checkedOn": "2026-12-21",
     "city": "Austin",
     "state": "TX",
     "address": "",
@@ -4713,6 +4713,866 @@
           "amount": 549,
           "unit": "PER_SESSION",
           "label": "5-day full-day week"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-basketball-camp-kathy-manning",
+    "name": "Nike Basketball Camp at Kathy Manning Athletic Center",
+    "url": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-at-kathy-manning-athletic-center",
+    "calendar": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-at-kathy-manning-athletic-center",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "13228 Morris Rd",
+    "zip": "78729",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day Nike basketball camp run by Ultimate Champions Basketball Academy for boys and girls 5–15 of all levels, grouped by age and ability. Monday–Thursday 9:00 AM–4:00 PM. Bring a sack lunch and snack.",
+    "note": "The camp page lists one 2027 session, Complete Skills, June 7–10, ages 5–15, 429 USD for the 4-day full-day camp. The price box also shows a 'Day 5: 9:00am-12:00pm' line, but the 2027 details say Monday–Thursday 9:00 AM–4:00 PM with check-in 8:30–9:00 AM Monday and a 3:30 PM closing ceremony Thursday, so the four days are used. Lunch is not provided. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 5,
+    "maxAge": 15,
+    "sessions": [
+      {
+        "label": "Complete Skills full-day camp",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-10",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 429,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-basketball-camp-central-texas-fieldhouse",
+    "name": "Nike Basketball Camp at Central Texas Fieldhouse",
+    "url": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-central-texas-fieldhouse",
+    "calendar": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-central-texas-fieldhouse",
+    "checkedOn": "2026-12-21",
+    "city": "Buda",
+    "state": "TX",
+    "address": "2610 S Main Street, Ste. 106",
+    "zip": "78610",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day Nike Competitive Skills basketball camp for boys and girls of all levels, focused on pressing, zone and man-to-man play and tournament games. Monday–Thursday 9:00 AM–4:00 PM. Bring a sack lunch and snack, as no food is sold.",
+    "note": "The 2027 session (Competitive Skills, June 21–24) is listed for ages 7–15 at 449 USD for the 4-day full-day camp; the camp overview says ages 5–15, so the session's 7–15 is used. Check-in 8:30–9:00 AM Monday, closing ceremony 3:30 PM and check-out 4:00 PM Thursday. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 7,
+    "maxAge": 15,
+    "sessions": [
+      {
+        "label": "Competitive Skills full-day camp",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-24",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 449,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-basketball-camp-southwestern-university",
+    "name": "Nike Basketball Camp at Southwestern University",
+    "url": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-southwestern-university-tx",
+    "calendar": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-southwestern-university-tx",
+    "checkedOn": "2026-12-21",
+    "city": "Georgetown",
+    "state": "TX",
+    "address": "Corbin J. Robertson Center, 930 Southwestern Blvd.",
+    "zip": "78626",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day Nike Complete Skills basketball camp for boys and girls 7–14 in air-conditioned indoor courts at Southwestern University, 9:00 AM–3:00 PM, with lunch provided.",
+    "note": "Two 2027 sessions at 350 USD each for the 4-day full-day camp, ages 7–14, lunch included. The details say Monday–Thursday 9 AM–3 PM with Monday 8:30 AM check-in and a Thursday 2:30 PM closing ceremony, but June 1–4, 2027 runs Tuesday–Friday; confirm the first week's days. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 7,
+    "maxAge": 14,
+    "sessions": [
+      {
+        "label": "Complete Skills full-day camp",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "3:00 PM",
+        "price": {
+          "amount": 350,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      },
+      {
+        "label": "Complete Skills full-day camp",
+        "startDate": "2027-06-28",
+        "endDate": "2027-07-01",
+        "startTime": "9:00 AM",
+        "endTime": "3:00 PM",
+        "price": {
+          "amount": 350,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-soccer-camp-westlake",
+    "name": "Nike Soccer Camp in Westlake",
+    "url": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-west-ridge-middle-school-westlake-austin",
+    "calendar": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-west-ridge-middle-school-westlake-austin",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "West Ridge Middle School, 9201 Scenic Bluff Dr",
+    "zip": "78733",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day Nike soccer camp for boys and girls 5–16 of all levels at West Ridge Middle School, Monday–Thursday: half day 8:00–11:00 AM or full day 8:00 AM–2:00 PM. Lunch is not provided.",
+    "note": "Two 2027 weeks (June 14–17 and July 12–15, both Monday–Thursday), each offered as a half day (8:00–11:00 AM, 349 USD) or full day (8:00 AM–2:00 PM, 409 USD). Ages 5–16. Team discounts for groups of four or more. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 5,
+    "maxAge": 16,
+    "sessions": [
+      {
+        "label": "Half-day camp",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startTime": "8:00 AM",
+        "endTime": "11:00 AM",
+        "price": {
+          "amount": 349,
+          "unit": "PER_SESSION",
+          "label": "4-day half-day camp"
+        }
+      },
+      {
+        "label": "Full-day camp",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 409,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      },
+      {
+        "label": "Half-day camp",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-15",
+        "startTime": "8:00 AM",
+        "endTime": "11:00 AM",
+        "price": {
+          "amount": 349,
+          "unit": "PER_SESSION",
+          "label": "4-day half-day camp"
+        }
+      },
+      {
+        "label": "Full-day camp",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-15",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM",
+        "price": {
+          "amount": 409,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-soccer-camp-austin-peace-academy",
+    "name": "Nike Soccer Camp with UK Soccer School at Austin Peace Academy",
+    "url": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-uk-soccer-school-austin-peace-academy",
+    "calendar": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-uk-soccer-school-austin-peace-academy",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "Austin Peace Academy, 5110 Manor Rd",
+    "zip": "78723",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Five mornings of Nike soccer with UK Soccer School coaches for boys and girls 7–14 of all levels, Monday–Friday 9:00 AM–12:00 PM. Lunch is not included.",
+    "note": "Two 2027 weeks, June 7–11 and July 26–30 (Monday–Friday), 9:00 AM–12:00 PM with check-in 15 minutes before, ages 7–14, 299 USD each for the 5-day half-day camp. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 7,
+    "maxAge": 14,
+    "sessions": [
+      {
+        "label": "Half-day camp",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 299,
+          "unit": "PER_SESSION",
+          "label": "5-day half-day camp"
+        }
+      },
+      {
+        "label": "Half-day camp",
+        "startDate": "2027-07-26",
+        "endDate": "2027-07-30",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 299,
+          "unit": "PER_SESSION",
+          "label": "5-day half-day camp"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-volleyball-camp-westlake",
+    "name": "Nike Volleyball Camp at Westlake Athletic & Community Center",
+    "url": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-austin",
+    "calendar": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-austin",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "Westlake Athletic & Community Center, 4300 Westbank Dr",
+    "zip": "78746",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Individual Skills is for ages 9–15, Making the Team for ages 11–16 and serving clinics for ages 9–16. Full-day camps offer paid aftercare until 5 PM Monday–Wednesday. Bring lunch.",
+    "note": "2027 options: Individual Skills camp June 14–17 (ages 9–15); Making the Team camps July 19–22 in Beginner/Intermediate and Advanced/High Intensity groups (ages 11–16); Serving & Passing clinics June 18 and July 23 (ages 9–16). Full-day camps are 565 USD, or 595 USD with after care 4:00–5:00 PM Monday–Wednesday only; clinics are 95 USD. Ages per option are in the session labels. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 9,
+    "maxAge": 16,
+    "sessions": [
+      {
+        "label": "Individual Skills camp (ages 9–15)",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 565,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      },
+      {
+        "label": "Serving & Passing clinic (ages 9–16)",
+        "startDate": "2027-06-18",
+        "endDate": "2027-06-18",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 95,
+          "unit": "PER_SESSION",
+          "label": "Half-day clinic"
+        }
+      },
+      {
+        "label": "Making the Team camp, Beginner/Intermediate (ages 11–16)",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-22",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 565,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      },
+      {
+        "label": "Making the Team camp, Advanced/High Intensity (ages 11–16)",
+        "startDate": "2027-07-19",
+        "endDate": "2027-07-22",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 565,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      },
+      {
+        "label": "Serving & Passing clinic (ages 9–16)",
+        "startDate": "2027-07-23",
+        "endDate": "2027-07-23",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 95,
+          "unit": "PER_SESSION",
+          "label": "Half-day clinic"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/texas/austin",
+    "communitySlug": "austin",
+    "slug": "austin-nike-volleyball-camp-southwestern-university",
+    "name": "Nike Volleyball Camp at Southwestern University",
+    "url": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-southwestern-university",
+    "calendar": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-southwestern-university",
+    "checkedOn": "2026-12-21",
+    "city": "Georgetown",
+    "state": "TX",
+    "address": "930 Southwestern Blvd.",
+    "zip": "78626",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Choose a four-day team skills camp or a morning serving and passing clinic. The camp offers paid aftercare until 5 PM Monday–Wednesday. Bring lunch.",
+    "note": "2027: Team Skills camp July 5–8 (Monday–Thursday), ages 10–15, 495 USD full day or 525 USD with after care 4:00–5:00 PM Monday–Wednesday; Serving & Passing clinic July 9, 9:00 AM–12:00 PM, 85 USD. Check-in 8:30–9:00 AM; closing ceremony 3:30 PM Thursday. July 5 is the federal Independence Day holiday in 2027; the page still lists it as day 1. The page adds a registration fee charged once per camper per season and does not show its amount here.",
+    "minAge": 10,
+    "maxAge": 15,
+    "sessions": [
+      {
+        "label": "Team Skills camp",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-08",
+        "startTime": "9:00 AM",
+        "endTime": "4:00 PM",
+        "latePickup": "5:00 PM",
+        "price": {
+          "amount": 495,
+          "unit": "PER_SESSION",
+          "label": "4-day full-day camp"
+        }
+      },
+      {
+        "label": "Serving & Passing clinic",
+        "startDate": "2027-07-09",
+        "endDate": "2027-07-09",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 85,
+          "unit": "PER_SESSION",
+          "label": "Half-day clinic"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Texas Longhorns Athletics Camps",
+    "site": "https://texaslonghorns.com/sports/2013/7/28/camps_0728130412",
+    "communitySlug": "austin",
+    "slug": "austin-longhorns-tennis-camp",
+    "name": "Longhorns Tennis Camp",
+    "url": "https://texaslonghorns.com/sports/2022/12/30/tennis-camp",
+    "calendar": "https://texaslonghorns.com/sports/2022/12/30/tennis-camp",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "UT Austin offers three traditional weeks and one match play week for ages 9–18. Day campers check in Sunday at 2:45–3:30 PM and play until 6:30 PM. Monday–Thursday runs from 8 AM to 4:30 PM. Overnight stays are available.",
+    "note": "The 2027 Longhorns Tennis Camp page lists Traditional sessions June 6–10, June 13–17 and June 20–24 and Match Play June 27–July 1; registration opens early 2027. Pricing per session is 'To Be Set at a Later Date Pending Overnight Housing Costs', so no price is set. Day campers get lunch and a T-shirt; overnight campers stay at The Castilian. The page gives no street address for the Texas Tennis Center, so none is set. Session times are the Monday–Thursday day-camper hours.",
+    "minAge": 9,
+    "maxAge": 18,
+    "sessions": [
+      {
+        "label": "Traditional Camp session 1 (Sun–Thu)",
+        "startDate": "2027-06-06",
+        "endDate": "2027-06-10",
+        "startTime": "8:00 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Traditional Camp session 2 (Sun–Thu)",
+        "startDate": "2027-06-13",
+        "endDate": "2027-06-17",
+        "startTime": "8:00 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Traditional Camp session 3 (Sun–Thu)",
+        "startDate": "2027-06-20",
+        "endDate": "2027-06-24",
+        "startTime": "8:00 AM",
+        "endTime": "4:30 PM"
+      },
+      {
+        "label": "Match Play Camp (Sun–Thu)",
+        "startDate": "2027-06-27",
+        "endDate": "2027-07-01",
+        "startTime": "8:00 AM",
+        "endTime": "4:30 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Texas Longhorns Athletics Camps",
+    "site": "https://texaslonghorns.com/sports/2013/7/28/camps_0728130412",
+    "communitySlug": "austin",
+    "slug": "austin-longhorns-sports-medicine-camp",
+    "name": "Longhorns Sports Medicine Camp",
+    "url": "https://texaslonghorns.com/sports/2022/11/30/sports-medicine-camp",
+    "calendar": "https://texaslonghorns.com/sports/2022/11/30/sports-medicine-camp",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "ACADEMIC",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day sports medicine and athletic training camp for high school students 13–18 (including rising freshmen), taught by UT Athletic Training faculty and Texas Athletics athletic trainers, for commuter (day) or resident (overnight) campers.",
+    "note": "Summer 2027 camp: June 11–14, 2027 (Friday–Monday); registration opened December 1, 2026. Commuter (day) camper 795 USD, resident (overnight) 895 USD, with a 450 USD non-refundable deposit; balances due May 11, 2027. Full days are generally 7:30 AM–9:00 PM, and the detailed schedule is sent before camp, so no daily times are set. Campers need a physical within 14 months of camp. No street address is given.",
+    "minAge": 13,
+    "maxAge": 18,
+    "sessions": [
+      {
+        "label": "Summer camp (commuter)",
+        "startDate": "2027-06-11",
+        "endDate": "2027-06-14",
+        "price": {
+          "amount": 795,
+          "unit": "PER_SESSION",
+          "label": "Commuter (day) camper; overnight is 895 USD"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Texas Longhorns Athletics Camps",
+    "site": "https://texaslonghorns.com/sports/2013/7/28/camps_0728130412",
+    "communitySlug": "austin",
+    "slug": "austin-longhorns-junior-girls-golf-camp",
+    "name": "Longhorns Junior Girls Golf Camp",
+    "url": "https://texaslonghorns.com/sports/2022/11/23/womens-golf-camp",
+    "calendar": "https://texaslonghorns.com/sports/2022/11/23/womens-golf-camp",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Four-day golf camp for girls 9–17 of all skill levels with the Texas women's golf coaches, at the University of Texas Golf Club, ending in a final-day tournament and awards. Day campers get lunch. Overnight campers stay at The Castilian.",
+    "note": "2027 sessions: May 31–June 3 and June 4–7; registration opened November 16, 2026 and closes May 10, 2027. Day camp 1,200 USD, overnight 1,600 USD and Major Champion Experience 2,200 USD; 100 USD off before January 1, 2027 and a 250 USD deposit, full payment due May 1, 2027. The page gives no daily hours (final-day play begins about 8:30 AM) and no street address for the golf club. From 2027 no airport transport is provided.",
+    "minAge": 9,
+    "maxAge": 17,
+    "sessions": [
+      {
+        "label": "Session 1 (day camp)",
+        "startDate": "2027-05-31",
+        "endDate": "2027-06-03",
+        "price": {
+          "amount": 1200,
+          "unit": "PER_SESSION",
+          "label": "Day camp; overnight is 1,600 USD"
+        }
+      },
+      {
+        "label": "Session 2 (day camp)",
+        "startDate": "2027-06-04",
+        "endDate": "2027-06-07",
+        "price": {
+          "amount": 1200,
+          "unit": "PER_SESSION",
+          "label": "Day camp; overnight is 1,600 USD"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Fundación Real Madrid Soccer Camps USA",
+    "site": "https://rmfsoccercampsusa.com/soccer-camp-austin/",
+    "communitySlug": "austin",
+    "slug": "austin-real-madrid-foundation-soccer-camp",
+    "name": "Fundación Real Madrid Soccer Summer Camp, Austin",
+    "url": "https://rmfsoccercampsusa.com/soccer-camp-austin/",
+    "calendar": "https://rmfsoccercampsusa.com/soccer-camp-austin/",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Fundación Real Madrid coaches teach passing, finishing and team play for players born in 2010–2021. Austin field to be announced.",
+    "note": "The Austin Summer Camp 2027 page lists June 21–25, 2027, 8:00 AM–2:00 PM Monday–Friday, Location TBC, so no address is set. Eligibility is by birth year (2010–2021), so no ages are set. It shows 449 USD early bird (places limited) against 599 USD standard, so no single price is set. Organized by Kaptiva Sports, the Foundation's official US partner; Madrid trips are separate and optional.",
+    "sessions": [
+      {
+        "label": "Summer camp week",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-25",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Arsenal Soccer Camps US",
+    "site": "https://arsenalsoccercampsus.com/soccer-camp-austin/",
+    "communitySlug": "austin",
+    "slug": "austin-arsenal-soccer-camp",
+    "name": "Arsenal Football Development Soccer Camp, Austin",
+    "url": "https://arsenalsoccercampsus.com/soccer-camp-austin/",
+    "calendar": "https://arsenalsoccercampsus.com/soccer-camp-austin/",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Arsenal coaches lead drills and games for players born in 2010–2021. The required kit costs extra. Austin field to be announced.",
+    "note": "The page lists July 12–16, 2027, 8 AM–2 PM, and Location TBD, so no address is set. Eligibility is by birth year (2010–2021), so no ages are set. It lists 599 USD with a 449 USD early bird for 10 spots, so no single price is set; the required camp kit is extra. Check-in opens 30 minutes before camp on day one. Bring cleats, shin guards, water, sunscreen and a packed lunch; lunch is not provided.",
+    "sessions": [
+      {
+        "label": "Summer camp week",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "8:00 AM",
+        "endTime": "2:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Bee Cave Arts Foundation",
+    "site": "https://beecavearts.foundation/classes-and-camps/",
+    "communitySlug": "austin",
+    "slug": "austin-bee-cave-arts-spring-break-camp",
+    "name": "Bee Cave Arts Young Artist Spring Break Camp",
+    "url": "https://events.humanitix.com/young-artist-spring-break-camp-2026-4229f5au",
+    "calendar": "https://events.humanitix.com/young-artist-spring-break-camp-2026-4229f5au",
+    "checkedOn": "2026-12-21",
+    "city": "Bee Cave",
+    "state": "TX",
+    "address": "12912 Hill Country Blvd, Suite F160",
+    "zip": "78738",
+    "category": "ARTS",
+    "campType": "SCHOOL_BREAK",
+    "description": "Young artists in kindergarten through grade 5 paint, sculpt and make prints for a Friday art show. Book the morning, afternoon or both. Supervised lunch is included for full-day campers who bring their own meal.",
+    "note": "The Foundation's Humanitix listing 'Young Artist Spring Break Camp 2027' runs Monday March 15–Friday March 19, 2027 (Austin ISD spring break). Each camp (morning or afternoon) is 280 USD with all supplies; full-day campers buy both and bring lunch. The listing gives the address as 12912 Hill Country Blvd Suite F160, Austin, TX 78738; Hill Country Galleria is in Bee Cave and the Foundation lists its other events as Bee Cave TX.",
+    "minGrade": 0,
+    "maxGrade": 5,
+    "sessions": [
+      {
+        "label": "Morning camp",
+        "startDate": "2027-03-15",
+        "endDate": "2027-03-19",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM",
+        "price": {
+          "amount": 280,
+          "unit": "PER_SESSION",
+          "label": "Morning camp, supplies included"
+        }
+      },
+      {
+        "label": "Afternoon camp",
+        "startDate": "2027-03-15",
+        "endDate": "2027-03-19",
+        "startTime": "12:30 PM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 280,
+          "unit": "PER_SESSION",
+          "label": "Afternoon camp, supplies included"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Bee Cave Arts Foundation",
+    "site": "https://beecavearts.foundation/classes-and-camps/",
+    "communitySlug": "austin",
+    "slug": "austin-bee-cave-arts-new-year-art-camp",
+    "name": "Bee Cave Arts New Year Art Camp",
+    "url": "https://events.humanitix.com/new-year-art-camp-january-4-and-5-2027",
+    "calendar": "https://events.humanitix.com/new-year-art-camp-january-4-and-5-2027",
+    "checkedOn": "2026-12-21",
+    "city": "Bee Cave",
+    "state": "TX",
+    "address": "12912 Hill Country Blvd, Suite F160",
+    "zip": "78738",
+    "category": "ARTS",
+    "campType": "WINTER_BREAK",
+    "description": "Two-morning New Year multimedia art camp for kinder through grade 5 at the Bee Cave Arts Foundation gallery in Hill Country Galleria, 9:00 AM–12:00 PM, all supplies included.",
+    "note": "The Foundation's Humanitix listing runs Monday January 4–Tuesday January 5, 2027, 9:00 AM–12:00 PM, at Hill Country Galleria Suite F160 (across from H&M and Dillard's). The listing text shows no price, so none is set. Bring a water bottle and snack.",
+    "minGrade": 0,
+    "maxGrade": 5,
+    "sessions": [
+      {
+        "label": "Morning camp, two days",
+        "startDate": "2027-01-04",
+        "endDate": "2027-01-05",
+        "startTime": "9:00 AM",
+        "endTime": "12:00 PM"
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "communitySlug": "austin",
+    "slug": "austin-camp-invention-bear-creek",
+    "name": "Camp Invention at Bear Creek Elementary",
+    "url": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "calendar": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "checkedOn": "2026-12-21",
+    "city": "Austin",
+    "state": "TX",
+    "address": "12801 Escarpment Blvd.",
+    "zip": "78739",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Rising K–6 campers build and test inventions through hands-on engineering challenges.",
+    "note": "The National Inventors Hall of Fame lists these 2027 sessions for students entering grades K–6. The separate Leaders-in-Training track is excluded. Additional week pages: https://www.invent.org/program-search/camp-invention/tx40/01855 https://www.invent.org/program-search/camp-invention/tx40/11394",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up · Week 1",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-10",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 350,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      },
+      {
+        "label": "Gear-Up · Week 2",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 350,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      },
+      {
+        "label": "Discover · Week 3",
+        "startDate": "2027-06-21",
+        "endDate": "2027-06-24",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 350,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "communitySlug": "austin",
+    "slug": "austin-camp-invention-chandler-oaks",
+    "name": "Camp Invention at Chandler Oaks Elementary",
+    "url": "https://www.invent.org/program-search/camp-invention/tx40/18423",
+    "calendar": "https://www.invent.org/program-search/camp-invention/tx40/18423",
+    "checkedOn": "2026-12-21",
+    "city": "Round Rock",
+    "state": "TX",
+    "address": "3800 Stone Oak Dr",
+    "zip": "78681",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Rising K–6 campers build and test inventions through hands-on engineering challenges.",
+    "note": "The National Inventors Hall of Fame lists these 2027 sessions for students entering grades K–6. The separate Leaders-in-Training track is excluded.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-10",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 340,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "communitySlug": "austin",
+    "slug": "austin-camp-invention-mott",
+    "name": "Camp Invention at Mott Elementary",
+    "url": "https://www.invent.org/program-search/camp-invention/tx40/10548",
+    "calendar": "https://www.invent.org/program-search/camp-invention/tx40/10548",
+    "checkedOn": "2026-12-21",
+    "city": "Pflugerville",
+    "state": "TX",
+    "address": "20101 Hodde Ln",
+    "zip": "78660",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Rising K–6 campers build and test inventions through hands-on engineering challenges.",
+    "note": "The National Inventors Hall of Fame lists these 2027 sessions for students entering grades K–6. The separate Leaders-in-Training track is excluded. Additional week pages: https://www.invent.org/program-search/camp-invention/tx40/18414",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up · Week 1",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-10",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 355,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      },
+      {
+        "label": "Gear-Up · Week 2",
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 355,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "communitySlug": "austin",
+    "slug": "austin-camp-invention-leander",
+    "name": "Camp Invention at Leander ISD",
+    "url": "https://www.invent.org/program-search/camp-invention/tx40/18404",
+    "calendar": "https://www.invent.org/program-search/camp-invention/tx40/18404",
+    "checkedOn": "2026-12-21",
+    "city": "Leander",
+    "state": "TX",
+    "address": "",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Rising K–6 campers build and test inventions through hands-on engineering challenges. The district has announced dates but has yet to name the host school.",
+    "note": "The National Inventors Hall of Fame lists these 2027 sessions for students entering grades K–6. The separate Leaders-in-Training track is excluded. The provider lists the venue as TBD. Additional week pages: https://www.invent.org/program-search/camp-invention/tx40/18405",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up · Week 1",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-11",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 315,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      },
+      {
+        "label": "Camp Invention · Week 2",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 315,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "communitySlug": "austin",
+    "slug": "austin-camp-invention-barton",
+    "name": "Camp Invention at Barton Middle School",
+    "url": "https://www.invent.org/program-search/camp-invention/tx40/18433",
+    "calendar": "https://www.invent.org/program-search/camp-invention/tx40/18433",
+    "checkedOn": "2026-12-21",
+    "city": "Buda",
+    "state": "TX",
+    "address": "4950 Jack C Hays Trail",
+    "zip": "78610",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Rising K–6 campers build and test inventions through hands-on engineering challenges.",
+    "note": "The National Inventors Hall of Fame lists these 2027 sessions for students entering grades K–6. The separate Leaders-in-Training track is excluded.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up",
+        "startDate": "2027-07-12",
+        "endDate": "2027-07-16",
+        "startTime": "9:00 AM",
+        "endTime": "3:30 PM",
+        "price": {
+          "amount": 325,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
+        }
+      }
+    ]
+  },
+  {
+    "provider": "Camp Invention",
+    "site": "https://www.invent.org/program-search/camp-invention/tx40/18451",
+    "communitySlug": "austin",
+    "slug": "austin-camp-invention-hutto",
+    "name": "Camp Invention at Hutto ISD",
+    "url": "https://www.invent.org/program-search/camp-invention/tx40/18425",
+    "calendar": "https://www.invent.org/program-search/camp-invention/tx40/18425",
+    "checkedOn": "2026-12-21",
+    "city": "Hutto",
+    "state": "TX",
+    "address": "",
+    "category": "STEM",
+    "campType": "SUMMER_DAY",
+    "description": "Rising K–6 campers build and test inventions through hands-on engineering challenges. The district has announced dates but has yet to name the host school.",
+    "note": "The National Inventors Hall of Fame lists these 2027 sessions for students entering grades K–6. The separate Leaders-in-Training track is excluded. The provider lists the venue as TBD.",
+    "minGrade": 0,
+    "maxGrade": 6,
+    "sessions": [
+      {
+        "label": "Gear-Up",
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-08",
+        "startTime": "8:00 AM",
+        "endTime": "4:00 PM",
+        "price": {
+          "amount": 320,
+          "unit": "PER_SESSION",
+          "label": "One week, K–6"
         }
       }
     ]

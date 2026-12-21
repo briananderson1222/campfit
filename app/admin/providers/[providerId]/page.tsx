@@ -1,8 +1,10 @@
 import { CareDrafts } from './care-drafts';
+import { isProviderDomain } from '@/lib/admin/onboarding-validation';
 import { BackLink } from '@/components/admin/workspace';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getProvider, getProviderCamps, getProviderPendingProposals, getPendingProviderChangeProposals } from '@/lib/admin/provider-repository';
+import { getProvider, getProviderCamps, getProviderPendingProposals, getPendingProviderChangeProposals, getVisibleProviderBranches } from '@/lib/admin/provider-repository';
+import { ProviderBranches } from '@/components/admin/provider-branches';
 import { cn } from '@/lib/utils';
 import { ExternalLink, Building2, RefreshCw } from 'lucide-react';
 import { CATEGORY_LABELS, STATUS_CONFIG } from '@/lib/types';
@@ -119,7 +121,7 @@ export default async function ProviderDetailPage(
   const shouldOfferFirstCrawl = canCrawl && hasListing && provider.crawlableCampCount === 0;
 
   // Fetch crawl site hints + provider proposals
-  const [siteHints, providerChangeProposals, careDrafts, waitingOn] = await Promise.all([
+  const [siteHints, providerChangeProposals, careDrafts, waitingOn, branches] = await Promise.all([
     auth.access.isAdmin ? getProviderEditorSiteHints(provider.domain) : undefined,
     getPendingProviderChangeProposals(providerId),
     // Only to know whether the prepared drafts are waiting. CareDrafts loads its own.
@@ -129,7 +131,12 @@ export default async function ProviderDetailPage(
       console.error('[admin/providers] recordWaiting failed:', err);
       return { flags: 0, corrections: [] };
     }),
+    // Other community branches on the same website, only in areas this viewer covers.
+    getVisibleProviderBranches(provider, auth.access.isAdmin ? null : auth.access.communities),
   ]);
+  const addBranchHref = auth.access.isAdmin && !provider.archivedAt && isProviderDomain(provider.domain)
+    ? `/admin/providers/new?branchOf=${encodeURIComponent(provider.id)}`
+    : null;
   const fieldTimeline = await getProviderFieldTimeline(providerId).catch(() => ({}));
 
   const avgConfPct = provider.avgConfidence != null
@@ -177,6 +184,7 @@ export default async function ProviderDetailPage(
                 </span>
               )}
             </div>
+            <ProviderBranches communitySlug={provider.communitySlug} branches={branches} addBranchHref={addBranchHref} />
           </div>
           {/* The same place as a camp's crawl. A provider crawls several camps, with choices, so this opens that section. */}
           {crawlableCamps > 0 && (

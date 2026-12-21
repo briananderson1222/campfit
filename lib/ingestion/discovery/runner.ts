@@ -13,7 +13,7 @@
  * It NEVER creates a Provider — onboarding is a separate, human-triggered action
  * (approveProviderCandidate). The returned summary is the AC1 evidence surface.
  */
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 import { getPool } from "@/lib/db";
 import { classifyCandidate, normalizeDomain, normalizeName, type DedupeTarget } from "./dedupe";
@@ -59,7 +59,7 @@ export interface RunDiscoveryOptions {
   expectedCount?: number;
   /** Dry run with no database: boundary and in-run duplicate checks only. */
   offline?: boolean;
-  pool?: Pool;
+  pool?: Pool | PoolClient;
 }
 
 interface DedupeState {
@@ -189,7 +189,7 @@ export async function runDiscovery(
 async function loadDedupeState(
   source: DiscoverySource,
   candidates: RawProviderCandidate[],
-  pool: Pool,
+  pool: Pool | PoolClient,
   bootstrap: boolean,
 ): Promise<DedupeState> {
   // Production already has the queue. Only local callers may bootstrap legacy databases.
@@ -201,11 +201,15 @@ async function loadDedupeState(
   const providers = await listProviderDedupeTargets(source.communitySlug, pool);
   const queued = await listPendingCandidateDedupeTargets(source.communitySlug, pool);
 
-  // Provider domains are unique across areas. Never attach names or IDs
-  // from another moderator's territory to a local suggestion.
+  // A domain another area's provider uses is covered: never attach names or
+  // IDs from another moderator's territory to a local suggestion. A
+  // multi-city provider with its own branch here is matched against that
+  // local branch instead (the `providers` targets above).
   const domains = candidates.map(c => normalizeDomain(c.websiteUrl)).filter(Boolean);
   const coveredDomains = new Set((await pool.query<{ domain: string }>(
-    `SELECT domain FROM "Provider" WHERE "communitySlug" <> $1 AND domain = ANY($2::text[])
+    `SELECT domain FROM "Provider" p WHERE p."communitySlug" <> $1 AND p.domain = ANY($2::text[])
+       AND NOT EXISTS (SELECT 1 FROM "Provider" l WHERE l."communitySlug" = $1
+         AND l.domain = p.domain AND l."archivedAt" IS NULL)
      UNION SELECT domain FROM "ProviderCandidate" WHERE "communitySlug" <> $1
        AND domain = ANY($2::text[]) AND status = 'PENDING'`, [source.communitySlug, domains],
   )).rows.map(row => row.domain));

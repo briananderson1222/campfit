@@ -141,13 +141,15 @@ export async function onboardProviderCandidate(
       throw new CandidateContextConflict('Candidate context changed. Refresh before reviewing it.');
     }
     if (domain) await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`onboard:${domain}`]);
-    const existing = domain ? await findProviderByDomain(domain, client) : null;
+    // A multi-city provider has a branch per community: link this
+    // community's own branch, never another community's.
+    const existing = domain ? await findProviderByDomain(domain, client, { communitySlug: candidate.communitySlug }) : null;
 
     let providerId: string;
     let providerSlug: string;
     let providerCreated: boolean;
 
-    if (existing && existing.communitySlug !== candidate.communitySlug) throw new CandidateContextConflict('This site is already assigned to another community. Ask an administrator to check its coverage.');
+    if (existing && existing.communitySlug !== candidate.communitySlug) throw new CandidateContextConflict('This site is already assigned to another community. Ask an administrator to add a branch for this community.');
     if (existing) {
       providerId = existing.id;
       providerSlug = existing.slug;

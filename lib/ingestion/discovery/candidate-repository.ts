@@ -72,7 +72,7 @@ export const PROVIDER_CANDIDATE_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS "ProviderCandidate_aggregatorSourceId_idx" ON "ProviderCandidate"("aggregatorSourceId");
 `;
 
-export async function ensureProviderCandidateSchema(pool: Pool = getPool()): Promise<void> {
+export async function ensureProviderCandidateSchema(pool: Pool | PoolClient = getPool()): Promise<void> {
   // Even ADD COLUMN IF NOT EXISTS takes an exclusive lock. Avoid blocking
   // a normal discovery run behind staff reading an already migrated queue.
   const { rows } = await pool.query(`
@@ -147,7 +147,7 @@ export interface EnqueueCandidateInput {
 /** Onboarded providers in a community, as dedupe targets (name + domain). */
 export async function listProviderDedupeTargets(
   communitySlug: string,
-  pool: Pool = getPool(),
+  pool: Pool | PoolClient = getPool(),
 ): Promise<DedupeTarget[]> {
   const { rows } = await pool.query<{ id: string; name: string; domain: string | null }>(
     `SELECT id, name, domain FROM "Provider"
@@ -160,7 +160,7 @@ export async function listProviderDedupeTargets(
 /** Already-queued PENDING candidates in a community, as dedupe targets. */
 export async function listPendingCandidateDedupeTargets(
   communitySlug: string,
-  pool: Pool = getPool(),
+  pool: Pool | PoolClient = getPool(),
 ): Promise<DedupeTarget[]> {
   const { rows } = await pool.query<{ id: string; name: string; domain: string | null }>(
     `SELECT id, name, domain FROM "ProviderCandidate"
@@ -178,7 +178,7 @@ export async function listPendingCandidateDedupeTargets(
  */
 export async function enqueueCandidate(
   input: EnqueueCandidateInput,
-  pool: Pool = getPool(),
+  pool: Pool | PoolClient = getPool(),
 ): Promise<ProviderCandidateRow> {
   const { rows } = await pool.query<ProviderCandidateRow>(
     `INSERT INTO "ProviderCandidate"

@@ -85,7 +85,9 @@ it.each(sessionDraftSources.map((s) => [s.communitySlug, s] as const))(
         registrationStatus: 'UNKNOWN',
         lastVerifiedAt: null,
       });
-      expect(camp.notes).toContain('December 20, 2026');
+      expect(camp.notes).toContain(new Date(draft.checkedOn).toLocaleDateString('en-US', {
+        month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+      }));
       const sessions = await db.query(
         `SELECT s.label,to_char(s."startDate",'YYYY-MM-DD') AS "startDate",to_char(s."endDate",'YYYY-MM-DD') AS "endDate",
           s."startTime",s."endTime",s."earlyDropOff",s."latePickup",s."minGrade",s."maxGrade",p.amount::float AS amount,p.unit,p.label AS "priceLabel"

@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { RecordFilters } from '@/components/admin/record-filters';
+import { isProviderDomain } from '@/lib/admin/onboarding-validation';
 import { areaName } from '@/lib/communities';
 import { useListHistory } from '@/lib/use-list-history';
 import { useMemo, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, GitBranch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProviderWithStats } from '@/lib/types';
 
@@ -43,6 +44,18 @@ export function ProvidersTable({
     () => ['ALL', ...Array.from(new Set(providers.map((provider) => provider.communitySlug).filter(Boolean)))],
     [providers],
   );
+
+  // Multi-city providers: the other community branches on the same domain.
+  // Built only from the rows this viewer was given, so a branch in an area
+  // they do not cover is never counted or named.
+  const branchesByDomain = useMemo(() => {
+    const map = new Map<string, ProviderWithStats[]>();
+    for (const provider of providers) {
+      if (!isProviderDomain(provider.domain)) continue;
+      map.set(provider.domain, [...(map.get(provider.domain) ?? []), provider]);
+    }
+    return map;
+  }, [providers]);
 
   const filteredProviders = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -159,6 +172,25 @@ export function ProvidersTable({
                     <p className="mt-0.5 text-xs text-bark-300">
                       {Array.from(new Set([provider.city, areaName(provider.communitySlug)].filter(Boolean))).join(' · ')}
                     </p>
+                    {(() => {
+                      const others = (provider.domain ? branchesByDomain.get(provider.domain) ?? [] : [])
+                        .filter(other => other.id !== provider.id && other.communitySlug !== provider.communitySlug);
+                      if (!others.length) return null;
+                      return (
+                        <p className="mt-1 flex flex-wrap gap-1">
+                          {others.map(other => (
+                            <Link
+                              key={other.id}
+                              href={`/admin/providers/${other.id}`}
+                              title={`Branch in ${areaName(other.communitySlug)}`}
+                              className="inline-flex items-center gap-1 rounded-full border border-pine-300 px-1.5 py-0.5 text-[11px] font-semibold text-pine-700 hover:bg-pine-50"
+                            >
+                              <GitBranch className="h-3 w-3" aria-hidden /> {areaName(other.communitySlug)}
+                            </Link>
+                          ))}
+                        </p>
+                      );
+                    })()}
                   </td>
                   <td className="hidden px-4 py-3 md:table-cell">
                     {provider.domain ? (

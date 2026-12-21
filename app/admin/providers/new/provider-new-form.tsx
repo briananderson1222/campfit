@@ -4,16 +4,24 @@ import { areaName, staffAreas } from '@/lib/communities';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, Loader2 } from 'lucide-react';
-import { isValidHttpUrl } from '@/lib/admin/onboarding-validation';
+import { Check, GitBranch, Loader2 } from 'lucide-react';
+import { isValidHttpUrl, parseDomain, isProviderDomain } from '@/lib/admin/onboarding-validation';
 
-type ExistingProvider = { id: string; name: string; slug: string };
+type ExistingProvider = { id: string; name: string; slug: string; communitySlug?: string; canAddBranch?: boolean };
 
-export function NewProviderForm({ communities }: { communities?: string[] }) {
+/** The provider a new community branch starts from (admin only). */
+export interface BranchSource {
+  id: string;
+  name: string;
+  communitySlug: string;
+  domain: string;
+}
+
+export function NewProviderForm({ communities, branch }: { communities?: string[]; branch?: BranchSource }) {
   const defaultCommunitySlug = communities?.[0] ?? 'denver';
   const router = useRouter();
   const [form, setForm] = useState({
-    name: '',
+    name: branch?.name ?? '',
     websiteUrl: '',
     crawlRootUrl: '',
     city: '',
@@ -22,7 +30,7 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
     contactEmail: '',
     contactPhone: '',
     notes: '',
-    communitySlug: defaultCommunitySlug,
+    communitySlug: branch ? '' : defaultCommunitySlug,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,9 +39,10 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
 
   const websiteUrlValid = isValidHttpUrl(form.websiteUrl.trim() || null);
   const crawlRootUrlValid = isValidHttpUrl(form.crawlRootUrl.trim() || null);
-  const canSubmit = Boolean(form.name.trim()) && websiteUrlValid && crawlRootUrlValid;
+  const domainMatches = !branch || parseDomain(form.websiteUrl.trim()) === branch.domain;
+  const canSubmit = Boolean(form.name.trim() && form.communitySlug) && websiteUrlValid && domainMatches && crawlRootUrlValid;
 
-  async function submit() {
+  async function submit(branchOf: string | null = branch?.id ?? null) {
     if (!canSubmit) return;
     setSaving(true);
     setError(null);
@@ -54,6 +63,7 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
           contactPhone: form.contactPhone.trim() || null,
           notes: form.notes.trim() || null,
           communitySlug: form.communitySlug.trim() || defaultCommunitySlug,
+          ...(branchOf ? { branchOf } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -69,7 +79,15 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
               id: data.existingProviderId,
               name: data.existingProviderName,
               slug: data.existingProviderSlug,
+              communitySlug: data.existingCommunitySlug,
+              canAddBranch: data.canAddBranch === true,
             });
+          } else if (branchOf && data?.error) {
+            // This community archived its branch. Point at it to restore.
+            setError(data.error);
+            if (data.archivedProviderId) {
+              setExistingProvider({ id: data.archivedProviderId, name: data.archivedProviderName, slug: '' });
+            }
           } else {
             setDuplicateDomain(true);
           }
@@ -100,16 +118,20 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
         <Field label="Community">
           <select aria-label="Community" className="w-full rounded-lg border border-cream-300 px-3 py-2 text-sm"
             value={form.communitySlug} onChange={e => setForm({ ...form, communitySlug: e.target.value })}>
+            {branch && <option value="" disabled>Choose a community</option>}
             {(communities ?? staffAreas()).map(slug => <option key={slug} value={slug}>{areaName(slug)}</option>)}
           </select>
         </Field>
-        <Field label="Website URL">
+        <Field label="Website URL" required={!!branch}>
           <input
             value={form.websiteUrl}
             onChange={(event) => setForm((current) => ({ ...current, websiteUrl: event.target.value }))}
             className="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm"
-            placeholder="https://..."
+            placeholder={branch ? `https://${branch.domain}/…` : "https://..."}
           />
+          {branch && websiteUrlValid && !domainMatches && (
+            <p className="mt-1 text-xs text-bark-500">Use a page on {branch.domain}</p>
+          )}
           {!websiteUrlValid && (
             <p className="mt-1 text-xs text-red-600">Must be a valid http(s) URL</p>
           )}
@@ -172,12 +194,29 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
 
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       {existingProvider && (
-        <p className="mt-4 text-sm text-amber-700">
-          Provider &quot;{existingProvider.name}&quot; already exists →{' '}
-          <Link href={`/admin/providers/${existingProvider.id}`} className="font-semibold underline">
-            open it
-          </Link>
-        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-amber-700">
+          <span>
+            Provider &quot;{existingProvider.name}&quot; already exists
+            {existingProvider.communitySlug && existingProvider.communitySlug !== form.communitySlug
+              ? ` in ${areaName(existingProvider.communitySlug)}` : ''} →{' '}
+            <Link href={`/admin/providers/${existingProvider.id}`} className="font-semibold underline">
+              open it
+            </Link>
+          </span>
+          {existingProvider.canAddBranch && (
+            <button
+              type="button"
+              onClick={() => submit(existingProvider.id)}
+              disabled={saving}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-pine-400 px-3 py-1 text-sm font-semibold text-pine-700 hover:bg-pine-50 disabled:opacity-50"
+            >
+              <GitBranch className="h-4 w-4" aria-hidden /> Add a {areaName(form.communitySlug)} branch
+            </button>
+          )}
+          {isProviderDomain(parseDomain(form.websiteUrl)) && !existingProvider.canAddBranch && existingProvider.communitySlug && existingProvider.communitySlug !== form.communitySlug && (
+            <span className="text-bark-400">An administrator can add a branch for this community.</span>
+          )}
+        </div>
       )}
       {duplicateDomain && (
         <p className="mt-4 text-sm text-amber-700">
@@ -185,15 +224,20 @@ export function NewProviderForm({ communities }: { communities?: string[] }) {
         </p>
       )}
 
-      <div className="mt-5 flex items-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <button
-          onClick={submit}
+          onClick={() => submit()}
           disabled={saving || !canSubmit}
           className="inline-flex items-center gap-2 rounded-xl bg-pine-600 px-4 py-2 text-sm font-semibold text-cream-50 transition-colors hover:bg-pine-700 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-          Create provider
+          {branch ? (form.communitySlug ? `Create ${areaName(form.communitySlug)} branch` : 'Create branch') : 'Create provider'}
         </button>
+        {branch && (
+          <span className="inline-flex items-center gap-1 text-xs text-bark-400">
+            <GitBranch className="h-3 w-3" aria-hidden /> Branch of {branch.name} · {areaName(branch.communitySlug)}
+          </span>
+        )}
       </div>
     </div>
   );

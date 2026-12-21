@@ -34,3 +34,5 @@ Tests: `tests/unit/session-drafts.test.ts` covers the rules, `tests/unit/session
 ## December 2026 release
 
 The one-time public catalog batch in `scripts/communities-2027.ts` uses the same validated records and listing writer as the staff tools. It imports only new providers and listings. A matching candidate, provider or listing, even an archived one, prevents replacement. Ten programs with unresolved source details remain for staff review. New listings retain unknown registration and placeholder confidence. Pending dates remain blank. The batch also adds the four partial district calendars where no revision exists. The release marker prevents a later deploy from undoing staff edits.
+
+The December 21 follow-up uses an explicit list of reviewed program slugs. Each program runs once on both new and existing installations. It can reuse an exact local provider or create a local branch. An archived provider, unresolved local lead or conflicting listing blocks import and leaves a reason in the deploy log. The release records skips and never overwrites later staff decisions. Three Albuquerque leads with incomplete details go through discovery for review only.
