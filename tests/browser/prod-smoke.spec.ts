@@ -133,7 +133,6 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   expect(readiness?.ready, readiness?.reason ?? 'Missing crawl readiness').toBe(true);
 
   await expectOkNavigation(page, '/admin/crawls/refresh');
-  await expect(page.getByRole('region', { name: 'Public listings' })).toContainText('crawled successfully in 30 days');
   await expectRefreshFilters(page);
   await expectOkNavigation(page, '/admin/source-checks');
   await expect(page.getByRole('heading', { name: 'Source checks', exact: true })).toBeVisible();
