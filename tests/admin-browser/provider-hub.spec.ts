@@ -296,7 +296,7 @@ test('mobile catalog checks show the evidence and open the affected camp without
   const db = getTestPool();
   try {
     await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","applicationUrl","directoryStatus","campType",category,"lastVerifiedAt")
-      VALUES ('dated-dance','dated-dance','Dated Dance','denver','https://studio.example/camps','https://studio.example/booking?date=08/10/21','PUBLISHED','SUMMER_DAY','ARTS','2026-12-19T04:07:06Z')`);
+      VALUES ('dated-dance','dated-dance','Dated Dance','denver','https://studio.example/camps','https://studio.example/booking?date=08/10/21','PUBLISHED','SUMMER_DAY','ARTS','2026-12-19T04:07:06Z'::timestamptz)`);
     await login(page,'admin','/admin/source-checks');
     await page.locator('details#catalog summary').click();
     await page.getByRole('button',{name:/Old booking links/}).click();
