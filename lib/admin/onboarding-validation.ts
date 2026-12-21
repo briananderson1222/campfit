@@ -42,3 +42,11 @@ export function parseDomain(url?: string | null): string | null {
     return null;
   }
 }
+
+// A booking platform, social profile or school platform can serve unrelated operators.
+const sharedHosts =
+  /(^|\.)(active\.com|activecommunities\.com|activityhero\.com|amilia\.com|campbrainregistration\.com|campminder\.com|campsite\.camp|campmanagement\.com|campdoc\.com|facebook\.com|google\.com|instagram\.com|jackrabbitclass\.com|jumbula\.com|myvscloud\.com|register\.communitypass\.net|signupgenius\.com|teamsideline\.com|hisawyer\.com|eventbrite\.com|humanitix\.com|wixsite\.com|wordpress\.com)$/;
+
+export function isProviderDomain(domain: string | null): domain is string {
+  return !!domain && !sharedHosts.test(domain);
+}

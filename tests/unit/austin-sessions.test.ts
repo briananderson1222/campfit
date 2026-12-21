@@ -23,7 +23,8 @@ describe("Austin 2027 sessions", () => {
     const sites = new Map(leads.map(l => [l.name, l.websiteUrl]));
     for (const l of listings) {
       expect(sites.get(l.provider), l.slug).toBe(l.site);
-      expect(l).toMatchObject({ communitySlug: "austin", state: "TX", checkedOn: "2026-12-20" });
+      expect(l).toMatchObject({ communitySlug: "austin", state: "TX" });
+      expect(["2026-12-20", "2026-12-21"], l.slug).toContain(l.checkedOn);
       expect(directory.includes("austin", l.city), l.city).toBe(true);
       expect(l.slug).toMatch(/^austin-[a-z0-9-]+$/);
       expect(l.slug).not.toMatch(/20\d\d/);
@@ -159,5 +160,82 @@ describe("Austin 2027 sessions", () => {
     }
     expect(listings.filter(l => l.provider === "Cordovan Art School").map(l => l.city))
       .toEqual(expect.arrayContaining(["Cedar Park", "Georgetown", "Austin", "Round Rock"]));
+  });
+
+  it("lists the Nike camps that publish 2027 sessions, each at its own venue with its own hours and fee", () => {
+    const nike = listings.filter(l => l.provider === "US Sports Camps (Nike Sports Camps)");
+    expect(nike.map(l => [l.slug, l.city, l.zip, l.minAge, l.maxAge])).toEqual([
+      ["austin-nike-basketball-camp-kathy-manning", "Austin", "78729", 5, 15],
+      ["austin-nike-basketball-camp-central-texas-fieldhouse", "Buda", "78610", 7, 15],
+      ["austin-nike-basketball-camp-southwestern-university", "Georgetown", "78626", 7, 14],
+      ["austin-nike-soccer-camp-westlake", "Austin", "78733", 5, 16],
+      ["austin-nike-soccer-camp-austin-peace-academy", "Austin", "78723", 7, 14],
+      ["austin-nike-volleyball-camp-westlake", "Austin", "78746", 9, 16],
+      ["austin-nike-volleyball-camp-southwestern-university", "Georgetown", "78626", 10, 15],
+    ]);
+    for (const l of nike) {
+      expect(l.url, l.slug).toMatch(/^https:\/\/www\.ussportscamps\.com\//);
+      expect(l.note, l.slug).toMatch(/registration fee charged once per camper per season/);
+      for (const s of l.sessions) expect(s.price?.unit, s.label).toBe("PER_SESSION");
+    }
+    expect(bySlug("austin-nike-basketball-camp-kathy-manning").sessions).toEqual([
+      expect.objectContaining({ startDate: "2027-06-07", endDate: "2027-06-10", startTime: "9:00 AM", endTime: "4:00 PM", price: expect.objectContaining({ amount: 429 }) }),
+    ]);
+    // Half and full day are separate sessions in the same two weeks.
+    expect(bySlug("austin-nike-soccer-camp-westlake").sessions.map(s => [s.startDate, s.endTime, s.price?.amount])).toEqual([
+      ["2027-06-14", "11:00 AM", 349], ["2027-06-14", "2:00 PM", 409], ["2027-07-12", "11:00 AM", 349], ["2027-07-12", "2:00 PM", 409],
+    ]);
+    // After care is Monday–Wednesday only; the one-morning clinics have none.
+    for (const s of bySlug("austin-nike-volleyball-camp-westlake").sessions)
+      expect(s.latePickup, s.label).toBe(s.label.includes("clinic") ? undefined : "5:00 PM");
+    expect(bySlug("austin-nike-basketball-camp-southwestern-university").note).toMatch(/June 1–4, 2027 runs Tuesday–Friday/);
+  });
+
+  it("keeps UT Longhorns camps on their published 2027 dates, with no price where UT has not set one", () => {
+    const tennis = bySlug("austin-longhorns-tennis-camp");
+    expect(dates(tennis)).toEqual([["2027-06-06", "2027-06-10"], ["2027-06-13", "2027-06-17"], ["2027-06-20", "2027-06-24"], ["2027-06-27", "2027-07-01"]]);
+    expect(tennis.sessions.every(s => !s.price && s.startTime === "8:00 AM" && s.endTime === "4:30 PM")).toBe(true);
+    expect(tennis.note).toMatch(/To Be Set at a Later Date/);
+    expect(bySlug("austin-longhorns-sports-medicine-camp").sessions).toEqual([
+      expect.objectContaining({ startDate: "2027-06-11", endDate: "2027-06-14", price: expect.objectContaining({ amount: 795 }) }),
+    ]);
+    const golf = bySlug("austin-longhorns-junior-girls-golf-camp");
+    expect([golf.minAge, golf.maxAge, ...dates(golf).flat()]).toEqual([9, 17, "2027-05-31", "2027-06-03", "2027-06-04", "2027-06-07"]);
+    for (const slug of ["austin-longhorns-tennis-camp", "austin-longhorns-sports-medicine-camp", "austin-longhorns-junior-girls-golf-camp"])
+      expect(bySlug(slug).address, slug).toBe("");
+  });
+
+  it("holds the national soccer camps to their 2027 weeks without a venue, ages or early-bird price", () => {
+    const real = bySlug("austin-real-madrid-foundation-soccer-camp");
+    const arsenal = bySlug("austin-arsenal-soccer-camp");
+    expect(dates(real)).toEqual([["2027-06-21", "2027-06-25"]]);
+    expect(dates(arsenal)).toEqual([["2027-07-12", "2027-07-16"]]);
+    for (const l of [real, arsenal]) {
+      expect([l.address, l.zip, l.minAge, l.maxAge], l.slug).toEqual(["", undefined, undefined, undefined]);
+      expect(l.sessions[0]).toMatchObject({ startTime: "8:00 AM", endTime: "2:00 PM" });
+      expect(l.sessions[0].price).toBeUndefined();
+      expect(l.note).toMatch(/2010–2021/);
+    }
+  });
+
+  it("books Bee Cave Arts morning and afternoon camps separately for kinder through grade 5", () => {
+    const spring = bySlug("austin-bee-cave-arts-spring-break-camp");
+    const winter = bySlug("austin-bee-cave-arts-new-year-art-camp");
+    expect(spring.sessions.map(s => [s.startDate, s.endDate, s.startTime, s.endTime, s.price?.amount])).toEqual([
+      ["2027-03-15", "2027-03-19", "9:00 AM", "12:00 PM", 280], ["2027-03-15", "2027-03-19", "12:30 PM", "3:30 PM", 280],
+    ]);
+    expect(winter).toMatchObject({ campType: "WINTER_BREAK", sessions: [expect.objectContaining({ startDate: "2027-01-04", endDate: "2027-01-05" })] });
+    expect(winter.sessions[0].price).toBeUndefined();
+    for (const l of [spring, winter]) expect(l).toMatchObject({ city: "Bee Cave", zip: "78738", minGrade: 0, maxGrade: 5 });
+  });
+
+  it("lists ten Camp Invention weeks and leaves unannounced district sites unmapped", () => {
+    const sites = listings.filter(l => l.provider === "Camp Invention");
+    expect(sites).toHaveLength(6);
+    expect(sites.map(l => l.sessions.map(s => s.price?.amount))).toEqual([
+      [350, 350, 350], [340], [355, 355], [315, 315], [325], [320],
+    ]);
+    for (const site of sites) expect(site).toMatchObject({ minGrade: 0, maxGrade: 6 });
+    expect(sites.filter(l => !l.address && !l.zip).map(l => l.city)).toEqual(["Leander", "Hutto"]);
   });
 });

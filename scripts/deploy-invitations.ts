@@ -1,4 +1,4 @@
-import { applyCommunityRelease } from './communities-2027';
+import { applyCommunityFollowUp, applyCommunityRelease, queueCommunityLeads } from './communities-2027';
 import { applyColoradoRelease, applyFrontRangeRelease } from './colorado-2027';
 // Apply the account and catalog migrations, even on installations with
 // historical migrations applied by hand. Record it in the normal ledger.
@@ -55,6 +55,8 @@ try {
   await applyColoradoRelease(pool,client);
   await applyFrontRangeRelease(pool,client);
   await applyCommunityRelease(client);
+  await applyCommunityFollowUp(client);
+  await queueCommunityLeads(client);
 } finally {
   client.release();
   await pool.end();

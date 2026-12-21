@@ -68,13 +68,15 @@ For Chabad Denver North, check these programs separately.
 
 ### Albuquerque and Austin camp programs
 
-Two opt-in sources list official camp pages checked on December 20, 2026: [Albuquerque](../data/discovery/albuquerque-camp-programs.json) (`albuquerque-camp-programs`) and [Austin](../data/discovery/austin-camp-programs.json) (`austin-camp-programs`). Each mixes free or low-cost city, YMCA and Boys & Girls Clubs programs with school, museum, STEM, arts and nature camps. Leads go to that area's review queue only. The notes on each lead are for staff and never become listing fields, schedules or prices. Many pages still show 2026. Never carry those dates or fees into 2027.
+Two opt-in sources list official camp pages checked December 20–21, 2026 in [Albuquerque](../data/discovery/albuquerque-camp-programs.json) (`albuquerque-camp-programs`) and [Austin](../data/discovery/austin-camp-programs.json) (`austin-camp-programs`). Each mixes free or low-cost city, YMCA and Boys & Girls Clubs programs with school, museum, STEM, arts and nature camps. Leads go to that area's review queue only. The notes on each lead are for staff and never become listing fields, schedules or prices. Many pages still show 2026. Never carry those dates or fees into 2027.
 
 Run `pnpm discover --source albuquerque-camp-programs --offline` to preview without a database. It checks the area boundary and duplicates within the file, and prints the same report each time. It cannot see existing providers, camps or past decisions. Run `--dry-run` against the database for that check, and omit both flags to queue leads for review. Neither source is allowed in the manual workflow.
 
 Programs whose pages already give 2027 details are prepared as drafts in `data/sessions/<area>-2027.json`, each tied to its lead. See [2027 session drafts](session-drafts.md) for the format, checks and staff steps. Those files hold the sourced dates, hours, prices and caveats; this page does not repeat them (for example, Ballet Austin's Junior Summer Intensive is June 7–18, 2027 at $1,345 for the two weeks).
 
-Albuquerque at a glance:
+The latest Albuquerque additions include two Nike swim sessions at UNM. Staff can review UNM Lobo Athletics, SOL Forest School and the Tuskegee Airmen chapter in **Drafts → Leads**. The Austin additions include Camp Invention, Nike Sports Camps, Longhorns, Real Madrid, Arsenal and Bee Cave Arts.
+
+Albuquerque at a glance
 
 - **Dated 2027 sessions:** Albuquerque Academy Think Summer (one six-week session, closure dates to be announced), Sandia Prep SummerPrep and Main Stage musicals, Championship Basketball Academy, Camp Invention (two Rio Rancho schools and Saint Therese), Learners Chess, BioPark spring break, and the Real Madrid Foundation (June 7–11, Kraemer Fields) and Arsenal (July 26–30, venue TBD, camp kit extra) soccer camps, plus January 4 school-day-off camps at Explora, the Nuclear Museum and the JCC, and Explora's January 18 and February 15 days.
 - **Dates pending:** [Rock 101 Summer Sessions](https://www.rock101nm.com/summer-session-details) (Young Guns, Old School) and [Summer FreeBirds](https://www.rock101nm.com/summer-free-birds) say the 2027 line-up is coming soon. Camp BioPark summer, City community center spring break, Stone Age spring break climbing camp, UNM Children's Campus and Redwood Literacy are also waiting on dates.
@@ -126,6 +128,14 @@ DDL. After merge, append the migration to `SCHEMA_FILES` ordered after 012.
 - `tests/unit/area-discovery-sources.test.ts` — the Albuquerque and Austin leads
   (area, distinct domains, notes without prices) and the offline dry run
   (no database, same report each time, refuses to write).
+
+## Multi-city providers
+
+For a provider operating in several communities, open **Providers → Add branch** on the existing record. Choose the new community and enter the provider’s local page on the same domain. Only global admins can add branches. Restore an archived branch before reusing it.
+
+- Each branch has its own camps, contact details, access, proposals and reviews. An admin or moderator can switch between their assigned branches using the community links.
+- The provider’s normalized website domain groups branches. Shared booking sites and social profiles cannot establish a branch. Website edits and proposals cannot move a provider onto an occupied domain.
+- Discovery and link intake match the local branch first. If the only match belongs to another community, ask an admin to add a branch.
 
 ## Links handed over by staff
 

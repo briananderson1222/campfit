@@ -42,7 +42,7 @@ describe.each(AREAS)("$key", ({ key, slug, city }) => {
     const first = await runDiscovery(source, { dryRun: true, offline: true, pool: noDatabase });
     const second = await runDiscovery(source, { dryRun: true, offline: true, pool: noDatabase });
     expect(second).toEqual(first);
-    expect(first.retrievedAt.toISOString()).toBe("2026-12-20T00:00:00.000Z");
+    expect(first.retrievedAt.toISOString()).toBe("2026-12-21T00:00:00.000Z");
     expect(first.communitySlug).toBe(slug);
     expect(first.enqueuedNew).toBe(first.discovered);
     expect(first.outcomes.every(o => !o.candidateId)).toBe(true);

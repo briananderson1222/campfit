@@ -52,7 +52,7 @@ vi.mock('@/lib/admin/access', async (importOriginal) => {
 
 import { evaluateAdminAccess } from '@/lib/admin/access';
 import { POST } from '@/app/api/admin/providers/route';
-import { createProvider, findProviderByDomain } from '@/lib/admin/provider-repository';
+import { createProvider, findProviderByDomain, listProviderBranches } from '@/lib/admin/provider-repository';
 
 const ADMIN_ACCESS = {
   access: {
@@ -330,4 +330,111 @@ describe('createProvider (regression: unchanged happy path)', () => {
     expect(provider.domain).toBe('direct-call.example');
     expect(await providerCount()).toBe(1);
   });
+});
+
+// ── Multi-city providers: explicit community branches ───────────────────────
+
+describe('community branches on POST /api/admin/providers', () => {
+  it('offers an admin a branch when the domain is in another community, and keeps the source untouched', async () => {
+    const denverId = await insertProvider({ name: 'YMCA Denver', domain: 'ymca-branch.example', communitySlug: 'denver' });
+
+    const blocked = await POST(postRequest({ name: 'YMCA Austin', websiteUrl: 'https://ymca-branch.example/austin', communitySlug: 'austin' }));
+    expect(blocked.status).toBe(409);
+    const offer = await blocked.json();
+    expect(offer).toMatchObject({ existingProviderId: denverId, existingCommunitySlug: 'denver', canAddBranch: true });
+
+    const res = await POST(postRequest({
+      name: 'YMCA Austin', websiteUrl: 'https://ymca-branch.example/austin', communitySlug: 'austin', branchOf: denverId,
+    }));
+    expect(res.status).toBe(201);
+    const created = await res.json();
+    expect(created).toMatchObject({ communitySlug: 'austin', domain: 'ymca-branch.example', branchOf: denverId });
+    expect(created.id).not.toBe(denverId);
+
+    const branches = await listProviderBranches('ymca-branch.example');
+    expect(branches.map(row => row.communitySlug).sort()).toEqual(['austin', 'denver']);
+    const { rows: [denver] } = await pool.query(`SELECT name, "communitySlug", "archivedAt" FROM "Provider" WHERE id = $1`, [denverId]);
+    expect(denver).toEqual({ name: 'YMCA Denver', communitySlug: 'denver', archivedAt: null });
+  });
+
+  it('prefers the local branch for domain lookups once branches exist', async () => {
+    const denverId = await insertProvider({ name: 'YMCA Denver', domain: 'ymca-lookup.example', communitySlug: 'denver' });
+    const austinId = await insertProvider({ name: 'YMCA Austin', domain: 'ymca-lookup.example', communitySlug: 'austin' });
+    expect((await findProviderByDomain('ymca-lookup.example', undefined, { communitySlug: 'austin' }))?.id).toBe(austinId);
+    expect((await findProviderByDomain('ymca-lookup.example', undefined, { communitySlug: 'denver' }))?.id).toBe(denverId);
+    // A community with no branch still sees the domain as taken (global block).
+    expect((await findProviderByDomain('ymca-lookup.example', undefined, { communitySlug: 'boulder' }))?.communitySlug)
+      .toMatch(/denver|austin/);
+
+    // A same-community duplicate names the local branch, not another community's.
+    const res = await POST(postRequest({ name: 'YMCA Austin 2', websiteUrl: 'https://ymca-lookup.example', communitySlug: 'austin' }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ existingProviderId: austinId, canAddBranch: false });
+  });
+
+  it('refuses a second branch in the same community', async () => {
+    const denverId = await insertProvider({ name: 'YMCA Denver', domain: 'ymca-dup.example', communitySlug: 'denver' });
+    await insertProvider({ name: 'YMCA Austin', domain: 'ymca-dup.example', communitySlug: 'austin' });
+    const res = await POST(postRequest({ name: 'YMCA Austin again', websiteUrl: 'https://ymca-dup.example', communitySlug: 'austin', branchOf: denverId }));
+    expect(res.status).toBe(409);
+    expect(await providerCount()).toBe(2);
+  });
+
+  it('keeps an archived decision in the target community', async () => {
+    const denverId = await insertProvider({ name: 'YMCA Denver', domain: 'ymca-arch.example', communitySlug: 'denver' });
+    const archivedId = await insertProvider({ name: 'YMCA Austin', domain: 'ymca-arch.example', communitySlug: 'austin', archivedAt: new Date() });
+    const res = await POST(postRequest({ name: 'YMCA Austin', websiteUrl: 'https://ymca-arch.example', communitySlug: 'austin', branchOf: denverId }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ archivedProviderId: archivedId });
+    expect(await providerCount()).toBe(2);
+  });
+
+  it('never lets a moderator add a branch, and still hides the other community', async () => {
+    const denverId = await insertProvider({ name: 'YMCA Denver', domain: 'ymca-mod.example', communitySlug: 'denver' });
+    mockAsModerator('austin');
+    const res = await POST(postRequest({ name: 'YMCA Austin', websiteUrl: 'https://ymca-mod.example', communitySlug: 'austin', branchOf: denverId }));
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.existingProviderId).toBeUndefined();
+    expect(JSON.stringify(data)).not.toContain('YMCA Denver');
+
+    const plain = await POST(postRequest({ name: 'YMCA Austin', websiteUrl: 'https://ymca-mod.example', communitySlug: 'austin' }));
+    expect(plain.status).toBe(409);
+    expect(await plain.json()).toEqual({ error: 'A provider with this domain already exists' });
+    expect(await providerCount()).toBe(1);
+  });
+});
+
+it('serializes simultaneous requests for the same local branch', async () => {
+  const branchOf = await insertProvider({ name: 'Academy', domain: 'race.example' });
+  const request = () => POST(postRequest({
+    branchOf, name: 'Academy', communitySlug: 'albuquerque', websiteUrl: 'https://race.example/abq',
+  }));
+  const results = await Promise.all([request(), request()]);
+  expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+  expect(await providerCount()).toBe(2);
+});
+
+it('keeps a website proposal pending if approval would bypass branch creation', async () => {
+  const { approveProviderProposal, getProviderProposalForApproval } = await import('@/lib/admin/provider-repository');
+  await insertProvider({ name: 'Existing Denver', domain: 'existing.example' });
+  const providerId = await insertProvider({ name: 'New Austin', domain: 'austin.example', communitySlug: 'austin' });
+  const url = 'https://existing.example/austin';
+  const id = randomUUID();
+  await pool.query(`INSERT INTO "ProviderChangeProposal" (id,"providerId","sourceUrl","proposedChanges")
+    VALUES ($1, $2, $3, $4)`, [id, providerId, url, JSON.stringify({ websiteUrl: { old: null, new: url } })]);
+  const proposal = await getProviderProposalForApproval(id);
+  expect(proposal?.status).toBe('PENDING');
+  expect(await approveProviderProposal(id, proposal!, [['websiteUrl', url]], 'staff@example.test', null)).toBe(false);
+  expect((await getProviderProposalForApproval(id))?.status).toBe('PENDING');
+  expect((await findProviderByDomain('austin.example'))?.id).toBe(providerId);
+});
+
+it('does not group unrelated organizations that use one booking service', async () => {
+  const branchOf = await insertProvider({ name: 'Camp A', domain: 'events.humanitix.com' });
+  const input = { name: 'Camp B', communitySlug: 'austin', websiteUrl: 'https://events.humanitix.com/camp-b' };
+  const offer = await POST(postRequest(input));
+  expect(await offer.json()).toMatchObject({ canAddBranch: false });
+  expect((await POST(postRequest({ ...input, branchOf }))).status).toBe(400);
+  expect(await providerCount()).toBe(1);
 });

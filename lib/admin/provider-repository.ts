@@ -5,7 +5,7 @@ import { communityScopeSql } from './community-access';
 import type { ProviderChangeProposal } from './types';
 import { writeProviderChangeLogs } from './changelog-repository';
 import { isDeepStrictEqual } from 'node:util';
-import { parseDomain } from './onboarding-validation';
+import { parseDomain, isProviderDomain } from './onboarding-validation';
 
 function db() {
   return getPool();
@@ -294,6 +294,16 @@ export async function approveProviderProposal(
       `SELECT * FROM "Provider" WHERE id = $1 AND "communitySlug" = $2 FOR UPDATE`,
       [proposal.providerId, proposal.communitySlug],
     );
+    // Proposal decisions must respect the same branch boundary as direct edits.
+    const website = entries.find(([field]) => field === 'websiteUrl');
+    const domain = website ? parseDomain(website[1] as string | null) : null;
+    if (domain && domain !== provider?.domain) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`onboard:${domain}`]);
+      if (await findProviderByDomain(domain, client)) {
+        await client.query('ROLLBACK');
+        return false;
+      }
+    }
     const stale = entries.some(([field]) => {
       const diff = proposal.proposedChanges?.[field];
       return diff && typeof diff === 'object' && 'old' in diff && !isDeepStrictEqual(provider?.[field], diff.old);
@@ -313,8 +323,7 @@ export async function approveProviderProposal(
       return false;
     }
     const updates = [...entries];
-    const website = entries.find(([field]) => field === 'websiteUrl');
-    if (website) updates.push(['domain', parseDomain(website[1] as string | null)]);
+    if (website) updates.push(['domain', domain]);
     const assignments = updates.map(([key], index) => `"${key}" = $${index + 2}`).join(', ');
     await client.query(
       `UPDATE "Provider" SET ${assignments}, "updatedAt" = now() WHERE id = $1`,
@@ -391,24 +400,152 @@ type CreateProviderInput = {
 /**
  * Finds a non-archived Provider whose normalized domain matches `domain`
  * (see `parseDomain`) — used by `POST /api/admin/providers` to block
- * duplicate-domain manual creates (campfit#90 R2/AC2), mirroring
- * `onboard-url/route.ts`'s existing `SELECT id, name FROM "Provider" WHERE
- * domain = $1` dedupe lookup. Deliberately global (no community scoping) —
- * a domain match must block creation regardless of which community the
- * existing provider lives in. `communitySlug` is returned so the route can
- * decide whether the requester is allowed to see *which* provider matched
- * (see the route's 409 handling) without ever changing whether the match
- * blocks the create.
+ * duplicate-domain manual creates (campfit#90 R2/AC2). Deliberately global:
+ * a domain match blocks creation whichever community the existing provider
+ * lives in. `communitySlug` is returned so a caller can decide whether the
+ * requester may see *which* provider matched without changing whether the
+ * match blocks the create.
+ *
+ * A multi-city provider has one Provider row per community (a "branch"), all
+ * on the same domain. Pass `opts.communitySlug` to prefer that community's
+ * own branch: the local branch when there is one, otherwise the oldest
+ * branch anywhere, so the global block still holds. A caller that links
+ * records must still check the returned `communitySlug` before using the id.
  */
 export async function findProviderByDomain(
   domain: string,
   executor: Queryable = getPool(),
+  opts: { communitySlug?: string | null } = {},
 ): Promise<{ id: string; name: string; slug: string; communitySlug: string } | null> {
   const { rows } = await executor.query<{ id: string; name: string; slug: string; communitySlug: string }>(
-    `SELECT id, name, slug, "communitySlug" FROM "Provider" WHERE domain = $1 AND "archivedAt" IS NULL LIMIT 1`,
-    [domain],
+    `SELECT id, name, slug, "communitySlug" FROM "Provider"
+     WHERE domain = $1 AND "archivedAt" IS NULL
+     ORDER BY ("communitySlug" = $2) DESC NULLS LAST, "createdAt" ASC, id ASC
+     LIMIT 1`,
+    [domain, opts.communitySlug ?? null],
   );
   return rows[0] ?? null;
+}
+
+/** One community's Provider row on a shared domain. */
+export interface ProviderBranch {
+  id: string;
+  name: string;
+  slug: string;
+  communitySlug: string;
+  archivedAt: string | Date | null;
+}
+
+/**
+ * Every Provider row on a normalized domain, active branches first, oldest
+ * first. Archived rows are included only when asked: they are past
+ * decisions a new branch must not quietly undo.
+ */
+export async function listProviderBranches(
+  domain: string,
+  executor: Queryable = getPool(),
+  opts: { includeArchived?: boolean } = {},
+): Promise<ProviderBranch[]> {
+  const { rows } = await executor.query<ProviderBranch>(
+    `SELECT id, name, slug, "communitySlug", "archivedAt" FROM "Provider"
+     WHERE domain = $1 ${opts.includeArchived ? '' : 'AND "archivedAt" IS NULL'}
+     ORDER BY ("archivedAt" IS NULL) DESC, "createdAt" ASC, id ASC`,
+    [domain],
+  );
+  return rows;
+}
+
+/**
+ * The other community branches of a provider that a viewer may see. A
+ * branch in a community outside `visibleCommunities` is left out entirely —
+ * not even counted — so a moderator never learns another area's provider
+ * identities. `null` means every community (an admin).
+ */
+export async function getVisibleProviderBranches(
+  provider: { id: string; domain: string | null },
+  visibleCommunities: readonly string[] | null,
+  executor: Queryable = getPool(),
+): Promise<ProviderBranch[]> {
+  if (!isProviderDomain(provider.domain)) return [];
+  const branches = await listProviderBranches(provider.domain, executor);
+  return visibleProviderBranches(branches, provider.id, visibleCommunities);
+}
+
+/** Pure filter behind `getVisibleProviderBranches`. */
+export function visibleProviderBranches(
+  branches: ProviderBranch[],
+  providerId: string,
+  visibleCommunities: readonly string[] | null,
+): ProviderBranch[] {
+  return branches.filter(branch =>
+    branch.id !== providerId
+    && !branch.archivedAt
+    && (visibleCommunities === null || visibleCommunities.includes(branch.communitySlug)));
+}
+
+export type ProviderBranchRefusal =
+  /** The provider to branch from is gone, archived, or on another domain. */
+  | { ok: false; reason: 'source-missing' }
+  /** This community already has an active provider on the domain. */
+  | { ok: false; reason: 'local-exists'; provider: ProviderBranch }
+  /** Staff archived this community's provider on the domain. Restore it instead. */
+  | { ok: false; reason: 'archived-local'; provider: ProviderBranch }
+  /** The website has no domain to share. */
+  | { ok: false; reason: 'no-domain' };
+
+/**
+ * Whether a new branch of `sourceProviderId` may be added in `communitySlug`.
+ * Only one active provider per domain per community, and a community whose
+ * branch was archived keeps that decision until someone restores it.
+ */
+export function decideProviderBranch(input: {
+  branches: ProviderBranch[];
+  communitySlug: string;
+  sourceProviderId: string;
+}): { ok: true; source: ProviderBranch } | ProviderBranchRefusal {
+  const active = input.branches.filter(branch => !branch.archivedAt);
+  const local = active.find(branch => branch.communitySlug === input.communitySlug);
+  if (local) return { ok: false, reason: 'local-exists', provider: local };
+  const archived = input.branches.find(branch => branch.archivedAt && branch.communitySlug === input.communitySlug);
+  if (archived) return { ok: false, reason: 'archived-local', provider: archived };
+  const source = active.find(branch => branch.id === input.sourceProviderId);
+  if (!source) return { ok: false, reason: 'source-missing' };
+  return { ok: true, source };
+}
+
+/**
+ * Adds a community branch of a provider that already exists elsewhere on the
+ * same domain: a new, separate Provider row in `input.communitySlug`. Nothing
+ * is copied from or linked to the source row, so no camp, proposal or
+ * decision crosses communities. Serialized per domain with the same advisory
+ * lock every onboarding path takes, and re-checked under it.
+ */
+export async function createProviderBranch(
+  input: CreateProviderInput & { communitySlug: string },
+  sourceProviderId: string,
+  pool: Pool = getPool(),
+): Promise<{ ok: true; provider: Provider; source: ProviderBranch } | ProviderBranchRefusal> {
+  const domain = parseDomain(input.websiteUrl);
+  if (!isProviderDomain(domain)) return { ok: false, reason: 'no-domain' };
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`onboard:${domain}`]);
+    const branches = await listProviderBranches(domain, client, { includeArchived: true });
+    const decision = decideProviderBranch({ branches, communitySlug: input.communitySlug, sourceProviderId });
+    if (!decision.ok) {
+      await client.query('ROLLBACK');
+      return decision;
+    }
+    const provider = await createProvider(input, client);
+    await client.query('COMMIT');
+    return { ok: true, provider, source: decision.source };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 /**

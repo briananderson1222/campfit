@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getProvider, getProviderCamps, getProviderPendingProposals, updateProvider } from '@/lib/admin/provider-repository';
+import { getProvider, getProviderCamps, getProviderPendingProposals, listProviderBranches, updateProvider } from '@/lib/admin/provider-repository';
+import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getProviderCommunitySlug } from '@/lib/admin/community-access';
 import { writeProviderChangeLogs } from '@/lib/admin/changelog-repository';
@@ -29,6 +30,24 @@ export async function PATCH(request: Request, props: { params: Promise<{ provide
 
   const body = await request.json().catch(() => ({}));
   const current = await getProvider(params.providerId);
+  // A new website must not quietly put this provider on another provider's
+  // domain: in this community that is a duplicate, elsewhere it is a branch,
+  // which only the explicit create action adds.
+  if (current && body && typeof body === 'object' && 'websiteUrl' in body) {
+    const url = typeof body.websiteUrl === 'string' && body.websiteUrl.trim() ? body.websiteUrl.trim() : null;
+    const domain = parseDomain(url);
+    if (domain && domain !== current.domain) {
+      const others = (await listProviderBranches(domain)).filter(branch => branch.id !== current.id);
+      if (others.length) {
+        const local = others.find(branch => branch.communitySlug === current.communitySlug);
+        const visible = local ?? (auth.access.isAdmin ? others[0] : others.find(branch => auth.access.communities.includes(branch.communitySlug)));
+        return NextResponse.json({
+          error: local ? 'Another provider in this community already uses this website' : 'Another community\'s provider already uses this website',
+          ...(visible ? { existingProviderId: visible.id, existingProviderName: visible.name } : {}),
+        }, { status: 409 });
+      }
+    }
+  }
   const provider = await updateProvider(params.providerId, body);
   if (!provider) return NextResponse.json({ error: 'Not found or no valid fields' }, { status: 404 });
 

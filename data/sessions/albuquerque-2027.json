@@ -816,7 +816,7 @@
     "name": "Camp Invention at Joe Harris Elementary (Rio Rancho)",
     "url": "https://www.invent.org/program-search/camp-invention/nm62/13923",
     "calendar": "https://www.invent.org/program-search/camp-invention/nm62/13923",
-    "checkedOn": "2026-12-20",
+    "checkedOn": "2026-12-21",
     "city": "Rio Rancho",
     "state": "NM",
     "address": "2100 10th St SE",
@@ -850,7 +850,7 @@
     "name": "Camp Invention at Ernest Stapleton Elementary (Rio Rancho)",
     "url": "https://www.invent.org/program-search/camp-invention/nm62/11406",
     "calendar": "https://www.invent.org/program-search/camp-invention/nm62/11406",
-    "checkedOn": "2026-12-20",
+    "checkedOn": "2026-12-21",
     "city": "Rio Rancho",
     "state": "NM",
     "address": "3100 Stapleton Ave NE",
@@ -884,7 +884,7 @@
     "name": "Camp Invention at Saint Therese Catholic School",
     "url": "https://www.invent.org/program-search/camp-invention/nm62/13950",
     "calendar": "https://www.invent.org/program-search/camp-invention/nm62/13950",
-    "checkedOn": "2026-12-20",
+    "checkedOn": "2026-12-21",
     "city": "Albuquerque",
     "state": "NM",
     "address": "311 Shropshire Place NW",
@@ -1024,5 +1024,51 @@
     "note": "The page lists the spring camp as \"Dates: 2027 TBD\" at 275 USD, Monday–Friday 9:00 AM–noon during the APS Spring Break. It does not say which gym (Midtown, 4130 Cutler Ave NE, or North, 6200 Alameda Blvd NE) hosts it, or give ages, so no address or ages are set. Members get 10% off and siblings 10% off (not combinable). Full refund for cancellations 3 days before camp.",
     "datesPending": true,
     "sessions": []
+  },
+  {
+    "provider": "US Sports Camps (Nike Sports Camps)",
+    "site": "https://www.ussportscamps.com/destinations/new-mexico/albuquerque",
+    "communitySlug": "albuquerque",
+    "slug": "albuquerque-nike-swim-camp-unm",
+    "name": "Nike Swim Camp at the University of New Mexico",
+    "url": "https://www.ussportscamps.com/swim/nike/new-mexico-swim-camp",
+    "calendar": "https://www.ussportscamps.com/swim/nike/new-mexico-swim-camp",
+    "checkedOn": "2026-12-21",
+    "city": "Albuquerque",
+    "state": "NM",
+    "address": "300 Cornell Dr SE",
+    "zip": "87106",
+    "category": "SPORTS",
+    "campType": "SUMMER_DAY",
+    "description": "Competitive swimmers train with UNM coaches at Seidler Natatorium. June 1–4 is for ages 9–18 and June 7–10 is for ages 12–18. Bring a packed lunch.",
+    "note": "The 2027 overview lists Session I June 1–4 (Tuesday–Friday, ages 9–18) and Session II June 7–10 (Monday–Thursday, ages 12–18), each 319 USD, day camp 9:00 AM–3:00 PM with check-in 8:30–9:00 AM. An optional Starts & Turns clinic follows Session II on Friday June 11, 9:00 AM–3:00 PM, for 75 USD. Groups of five or more get 25 USD off each. The page adds a once-per-season registration fee without showing its amount.",
+    "minAge": 9,
+    "maxAge": 18,
+    "sessions": [
+      {
+        "label": "Session I (ages 9–18)",
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-04",
+        "startTime": "9:00 AM",
+        "endTime": "3:00 PM",
+        "price": {
+          "amount": 319,
+          "unit": "PER_SESSION",
+          "label": "4-day day camp"
+        }
+      },
+      {
+        "label": "Session II (ages 12–18)",
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-10",
+        "startTime": "9:00 AM",
+        "endTime": "3:00 PM",
+        "price": {
+          "amount": 319,
+          "unit": "PER_SESSION",
+          "label": "4-day day camp"
+        }
+      }
+    ]
   }
 ]

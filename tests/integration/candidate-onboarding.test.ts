@@ -256,3 +256,36 @@ describe("onboardProviderCandidate", () => {
     });
   });
 });
+
+describe("onboardProviderCandidate with multi-city branches", () => {
+  async function insertBranch(name: string, domain: string, communitySlug: string, createdAt: string) {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO "Provider" (name, slug, domain, "communitySlug", "createdAt")
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [name, `prov-${randomUUID()}`, domain, communitySlug, createdAt],
+    );
+    return rows[0].id;
+  }
+
+  it("links the candidate's own community branch, even when another community's branch is older", async () => {
+    await insertBranch("Sunbeam Austin", "sunbeam-branch.example", "austin", "2025-01-01T00:00:00Z");
+    const denverId = await insertBranch("Sunbeam Denver", "sunbeam-branch.example", "denver", "2026-01-01T00:00:00Z");
+    const candidate = await seedCandidate({ websiteUrl: "https://sunbeam-branch.example/camps" });
+
+    const result = await onboardProviderCandidate(candidate.id, { onboardedBy: ONBOARDED_BY }, pool);
+
+    expect(result).toMatchObject({ providerId: denverId, providerCreated: false });
+    expect(await providerCount()).toBe(2);
+  });
+
+  it("still refuses a domain only another community has, and names no provider", async () => {
+    await insertBranch("Sunbeam Austin", "sunbeam-only-austin.example", "austin", "2025-01-01T00:00:00Z");
+    const candidate = await seedCandidate({ websiteUrl: "https://sunbeam-only-austin.example" });
+
+    await expect(onboardProviderCandidate(candidate.id, { onboardedBy: ONBOARDED_BY }, pool))
+      .rejects.toThrow(/another community/);
+    await expect(onboardProviderCandidate(candidate.id, { onboardedBy: ONBOARDED_BY }, pool))
+      .rejects.not.toThrow(/Sunbeam Austin/);
+    expect(await providerCount()).toBe(1);
+  });
+});

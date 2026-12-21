@@ -47,8 +47,8 @@ function checkedPages(key: string, label: string, communitySlug: string, leads: 
     async discover() {
       return {
         candidates: leads.map(entry => ({ ...entry })),
-        discoveryQuery: "Official camp program pages checked December 20, 2026",
-        retrievedAt: new Date("2026-12-20T00:00:00.000Z"),
+        discoveryQuery: "Official camp program pages checked December 20–21, 2026",
+        retrievedAt: new Date("2026-12-21T00:00:00.000Z"),
       };
     },
   };

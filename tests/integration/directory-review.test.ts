@@ -128,6 +128,31 @@ it('keeps discovered program names private even with no proposals', async () => 
   expect(await getDraftStatus(result.newCampIds![0])).toBeDefined();
   expect(await getCampSlugs()).toHaveLength(2);
 });
+it('imports programs into the community’s own branch of a multi-city provider, never another community’s', async () => {
+  await setup();
+  const stub = {
+    name: 'Clay Camp', snippet: null, detailUrl: null, detailUrlExcerpt: null, detailUrlLocator: null,
+    sourceUrl: 'https://arts.example/boulder', excerpt: 'Clay Camp', nameExcerpt: 'Clay Camp',
+    locator: 'chars:0-9', nameLocator: 'chars:0-9',
+    sourceRef:
+      'traverse-snapshot:campfit-discovery%3Ahttps%3A%2F%2Ffixture.example%2Fprograms?url=https%3A%2F%2Ffixture.example%2Fprograms&sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&fetchedAt=2026-07-10T00%3A00%3A00.000Z',
+  };
+  const boulder = await storeDiscoveredPrograms({
+    domain: 'arts.example', name: 'Arts', url: 'https://arts.example/boulder', communitySlug: 'boulder', stubs: [stub],
+  });
+  expect(boulder).toMatchObject({ outcome: { providerId: 'c', providerCreated: false, created: 1 } });
+  const { rows } = await getTestPool().query(`SELECT "providerId","communitySlug" FROM "Camp" WHERE id = ANY($1)`, [boulder.newCampIds]);
+  expect(rows).toEqual([{ providerId: 'c', communitySlug: 'boulder' }]);
+
+  // A community with no branch gets no provider and no camp, and no name from elsewhere.
+  const austin = await storeDiscoveredPrograms({
+    domain: 'arts.example', name: 'Arts', url: 'https://arts.example/austin', communitySlug: 'austin', stubs: [stub],
+  });
+  expect(austin).toMatchObject({ status: 409 });
+  expect(JSON.stringify(austin)).not.toMatch(/Arts Center|Other/);
+  expect((await getTestPool().query(`SELECT 1 FROM "Provider" WHERE "communitySlug"='austin'`)).rowCount).toBe(0);
+  expect((await getTestPool().query(`SELECT 1 FROM "Camp" WHERE "communitySlug"='austin'`)).rowCount).toBe(0);
+});
 it('restores prior camp saves and keeps later saves, history and URLs intact', async () => {
   const rows = await setup();
   const version = (id: string) => rows.find((r) => r.id === id)!.version;
