@@ -1,3 +1,4 @@
+import { feedbackInvites } from '@/lib/parent-feedback-repository';
 import { Digest } from './digest';
 import { getFollows } from '@/lib/follow-repository';
 import { FollowedSearches } from '@/components/follows';
@@ -28,14 +29,16 @@ export default async function DashboardPage({searchParams}: {searchParams:Promis
   // their switches are off, and share one role lookup for this request.
   const viewer = lazyViewer(() => prepViewer(user));
   const campIds = savedCamps.map((saved) => saved.campId);
-  const [prep, care, registrationDates] = await Promise.all([
+  const [prep, care, registrationDates, feedbackCampIds] = await Promise.all([
     registrationPrepFor(campIds, viewer),
     careRulesFor(campIds, viewer),
     registrationTimelineFor(savedCamps.map((saved) => saved.camp), viewer),
+    savedCamps.some(s => s.selectedSessions?.length) ? feedbackInvites(user.id) : [],
   ]);
 
   return (
     <DashboardClient
+      feedbackCampIds={feedbackCampIds}
       initialSaves={savedCamps}
       household={typeof (await householdAccess(user)) !== "string"}
       care={care}

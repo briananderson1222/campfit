@@ -12,7 +12,7 @@ import { RunStatus } from '@/components/admin/queue-status';
 import { areaName } from '@/lib/communities';
 import { runOutcome } from '../crawls/camp-log-view';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, MessagesSquare } from 'lucide-react';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { activityLabels } from '@/lib/public-metrics';
@@ -287,6 +287,10 @@ export default async function AdminInsights({
               </div>
             ))}
           </div>
+          <p className="mb-4 flex items-center gap-2">
+            <MessagesSquare size={18} aria-hidden className="shrink-0 text-pine-600" />
+            <span>Camp feedback · Last 30 days · <strong>{activity.feedbackParents}</strong> accounts · <strong>{activity.feedbackCamps}</strong> camps</span>
+          </p>
           <details>
             <summary className="cursor-pointer font-semibold">All account metrics and referrals</summary>
             <dl className="my-4 grid gap-4 sm:grid-cols-3">

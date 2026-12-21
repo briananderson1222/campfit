@@ -71,6 +71,7 @@ import { sessionAvailabilityFor } from "@/lib/session-availability-repository";
 import { lazyViewer } from "@/lib/lazy-viewer";
 import { familyStaffing } from "@/lib/staffing";
 import { CampStaff } from "@/components/camp-staff";
+import { ParentFeedback } from "@/components/parent-feedback";
 
 export const dynamic = "force-dynamic";
 
@@ -618,6 +619,9 @@ export default async function CommunityDetailPage(
 
           {/* Only the family view: program lines and staffing, never a person's name. */}
           <CampStaff staffing={familyStaffing(camp)} />
+
+          {/* Families see a summary once five accounts have answered. */}
+          <ParentFeedback slug={camp.slug} area={camp.communitySlug} />
 
           {website && <Link prefetch={false} className="text-sm block text-center underline py-2" href={'/provider/'+encodeURIComponent(camp.id)}>Manage this listing</Link>}
           {/* Report */}

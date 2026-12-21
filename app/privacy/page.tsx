@@ -94,6 +94,11 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
+          "Parent feedback. We store your account ID, camp, year, answer, optional tags and attendance confirmation. Attendance is self-reported. We ask for no child details or comments. We count each account’s latest answer from this year or last. After five accounts answer, visitors see the total and percentage who would return. Tags appear after five accounts choose them. We keep names private and exclude answers from analytics. On a listed camp’s page, you can edit recent answers and remove older ones.",
+      },
+      {
+        kind: "p",
+        text:
           "Invitations. Anyone with your link can see the public camps you choose and an invitation code. When a new parent signs up through a referral, we associate the two account IDs and record when they signed up and when the reward is earned. Each friend who joins, verifies their email and saves a camp gives both families 5 more free saves, up to 25. The change in save limit may tell the inviter someone qualified. Staff see only totals, such as how many referrals qualified, never who invited whom. We do not show either family the other’s email, saved list, notes or registration activity. CampFit does not access your contacts.",
       },
       {
@@ -218,6 +223,7 @@ const sections: Section[] = [
         items: [
           "view and edit your saved camps and notes from your dashboard;",
           "remove individual saved camps;",
+          "change or remove your parent feedback on each camp page;",
           "manage or cancel your Premium subscription through Stripe’s billing portal; and",
           "unfollow searches and turn off registration alerts in Saved.",
         ],
