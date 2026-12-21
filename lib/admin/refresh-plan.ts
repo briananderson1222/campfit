@@ -10,7 +10,7 @@ import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
 import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
 import type { DatePage } from '@/lib/ingestion/date-discovery';
-import { announcedRefresh, canObserveFields, refreshWindow } from '@kontourai/directory';
+import { announcedRefresh, canObserveFields, planSourceCheck } from '@kontourai/directory';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
@@ -168,13 +168,17 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
           ['BLOCKED', 'AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'BROWSER_REQUIRED'].includes(
             problem,
           )))));
+  // The database can see a newly finished crawl after the planning clock
+  // was sampled. Defer only that source until the next snapshot.
+  const clockMismatch = !row.changed && lastAttempt !== null &&
+    (!Number.isSafeInteger(lastAttempt) || lastAttempt < 0 || lastAttempt > now);
   const hold = row.conflict
     ? 'Recheck changed or past evidence'
     : row.pending && !row.confirm
       ? 'Finish review'
       : !row.named
         ? 'Fix name'
-        : !row.valid || manual
+        : !row.valid || manual || clockMismatch
           ? 'Check source'
           : null;
   // Retry only an actual standard-read cutoff that can learn a larger
@@ -214,13 +218,25 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
   const interval = row.confirm ? 1 : managedRoutine ? 28 : selling && row.visible ? Math.min(selling, standardInterval) : standardInterval;
   // The SQL eligibility check is repeated under the pipeline's normal
   // safeguards. A source correction invalidates the old URL's cooldown.
-  const regular = refreshWindow({
+  const at = row.changed || clockMismatch ? null : lastAttempt;
+  const observed = row.completed?.getTime();
+  const limited = limitedRead(row.lastRead);
+  // A limited read consumes its cooldown, but cannot certify a full page.
+  // Keep the previous full observation when a later attempt failed.
+  const completed = at !== null && observed != null && observed >= 0 && observed <= at && !limited
+    ? observed : null;
+  const regular = planSourceCheck({
     now,
-    lastAttempt: row.changed ? null : lastAttempt,
+    allowed: !hold,
+    attempt: at === null ? null : {
+      at,
+      outcome: observed !== at ? 'failed' : limited ? 'partial' : 'complete',
+    },
+    completed,
+    requested: null,
     interval: retry ? day : interval * day,
     opening: urgent ? opens : undefined,
     cooldown: 2 * 3600000,
-    hold: !!hold,
   });
   // A limited or partial read must not postpone the facts it did not
   // confirm. Bounded to one extra full read, at least a day apart, only
@@ -354,7 +370,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     reviewFields: [...new Set(row.fields?.flat() ?? [])].sort(),
     conflict: row.conflict,
     recent: !!row.completed && row.completed.getTime() >= now - 30 * day,
-    limited: row.completed ? limitedRead(row.lastRead) : null,
+    limited: row.completed ? limited : null,
     completed: row.completed,
     tried: row.tried,
     problem: problem ? (failureReason(row.error!) ?? crawlResultLabels[problem]) : null,
