@@ -1,3 +1,4 @@
+import { addressPlaceholder } from './venue';
 import { denverDate, primaryCategory, primaryCampType, type Camp, type RegistrationStatus } from './types';
 import { listingZone } from './date-format';
 import { clockMinutes } from './ingestion/session-time';
@@ -117,6 +118,8 @@ export function publicAvailability(saved: Camp, now = new Date(), everySession =
     city: camp.city?.trim() ?? '',
     neighborhood: camp.neighborhood?.trim() ?? '',
     address: publicAddress(camp.address),
+    // The provider keeps this location private, so its exact point stays private too.
+    ...(addressPlaceholder(camp.address) === 'withheld' ? { latitude: null, longitude: null } : {}),
     // Old spreadsheet imports put bare flags in the family-facing notes.
     interestingDetails: /^(?:y|n|yes|no|tbd|n\/a)?$/i.test(camp.interestingDetails?.trim() ?? '')
       ? null : camp.interestingDetails,

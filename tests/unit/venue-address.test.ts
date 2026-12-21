@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addressIssues, addressRank, embeddedPlace, type VenueRecord } from '@/lib/venue-address';
-import { addressPlaceholder, pendingVenue, streetAddress } from '@/lib/venue';
+import { addressPlaceholder, mappableAddress, pendingVenue, streetAddress, WITHHELD_VENUE } from '@/lib/venue';
 import { venuePoint } from '@/lib/geo/venue-point';
 
 describe('pendingVenue', () => {
@@ -127,4 +127,25 @@ it('flags the 2027 Austin and Albuquerque seeds that name no venue, and only tho
 it('leaves search estimates as they were', () => {
   const base = { latitude: null, longitude: null, address: '', city: 'Denver', neighborhood: '', state: null, zip: '80206' };
   expect(venuePoint(base)?.via).toBe('zip');
+});
+
+describe('a location the provider keeps private', () => {
+  it('is a finished answer, not a gap or a pending venue', () => {
+    for (const address of [WITHHELD_VENUE, 'Address provided upon registration', 'Exact location shared with enrolled families.']) {
+      expect(addressPlaceholder(address)).toBe('withheld');
+      expect(streetAddress(address)).toBe(false);
+      expect(pendingVenue('Camp', 'Location to be announced', address)).toBe(false);
+      expect(addressIssues({ name: 'Camp', community: 'denver', city: 'Denver', address })).toEqual([]);
+    }
+    for (const address of ['Shared Space Studio', '12 Enrollment Way', 'Registration office', 'Location TBD'])
+      expect(addressPlaceholder(address)).not.toBe('withheld');
+  });
+
+  it('is never sent to a map or placed at an exact point', () => {
+    expect(mappableAddress(WITHHELD_VENUE)).toBe('');
+    expect(mappableAddress(' 1 Main St ')).toBe('1 Main St');
+    const camp = { latitude: 37.3, longitude: -107.9, address: WITHHELD_VENUE, city: 'Durango', neighborhood: '', state: 'CO', zip: null };
+    expect(venuePoint(camp)).toBeUndefined();
+    expect(venuePoint({ ...camp, zip: '81301' })?.via).toBe('zip');
+  });
 });

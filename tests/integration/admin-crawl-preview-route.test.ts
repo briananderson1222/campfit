@@ -53,7 +53,9 @@ beforeAll(async () => {
   await assertTestDatabase();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Another suite can leave camps behind, and these tests count every one.
+  await getTestPool().query(`TRUNCATE TABLE "Camp" CASCADE`);
   requireAdminAccessMock.mockReset();
   requireAdminAccessMock.mockResolvedValue(ADMIN_ACCESS);
 });

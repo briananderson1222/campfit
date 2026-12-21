@@ -1,3 +1,4 @@
+import { mappableAddress } from '@/lib/venue';
 import { communityTimeZone, directory } from '@/lib/communities';
 import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
 /**
@@ -75,7 +76,7 @@ export async function GET(request: Request, props: { params: Promise<{ slug: str
     uid: `campfit-${camp.id}-${s.id}@camp-scout-pied.vercel.app`,
     summary: calendarSessionTitle(camp.name, s),
     description,
-    location: camp.address || camp.city || "",
+    location: mappableAddress(camp.address) || camp.city || "",
     dtstart: toIcsDate(s.startDate),
     // ICS all-day DTEND is exclusive (day after end)
     dtend: exclusiveEndDate(s.startDate, s.endDate),

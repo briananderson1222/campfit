@@ -9,7 +9,7 @@ import { publicDateChecks } from "@/lib/session-date-checks";
 import { seasonSessions } from "@/lib/season-coverage";
 import { ProviderIcon } from "@/components/provider-icon";
 import { BackToResults } from "@/components/back-to-results";
-import { venueCity, venueLabel } from "@/lib/venue";
+import { mappableAddress, venueCity, venueLabel } from "@/lib/venue";
 import Link from "next/link";
 import { lunchSummary, scheduleSummary, sessionHours, sessionRateLabel } from "@/lib/public-availability";
 import { sessionGroups, sessionLength } from "@/lib/session-groups";
@@ -206,7 +206,7 @@ export default async function CommunityDetailPage(
             "@type": "Place",
             address: {
               "@type": "PostalAddress",
-              streetAddress: camp.address,
+              streetAddress: mappableAddress(camp.address) || undefined,
               addressLocality: venueCity(camp) || undefined,
               addressRegion: camp.state || stateFor(camp.communitySlug),
               addressCountry: "US",
@@ -253,6 +253,7 @@ export default async function CommunityDetailPage(
               <MapPin className="mt-0.5 w-4 h-4 shrink-0 text-pine-500" aria-hidden />
               <span className="min-w-0">
                 {camp.address || venueLabel(camp)}
+                {camp.address && !mappableAddress(camp.address) && venueLabel(camp) && ' · ' + venueLabel(camp)}
                 {camp.address && venueCity(camp) && /\d/.test(camp.address) && <>{" · "}<a className="whitespace-nowrap underline" target="_blank" rel="noreferrer"
                   href={'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' +
                     encodeURIComponent([camp.address,venueCity(camp),camp.state || stateFor(camp.communitySlug)].join(', '))}>Check drive time ↗</a></>}

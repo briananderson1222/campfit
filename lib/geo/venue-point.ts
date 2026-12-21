@@ -1,5 +1,5 @@
 import type { Camp } from '../types';
-import { venueCity } from '../venue';
+import { addressPlaceholder, venueCity } from '../venue';
 import { zipPoint, zipState, type VenuePoint, type ZipState } from './nearby';
 import points from './venue-points.json';
 
@@ -12,7 +12,8 @@ export function venuePoint(camp: Pick<Camp, 'city' | 'neighborhood' | 'state' | 
   const { latitude, longitude } = camp;
   const address = camp.address?.trim() ?? '';
   if (/\b(?:p\.?\s*o\.?\s+box|multiple locations|various locations)\b/i.test(address)) return;
-  if (latitude != null && longitude != null && Number.isFinite(latitude) && Number.isFinite(longitude) &&
+  // A private location never gives away its exact point. A recorded ZIP still gives an estimate.
+  if (addressPlaceholder(address) !== 'withheld' && latitude != null && longitude != null && Number.isFinite(latitude) && Number.isFinite(longitude) &&
       Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && (latitude || longitude)) {
     return { point: [latitude, longitude], via: 'venue' };
   }

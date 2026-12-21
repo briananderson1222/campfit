@@ -1,3 +1,4 @@
+import { mappableAddress } from '@/lib/venue';
 import { openingStart } from '@/lib/opening';
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import { communityTimeZone, directory } from '@/lib/communities';
@@ -103,7 +104,7 @@ export async function GET(request: Request) {
         `DTEND;VALUE=DATE:${exclusiveEndDate(s.startDate, s.endDate)}`,
         `SUMMARY:${escapeIcs(calendarSessionTitle(camp.name, s))}`,
         `DESCRIPTION:${escapeIcs(description)}`,
-        ...(camp.address ? [`LOCATION:${escapeIcs(camp.address)}`] : []),
+        ...(mappableAddress(camp.address) ? [`LOCATION:${escapeIcs(mappableAddress(camp.address))}`] : []),
         ...(website ? [`URL:${website}`] : []),
         "END:VEVENT"
       );
