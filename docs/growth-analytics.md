@@ -60,3 +60,9 @@ Counting rules:
 ## Migration 068
 
 `prisma/migrations/068_growth_activity.sql`: creates `"GrowthActivity"` (RLS on, no client access) and adds `"ParentReferral"."createdAt"` (nullable, default `now()`). The code works before it is applied: counts are skipped and windowed signups show "—". Add `068_growth_activity` to the release list in `scripts/deploy-invitations.ts` and `GrowthActivity` to its protected tables.
+
+## Admin work and coverage
+
+Work alerts show failures awaiting staff, items waiting over seven days and pending changes in the current community scope. The counts overlap. Each link opens the highest priority matching action without prefetching a review. Scheduled retries stay in Being handled. A complete, unchanged read of the current source is required before extending a routine check to 21 or 28 days. Review holds and the daily budget still apply.
+
+Insights follows correction reports opened in the last 30 days through review or dismissal. The coverage count uses distinct camps with reviewed reports and checks whether they are public with current or upcoming summer dates today. This does not establish which edit made a listing complete. Site-wide search actions stay admin-only. No new visitor identifiers are collected.

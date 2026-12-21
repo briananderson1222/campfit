@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { NextAction } from '@/app/admin/next-action';
 import { WorkBoard, type WorkBoardProps } from '@/app/admin/work-board';
 import { OperationOutcomes } from '@/app/admin/operation-outcomes';
 import { ageSummary, type WorkItem } from '@/lib/admin/work-queue';
@@ -250,6 +251,7 @@ it('states empty lanes plainly', () => {
 
 const metrics = (patch: Partial<OutcomeMetrics> = {}): OutcomeMetrics => ({
   days: 30,
+  coverage: { reports: 4, closed: 3, reviewed: 2, dated: 1 },
   recovery: { failing: 4, auto: 2, staff: 1, open: 1, since: new Date(Date.now() - 40 * day) },
   providers: {
     providers: 3,
@@ -264,6 +266,7 @@ const metrics = (patch: Partial<OutcomeMetrics> = {}): OutcomeMetrics => ({
 
 it('shows outcome denominators, partial periods and the token floor', () => {
   render(<OperationOutcomes metrics={metrics()} age={ageSummary([item(3), item(40), item(0, { since: null })])} quality={null} />);
+  expect(screen.getByTestId('metric-coverage').textContent).toContain('75% of 4 reports opened');
   expect(screen.getByTestId('metric-recovery').textContent).toContain('50% of 4 failing listings');
   expect(screen.getByTestId('metric-recovery').textContent).toContain('2 recovered automatically · 1 staff stepped in · 1 still failing');
   expect(screen.getByTestId('metric-repeat').textContent).toContain('1 of 3 providers with a failure');
@@ -295,4 +298,18 @@ it('hides model usage from moderators and never shows zero for missing data', ()
   expect(screen.getByTestId('metric-corrections').textContent).toContain('— No decisions');
   expect(screen.getByText('Nothing is waiting for staff.')).toBeTruthy();
   expect(screen.queryByText(/Review and extraction quality/)).toBeNull();
+});
+
+it('starts at the scoped decision and keeps schedule controls admin-only', () => {
+  const first = item(5, { urgent: true });
+  const { rerender } = render(<NextAction first={first} scheduled={false} admin={false} catalogCount={4} ready={1} />);
+  const next = within(screen.getByRole('region', { name: 'Next action' }));
+  expect(next.getByText(/Urgent · Start here/)).toBeTruthy();
+  expect(next.getByRole('link', { name: 'Review evidence' }).getAttribute('href')).toBe('/admin/changes/5?campId=c5');
+  expect(next.getByRole('link', { name: 'Review catalog findings' }).getAttribute('href')).toBe('/admin/source-checks#catalog');
+  expect(next.queryByRole('link', { name: 'Review schedule' })).toBeNull();
+  rerender(<NextAction scheduled={false} admin catalogCount={0} ready={0} />);
+  expect(next.getByRole('link', { name: 'Review schedule' }).getAttribute('href')).toBe('/admin/crawls#schedule');
+  rerender(<NextAction scheduled admin first={props().handled[0]} catalogCount={0} ready={0} />);
+  expect(screen.queryByRole('region', { name: 'Next action' })).toBeNull();
 });

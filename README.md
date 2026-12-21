@@ -124,4 +124,6 @@ Resend, GitHub Actions secrets, etc.).
 
 In Admin → Crawls → Refresh queue, open **Needs a current full read** for changed, missing, limited or stale evidence. A read log documents the provider page. Staff decisions remain in Source checks, scoped to the community and the exact reviewed revision. An observation cannot confirm a vacancy.
 
+Start in **Work**. The first action opens the most urgent decision in your communities, then the oldest. Choose **Review catalog findings** to open the evidence and apply fixes in **Source checks**. **Work**, **Insights**, **Refresh queue** and the system health report count full reads of the current provider page separately from partial checks and missing logs. Open a gap to inspect the listing. Availability still requires its own review.
+
 In **Manage schedule**, the optional planned spend is in US cents per scheduled listing batch. Clearing it keeps the existing priority and batch size. The planner rounds historical page costs up to microdollars and defers unpriced or unaffordable reads. Zero allows only zero-cost work. The queue shows the estimated reservation and skipped count. Actual token charges vary. Keep provider limits in force for hard billing limits. Separate date checks, manual reads and weekly sweeps retain their own limits.

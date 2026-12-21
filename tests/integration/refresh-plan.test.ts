@@ -87,8 +87,12 @@ it('requires independent consecutive evidence for one URL and protects priority 
   expect(plan([tries[0],tries[0]]).hold).toBeNull();
   expect(plan([tries[0],{...tries[1],url:url+'old'},tries[2]]).hold).toBeNull();
   expect(plan([tries[0],{...tries[1],error:'timeout:'},tries[2]]).hold).toBeNull();
-  const quiet={...row,error:null,attempts:tries.map(t=>({...t,status:'no_changes',error:null,skipped:'not_modified'}))};
+  const completed = new Date();
+  const quiet={...row,error:null,completed,tried:completed,
+    lastRead:{run:'3',url,model:'test',partial:false},attempts:tries.map(t=>({...t,status:'no_changes',error:null,skipped:'not_modified'}))};
   expect(planSource(quiet,Date.now()).interval).toBe(21);
+  expect(planSource({...quiet,lastRead:null},Date.now()).interval).toBe(14);
+  expect(planSource({...quiet,evidenceChanged:true},Date.now()).interval).toBe(14);
   expect(planSource({...quiet,interest:true},Date.now()).interval).toBe(7);
   expect(planSource({...quiet,opens:new Date()},Date.now()).interval).toBe(1);
 });

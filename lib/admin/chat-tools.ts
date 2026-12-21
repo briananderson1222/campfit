@@ -4,6 +4,7 @@ import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { directory, statewide } from '@/lib/communities';
 import { summerYear } from '@/lib/types';
+import { operationSummary } from './operations';
 import { coverageSummary, refreshPlan } from './refresh-plan';
 import { refreshAction, refreshEvidenceHref, refreshTarget } from './refresh-action';
 import { ageSummary, buildWork, kindQueues, kindTitles, type WorkItem } from './work-queue';
@@ -149,16 +150,14 @@ async function health(scope: string[] | undefined): Promise<ChatReport> {
     getRecentCrawlRuns(5, scope),
     getVerifiedCoverageMetric(scope),
   ]);
-  const cov = coverageSummary(plan);
-  const unreadable = plan.filter((r) => r.visible && !r.dates && r.watch.proof[0]?.error).length;
-  const failing = plan.filter((r) => r.problem).length;
+  const { coverage: cov, unreadable, failures: failing } = operationSummary(plan);
   const troubled = runs
     .map((run) => ({ run, outcome: runOutcome(run) }))
     .filter(({ run, outcome }) => run.status === 'FAILED' || outcome.failed > 0);
 
   const rows: Row[] = [];
   if (!enabled)
-    rows.push(row('Daily refresh is paused', 'Scheduled crawls will not run until it is turned back on', '/admin/crawls'));
+    rows.push(row('Daily refresh is paused', 'Scheduled crawls will not run until it is turned back on', scope ? '/admin/crawls' : '/admin/crawls#schedule'));
   for (const { run, outcome } of troubled.slice(0, 3))
     rows.push(
       row(
@@ -171,15 +170,15 @@ async function health(scope: string[] | undefined): Promise<ChatReport> {
         '/admin/crawls?runId=' + encodeURIComponent(run.id),
       ),
     );
-  if (failing) rows.push(row('Failing listings', plural(failing, 'listing') + ' with a crawl problem', '/admin/source-checks'));
+  if (failing) rows.push(row('Failing listings', plural(failing, 'listing') + ' with a crawl problem', '/admin/crawls/refresh?view=failed'));
   if (unreadable)
-    rows.push(row('Unreadable date pages', plural(unreadable, 'listing') + ' missing dates', '/admin/crawls/refresh?view=check'));
+    rows.push(row('Unreadable date pages', plural(unreadable, 'listing') + ' missing dates', '/admin/crawls/refresh?view=unreadable'));
 
   const incidents = (enabled ? 0 : 1) + troubled.length;
   const summary =
     `Daily refresh is ${enabled ? 'on' : 'paused'} for ${scopeLabel(scope)}. ` +
     (cov.public
-      ? `${pct(cov.recent, cov.public)} of ${plural(cov.public, 'public listing')} were read in 30 days; `
+      ? `${pct(cov.full, cov.public)} of ${plural(cov.public, 'public listing')} had a full page read in the last 30 days. `
       : 'No public listings; ') +
     `${plural(failing, 'listing')} failing` +
     (troubled.length ? ` and ${plural(troubled.length, 'recent crawl')} with errors.` : '. No recent crawl errors.');
@@ -188,7 +187,7 @@ async function health(scope: string[] | undefined): Promise<ChatReport> {
     metrics: [
       { label: 'Daily refresh', value: enabled ? 'On' : 'Paused' },
       { label: 'Public listings', value: String(cov.public) },
-      { label: 'Read in 30 days', value: pct(cov.recent, cov.public) },
+      { label: 'Full reads in 30 days', value: pct(cov.full, cov.public) },
       { label: 'With season dates', value: pct(cov.dated, cov.public) },
       { label: 'Verified', value: verified.total ? verified.pct + '%' : '—' },
       { label: 'Due now', value: String(cov.due) },
