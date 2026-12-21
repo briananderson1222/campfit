@@ -118,3 +118,10 @@ Resend, GitHub Actions secrets, etc.).
 - **`docs/contexts/*/CONTEXT.md`** — per-context architecture and language.
 - **`docs/adr/`**, **`docs/decisions/`** — architecture and content decision
   records.
+
+
+### Operating scheduled reads
+
+In Admin → Crawls → Refresh queue, open **Needs a current full read** for changed, missing, limited or stale evidence. A read log documents the provider page. Staff decisions remain in Source checks, scoped to the community and the exact reviewed revision. An observation cannot confirm a vacancy.
+
+In **Manage schedule**, the optional planned spend is in US cents per scheduled listing batch. Clearing it keeps the existing priority and batch size. The planner rounds historical page costs up to microdollars and defers unpriced or unaffordable reads. Zero allows only zero-cost work. The queue shows the estimated reservation and skipped count. Actual token charges vary. Keep provider limits in force for hard billing limits. Separate date checks, manual reads and weekly sweeps retain their own limits.

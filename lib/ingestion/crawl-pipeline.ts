@@ -1,3 +1,4 @@
+import { sourceWorkers } from '@kontourai/directory';
 /**
  * crawl-pipeline.ts — THE ONE orchestration seam (campfit#85, WS11 Slice 4).
  *
@@ -244,23 +245,6 @@ function withModelOverrideNote(model: string, requestedOverride: string | undefi
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-
-class Semaphore {
-  private slots: number;
-  private queue: (() => void)[] = [];
-  constructor(concurrency: number) { this.slots = concurrency; }
-  async run<T>(fn: () => Promise<T>): Promise<T> {
-    await new Promise<void>(resolve => {
-      if (this.slots > 0) { this.slots--; resolve(); }
-      else this.queue.push(resolve);
-    });
-    try { return await fn(); }
-    finally {
-      if (this.queue.length > 0) this.queue.shift()!();
-      else this.slots++;
-    }
-  }
-}
 
 /** A listing is not started with less than this left of a run's time: a read needs it to fetch, ask and save. */
 const TIME_TO_START_MS = 45_000;
@@ -646,7 +630,7 @@ async function runKnownCampStrategy(
   }
 
   const concurrency = Math.min(options.concurrency ?? 3, 10);
-  const semaphore = new Semaphore(concurrency);
+  const semaphore = sourceWorkers(concurrency);
 
   let globalIndex = 0;
 

@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ ran: false, reason: 'disabled' });
     }
 
-    const candidates = await scheduledTargets({priority:schedule.priority, batchSize:schedule.batchSize});
+    const candidates = await scheduledTargets({priority:schedule.priority, batchSize:schedule.batchSize, plannedCents:schedule.plannedCents});
     if (!candidates.length) return NextResponse.json({ ran: false, reason: 'nothing_due' });
     const campIds = candidates.map((c) => c.id);
     const dateIds = new Set(candidates.filter(c => c.dateOnly).map(c => c.id));

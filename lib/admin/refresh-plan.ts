@@ -10,7 +10,7 @@ import { programReader } from '@/lib/ingestion/date-programs';
 import { sectionReader, venueReader, factLabel } from '@/lib/ingestion/program-headings';
 import { sourceReadPattern, type SourceAttempt } from '@/lib/ingestion/lookout-sources';
 import type { DatePage } from '@/lib/ingestion/date-discovery';
-import { announcedRefresh, canObserveFields, planSourceCheck } from '@kontourai/directory';
+import { announcedRefresh, canObserveFields, planSourceCheck, sourceBatch, sourceEvidence, sourceHealth, sourceRegistry } from '@kontourai/directory';
 import type { PoolClient } from 'pg';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL, PUBLIC_CAMP_SQL, NAMED_CAMP_SQL } from '@/lib/public-camp';
@@ -36,7 +36,14 @@ import { READING_RULES_VERSION } from '@/lib/ingestion/content-fingerprint';
 import { failedRun, readNeed, readRecord, readValue, typicalCost, typicalTokens } from './read-value';
 
 const day = 86400000;
+// Only saved provider pages enter this planner. The host still checks the URL,
+// area, robots policy, proposal conflicts and date-only scope before execution.
+const sources = sourceRegistry([
+  { id: 'provider', enabled: true, uses: ['refresh', 'dates'], interval: 14 * day, cooldown: 2 * 3600000, maxAge: 30 * day },
+  { id: 'draft', enabled: true, uses: ['refresh'], interval: 30 * day, cooldown: 2 * 3600000, maxAge: 30 * day },
+]);
 interface Source {
+  evidenceChanged?: boolean;
   cutoffRead?: { started: string; budget: Attempt } | null;
   slug?: string;
   issueUrl?: string | null;
@@ -83,7 +90,7 @@ interface Source {
   /** Registration is open or on a waitlist: the first coming session's start day (YYYY-MM-DD). It can close or fill any day. */
   selling?: string | null;
   error: string | null;
-  lastRead?: { model: string; partial: boolean; facts?: string[] | null } | null;
+  lastRead?: { url?: string | null; run?: string; model: string; partial: boolean; facts?: string[] | null } | null;
   attempts?: SourceAttempt[] | null;
   reads?: CrawlRead[] | null;
   watchReads?: WatchRead[] | null;
@@ -128,6 +135,8 @@ const READING_FAILURES = ['AMBIGUOUS_MATCH', 'PROGRAM_MISMATCH', 'NO_ITEMS', 'EX
 
 /** `typical` is the usual cost of one read across listings, in answer tokens and in dollars (0 when unknown). */
 export function planSource(row: Source, now: number, usage: Sample[] = [], typical = 0, usualCost = 0) {
+  const source = row.visible ? 'provider' : 'draft';
+  const policy = sources.lookup(source)!;
   const lastAttempt = row.tried?.getTime() ?? null;
   const opens = row.opens?.getTime();
   const issue = row.error === null ? null : classifyError(row.error);
@@ -200,7 +209,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     ? { started: new Date(read.started).toISOString(), from: budget.limit, to: nextBudget, model: budget.model }
     : null;
   const standardInterval = !row.visible
-    ? 30
+    ? policy.interval / day
     : urgent
       ? 1
       : row.overlap
@@ -211,7 +220,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
           ? 7
           : quiet
             ? 21
-            : 14;
+            : policy.interval / day;
   // Only relax routine reads. Keep the original age limit for incomplete evidence.
   const managedRoutine = row.managed && !selling && !row.overlap && row.visible && row.dates && row.completed && row.tried && row.completed >= row.tried && !row.interest &&
     !urgent && !row.changed && !issue && !hold && !limitedRead(row.lastRead);
@@ -227,7 +236,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     ? observed : null;
   const regular = planSourceCheck({
     now,
-    allowed: !hold,
+    allowed: !hold && sources.permits(source, 'refresh'),
     attempt: at === null ? null : {
       at,
       outcome: observed !== at ? 'failed' : limited ? 'partial' : 'complete',
@@ -236,7 +245,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     requested: null,
     interval: retry ? day : interval * day,
     opening: urgent ? opens : undefined,
-    cooldown: 2 * 3600000,
+    cooldown: policy.cooldown,
   });
   // A limited or partial read must not postpone the facts it did not
   // confirm. Bounded to one extra full read, at least a day apart, only
@@ -268,7 +277,7 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     problem &&
     ['ROBOTS_BLOCKED', 'INVALID_URL', 'TOO_MANY_REDIRECTS', 'BLOCKED'].includes(problem);
   const dateHold =
-    !row.visible || row.dates || !row.named || !row.valid
+    !sources.permits(source, 'dates') || row.dates || !row.named || !row.valid
       ? 'Unavailable'
       : row.conflict
         ? 'Evidence changed'
@@ -325,6 +334,13 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
   );
   const waiting = dateTiming.announced && !dateTiming.due && !urgent;
   const due = row.eligible && timing.due && !waiting;
+  // A failed attempt after a link edit cannot make the old successful read current.
+  const evidence = sourceEvidence(row.websiteUrl ?? '', observed == null ? null : {
+    binding: row.changed || row.evidenceChanged ? '' : (row.lastRead?.url ?? row.websiteUrl ?? ''),
+    observedAt: observed, extent: limited || !row.lastRead?.url || !row.lastRead.run ? 'limited' : 'full',
+  }, now, policy.maxAge);
+  const health = sourceHealth({ evidence, review: row.conflict || row.pending, held: !!hold,
+    failed: !!problem, due });
   const record = readRecord(row.reads, row.websiteUrl);
   const value = readValue({
     need: readNeed({ now, lastAttempt: row.changed ? null : lastAttempt, intervalDays: retry ? 1 : interval, changed: row.changed, visible: row.visible }),
@@ -369,8 +385,11 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     singleReview: row.singleReview ?? null,
     reviewFields: [...new Set(row.fields?.flat() ?? [])].sort(),
     conflict: row.conflict,
-    recent: !!row.completed && row.completed.getTime() >= now - 30 * day,
-    limited: row.completed ? limited : null,
+    health,
+    evidenceRun: evidence.observedAt === null ? null : row.lastRead?.run ?? null,
+    recent: evidence.state === 'current' || evidence.state === 'limited',
+    // Preserve the recorded reason separately from a missing log.
+    limited: evidence.observedAt === null ? null : limited,
     completed: row.completed,
     tried: row.tried,
     problem: problem ? (failureReason(row.error!) ?? crawlResultLabels[problem]) : null,
@@ -450,7 +469,7 @@ export async function refreshPlan(
         (array_agg(e->'budget') FILTER (WHERE seq=1 AND NOT e ? 'facts'))[1] AS budget,
         json_agg(json_build_object('id', id, 'url', e->>'url', 'error', e->>'error',
         'status', e->>'status', 'skipped', e->>'skipped', 'rules', e->>'rules') ORDER BY seq) FILTER (WHERE seq <= 4) AS attempts,
-        (array_agg(json_build_object('model', e->>'model', 'partial', e->>'incomplete' IS NOT NULL,
+        (array_agg(json_build_object('run', id, 'url', e->>'url', 'model', e->>'model', 'partial', e->>'incomplete' IS NOT NULL,
           'facts', CASE WHEN jsonb_typeof(e->'facts')='array' THEN e->'facts' END)
           ORDER BY seq) FILTER (WHERE e->>'status' IN ('ok','no_changes')))[1] AS last_read,
         json_agg(json_build_object('at', "startedAt", 'status', e->>'status', 'model', e->>'model',
@@ -477,6 +496,9 @@ export async function refreshPlan(
         ORDER BY w.id DESC LIMIT 2) AS "previousErrors",obs.id::text AS "checkId",reviews.fields,reviews.version AS "reviewVersion",reviews."singleReview",
       c."directoryStatus"='DRAFT' AS draft, (${PUBLIC_CAMP_SQL}) AS visible, ${NAMED_CAMP_SQL} AS named, ${WEBSITE_SQL} AS valid,
       ${managedListing} AS managed, (${DUE_SQL}) AS eligible, ${SOURCE_CHANGED_SQL} AS changed,
+      EXISTS (SELECT FROM "CampChangeLog" edit WHERE edit."campId"=c.id
+        AND edit."fieldName" IN ('websiteUrl','programHeading','morePages')
+        AND edit."changedAt">c."lastCrawledAt") AS "evidenceChanged",
       c."lastCrawledAt" AS completed, greatest(c."lastCrawlAttemptAt", c."lastCrawledAt") AS tried,
       c."registrationOpenDate"::text AS "openingDate", c."registrationOpenTime" AS "openingTime",
       CASE WHEN c."directoryStatus" ='PUBLISHED' AND c."registrationStatus" IN ('COMING_SOON','UNKNOWN','OPEN')
@@ -585,13 +607,30 @@ export function cutoffTargets(plan: RefreshRow[], started: string, limit: number
   return rows.map(r => ({ id: r.id, websiteUrl: r.websiteUrl!, retry: r.cutoffRetry! }));
 }
 
-export function dailyBatch(plan: RefreshRow[], schedule: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
+type BatchSettings = Pick<CrawlSchedule, 'priority' | 'batchSize' | 'plannedCents'>;
+
+export function dailySelection(plan: RefreshRow[], schedule: BatchSettings) {
   if (!isBatchSize(schedule.batchSize) || !['stale', 'never_crawled'].includes(schedule.priority)) {
     throw new Error('Invalid daily crawl settings');
   }
-  return plan
-    .filter((r) => r.due && (schedule.priority === 'stale' || !r.completed))
-    .slice(0, schedule.batchSize);
+  const cents = schedule.plannedCents;
+  if (cents != null && (!Number.isSafeInteger(cents) || cents < 0 || cents > 100000))
+    throw new Error('Invalid planned spend');
+  return sourceBatch(plan, {
+    id: row => row.id,
+    eligible: row => row.due && !row.hold && (schedule.priority === 'stale' || !row.completed),
+    limit: schedule.batchSize,
+    // Reserve integer microdollars, rounding up. A read without a measured
+    // price waits for manual review when the operator sets a planning cap.
+    budget: cents == null ? undefined : {
+      remaining: cents * 10000,
+      units: row => row.dateOnly ? 0 : row.record.cost == null ? null : Math.ceil(row.record.cost * 1e6),
+    },
+  });
+}
+
+export function dailyBatch(plan: RefreshRow[], schedule: BatchSettings) {
+  return dailySelection(plan, schedule).selected;
 }
 
 export function coverageSummary(plan: RefreshRow[]) {
@@ -609,7 +648,7 @@ export function coverageSummary(plan: RefreshRow[]) {
   };
 }
 
-export async function scheduledTargets(settings: Pick<CrawlSchedule, 'priority' | 'batchSize'>) {
+export async function scheduledTargets(settings: BatchSettings) {
   return dailyBatch(await refreshPlan(), settings).map(scheduledTarget);
 }
 

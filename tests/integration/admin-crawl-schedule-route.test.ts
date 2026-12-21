@@ -88,7 +88,7 @@ afterEach(async () => {
   // truncating (the table's CHECK constraint + bootstrap insert mean a
   // truncate would just re-require a re-provision to get the row back).
   await pool.query(
-    `UPDATE "CrawlSchedule" SET "retryModel"='default', "responseBudget"=-1, enabled = false, priority = 'stale', "batchSize" = 5, "updatedBy" = NULL WHERE id = 'default'`,
+    `UPDATE "CrawlSchedule" SET "plannedCents"=NULL, "retryModel"='default', "responseBudget"=-1, enabled = false, priority = 'stale', "batchSize" = 5, "updatedBy" = NULL WHERE id = 'default'`,
   );
   await pool.query(`TRUNCATE "CrawlRun" CASCADE`);
 });
@@ -212,6 +212,16 @@ describe('GET /api/admin/crawl-schedule', () => {
 // ── PATCH ────────────────────────────────────────────────────────────────────
 
 describe('PATCH /api/admin/crawl-schedule', () => {
+  it('saves a whole-cent scheduled planning limit and explicitly clears it', async () => {
+    for (const plannedCents of [-1, 0.5, 100001, '50', false]) {
+      expect((await PATCH(patchRequest({ plannedCents }))).status).toBe(400);
+    }
+    for (const plannedCents of [25, 0, null]) {
+      expect((await PATCH(patchRequest({ plannedCents }))).status).toBe(200);
+      expect((await (await GET()).json()).schedule.plannedCents).toBe(plannedCents);
+    }
+  });
+
   it('defaults to passive collection, rejects arbitrary model names and supports explicit fixed or automatic budgets',async()=>{
     expect((await (await GET()).json()).schedule).toMatchObject({responseBudget:-1,retryModel:'default'});
     for(const responseBudget of [null,'8192',-2,6.5,1000000]) {

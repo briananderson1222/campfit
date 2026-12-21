@@ -26,7 +26,7 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import {
   coverageSummary,
-  dailyBatch,
+  dailySelection,
   dateBatch,
   refreshPlan,
   type RefreshRow,
@@ -66,7 +66,9 @@ export default async function RefreshQueuePage({
   const scheduled = schedule.enabled;
   const checks = new Set(reviews);
   const summary = coverageSummary(plan);
-  const batch = settings ? dailyBatch(plan, settings) : [];
+  const selection = settings ? dailySelection(plan, settings) : null;
+  const batch = selection?.selected ?? [];
+  const incomplete = plan.filter(r => r.visible && r.health.evidence.state !== 'current');
   const year = summerYear(new Date());
   const missing = plan.filter((r) => r.visible && !r.dates);
   const unreadable = missing.filter((r) => r.watch.proof[0]?.error);
@@ -95,6 +97,8 @@ export default async function RefreshQueuePage({
   const checkNow = primary[0].items;
   const sourceChecks = checkNow.filter((row) => actions.get(row.id)?.action === 'source');
   const filters: [string, string, RefreshRow[]][] = [
+    ['evidence', 'Needs a current full read', incomplete],
+    ['investigate', 'Inspect or recover', plan.filter(r => ['inspect', 'recover'].includes(r.health.action))],
     ['problems', 'Refresh problems', checkNow.filter((row) => actions.get(row.id)?.action !== 'source')],
     ['due', 'Due', plan.filter((r) => r.due)],
     [
@@ -168,6 +172,19 @@ export default async function RefreshQueuePage({
           </Link>
         )}
       </div>
+      <section aria-label="Source health" className="rounded-xl border border-current/15 p-4 text-sm space-y-2">
+        <h2 className="font-bold">Source health</h2>
+        <p>{summary.public - incomplete.length} of {summary.public} public listings have a full read of the current source in the last 30 days.{' '}
+          <Link className="underline" href={href('evidence')}>{incomplete.length} need a full read</Link>
+        </p>
+        <p>Reading a page does not confirm availability. A changed link or program resets the evidence.{' '}
+          <Link className="underline" href={href('investigate')}>Inspect held or failed reads</Link>
+        </p>
+        {settings?.plannedCents != null && selection && <p>
+          <Link className="underline" href={href('batch')}>Planned batch</Link> · {formatCost(selection.reserved / 1e6)} estimated
+          {' '}of ${(settings.plannedCents / 100).toFixed(2)} · {selection.overBudget} skipped for cost or missing prices
+        </p>}
+      </section>
       <section aria-label="Public listings" className="text-sm admin-text-subtle">
         <strong className="admin-text-strong">
           {summary.recent} of {summary.public}
@@ -377,6 +394,10 @@ export default async function RefreshQueuePage({
                     </span>
                   </div>
                   {selected === 'batch' && <ReadValueLine row={r} />}
+                  <p className="text-sm">Source evidence · {r.health.evidence.state}
+                    {r.health.evidence.observedAt != null && ` · ${stamp.format(r.health.evidence.observedAt)}`}
+                    {r.evidenceRun && admin && <> · <Link className="underline" href={'/admin/crawls?runId=' + encodeURIComponent(r.evidenceRun)}>Read log</Link></>}
+                  </p>
                   {r.limited && <p className="text-sm">Last success · {r.limited}</p>}
                   {r.urgent && r.openingDate && (
                     <p className="font-semibold">

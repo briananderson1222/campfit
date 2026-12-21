@@ -26,6 +26,7 @@ export interface CrawlSchedule {
   enabled: boolean;
   priority: CrawlSchedulePriority;
   batchSize: number;
+  plannedCents?: number | null;
   responseBudget?:number;
   retryModel?:'default'|'glm-5.4';
   updatedAt: string;
@@ -67,6 +68,7 @@ export async function updateSchedule(patch: {
   enabled?: boolean;
   priority?: CrawlSchedulePriority;
   batchSize?: number;
+  plannedCents?: number | null;
   responseBudget?:number;
   retryModel?:'default'|'glm-5.4';
   updatedBy?: string | null;
@@ -79,6 +81,7 @@ export async function updateSchedule(patch: {
   if (patch.priority !== undefined) { sets.push(`priority = $${i++}`); vals.push(patch.priority); }
   if (patch.batchSize !== undefined) { sets.push(`"batchSize" = $${i++}`); vals.push(patch.batchSize); }
   if (patch.retryModel !== undefined) { sets.push(`"retryModel" = $${i++}`); vals.push(patch.retryModel); }
+  if (patch.plannedCents !== undefined) { sets.push(`"plannedCents" = $${i++}`); vals.push(patch.plannedCents); }
   if (patch.responseBudget !== undefined) { sets.push(`"responseBudget" = $${i++}`); vals.push(patch.responseBudget); }
   if (patch.updatedBy !== undefined) { sets.push(`"updatedBy" = $${i++}`); vals.push(patch.updatedBy); }
   // "updatedAt" always advances on any patch call, even a no-field-changed
