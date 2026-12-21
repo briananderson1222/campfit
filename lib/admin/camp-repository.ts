@@ -241,7 +241,11 @@ export async function getAdminCampDetail(campId: string, queryable: Pick<import(
     registrationCloseDate: string | Date | null;
   };
   const [campRes, ageRes, schedRes, priceRes] = await Promise.all([
-    queryable.query<CampDatabaseRow>(`SELECT c.*, CASE WHEN p.id IS NOT NULL THEN
+    // The three legacy audit columns are timestamp without time zone. Let
+    // Postgres apply its own write zone before pg can assume the app host's.
+    queryable.query<CampDatabaseRow>(`SELECT c.*,
+      c."createdAt"::timestamptz AS "createdAt", c."updatedAt"::timestamptz AS "updatedAt",
+      c."lastVerifiedAt"::timestamptz AS "lastVerifiedAt", CASE WHEN p.id IS NOT NULL THEN
       json_build_object('id', p.id, 'name', p.name, 'domain', p.domain) END AS provider
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       WHERE c.id = $1`, [campId]),

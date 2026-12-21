@@ -42,6 +42,22 @@ export async function providerListings(member: string, email: string) {
 const visibleProposal = `p.status='PENDING' AND p."sourceUrl"=c."websiteUrl" AND p."crawlRunId" IS NOT NULL
   AND COALESCE(p."rawExtraction"->>'source','')<>'admin-assistant' AND p."extractionModel" NOT LIKE 'staff-investigation:%' AND p."extractionModel"<>'admin-assistant'`;
 
+// A provider owns a camp in its own community; only public programs with a website can be simulated.
+const ownedPreview = `JOIN "Provider" owner ON owner.id=c."providerId" AND owner."communitySlug"=c."communitySlug"
+  WHERE c."websiteUrl" ~* '^https?://' AND ${PUBLIC_CAMP_SQL}`;
+
+/** The provider whose preview opens this camp, or null when the preview could not show it. */
+export async function previewProviderFor(admin: AdminAccess, campId: string) {
+  if (!admin.isAdmin) return null;
+  const {
+    rows: [row],
+  } = await getPool().query<{ id: string }>(
+    `SELECT owner.id FROM "Camp" c ${ownedPreview} AND c.id=$1 AND owner."archivedAt" IS NULL`,
+    [campId],
+  );
+  return row?.id ?? null;
+}
+
 // Simulate an access state without reading a representative's account, grants, or feedback.
 // Only public programs belonging to the selected provider can be simulated as approved.
 export async function providerPreview(
@@ -54,16 +70,15 @@ export async function providerPreview(
   const db = getPool();
   const {
     rows: [provider],
-  } = await db.query<{ name: string; domain: string | null; website: string | null }>(
+  } = await db.query<{ name: string; community: string; domain: string | null; website: string | null }>(
     `
-    SELECT name,domain,"websiteUrl" AS website FROM "Provider" WHERE id=$1 AND "archivedAt" IS NULL`,
+    SELECT name,"communitySlug" AS community,domain,"websiteUrl" AS website FROM "Provider" WHERE id=$1 AND "archivedAt" IS NULL`,
     [providerId],
   );
   if (!provider) return null;
   const domain = providerHost('https://' + (provider.domain || '')) || providerHost(provider.website || '');
   const email = domain ? 'preview@' + domain : '';
-  const owned = `JOIN "Provider" owner ON owner.id=c."providerId" AND owner."communitySlug"=c."communitySlug"
-    WHERE owner.id=$1 AND c."websiteUrl" ~* '^https?://' AND ${PUBLIC_CAMP_SQL}`;
+  const owned = `${ownedPreview} AND owner.id=$1`;
   const { rows } = await db.query<{
     id: string;
     name: string;
@@ -106,6 +121,7 @@ export async function providerPreview(
       : [];
   return {
     name: provider.name,
+    community: provider.community,
     listings,
     listing: row && {
       name: row.name,

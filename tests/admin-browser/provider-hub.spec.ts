@@ -224,3 +224,94 @@ test('site admins can preview provider states and real public proposals without 
     );
   }
 });
+
+test('admins open the read-only provider preview from the providers list and a public camp on mobile', async ({
+  page,
+  browser,
+}) => {
+  const db = getTestPool();
+  const denied = await browser.newPage();
+  const fitsWidth = async (p: Page) =>
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  try {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await denied.setViewportSize({ width: 390, height: 800 });
+    await db.query(`INSERT INTO "Camp" (id,slug,name,"providerId","websiteUrl","communitySlug","campType",category,city,"directoryStatus")
+      VALUES ('preview-draft','preview-draft','Draft Glaze Lab','arts','https://arts.example/glaze','denver','SUMMER_DAY','ARTS','Denver','DRAFT')`);
+
+    await login(page, 'admin', '/admin/providers');
+    const listShortcut = page.getByRole('link', { name: /^View Maple Arts \(.+\) as provider$/ });
+    await expect(listShortcut).toBeVisible();
+    await fitsWidth(page);
+    await listShortcut.click();
+    await expect(page).toHaveURL(/\/provider\/preview\/arts$/);
+    const banner = page.getByRole('complementary', { name: 'Provider preview' });
+    await expect(banner).toContainText('Read-only preview · Maple Arts');
+    await expect(banner).toContainText('Community: Denver');
+    await expect(page.getByRole('link', { name: 'Approved' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('button', { name: 'Send camp for review' })).toBeDisabled();
+    await expect(page.getByText('Draft Glaze Lab')).toHaveCount(0);
+    await fitsWidth(page);
+
+    await page.goto('/admin/camps/clay');
+    const campShortcut = page.getByRole('link', { name: 'View Clay Explorers as provider' });
+    await expect(campShortcut).toBeVisible();
+    await fitsWidth(page);
+    await campShortcut.click();
+    await expect(page).toHaveURL(/\/provider\/preview\/arts\?view=approved&camp=clay$/);
+    await expect(banner).toContainText('Community: Denver');
+    await expect(page.getByText('Clay Explorers').first()).toBeVisible();
+    await expect(page.getByText('No proposed website changes to check right now.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send feedback' })).toHaveCount(0);
+    for (const name of ['Submit update', 'Request recheck'])
+      await expect(page.getByRole('button', { name })).toBeDisabled();
+    await expect(page.locator('article form')).toHaveCount(0);
+    await fitsWidth(page);
+
+    // The preview could not open a draft camp, so the camp offers no shortcut.
+    await page.goto('/admin/camps/preview-draft');
+    await expect(page.getByRole('heading', { name: 'Draft Glaze Lab' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /as provider$/ })).toHaveCount(0);
+
+    await login(denied, 'moderator', '/admin/providers');
+    await expect(denied.getByRole('link', { name: 'Maple Arts', exact: true })).toBeVisible();
+    await expect(denied.getByRole('link', { name: /as provider$/ })).toHaveCount(0);
+    await denied.goto('/admin/camps/clay');
+    await expect(denied.getByRole('heading', { name: 'Clay Explorers' })).toBeVisible();
+    await expect(denied.getByRole('link', { name: /as provider$/ })).toHaveCount(0);
+    const response = await denied.goto('/provider/preview/arts?view=approved&camp=clay');
+    expect(await response!.text()).not.toContain('Read-only preview');
+
+    expect(
+      (await db.query(`SELECT FROM "ListingAccess" WHERE camp IN ('clay','preview-draft') AND member='admin'`)).rowCount,
+    ).toBe(0);
+  } finally {
+    await denied.close();
+    await db.query(`DELETE FROM "Camp" WHERE id='preview-draft'`);
+  }
+});
+
+test('mobile catalog checks show the evidence and open the affected camp without a crawl', async ({page}) => {
+  await page.setViewportSize({width: 375, height: 812});
+  const db = getTestPool();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","applicationUrl","directoryStatus","campType",category,"lastVerifiedAt")
+      VALUES ('dated-dance','dated-dance','Dated Dance','denver','https://studio.example/camps','https://studio.example/booking?date=08/10/21','PUBLISHED','SUMMER_DAY','ARTS','2026-12-19T04:07:06Z'::timestamptz)`);
+    await login(page,'admin','/admin/source-checks');
+    await page.locator('details#catalog summary').click();
+    await page.getByRole('button',{name:/Old booking links/}).click();
+    const row = page.getByRole('link',{name:/Dated Dance/});
+    await expect(row).toContainText('2021');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await row.click();
+    await expect(page).toHaveURL(/admin\/camps\/dated-dance$/);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.reload();
+    await expect(page.getByRole('button',{name:'Check links'})).toBeVisible();
+    await expect(page.locator('dt').filter({hasText:'Last Verified'}).locator('..').locator('dd')).toHaveText('Dec 18, 2026');
+    expect(errors).toEqual([]);
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='dated-dance'`);
+  }
+});

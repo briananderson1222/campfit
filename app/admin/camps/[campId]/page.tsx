@@ -1,3 +1,4 @@
+import { CheckLinksButton } from './check-links-button';
 import { BackLink } from '@/components/admin/workspace';
 import { getProviderReview } from '@/lib/admin/provider-review';
 import { ProviderReviewPanel } from './provider-review';
@@ -6,7 +7,8 @@ import { getDraftStatus } from '@/lib/admin/directory-repository';
 import { DecisionForm } from '@/components/admin/decision-form';
 import { notFound } from 'next/navigation';
 import { areaName } from '@/lib/communities';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Eye } from 'lucide-react';
+import { previewProviderFor } from '@/lib/listing-access';
 import { RecrawlButton } from '../recrawl-button';
 import { CampEditor } from './camp-editor';
 import { EntityOpsPanel } from '@/components/admin/entity-ops-panel';
@@ -45,7 +47,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
   if (!camp) notFound();
 
   const domain = domainOf(camp.websiteUrl);
-  const [draft, pendingProposals, siteHints, coverage, review, waitingOn] = await Promise.all([
+  const [draft, pendingProposals, siteHints, coverage, review, waitingOn, previewProvider] = await Promise.all([
     getDraftStatus(camp.id),
     getAdminCampPendingProposals(params.campId),
     auth.access.isAdmin ? getAdminCampSiteHints(domain) : undefined,
@@ -61,6 +63,11 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
     recordWaiting('CAMP', camp.id).catch(err => {
       console.error('[admin/camps] recordWaiting failed:', err);
       return { flags: 0, corrections: [] };
+    }),
+    // Site admins: the provider preview that can open this public camp. A shortcut, so it fails quietly.
+    previewProviderFor(auth.access, camp.id).catch(err => {
+      console.error('[admin/camps] previewProviderFor failed:', err);
+      return null;
     }),
   ]);
   // After the parallel reads above, not among them: it derives the camp and
@@ -124,6 +131,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
             </div>
           </div>
           {/* A crawl is the main way to confirm this record is current, so it leads the page. */}
+          {auth.access.isAdmin && !camp.archivedAt && !draft && <CheckLinksButton id={camp.id} />}
           {crawlable && <RecrawlButton prominent campId={camp.id} campName={camp.name} />}
           {!camp.archivedAt && !draft && <Link
             href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
@@ -131,6 +139,15 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
             className="btn-secondary min-h-11 gap-1.5 text-sm shrink-0"
           >
             <ExternalLink className="w-3.5 h-3.5" /> Public page
+          </Link>}
+          {previewProvider && <Link
+            href={`/provider/preview/${encodeURIComponent(previewProvider)}?view=approved&camp=${encodeURIComponent(camp.id)}`}
+            prefetch={false}
+            aria-label={`View ${camp.name} as provider`}
+            title="View as provider (read only)"
+            className="btn-secondary min-h-11 min-w-11 px-0 justify-center shrink-0"
+          >
+            <Eye className="w-4 h-4" aria-hidden />
           </Link>}
         </div>
       </div>

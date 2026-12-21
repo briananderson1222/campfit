@@ -181,7 +181,10 @@ export async function createCareDraft(admin: AdminAccess, providerId: string, sl
 
 // The staff flow and the fixed public catalog batch share the same writer.
 // It only inserts a new private draft, never changes an existing listing.
-export async function insertProgramDraft(db: PoolClient, providerId: string, communitySlug: string, draft: CareDraft, actor: string) {
+// Legacy Denver care drafts have no area and represent one site per city.
+// A school-specific program can share a provider and city with another school.
+type ProgramDraft = Omit<CareDraft, 'state' | 'communitySlug'> & { state?: 'CO' | 'NM' | 'TX'; communitySlug?: string };
+export async function insertProgramDraft(db: PoolClient, providerId: string, communitySlug: string, draft: ProgramDraft, actor: string) {
   const {
     rows: [created],
   } = await db.query<{ id: string }>(
@@ -190,7 +193,7 @@ export async function insertProgramDraft(db: PoolClient, providerId: string, com
       description,state,zip)
     SELECT $1,$2,$3,$4,$11,$5,$6,'MANUAL',$12::"CampType",ARRAY[$12]::"CampType"[],$7::"CampCategory",ARRAY[$7]::"CampCategory"[],$8,$9,$10,'DRAFT','PLACEHOLDER',$13,$14,$15
     WHERE NOT EXISTS(SELECT FROM "Camp" WHERE lower(name)=lower($2)
-      OR ($11='denver' AND ("providerId"=$3 OR "websiteUrl"=$5 OR "sourceUrl"=$6) AND lower(trim(city))=lower($8)))
+      OR ($11='denver' AND (($16 AND "providerId"=$3) OR "websiteUrl"=$5 OR "sourceUrl"=$6) AND lower(trim(city))=lower($8)))
     ON CONFLICT (slug) DO NOTHING RETURNING id`,
     [
       draft.slug,
@@ -208,6 +211,7 @@ export async function insertProgramDraft(db: PoolClient, providerId: string, com
       draft.description ?? '',
       draft.state ?? null,
       draft.zip ?? null,
+      !draft.communitySlug,
     ],
   );
   if (!created) return null;

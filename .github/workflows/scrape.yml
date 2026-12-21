@@ -286,6 +286,7 @@ jobs:
         run: pnpm exec tsx scripts/listing-images.ts
         env:
           DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          CHECK_SCHEDULE_LINKS: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
           IMAGE_LINK_LIMIT: ${{ github.event_name == 'schedule' && '40' || inputs.limit }}
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}

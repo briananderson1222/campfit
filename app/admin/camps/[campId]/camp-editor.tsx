@@ -755,6 +755,9 @@ export function CampEditor({
   const fieldSources = camp.fieldSources;
   const [attestError, setAttestError] = useState<string | null>(null);
   const fieldTimeline = camp.fieldTimeline ?? {};
+  // Use the same calendar day on the server and in a staff browser in another zone.
+  const recordDate = (value: string | Date) =>
+    formatCampDate(value, { month: 'short', day: 'numeric', year: 'numeric', timeZone: communityTimeZone(camp.communitySlug) ?? 'UTC' });
   const router = useRouter();
 
   async function attest(field: string) {
@@ -987,9 +990,9 @@ export function CampEditor({
             ['ID', camp.id],
             ['Slug', camp.slug],
             ['Community', camp.communitySlug],
-            ['Created', new Date(camp.createdAt).toLocaleDateString()],
-            ['Updated', new Date(camp.updatedAt).toLocaleDateString()],
-            ['Last Verified', camp.lastVerifiedAt ? new Date(camp.lastVerifiedAt).toLocaleDateString() : 'Never'],
+            ['Created', recordDate(camp.createdAt)],
+            ['Updated', recordDate(camp.updatedAt)],
+            ['Last Verified', camp.lastVerifiedAt ? recordDate(camp.lastVerifiedAt) : 'Never'],
           ] as [string, string][]).map(([k, v]) => (
             <div key={k}>
               <dt className="text-bark-300 font-semibold uppercase tracking-wide">{k}</dt>

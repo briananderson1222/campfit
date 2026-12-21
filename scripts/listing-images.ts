@@ -1,8 +1,7 @@
-import { fetchSource } from '@kontourai/traverse/fetch';
+import { checkAdditionalPages, rememberPage } from '@/lib/admin/catalog-checks';
 import { getPool } from '@/lib/db';
 import { captureImageLinks } from '@/lib/listing-images';
-import { CAMPFIT_FETCH_USER_AGENT } from '@/lib/ingestion/crawler-identity';
-import { createGuardedTraverseFetchOptions } from '@/lib/security/egress-url-policy';
+import { readCatalogPage } from '@/lib/ingestion/read-catalog-page';
 import { enterPublicReporting, publicErrorCode } from './public-report';
 
 // Never print site content, URLs or identifiers to public CI. Counts only.
@@ -15,20 +14,24 @@ async function main() {
     log('Listing picture links', JSON.stringify({ dry: true, limit }));
     return;
   }
+  let failedChecks = 0;
   const counts = await captureImageLinks(
     {
       // Read like any provider page: robots.txt applies. No picture is requested.
       async page(url) {
-        const { snapshot, error } = await fetchSource(
-          { id: 'listing-image-link', url, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
-          createGuardedTraverseFetchOptions(undefined, 'storedCrawlTarget'),
-        );
-        return !error && snapshot?.status === 200 && snapshot.contentType === 'html' ? snapshot.body : undefined;
+        const page = await readCatalogPage(url);
+        // A failed observation write must not discard a usable image.
+        await rememberPage(url, page).catch(() => { failedChecks++; });
+        return page.html;
       },
     },
     limit,
   );
-  log('Listing picture links', JSON.stringify(counts));
+  log('Listing picture links', JSON.stringify({ ...counts, failedChecks }));
+  // The daily job reuses the above reads, plus at most 24 distinct
+  // registration or schedule pages. Manual picture jobs stay picture-only.
+  if (process.env.CHECK_SCHEDULE_LINKS === 'true')
+    log('Additional catalog pages', JSON.stringify(await checkAdditionalPages(readCatalogPage, Math.min(limit, 24))));
 }
 
 main()
