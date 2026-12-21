@@ -1,0 +1,68 @@
+import { expect, test, type Page } from '@playwright/test';
+import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/test-db';
+
+test.beforeAll(assertTestDatabase);
+test.afterAll(closeTestPool);
+
+async function login(page: Page, role: string, path = '/admin') {
+  await page.goto(path);
+  await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
+  await page.getByPlaceholder('••••••••').fill('fixture-only');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.waitForURL('http://127.0.0.1:3198' + path);
+}
+
+// A calendar year that has fully ended.
+const today = new Date();
+const past = today.getFullYear() - 2;
+
+async function cleanup() {
+  await getTestPool().query(`DELETE FROM "Camp" WHERE id LIKE 'cf-%'; DELETE FROM "Provider" WHERE id LIKE 'cf-%'`);
+}
+
+test('a moderator approves a suggested catalog fix from Work with its evidence, on a phone', async ({ page }) => {
+  await cleanup();
+  const db = getTestPool();
+  await db.query(`
+    INSERT INTO "Provider"(id,name,slug,"communitySlug","websiteUrl") VALUES
+      ('cf-river','Fixture River Arts','cf-river','denver','https://riverarts-fixture.org'),
+      ('cf-river-austin','Fixture River Arts','cf-river-austin','austin','https://riverarts-fixture.org');
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","applicationUrl","organizationName","providerId","campType",category) VALUES
+      ('cf-unlinked','cf-unlinked','Fixture Pottery','denver','https://riverarts-fixture.org/pottery',NULL,'Fixture River Arts',NULL,'SUMMER_DAY','ARTS'),
+      ('cf-austin','cf-austin','Fixture Austin Paint','austin','https://riverarts-fixture.org/paint',NULL,'Fixture River Arts',NULL,'SUMMER_DAY','ARTS'),
+      ('cf-booking','cf-booking','Fixture Dance','denver','https://reg-fixture.org/dance','https://reg-fixture.org/book?season=${past}',NULL,'cf-river','SUMMER_DAY','ARTS')`);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, 'moderator', '/admin');
+    const panel = page.locator('details#catalog');
+    await expect(panel.locator('summary')).toContainText('ready to fix');
+    await panel.locator('summary').click();
+    await panel.getByRole('button', { name: /^Ready to fix · \d+$/ }).click();
+    const rows = panel.getByRole('list', { name: 'Catalog findings' });
+    await expect(rows).not.toContainText('Fixture Austin Paint');
+
+    const fix = panel.getByRole('group', { name: 'Suggested fix for Fixture Pottery' });
+    await expect(fix).toContainText('Link to Fixture River Arts');
+    await expect(fix.getByRole('list', { name: 'Evidence' })).toContainText('riverarts-fixture.org');
+    await expect(fix.getByRole('list', { name: 'Evidence' })).toContainText('Organization “Fixture River Arts”');
+    const booking = panel.getByRole('group', { name: 'Suggested fix for Fixture Dance' });
+    await expect(booking).toContainText(`Remove the ${past} registration link`);
+    // A manual correction goes straight to the field in the editor.
+    await expect(
+      rows.locator('li').filter({ hasText: 'Fixture Dance' }).getByRole('link', { name: 'Edit Fixture Dance' }),
+    ).toHaveAttribute('href', '/admin/camps/cf-booking#camp-applicationUrl');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await fix.getByRole('button', { name: 'Apply: Link to Fixture River Arts' }).click();
+    await expect(panel.getByRole('group', { name: 'Suggested fix for Fixture Pottery' })).toHaveCount(0);
+    const saved = await db.query(`SELECT "providerId" FROM "Camp" WHERE id='cf-unlinked'`);
+    expect(saved.rows[0].providerId).toBe('cf-river');
+    const log = await db.query(`SELECT "changedBy" FROM "CampChangeLog" WHERE "campId"='cf-unlinked'`);
+    expect(log.rows).toEqual([{ changedBy: 'moderator@campfit.test' }]);
+    // The other community's listing was never offered and is unchanged.
+    const austin = await db.query(`SELECT "providerId" FROM "Camp" WHERE id='cf-austin'`);
+    expect(austin.rows[0].providerId).toBeNull();
+  } finally {
+    await cleanup();
+  }
+});

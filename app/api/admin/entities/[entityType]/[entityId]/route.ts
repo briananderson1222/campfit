@@ -1,3 +1,4 @@
+import { confirmDirector } from '@/lib/admin/reviewed-directors';
 import { NextResponse } from 'next/server';
 import {
   addCampAccreditation,
@@ -135,6 +136,11 @@ export async function POST(
           notes: typeof body.notes === 'string' ? body.notes : null,
           valueSnapshot: body.valueSnapshot,
         }), { status: 201 });
+      case 'confirm_director': {
+        if (entityType !== 'CAMP' || !communitySlug) return NextResponse.json({ error: 'Camp required' }, { status: 400 });
+        const ok = await confirmDirector(params.entityId, communitySlug, auth.access.email, body);
+        return ok ? NextResponse.json({ ok }) : NextResponse.json({ error: 'Staff changed. Reload to review.' }, { status: 409 });
+      }
       case 'add_person': {
         if (entityType !== 'CAMP' && entityType !== 'PROVIDER') {
           return NextResponse.json({ error: 'People links are only supported for camp/provider' }, { status: 400 });

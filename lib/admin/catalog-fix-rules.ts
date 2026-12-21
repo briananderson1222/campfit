@@ -1,0 +1,144 @@
+import { denverDate } from '@/lib/types';
+import { datedBooking } from '@/lib/ingestion/catalog-checks';
+import { isProviderDomain, isValidHttpUrl, parseDomain } from './onboarding-validation';
+
+// Deterministic corrections a person can approve in one click. No model,
+// no network read. Each rule offers a fix only when the saved record alone
+// makes it unambiguous, and the server recomputes it on the locked record
+// before writing, so nothing here changes a listing by itself.
+
+export const GENERIC_PROVIDER =
+  /^ *(docs|forms|google forms|register|registration|tickets|sign up|home|website|unknown) *$/i;
+
+export type FixProvider = {
+  id: string;
+  name: string;
+  websiteUrl: string | null;
+  domain: string | null;
+  updatedAt: string;
+};
+
+export type FixFacts = {
+  id: string;
+  area: string;
+  updatedAt: string;
+  websiteUrl: string | null;
+  applicationUrl: string | null;
+  organizationName: string | null;
+  providerId: string | null;
+  providerName: string | null;
+  providerArea: string | null;
+  /** Fields named by this camp's pending change reviews. */
+  pending: string[];
+  hasAccess?: boolean;
+  /** Start years of saved sessions that have not ended. */
+  upcomingYears: number[];
+  /** Active, unmerged providers in the camp's community. */
+  providers: FixProvider[];
+};
+
+export type Evidence = { icon: 'domain' | 'organization' | 'community' | 'season' | 'sessions' | 'website'; text: string };
+
+type FixBase = { label: string; evidence: Evidence[]; basis: string; held?: string };
+export type CatalogFix =
+  | (FixBase & { action: 'link-provider'; providerId: string })
+  | (FixBase & { action: 'clear-booking'; url: string });
+
+export type FixAction = CatalogFix['action'];
+export const FIX_ACTIONS: readonly FixAction[] = ['link-provider', 'clear-booking'];
+
+/** The field each fix writes. A pending review of it holds the fix. */
+export const FIX_FIELD: Record<FixAction, string> = {
+  'link-provider': 'providerId',
+  'clear-booking': 'applicationUrl',
+};
+
+/** An organization name compared without case, punctuation or legal suffix. */
+export function organizationKey(name: string | null | undefined) {
+  const key = (name ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(the|inc|llc|ltd|co|corp|corporation|company|incorporated)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return key.length >= 3 ? key : '';
+}
+
+function providerDomain(p: FixProvider) {
+  return parseDomain(p.websiteUrl) ?? (p.domain ? p.domain.replace(/^www\./, '').toLowerCase() : null);
+}
+
+/** Why a finding has no one-click fix even though a rule would offer one. */
+export function heldBy(facts: FixFacts, action: FixAction) {
+  if (action === 'link-provider' && facts.hasAccess) return 'Review existing provider access first';
+  return facts.pending.includes(FIX_FIELD[action]) ? 'A pending change review covers this field' : undefined;
+}
+
+// Link only a camp with no provider, or a generic one in its own community,
+// to the one provider whose official domain is the camp's website domain and
+// whose name is the camp's organization. A booking platform, social page or
+// shared host never identifies an operator.
+function linkProvider(f: FixFacts): CatalogFix | undefined {
+  const generic = !!f.providerId && f.providerArea === f.area && GENERIC_PROVIDER.test(f.providerName ?? '');
+  if (f.providerId && !generic) return;
+  const domain = parseDomain(f.websiteUrl);
+  const org = organizationKey(f.organizationName);
+  if (!isProviderDomain(domain) || !org) return;
+  const sameDomain = f.providers.filter((p) => providerDomain(p) === domain);
+  const sameName = f.providers.filter((p) => organizationKey(p.name) === org);
+  if (sameDomain.length !== 1 || sameName.length !== 1) return;
+  const [match] = sameDomain;
+  if (match.domain && match.domain.toLowerCase().replace(/^www\./, '') !== domain) return;
+  if (match.id !== sameName[0].id || match.id === f.providerId || GENERIC_PROVIDER.test(match.name)) return;
+  return {
+    action: 'link-provider',
+    label: 'Link to ' + match.name,
+    providerId: match.id,
+    evidence: [
+      { icon: 'domain', text: domain + ' is this provider’s only website match' },
+      { icon: 'organization', text: 'Organization “' + f.organizationName!.trim() + '”' },
+      { icon: 'community', text: 'Same community · active provider' },
+    ],
+    basis: JSON.stringify([f.providerId, f.websiteUrl, f.organizationName, match.id, match.name, match.updatedAt]),
+  };
+}
+
+// Remove a registration link whose own query names a past season, only while
+// the listing keeps its website and has no remaining session from that season.
+function clearBooking(f: FixFacts, year: number): CatalogFix | undefined {
+  const url = f.applicationUrl;
+  const season = url ? datedBooking(url, year) : undefined;
+  if (!url || !season || season >= year || !isValidHttpUrl(url)) return;
+  // The summer directory rolls over in September. A link for the current
+  // calendar year can still be taking winter registrations. Leave it for review,
+  // along with ranges and links containing conflicting season parameters.
+  if (season >= Number(denverDate().slice(0, 4))) return;
+  const dates = [...new URL(url).searchParams.keys()].filter((k) => /^(date|startdate|enddate|sessiondate|year|season)$/i.test(k));
+  if (dates.length !== 1 || /^startdate$/i.test(dates[0])) return;
+  if (!f.websiteUrl || !isValidHttpUrl(f.websiteUrl) || f.websiteUrl === url) return;
+  if (f.upcomingYears.some((y) => y <= season)) return;
+  return {
+    action: 'clear-booking',
+    label: 'Remove the ' + season + ' registration link',
+    url,
+    evidence: [
+      { icon: 'season', text: 'Link is dated ' + season + ' · listing season ' + year },
+      { icon: 'sessions', text: 'No ' + season + ' session still to come' },
+      { icon: 'website', text: 'Website stays: ' + (parseDomain(f.websiteUrl) ?? f.websiteUrl) },
+    ],
+    basis: JSON.stringify([url, f.websiteUrl, season, year]),
+  };
+}
+
+/** Every fix the record supports. A held fix is shown but cannot be applied. */
+export function suggestFixes(facts: FixFacts, year: number): CatalogFix[] {
+  return [linkProvider(facts), clearBooking(facts, year)]
+    .filter((x): x is CatalogFix => !!x)
+    .map((fix) => {
+      const held = heldBy(facts, fix.action);
+      return held ? { ...fix, held } : fix;
+    });
+}

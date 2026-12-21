@@ -552,8 +552,7 @@ function isCanonicalCampAttestationField(fieldKey: string): boolean {
 export async function ensurePerson(opts: {
   fullName: string;
   contactMethods?: Array<{ type: string; value: string; label?: string | null }>;
-}) {
-  const pool = getPool();
+}, pool: Pick<PoolClient, 'query'> = getPool()) {
   const base = slugify(opts.fullName);
   let slug = base;
   let attempt = 2;
@@ -589,8 +588,7 @@ export async function linkPersonToEntity(opts: {
   notes?: string | null;
   sourceUrl?: string | null;
   excerpt?: string | null;
-}) {
-  const pool = getPool();
+}, pool: Pick<PoolClient, 'query'> = getPool()) {
   const table = opts.entityType === 'CAMP' ? 'CampPersonRole' : 'ProviderPersonRole';
   const foreignKey = opts.entityType === 'CAMP' ? 'campId' : 'providerId';
   const { rows } = await pool.query(

@@ -37,6 +37,10 @@ export interface DirectoryRecord {
   matches: string[];
   /** Listings on the same page and address with the same ages and fees. */
   split: string[];
+  state: string | null;
+  zip: string | null;
+  /** The description, read by the venue checks. */
+  venueNote: string | null;
 }
 
 interface Candidate {
@@ -85,7 +89,10 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
         (SELECT md5(string_agg(g."minAge"||'/'||g."maxAge"||'/'||coalesce(g."minGrade"::text,'')||'/'||coalesce(g."maxGrade"::text,''), ','
             ORDER BY g."minAge", g."maxAge", g."minGrade", g."maxGrade"))
           FROM "CampAgeGroup" g WHERE g."campId"=c.id AND g."minAge" IS NOT NULL AND g."maxAge" IS NOT NULL)
-        || (SELECT md5(string_agg(DISTINCT price.amount||'/'||price.unit, ',')) FROM "CampPricing" price WHERE price."campId"=c.id) AS offer
+        || (SELECT md5(string_agg(DISTINCT price.amount||'/'||price.unit, ',')) FROM "CampPricing" price WHERE price."campId"=c.id) AS offer,
+        c.state, c.zip,
+        -- The description tells "venue to be announced" from a plain gap.
+        CASE WHEN coalesce(c.address,'') !~* '[0-9][a-z]?[[:space:]]+([a-z]|[0-9]+(st|nd|rd|th))' THEN c.description END AS "venueNote"
       FROM "Camp" c LEFT JOIN "Provider" p ON p.id = c."providerId" AND p."communitySlug" = c."communitySlug"
       LEFT JOIN history ON history.camp=c.id
       CROSS JOIN LATERAL (
@@ -105,7 +112,8 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
       SELECT p.id, 'provider', p.name, p."communitySlug", p."websiteUrl", p.city, '', p.address, '', '',
         false, false, false, p.xmin::text, null, null,
         (SELECT count(*)::int FROM "Camp" c WHERE c."providerId" = p.id AND c."communitySlug" = p."communitySlug"),
-        false,false,null,0, 0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING'), null
+        false,false,null,0, 0, 0, null, false, 0, (SELECT count(*)::int FROM "ProviderChangeProposal" WHERE "providerId" = p.id AND status = 'PENDING'), null,
+        null, null, null
       FROM "Provider" p WHERE p."archivedAt" IS NULL AND ($1::text[] IS NULL OR p."communitySlug" = ANY($1))
       ORDER BY name, id`,
       [scope ?? null, year],

@@ -30,6 +30,7 @@ import { denverDate } from '@/lib/types';
 import { RegistrationPrepPanel } from './registration-prep';
 import { loadRegistrationEventsSection } from './registration-events-section';
 import { loadCareQuotesSection } from './care-quotes-section';
+import { staffingLead } from '@/lib/staffing';
 
 export const dynamic = 'force-dynamic';
 
@@ -131,7 +132,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
             </div>
           </div>
           {/* A crawl is the main way to confirm this record is current, so it leads the page. */}
-          {auth.access.isAdmin && !camp.archivedAt && !draft && <CheckLinksButton id={camp.id} />}
+          {!camp.archivedAt && !draft && <CheckLinksButton id={camp.id} />}
           {crawlable && <RecrawlButton prominent campId={camp.id} campName={camp.name} />}
           {!camp.archivedAt && !draft && <Link
             href={`/c/${camp.communitySlug}/camps/${camp.slug}`}
@@ -210,7 +211,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
                 { label: 'Camp drafts', href: '/admin/drafts?tab=drafts' },
               ]}
             />
-            <EntityOpsPanel entityType="CAMP" entityId={camp.id} allowAccreditation />
+            <EntityOpsPanel entityType="CAMP" entityId={camp.id} allowAccreditation staffingLead={staffingLead(camp)} />
           </>
         }
       />

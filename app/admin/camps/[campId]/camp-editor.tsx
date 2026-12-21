@@ -817,7 +817,9 @@ export function CampEditor({
             value={camp.name}
             timeline={fieldTimeline.name}
           />
-          <ProviderField campId={camp.id} organizationName={camp.organizationName} provider={provider} />
+          <div id="camp-provider" tabIndex={-1} className="scroll-mt-24 rounded-lg focus:ring-2 focus:ring-pine-500 focus:ring-offset-4">
+            <ProviderField campId={camp.id} organizationName={camp.organizationName} provider={provider} />
+          </div>
           <EditableField key={JSON.stringify(["websiteUrl", camp.websiteUrl])} campId={camp.id} field="websiteUrl" label="Website URL" value={camp.websiteUrl}
             onAttest={attestProp('websiteUrl')} isAttested={isAttested('websiteUrl')} timeline={fieldTimeline.websiteUrl} />
           {/* Staff only. Picks this program out of several on one provider page. */}

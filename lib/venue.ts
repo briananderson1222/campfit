@@ -21,3 +21,49 @@ export function requestedCity(camps: Venue[], requested?: string | string[]) {
   if (typeof requested !== 'string') return;
   return venueCities(camps).find((city) => city.toLowerCase() === requested.trim().toLowerCase());
 }
+
+// Venue placeholders. A provider that has not named the venue yet says so in
+// many ways: "Location TBD", "Site To Be Determined", "Austin field to be
+// announced", "2027 dates and locations to be announced", "the district has
+// yet to name the host school". A date or line-up still to be announced is
+// not a venue placeholder.
+const UNNAMED = String.raw`(?:t\.?b\.?d\.?|t\.?b\.?a\.?|to\s+be\s+(?:announced|determined|confirmed|named|decided)|(?:not\s+yet|yet\s+to\s+be)\s+(?:announced|named|confirmed|determined)|coming\s+soon|announced\s+later)`;
+const PLACE = String.raw`(?:locations?|sites?|venues?|fields?|facility|facilities|campus(?:es)?|address(?:es)?|places?|schools?|gyms?)`;
+const placeAfter = new RegExp(String.raw`\b${PLACE}\b[\s:(\-–—]*(?:(?:is|are|will\s+be|listed\s+as|given\s+as|shown\s+as|as|still|currently)\s+)*${UNNAMED}(?![a-z])`, 'i');
+const placeBefore = new RegExp(String.raw`(?<![a-z])${UNNAMED}\s+${PLACE}\b`, 'i');
+const yetToName = new RegExp(String.raw`\b(?:yet\s+to\s+|has\s+not\s+(?:yet\s+)?|have\s+not\s+(?:yet\s+)?)(?:name|named|announce|announced|confirm|confirmed|choose|chosen|select|selected|pick|picked)\s+(?:the\s+|a\s+|an\s+|its\s+|their\s+)?(?:host\s+)?${PLACE}\b`, 'i');
+const bareUnnamed = /^(?:tbd|tba|n\/a|unknown|none|pending|to be (?:announced|determined))\.?$/i;
+const severalSites = /^(?:multiple|various|several|many|all|different|rotating|varied)\b(?:[\s,]+[\w.'-]+){0,3}?[\s,]+(?:locations|sites|venues|campuses|schools|parks|fields|centers|branches)\b|\b(?:locations?|sites?|venues?)\s+vary\b|\bvar(?:y|ies)\s+by\s+(?:location|site|week|session|camp)\b|^various\b/i;
+const seeElsewhere = /\bsee\s+(?:(?:the|this|that|our)\s+)?(?:row|cell|column|sheet|tab|website|site|web\s*site|page|below|above|schedule|description|list)\b/i;
+const poBox = /\bp\.?\s*o\.?\s+box\b/i;
+
+const unnamedVenue = (text: string) => placeAfter.test(text) || placeBefore.test(text) || yetToName.test(text);
+
+/** The address names a street location a family can drive to. */
+export const streetAddress = (address: string | null | undefined) => {
+  const value = address?.trim() ?? '';
+  return /\b\d{1,6}[a-z]?(?:-\d+)?\s+(?:\d+(?:st|nd|rd|th)|[a-z])/i.test(value) && !addressPlaceholder(value);
+};
+
+/** What a non-street address says instead of a venue. */
+export function addressPlaceholder(address: string | null | undefined): 'pending' | 'multiple' | 'note' | 'mailing' | undefined {
+  const value = address?.trim() ?? '';
+  if (!value) return;
+  if (bareUnnamed.test(value) || unnamedVenue(value)) return 'pending';
+  if (severalSites.test(value)) return 'multiple';
+  if (seeElsewhere.test(value)) return 'note';
+  if (poBox.test(value)) return 'mailing';
+}
+
+/**
+ * True when the provider has not named the venue yet: the address itself is a
+ * placeholder, or there is no street address and the name or description says
+ * the location is still to be announced. A real street address always wins,
+ * so a multi-site description never hides a published venue.
+ * Pure text check: no geocoding, no lookups, nothing is filled in.
+ */
+export function pendingVenue(name: string, description: string | null, address: string | null): boolean {
+  if (addressPlaceholder(address) === 'pending') return true;
+  if (streetAddress(address)) return false;
+  return unnamedVenue([name, description ?? ''].join(' \n '));
+}

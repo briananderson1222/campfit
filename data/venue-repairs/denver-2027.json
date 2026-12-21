@@ -1,0 +1,257 @@
+{
+  "release": "venue-repairs-2027-dec21",
+  "attribution": "Venue addresses and ZIP codes checked against official program pages, visitor information or linked maps.",
+  "checkedOn": "2026-12-21",
+  "repairs": [
+    {
+      "slug": "art-and-nature-ages-5-6",
+      "url": "https://www.denverartmuseum.org/en/summer-camps",
+      "city": "Denver",
+      "expectedAddress": "Denver Art Museum",
+      "address": "Denver Art Museum, 100 W 14th Ave Pkwy",
+      "state": "CO",
+      "zip": "80204",
+      "source": "https://www.denverartmuseum.org/en/plan-your-visit"
+    },
+    {
+      "slug": "art-around-the-world",
+      "url": "https://www.denverartmuseum.org/en/summer-camps",
+      "city": "Denver",
+      "expectedAddress": "Denver Art Museum",
+      "address": "Denver Art Museum, 100 W 14th Ave Pkwy",
+      "state": "CO",
+      "zip": "80204",
+      "source": "https://www.denverartmuseum.org/en/plan-your-visit"
+    },
+    {
+      "slug": "barr-lake-barr-adventure-camp",
+      "url": "https://www.birdconservancy.org/what-we-do/education/bird-camps/",
+      "city": "Brighton",
+      "expectedAddress": "14500 Lark Bunting Lane, Brighton, CO",
+      "address": "14500 Lark Bunting Lane, Brighton, CO",
+      "state": "CO",
+      "zip": "80603",
+      "source": "https://www.birdconservancy.org/what-we-do/education/bird-camps/"
+    },
+    {
+      "slug": "bluff-lake-camp",
+      "url": "https://www.blufflake.org/camp-1",
+      "city": "Denver",
+      "expectedAddress": "Bluff Lake Nature Center - \n11255 M.L.K. Jr Blvd",
+      "address": "Bluff Lake Nature Center, 11255 E M.L.K. Jr Blvd",
+      "state": "CO",
+      "zip": "80238",
+      "source": "https://www.blufflake.org/camp/hours-location"
+    },
+    {
+      "slug": "barr-lake-budding-birders-camp",
+      "url": "https://www.birdconservancy.org/what-we-do/education/bird-camps/",
+      "city": "Brighton",
+      "expectedAddress": "14500 Lark Bunting Lane, Brighton, CO",
+      "address": "14500 Lark Bunting Lane, Brighton, CO",
+      "state": "CO",
+      "zip": "80603",
+      "source": "https://www.birdconservancy.org/what-we-do/education/bird-camps/"
+    },
+    {
+      "slug": "creature-creations",
+      "url": "https://www.denverartmuseum.org/en/summer-camps",
+      "city": "Denver",
+      "expectedAddress": "Denver Art Museum",
+      "address": "Denver Art Museum, 100 W 14th Ave Pkwy",
+      "state": "CO",
+      "zip": "80204",
+      "source": "https://www.denverartmuseum.org/en/plan-your-visit"
+    },
+    {
+      "slug": "denver-art-museum-art-starts-here",
+      "url": "https://www.denverartmuseum.org/en/summer-camps",
+      "city": "Denver",
+      "expectedAddress": "Denver Art Museum",
+      "address": "Denver Art Museum, 100 W 14th Ave Pkwy",
+      "state": "CO",
+      "zip": "80204",
+      "source": "https://www.denverartmuseum.org/en/plan-your-visit"
+    },
+    {
+      "slug": "denver-art-museum-patterns-everywhere",
+      "url": "https://www.denverartmuseum.org/en/summer-camps",
+      "city": "Denver",
+      "expectedAddress": "Denver Art Museum",
+      "address": "Denver Art Museum, 100 W 14th Ave Pkwy",
+      "state": "CO",
+      "zip": "80204",
+      "source": "https://www.denverartmuseum.org/en/plan-your-visit"
+    },
+    {
+      "slug": "denver-museum-of-nature-and-science",
+      "url": "https://www.dmns.org/programs-and-events/science-camps/summer-science-camp/",
+      "city": "Denver",
+      "expectedAddress": "DMNS",
+      "address": "Denver Museum of Nature & Science, 2001 Colorado Blvd",
+      "state": "CO",
+      "zip": "80205",
+      "source": "https://www.dmns.org/programs-and-events/science-camps/summer-science-camp/"
+    },
+    {
+      "slug": "dmns",
+      "url": "https://www.dmns.org/programs-and-events/science-camps/school-break-science-camps/",
+      "city": "Denver",
+      "expectedAddress": "DMNS City Park",
+      "address": "Denver Museum of Nature & Science, 2001 Colorado Blvd",
+      "state": "CO",
+      "zip": "80205",
+      "source": "https://www.dmns.org/programs-and-events/science-camps/school-break-science-camps/"
+    },
+    {
+      "slug": "asbury-discovery-link-fee-based",
+      "url": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/453/asbury",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "1320 E Asbury Ave",
+      "state": "CO",
+      "zip": "80210",
+      "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/453/asbury"
+    },
+    {
+      "slug": "bradley-discovery-link-fee-based-school-year-summer",
+      "url": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/458/bradley",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "3051 S Elm St",
+      "state": "CO",
+      "zip": "80222",
+      "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/458/bradley"
+    },
+    {
+      "slug": "bromwell-little-links",
+      "url": "https://dps.arux.app/child-care/6/little-links-school-year-summer/site/445/bromwell-little-links",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "2500 E 4th Ave",
+      "state": "CO",
+      "zip": "80206",
+      "source": "https://dps.arux.app/child-care/6/little-links-school-year-summer/site/445/bromwell-little-links"
+    },
+    {
+      "slug": "discovery-link-fee-based-school-year-summer-c3",
+      "url": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/461/c3",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "1551 S Monroe St",
+      "state": "CO",
+      "zip": "80210",
+      "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/461/c3"
+    },
+    {
+      "slug": "discovery-link-fee-based-school-year-summer-dls-whiteman",
+      "url": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/467/dls-whiteman",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "451 Newport St",
+      "state": "CO",
+      "zip": "80220",
+      "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/467/dls-whiteman"
+    },
+    {
+      "slug": "dps-elcsports-summer-camp",
+      "url": "https://dps.arux.app/course/1782/elcsports-summer-camp-2027/elcsports-summer-camp",
+      "city": "Denver",
+      "expectedAddress": "Denver South High School",
+      "address": "Denver South High School, 1700 E Louisiana Ave",
+      "state": "CO",
+      "zip": "80210",
+      "source": "https://dps.arux.app/course/1782/elcsports-summer-camp-2027/elcsports-summer-camp"
+    },
+    {
+      "slug": "discovery-link-fee-based-school-year-summer-upark",
+      "url": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/456/upark",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "2300 S St Paul St",
+      "state": "CO",
+      "zip": "80210",
+      "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/456/upark"
+    },
+    {
+      "slug": "fabrics-and-fashion",
+      "url": "https://www.denverartmuseum.org/en/summer-camps",
+      "city": "Denver",
+      "expectedAddress": "Denver Art Museum",
+      "address": "Denver Art Museum, 100 W 14th Ave Pkwy",
+      "state": "CO",
+      "zip": "80204",
+      "source": "https://www.denverartmuseum.org/en/plan-your-visit"
+    },
+    {
+      "slug": "four-mile-historic-park",
+      "url": "https://www.fourmilepark.org/school-programs/way-back-weeks/",
+      "city": "Denver",
+      "expectedAddress": "",
+      "address": "715 S Forest Street",
+      "state": "CO",
+      "zip": "80246",
+      "source": "https://www.fourmilepark.org/school-programs/way-back-weeks/"
+    },
+    {
+      "slug": "fussbally",
+      "url": "https://fussbally.com/youth-summer-soccer-camps/",
+      "city": "Denver",
+      "expectedAddress": "9550 E 56th Ave",
+      "address": "9550 E 56th Ave",
+      "state": "CO",
+      "zip": "80238",
+      "source": "https://fussbally.com/youth-summer-soccer-camps/"
+    },
+    {
+      "slug": "gymtegrity-summer-camp",
+      "url": "https://www.gymtegrity.com/summer-camps-denver",
+      "city": "Denver",
+      "expectedAddress": "Gymtegrity, Denver",
+      "address": "4720 Lima Street",
+      "state": "CO",
+      "zip": "80239",
+      "source": "https://www.gymtegrity.com/summer-camps-denver"
+    },
+    {
+      "slug": "holiday-aerial-dance-camp",
+      "url": "https://aerialcirqueoverdenver.com/aerial-dance-summer-camp/",
+      "city": "Denver",
+      "expectedAddress": "4605 Quebec St. Units B2 and B3\nDenver, CO, 80216",
+      "address": "4605 Quebec St. Units B2 and B3\nDenver, CO, 80216",
+      "state": "CO",
+      "zip": "80216",
+      "source": "https://aerialcirqueoverdenver.com/aerial-dance-summer-camp/"
+    },
+    {
+      "slug": "montessori-school-of-denver",
+      "url": "https://montessoridenver.org/student-life/summer-camp/",
+      "city": "Denver",
+      "expectedAddress": "Montessori School of Denver",
+      "address": "Montessori School of Denver, 1460 South Holly Street",
+      "state": "CO",
+      "zip": "80222",
+      "source": "https://montessoridenver.org/student-life/summer-camp/"
+    },
+    {
+      "slug": "barr-lake-raptor-camp",
+      "url": "https://www.birdconservancy.org/what-we-do/education/bird-camps/",
+      "city": "Brighton",
+      "expectedAddress": "14500 Lark Bunting Lane, Brighton, CO",
+      "address": "14500 Lark Bunting Lane, Brighton, CO",
+      "state": "CO",
+      "zip": "80603",
+      "source": "https://www.birdconservancy.org/what-we-do/education/bird-camps/"
+    },
+    {
+      "slug": "barr-lake-the-big-week-camp",
+      "url": "https://www.birdconservancy.org/what-we-do/education/bird-camps/",
+      "city": "Brighton",
+      "expectedAddress": "14500 Lark Bunting Lane, Brighton, CO",
+      "address": "14500 Lark Bunting Lane, Brighton, CO",
+      "state": "CO",
+      "zip": "80603",
+      "source": "https://www.birdconservancy.org/what-we-do/education/bird-camps/"
+    }
+  ]
+}
