@@ -218,7 +218,11 @@ export type LeadRow = {
   possibleDuplicateOfProviderId: string | null;
 };
 export type ProviderRow = { id: string; name: string; websiteUrl: string | null; domain: string | null };
-export type FlagRow = { id: string; entity: string; opened: string };
+export type FlagRow = { id: string; entity: string; opened: string; comment: string };
+
+/** The flag's note questions where the camp meets. Links in the note don't count. */
+export const flagAboutVenue = (comment: string) =>
+  /\b(?:address(?:es)?|locations?(?!-| pages?\b)|venues?|zip|city|campus(?:es)?|building|moved|moving|relocat\w*)\b/i.test(comment.replace(/https?:\/\/\S+/g, ' '));
 
 const lower = (s: string) => s.toLowerCase();
 
@@ -275,7 +279,12 @@ export function providerContext(
   return notes;
 }
 
-/** Open review flags on a camp, linked to the flag queue. */
+const excerpt = (comment: string) => {
+  const text = comment.replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > 140 ? text.slice(0, 139).trimEnd() + '…' : text;
+};
+
+/** Open review flags on a camp with what each says, linked to the flag queue. */
 export function flagNotes(flags: readonly FlagRow[]): FindingNote[] {
-  return flags.slice(0, 3).map((f) => ({ icon: 'flag', text: 'Open flag · ' + f.opened, href: '/admin/flags?flag=' + encodeURIComponent(f.id) }));
+  return flags.slice(0, 3).map((f) => ({ icon: 'flag', text: ['Flag', f.opened, excerpt(f.comment)].filter(Boolean).join(' · '), href: '/admin/flags?flag=' + encodeURIComponent(f.id) }));
 }

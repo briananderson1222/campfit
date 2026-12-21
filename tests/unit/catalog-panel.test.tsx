@@ -28,7 +28,7 @@ it('shows reviewed venues with current and reviewed values, held reasons and dee
     }),
     finding({ id: 'c2', name: 'Pottery', kind: 'provider', detail: 'No provider linked', edit: '#camp-provider',
       notes: [{ icon: 'lead', text: 'Lead “River Arts” awaiting review', href: '/admin/drafts?tab=leads&community=denver&q=River%20Arts' },
-        { icon: 'flag', text: 'Open flag · 2026-06-01', href: '/admin/flags?flag=f1' }] }),
+        { icon: 'flag', text: 'Flag · 2026-06-01 · Confirm the fee', href: '/admin/flags?flag=f1' }] }),
     finding({ id: 'c3', name: 'Soccer', kind: 'venue', detail: 'Venue to be announced' }),
     finding({ id: 'c4', name: 'Dance' }),
   ];
@@ -42,7 +42,7 @@ it('shows reviewed venues with current and reviewed values, held reasons and dee
   expect(within(screen.getAllByRole('listitem').find((li) => li.textContent?.includes('Museum Camp'))!).queryByRole('button', { name: /Recheck/ })).toBeNull();
   const lead = within(screen.getByRole('list', { name: 'Context for Pottery' }));
   expect(lead.getByRole('link', { name: /awaiting review/ }).getAttribute('href')).toContain('tab=leads');
-  expect(lead.getByRole('link', { name: /Open flag/ }).getAttribute('href')).toBe('/admin/flags?flag=f1');
+  expect(lead.getByRole('link', { name: /Confirm the fee/ }).getAttribute('href')).toBe('/admin/flags?flag=f1');
 
   for (const name of [/^Reviewed venues · 1$/, /^Addresses · 1$/, /^Pending venues · 1$/, /^Providers · 1$/]) screen.getByRole('button', { name });
   fireEvent.click(screen.getByRole('button', { name: /^Addresses · 1$/ }));

@@ -69,7 +69,7 @@ it('finds held reviewed venues, address gaps, existing leads and open flags in s
   const provider = austin.findings.find((f) => f.id === 'lead' && f.kind === 'provider')!;
   expect(provider.notes).toEqual([
     { icon: 'history', text: 'Lead “River Arts” rejected · 2026-11-03', href: '/admin/drafts?tab=history&community=austin&q=River%20Arts' },
-    { icon: 'flag', text: 'Open flag · 2026-06-01', href: '/admin/flags?flag=flag-1' },
+    { icon: 'flag', text: 'Flag · 2026-06-01 · Check provider', href: '/admin/flags?flag=flag-1' },
   ]);
   const link = new URL(provider.notes![0].href!, 'https://camp.fit').searchParams;
   const decisions = await getDirectoryHistory([link.get('community')!], link.get('q')!, link.get('entity') ?? '', 1);

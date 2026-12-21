@@ -285,7 +285,7 @@ async function openFlags(campIds: string[]) {
   const out = new Map<string, FlagRow[]>();
   if (!campIds.length) return out;
   const { rows } = await getPool().query<FlagRow>(
-    `SELECT id, "entityId" entity, to_char("createdAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD') opened
+    `SELECT id, "entityId" entity, to_char("createdAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD') opened, comment
      FROM "ReviewFlag" WHERE "entityType"='CAMP' AND status='OPEN' AND "entityId"=ANY($1) ORDER BY "createdAt", id`,
     [campIds],
   );

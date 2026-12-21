@@ -140,7 +140,7 @@ describe('fill-venue from a hint', () => {
   const facts = (over: Partial<FixFacts> = {}): FixFacts => ({
     id: 't', area: 'denver', updatedAt: '2026-12-01', websiteUrl: 'https://riverarts.org/camp', applicationUrl: null,
     organizationName: null, providerId: 'p', providerName: 'River Arts', providerArea: 'denver', pending: [], upcomingYears: [], providers: [],
-    venue: { slug: 't', city: 'Denver', address: '1200 Federal Blvd', state: null, zip: null, edited: [], flagged: false },
+    venue: { slug: 't', city: 'Denver', address: '1200 Federal Blvd', state: null, zip: null, edited: [], flags: [] },
     hint: chooseHint(target(), [donor()], [], YEAR, NOW),
     ...over,
   });
@@ -156,7 +156,7 @@ describe('fill-venue from a hint', () => {
     const venue = facts().venue!;
     expect(fill(facts({ venue: { ...venue, zip: '80204' } }))).toBeUndefined();
     expect(fill(facts({ venue: { ...venue, edited: ['zip'] } }))).toBeUndefined();
-    expect(fill(facts({ venue: { ...venue, flagged: true } }))).toBeUndefined();
+    expect(fill(facts({ venue: { ...venue, flags: ['Confirm the fee'] } }))).toBeUndefined();
     expect(fill(facts({ venue: { ...venue, city: 'Lakewood' } }))).toBeUndefined();
     expect(fill(facts({ pending: ['zip'] }))!.held).toBeTruthy();
   });

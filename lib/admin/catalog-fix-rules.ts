@@ -1,4 +1,5 @@
-import { trackedVenueReleases, LOCATION_FIELDS } from './catalog-venues';
+import { flagAboutVenue, trackedVenueReleases, LOCATION_FIELDS } from './catalog-venues';
+import { streetAddress } from '@/lib/venue';
 import { denverDate } from '@/lib/types';
 import { datedBooking } from '@/lib/ingestion/catalog-checks';
 import { isProviderDomain, isValidHttpUrl, parseDomain } from './onboarding-validation';
@@ -35,7 +36,9 @@ export type FixFacts = {
   hasAccess?: boolean;
   venue?: {
     slug: string; city: string | null; address: string | null; state: string | null; zip: string | null;
-    edited: string[]; flagged: boolean;
+    edited: string[];
+    /** Notes on this camp's open review flags. */
+    flags: string[];
   };
   /** Start years of saved sessions that have not ended. */
   upcomingYears: number[];
@@ -147,14 +150,21 @@ function clearBooking(f: FixFacts, year: number): CatalogFix | undefined {
   };
 }
 
+/** The reviewed address keeps the recorded venue name and adds its street. */
+const addsStreet = (current: string, reviewed: string) =>
+  !streetAddress(current) && reviewed.toLowerCase().startsWith(current.toLowerCase() + ', ');
+
 // Manual approval only. Never replace an existing value, restore a deliberately
 // cleared field or use a correction after the source, city or listing changes.
+// The one value it extends is a venue name, by adding that venue's street. An
+// open flag about fees or dates is shown beside the fix; one about the venue
+// leaves the listing to the editor.
 function fillVenue(f: FixFacts): CatalogFix | undefined {
   const venue = f.venue;
-  if (!venue || venue.flagged) return;
+  if (!venue || venue.flags.some(flagAboutVenue)) return;
   const matches = trackedVenueReleases.filter(r => r.community === f.area)
     .flatMap(release => release.repairs.filter(r => r.slug === venue.slug).map(r => ({ release, r })));
-  if (!matches.length) return fillFromHint(f);
+  if (!matches.length) return venue.flags.length ? undefined : fillFromHint(f);
   if (matches.length !== 1) return;
   const [{ release, r }] = matches;
   if (venue.city !== r.city || f.websiteUrl !== r.url) return;
@@ -162,6 +172,10 @@ function fillVenue(f: FixFacts): CatalogFix | undefined {
   for (const key of ['address', 'state', 'zip'] as const) {
     const current = venue[key]?.trim();
     if (current === r[key]) continue;
+    if (key === 'address' && current && current === r.expectedAddress.trim() && addsStreet(current, r.address)) {
+      fields.push([key, r[key]]);
+      continue;
+    }
     if (current || venue.edited.includes(key) || (key === 'address' && r.expectedAddress)) return;
     fields.push([key, r[key]]);
   }
@@ -171,7 +185,7 @@ function fillVenue(f: FixFacts): CatalogFix | undefined {
     fields,
     label: 'Fill missing venue details',
     evidence: [{ icon: 'community', text: r.city }, { icon: 'website', text: 'Same program website' }],
-    basis: JSON.stringify([release.release, release.checkedOn, r, fields]),
+    basis: JSON.stringify([release.release, release.checkedOn, r, fields, venue.flags]),
   };
 }
 

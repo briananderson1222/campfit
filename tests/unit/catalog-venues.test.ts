@@ -204,8 +204,8 @@ describe('providerContext', () => {
   });
 
   it('links open flags to the flag queue', () => {
-    expect(flagNotes([{ id: 'f 1', entity: 'c1', opened: '2026-06-01' }])).toEqual([
-      { icon: 'flag', text: 'Open flag · 2026-06-01', href: '/admin/flags?flag=f%201' },
+    expect(flagNotes([{ id: 'f 1', entity: 'c1', opened: '2026-06-01', comment: 'Confirm the  fee. https://river.example/location' }])).toEqual([
+      { icon: 'flag', text: 'Flag · 2026-06-01 · Confirm the fee.', href: '/admin/flags?flag=f%201' },
     ]);
   });
 });
