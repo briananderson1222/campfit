@@ -868,5 +868,233 @@
         "source": "https://www.cmzoo.org/visit/"
       }
     ]
+  },
+  {
+    "release": "venue-repairs-2027-denver-dec21-second",
+    "community": "denver",
+    "checkedOn": "2026-12-21",
+    "attribution": "Venues checked against provider pages. ZIP codes for streets already on file matched with the U.S. Census geocoder.",
+    "repairs": [
+      {
+        "slug": "annunciation-heights-catholic-camp",
+        "url": "https://www.annunciationheights.org/family-camps",
+        "city": "Estes Park",
+        "expectedAddress": "Estes Park",
+        "address": "Annunciation Heights, 7400 State Highway 7",
+        "state": "CO",
+        "zip": "80517",
+        "source": "https://www.annunciationheights.org/contact"
+      },
+      {
+        "slug": "apex-music-camp",
+        "url": "https://www.apexmusicacademy.com/music-camp-sign-up",
+        "city": "Aurora",
+        "expectedAddress": "15600 E. 6th Avenue",
+        "address": "15600 E. 6th Avenue",
+        "state": "CO",
+        "zip": "80011",
+        "source": "https://www.apexmusicacademy.com/music-camp-sign-up"
+      },
+      {
+        "slug": "camp-chief-ouray-adventure-and-trekker",
+        "url": "https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration",
+        "city": "Granby",
+        "expectedAddress": "",
+        "address": "Camp Chief Ouray, 1101 County Road 53",
+        "state": "CO",
+        "zip": "80446",
+        "source": "https://campchiefouray.org/Getting-Here"
+      },
+      {
+        "slug": "camp-chief-ouray-challenger",
+        "url": "https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration",
+        "city": "Granby",
+        "expectedAddress": "",
+        "address": "Camp Chief Ouray, 1101 County Road 53",
+        "state": "CO",
+        "zip": "80446",
+        "source": "https://campchiefouray.org/Getting-Here"
+      },
+      {
+        "slug": "camp-chief-ouray-day-camp",
+        "url": "https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration",
+        "city": "Granby",
+        "expectedAddress": "",
+        "address": "Snow Mountain Ranch, 1101 County Road 53",
+        "state": "CO",
+        "zip": "80446",
+        "source": "https://campchiefouray.org/Getting-Here"
+      },
+      {
+        "slug": "camp-chief-ouray-leadership-training",
+        "url": "https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration",
+        "city": "Granby",
+        "expectedAddress": "",
+        "address": "Camp Chief Ouray, 1101 County Road 53",
+        "state": "CO",
+        "zip": "80446",
+        "source": "https://campchiefouray.org/Getting-Here"
+      },
+      {
+        "slug": "code-ninjas",
+        "url": "https://www.codeninjas.com/co-denver/camps",
+        "city": "Denver",
+        "expectedAddress": "101 Ulster Court (Lowry)",
+        "address": "101 Ulster Court (Lowry)",
+        "state": "CO",
+        "zip": "80230",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=101+Ulster+Ct%2C+Denver%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "colvig-silver-camp-durango",
+        "url": "https://www.colvigsilvercamps.com/dates-rates",
+        "city": "Durango",
+        "expectedAddress": "Durango",
+        "address": "Colvig Silver Camps, 9665 Florida Road",
+        "state": "CO",
+        "zip": "81301",
+        "source": "https://www.colvigsilvercamps.com/contact-us"
+      },
+      {
+        "slug": "community-sailing",
+        "url": "https://www.communitysailing.org/sailing/summer-camps-cherry-creek/",
+        "city": "Greenwood Village",
+        "expectedAddress": "Cherry Creek Reservoir, Cherry Creek State Park",
+        "address": "Cherry Creek Reservoir, Cherry Creek State Park, 4800 S Dayton St",
+        "state": "CO",
+        "zip": "80111",
+        "source": "https://www.communitysailing.org/sailing/summer-camps-cherry-creek/"
+      },
+      {
+        "slug": "dance-institute-of-denver",
+        "url": "https://www.danceinstitutedenver.com/summer-schedule/",
+        "city": "Denver",
+        "expectedAddress": "4601 Quebec Street",
+        "address": "4601 Quebec Street",
+        "state": "CO",
+        "zip": "80216",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=4601+Quebec+St%2C+Denver%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "denver-equestrians",
+        "url": "https://www.denverequestrians.com/horse-camps",
+        "city": "Littleton",
+        "expectedAddress": "5200 West Coal Mine Avenue",
+        "address": "5200 West Coal Mine Avenue",
+        "state": "CO",
+        "zip": "80123",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=5200+W+Coal+Mine+Ave%2C+Littleton%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "jcc-camp-shai",
+        "url": "https://www.jccdenver.org/camps/camp-shai/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "JCC Denver, 350 S Dahlia St",
+        "state": "CO",
+        "zip": "80246",
+        "source": "https://www.jccdenver.org/camps/camp-shai/"
+      },
+      {
+        "slug": "knight-school-superior-community-center",
+        "url": "https://tksdenver.jumbula.com/Summer2027/Week3TKSElementarySummerChessCampattheSuperiorCommunityCenter",
+        "city": "Superior",
+        "expectedAddress": "1500 Coalton Rd",
+        "address": "1500 Coalton Rd",
+        "state": "CO",
+        "zip": "80027",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=1500+Coalton+Rd%2C+Superior%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "knight-school-varsity-at-colorado-school-of-mines",
+        "url": "https://tksdenver.jumbula.com/Summer2027/BonusWeekTheVarsityAdvancedSummerChessCampatColoradoSchoolofMines",
+        "city": "Golden",
+        "expectedAddress": "1600 Arapahoe St, Marquez Hall",
+        "address": "1600 Arapahoe St, Marquez Hall",
+        "state": "CO",
+        "zip": "80401",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=1600+Arapahoe+St%2C+Golden%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "mile-high-animation",
+        "url": "https://www.milehighanimation.com/denverartsummercamp",
+        "city": "Denver",
+        "expectedAddress": "1633 Fillmore St, Suite 408/410",
+        "address": "1633 Fillmore St, Suite 408/410",
+        "state": "CO",
+        "zip": "80206",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=1633+Fillmore+St%2C+Denver%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "mile-high-animation-animation-workshop",
+        "url": "https://www.milehighanimation.com/digital-art-courses",
+        "city": "Denver",
+        "expectedAddress": "1633 Fillmore St, Suite 408",
+        "address": "1633 Fillmore St, Suite 408",
+        "state": "CO",
+        "zip": "80206",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=1633+Fillmore+St%2C+Denver%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "porter-billups-leadership-academy-e4d5ff1c",
+        "url": "https://www.porterbillups-denver.org/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Regis University Northwest Denver Campus, 3333 Regis Blvd",
+        "state": "CO",
+        "zip": "80221",
+        "source": "https://porterbillups-denver.org/contact/"
+      },
+      {
+        "slug": "roaming-gnome-theatre-summer-camps",
+        "url": "https://www.roaminggnometheatre.com/summer-camps-2027",
+        "city": "Aurora",
+        "expectedAddress": "10255 E 25th Avenue",
+        "address": "10255 E 25th Avenue",
+        "state": "CO",
+        "zip": "80010",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=10255+E+25th+Ave%2C+Aurora%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "stanley-british-primary-school",
+        "url": "https://www.stanleybps.org/summer/fees-policies-faqs",
+        "city": "Denver",
+        "expectedAddress": "Stanley British Primary School\n350 Quebec Street",
+        "address": "Stanley British Primary School\n350 Quebec Street",
+        "state": "CO",
+        "zip": "80230",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=350+Quebec+St%2C+Denver%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "the-knight-school-denver",
+        "url": "https://tksdenver.jumbula.com/chess-camps",
+        "city": "Denver",
+        "expectedAddress": "1100 Fillmore St",
+        "address": "1100 Fillmore St",
+        "state": "CO",
+        "zip": "80206",
+        "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=1100+Fillmore+St%2C+Denver%2C+CO&benchmark=Public_AR_Current"
+      },
+      {
+        "slug": "tinker-art-studio-camps",
+        "url": "https://tinkerartstudio.com/for-kids",
+        "city": "Boulder",
+        "expectedAddress": "",
+        "address": "Tinker Art Studio, 693B S Broadway",
+        "state": "CO",
+        "zip": "80305",
+        "source": "https://tinkerartstudio.com/contact"
+      },
+      {
+        "slug": "ymca-camp-chief-ouray-granby",
+        "url": "https://campchiefouray.org/Summer-Camps-Programs/Availability-Registration",
+        "city": "Granby",
+        "expectedAddress": "Granby, CO",
+        "address": "Camp Chief Ouray, 1101 County Road 53",
+        "state": "CO",
+        "zip": "80446",
+        "source": "https://campchiefouray.org/Getting-Here"
+      }
+    ]
   }
 ]
