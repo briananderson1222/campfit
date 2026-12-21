@@ -111,7 +111,10 @@ test('a pilot parent plans two campers, keeps the plan, and the one-camper plan 
   await expect(page.getByRole('table')).toBeHidden();
   const dayView = page.locator('section[aria-labelledby="hh-day"]');
   const today = page.locator('#hh-day');
-  const first = await today.textContent();
+  // Web-first: wait out a transient render with two day views, fail if it stays.
+  await expect(dayView).toHaveCount(1);
+  await expect(today).toHaveCount(1);
+  await expect(today).toHaveText(longDay(0));
   // The selected day and both campers fill the first screen; settings are folded below.
   await expect(today).toBeInViewport();
   await expect(dayView.getByText('Camper 1', { exact: true })).toBeInViewport();
@@ -120,7 +123,8 @@ test('a pilot parent plans two campers, keeps the plan, and the one-camper plan 
   await expect(page.getByRole('button', { name: 'Edit Camper 1', exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Next day', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(today).not.toHaveText(first ?? '');
+  await expect(today).toHaveCount(1);
+  await expect(today).toHaveText(longDay(1));
   await shot(page, 'household-phone');
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
