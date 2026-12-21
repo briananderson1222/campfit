@@ -249,8 +249,9 @@ export function buildVerifiedSessionClaimGroup(scheduleId: string): ClaimGroup {
 // VerificationPolicy — one per claim type
 // ---------------------------------------------------------------------------
 
+export const CAMP_SCALAR_VALID_DAYS = 180;
 const DURATION_DAYS = {
-  campScalarField: 180,
+  campScalarField: CAMP_SCALAR_VALID_DAYS,
   campRepeatedField: 120,
   sessionDates: 180,
   sessionTime: 180,

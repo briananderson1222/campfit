@@ -66,7 +66,8 @@ try {
   await applyColoradoInventionRelease(client);
   await applyCatalogReview(client);
   console.log('provider repairs', JSON.stringify(await applyProviderRepairs(client)));
-  console.log('venue repairs', JSON.stringify(await applyVenueRepairs(client)));
+  // Sequential, one marker per batch: a repeated deployment logs already-applied.
+  for (const { release, counts } of await applyVenueRepairs(client)) console.log('venue repairs', release, JSON.stringify(counts));
   await queueCommunityLeads(client);
   for (const result of await queueRemainingCommunityLeads(client)) {
     if (result.outcome === 'queued') console.log(result.communitySlug, 'new leads', result.queued.length, 'skipped', result.skipped.length, 'covered', result.covered.length);

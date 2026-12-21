@@ -29,6 +29,11 @@ export function requestedCity(camps: Venue[], requested?: string | string[]) {
 // not a venue placeholder.
 const UNNAMED = String.raw`(?:t\.?b\.?d\.?|t\.?b\.?a\.?|to\s+be\s+(?:announced|determined|confirmed|named|decided)|(?:not\s+yet|yet\s+to\s+be)\s+(?:announced|named|confirmed|determined)|coming\s+soon|announced\s+later)`;
 const PLACE = String.raw`(?:locations?|sites?|venues?|fields?|facility|facilities|campus(?:es)?|address(?:es)?|places?|schools?|gyms?)`;
+// A town can separate the place and its status (“meeting location in
+// Golden is still to be announced”). Do not swallow a different subject
+// such as “in Golden. Dates are TBD”.
+const townPending = new RegExp(String.raw`\b${PLACE}\s+in\s+[\p{L}'-]+(?:\s+(?!(?:and|or|dates?|fees?|times?|registration)\b)[\p{L}'-]+){0,3}\s+(?:is|are)\s+(?:still\s+)?(?:pending|${UNNAMED})(?![a-z])`, 'iu');
+const pendingPlace = new RegExp(String.raw`\b${PLACE}\s+(?:is|are)\s+(?:still\s+)?pending\b`, 'i');
 const placeAfter = new RegExp(String.raw`\b${PLACE}\b[\s:(\-–—]*(?:(?:is|are|will\s+be|listed\s+as|given\s+as|shown\s+as|as|still|currently)\s+)*${UNNAMED}(?![a-z])`, 'i');
 const placeBefore = new RegExp(String.raw`(?<![a-z])${UNNAMED}\s+${PLACE}\b`, 'i');
 const yetToName = new RegExp(String.raw`\b(?:yet\s+to\s+|has\s+not\s+(?:yet\s+)?|have\s+not\s+(?:yet\s+)?)(?:name|named|announce|announced|confirm|confirmed|choose|chosen|select|selected|pick|picked)\s+(?:the\s+|a\s+|an\s+|its\s+|their\s+)?(?:host\s+)?${PLACE}\b`, 'i');
@@ -37,7 +42,7 @@ const severalSites = /^(?:multiple|various|several|many|all|different|rotating|v
 const seeElsewhere = /\bsee\s+(?:(?:the|this|that|our)\s+)?(?:row|cell|column|sheet|tab|website|site|web\s*site|page|below|above|schedule|description|list)\b/i;
 const poBox = /\bp\.?\s*o\.?\s+box\b/i;
 
-const unnamedVenue = (text: string) => placeAfter.test(text) || placeBefore.test(text) || yetToName.test(text);
+const unnamedVenue = (text: string) => townPending.test(text) || pendingPlace.test(text) || placeAfter.test(text) || placeBefore.test(text) || yetToName.test(text);
 
 /** The address names a street location a family can drive to. */
 export const streetAddress = (address: string | null | undefined) => {

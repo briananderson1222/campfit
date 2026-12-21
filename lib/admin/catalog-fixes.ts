@@ -14,6 +14,7 @@ import {
   type FixProvider,
 } from './catalog-fix-rules';
 import { lockCampForClaimWrites } from './unreviewed-change';
+import { loadVenueFills, type VenueFill } from './venue-hints';
 
 type Queryable = Pick<Pool | PoolClient, 'query'>;
 
@@ -28,9 +29,17 @@ export function fixVersion(facts: Pick<FixFacts, 'id' | 'updatedAt'>, fix: Catal
 /**
  * The saved facts the fix rules read, for public, unmerged camps only. With
  * `lock`, the camp rows are locked for update and the candidate providers
- * for share, so neither can change before the caller commits.
+ * for share, so neither can change before the caller commits; venue hints
+ * are then always recomputed under that lock. A caller that already loaded
+ * venue hints for a report passes them as `fills` to avoid a second read.
  */
-export async function loadFixFacts(db: Queryable, campIds: string[], lock = false): Promise<Map<string, FixFacts>> {
+export async function loadFixFacts(
+  db: Queryable,
+  campIds: string[],
+  lock = false,
+  fills?: Map<string, VenueFill>,
+  year = summerYear(new Date()),
+): Promise<Map<string, FixFacts>> {
   const out = new Map<string, FixFacts>();
   if (!campIds.length) return out;
   const { rows } = await db.query<Omit<FixFacts, 'providers'>>(
@@ -56,6 +65,7 @@ export async function loadFixFacts(db: Queryable, campIds: string[], lock = fals
   );
   if (!rows.length) return out;
   const areas = [...new Set(rows.map((r) => r.area))];
+  const hints = lock || !fills ? await loadVenueFills(db, rows.map((r) => r.id), lock, year) : fills;
   const providers = await db.query<FixProvider & { area: string }>(
     `SELECT id, name, "websiteUrl", domain, "updatedAt"::text "updatedAt", "communitySlug" area
        FROM "Provider" WHERE "communitySlug"=ANY($1) AND "archivedAt" IS NULL AND "mergedIntoId" IS NULL
@@ -68,6 +78,7 @@ export async function loadFixFacts(db: Queryable, campIds: string[], lock = fals
       pending: row.pending ?? [],
       upcomingYears: row.upcomingYears ?? [],
       providers: providers.rows.filter((p) => p.area === row.area).map(({ area: _area, ...p }) => p),
+      ...(hints.has(row.id) ? { hint: hints.get(row.id) } : {}),
     });
   }
   return out;
@@ -105,7 +116,7 @@ export async function applyCatalogFix(
   try {
     await client.query('BEGIN');
     await lockCampForClaimWrites(client, campId);
-    const facts = (await loadFixFacts(client, [campId], true)).get(campId);
+    const facts = (await loadFixFacts(client, [campId], true, undefined, year)).get(campId);
     if (!facts) throw new Abort('missing');
     if (!actor.isAdmin && !actor.communities.includes(facts.area)) throw new Abort('forbidden');
     const fix = suggestFixes(facts, year).find((f) => f.action === action);
@@ -121,6 +132,7 @@ export async function applyCatalogFix(
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     if (error instanceof Abort) return { status: error.status };
+    if ((error as { code?: string })?.code === '55P03') return { status: 'stale' };
     throw error;
   } finally {
     client.release();

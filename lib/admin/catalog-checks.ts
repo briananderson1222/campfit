@@ -11,6 +11,10 @@ import {
 } from '@/lib/ingestion/catalog-checks';
 import { GENERIC_PROVIDER, suggestFixes, type CatalogFix, type FixAction } from './catalog-fix-rules';
 import { fixVersion, loadFixFacts } from './catalog-fixes';
+import { campTiming, type FindingTiming } from './catalog-priority';
+import { MAX_SNAPSHOT_DAYS } from './venue-snapshot';
+import { loadVenueFills, type VenueHint } from './venue-hints';
+import type { RegistrationStatus } from '@/lib/types';
 import {
   addressGaps,
   correctionReview,
@@ -91,8 +95,15 @@ export type Finding = {
   notes?: FindingNote[];
   /** A reviewed correction: what the listing holds against what was checked. */
   compare?: FieldCompare[];
+  /** The linked provider in the camp's own community. Unlinked, generic and other-community providers have none. */
+  group?: { key: string; name: string };
+  /** The next registration opening and session, dated in the camp's community zone. */
+  timing?: FindingTiming;
+  /** A venue a person can check before filling an address gap. Never applied by itself. */
+  hint?: VenueHint;
+  hasSnapshot?: boolean;
 };
-const FIX_FOR: Partial<Record<Kind, FixAction>> = { provider: 'link-provider', booking: 'clear-booking' };
+const FIX_FOR: Partial<Record<Kind, FixAction>> = { provider: 'link-provider', booking: 'clear-booking', address: 'fill-venue' };
 const EDIT_AT: Record<string, string> = {
   Website: '#camp-websiteUrl',
   Registration: '#camp-applicationUrl',
@@ -110,6 +121,8 @@ type Listing = {
   name: string;
   area: string;
   provider: string | null;
+  providerKey: string | null;
+  hasSnapshot: boolean;
   wrongArea: boolean;
   generic: boolean;
   unlinked: boolean;
@@ -125,6 +138,11 @@ type Listing = {
   down: boolean;
   booking: string | null;
   saved: string[];
+  registrationStatus: RegistrationStatus;
+  registrationOpenDate: string | null;
+  registrationOpenTime: string | null;
+  registrationCloseDate: string | null;
+  sessions: { startDate: string; endDate: string | null }[];
   pages: {
     url: string;
     role: string;
@@ -142,6 +160,16 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
     SELECT c.id,c.slug,c.name,c."communitySlug" area,c."applicationUrl" booking,
       (p."communitySlug" IS DISTINCT FROM c."communitySlug" AND p.id IS NOT NULL) AS "wrongArea",
       CASE WHEN p."communitySlug"=c."communitySlug" THEN p.name END AS provider,
+      CASE WHEN p."communitySlug"=c."communitySlug" THEN p.id END AS "providerKey",
+      EXISTS (SELECT FROM "CampChangeProposal" cp WHERE cp."campId"=c.id AND cp."snapshotRef" IS NOT NULL
+        AND cp."snapshotBodyHash" IS NOT NULL AND cp."sourceUrl"=c."websiteUrl" AND cp.status IN ('PENDING','APPROVED')
+        AND cp."createdAt" > now() - interval '${MAX_SNAPSHOT_DAYS} days' AND cp."createdAt" <= now() AND nullif(trim(c.city),'') IS NOT NULL) AS "hasSnapshot",
+      c."registrationStatus", c."registrationOpenDate"::text "registrationOpenDate", c."registrationOpenTime",
+      c."registrationCloseDate"::text "registrationCloseDate",
+      (SELECT coalesce(json_agg(json_build_object('startDate',n."startDate"::text,'endDate',n."endDate"::text)),'[]')
+        FROM (SELECT s."startDate", s."endDate" FROM "CampSchedule" s
+          WHERE s."campId"=c.id AND s."archivedAt" IS NULL AND coalesce(s."endDate",s."startDate") >= current_date - 2
+          ORDER BY s."startDate", s.id LIMIT 8) n) sessions,
       p.name ~* $3 AS generic, c."providerId" IS NULL AS unlinked,
       c.address, c.city, c.neighborhood, c.state, c.zip, c."campType" type, c."websiteUrl", c."organizationName", c.description,
       (c."pageDownUrl"=c."websiteUrl" AND c."pageDownChecks">=2 AND c."pageDownSince" IS NOT NULL
@@ -157,14 +185,18 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
          AND (links.url<>c."websiteUrl" OR ck.status<>'missing' OR c."pageReachedAt" IS NULL OR ck.checked>c."pageReachedAt")
        WHERE links.url IS NOT NULL) pages
     FROM "Camp" c LEFT JOIN "Provider" p ON p.id=c."providerId"
-    WHERE ${PUBLIC_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))
+    WHERE c."mergedIntoId" IS NULL AND ${PUBLIC_CAMP_SQL} AND ($1::text[] IS NULL OR c."communitySlug"=ANY($1))
     ORDER BY c.name,c.id`,
     [scope ?? null, year, GENERIC_PROVIDER.source],
   );
+  // Reuse the same evidence for the displayed hint and the version the reviewer approves.
+  const gapsById = new Map(rows.map(r => [r.id, addressGaps({ ...r, community: r.area })]));
+  const hints = await loadVenueFills(getPool(), rows.filter(r => gapsById.get(r.id)?.length).map(r => r.id), false, year);
   const tracked = new Set(trackedVenueReleases.flatMap(release => release.repairs.map(r => r.slug)));
-  const candidates = rows.filter((r) => tracked.has(r.slug) || r.generic || r.unlinked || (r.booking && datedBooking(r.booking, year)));
+  const candidates = rows.filter((r) => tracked.has(r.slug) || hints.has(r.id) || r.generic || r.unlinked || (r.booking && datedBooking(r.booking, year)));
+  const now = new Date();
   const [facts, flags, leads, corrections] = await Promise.all([
-    loadFixFacts(getPool(), candidates.map((r) => r.id)),
+    loadFixFacts(getPool(), candidates.map((r) => r.id), false, hints),
     openFlags(rows.map((r) => r.id)),
     providerLeads(rows.filter((r) => r.unlinked || r.generic || r.wrongArea)),
     trackedCorrections(scope),
@@ -173,7 +205,12 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
   let observed = 0;
   for (const row of rows) {
     const { id, name, area } = row;
+    const group = row.providerKey && row.provider && !row.generic ? { key: row.providerKey, name: row.provider } : undefined;
+    const timing = campTiming({ ...row, communitySlug: area }, row.sessions, now);
     const fixes = facts.has(id) ? suggestFixes(facts.get(id)!, year) : [];
+    const h = hints.get(id);
+    // Keep the provenance and write basis on the server.
+    const hint = h && { address: h.address, state: h.state, zip: h.zip, source: h.source, label: h.label, kind: h.kind };
     const add = (kind: Kind, detail: string, page?: Listing['pages'][number]) => {
       const fix = fixes.find((f) => f.action === FIX_FOR[kind]);
       findings.push({
@@ -184,6 +221,9 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
           version: fixVersion(facts.get(id)!, fix),
         },
         notes: notesFor(kind, !!fix),
+        group, timing,
+        hint: kind === 'address' ? hint : undefined,
+        hasSnapshot: kind === 'address' && row.hasSnapshot || undefined,
       });
     };
     const notesFor = (kind: Kind, offered: boolean) => {
@@ -205,7 +245,7 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
     else if (row.generic) add('provider', 'Check provider name “' + row.provider + '”', website);
     else if (row.unlinked) add('provider', 'No provider linked', website);
     if (row.type !== 'VIRTUAL' && pendingVenue(name, row.description, row.address)) add('venue', 'Venue to be announced', website);
-    const gaps = addressGaps({ ...row, community: area });
+    const gaps = gapsById.get(id)!;
     const correction = corrections.get(id);
     if (gaps.length && !correction) add('address', gaps.join(' · '), website);
     if (correction) {
@@ -219,6 +259,7 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
         detail: fix && !fix.held ? 'Reviewed blanks · ' + correction.compare.map(c => c.field).join(', ') : correction.detail,
         checked: correction.checked, edit: EDIT_AT.correction, compare: correction.compare,
         notes: [...correction.notes, ...flagNotes(flags.get(id) ?? [])],
+        group, timing,
       });
     }
     if (row.pages.some((p) => p.status === 'read' || p.status === 'missing')) observed++;
@@ -281,32 +322,38 @@ async function trackedCorrections(scope?: string[]) {
     `SELECT name, to_char(applied AT TIME ZONE 'America/Denver','YYYY-MM-DD') applied FROM "CatalogRelease" WHERE name=ANY($1)`,
     [releases.map((t) => t.release)],
   );
-  for (const release of releases) {
-    const { rows } = await db.query<CorrectionCamp>(
-      `SELECT c.id, c.slug, c.address, c.city, c.state, c.zip, c."websiteUrl",
-         (SELECT coalesce(json_agg(json_build_object('id',cp.id,'fields',ARRAY(SELECT jsonb_object_keys(CASE WHEN jsonb_typeof(cp."proposedChanges")='object'
-             THEN cp."proposedChanges" ELSE '{}'::jsonb END))) ORDER BY cp."createdAt", cp.id),'[]')
-           FROM "CampChangeProposal" cp WHERE cp."campId"=c.id AND cp.status='PENDING') pending,
-         (SELECT coalesce(json_agg(json_build_object('field',l."fieldName",'at',to_char(l."changedAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD'),
-             'proposal',l."proposalId",'release',l."changedBy"=$3) ORDER BY l."changedAt", l.id),'[]')
-           FROM "CampChangeLog" l WHERE l."campId"=c.id
-             AND (l."fieldName"=ANY($4) OR l."changedAt" >= $5::date)) edits
-       FROM "Camp" c WHERE c.slug=ANY($1) AND c."communitySlug"=$2 AND ${PUBLIC_CAMP_SQL}`,
-      [release.repairs.map((r) => r.slug), release.community, release.actor, LOCATION_FIELDS, release.checkedOn],
-    );
+  // One batched lookup regardless of how many communities or releases we track.
+  const matched = new Map(releases.flatMap(release => release.repairs.map(repair => [repair.slug, { release, repair }] as const)));
+  const { rows } = await db.query<CorrectionCamp>(
+    `SELECT c.id, c.slug, c.address, c.city, c.state, c.zip, c."websiteUrl",
+       EXISTS (SELECT FROM "ListingAccess" a WHERE a.camp=c.id AND a.closed IS NULL) access,
+       EXISTS (SELECT FROM "ReviewFlag" f WHERE f."entityType"='CAMP' AND f."entityId"=c.id AND f.status='OPEN') flagged,
+       (SELECT coalesce(json_agg(json_build_object('id',cp.id,'fields',ARRAY(SELECT jsonb_object_keys(CASE WHEN jsonb_typeof(cp."proposedChanges")='object'
+           THEN cp."proposedChanges" ELSE '{}'::jsonb END))) ORDER BY cp."createdAt", cp.id),'[]')
+         FROM "CampChangeProposal" cp WHERE cp."campId"=c.id AND cp.status='PENDING') pending,
+       (SELECT coalesce(json_agg(json_build_object('field',l."fieldName",'at',to_char(l."changedAt" AT TIME ZONE 'America/Denver','YYYY-MM-DD'),
+           'proposal',l."proposalId",'release',l."changedBy"=r.actor) ORDER BY l."changedAt", l.id),'[]')
+         FROM "CampChangeLog" l WHERE l."campId"=c.id
+           AND (l."fieldName"=ANY($2) OR l."changedAt" >= r.checked)) edits
+     FROM "Camp" c JOIN jsonb_to_recordset($1::jsonb) AS r(slug text, area text, actor text, checked date)
+       ON c.slug=r.slug AND c."communitySlug"=r.area
+     WHERE c."mergedIntoId" IS NULL AND ${PUBLIC_CAMP_SQL}`,
+    [JSON.stringify([...matched.values()].map(({ release, repair }) => ({
+      slug: repair.slug, area: release.community, actor: release.actor, checked: release.checkedOn,
+    }))), LOCATION_FIELDS],
+  );
+  for (const camp of rows) {
+    const { release, repair } = matched.get(camp.slug)!;
     const ran = applied.rows.find((a) => a.name === release.release)?.applied ?? null;
-    for (const camp of rows) {
-      const repair = release.repairs.find((r) => r.slug === camp.slug)!;
-      const review = correctionReview({ checkedOn: release.checkedOn, applied: ran }, repair, camp);
-      if (!review) continue;
-      const held = review.notes.some((n) => n.held);
-      out.set(camp.id, {
-        ...review,
-        source: repair.source,
-        checked: release.checkedOn,
-        detail: (held ? 'Reviewed venue held' : 'Reviewed venue not applied') + ' · ' + review.compare.map((c) => c.field).join(', '),
-      });
-    }
+    const review = correctionReview({ checkedOn: release.checkedOn, applied: ran }, repair, camp);
+    if (!review) continue;
+    const held = review.notes.some((n) => n.held);
+    out.set(camp.id, {
+      ...review,
+      source: repair.source,
+      checked: release.checkedOn,
+      detail: (held ? 'Reviewed venue held' : 'Reviewed venue not applied') + ' · ' + review.compare.map((c) => c.field).join(', '),
+    });
   }
   return out;
 }
