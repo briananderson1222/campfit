@@ -378,6 +378,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
     resolvedCampIds = rows.map(r => r.id);
   }
 
+  // Keep explicit camp order so a deadline spends the budget on the requested priorities first.
   // Fetch camps and all current relations in one set-based query. Correlated
   // aggregates preserve the stored ids for persistence while normalizing the
   // domain values consumed by the recrawl diff.
@@ -427,7 +428,8 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
          WHERE c.id = ANY($1) AND ${CRAWLABLE_SQL}${options.dueOnly ? ` AND ${DUE_SQL}` : ''}
            ${options.retryUrls || options.retryExtraction ? ` AND NOT ${PENDING_SQL}` : ''}
            ${options.retryExtraction ? ` AND c."lastCrawlAttemptAt" > COALESCE(c."lastCrawledAt", '-infinity')` : ''}
-           ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}`
+           ${options.staleReviewsOnly ? ` AND ${STALE_REVIEW_SQL}` : ''}
+         ORDER BY array_position($1::text[], c.id)`
       : `SELECT c.id, c.name, c.slug, c."websiteUrl", c."communitySlug", c.neighborhood, c.city, c.description,
                c."campType", c.category, c."campTypes", c."categories", c.state, c.zip,
                ${SEASON_REGISTRATION_SQL}, c."lunchIncluded",

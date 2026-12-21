@@ -50,7 +50,7 @@ async function expectListings(db: PoolClient, only: string[] = slugs) {
   for (const slug of only) {
     const l = bySlug.get(slug)!;
     const { rows: [row] } = await db.query(`SELECT c.name, c.city, c.state, c.address, c.zip, c."communitySlug", c."directoryStatus",
-        c."dataConfidence", c."websiteUrl", c."sourceUrl", c."organizationName", c.notes, p."communitySlug" "providerArea", p.domain,
+        c."dataConfidence", c."websiteUrl", c."sourceUrl", c."morePages", c."organizationName", c.notes, p."communitySlug" "providerArea", p.domain,
         (SELECT json_agg(json_build_object('label', s.label, 'start', s."startDate"::text, 'end', s."endDate"::text,
             'from', s."startTime", 'to', s."endTime", 'price', (SELECT p.amount::int FROM "CampPricing" p WHERE p."scheduleId"=s.id))
           ORDER BY s."startDate") FROM "CampSchedule" s WHERE s."campId"=c.id) sessions,
@@ -59,7 +59,7 @@ async function expectListings(db: PoolClient, only: string[] = slugs) {
     expect(row, slug).toMatchObject({
       name: l.name, city: l.city, state: 'CO', address: l.address, zip: 'zip' in l ? l.zip : null,
       communitySlug: l.communitySlug, providerArea: l.communitySlug, domain: 'invent.org',
-      directoryStatus: 'PUBLISHED', dataConfidence: 'PLACEHOLDER', websiteUrl: l.pages[0], sourceUrl: l.pages[0],
+      directoryStatus: 'PUBLISHED', dataConfidence: 'PLACEHOLDER', websiteUrl: l.pages[0], sourceUrl: l.pages[0], morePages: l.pages.slice(1),
       organizationName: 'Camp Invention', grades: { min: l.minGrade, max: l.maxGrade },
       sessions: l.sessions.map((s) => ({ label: s.label, start: s.startDate, end: s.endDate, from: s.startTime, to: s.endTime, price: s.price.amount })),
     });

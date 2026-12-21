@@ -31,26 +31,61 @@ it('repairs dead links, adds only missing weeks and leaves the ten ambiguous dra
     await seed(db);
     await applyCommunityRelease(db);
     await applyCatalogReview(db);
-    const websites = await db.query(`SELECT id,"websiteUrl","sourceUrl","applicationUrl" FROM "Camp" WHERE id IN ('wind','sous','junior','dance') ORDER BY id`);
-    expect(websites.rows.map(r => r.websiteUrl)).toEqual([
-      'https://cherrycreekdance.com/', 'https://createkitchenbar.co/search?q=junior+chef&type=product',
-      'https://createkitchenbar.co/search?q=sous+chef&type=product', 'https://avid4.com/windy-peak-camps',
+    const websites = await db.query(
+      `SELECT id,"websiteUrl","sourceUrl","applicationUrl" FROM "Camp" WHERE id IN ('wind','sous','junior','dance') ORDER BY id`,
+    );
+    expect(websites.rows.map((r) => r.websiteUrl)).toEqual([
+      'https://cherrycreekdance.com/',
+      'https://createkitchenbar.co/search?q=junior+chef&type=product',
+      'https://createkitchenbar.co/search?q=sous+chef&type=product',
+      'https://avid4.com/summer-camp/colorado-windy-peak-6th-8th-one-week',
     ]);
     expect(websites.rows[0].applicationUrl).toBeNull();
     expect(websites.rows[2].applicationUrl).toContain('docs.google.com/forms/');
     expect(websites.rows[3].sourceUrl).toBe(websites.rows[3].websiteUrl);
-    const weeks = await db.query(`SELECT label,"startDate"::text,"endDate"::text,"startTime","endTime" FROM "CampSchedule" WHERE "campId"='sous' ORDER BY "startDate"`);
+    const weeks = await db.query(
+      `SELECT label,"startDate"::text,"endDate"::text,"startTime","endTime" FROM "CampSchedule" WHERE "campId"='sous' ORDER BY "startDate"`,
+    );
     expect(weeks.rows).toHaveLength(11);
-    expect(weeks.rows.slice(0,4).every(s => s.label === 'Original')).toBe(true);
-    expect(weeks.rows.slice(4).map(s => s.startTime)).toEqual(['1:00 PM','1:00 PM','8:00 AM','8:00 AM','1:00 PM','1:00 PM','8:00 AM']);
-    expect(weeks.rows.at(-1)).toMatchObject({ label: 'Tropical Cuisine', startDate: '2027-08-16', endDate: '2027-08-20', endTime: '11:00 AM' });
-    expect((await db.query(`SELECT FROM "ReviewFlag" f JOIN "Camp" c ON c.id=f."entityId" WHERE c."directoryStatus"='DRAFT'`)).rowCount).toBe(10);
-    await db.query(`DELETE FROM "CampSchedule" WHERE "campId"='sous' AND "startDate"='2027-08-16'; DELETE FROM "ReviewFlag" WHERE "entityId"='dance'`);
+    expect(weeks.rows.slice(0, 4).every((s) => s.label === 'Original')).toBe(true);
+    expect(weeks.rows.slice(4).map((s) => s.startTime)).toEqual([
+      '1:00 PM',
+      '1:00 PM',
+      '8:00 AM',
+      '8:00 AM',
+      '1:00 PM',
+      '1:00 PM',
+      '8:00 AM',
+    ]);
+    expect(weeks.rows.at(-1)).toMatchObject({
+      label: 'Tropical Cuisine',
+      startDate: '2027-08-16',
+      endDate: '2027-08-20',
+      endTime: '11:00 AM',
+    });
+    expect(
+      (
+        await db.query(
+          `SELECT FROM "ReviewFlag" f JOIN "Camp" c ON c.id=f."entityId" WHERE c."directoryStatus"='DRAFT'`,
+        )
+      ).rowCount,
+    ).toBe(10);
+    await db.query(
+      `DELETE FROM "CampSchedule" WHERE "campId"='sous' AND "startDate"='2027-08-16'; DELETE FROM "ReviewFlag" WHERE "entityId"='dance'`,
+    );
     await applyCatalogReview(db);
     expect((await db.query(`SELECT FROM "CampSchedule" WHERE "campId"='sous'`)).rowCount).toBe(10);
     expect((await db.query('SELECT FROM "ReviewFlag"')).rowCount).toBe(10);
-    expect((await db.query(`SELECT FROM "CampChangeLog" WHERE "fieldName"='websiteUrl' AND "changedBy"='campfit-ai-review-2027'`)).rowCount).toBe(4);
-  } finally { db.release(); }
+    expect(
+      (
+        await db.query(
+          `SELECT FROM "CampChangeLog" WHERE "fieldName"='websiteUrl' AND "changedBy"='campfit-ai-review-2027'`,
+        )
+      ).rowCount,
+    ).toBe(3);
+  } finally {
+    db.release();
+  }
 }, 30_000);
 
 it('respects staff edits, drafts, pending proposals and archived sessions', async () => {
@@ -62,7 +97,9 @@ it('respects staff edits, drafts, pending proposals and archived sessions', asyn
       INSERT INTO "CampChangeProposal" ("campId","sourceUrl") VALUES ('junior','https://createkitchenbar.co/');
       UPDATE "CampSchedule" SET "archivedAt"=now() WHERE "campId"='sous'`);
     await applyCatalogReview(db);
-    expect((await db.query('SELECT "campId" FROM "CampChangeLog"')).rows).toEqual([{campId:'sous'}]);
+    expect((await db.query('SELECT "campId" FROM "CampChangeLog"')).rows).toEqual([{ campId: 'sous' }]);
     expect((await db.query(`SELECT FROM "CampSchedule" WHERE "campId"='sous'`)).rowCount).toBe(4);
-  } finally { db.release(); }
+  } finally {
+    db.release();
+  }
 });

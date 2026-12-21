@@ -290,3 +290,23 @@ test('admins open the read-only provider preview from the providers list and a p
     await db.query(`DELETE FROM "Camp" WHERE id='preview-draft'`);
   }
 });
+
+test('mobile catalog checks show the evidence and open the affected camp without a crawl', async ({page}) => {
+  await page.setViewportSize({width: 375, height: 812});
+  const db = getTestPool();
+  try {
+    await db.query(`INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","applicationUrl","directoryStatus","campType",category)
+      VALUES ('dated-dance','dated-dance','Dated Dance','denver','https://studio.example/camps','https://studio.example/booking?date=08/10/21','PUBLISHED','SUMMER_DAY','ARTS')`);
+    await login(page,'admin','/admin/source-checks');
+    await page.locator('details#catalog summary').click();
+    await page.getByRole('button',{name:/Old booking links/}).click();
+    const row = page.getByRole('link',{name:/Dated Dance/});
+    await expect(row).toContainText('2021');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await row.click();
+    await expect(page).toHaveURL(/admin\/camps\/dated-dance$/);
+    await expect(page.getByRole('button',{name:'Check links'})).toBeVisible();
+  } finally {
+    await db.query(`DELETE FROM "Camp" WHERE id='dated-dance'`);
+  }
+});

@@ -1,3 +1,4 @@
+import { CheckLinksButton } from './check-links-button';
 import { BackLink } from '@/components/admin/workspace';
 import { getProviderReview } from '@/lib/admin/provider-review';
 import { ProviderReviewPanel } from './provider-review';
@@ -130,6 +131,7 @@ export default async function AdminCampDetailPage(props: { searchParams?: Promis
             </div>
           </div>
           {/* A crawl is the main way to confirm this record is current, so it leads the page. */}
+          {auth.access.isAdmin && !camp.archivedAt && !draft && <CheckLinksButton id={camp.id} />}
           {crawlable && <RecrawlButton prominent campId={camp.id} campName={camp.name} />}
           {!camp.archivedAt && !draft && <Link
             href={`/c/${camp.communitySlug}/camps/${camp.slug}`}

@@ -102,7 +102,7 @@ export async function applyColoradoInventionRelease(db: PoolClient, listings: re
       }
       const id = await insertProgramDraft(db, providerId, area, toDraft(listing), actor);
       if (!id) throw new Error('Concurrent program creation for ' + slug);
-      await db.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED' WHERE id=$1 AND "directoryStatus"='DRAFT'`, [id]);
+      await db.query(`UPDATE "Camp" SET "directoryStatus"='PUBLISHED', "morePages"=$2 WHERE id=$1 AND "directoryStatus"='DRAFT'`, [id, listing.pages.slice(1)]);
       outcomes.push({ slug, outcome: 'published' });
     }
     await db.query('COMMIT');
@@ -110,6 +110,8 @@ export async function applyColoradoInventionRelease(db: PoolClient, listings: re
     await db.query('ROLLBACK');
     throw error;
   }
-  for (const o of outcomes) if (o.outcome !== 'done') console.log('colorado-invention-2027', o);
+  const published = outcomes.filter(o => o.outcome === 'published').length;
+  const skipped = outcomes.filter(o => o.outcome === 'skipped').length;
+  if (published || skipped) console.log('colorado-invention-2027', { published, skipped });
   return outcomes;
 }
