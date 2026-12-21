@@ -27,6 +27,13 @@ export async function openFindings(page: Page) {
 // Queue contents change throughout the day. Exercise the controls even
 // when there are no imminent openings or shared pages left to review.
 export async function expectRefreshFilters(page: Page, expectUnreadable = false) {
+  const health = page.getByRole('region', { name: 'Source health', exact: true });
+  await expect(health).toContainText(/\d+ of \d+ public listings have a full read of the current source in the last 30 days/);
+  await expect(health.getByRole('link', { name: /^Review missing or incomplete reads \(\d+\)$/ }))
+    .toHaveAttribute('href', '/admin/crawls/refresh?view=evidence');
+  await expect(health.getByRole('link', { name: 'Inspect held or failed reads' }))
+    .toHaveAttribute('href', '/admin/crawls/refresh?view=investigate');
+
   const filters = page.getByRole('navigation', { name: 'Refresh filters' });
   await openFindings(page);
   await expect(filters.getByRole('link', { name: /^Registration this week \(\d+\)$/ }))
