@@ -124,9 +124,7 @@ test('a flag about fees stays visible while its reviewed street is approved, on 
     VALUES ('cf-flag','CAMP','cf-flagged','Two pages show different fees','staff-fixture')`);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
-    await login(page, 'moderator', '/admin');
-    const panel = page.locator('details#catalog');
-    await panel.locator('summary').click();
+    const panel = await openCatalogFromWork(page);
     await panel.getByRole('button', { name: /^Reviewed venues · \d+$/ }).click();
     const context = panel.getByRole('list', { name: 'Context for Fixture Flagged Football' });
     await expect(context.getByRole('link', { name: /Two pages show different fees/ })).toBeVisible();
