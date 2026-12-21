@@ -1,3 +1,4 @@
+import { trackedVenueReleases, LOCATION_FIELDS } from './catalog-venues';
 import { denverDate } from '@/lib/types';
 import { datedBooking } from '@/lib/ingestion/catalog-checks';
 import { isProviderDomain, isValidHttpUrl, parseDomain } from './onboarding-validation';
@@ -31,6 +32,10 @@ export type FixFacts = {
   /** Fields named by this camp's pending change reviews. */
   pending: string[];
   hasAccess?: boolean;
+  venue?: {
+    slug: string; city: string | null; address: string | null; state: string | null; zip: string | null;
+    edited: string[]; flagged: boolean;
+  };
   /** Start years of saved sessions that have not ended. */
   upcomingYears: number[];
   /** Active, unmerged providers in the camp's community. */
@@ -42,13 +47,14 @@ export type Evidence = { icon: 'domain' | 'organization' | 'community' | 'season
 type FixBase = { label: string; evidence: Evidence[]; basis: string; held?: string };
 export type CatalogFix =
   | (FixBase & { action: 'link-provider'; providerId: string })
-  | (FixBase & { action: 'clear-booking'; url: string });
+  | (FixBase & { action: 'clear-booking'; url: string })
+  | (FixBase & { action: 'fill-venue'; fields: Array<['address' | 'state' | 'zip', string]> });
 
 export type FixAction = CatalogFix['action'];
-export const FIX_ACTIONS: readonly FixAction[] = ['link-provider', 'clear-booking'];
+export const FIX_ACTIONS: readonly FixAction[] = ['link-provider', 'clear-booking', 'fill-venue'];
 
 /** The field each fix writes. A pending review of it holds the fix. */
-export const FIX_FIELD: Record<FixAction, string> = {
+export const FIX_FIELD: Record<Exclude<FixAction, 'fill-venue'>, string> = {
   'link-provider': 'providerId',
   'clear-booking': 'applicationUrl',
 };
@@ -73,6 +79,10 @@ function providerDomain(p: FixProvider) {
 
 /** Why a finding has no one-click fix even though a rule would offer one. */
 export function heldBy(facts: FixFacts, action: FixAction) {
+  if (action === 'fill-venue') {
+    return [...LOCATION_FIELDS, 'websiteUrl'].some(field => facts.pending.includes(field))
+      ? 'Review the pending venue or website change first' : undefined;
+  }
   if (action === 'link-provider' && facts.hasAccess) return 'Review existing provider access first';
   return facts.pending.includes(FIX_FIELD[action]) ? 'A pending change review covers this field' : undefined;
 }
@@ -133,9 +143,36 @@ function clearBooking(f: FixFacts, year: number): CatalogFix | undefined {
   };
 }
 
+// Manual approval only. Never replace an existing value, restore a deliberately
+// cleared field or use a correction after the source, city or listing changes.
+function fillVenue(f: FixFacts): CatalogFix | undefined {
+  const venue = f.venue;
+  if (!venue || venue.flagged) return;
+  const matches = trackedVenueReleases.filter(r => r.community === f.area)
+    .flatMap(release => release.repairs.filter(r => r.slug === venue.slug).map(r => ({ release, r })));
+  if (matches.length !== 1) return;
+  const [{ release, r }] = matches;
+  if (venue.city !== r.city || f.websiteUrl !== r.url) return;
+  const fields: Array<['address' | 'state' | 'zip', string]> = [];
+  for (const key of ['address', 'state', 'zip'] as const) {
+    const current = venue[key]?.trim();
+    if (current === r[key]) continue;
+    if (current || venue.edited.includes(key) || (key === 'address' && r.expectedAddress)) return;
+    fields.push([key, r[key]]);
+  }
+  if (!fields.length) return;
+  return {
+    action: 'fill-venue',
+    fields,
+    label: 'Fill missing venue details',
+    evidence: [{ icon: 'community', text: r.city }, { icon: 'website', text: 'Same program website' }],
+    basis: JSON.stringify([release.release, release.checkedOn, r, fields]),
+  };
+}
+
 /** Every fix the record supports. A held fix is shown but cannot be applied. */
 export function suggestFixes(facts: FixFacts, year: number): CatalogFix[] {
-  return [linkProvider(facts), clearBooking(facts, year)]
+  return [linkProvider(facts), clearBooking(facts, year), fillVenue(facts)]
     .filter((x): x is CatalogFix => !!x)
     .map((fix) => {
       const held = heldBy(facts, fix.action);

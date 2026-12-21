@@ -14,7 +14,7 @@ import { useSaves } from "@/lib/saves-context";
 import { countdown } from "@/lib/opening";
 import { formatRegistrationDate, listingZone } from "@/lib/date-format";
 import {
-  Heart, Mail,
+  Heart, Mail, MessagesSquare,
   Trash2, ExternalLink, MapPin, Calendar, CalendarArrowDown,
 } from "lucide-react";
 import {
@@ -29,6 +29,7 @@ import { SavedRegistrationDates } from "./registration-timeline";
 
 interface DashboardClientProps {
   initialSaves: SavedCamp[];
+  feedbackCampIds?: string[];
   /** Show the link to the household planner (CAMPFIT_HOUSEHOLD_PLANNER). */
   household?: boolean;
   /** Registration prep checklists by camp ID. Empty while the switch is off. */
@@ -46,7 +47,7 @@ interface DashboardClientProps {
   checkout?: 'upgraded' | 'cancelled';
 }
 
-export function DashboardClient({ initialSaves, household, prep, registrationDates, watched, following, userEmail, isPremium, freeSaveLimit, care, checkout }: DashboardClientProps) {
+export function DashboardClient({ initialSaves, feedbackCampIds, household, prep, registrationDates, watched, following, userEmail, isPremium, freeSaveLimit, care, checkout }: DashboardClientProps) {
   const { setSaved, isSaving } = useSaves();
   const [savedCamps, setSavedCamps] = useState<SavedCamp[]>(initialSaves);
   // A refresh after Checkout (or a saved pending camp) brings a new list from the server.
@@ -187,6 +188,12 @@ export function DashboardClient({ initialSaves, household, prep, registrationDat
                   </button>
                 </div>
 
+                {feedbackCampIds?.includes(camp.id) && (
+                  <Link href={routes.campDetail(camp.communitySlug, camp.slug) + '#parent-feedback'} prefetch={false}
+                    className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-pine-700 hover:underline dark:text-pine-200">
+                    <MessagesSquare size={16} aria-hidden /> Went here? Share feedback
+                  </Link>
+                )}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-bark-400 mb-4">
                   {camp.neighborhood && (
                     <span className="flex items-center gap-1.5">
