@@ -7,6 +7,8 @@ import { Archive, Flag, Loader2, Plus, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ReviewFlagActions } from './review-flag-actions';
 import { AdminCopilot } from './admin-copilot';
+import { StaffingLeadCard } from './staffing-lead';
+import type { StaffingLead } from '@/lib/staffing';
 
 type EntityType = 'CAMP' | 'PROVIDER';
 
@@ -59,10 +61,13 @@ export function EntityOpsPanel({
   entityType,
   entityId,
   allowAccreditation = false,
+  staffingLead = null,
 }: {
   entityType: EntityType;
   entityId: string;
   allowAccreditation?: boolean;
+  /** A reviewed staffing record for this camp, built on the server. */
+  staffingLead?: StaffingLead | null;
 }) {
   const router = useRouter();
   const [context, setContext] = useState<ContextPayload | null>(null);
@@ -270,7 +275,7 @@ export function EntityOpsPanel({
       </div>
 
       <div className="space-y-5">
-        <div className="glass-panel p-5 space-y-5">
+        <div id="camp-people" tabIndex={-1} className="glass-panel scroll-mt-20 p-5 space-y-5">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-pine-500" />
@@ -287,6 +292,14 @@ export function EntityOpsPanel({
                 {(person.title || person.roleType) && <span className="text-bark-400"> · {person.title ?? person.roleType}</span>}
               </div>
             ))}
+            {staffingLead && !loading && (
+              <StaffingLeadCard
+                lead={staffingLead}
+                people={context?.people ?? []}
+                busy={busy}
+                onAdd={(body) => { void runEntityAction(body, 'staffing'); }}
+              />
+            )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input disabled={busy !== null} value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Full name" className="rounded-lg border border-cream-300 px-3 py-2 text-sm" />
               <input disabled={busy !== null} value={personTitle} onChange={(event) => setPersonTitle(event.target.value)} placeholder="Title" className="rounded-lg border border-cream-300 px-3 py-2 text-sm" />

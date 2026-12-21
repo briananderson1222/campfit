@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { QueueStatus } from '@/components/admin/queue-status';
-import { areaName, directory } from '@/lib/communities';
+import { areaName } from '@/lib/communities';
 import type { DirectoryRecord } from '@/lib/admin/directory-repository';
 import { parseDomain } from '@/lib/admin/onboarding-validation';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import { cityPath } from '@/lib/places';
 import { CAMP_TYPE_LABELS, type CampType } from '@/lib/types';
 import { venueCity } from '@/lib/venue';
+import { addressIssues, type AddressIssue } from '@/lib/venue-address';
 
 // One camp or provider as staff see it in a list. Shared by the Camps views
 // and by Drafts and leads, so a record reads the same wherever it appears.
@@ -31,14 +32,16 @@ export function Source({ url }: { url?: string | null }) {
   ) : null;
 }
 
+/** Every venue check for a camp: city first, then the address itself. */
+export const venueIssues = (row: DirectoryRecord): AddressIssue[] => row.kind === 'camp' ? addressIssues(row) : [];
+
+/** The venue city check, worded as staff have always seen it. */
 export function venueReview(row: DirectoryRecord) {
-  if (row.kind !== 'camp') return;
-  if (!row.city?.trim()) return 'City missing';
-  if (!venueCity(row) || /multiple|,|\//i.test(row.neighborhood || '')) return 'Check for multiple locations';
-  if (!directory.includes(row.community, row.city)) return 'Outside the usual area';
+  return venueIssues(row).find((issue) => issue.group === 'city')?.label;
 }
 
-export function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
+export function Listing({ row, year, venue = false }: { row: DirectoryRecord; year: number; /** Show every address check, not only the city. */ venue?: boolean }) {
+  const addressChecks = venue ? venueIssues(row).filter((issue) => issue.group !== 'city') : [];
   const city = row.city?.trim() || (row.kind === 'camp' ? 'City needed' : row.community);
   return (
     <div className="min-w-0 space-y-1">
@@ -52,8 +55,12 @@ export function Listing({ row, year }: { row: DirectoryRecord; year: number }) {
       {venueReview(row) && <p className="font-semibold">
         {venueReview(row)} · {areaName(row.community)} list{row.neighborhood && ' · ' + row.neighborhood}
       </p>}
+      {addressChecks.length > 0 && <div className="flex flex-wrap gap-2 text-xs font-semibold">
+        {addressChecks.map(({ group, label }) =>
+          <QueueStatus key={label} state={group === 'conflict' ? 'blocked' : 'attention'}>{label}</QueueStatus>)}
+      </div>}
       <p>
-        {[row.provider, row.address, city, CAMP_TYPE_LABELS[row.type as CampType]]
+        {[row.provider, row.address, venue ? [city, row.state, row.zip].filter(Boolean).join(' ') : city, CAMP_TYPE_LABELS[row.type as CampType]]
           .filter(Boolean)
           .join(' · ')}
       </p>

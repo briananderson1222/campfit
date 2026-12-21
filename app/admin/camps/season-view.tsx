@@ -10,11 +10,12 @@ import { pendingSessionSourceChecks, type SessionSourceCheck } from '@/lib/admin
 import { areaName, staffAreas } from '@/lib/communities';
 import { summerYear } from '@/lib/types';
 import { DecisionForm } from '@/components/admin/decision-form';
-import { editor, impact, Listing, problems, ResultPages, sharedSites, Source, venueReview } from '@/components/admin/listing';
+import { editor, impact, Listing, problems, ResultPages, sharedSites, Source, venueIssues } from '@/components/admin/listing';
+import { addressGroup, addressGroups, addressRank, type AddressGroup, type AddressIssue } from '@/lib/venue-address';
 import { ViewPicker } from './view-picker';
 import { campViewHref, campViews, type CampView } from './views';
 
-export type SeasonParams = { community?: string; q?: string; page?: string; year?: string };
+export type SeasonParams = { community?: string; q?: string; page?: string; year?: string; issue?: string };
 
 const PER_PAGE = 30;
 
@@ -59,6 +60,8 @@ const howTo: Partial<Record<CampView, string[]>> = {
   ],
   venues: [
     'Check the program address and drop-off city against the provider page.',
+    'Check the venue against the provider’s page. Leave the street blank if only an office or city is listed.',
+    'When the venue is still to be announced, leave the address blank until the provider names it.',
     'An overnight camp can serve families from another area. Keep the venue city accurate even when the directory area differs.',
   ],
   sources: [
@@ -86,6 +89,8 @@ export async function SeasonView({
   const year = /^20\d\d$/.test(params.year ?? '') ? Number(params.year) : summerYear(new Date());
   const page = Math.min(100000, Math.max(1, parseInt(params.page || '1') || 1));
   const q = String(params.q ?? '').trim().slice(0, 160);
+  // One kind of venue check, within Check venue city.
+  const issue = view === 'venues' ? addressGroup(params.issue) : undefined;
   const href = (next: CampView, changes: Record<string, string | number | undefined> = {}) =>
     campViewHref(next, { year, community, ...changes });
 
@@ -97,6 +102,11 @@ export async function SeasonView({
   const matches = (...parts: (string | null)[]) => parts.join(' ').toLowerCase().includes(q.toLowerCase());
   const camps = records.filter((r) => r.kind === 'camp');
   const live = records.filter((r) => r.visible);
+  const checks = new Map<string, AddressIssue[]>(live.map((r) => [r.id, venueIssues(r)]));
+  const venueOrder = (a: (typeof live)[number], b: (typeof live)[number]) =>
+    addressRank(checks.get(a.id)!) - addressRank(checks.get(b.id)!) ||
+    Number(a.type === 'SLEEPAWAY') - Number(b.type === 'SLEEPAWAY') || impact(a, b);
+  const venueGroup = (group: AddressGroup) => live.filter((r) => checks.get(r.id)!.some((c) => c.group === group));
   const groups = {
     public: live,
     sources: live.filter((r) => !r.verified && sourceChecks.has(r.id)).sort((a, b) =>
@@ -113,7 +123,9 @@ export async function SeasonView({
     retries: live.filter((r) => problems(r) >= 2).sort((a, b) => problems(b) - problems(a) || b.count - a.count),
     prices: live.filter((r) => !r.prices || r.missingRates > 0).sort((a, b) => b.missingRates - a.missingRates || impact(a, b)),
     status: live.filter((r) => r.registration === 'UNKNOWN'),
-    venues: live.filter(venueReview).sort((a, b) => Number(a.type === 'SLEEPAWAY') - Number(b.type === 'SLEEPAWAY') || impact(a, b)),
+    // A listing with no address at all is common, so it has its own filter
+    // rather than burying the checks that can be fixed from the record.
+    venues: live.filter((r) => checks.get(r.id)!.some((c) => c.group !== 'missing')).sort(venueOrder),
     unlinked: live.filter((r) => !r.provider),
     openings: live
       .filter((r) => r.opens?.startsWith(String(year)) || r.opens?.startsWith(String(year - 1) + '-12'))
@@ -128,11 +140,11 @@ export async function SeasonView({
       .map((key) => [key, groups[key].length]),
   );
 
-  const items = groups[view]
+  const items = (issue ? venueGroup(issue).sort(venueOrder) : groups[view])
     .filter((r) => matches(r.name, r.provider, r.city, r.neighborhood, r.url, r.address))
     .map((r) => (
       <article key={r.id} className="flex flex-wrap items-center justify-between gap-3">
-        <Listing row={r} year={year} />
+        <Listing row={r} year={year} venue={view === 'venues'} />
         {/* One block of actions per row, in the same place on every row. An open form takes the full width. */}
         <div className="flex flex-wrap items-center gap-2 sm:justify-end has-[form]:basis-full">
         {related(r).length > 1 && (
@@ -184,8 +196,9 @@ export async function SeasonView({
           </div>
           <QueueFilters key={view} action="/admin/camps" communities={options} community={community} admin={access.isAdmin}
             query={q} year={year} label={'Search ' + campViews[view].toLowerCase()} placeholder="Camp, provider, city or URL"
-            clearHref={q || community ? campViewHref(view, { year }) : undefined}>
+            clearHref={q || community ? campViewHref(view, { year, issue }) : undefined}>
             <input type="hidden" name="view" value={view} />
+            {issue && <input type="hidden" name="issue" value={issue} />}
           </QueueFilters>
         </div>
         <section className="space-y-3">
@@ -198,6 +211,20 @@ export async function SeasonView({
           {view === 'sources' && <p className="text-sm font-semibold">
             {groups.sources.length} listings · {groups.sources.reduce((count, r) => count + sourceChecks.get(r.id)!.length, 0)} session dates checked by AI in the {year} season
           </p>}
+          {view === 'venues' && (
+            <nav aria-label="Venue checks" className="flex flex-wrap gap-2 text-xs font-semibold">
+              {([undefined, ...Object.keys(addressGroups)] as (AddressGroup | undefined)[]).map((group) => {
+                const count = group ? venueGroup(group).length : groups.venues.length;
+                return (group && !count) ? null : (
+                  <Link key={group ?? 'all'} prefetch={false} aria-current={issue === group ? 'page' : undefined}
+                    className={'rounded-lg px-2 py-1 ' + (issue === group ? 'bg-pine-100 text-pine-700 underline' : 'bg-cream-50 text-bark-600 hover:underline')}
+                    href={href('venues', { q, issue: group })}>
+                    {group ? addressGroups[group] : 'To check'} ({count})
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
           {/* One short line per view. The how-to stays one click away. */}
           {howTo[view] && (
             <details className="text-sm">
@@ -251,7 +278,7 @@ export async function SeasonView({
             <p className="p-6">{q || page > 1 ? 'No matches on this page.' : 'Nothing to review here.'}</p>
           )}
         </div>
-        <ResultPages page={page} pages={pages} href={(next) => href(view, { q, page: next })} />
+        <ResultPages page={page} pages={pages} href={(next) => href(view, { q, issue, page: next })} />
       </div>
     </div>
   );

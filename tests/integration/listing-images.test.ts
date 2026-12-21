@@ -7,6 +7,8 @@ const query = (sql: string) => getTestPool().query(sql);
 beforeAll(assertTestDatabase);
 afterAll(closeTestPool);
 beforeEach(async () => {
+  // The image job scans the entire public catalog, including fixtures left by other suites.
+  await query('TRUNCATE "Camp", "Provider", "ReviewFlag" CASCADE');
   await query(`INSERT INTO "Provider"(id,slug,name,"websiteUrl",domain,"communitySlug","requiresRender") VALUES
       ('zoo','zoo','Zoo','https://zoo.example/','zoo.example','denver',false),
       ('app','app','App','https://app.example/','app.example','denver',true);

@@ -8,7 +8,14 @@ import {
 } from '@/lib/admin/catalog-checks';
 
 beforeAll(assertTestDatabase);
-afterAll(closeTestPool);
+afterAll(async () => {
+  try {
+    await assertTestDatabase();
+    await getTestPool().query('TRUNCATE "Camp","Provider","CatalogPageCheck" CASCADE');
+  } finally {
+    await closeTestPool();
+  }
+});
 
 it('finds stale links, mismatched ownership, venues and unlisted dates in scope, losing old findings on repair', async () => {
   const db = getTestPool();
@@ -42,7 +49,10 @@ it('finds stale links, mismatched ownership, venues and unlisted dates in scope,
   await db.query(
     `UPDATE "Camp" SET "websiteUrl"='https://example.org/new',"applicationUrl"=NULL,"providerId"=NULL WHERE id='a'`,
   );
-  expect((await catalogFindings(['denver'], 2027)).findings).toEqual([]);
+  // Clearing the provider leaves only the missing link for a person to set.
+  expect((await catalogFindings(['denver'], 2027)).findings).toMatchObject([
+    { id: 'a', kind: 'provider', detail: 'No provider linked', edit: '#camp-provider' },
+  ]);
 });
 
 it('limits reads, reuses results, skips private pages and never interprets blocked reads as missing', async () => {
@@ -65,11 +75,19 @@ it('limits reads, reuses results, skips private pages and never interprets block
   await checkCampLinks('a', read);
   await checkCampLinks('a', read);
   expect(asked).toEqual(['https://camp.example/sessions', 'https://camp.example/one']);
-  expect((await catalogFindings()).findings).toEqual([]);
+  const schedule = 'https://camp.example/extra';
+  await db.query(`UPDATE "Camp" SET "morePages"=ARRAY[$1::text] WHERE id='a'`, [schedule]);
+  expect(await checkCampLinks('a', read, schedule, 'austin')).toEqual([]);
+  expect(await checkCampLinks('a', read, 'https://camp.example/other', 'denver')).toEqual([]);
+  expect(await checkCampLinks('a', read, schedule, 'denver')).toEqual(['unknown']);
+  expect(await checkCampLinks('a', read, schedule, 'denver')).toEqual(['unknown']);
+  expect(asked).toEqual(['https://camp.example/sessions', 'https://camp.example/one', schedule]);
+  const links = async () => (await catalogFindings()).findings.filter((f) => f.kind === 'link');
+  expect(await links()).toEqual([]);
   await db.query(
     `UPDATE "Camp" SET "pageDownUrl"="websiteUrl","pageDownSince"=now(), "pageDownChecks"=2 WHERE id='a'`,
   );
-  expect((await catalogFindings()).findings).toHaveLength(1);
+  expect(await links()).toMatchObject([{ id: 'a', edit: '#camp-websiteUrl' }]);
   await rememberPage('https://camp.example/one', { status: 'read', html: '<p>Summer</p>' });
-  expect((await catalogFindings()).findings).toEqual([]);
+  expect(await links()).toEqual([]);
 });

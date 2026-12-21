@@ -1,0 +1,397 @@
+[
+  {
+    "slugs": [
+      "cherry-creek-dance"
+    ],
+    "websiteUrl": "https://cherrycreekdance.com/",
+    "source": "https://cherrycreekdance.com/our-team/",
+    "checkedOn": "2026-12-21",
+    "director": "Natalie Burl-Maxwell",
+    "phone": "303-399-8087"
+  },
+  {
+    "slugs": [
+      "art-and-nature-ages-5-6",
+      "art-around-the-world",
+      "creature-creations",
+      "denver-art-museum-art-starts-here",
+      "denver-art-museum-patterns-everywhere",
+      "fabrics-and-fashion"
+    ],
+    "websiteUrl": "https://www.denverartmuseum.org/en/summer-camps",
+    "source": "https://www.denverartmuseum.org/en/summer-camps",
+    "checkedOn": "2026-12-21",
+    "ratio": "11 campers per staff member",
+    "qualifications": "Experienced teachers and teaching artists lead camps.",
+    "phone": "720-913-0130",
+    "email": "summercamps@denverartmuseum.org"
+  },
+  {
+    "slugs": [
+      "albuquerque-rock-101-old-school",
+      "albuquerque-rock-101-young-guns"
+    ],
+    "websiteUrl": "https://www.rock101nm.com/summer-session-details",
+    "source": "https://www.rock101nm.com/summer-session-details",
+    "checkedOn": "2026-12-21",
+    "phone": "505-226-0632"
+  },
+  {
+    "slugs": [
+      "albuquerque-rock-101-summer-freebirds"
+    ],
+    "websiteUrl": "https://www.rock101nm.com/summer-free-birds",
+    "source": "https://www.rock101nm.com/summer-free-birds",
+    "checkedOn": "2026-12-21",
+    "phone": "505-226-0632"
+  },
+  {
+    "slugs": [
+      "austin-rock-camp-atx-headliners",
+      "austin-rock-camp-atx-opening-acts"
+    ],
+    "websiteUrl": "https://www.austinschoolofmusic.com/events",
+    "source": "https://www.austinschoolofmusic.com/events",
+    "checkedOn": "2026-12-21",
+    "phone": "512-476-7666",
+    "email": "info@austinschoolofmusic.com"
+  },
+  {
+    "slugs": [
+      "albuquerque-academy-think-summer-full-day"
+    ],
+    "websiteUrl": "https://www.aa.edu/public-programs/think-summer/",
+    "source": "https://www.aa.edu/public-programs/think-summer/",
+    "checkedOn": "2026-12-21",
+    "phone": "505-858-8811"
+  },
+  {
+    "slugs": [
+      "albuquerque-academy-think-summer-half-day"
+    ],
+    "websiteUrl": "https://www.aa.edu/public-programs/think-summer/#half",
+    "source": "https://www.aa.edu/public-programs/think-summer/#half",
+    "checkedOn": "2026-12-21",
+    "phone": "505-858-8811"
+  },
+  {
+    "slugs": [
+      "steve-kates"
+    ],
+    "websiteUrl": "https://steveandkatescamp.com/denver-lowry/",
+    "source": "https://steveandkatescamp.com/denver-lowry/",
+    "checkedOn": "2026-12-21",
+    "phone": "720-439-7785",
+    "email": "den.lowry@steveandkate.com",
+    "qualifications": "Staff receive CPR and first aid training and undergo background checks."
+  },
+  {
+    "slugs": [
+      "steve-kates-camp"
+    ],
+    "websiteUrl": "https://steveandkatescamp.com/denver-spring-camp/",
+    "source": "https://steveandkatescamp.com/denver-spring-camp/",
+    "checkedOn": "2026-12-21",
+    "phone": "720-439-7785",
+    "email": "co.break@steveandkate.com",
+    "qualifications": "Staff receive CPR and first aid training and undergo background checks."
+  },
+  {
+    "slugs": [
+      "austin-steve-and-kates-camp-austin-south"
+    ],
+    "websiteUrl": "https://steveandkatescamp.com/austin/",
+    "source": "https://steveandkatescamp.com/austin/",
+    "checkedOn": "2026-12-21",
+    "phone": "737-270-7686",
+    "email": "austin.south@steveandkate.com",
+    "qualifications": "Staff receive CPR and first aid training and undergo background checks."
+  },
+  {
+    "slugs": [
+      "keystone-science"
+    ],
+    "websiteUrl": "https://www.keystonescienceschool.org/camp/discovery-camp/",
+    "source": "https://www.keystonescienceschool.org/camp/discovery-camp/",
+    "checkedOn": "2026-12-21",
+    "qualifications": "Staff hold Wilderness First Aid, CPR and AED certifications and undergo background checks."
+  },
+  {
+    "slugs": [
+      "keystone-science-day-camp"
+    ],
+    "websiteUrl": "https://www.keystonescienceschool.org/camp/day-camp/",
+    "source": "https://www.keystonescienceschool.org/camp/day-camp/",
+    "checkedOn": "2026-12-21",
+    "qualifications": "Staff hold Wilderness First Aid, CPR and AED certifications and undergo background checks."
+  },
+  {
+    "slugs": [
+      "keystone-science-pathfinders"
+    ],
+    "websiteUrl": "https://www.keystonescienceschool.org/camp/pathfinders/",
+    "source": "https://www.keystonescienceschool.org/camp/pathfinders/",
+    "checkedOn": "2026-12-21",
+    "qualifications": "Staff hold Wilderness First Aid, CPR and AED certifications and undergo background checks."
+  },
+  {
+    "slugs": [
+      "little-kitchen-academy"
+    ],
+    "websiteUrl": "https://littlekitchenacademy.com/locations/denver/",
+    "source": "https://littlekitchenacademy.com/locations/denver/",
+    "checkedOn": "2026-12-21",
+    "qualifications": "Staff are certified in CPR, first aid and food safety and undergo background checks."
+  },
+  {
+    "slugs": [
+      "jcc-camp-shai"
+    ],
+    "websiteUrl": "https://www.jccdenver.org/camps/camp-shai/",
+    "source": "https://www.jccdenver.org/camps/camp-shai/",
+    "checkedOn": "2026-12-21",
+    "director": "Sarah Mackin",
+    "email": "campshai@jccdenver.org",
+    "qualifications": "Staff undergo background checks."
+  },
+  {
+    "slugs": [
+      "avid4-golden-explorer-camp"
+    ],
+    "websiteUrl": "https://avid4.com/summer-camp/colorado-golden-k-1st-explorer",
+    "source": "https://avid4.com/summer-camp/colorado-golden-k-1st-explorer",
+    "checkedOn": "2026-12-21",
+    "ratio": "5 campers per staff member"
+  },
+  {
+    "slugs": [
+      "avid4-golden-learn-to-bike"
+    ],
+    "websiteUrl": "https://avid4.com/summer-camp/colorado-golden-pre-k-1st-learn-to-bike",
+    "source": "https://avid4.com/summer-camp/colorado-golden-pre-k-1st-learn-to-bike",
+    "checkedOn": "2026-12-21",
+    "ratio": "5 campers per staff member"
+  },
+  {
+    "slugs": [
+      "university-denver"
+    ],
+    "websiteUrl": "https://www.lavnercampsandprograms.com/location/denver-co-summer-camps-tech-camps-stem-camps/",
+    "source": "https://www.lavnercampsandprograms.com/location/denver-co-summer-camps-tech-camps-stem-camps/",
+    "checkedOn": "2026-12-21",
+    "phone": "303-223-3420",
+    "ratio": "About 4–8 campers per staff member",
+    "qualifications": "The on-site director is CPR certified and trained in first aid."
+  },
+  {
+    "slugs": [
+      "colorado-mountain-club-advanced-rock-climbing",
+      "colorado-mountain-club-backpacking-flat-tops-wilderness",
+      "colorado-mountain-club-beginner-rock-climbing",
+      "colorado-mountain-club-brainard-lake-hut-trip",
+      "colorado-mountain-club-camp-out-kids",
+      "colorado-mountain-club-fourteeners",
+      "colorado-mountain-club-fresh-air-friends",
+      "colorado-mountain-club-intermediate-rock-climbing",
+      "colorado-mountain-club-jr-mountain-explorers",
+      "colorado-mountain-club-moab-adventure",
+      "colorado-mountain-club-mountain-explorers",
+      "colorado-mountain-club-mountain-leaders"
+    ],
+    "websiteUrl": "https://www.cmc.org/youth/adventure-camps/summer-adventure-camps-and-courses",
+    "source": "https://www.cmc.org/youth/adventure-camps/summer-adventure-camps-and-courses",
+    "checkedOn": "2026-12-21",
+    "qualifications": "Staff hold CPR certification and either Wilderness First Aid or Wilderness First Responder certification."
+  },
+  {
+    "slugs": [
+      "nike-baseball-camp-at-regis-university-c15e35c1"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/baseball/nike/regis-university1",
+    "source": "https://www.ussportscamps.com/baseball/nike/regis-university1",
+    "checkedOn": "2026-12-21",
+    "director": "Mike Newton",
+    "phone": "800-645-3226",
+    "ratio": "10 campers per staff member"
+  },
+  {
+    "slugs": [
+      "nike-basketball-camp-regis-university-21ee3ae2"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-regis-university",
+    "source": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-regis-university",
+    "checkedOn": "2026-12-21",
+    "director": "Brady Bergeson",
+    "phone": "800-645-3226",
+    "ratio": "10 campers per staff member"
+  },
+  {
+    "slugs": [
+      "albuquerque-nike-swim-camp-unm"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/swim/nike/new-mexico-swim-camp",
+    "source": "https://www.ussportscamps.com/swim/nike/new-mexico-swim-camp",
+    "checkedOn": "2026-12-21",
+    "director": "Chatham Dobbs",
+    "phone": "800-645-3226",
+    "ratio": "10 campers per staff member"
+  },
+  {
+    "slugs": [
+      "nike-boys-lacrosse-camp-at-regis-university-4022dbe9"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/lacrosse/nike/boys-lacrosse-camp-regis-university",
+    "source": "https://www.ussportscamps.com/lacrosse/nike/boys-lacrosse-camp-regis-university",
+    "checkedOn": "2026-12-21",
+    "director": "Dak Riecke",
+    "phone": "800-645-3226",
+    "ratio": "8 campers per instructor on the field, 10 campers per staff member overall"
+  },
+  {
+    "slugs": [
+      "nike-girls-lacrosse-camp-at-regis-university-9ec726bb"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/lacrosse/nike/nike-girls-lacrosse-camp-at-regis-university",
+    "source": "https://www.ussportscamps.com/lacrosse/nike/nike-girls-lacrosse-camp-at-regis-university",
+    "checkedOn": "2026-12-21",
+    "director": "Sarah Kellner",
+    "phone": "800-645-3226",
+    "ratio": "8 campers per instructor on the field, 10 campers per staff member overall"
+  },
+  {
+    "slugs": [
+      "austin-nike-basketball-camp-southwestern-university"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-southwestern-university-tx",
+    "source": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-southwestern-university-tx",
+    "checkedOn": "2026-12-21",
+    "director": "Matt Streich",
+    "phone": "800-645-3226"
+  },
+  {
+    "slugs": [
+      "austin-nike-soccer-camp-westlake"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-west-ridge-middle-school-westlake-austin",
+    "source": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-west-ridge-middle-school-westlake-austin",
+    "checkedOn": "2026-12-21",
+    "director": "Hans Hassell",
+    "phone": "800-645-3226"
+  },
+  {
+    "slugs": [
+      "austin-nike-soccer-camp-austin-peace-academy"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-uk-soccer-school-austin-peace-academy",
+    "source": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-uk-soccer-school-austin-peace-academy",
+    "checkedOn": "2026-12-21",
+    "director": "Noah Keats",
+    "phone": "800-645-3226",
+    "qualifications": "The director holds USSF C and FA Level 2 coaching credentials."
+  },
+  {
+    "slugs": [
+      "discovery-link"
+    ],
+    "websiteUrl": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer",
+    "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer",
+    "checkedOn": "2026-12-21",
+    "phone": "720-423-1781",
+    "email": "discovery_link@dpsk12.org"
+  },
+  {
+    "slugs": [
+      "asbury-discovery-link-fee-based"
+    ],
+    "websiteUrl": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/453/asbury",
+    "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/453/asbury",
+    "checkedOn": "2026-12-21",
+    "phone": "720-423-1781",
+    "email": "discovery_link@dpsk12.org"
+  },
+  {
+    "slugs": [
+      "bradley-discovery-link-fee-based-school-year-summer"
+    ],
+    "websiteUrl": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/458/bradley",
+    "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/458/bradley",
+    "checkedOn": "2026-12-21",
+    "phone": "720-423-1781",
+    "email": "discovery_link@dpsk12.org"
+  },
+  {
+    "slugs": [
+      "discovery-link-fee-based-school-year-summer-c3"
+    ],
+    "websiteUrl": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/461/c3",
+    "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/461/c3",
+    "checkedOn": "2026-12-21",
+    "phone": "720-423-1781",
+    "email": "discovery_link@dpsk12.org"
+  },
+  {
+    "slugs": [
+      "discovery-link-fee-based-school-year-summer-dls-whiteman"
+    ],
+    "websiteUrl": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/467/dls-whiteman",
+    "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/467/dls-whiteman",
+    "checkedOn": "2026-12-21",
+    "phone": "720-423-1781",
+    "email": "discovery_link@dpsk12.org"
+  },
+  {
+    "slugs": [
+      "discovery-link-fee-based-school-year-summer-upark"
+    ],
+    "websiteUrl": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/456/upark",
+    "source": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer/site/456/upark",
+    "checkedOn": "2026-12-21",
+    "phone": "720-423-1781",
+    "email": "discovery_link@dpsk12.org"
+  },
+  {
+    "slugs": [
+      "austin-nike-basketball-camp-central-texas-fieldhouse"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-central-texas-fieldhouse",
+    "source": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-central-texas-fieldhouse",
+    "checkedOn": "2026-12-21",
+    "phone": "800-645-3226"
+  },
+  {
+    "slugs": [
+      "austin-nike-basketball-camp-kathy-manning"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-at-kathy-manning-athletic-center",
+    "source": "https://www.ussportscamps.com/basketball/nike/nike-basketball-camp-at-kathy-manning-athletic-center",
+    "checkedOn": "2026-12-21",
+    "phone": "800-645-3226"
+  },
+  {
+    "slugs": [
+      "nike-soccer-camp-at-regis-university-ae42e5bc"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-regis-university-denver",
+    "source": "https://www.ussportscamps.com/soccer/nike/nike-soccer-camp-regis-university-denver",
+    "checkedOn": "2026-12-21",
+    "phone": "800-645-3226"
+  },
+  {
+    "slugs": [
+      "austin-nike-volleyball-camp-southwestern-university"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-southwestern-university",
+    "source": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-southwestern-university",
+    "checkedOn": "2026-12-21",
+    "phone": "800-645-3226"
+  },
+  {
+    "slugs": [
+      "austin-nike-volleyball-camp-westlake"
+    ],
+    "websiteUrl": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-austin",
+    "source": "https://www.ussportscamps.com/volleyball/nike/nike-volleyball-camp-austin",
+    "checkedOn": "2026-12-21",
+    "phone": "800-645-3226"
+  }
+]

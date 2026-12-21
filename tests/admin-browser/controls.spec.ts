@@ -3398,6 +3398,14 @@ test('venue city narrows the area on mobile and survives a trip to a camp', asyn
     await expect(page.getByRole('link',{name:'Mountain Camp',exact:true})).toBeVisible();
     await expect(page.getByText(/Outside the usual area · Denver list/).first()).toBeVisible();
     await expect(page.getByRole('link',{name:'Bird Camp',exact:true})).toHaveCount(0);
+    // A listing with no address has its own filter, kept through search.
+    const venueChecks=page.getByRole('navigation',{name:'Venue checks'});
+    await venueChecks.getByRole('link',{name:/^No address/}).click();
+    await expect(page).toHaveURL(/view=venues.*issue=missing|issue=missing.*view=venues/);
+    await expect(page.getByRole('link',{name:'Bird Camp',exact:true})).toBeVisible();
+    await expect(page.getByText('No address',{exact:true}).first()).toBeVisible();
+    await venueChecks.getByRole('link',{name:/^To check/}).click();
+    await expect(page.getByRole('link',{name:'Bird Camp',exact:true})).toHaveCount(0);
   } finally {
     await cleanup();
   }

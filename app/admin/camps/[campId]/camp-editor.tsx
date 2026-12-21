@@ -133,9 +133,14 @@ function ProviderField({ campId, organizationName, provider }: {
     setEditing(false);
   }
 
+  const field = {
+    id: 'camp-provider',
+    tabIndex: -1,
+    className: 'group scroll-mt-24 rounded-lg focus:ring-2 focus:ring-pine-500 focus:ring-offset-4',
+  };
   if (provider) {
     return (
-      <div>
+      <div {...field}>
         <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">Provider</dt>
         <dd className="flex items-center gap-2">
           <Building2 className="w-3.5 h-3.5 text-pine-500 shrink-0" />
@@ -150,7 +155,7 @@ function ProviderField({ campId, organizationName, provider }: {
   }
 
   return (
-    <div className="group">
+    <div {...field}>
       <dt className="text-xs text-bark-300 dark:text-bark-300 font-semibold uppercase tracking-wide mb-0.5">Organization</dt>
       <dd className="flex items-start gap-2">
         {editing && error && <p role="alert" className="text-xs text-red-600">{error}</p>}
@@ -180,9 +185,9 @@ function ProviderField({ campId, organizationName, provider }: {
         )}
       </dd>
       {!currentOrgName && (
-        <p className="text-xs text-bark-200 mt-1">
+        <dd className="text-xs text-bark-200 mt-1">
           Set org name — a Provider record will be linked automatically on the next crawl.
-        </p>
+        </dd>
       )}
     </div>
   );

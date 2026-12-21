@@ -300,7 +300,7 @@ test('mobile catalog checks show the evidence and open the affected camp without
     await login(page,'admin','/admin/source-checks');
     await page.locator('details#catalog summary').click();
     await page.getByRole('button',{name:/Old booking links/}).click();
-    const row = page.getByRole('link',{name:/Dated Dance/});
+    const row = page.getByRole('link',{name:/^Dated Dance/});
     await expect(row).toContainText('2021');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await row.click();

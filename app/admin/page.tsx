@@ -10,6 +10,8 @@ import { getSchedule } from '@/lib/admin/schedule-repository';
 import { Freshness } from './freshness';
 import { coverageSummary } from '@/lib/admin/refresh-plan';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
+import { catalogFindings } from '@/lib/admin/catalog-checks';
+import { CatalogPanel } from './source-checks/catalog-panel';
 
 export const dynamic = 'force-dynamic';
 const RESOLVED_LIMIT = 60;
@@ -26,13 +28,15 @@ export default async function AdminWork({
   const { work, all } = await searchParams;
   // Moderators see only their assigned communities in every list.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
-  const [input, resolved, scheduled, providerInbox, runs] = await Promise.all([
+  const [input, resolved, scheduled, providerInbox, runs, catalog] = await Promise.all([
     workInput(scope),
     recentResolutions(scope, undefined, RESOLVED_LIMIT),
     // Only the on/off flag. Batch size and model settings stay admin-only.
     getSchedule().then((schedule) => schedule.enabled),
     auth.access.isAdmin ? privateProviderCounts() : null,
     getRecentCrawlRuns(1, scope).catch(() => []),
+    // Saved observations only: no page reads and no model on this page.
+    catalogFindings(scope),
   ]);
   const { needs, handled } = buildWork(input);
   const coverage = coverageSummary(input.plan);
@@ -47,6 +51,7 @@ export default async function AdminWork({
       <Freshness checked={coverage.recent} total={coverage.public} due={coverage.due} last={runs[0] ?? null} communities={scope} />
 
       <ProviderAttention corrections={input.corrections} inbox={providerInbox} />
+      {catalog.findings.length > 0 && <CatalogPanel report={catalog} />}
       <WorkBoard
         lane={parseLane(work)}
         expanded={all as WorkKind | undefined}
