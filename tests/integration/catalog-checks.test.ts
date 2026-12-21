@@ -41,7 +41,8 @@ it('finds stale links, mismatched ownership, venues and unlisted dates in scope,
   expect(report.observed).toBe(2);
   expect((await catalogFindings([], 2027)).findings).toEqual([]);
   const denver = await catalogFindings(['denver'], 2027);
-  expect(denver.findings.map((f) => f.kind).sort()).toEqual(['booking', 'link', 'provider']);
+  expect(denver.findings.map((f) => f.kind).sort()).toEqual(['address', 'booking', 'link', 'provider']);
+  expect(denver.findings.find((f) => f.kind === 'address')).toMatchObject({ id: 'a', detail: 'No address', edit: '#camp-address' });
   const austin = await catalogFindings(['austin'], 2027);
   expect(austin.findings.map((f) => f.kind).sort()).toEqual(['provider', 'venue', 'weeks']);
   expect(austin.findings.find((f) => f.kind === 'weeks')?.detail).toContain('06-21');
@@ -49,9 +50,10 @@ it('finds stale links, mismatched ownership, venues and unlisted dates in scope,
   await db.query(
     `UPDATE "Camp" SET "websiteUrl"='https://example.org/new',"applicationUrl"=NULL,"providerId"=NULL WHERE id='a'`,
   );
-  // Clearing the provider leaves only the missing link for a person to set.
+  // Clearing the provider leaves only the missing link and venue for a person to set.
   expect((await catalogFindings(['denver'], 2027)).findings).toMatchObject([
     { id: 'a', kind: 'provider', detail: 'No provider linked', edit: '#camp-provider' },
+    { id: 'a', kind: 'address', detail: 'No address' },
   ]);
 });
 

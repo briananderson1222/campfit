@@ -35,6 +35,11 @@ export async function loadFixFacts(db: Queryable, campIds: string[], lock = fals
   if (!campIds.length) return out;
   const { rows } = await db.query<Omit<FixFacts, 'providers'>>(
     `SELECT c.id, c."communitySlug" area, c."updatedAt"::text "updatedAt", c."websiteUrl", c."applicationUrl",
+       json_build_object('slug', c.slug, 'city', c.city, 'address', c.address, 'state', c.state, 'zip', c.zip,
+         'edited', ARRAY(SELECT DISTINCT l."fieldName" FROM "CampChangeLog" l WHERE l."campId" = c.id
+           AND l."fieldName" IN ('address','state','zip')),
+         'flagged', EXISTS (SELECT FROM "ReviewFlag" f WHERE f."entityType" = 'CAMP' AND f."entityId" = c.id AND f.status = 'OPEN')
+       ) AS venue,
        c."organizationName", c."providerId", p.name "providerName", p."communitySlug" "providerArea",
        EXISTS (SELECT FROM "ListingAccess" a WHERE a.camp=c.id AND a.closed IS NULL) "hasAccess",
        ARRAY(SELECT DISTINCT k FROM "CampChangeProposal" cp
@@ -107,6 +112,7 @@ export async function applyCatalogFix(
     if (!fix || fixVersion(facts, fix) !== version) throw new Abort('stale');
     if (fix.held) throw new Abort('held');
     const updates: Array<[string, unknown]> =
+      fix.action === 'fill-venue' ? fix.fields :
       fix.action === 'link-provider' ? [['providerId', fix.providerId]] : [['applicationUrl', null]];
     const result = await updateLockedCampFields(client, campId, updates, actor.email);
     if (!result) throw new Abort('missing');

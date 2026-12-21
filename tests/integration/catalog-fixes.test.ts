@@ -129,3 +129,36 @@ it('applies a fix once through the audited writer and refuses scope, stale, held
   expect(await apply(late)).toEqual({ status: 'missing' });
   expect((await db.query(`SELECT "providerId" FROM "Camp" WHERE id='no-org'`)).rows[0].providerId).toBeNull();
 });
+
+it('fills only reviewed blanks after an unrelated edit and rejects later conflicts and out-of-scope approvals', async () => {
+  const db = getTestPool();
+  const { repairs } = await import('../../data/venue-repairs/denver-2027.json');
+  const r = repairs.find(r => r.slug.startsWith('asbury-'))!;
+  await db.query(`UPDATE "Camp" SET slug=$1, "websiteUrl"=$2, city=$3, address='', state=NULL, zip=NULL WHERE id='no-org'`,
+    [r.slug, r.url, r.city]);
+  await db.query(`INSERT INTO "CampChangeLog" ("campId","fieldName","changedBy","newValue") VALUES
+    ('no-org','city','editor','"Denver"')`);
+  const key = 'no-org:correction';
+  const suggestion = (await fixes()).get(key)!;
+  expect(suggestion.fix?.action).toBe('fill-venue');
+  expect(await apply(suggestion, { ...moderator, communities: ['austin'] })).toEqual({ status: 'forbidden' });
+  await db.query(`INSERT INTO "CampChangeProposal" (id,"campId","sourceUrl","proposedChanges")
+    VALUES ('addr','no-org','https://example.org','{"zip":{"old":null,"new":"80205"}}')`);
+  expect(await apply(suggestion)).toEqual({ status: 'held' });
+  await db.query(`UPDATE "CampChangeProposal" SET "proposedChanges"='{"description":{"new":"Art"}}' WHERE id='addr'`);
+  await db.query(`UPDATE "Camp" SET zip='80205' WHERE id='no-org'`);
+  expect(await apply(suggestion)).toEqual({ status: 'stale' });
+  await db.query(`UPDATE "Camp" SET zip=NULL WHERE id='no-org'`);
+  await db.query(`INSERT INTO "CampChangeLog" ("campId","fieldName","changedBy","newValue") VALUES
+    ('no-org','address','editor','null')`);
+  expect((await fixes()).has(key)).toBe(false);
+  await db.query(`DELETE FROM "CampChangeLog" WHERE "campId"='no-org' AND "fieldName"='address'`);
+  const fresh = (await fixes()).get(key)!;
+  expect(await apply(fresh, moderator)).toEqual({ status: 'applied' });
+  expect((await db.query(`SELECT address,city,state,zip FROM "Camp" WHERE id='no-org'`)).rows[0])
+    .toEqual({ address: r.address, city: r.city, state: r.state, zip: r.zip });
+  expect((await db.query(`SELECT "fieldName" FROM "CampChangeLog" WHERE "campId"='no-org' AND "changedBy"=$1 ORDER BY 1`,
+    [moderator.email])).rows.map(r => r.fieldName)).toEqual(['address', 'state', 'zip']);
+  expect((await catalogFindings()).findings.some(f => f.id === 'no-org' && f.kind === 'correction')).toBe(false);
+  expect(await apply(fresh)).toEqual({ status: 'stale' });
+});

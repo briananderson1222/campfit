@@ -10,6 +10,14 @@ import {
   CalendarX,
   Check,
   ChevronRight,
+  ClipboardCheck,
+  Flag,
+  GitPullRequest,
+  History,
+  Lock,
+  MapPinOff,
+  Rocket,
+  UserSearch,
   ExternalLink,
   Globe,
   Hourglass,
@@ -24,6 +32,7 @@ import {
 } from 'lucide-react';
 import type { catalogFindings, Finding } from '@/lib/admin/catalog-checks';
 import type { Evidence } from '@/lib/admin/catalog-fix-rules';
+import type { FindingNote, NoteIcon } from '@/lib/admin/catalog-venues';
 import type { FixResult } from '@/lib/admin/catalog-fixes';
 import { areaName } from '@/lib/communities';
 import { safeExternalHref } from '@/lib/admin/safe-url';
@@ -35,8 +44,50 @@ const groups = {
   booking: ['Old booking links', Ticket],
   weeks: ['Missing weeks', CalendarDays],
   provider: ['Providers', Building2],
-  venue: ['Venues', MapPin],
+  venue: ['Pending venues', MapPin],
+  address: ['Addresses', MapPinOff],
+  correction: ['Reviewed venues', ClipboardCheck],
 } as const;
+
+const noteIcon: Record<NoteIcon, typeof Globe> = {
+  held: Lock,
+  edit: Pencil,
+  proposal: GitPullRequest,
+  lead: UserSearch,
+  provider: Building2,
+  flag: Flag,
+  history: History,
+  release: Rocket,
+};
+
+function Notes({ notes, name }: { notes: FindingNote[]; name: string }) {
+  const chip = 'inline-flex min-h-8 items-center gap-1 rounded-full px-2 py-0.5 text-xs wrap-anywhere';
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={'Context for ' + name}>
+      {notes.map((n) => {
+        const Icon = noteIcon[n.icon];
+        const look = chip + (n.held ? ' bg-amber-500/15 font-semibold' : ' bg-current/5');
+        const body = (
+          <>
+            <Icon size={13} aria-hidden /> {n.text}
+          </>
+        );
+        return (
+          <li key={n.icon + n.text + (n.href ?? '')}>
+            {n.href ? (
+              <Link prefetch={false} href={n.href} className={look + ' underline'}>
+                {body}
+                {!n.href.startsWith('/admin/camps/') && <ChevronRight size={12} aria-hidden />}
+              </Link>
+            ) : (
+              <span className={look}>{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 const evidenceIcon: Record<Evidence['icon'], typeof Globe> = {
   domain: Globe,
@@ -93,7 +144,7 @@ function FindingRow({ f }: { f: Finding }) {
               Source {f.checked} <ExternalLink size={14} aria-hidden />
             </a>
           )}
-          {f.url && (
+          {f.url && f.kind !== 'correction' && (
             <button
               type="button"
               className={tool}
@@ -119,6 +170,27 @@ function FindingRow({ f }: { f: Finding }) {
           </Link>
         </div>
       </div>
+      {f.compare && (
+        <table className="mt-1 w-full table-fixed text-xs" aria-label={'Current and reviewed venue for ' + f.name}>
+          <thead>
+            <tr className="text-left">
+              <th className="w-14 font-semibold" scope="col">Field</th>
+              <th className="font-semibold" scope="col">Listing now</th>
+              <th className="font-semibold" scope="col">Reviewed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {f.compare.map((c) => (
+              <tr key={c.field} className="align-top">
+                <th scope="row" className="font-normal">{c.field}</th>
+                <td className="pr-2 wrap-anywhere line-through decoration-current/40">{c.current}</td>
+                <td className="wrap-anywhere font-semibold">{c.proposed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {f.notes && <Notes notes={f.notes} name={f.name} />}
       {f.fix && (
         <div
           className="mt-1 flex flex-wrap items-center gap-2 rounded-xl border border-current/15 p-2 text-sm"
@@ -164,6 +236,7 @@ function FindingRow({ f }: { f: Finding }) {
 
 export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof catalogFindings>> }) {
   const [kind, select] = useState<Filter>(null);
+  const [limit, setLimit] = useState(25);
   useEffect(() => {
     if (window.location.hash === '#catalog')
       document.querySelector('details#catalog')?.setAttribute('open', '');
@@ -179,7 +252,7 @@ export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof cat
         type="button"
         key={k}
         aria-pressed={kind === k}
-        onClick={() => select(kind === k ? null : k)}
+        onClick={() => { select(kind === k ? null : k); setLimit(25); }}
         className={'min-h-11 text-sm gap-1.5 ' + (kind === k ? 'btn-primary' : 'btn-secondary')}
       >
         <Icon size={16} aria-hidden /> {name} · {count}
@@ -211,10 +284,15 @@ export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof cat
         })}
       </div>
       <ul className="divide-y divide-current/15" aria-label="Catalog findings">
-        {visible.map((f) => (
+        {visible.slice(0, limit).map((f) => (
           <FindingRow key={key(f)} f={f} />
         ))}
       </ul>
+      {visible.length > limit && (
+        <button className="btn-secondary mb-4 min-h-11 text-sm" type="button" onClick={() => setLimit(n => n + 25)}>
+          Show more · {visible.length - limit} left
+        </button>
+      )}
     </details>
   );
 }
