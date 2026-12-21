@@ -8,7 +8,11 @@ import { getProviders } from '@/lib/admin/provider-repository';
 import { getDirectory } from '@/lib/admin/directory-repository';
 
 const user = { id: 'follower', email: 'example@example.org' } as User;
-beforeAll(assertTestDatabase);
+beforeAll(async () => {
+  await assertTestDatabase();
+  // The first test requires an empty directory even when another suite ran first.
+  await getTestPool().query('TRUNCATE "User","Camp","Provider" CASCADE');
+});
 afterAll(closeTestPool);
 afterEach(async () => {
   await getTestPool().query('TRUNCATE "User","Camp","Provider" CASCADE');

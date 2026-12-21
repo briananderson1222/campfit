@@ -6,6 +6,8 @@ import {
   flagNotes,
   providerContext,
   trackedVenueReleases,
+  venueReleaseProblems,
+  VENUE_RELEASE_ACTOR,
   type CorrectionCamp,
   type LeadRow,
   type TrackedRepair,
@@ -41,7 +43,69 @@ describe('tracked venue corrections', () => {
     expect(denver.release).toBe(venueRelease);
     expect(denver.repairs).toEqual(venueRepairs);
     expect(denver.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(readFileSync('scripts/venue-repairs-2027.ts', 'utf8')).toContain(`const actor = '${denver.actor}'`);
+    expect(denver.actor).toBe('campfit-venue-repairs-2027');
+    expect(readFileSync('scripts/venue-repairs-2027.ts', 'utf8')).toContain('const actor = VENUE_RELEASE_ACTOR;');
+  });
+
+  it('registers every later batch after Denver, under one author, never replacing a street', () => {
+    const later = JSON.parse(readFileSync('data/venue-repairs/locations-2027.json', 'utf8'));
+    expect(Array.isArray(later)).toBe(true);
+    expect(trackedVenueReleases.map((t) => t.release)).toEqual([venueRelease, ...later.map((b: { release: string }) => b.release)]);
+    expect(trackedVenueReleases.every((t) => t.actor === VENUE_RELEASE_ACTOR)).toBe(true);
+    expect(trackedVenueReleases.map((t) => t.strict)).toEqual([false, ...later.map(() => true)]);
+  });
+
+  it('accepts the shipped batches as complete and consistent', () => {
+    expect(venueReleaseProblems()).toEqual([]);
+  });
+
+  it('names each data problem in a later batch', () => {
+    const base = trackedVenueReleases[0];
+    const fix = (slug: string, patch: Partial<TrackedRepair> = {}): TrackedRepair => ({
+      slug, url: 'https://x.example/camp', city: 'Austin', expectedAddress: '', address: '1100 Congress Ave',
+      state: 'TX', zip: '78701', source: 'https://x.example/visit', ...patch,
+    });
+    const batch = { release: 'venue-repairs-2027-austin', community: 'austin', actor: VENUE_RELEASE_ACTOR, checkedOn: '2026-12-22', attribution: 'Checked', repairs: [fix('ok')] };
+    expect(venueReleaseProblems([base, batch])).toEqual([]);
+    expect(venueReleaseProblems([base, { ...batch, release: base.release }])).toEqual([base.release + ': release repeated']);
+    expect(venueReleaseProblems([base, { ...batch, repairs: [base.repairs[0]] }])).toEqual([
+      batch.release + ': ' + base.repairs[0].slug + ' also in ' + base.release,
+      batch.release + ': ' + base.repairs[0].slug + ' state must be TX',
+    ]);
+    expect(venueReleaseProblems([{ ...batch, release: 'other-2027', community: 'atlantis', checkedOn: '2026-02-30', attribution: ' ', repairs: [] }])).toEqual([
+      'other-2027: release must be venue-repairs-2027-…',
+      'other-2027: unknown community atlantis',
+      'other-2027: checkedOn must be YYYY-MM-DD',
+      'other-2027: attribution missing',
+      'other-2027: no repairs',
+    ]);
+    expect(venueReleaseProblems([{ ...batch, repairs: [
+      fix('dup'), fix('dup'),
+      fix('links', { url: 'http://x.example', source: '' }),
+      fix('state', { state: 'CO', zip: '7870' }),
+      fix('inside', { address: '1 Main St, Round Rock, TX 78664' }),
+      fix('street', { expectedAddress: '9 Main St', address: '11 Main St' }),
+      fix('fill', { expectedAddress: '9 Main St', address: '9 Main St' }),
+      fix('venue', { expectedAddress: 'Zilker Park', address: 'Zilker Park, 2100 Barton Springs Rd' }),
+      fix('blank', { address: ' ', city: '' }),
+      fix('wrong', { zip: '80238' }),
+      fix('name-only', { address: 'A park' }),
+    ] }]).map((p) => p.replace(batch.release + ': ', ''))).toEqual([
+      'dup also in ' + batch.release,
+      'links url must be https',
+      'links source must be https',
+      'state state must be TX',
+      'state zip must be 5 digits',
+      'inside address names ZIP 78664',
+      'inside address names city Round Rock',
+      'street would replace the street 9 Main St',
+      'blank city missing',
+      'blank address missing',
+      'wrong ZIP must be in TX',
+      'name-only street address required',
+    ]);
+    // Only the Denver release, checked before this rule, corrected a street.
+    expect(venueReleaseProblems([{ ...batch, strict: false, repairs: [fix('street', { expectedAddress: '9 Main St', address: '11 Main St' })] }])).toEqual([]);
   });
 
   const r: TrackedRepair = {
@@ -86,6 +150,13 @@ describe('tracked venue corrections', () => {
       { icon: 'edit', held: true, href: '/admin/camps/c1#camp-address', text: 'Location edited by staff · 2026-12-01' },
       { icon: 'history', href: '/admin/changes/p0', text: 'Location changed by review · 2026-10-01' },
       { icon: 'history', href: '/admin/camps/c1', text: 'Other fields edited since check · description' },
+    ]);
+  });
+
+  it('holds for open listing access and open flags', () => {
+    expect(correctionReview(ran, r, listing({ access: true, flagged: true }))!.notes).toEqual([
+      { icon: 'held', text: 'Provider has listing access', held: true },
+      { icon: 'flag', text: 'Open flag holds the release', held: true },
     ]);
   });
 

@@ -93,3 +93,33 @@ it('limits reads, reuses results, skips private pages and never interprets block
   await rememberPage('https://camp.example/one', { status: 'read', html: '<p>Summer</p>' });
   expect(await links()).toEqual([]);
 });
+
+it('groups by the linked provider in the camp’s own community and dates openings and sessions in camp-local time', async () => {
+  const db = getTestPool();
+  await db.query(`TRUNCATE "Camp","Provider","CatalogPageCheck" CASCADE;
+    INSERT INTO "Provider"(id,name,slug,"communitySlug") VALUES
+      ('river','River Arts','river','denver'),('docs','Docs','docs','denver'),('atx','Austin Arts','atx','austin');
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","providerId","directoryStatus","campType",category,
+      "registrationStatus","registrationOpenDate","registrationOpenTime") VALUES
+    ('r1','r1','Clay','denver','https://river.example/clay','river','PUBLISHED','SUMMER_DAY','ARTS','COMING_SOON',current_date + 20,'9am'),
+    ('r2','r2','Paint','denver','https://river.example/paint','river','PUBLISHED','SUMMER_DAY','ARTS','UNKNOWN',NULL,NULL),
+    ('g1','g1','Forms Camp','denver','https://docs.google.com/forms/x','docs','PUBLISHED','SUMMER_DAY','ARTS','UNKNOWN',NULL,NULL),
+    ('u1','u1','Loose','denver','https://loose.example',NULL,'PUBLISHED','SUMMER_DAY','ARTS','UNKNOWN',NULL,NULL),
+    ('x1','x1','Wrong Area','austin','https://wrong.example','river','PUBLISHED','SUMMER_DAY','ARTS','UNKNOWN',NULL,NULL),
+    ('a1','a1','Robotics','austin','https://atx.example','atx','PUBLISHED','SUMMER_DAY','ARTS','COMING_SOON',current_date + 20,'18:30');
+    INSERT INTO "CampSchedule"("campId",label,"startDate","endDate") VALUES
+      ('r2','Old',current_date - 30,current_date - 26),('r2','Next',current_date + 10,current_date + 14)`);
+  const { findings } = await catalogFindings(undefined, 2027);
+  const by = (id: string) => findings.filter((f) => f.id === id);
+  expect(by('r1').every((f) => f.group?.key === 'river' && f.group.name === 'River Arts')).toBe(true);
+  expect(by('r2')[0].group).toEqual(by('r1')[0].group);
+  // Generic, unlinked and other-community providers never form a group.
+  for (const id of ['g1', 'u1', 'x1']) expect(by(id).length && by(id).every((f) => !f.group), id).toBe(true);
+  expect(JSON.stringify((await catalogFindings(['austin'], 2027)).findings)).not.toContain('River Arts');
+  // The database day can differ from the camp's local day, so allow either side of midnight.
+  expect(by('r1')[0].timing?.opens?.text).toContain('9:00 AM MT');
+  expect(by('r1')[0].timing?.opens?.days).toBeGreaterThanOrEqual(19);
+  expect(by('a1')[0].timing?.opens?.text).toContain('6:30 PM CT');
+  expect(by('r2')[0].timing?.session).toMatchObject({ ongoing: false, text: expect.stringMatching(/^Starts /) });
+  expect(by('u1')[0].timing).toBeUndefined();
+});

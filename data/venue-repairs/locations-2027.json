@@ -1,0 +1,872 @@
+[
+  {
+    "release": "venue-repairs-2027-denver-dec21",
+    "community": "denver",
+    "checkedOn": "2026-12-21",
+    "attribution": "Program venues and postal codes checked against provider pages, program maps and official venue directories.",
+    "repairs": [
+      {
+        "slug": "1-week-overnight-camp-co-camp-blue-sky-3rd-4th-grade",
+        "url": "https://avid4.com/summer-camp/colorado-blue-sky-3rd-4th-grade-one-week",
+        "city": "Evergreen",
+        "expectedAddress": "201 Evans Ranch Road",
+        "address": "201 Evans Ranch Road",
+        "state": "CO",
+        "zip": "80439",
+        "source": "https://avid4.com/summer-camp/colorado-blue-sky-3rd-4th-grade-one-week"
+      },
+      {
+        "slug": "1-week-overnight-camp-co-camp-windy-peak-6th-8th-grade",
+        "url": "https://avid4.com/summer-camp/colorado-windy-peak-6th-8th-one-week",
+        "city": "Bailey",
+        "expectedAddress": "20973 Wellington Lake Rd",
+        "address": "20973 Wellington Lake Rd",
+        "state": "CO",
+        "zip": "80421",
+        "source": "https://avid4.com/summer-camp/colorado-windy-peak-6th-8th-one-week"
+      },
+      {
+        "slug": "3-week-overnight-camp-co-camp-windy-peak-6th-8th-grade",
+        "url": "https://avid4.com/summer-camp/colorado-windy-peak-6th-8th-three-week",
+        "city": "Bailey",
+        "expectedAddress": "20973 Wellington Lake Rd",
+        "address": "20973 Wellington Lake Rd",
+        "state": "CO",
+        "zip": "80421",
+        "source": "https://avid4.com/summer-camp/colorado-windy-peak-6th-8th-three-week"
+      },
+      {
+        "slug": "3-week-overnight-camp-co-camp-windy-peak-9th-12th-grade-leadership",
+        "url": "https://avid4.com/summer-camp/colorado-windy-peak-leadership-9th-12th-three-week",
+        "city": "Bailey",
+        "expectedAddress": "20973 Wellington Lake Rd",
+        "address": "20973 Wellington Lake Rd",
+        "state": "CO",
+        "zip": "80421",
+        "source": "https://avid4.com/summer-camp/colorado-windy-peak-leadership-9th-12th-three-week"
+      },
+      {
+        "slug": "altitude-all-sports-basketball",
+        "url": "https://altitudeallsports.com/events/aas-basketball-camp-9-13/",
+        "city": "Denver",
+        "expectedAddress": "Isabella Bird Community School gym",
+        "address": "Isabella Bird Community School gym, 2701 N Lima St",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://isabellabird.dpsk12.org/"
+      },
+      {
+        "slug": "altitude-all-sports-football",
+        "url": "https://altitudeallsports.com/events/aas-flag-football-camp-9-12-year-olds-419-980/",
+        "city": "Denver",
+        "expectedAddress": "Northfield High School",
+        "address": "Northfield High School, 5500 Central Park Blvd",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://northfield.dpsk12.org/"
+      },
+      {
+        "slug": "altitude-all-sports-tennis",
+        "url": "https://altitudeallsports.com/events/tennis-camp-boys-girls-ages-4-10-both-weeks-2-785-524/",
+        "city": "Denver",
+        "expectedAddress": "Northfield High School Tennis Courts",
+        "address": "Northfield High School tennis courts, 5500 Central Park Blvd",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://northfield.dpsk12.org/"
+      },
+      {
+        "slug": "art-camp-with-matty-miller-studio",
+        "url": "https://www.mattymiller.com/teaching",
+        "city": "Denver",
+        "expectedAddress": "2822 E 17th Ave, Denver, CO",
+        "address": "2822 E 17th Ave, Denver, CO",
+        "state": "CO",
+        "zip": "80206",
+        "source": "https://www.mattymiller.com/teaching"
+      },
+      {
+        "slug": "art-garage",
+        "url": "https://artgaragedenver.com/summer-camp",
+        "city": "Denver",
+        "expectedAddress": "Art Garage\n6100 E 23rd Ave",
+        "address": "Art Garage\n6100 E 23rd Ave",
+        "state": "CO",
+        "zip": "80207",
+        "source": "https://artgaragedenver.com/summer-camp"
+      },
+      {
+        "slug": "avid4-blue-sky-2-weeks-3-4",
+        "url": "https://avid4.com/summer-camp/colorado-mt-evans-3rd-4th-grade",
+        "city": "Evergreen",
+        "expectedAddress": "201 Evans Ranch Road",
+        "address": "201 Evans Ranch Road",
+        "state": "CO",
+        "zip": "80439",
+        "source": "https://avid4.com/summer-camp/colorado-mt-evans-3rd-4th-grade"
+      },
+      {
+        "slug": "avid4-blue-sky-mini-camp-3-4",
+        "url": "https://avid4.com/summer-camp/colorado-blue-sky-3rd-4th-grade-mini-camp",
+        "city": "Evergreen",
+        "expectedAddress": "201 Evans Ranch Road",
+        "address": "201 Evans Ranch Road",
+        "state": "CO",
+        "zip": "80439",
+        "source": "https://avid4.com/summer-camp/colorado-blue-sky-3rd-4th-grade-mini-camp"
+      },
+      {
+        "slug": "avid4-windy-peak-2-weeks-9-12",
+        "url": "https://avid4.com/summer-camp/colorado-windy-peak-9th-12th-two-week",
+        "city": "Bailey",
+        "expectedAddress": "20973 Wellington Lake Rd",
+        "address": "20973 Wellington Lake Rd",
+        "state": "CO",
+        "zip": "80421",
+        "source": "https://avid4.com/summer-camp/colorado-windy-peak-9th-12th-two-week"
+      },
+      {
+        "slug": "baseball-camp-8109fa0c",
+        "url": "https://dreambigdaycamp.com/programs/baseball-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "basketball-9be424ce",
+        "url": "https://dreambigdaycamp.com/programs/basketball-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "bladium-now-toca",
+        "url": "https://www.tocafootball.com/center-programs/denver--kids-soccer-camps",
+        "city": "Denver",
+        "expectedAddress": "Bladium Sports Club\n2400 Central Park Blvd",
+        "address": "Bladium Sports Club\n2400 Central Park Blvd",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://www.tocafootball.com/centers/denver"
+      },
+      {
+        "slug": "bounce-gymnastics",
+        "url": "https://bouncegymnasticsco.com/camp",
+        "city": "Aurora",
+        "expectedAddress": "2501 Dallas Street, Suite 118",
+        "address": "2501 Dallas Street, Suite 118",
+        "state": "CO",
+        "zip": "80010",
+        "source": "https://bouncegymnasticsco.com/camp"
+      },
+      {
+        "slug": "boy-s-lacrosse-camp-1cdcfca5",
+        "url": "https://dreambigdaycamp.com/programs/boys-lacrosse-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Cranmer Park, 4501 E 1st Ave",
+        "state": "CO",
+        "zip": "80220",
+        "source": "https://dreambigdaycamp.com/programs/boys-lacrosse-camp/"
+      },
+      {
+        "slug": "camp-blue-sky",
+        "url": "https://avid4.com/summer-camp/colorado-mt-evans-1st-2nd",
+        "city": "Evergreen",
+        "expectedAddress": "201 Evans Ranch Road",
+        "address": "201 Evans Ranch Road",
+        "state": "CO",
+        "zip": "80439",
+        "source": "https://avid4.com/summer-camp/colorado-mt-evans-1st-2nd"
+      },
+      {
+        "slug": "colorado-academy",
+        "url": "https://www.coloradoacademysummer.org/",
+        "city": "Denver",
+        "expectedAddress": "Colorado Academy\n3800 S Pierce Street",
+        "address": "Colorado Academy\n3800 S Pierce Street",
+        "state": "CO",
+        "zip": "80235",
+        "source": "https://www.coloradoacademysummer.org/"
+      },
+      {
+        "slug": "cooking-camp-729183dd",
+        "url": "https://dreambigdaycamp.com/programs/cooking-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "counselor-in-training-cit-program-06591215",
+        "url": "https://dreambigdaycamp.com/programs/counselor-in-training-program-cit/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "craftsman-and-apprentice-days",
+        "url": "https://craftsmanandapprentice.com/pages/school-break-camps",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Craftsman & Apprentice, 2655 N Downing St",
+        "state": "CO",
+        "zip": "80205",
+        "source": "https://craftsmanandapprentice.com/pages/school-break-camps"
+      },
+      {
+        "slug": "craftsman-apprentice",
+        "url": "https://craftsmanandapprentice.com/pages/summer-2027",
+        "city": "Denver",
+        "expectedAddress": "2655 N. Downing (NEW flagship location)",
+        "address": "2655 N. Downing (NEW flagship location)",
+        "state": "CO",
+        "zip": "80205",
+        "source": "https://craftsmanandapprentice.com/pages/summer-2027"
+      },
+      {
+        "slug": "dance-camp-0122d6b0",
+        "url": "https://dreambigdaycamp.com/programs/dance-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "dardanos",
+        "url": "https://www.dardanosgym.com/summer-camp/",
+        "city": "Denver",
+        "expectedAddress": "Dardanos\n2250 Kearney St.",
+        "address": "Dardanos\n2250 Kearney St.",
+        "state": "CO",
+        "zip": "80207",
+        "source": "https://www.dardanosgym.com/summer-camp/"
+      },
+      {
+        "slug": "denver-botanic-gardens-spring-and-sprout",
+        "url": "https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids",
+        "city": "Littleton",
+        "expectedAddress": "Chatfield Farms, Littleton",
+        "address": "Chatfield Farms, 8500 W Deer Creek Canyon Rd",
+        "state": "CO",
+        "zip": "80128",
+        "source": "https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids"
+      },
+      {
+        "slug": "denver-botanic-gardens-through-the-looking-glass",
+        "url": "https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids",
+        "city": "Denver",
+        "expectedAddress": "York Street, Denver",
+        "address": "Denver Botanic Gardens, 1007 York St",
+        "state": "CO",
+        "zip": "80206",
+        "source": "https://www.botanicgardens.org/education/children-family-programs/garden-camps-kids"
+      },
+      {
+        "slug": "denver-fencing-center",
+        "url": "https://denverfencingcenter.com/camps",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Fencing Center, 1930 S Navajo St",
+        "state": "CO",
+        "zip": "80223",
+        "source": "https://denverfencingcenter.com/contact"
+      },
+      {
+        "slug": "denver-jewish-day-camp-f6a9310c",
+        "url": "https://denverjewishdaycamp.com/dates-rates/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "WCRJ Synagogue & Community Center, 295 S Locust St",
+        "state": "CO",
+        "zip": "80224",
+        "source": "https://denverjewishdaycamp.com/dates-rates/"
+      },
+      {
+        "slug": "denver-zoo",
+        "url": "https://denverzoo.org/safari-camps/",
+        "city": "Denver",
+        "expectedAddress": "Denver Zoo",
+        "address": "Denver Zoo, 2300 Steele St",
+        "state": "CO",
+        "zip": "80205",
+        "source": "https://denverzoo.org/safari-camps/"
+      },
+      {
+        "slug": "denver-zoo-winter-safari",
+        "url": "https://denverzoo.org/safari-camps/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Zoo, 2300 Steele St",
+        "state": "CO",
+        "zip": "80205",
+        "source": "https://denverzoo.org/safari-camps/"
+      },
+      {
+        "slug": "discovery-link",
+        "url": "https://dps.arux.app/child-care/3/discovery-link-fee-based-school-year-summer",
+        "city": "Denver",
+        "expectedAddress": "University Park Elementary",
+        "address": "University Park Elementary School, 2300 S Saint Paul St",
+        "state": "CO",
+        "zip": "80210",
+        "source": "https://upark.dpsk12.org/"
+      },
+      {
+        "slug": "dream-big",
+        "url": "https://dreambigdaycamp.com/programs/summer-camp/",
+        "city": "Denver",
+        "expectedAddress": "Denver Jewish Day School\n2450 S Wabash Street",
+        "address": "Denver Jewish Day School\n2450 S Wabash Street",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "expedition-backpacking",
+        "url": "https://avid4.com/expedition-camps",
+        "city": "Wheat Ridge",
+        "expectedAddress": "Peak Expeditionary School, 4617 Independence St",
+        "address": "Peak Expeditionary School, 4617 Independence St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://avid4.com/expedition-camps"
+      },
+      {
+        "slug": "expedition-mountain-biking",
+        "url": "https://avid4.com/expedition-camps",
+        "city": "Wheat Ridge",
+        "expectedAddress": "Peak Expeditionary School, 4617 Independence St",
+        "address": "Peak Expeditionary School, 4617 Independence St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://avid4.com/expedition-camps"
+      },
+      {
+        "slug": "expedition-multi-sport",
+        "url": "https://avid4.com/expedition-camps",
+        "city": "Wheat Ridge",
+        "expectedAddress": "Peak Expeditionary School, 4617 Independence St",
+        "address": "Peak Expeditionary School, 4617 Independence St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://avid4.com/expedition-camps"
+      },
+      {
+        "slug": "expedition-river-trip",
+        "url": "https://avid4.com/expedition-camps",
+        "city": "Wheat Ridge",
+        "expectedAddress": "Peak Expeditionary School, 4617 Independence St",
+        "address": "Peak Expeditionary School, 4617 Independence St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://avid4.com/expedition-camps"
+      },
+      {
+        "slug": "expedition-rock-climbing",
+        "url": "https://avid4.com/expedition-camps",
+        "city": "Wheat Ridge",
+        "expectedAddress": "Peak Expeditionary School, 4617 Independence St",
+        "address": "Peak Expeditionary School, 4617 Independence St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://avid4.com/expedition-camps"
+      },
+      {
+        "slug": "fussbally-veterans-park",
+        "url": "https://fussbally.com/youth-summer-soccer-camps/",
+        "city": "Denver",
+        "expectedAddress": "2100 E Iowa Ave",
+        "address": "2100 E Iowa Ave",
+        "state": "CO",
+        "zip": "80210",
+        "source": "https://fussbally.com/youth-summer-soccer-camps/"
+      },
+      {
+        "slug": "fussbally-westlands-park",
+        "url": "https://fussbally.com/youth-summer-soccer-camps/",
+        "city": "Greenwood Village",
+        "expectedAddress": "5701 S Quebec St",
+        "address": "5701 S Quebec St",
+        "state": "CO",
+        "zip": "80111",
+        "source": "https://fussbally.com/youth-summer-soccer-camps/"
+      },
+      {
+        "slug": "jcc-winter-break",
+        "url": "https://www.jccdenver.org/camps/schools-out-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "JCC Denver, 350 S Dahlia St",
+        "state": "CO",
+        "zip": "80246",
+        "source": "https://www.jccdenver.org/camps/schools-out-camp/"
+      },
+      {
+        "slug": "junior-chef-summer-camps-2025-eadc2e65",
+        "url": "https://createkitchenbar.co/search?q=junior+chef&type=product",
+        "city": "Aurora",
+        "expectedAddress": "",
+        "address": "Create Kitchen & Bar, 2501 Dallas St",
+        "state": "CO",
+        "zip": "80010",
+        "source": "https://createkitchenbar.co/search?q=junior+chef&type=product"
+      },
+      {
+        "slug": "keystone-science",
+        "url": "https://www.keystonescienceschool.org/camp/discovery-camp/",
+        "city": "Keystone",
+        "expectedAddress": "Keystone, CO",
+        "address": "Keystone Science School, 1053 Soda Ridge Rd",
+        "state": "CO",
+        "zip": "80435",
+        "source": "https://www.keystonescienceschool.org/about/our-campus/"
+      },
+      {
+        "slug": "knight-school-buchanan-recreation-center",
+        "url": "https://tksdenver.jumbula.com/chess-camps",
+        "city": "Evergreen",
+        "expectedAddress": "32003 Ellingwood Trail",
+        "address": "32003 Ellingwood Trail",
+        "state": "CO",
+        "zip": "80439",
+        "source": "https://www.evergreenrecreation.com/facility-hours-locations"
+      },
+      {
+        "slug": "knight-school-wulf-recreation-center",
+        "url": "https://tksdenver.jumbula.com/chess-camps",
+        "city": "Evergreen",
+        "expectedAddress": "5300 S Olive Rd",
+        "address": "5300 S Olive Rd",
+        "state": "CO",
+        "zip": "80439",
+        "source": "https://www.evergreenrecreation.com/facility-hours-locations"
+      },
+      {
+        "slug": "little-kitchen-academy",
+        "url": "https://littlekitchenacademy.com/locations/denver/",
+        "city": "Denver",
+        "expectedAddress": "4064 East 8th Place",
+        "address": "4064 East 8th Place",
+        "state": "CO",
+        "zip": "80220",
+        "source": "https://littlekitchenacademy.com/locations/denver/"
+      },
+      {
+        "slug": "middle-school-programs-7e57c8a6",
+        "url": "https://dreambigdaycamp.com/programs/leader-in-training-program-lit/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "mile-high-youth-theater",
+        "url": "https://www.mhyt.org/summercamp",
+        "city": "Denver",
+        "expectedAddress": "940 Fillmore St.",
+        "address": "940 Fillmore St.",
+        "state": "CO",
+        "zip": "80206",
+        "source": "https://www.mhyt.org/summercamp"
+      },
+      {
+        "slug": "momentum-cirque-de-tumble",
+        "url": "https://momentumathleticcenter.com/event/cirque-de-tumble-spring-break-camp-2027/",
+        "city": "Parker",
+        "expectedAddress": "Momentum Cheer/Ninja Gym",
+        "address": "Momentum Cheer/Ninja Gym, 18499 Longs Way #102",
+        "state": "CO",
+        "zip": "80134",
+        "source": "https://momentumathleticcenter.com/event/cirque-de-tumble-spring-break-camp-2027/"
+      },
+      {
+        "slug": "movement-baker-school-break",
+        "url": "https://portal.movementgyms.com/baker/programs/half-day-school-break-camp",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Movement Baker, 1155 W 5th Ave",
+        "state": "CO",
+        "zip": "80204",
+        "source": "https://movementgyms.com/baker/"
+      },
+      {
+        "slug": "movement-rino-school-break",
+        "url": "https://portal.movementgyms.com/rino/programs/half-day-school-break-camp",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Movement RiNo, 3201 Walnut St Suite 107",
+        "state": "CO",
+        "zip": "80205",
+        "source": "https://movementgyms.com/rino/"
+      },
+      {
+        "slug": "paddington-station-preschool",
+        "url": "https://www.paddingtonstation.org/summer-camp.html",
+        "city": "Denver",
+        "expectedAddress": "Paddington Station Preschool\n1301 Quebec Street",
+        "address": "Paddington Station Preschool\n1301 Quebec Street",
+        "state": "CO",
+        "zip": "80220",
+        "source": "https://www.paddingtonstation.org/summer-camp.html"
+      },
+      {
+        "slug": "park-hill-dance-academy",
+        "url": "https://www.parkhilldance.com/summer-camps-2027",
+        "city": "Denver",
+        "expectedAddress": "2245 Kearney Street #103",
+        "address": "2245 Kearney Street #103",
+        "state": "CO",
+        "zip": "80207",
+        "source": "https://www.parkhilldance.com/"
+      },
+      {
+        "slug": "r-e-g-i-s-research-camp-a4a8aaaa",
+        "url": "https://www.regis.edu/summer-camps/regis-research-camp",
+        "city": "Denver",
+        "expectedAddress": "Regis University Northwest Denver Campus",
+        "address": "Regis University Northwest Denver Campus, 3333 Regis Blvd",
+        "state": "CO",
+        "zip": "80221",
+        "source": "https://www.regis.edu/summer-camps/regis-research-camp"
+      },
+      {
+        "slug": "shredder-indoor-skiing",
+        "url": "https://www.shredderski.com/holiday-camps",
+        "city": "Denver",
+        "expectedAddress": "4890 Ironton St, Units F and G",
+        "address": "4890 Ironton St, Units F and G",
+        "state": "CO",
+        "zip": "80239",
+        "source": "https://shredderski.com/locations/denver/"
+      },
+      {
+        "slug": "soccer-camp-2f69d6b2",
+        "url": "https://dreambigdaycamp.com/programs/soccer-camp/",
+        "city": "Denver",
+        "expectedAddress": "",
+        "address": "Denver Jewish Day School, 2450 S Wabash St",
+        "state": "CO",
+        "zip": "80231",
+        "source": "https://dreambigdaycamp.com/contact/"
+      },
+      {
+        "slug": "sous-chef-program-9c93846b",
+        "url": "https://createkitchenbar.co/search?q=sous+chef&type=product",
+        "city": "Aurora",
+        "expectedAddress": "",
+        "address": "Create Kitchen & Bar, 2501 Dallas St",
+        "state": "CO",
+        "zip": "80010",
+        "source": "https://createkitchenbar.co/search?q=sous+chef&type=product"
+      },
+      {
+        "slug": "speed-and-strength-summer-camps-with-mighty-movement-academy",
+        "url": "https://MightyMovementAcademy.com",
+        "city": "Denver",
+        "expectedAddress": "2245 Kearney St (Park Hill)",
+        "address": "2245 Kearney St (Park Hill)",
+        "state": "CO",
+        "zip": "80207",
+        "source": "https://MightyMovementAcademy.com"
+      },
+      {
+        "slug": "spree",
+        "url": "https://www.thegreenwayfoundation.org/summercamp.html",
+        "city": "Denver",
+        "expectedAddress": "Johnson Habitat Park",
+        "address": "Johnson Habitat Park, 610 S Jason St",
+        "state": "CO",
+        "zip": "80223",
+        "source": "https://www.thegreenwayfoundation.org/summercamp.html"
+      },
+      {
+        "slug": "summer-camp",
+        "url": "https://wheatridgema.com/upcoming-events-camps/",
+        "city": "Wheat Ridge",
+        "expectedAddress": "3964 Youngfield St",
+        "address": "3964 Youngfield St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://wheatridgema.com/upcoming-events-camps/"
+      },
+      {
+        "slug": "swimming-simply",
+        "url": "https://www.swimmingsimply.com/swim-camp",
+        "city": "Aurora",
+        "expectedAddress": "Moorhead Recreation Center, Aurora",
+        "address": "Moorhead Recreation Center, 2390 Havana St",
+        "state": "CO",
+        "zip": "80010",
+        "source": "https://swimmingsimply.com/locations/"
+      },
+      {
+        "slug": "swimming-simply-wheat-ridge",
+        "url": "https://www.swimmingsimply.com/swim-camp",
+        "city": "Wheat Ridge",
+        "expectedAddress": "",
+        "address": "Swimming Simply, 3974 Youngfield St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://swimmingsimply.com/locations/"
+      },
+      {
+        "slug": "tada-gymnastics-broadway",
+        "url": "https://tadagymnastics.com/camps/",
+        "city": "Englewood",
+        "expectedAddress": "2950 S Broadway, Unit C",
+        "address": "2950 S Broadway, Unit C",
+        "state": "CO",
+        "zip": "80113",
+        "source": "https://tadagymnastics.com/camps/"
+      },
+      {
+        "slug": "tada-gymnastics-broadway-school-break",
+        "url": "https://tadagymnastics.com/camps/",
+        "city": "Englewood",
+        "expectedAddress": "2950 S Broadway, Unit C",
+        "address": "2950 S Broadway, Unit C",
+        "state": "CO",
+        "zip": "80113",
+        "source": "https://tadagymnastics.com/camps/"
+      },
+      {
+        "slug": "tada-gymnastics-central-park",
+        "url": "https://tadagymnastics.com/camps/",
+        "city": "Denver",
+        "expectedAddress": "7506 E 36th Ave, Suite 35",
+        "address": "7506 E 36th Ave, Suite 35",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://tadagymnastics.com/camps/"
+      },
+      {
+        "slug": "tada-gymnastics-central-park-school-break",
+        "url": "https://tadagymnastics.com/camps/",
+        "city": "Denver",
+        "expectedAddress": "7506 E 36th Ave, Suite 35",
+        "address": "7506 E 36th Ave, Suite 35",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://tadagymnastics.com/camps/"
+      },
+      {
+        "slug": "tada-gymnastics-highlands-school-break",
+        "url": "https://tadagymnastics.com/camps/",
+        "city": "Denver",
+        "expectedAddress": "4433 W 29th Ave, Suite 103",
+        "address": "4433 W 29th Ave, Suite 103",
+        "state": "CO",
+        "zip": "80212",
+        "source": "https://tadagymnastics.com/camps/"
+      },
+      {
+        "slug": "tumbleson-lake-teen-expeditions",
+        "url": "https://www.ymcanoco.org/camp-tumbleson-lake/camps/teen-expedition-camps",
+        "city": "Ward",
+        "expectedAddress": "",
+        "address": "YMCA Camp Tumbleson Lake, 173 County Road 96",
+        "state": "CO",
+        "zip": "80481",
+        "source": "https://www.ymcanoco.org/camp-tumbleson-lake/contact"
+      },
+      {
+        "slug": "ubbergrippen",
+        "url": "https://ugclimbing.com/denver/camps/",
+        "city": "Denver",
+        "expectedAddress": "Ubergrippen\n8610 E 21st Ave",
+        "address": "Ubergrippen\n8610 E 21st Ave",
+        "state": "CO",
+        "zip": "80238",
+        "source": "https://ugclimbing.com/denver/camps/"
+      },
+      {
+        "slug": "university-denver",
+        "url": "https://www.lavnercampsandprograms.com/location/denver-co-summer-camps-tech-camps-stem-camps/",
+        "city": "Denver",
+        "expectedAddress": "Auraria Higher Education Center, 1201 5th St",
+        "address": "Auraria Higher Education Center, 1201 5th St",
+        "state": "CO",
+        "zip": "80204",
+        "source": "https://www.lavnercampsandprograms.com/location/denver-co-summer-camps-tech-camps-stem-camps/"
+      },
+      {
+        "slug": "urban-farm",
+        "url": "https://www.theurbanfarm.org/summercamp",
+        "city": "Denver",
+        "expectedAddress": "The Urban Farm\n10200 Smith Road",
+        "address": "The Urban Farm\n10200 Smith Road",
+        "state": "CO",
+        "zip": "80239",
+        "source": "https://www.theurbanfarm.org/contact-us"
+      },
+      {
+        "slug": "wheat-ridge-martial-arts-school-break",
+        "url": "https://wheatridgema.com/upcoming-events-camps/",
+        "city": "Wheat Ridge",
+        "expectedAddress": "3964 Youngfield St",
+        "address": "3964 Youngfield St",
+        "state": "CO",
+        "zip": "80033",
+        "source": "https://wheatridgema.com/upcoming-events-camps/"
+      },
+      {
+        "slug": "winter-break-camp-35d15264",
+        "url": "https://curiousjane.fun/camp/locations/msd/",
+        "city": "Denver",
+        "expectedAddress": "Montessori School of Denver, 1460 S. Holly St.",
+        "address": "Montessori School of Denver, 1460 S. Holly St.",
+        "state": "CO",
+        "zip": "80222",
+        "source": "https://montessoridenver.org/"
+      },
+      {
+        "slug": "ymca-camp-santa-maria-bailey",
+        "url": "https://www.ymcanoco.org/camp-tumbleson-lake",
+        "city": "Ward",
+        "expectedAddress": "",
+        "address": "YMCA Camp Tumbleson Lake, 173 County Road 96",
+        "state": "CO",
+        "zip": "80481",
+        "source": "https://www.ymcanoco.org/camp-tumbleson-lake/contact"
+      }
+    ]
+  },
+  {
+    "release": "venue-repairs-2027-grand-valley-dec21",
+    "community": "grand-valley",
+    "checkedOn": "2026-12-21",
+    "attribution": "Program venues and postal codes checked against provider pages, program maps and official venue directories.",
+    "repairs": [
+      {
+        "slug": "eureka-no-school-days",
+        "url": "https://eurekasciencemuseum.org/fall-2024-spring-2025-camps/",
+        "city": "Grand Junction",
+        "expectedAddress": "",
+        "address": "EUREKA! Science Museum, 1400 N 7th St",
+        "state": "CO",
+        "zip": "81501",
+        "source": "https://eurekasciencemuseum.org/contact-map/"
+      }
+    ]
+  },
+  {
+    "release": "venue-repairs-2027-austin-dec21",
+    "community": "austin",
+    "checkedOn": "2026-12-21",
+    "attribution": "Program venues and postal codes checked against provider pages, program maps and official venue directories.",
+    "repairs": [
+      {
+        "slug": "austin-contemporary-austin-kids-summer-art-classes",
+        "url": "https://thecontemporaryaustin.org/kids-summer-schedule/",
+        "city": "Austin",
+        "expectedAddress": "",
+        "address": "The Art School at Laguna Gloria, 3809 W 35th St",
+        "state": "TX",
+        "zip": "78703",
+        "source": "https://thecontemporaryaustin.org/artschool/"
+      },
+      {
+        "slug": "austin-longhorns-junior-girls-golf-camp",
+        "url": "https://texaslonghorns.com/sports/2022/11/23/womens-golf-camp",
+        "city": "Austin",
+        "expectedAddress": "",
+        "address": "Camp check-in at The Castilian, 2323 San Antonio St",
+        "state": "TX",
+        "zip": "78705",
+        "source": "https://texaslonghorns.com/sports/2022/11/23/womens-golf-camp"
+      },
+      {
+        "slug": "austin-longhorns-tennis-camp",
+        "url": "https://texaslonghorns.com/sports/2022/12/30/tennis-camp",
+        "city": "Austin",
+        "expectedAddress": "",
+        "address": "Texas Tennis Center, 2100 Comal St",
+        "state": "TX",
+        "zip": "78722",
+        "source": "https://utdirect.utexas.edu/apps/campus/buildings/information/nlogon/maps/UTM/TTC/"
+      },
+      {
+        "slug": "austin-steve-and-kates-camp-austin-south",
+        "url": "https://steveandkatescamp.com/austin/",
+        "city": "Austin",
+        "expectedAddress": "",
+        "address": "Headwaters School – Creek Campus, 9607 Brodie Ln",
+        "state": "TX",
+        "zip": "78748",
+        "source": "https://steveandkatescamp.com/austin/"
+      },
+      {
+        "slug": "austin-texas-climbing-adventures-youth-camp",
+        "url": "https://www.texasclimbingadventures.com/youth-climbing-camps.html",
+        "city": "Austin",
+        "expectedAddress": "",
+        "address": "Pick-up and drop-off at Wheatsville Co-op, 4001 S Lamar Blvd",
+        "state": "TX",
+        "zip": "78704",
+        "source": "https://www.texasclimbingadventures.com/youth-climbing-camps.html"
+      }
+    ]
+  },
+  {
+    "release": "venue-repairs-2027-summit-county-dec21",
+    "community": "summit-county",
+    "checkedOn": "2026-12-21",
+    "attribution": "Program venues and postal codes checked against provider pages, program maps and official venue directories.",
+    "repairs": [
+      {
+        "slug": "keystone-science-day-camp",
+        "url": "https://www.keystonescienceschool.org/camp/day-camp/",
+        "city": "Keystone",
+        "expectedAddress": "",
+        "address": "Keystone Science School, 1053 Soda Ridge Rd",
+        "state": "CO",
+        "zip": "80435",
+        "source": "https://www.keystonescienceschool.org/about/our-campus/"
+      },
+      {
+        "slug": "keystone-science-pathfinders",
+        "url": "https://www.keystonescienceschool.org/camp/pathfinders/",
+        "city": "Keystone",
+        "expectedAddress": "",
+        "address": "Keystone Science School, 1053 Soda Ridge Rd",
+        "state": "CO",
+        "zip": "80435",
+        "source": "https://www.keystonescienceschool.org/about/our-campus/"
+      }
+    ]
+  },
+  {
+    "release": "venue-repairs-2027-pikes-peak-dec21",
+    "community": "pikes-peak",
+    "checkedOn": "2026-12-21",
+    "attribution": "Program venues and postal codes checked against provider pages, program maps and official venue directories.",
+    "repairs": [
+      {
+        "slug": "cmzoo-summer-camp",
+        "url": "https://www.cmzoo.org/events-programs/camps-classes/summer-camps/",
+        "city": "Colorado Springs",
+        "expectedAddress": "",
+        "address": "Cheyenne Mountain Zoo, 4250 Cheyenne Mountain Zoo Rd",
+        "state": "CO",
+        "zip": "80906",
+        "source": "https://www.cmzoo.org/visit/"
+      }
+    ]
+  }
+]

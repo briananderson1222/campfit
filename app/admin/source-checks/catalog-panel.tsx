@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Building2,
   CalendarCheck,
+  CalendarClock,
   CalendarDays,
   CalendarX,
   Check,
@@ -34,8 +35,11 @@ import type { catalogFindings, Finding } from '@/lib/admin/catalog-checks';
 import type { Evidence } from '@/lib/admin/catalog-fix-rules';
 import type { FindingNote, NoteIcon } from '@/lib/admin/catalog-venues';
 import type { FixResult } from '@/lib/admin/catalog-fixes';
+import { groupFindings, pageGroups, upcoming, SOON_DAYS, UPCOMING_DAYS, type DateMark, type FindingTiming } from '@/lib/admin/catalog-priority';
 import { areaName } from '@/lib/communities';
 import { safeExternalHref } from '@/lib/admin/safe-url';
+import type { VenueSnapshotResult } from '@/lib/admin/venue-snapshot';
+import { checkVenueSnapshot } from './venue-snapshot-action';
 import { applyFix } from '../catalog-actions';
 import { checkLinks } from '../camps/[campId]/check-links';
 
@@ -107,13 +111,86 @@ const outcome: Record<FixResult['status'], string> = {
   invalid: 'Fix unavailable',
 };
 
-type Filter = Finding['kind'] | 'fix' | null;
+type Filter = Finding['kind'] | 'fix' | 'soon' | null;
 const key = (f: Finding) => JSON.stringify([f.id, f.kind, f.url]);
+
+const inDays = (days: number) => (days === 0 ? 'today' : days === 1 ? 'in 1 day' : 'in ' + days + ' days');
+
+function DateChip({ mark, Icon, label }: { mark: DateMark; Icon: typeof Globe; label: string }) {
+  const soon = mark.days <= SOON_DAYS;
+  return (
+    <li
+      className={'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ' + (soon ? 'bg-amber-500/15 font-semibold' : 'bg-current/5')}
+      title={label + ' ' + inDays(mark.days)}
+    >
+      <Icon size={13} aria-hidden /> <time dateTime={mark.date}>{mark.text}</time>
+      {mark.days > 0 && <span className="opacity-75">· {mark.days}d</span>}
+    </li>
+  );
+}
+
+/** Next opening and session, in the camp's own zone. */
+function Dates({ timing, name }: { timing?: FindingTiming; name: string }) {
+  if (!timing) return null;
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={'Dates for ' + name}>
+      {timing.opens && <DateChip mark={timing.opens} Icon={Ticket} label="Registration opens" />}
+      {timing.session && (
+        <DateChip mark={timing.session} Icon={timing.session.ongoing ? CalendarCheck : CalendarDays} label="Next session" />
+      )}
+    </ul>
+  );
+}
+
+function VenueHintRow({ hint, name }: { hint: NonNullable<Finding['hint']>; name: string }) {
+  const href = safeExternalHref(hint.source);
+  const place = [hint.address, [hint.state, hint.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const Icon = hint.kind === 'shared' ? Building2 : ScanSearch;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label={'Venue hint for ' + name}>
+      <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-current/5 px-2 py-0.5 wrap-anywhere">
+        <MapPin size={13} aria-hidden /> {place}
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <Icon size={13} aria-hidden /> {hint.label}
+      </span>
+      {hint.kind === 'shared' && /^\/admin\/camps\/[a-zA-Z0-9_-]+$/.test(hint.source) && (
+        <Link prefetch={false} href={hint.source} className="inline-flex min-h-8 items-center gap-1 underline">
+          View verified camp <ChevronRight size={12} aria-hidden />
+        </Link>
+      )}
+      {href && (
+        <a className="inline-flex min-h-8 items-center gap-1 px-1 underline" href={href} target="_blank" rel="noreferrer noopener">
+          {new URL(href).hostname.replace(/^www[.]/, '')} <ExternalLink size={12} aria-hidden />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function SavedVenue({ result }: { result: VenueSnapshotResult }) {
+  if (result.status !== 'found') return {
+    unavailable: 'Saved page unavailable.',
+    ambiguous: 'Multiple or conflicting locations. Check the program page.',
+    none: 'No clear venue on the saved page.',
+  }[result.status];
+  const href = safeExternalHref(result.source);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2 wrap-anywhere">
+      <MapPin size={14} aria-hidden /> <strong>{result.venue}</strong>
+      <time dateTime={result.checked}>Saved {result.checked}</time>
+      {href && <a href={href} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-9 items-center gap-1 underline">
+        Verify on program page <ExternalLink size={12} aria-hidden />
+      </a>}
+    </span>
+  );
+}
 
 function FindingRow({ f }: { f: Finding }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [message, setMessage] = useState('');
+  const [snapshot, setSnapshot] = useState<VenueSnapshotResult>();
   const run = (work: () => Promise<string>) =>
     start(async () => {
       try {
@@ -139,6 +216,17 @@ function FindingRow({ f }: { f: Finding }) {
           </span>
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
+          {f.kind === 'address' && f.hasSnapshot && (
+            <button type="button" className={tool} disabled={busy} onClick={() => start(async () => {
+              try {
+                setSnapshot(await checkVenueSnapshot(f.id));
+              } catch {
+                setSnapshot({ status: 'unavailable' });
+              }
+            })}>
+              <ScanSearch size={14} aria-hidden /> Check saved page
+            </button>
+          )}
           {source && (
             <a className={tool} href={source} target="_blank" rel="noreferrer">
               Source {f.checked} <ExternalLink size={14} aria-hidden />
@@ -170,6 +258,11 @@ function FindingRow({ f }: { f: Finding }) {
           </Link>
         </div>
       </div>
+      <Dates timing={f.timing} name={f.name} />
+      {f.hint && f.kind === 'address' && <VenueHintRow hint={f.hint} name={f.name} />}
+      {snapshot && f.hasSnapshot && <div role="status" className="mt-1 rounded-lg bg-current/5 px-2 py-1 text-sm">
+        <SavedVenue result={snapshot} />
+      </div>}
       {f.compare && (
         <table className="mt-1 w-full table-fixed text-xs" aria-label={'Current and reviewed venue for ' + f.name}>
           <thead>
@@ -234,6 +327,37 @@ function FindingRow({ f }: { f: Finding }) {
   );
 }
 
+const SHOWN = 3;
+
+/** One provider's findings. Long groups open on request so actions stay near the top. */
+function ProviderGroup({ name, camps, findings }: { name: string; camps: number; findings: Finding[] }) {
+  const [open, setOpen] = useState(false);
+  // A ready fix is never folded away.
+  const first = findings.filter((f, i) => i < SHOWN || (f.fix && !f.fix.held));
+  const folded = findings.length - first.length;
+  const shown = open ? findings : first;
+  return (
+    <li className="py-2" data-catalog-provider>
+      <h3 className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
+        <Building2 size={15} aria-hidden /> <span className="wrap-anywhere">{name}</span>
+        <span className="font-normal opacity-75">
+          {camps} {camps === 1 ? 'camp' : 'camps'} · {findings.length} checks
+        </span>
+      </h3>
+      <ul className="ml-2 divide-y divide-current/10 border-l border-current/15 pl-3" aria-label={'Findings for ' + name}>
+        {shown.map((f) => (
+          <FindingRow key={key(f)} f={f} />
+        ))}
+      </ul>
+      {(open || folded > 0) && (
+        <button type="button" className="min-h-11 px-1 text-sm underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show fewer' : 'Show ' + folded + ' more for ' + name}
+        </button>
+      )}
+    </li>
+  );
+}
+
 export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof catalogFindings>> }) {
   const [kind, select] = useState<Filter>(null);
   const [limit, setLimit] = useState(25);
@@ -243,9 +367,13 @@ export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof cat
   }, []);
   const { findings, total, observed } = report;
   const ready = findings.filter((f) => f.fix && !f.fix.held).length;
+  const soon = findings.filter(upcoming).length;
   const filtered =
-    kind === 'fix' ? findings.filter((f) => f.fix && !f.fix.held) : kind ? findings.filter((f) => f.kind === kind) : findings;
+    kind === 'fix' ? findings.filter((f) => f.fix && !f.fix.held)
+      : kind === 'soon' ? findings.filter(upcoming)
+        : kind ? findings.filter((f) => f.kind === kind) : findings;
   const visible = filtered.length ? filtered : findings;
+  const { page, left } = pageGroups(groupFindings(visible), limit);
   const chip = (k: Exclude<Filter, null>, Icon: typeof Globe, name: string, count: number) =>
     count > 0 && (
       <button
@@ -268,6 +396,11 @@ export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof cat
             <Wand2 size={14} aria-hidden /> {ready} ready to fix
           </span>
         )}
+        {soon > 0 && (
+          <span className="ml-2 inline-flex items-center gap-1 text-sm font-normal">
+            <CalendarClock size={14} aria-hidden /> {soon} upcoming
+          </span>
+        )}
       </summary>
       <p className="text-sm">
         Checked {total} public listings. {observed} have a recent page result. These checks use no AI. Nothing
@@ -277,20 +410,28 @@ export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof cat
         <Link prefetch={false} href="/admin/camps?view=venues" className="btn-secondary min-h-11 gap-1.5 text-sm">
           <MapPin size={16} aria-hidden /> Check addresses
         </Link>
+        {chip('soon', CalendarClock, 'Upcoming', soon)}
         {chip('fix', Wand2, 'Ready to fix', ready)}
         {(Object.keys(groups) as Finding['kind'][]).map((k) => {
           const [name, Icon] = groups[k];
           return chip(k, Icon, name, findings.filter((f) => f.kind === k).length);
         })}
       </div>
+      {kind === 'soon' && soon > 0 && <p className="mb-2 text-xs">
+        Current sessions and the next {UPCOMING_DAYS} days of openings and start dates. Highlights mark the next {SOON_DAYS} days.
+      </p>}
       <ul className="divide-y divide-current/15" aria-label="Catalog findings">
-        {visible.slice(0, limit).map((f) => (
-          <FindingRow key={key(f)} f={f} />
-        ))}
+        {page.map((g) =>
+          g.name && g.findings.length > 1 ? (
+            <ProviderGroup key={g.key} name={g.name} camps={g.camps} findings={g.findings} />
+          ) : (
+            g.findings.map((f) => <FindingRow key={key(f)} f={f} />)
+          ),
+        )}
       </ul>
-      {visible.length > limit && (
+      {left > 0 && (
         <button className="btn-secondary mb-4 min-h-11 text-sm" type="button" onClick={() => setLimit(n => n + 25)}>
-          Show more · {visible.length - limit} left
+          Show more · {left} left
         </button>
       )}
     </details>
