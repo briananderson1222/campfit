@@ -1,3 +1,6 @@
+import { applyColoradoInventionRelease } from './colorado-invention-2027';
+import { queueRemainingCommunityLeads } from './community-leads-2027';
+import { applyCatalogReview } from './catalog-review-2027';
 import { applyCommunityFollowUp, applyCommunityRelease, queueCommunityLeads } from './communities-2027';
 import { applyColoradoRelease, applyFrontRangeRelease } from './colorado-2027';
 // Apply the account and catalog migrations, even on installations with
@@ -56,7 +59,12 @@ try {
   await applyFrontRangeRelease(pool,client);
   await applyCommunityRelease(client);
   await applyCommunityFollowUp(client);
+  await applyColoradoInventionRelease(client);
+  await applyCatalogReview(client);
   await queueCommunityLeads(client);
+  for (const result of await queueRemainingCommunityLeads(client)) {
+    if (result.outcome === 'queued') console.log(result.communitySlug, 'new leads', result.queued.length, 'skipped', result.skipped.length, 'covered', result.covered.length);
+  }
 } finally {
   client.release();
   await pool.end();

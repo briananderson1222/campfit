@@ -31,7 +31,7 @@ export const denverCities = [
     "broomfield",
     // Douglas County
     "highlands ranch", "parker", "castle rock", "castle pines", "lone tree",
-    "roxborough park", "the pinery",
+    "roxborough park", "the pinery", "larkspur",
     // Clear Creek / Gilpin / Park (mountain fringe of the MSA)
     "idaho springs", "georgetown", "black hawk", "central city",
   ];

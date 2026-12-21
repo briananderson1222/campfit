@@ -1,0 +1,1207 @@
+{
+  "source": "Official Camp Invention program pages on invent.org, each checked individually on 2026-12-21",
+  "checkedOn": "2026-12-21",
+  "listings": [
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "boulder",
+      "slug": "boulder-camp-invention-aspen-ridge-preparatory",
+      "name": "Camp Invention at Aspen Ridge Preparatory School",
+      "venue": "Aspen Ridge Preparatory School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13620",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13620",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13620",
+        "https://www.invent.org/program-search/camp-invention/co51/13621"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Erie",
+      "state": "CO",
+      "address": "705 Austin Ave",
+      "zip": "80516",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Aspen Ridge Preparatory School.",
+      "note": "The National Inventors Hall of Fame lists these 2027 sessions for grades K–6 at Aspen Ridge Preparatory School, 705 Austin Ave, Erie 80516. Prices are the listed base price. Additional week pages: https://www.invent.org/program-search/camp-invention/co51/13621",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up · Week 1",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 315,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        },
+        {
+          "label": "Discover · Week 2",
+          "startDate": "2027-06-14",
+          "endDate": "2027-06-18",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 315,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "boulder",
+      "slug": "boulder-camp-invention-angevine-middle",
+      "name": "Camp Invention at Angevine Middle School",
+      "venue": "Angevine Middle School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13708",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13708",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13708",
+        "https://www.invent.org/program-search/camp-invention/co51/01917"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Lafayette",
+      "state": "CO",
+      "address": "1150 W South Boulder Rd",
+      "zip": "80026",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Angevine Middle School.",
+      "note": "The National Inventors Hall of Fame lists these 2027 sessions for grades K–6 at Angevine Middle School, 1150 W South Boulder Rd, Lafayette 80026. Prices are the listed base price. Additional week pages: https://www.invent.org/program-search/camp-invention/co51/01917",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up · Week 1",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 330,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        },
+        {
+          "label": "Discover · Week 2",
+          "startDate": "2027-06-14",
+          "endDate": "2027-06-18",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 330,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "boulder",
+      "slug": "boulder-camp-invention-blue-mountain-elementary",
+      "name": "Camp Invention at Blue Mountain Elementary",
+      "venue": "Blue Mountain Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13633",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13633",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13633"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Longmont",
+      "state": "CO",
+      "address": "1260 Mountain Drive",
+      "zip": "80503",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades 1–6 campers build and test inventions through hands-on STEM challenges at Blue Mountain Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades 1–6 at Blue Mountain Elementary, 1260 Mountain Drive, Longmont 80503. Prices are the listed base price.",
+      "minGrade": 1,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 310,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades 1–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-larkspur-elementary-school",
+      "name": "Camp Invention at Larkspur Elementary School",
+      "venue": "Larkspur Elementary School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13671",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13671",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13671"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Larkspur",
+      "state": "CO",
+      "address": "1103 W. Perry Park Ave",
+      "zip": "80118",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Campers entering grades K–6 build and test inventions at Larkspur Elementary School.",
+      "note": "The National Inventors Hall of Fame lists Gear-Up for grades K–6 at Larkspur Elementary School, 1103 W. Perry Park Ave, Larkspur 80118. The fee is the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 305,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-antelope-ridge-elementary",
+      "name": "Camp Invention at Antelope Ridge Elementary",
+      "venue": "Antelope Ridge Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13628",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13628",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13628"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Aurora",
+      "state": "CO",
+      "address": "5455 S Tempe St",
+      "zip": "80015",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Antelope Ridge Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Antelope Ridge Elementary, 5455 S Tempe St, Aurora 80015. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-21",
+          "endDate": "2027-06-25",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 330,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-flagstone-elementary",
+      "name": "Camp Invention at Flagstone Elementary",
+      "venue": "Flagstone Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13666",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13666",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13666"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Castle Rock",
+      "state": "CO",
+      "address": "104 Lovington St",
+      "zip": "80104",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Flagstone Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Flagstone Elementary, 104 Lovington St, Castle Rock 80104. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 315,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-clear-sky-elementary",
+      "name": "Camp Invention at Clear Sky Elementary",
+      "venue": "Clear Sky Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13717",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13717",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13717"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Castle Rock",
+      "state": "CO",
+      "address": "1470 Clear Sky Way",
+      "zip": "80109",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Clear Sky Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Clear Sky Elementary, 1470 Clear Sky Way, Castle Rock 80109. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 310,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-northridge-elementary",
+      "name": "Camp Invention at Northridge Elementary",
+      "venue": "Northridge Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13659",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13659",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13659"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Highlands Ranch",
+      "state": "CO",
+      "address": "555 Southpark Road",
+      "zip": "80126",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Northridge Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Northridge Elementary, 555 Southpark Road, Highlands Ranch 80126. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-01",
+          "endDate": "2027-06-04",
+          "startTime": "8:30 AM",
+          "endTime": "3:45 PM",
+          "price": {
+            "amount": 335,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-stem-school-highlands-ranch",
+      "name": "Camp Invention at STEM School Highlands Ranch",
+      "venue": "STEM School Highlands Ranch",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13711",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13711",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13711"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Highlands Ranch",
+      "state": "CO",
+      "address": "8773 Ridgeline Blvd",
+      "zip": "80129",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at STEM School Highlands Ranch.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at STEM School Highlands Ranch, 8773 Ridgeline Blvd, Highlands Ranch 80129. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-07-19",
+          "endDate": "2027-07-23",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 365,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-westridge-elementary",
+      "name": "Camp Invention at Westridge Elementary",
+      "venue": "Westridge Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13673",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13673",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13673"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Littleton",
+      "state": "CO",
+      "address": "10785 W Alamo Pl",
+      "zip": "80127",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Westridge Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Westridge Elementary, 10785 W Alamo Pl, Littleton 80127. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 315,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-roxborough-intermediate",
+      "name": "Camp Invention at Roxborough Intermediate School",
+      "venue": "Roxborough Intermediate School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13697",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13697",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13697"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Littleton",
+      "state": "CO",
+      "address": "7370 Village Circle East",
+      "zip": "80125",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Roxborough Intermediate School.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Roxborough Intermediate School, 7370 Village Circle East, Littleton 80125. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 325,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-pine-lane-elementary",
+      "name": "Camp Invention at Pine Lane Elementary",
+      "venue": "Pine Lane Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13663",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13663",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13663"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Parker",
+      "state": "CO",
+      "address": "6475 E Ponderosa Dr",
+      "zip": "80138",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Pine Lane Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Pine Lane Elementary, 6475 E Ponderosa Dr, Parker 80138. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-01",
+          "endDate": "2027-06-04",
+          "startTime": "8:15 AM",
+          "endTime": "3:45 PM",
+          "price": {
+            "amount": 310,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "denver",
+      "slug": "denver-camp-invention-stargate-school",
+      "name": "Camp Invention at Stargate School",
+      "venue": "Stargate School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13654",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13654",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13654"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Thornton",
+      "state": "CO",
+      "address": "14530 Washington St",
+      "zip": "80023",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Stargate School.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Stargate School, 14530 Washington St, Thornton 80023. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-21",
+          "endDate": "2027-06-25",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 325,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "durango",
+      "slug": "durango-camp-invention-ignacio-middle",
+      "name": "Camp Invention at Ignacio Middle School",
+      "venue": "Ignacio Middle School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13700",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13700",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13700"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Ignacio",
+      "state": "CO",
+      "address": "490 Romero Avenue",
+      "zip": "81137",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Ignacio Middle School.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Ignacio Middle School, 490 Romero Avenue, Ignacio 81137. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 290,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "northern-colorado",
+      "slug": "northern-colorado-camp-invention-chappelow-k-8",
+      "name": "Camp Invention at Chappelow K-8",
+      "venue": "Chappelow K-8",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13649",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13649",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13649"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Evans",
+      "state": "CO",
+      "address": "2001 34th Street",
+      "zip": "80620",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Campers entering grades K–6 build and test inventions at Chappelow K-8.",
+      "note": "The National Inventors Hall of Fame lists Gear-Up for grades K–6 at Chappelow K-8, 2001 34th Street, Evans 80620. The fee is the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 335,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "northern-colorado",
+      "slug": "northern-colorado-camp-invention-eaton-elementary",
+      "name": "Camp Invention at Eaton Elementary",
+      "venue": "Eaton Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13696",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13696",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13696"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Eaton",
+      "state": "CO",
+      "address": "225 Juniper Ave",
+      "zip": "80615",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Campers entering grades K–6 build and test inventions at Eaton Elementary.",
+      "note": "The National Inventors Hall of Fame lists Gear-Up for grades K–6 at Eaton Elementary, 225 Juniper Ave, Eaton 80615. The fee is the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 290,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "northern-colorado",
+      "slug": "northern-colorado-camp-invention-winona-elementary",
+      "name": "Camp Invention at Winona Elementary",
+      "venue": "Winona Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13740",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13740",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13740"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Loveland",
+      "state": "CO",
+      "address": "201 S Boise Ave",
+      "zip": "80537",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Winona Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Winona Elementary, 201 S Boise Ave, Loveland 80537. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Program to be announced",
+          "startDate": "2027-06-01",
+          "endDate": "2027-06-04",
+          "startTime": "8:15 AM",
+          "endTime": "3:45 PM",
+          "price": {
+            "amount": 310,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "northern-colorado",
+      "slug": "northern-colorado-camp-invention-big-thompson-elementary",
+      "name": "Camp Invention at Big Thompson Elementary",
+      "venue": "Big Thompson Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13603",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13603",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13603"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Loveland",
+      "state": "CO",
+      "address": "7702 W US Highway 34",
+      "zip": "80537",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Big Thompson Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Big Thompson Elementary, 7702 W US Highway 34, Loveland 80537. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 310,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "pikes-peak",
+      "slug": "pikes-peak-camp-invention-banning-lewis-ranch-academy",
+      "name": "Camp Invention at Banning Lewis Ranch Academy",
+      "venue": "Banning Lewis Ranch Academy",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13690",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13690",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13690"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Colorado Springs",
+      "state": "CO",
+      "address": "7094 Cottonwood Tree Dr",
+      "zip": "80927",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Banning Lewis Ranch Academy.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Banning Lewis Ranch Academy, 7094 Cottonwood Tree Dr, Colorado Springs 80927. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-01",
+          "endDate": "2027-06-04",
+          "startTime": "8:15 AM",
+          "endTime": "3:45 PM",
+          "price": {
+            "amount": 295,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "pikes-peak",
+      "slug": "pikes-peak-camp-invention-monument-academy-east",
+      "name": "Camp Invention at Monument Academy East",
+      "venue": "Monument Academy East",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13689",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13689",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13689"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Colorado Springs",
+      "state": "CO",
+      "address": "4303 Pinehurst Circle",
+      "zip": "80908",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Monument Academy East.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Monument Academy East, 4303 Pinehurst Circle, Colorado Springs 80908. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 335,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "pueblo",
+      "slug": "pueblo-camp-invention-fountain-international-magnet",
+      "name": "Camp Invention at Fountain International Magnet School",
+      "venue": "Fountain International Magnet School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13686",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13686",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13686"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Pueblo",
+      "state": "CO",
+      "address": "925 N. Glendale",
+      "zip": "81001",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Fountain International Magnet School.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Fountain International Magnet School, 925 N. Glendale, Pueblo 81001. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 290,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "pueblo",
+      "slug": "pueblo-camp-invention-villa-bella-expeditionary",
+      "name": "Camp Invention at Villa Bella Expeditionary School",
+      "venue": "Villa Bella Expeditionary School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13726",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13726",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13726"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Pueblo",
+      "state": "CO",
+      "address": "2390 Rawlings Blvd",
+      "zip": "81001",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Villa Bella Expeditionary School.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Villa Bella Expeditionary School, 2390 Rawlings Blvd, Pueblo 81001. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-10",
+          "startTime": "8:00 AM",
+          "endTime": "4:00 PM",
+          "price": {
+            "amount": 290,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "summit-county",
+      "slug": "summit-county-camp-invention-frisco-elementary",
+      "name": "Camp Invention at Frisco Elementary School",
+      "venue": "Frisco Elementary School",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13640",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13640",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13640",
+        "https://www.invent.org/program-search/camp-invention/co51/13622"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Frisco",
+      "state": "CO",
+      "address": "800 8th Ave.",
+      "zip": "80443",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Frisco Elementary School.",
+      "note": "The National Inventors Hall of Fame lists these 2027 sessions for grades K–6 at Frisco Elementary School, 800 8th Ave., Frisco 80443. Prices are the listed base price. Additional week pages: https://www.invent.org/program-search/camp-invention/co51/13622",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up · Week 1",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 315,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        },
+        {
+          "label": "Discover · Week 2",
+          "startDate": "2027-06-14",
+          "endDate": "2027-06-18",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 315,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "yampa-valley",
+      "slug": "yampa-valley-camp-invention-strawberry-park-elementary",
+      "name": "Camp Invention at Strawberry Park Elementary",
+      "venue": "Strawberry Park Elementary",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13648",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13648",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13648"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Steamboat Springs",
+      "state": "CO",
+      "address": "39620 Amethyst Dr.",
+      "zip": "80487",
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at Strawberry Park Elementary.",
+      "note": "The National Inventors Hall of Fame lists this 2027 session for grades K–6 at Strawberry Park Elementary, 39620 Amethyst Dr., Steamboat Springs 80487. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-11",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 335,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "boulder",
+      "slug": "boulder-camp-invention-st-vrain-valley-schools",
+      "name": "Camp Invention at St. Vrain Valley School District (site to be announced)",
+      "venue": "St. Vrain Valley School District",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13693",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13693",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13693"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Longmont",
+      "state": "CO",
+      "address": "",
+      "siteToBeAnnounced": true,
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at a St. Vrain Valley School District school in Longmont; the site is to be announced.",
+      "note": "The National Inventors Hall of Fame lists this 2027 Camp Invention program for grades K–6 with St. Vrain Valley School District in Longmont, but the official page gives the site as to be announced and publishes no address or ZIP. Confirm the school and add the venue when it is posted. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-21",
+          "endDate": "2027-06-25",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 305,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "durango",
+      "slug": "durango-camp-invention-durango-school-district",
+      "name": "Camp Invention at Durango School District (site to be announced)",
+      "venue": "Durango School District",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13665",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13665",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13665"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Durango",
+      "state": "CO",
+      "address": "",
+      "siteToBeAnnounced": true,
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at a Durango School District school in Durango; the site is to be announced.",
+      "note": "The National Inventors Hall of Fame lists this 2027 Camp Invention program for grades K–6 with Durango School District in Durango, but the official page gives the site as to be announced and publishes no address or ZIP. Confirm the school and add the venue when it is posted. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-21",
+          "endDate": "2027-06-25",
+          "startTime": "9:00 AM",
+          "endTime": "3:30 PM",
+          "price": {
+            "amount": 325,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "grand-valley",
+      "slug": "grand-valley-camp-invention-mesa-county-valley-schools",
+      "name": "Camp Invention at Mesa County Valley School District 51 (site to be announced)",
+      "venue": "Mesa County Valley School District 51",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13627",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13627",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13627"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Grand Junction",
+      "state": "CO",
+      "address": "",
+      "siteToBeAnnounced": true,
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at a Mesa County Valley School District 51 school in Grand Junction; the site is to be announced.",
+      "note": "The National Inventors Hall of Fame lists this 2027 Camp Invention program for grades K–6 with Mesa County Valley School District 51 in Grand Junction, but the official page gives the site as to be announced and publishes no address or ZIP. Confirm the school and add the venue when it is posted. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-07",
+          "endDate": "2027-06-10",
+          "startTime": "8:00 AM",
+          "endTime": "4:00 PM",
+          "price": {
+            "amount": 305,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "Camp Invention",
+      "site": "https://www.invent.org/programs/camp-invention",
+      "communitySlug": "northern-colorado",
+      "slug": "northern-colorado-camp-invention-poudre-school-district",
+      "name": "Camp Invention at Poudre School District (site to be announced)",
+      "venue": "Poudre School District",
+      "url": "https://www.invent.org/program-search/camp-invention/co51/13650",
+      "calendar": "https://www.invent.org/program-search/camp-invention/co51/13650",
+      "pages": [
+        "https://www.invent.org/program-search/camp-invention/co51/13650"
+      ],
+      "checkedOn": "2026-12-21",
+      "city": "Fort Collins",
+      "state": "CO",
+      "address": "",
+      "siteToBeAnnounced": true,
+      "category": "STEM",
+      "campType": "SUMMER_DAY",
+      "description": "Grades K–6 campers build and test inventions through hands-on STEM challenges at a Poudre School District school in Fort Collins; the site is to be announced.",
+      "note": "The National Inventors Hall of Fame lists this 2027 Camp Invention program for grades K–6 with Poudre School District in Fort Collins, but the official page gives the site as to be announced and publishes no address or ZIP. Confirm the school and add the venue when it is posted. Prices are the listed base price.",
+      "minGrade": 0,
+      "maxGrade": 6,
+      "sessions": [
+        {
+          "label": "Gear-Up",
+          "startDate": "2027-06-14",
+          "endDate": "2027-06-17",
+          "startTime": "8:45 AM",
+          "endTime": "3:45 PM",
+          "price": {
+            "amount": 310,
+            "unit": "PER_SESSION",
+            "label": "Base price, grades K–6"
+          }
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13623",
+      "school": "Two Roads Charter School",
+      "city": "Arvada",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13639",
+      "school": "Lincoln Academy Charter School",
+      "city": "Arvada",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13657",
+      "school": "Denver Public Schools",
+      "city": "Denver",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13698",
+      "school": "Greenwood Elementary School",
+      "city": "Greenwood Village",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/22711",
+      "school": "Aspen Academy",
+      "city": "Greenwood Village",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13714",
+      "school": "Dennison Elementary",
+      "city": "Lakewood",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/27000",
+      "school": "Dennison Elementary",
+      "city": "Lakewood",
+      "reason": "already-listed"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13674",
+      "school": "Brush Creek Elementary",
+      "city": "Eagle",
+      "reason": "preregistration-only"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13668",
+      "school": "Edwards Elementary",
+      "city": "Edwards",
+      "reason": "preregistration-only"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13662",
+      "school": "STEM Launch K-8",
+      "city": "Thornton",
+      "reason": "preregistration-only"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13643",
+      "school": "Brush High School",
+      "city": "Brush",
+      "reason": "outside-areas"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13702",
+      "school": "The Orchard",
+      "city": "Carbondale",
+      "reason": "outside-areas"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13719",
+      "school": "Hudson Elementary",
+      "city": "Hudson",
+      "reason": "outside-areas"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13701",
+      "school": "Columbine Middle School",
+      "city": "Montrose",
+      "reason": "outside-areas"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13636",
+      "school": "Kathryn Senor Elementary",
+      "city": "New Castle",
+      "reason": "outside-areas"
+    },
+    {
+      "page": "https://www.invent.org/program-search/camp-invention/co51/13692",
+      "school": "Longfellow Elementary",
+      "city": "Salida",
+      "reason": "outside-areas"
+    }
+  ]
+}

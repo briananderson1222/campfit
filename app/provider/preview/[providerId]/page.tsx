@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { MapPin } from 'lucide-react';
+import { areaName } from '@/lib/communities';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { providerPreview } from '@/lib/listing-access';
 import { ProviderListing } from '../../provider-listing';
@@ -33,8 +35,16 @@ export default async function Preview({
         aria-label="Provider preview"
         className="mx-auto mt-4 max-w-2xl p-4 rounded-xl border border-pine-500/50 space-y-3 wrap-anywhere bg-pine-50 text-pine-800 dark:border-pine-700/50 dark:bg-pine-900/30 dark:text-pine-100"
       >
-        <div className="flex flex-wrap justify-between gap-2">
-          <strong>Read-only preview · {data.name}</strong>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <strong>Read-only preview · {data.name}</strong>
+            {/* Branches share a name and domain; the community tells them apart. */}
+            <span className="inline-flex items-center gap-1 rounded-full border border-pine-500/50 px-2 py-0.5 text-xs font-semibold">
+              <MapPin className="h-3 w-3" aria-hidden />
+              <span className="sr-only">Community: </span>
+              {areaName(data.community)}
+            </span>
+          </div>
           <Link className="underline" href={`/admin/providers/${id}`}>
             Exit preview
           </Link>

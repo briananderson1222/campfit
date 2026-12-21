@@ -6,7 +6,7 @@ import { isProviderDomain } from '@/lib/admin/onboarding-validation';
 import { areaName } from '@/lib/communities';
 import { useListHistory } from '@/lib/use-list-history';
 import { useMemo, useState } from 'react';
-import { ExternalLink, GitBranch } from 'lucide-react';
+import { ExternalLink, Eye, GitBranch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProviderWithStats } from '@/lib/types';
 
@@ -25,9 +25,12 @@ function relativeDate(dateStr: string | null): string {
 export function ProvidersTable({
   providers,
   archived,
+  canPreview = false,
 }: {
   providers: ProviderWithStats[];
   archived: 'active' | 'archived';
+  /** Site admins only: the read-only provider preview. The preview page checks this again. */
+  canPreview?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [communityFilter, setCommunityFilter] = useState('ALL');
@@ -166,9 +169,22 @@ export function ProvidersTable({
                   )}
                 >
                   <td className="px-4 py-3 [overflow-wrap:anywhere]">
-                    <Link href={`/admin/providers/${provider.id}`} className="font-medium text-bark-700 transition-colors hover:text-pine-600">
-                      {provider.name}
-                    </Link>
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/admin/providers/${provider.id}`} className="min-w-0 font-medium text-bark-700 transition-colors hover:text-pine-600">
+                        {provider.name}
+                      </Link>
+                      {canPreview && (
+                        <Link
+                          href={`/provider/preview/${encodeURIComponent(provider.id)}`}
+                          prefetch={false}
+                          aria-label={`View ${provider.name} (${areaName(provider.communitySlug)}) as provider`}
+                          title="View as provider (read only)"
+                          className="-my-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-bark-400 transition-colors hover:bg-pine-50 hover:text-pine-700"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden />
+                        </Link>
+                      )}
+                    </div>
                     <p className="mt-0.5 text-xs text-bark-300">
                       {Array.from(new Set([provider.city, areaName(provider.communitySlug)].filter(Boolean))).join(' · ')}
                     </p>

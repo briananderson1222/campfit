@@ -8,7 +8,7 @@ export const statewide = 'colorado';
 export const areas = [
   { slug: 'denver', name: 'Denver', cities: denverCities },
   { slug: 'boulder', name: 'Boulder', cities: ['Boulder', 'Longmont', 'Lafayette', 'Louisville', 'Erie', 'Superior', 'Niwot'] },
-  { slug: 'northern-colorado', name: 'Northern Colorado', cities: ['Fort Collins', 'Loveland', 'Windsor', 'Greeley', 'Timnath', 'Johnstown', 'Berthoud'] },
+  { slug: 'northern-colorado', name: 'Northern Colorado', cities: ['Fort Collins', 'Loveland', 'Windsor', 'Greeley', 'Eaton', 'Evans', 'Timnath', 'Johnstown', 'Berthoud'] },
   { slug: 'pikes-peak', name: 'Pikes Peak', cities: ['Colorado Springs', 'Manitou Springs', 'Monument', 'Woodland Park', 'Fountain', 'Black Forest'] },
   { slug: 'yampa-valley', name: 'Yampa Valley', cities: ['Steamboat Springs', 'Hayden', 'Oak Creek'] },
   { slug: 'summit-county', name: 'Summit County', cities: ['Keystone', 'Dillon', 'Frisco', 'Breckenridge', 'Silverthorne', 'Copper Mountain'] },
