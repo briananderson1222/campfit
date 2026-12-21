@@ -249,7 +249,15 @@ describe('command', () => {
   });
 
   it('refuses to write the HTML report inside the repository', () => {
-    expect(() => privateOutputPath(path.join(REPO_ROOT, 'reports', 'x.html'))).toThrow(/outside the repository/);
+    const repo = tmpDir();
+    const nested = path.join(repo, 'reports', 'x.html');
+    expect(() => privateOutputPath(nested, repo)).toThrow(/outside the repository/);
+    fs.mkdirSync(path.dirname(nested));
+    expect(() => privateOutputPath(nested, repo)).toThrow(/outside the repository/);
+    expect(() => privateOutputPath(path.join(repo, '..drafts.html'), repo)).toThrow(/outside the repository/);
+    const alias = path.join(tmpDir(), 'alias');
+    fs.symlinkSync(repo, alias, 'dir');
+    expect(() => privateOutputPath(path.join(alias, 'x.html'), repo)).toThrow(/outside the repository/);
     expect(() => privateOutputPath(path.join(REPO_ROOT, 'x.html'))).toThrow(/outside the repository/);
     expect(() => privateOutputPath(path.join(tmpDir(), 'missing', 'x.html'))).toThrow(/does not exist/);
     expect(privateOutputPath(path.join(tmpDir(), 'x.html'))).toMatch(/x\.html$/);

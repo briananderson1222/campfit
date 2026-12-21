@@ -53,19 +53,21 @@ export function parseArgs(argv: string[]) {
 
 const inside = (child: string, parent: string) => {
   const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
 };
 
 /**
- * Resolve the HTML path and refuse anything inside the repository (after
- * symlinks), so a private report cannot be committed by accident.
+ * Check the requested path before testing for a missing directory, then
+ * check again after resolving symlinks outside the repository.
  */
 export function privateOutputPath(file: string, repoRoot = REPO_ROOT): string {
   const resolved = path.resolve(file);
+  const message = 'Write the --html report outside the repository to keep pilot results private';
+  if (inside(resolved, repoRoot)) throw new Error(message);
   const dir = path.dirname(resolved);
   if (!fs.existsSync(dir)) throw new Error('The --html folder does not exist');
   const real = path.join(fs.realpathSync(dir), path.basename(resolved));
-  if (inside(real, fs.realpathSync(repoRoot))) throw new Error('Write the --html report outside the repository; it holds private pilot results');
+  if (inside(real, fs.realpathSync(repoRoot))) throw new Error(message);
   const existing = fs.lstatSync(real, { throwIfNoEntry: false });
   if (existing?.isSymbolicLink()) throw new Error('The --html path is a symlink; name the real file');
   if (existing && !existing.isFile()) throw new Error('The --html path exists and is not a file');
