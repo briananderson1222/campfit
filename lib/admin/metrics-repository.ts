@@ -312,6 +312,7 @@ export async function getDashboardMetrics(): Promise<{
 /** Snapshot of retained actions. Never return identities or filter values. */
 export async function getParentActivity() {
   const { rows: [activity] } = await getPool().query<{
+    feedbackParents: number; feedbackCamps: number;
     planners: number; subscribers: number; delivered: number; unconfirmed: number;
     requests: number; plans: number; savers: number; recent: number; followers: number; follows: number; watches: number; links: number; referrals: number; qualified: number;
   }>(`
@@ -319,6 +320,8 @@ export async function getParentActivity() {
         + (SELECT count(*) FROM "ListingAccess" WHERE closed IS NULL AND approved IS NULL AND requested>now()-interval '30 days'))::int requests,
       (SELECT count(*) FROM "FamilyPlan" WHERE partner IS NOT NULL AND "guestCode" IS NULL)::int plans,
       (SELECT count(DISTINCT save."userId")::int FROM "SavedSession" ss JOIN "SavedCamp" save ON save.id=ss.save) planners,
+      (SELECT count(DISTINCT "userId")::int FROM "ParentFeedback" WHERE "updatedAt" >= now()-interval '30 days') AS "feedbackParents",
+      (SELECT count(DISTINCT "campId")::int FROM "ParentFeedback" WHERE "updatedAt" >= now()-interval '30 days') AS "feedbackCamps",
       (SELECT count(*)::int FROM "WeeklyDigest") subscribers,
       (SELECT count(*)::int FROM "WeeklyDigest" WHERE accepted >= now()-interval '7 days') delivered,
       (SELECT count(*)::int FROM "WeeklyDigest" WHERE accepted IS NULL AND attempt >= now()-interval '7 days') unconfirmed,
