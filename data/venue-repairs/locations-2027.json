@@ -986,16 +986,6 @@
         "source": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=5200+W+Coal+Mine+Ave%2C+Littleton%2C+CO&benchmark=Public_AR_Current"
       },
       {
-        "slug": "jcc-camp-shai",
-        "url": "https://www.jccdenver.org/camps/camp-shai/",
-        "city": "Denver",
-        "expectedAddress": "",
-        "address": "JCC Denver, 350 S Dahlia St",
-        "state": "CO",
-        "zip": "80246",
-        "source": "https://www.jccdenver.org/camps/camp-shai/"
-      },
-      {
         "slug": "knight-school-superior-community-center",
         "url": "https://tksdenver.jumbula.com/Summer2027/Week3TKSElementarySummerChessCampattheSuperiorCommunityCenter",
         "city": "Superior",
