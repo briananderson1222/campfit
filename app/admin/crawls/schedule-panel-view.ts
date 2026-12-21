@@ -140,6 +140,7 @@ export function classifyScheduleLoad(outcome: ScheduleFetchOutcome): ScheduleLoa
       if (!data || !schedule || typeof schedule.enabled !== 'boolean' ||
           !Object.hasOwn(PRIORITY_COPY, schedule.priority) ||
           !isBatchSize(schedule.batchSize) ||
+          (schedule.plannedCents != null && (!Number.isSafeInteger(schedule.plannedCents) || schedule.plannedCents < 0 || schedule.plannedCents > 100000)) ||
           typeof data.nextRun !== 'string' || !Number.isFinite(Date.parse(data.nextRun))) {
         return { status: 'error', message: 'Could not confirm the crawl schedule. Reload to check the saved settings.' };
       }

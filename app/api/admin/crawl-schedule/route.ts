@@ -68,6 +68,7 @@ export async function PATCH(request: Request) {
     enabled?: boolean;
     priority?: CrawlSchedulePriority;
     batchSize?: number;
+    plannedCents?: number | null;
     responseBudget?:number;
     retryModel?:'default'|'glm-5.4';
     updatedBy?: string;
@@ -100,6 +101,11 @@ export async function PATCH(request: Request) {
     patch.batchSize = body.batchSize;
   }
 
+  if (body.plannedCents !== undefined) {
+    if (body.plannedCents !== null && (!Number.isSafeInteger(body.plannedCents) || body.plannedCents < 0 || body.plannedCents > 100000))
+      return NextResponse.json({ error: 'Use whole cents from 0 to 100,000 or clear the limit.' }, { status: 400 });
+    patch.plannedCents = body.plannedCents;
+  }
   if (body.responseBudget !== undefined) {
     if (!budgets.some(value=>value===body.responseBudget))
       return NextResponse.json({error:'Choose a listed response limit.'},{status:400});

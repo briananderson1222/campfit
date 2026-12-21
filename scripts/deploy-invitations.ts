@@ -15,7 +15,7 @@ import { MIGRATIONS_DIR, MIGRATIONS_TABLE } from './db-migrations';
 const pool = createPool(migrationPgConfig());
 const client = await pool.connect();
 try {
-  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback', '038_audience_settings', '039_merge_sessions', '040_session_booking', '041_provider_icons', '042_program_heading', '043_registration_season', '044_confirmed_registration_season', '045_link_intake', '046_listing_image_links', '047_review_kept', '048_camp_suggestions', '049_model_evals', '050_chat_evals', '051_eval_case_read', '052_chat_eval_reply', '053_chat_page_keys', '054_more_pages', '055_session_grades', '056_link_session_fees', '057_payment_terms', '058_page_checks', '059_browser_crawls', '060_registration_prep', '061_registration_events', '062_care_quotes', '063_provider_season', '064_household_planner', '065_session_availability', '066_provider_insights', '067_billing', '068_growth_activity', '069_site_feedback', '070_registration_campaign', '071_catalog_checks', '072_staff_signals', '073_parent_feedback']) {
+  for (const file of ['024_parent_invitations', '025_directory_follows', '026_private_plans', '027_family_planning', '028_denver_hours', '029_catalog_release', '030_shared_season', '031_listing_access', '032_plan_cities', '033_search_recovery', '034_crawl_budget', '035_source_decisions', '036_date_watch', '037_provider_feedback', '038_audience_settings', '039_merge_sessions', '040_session_booking', '041_provider_icons', '042_program_heading', '043_registration_season', '044_confirmed_registration_season', '045_link_intake', '046_listing_image_links', '047_review_kept', '048_camp_suggestions', '049_model_evals', '050_chat_evals', '051_eval_case_read', '052_chat_eval_reply', '053_chat_page_keys', '054_more_pages', '055_session_grades', '056_link_session_fees', '057_payment_terms', '058_page_checks', '059_browser_crawls', '060_registration_prep', '061_registration_events', '062_care_quotes', '063_provider_season', '064_household_planner', '065_session_availability', '066_provider_insights', '067_billing', '068_growth_activity', '069_site_feedback', '070_registration_campaign', '071_catalog_checks', '072_staff_signals', '073_parent_feedback', '074_planned_crawl_spend']) {
     await runner({
       dbClient: client, dir: MIGRATIONS_DIR, migrationsTable: MIGRATIONS_TABLE,
       direction: 'up', file, checkOrder: false, verbose: false,
@@ -26,7 +26,7 @@ try {
   await client.query('SELECT staff FROM "CatalogPageCheck" LIMIT 0');
   await client.query('SELECT code, "signingKey" FROM "ParentInvite" LIMIT 0');
   await client.query('SELECT "recipientId", "inviterId", "signupNonce", "qualifiedAt" FROM "ParentReferral" LIMIT 0');
-  await client.query('SELECT "responseBudget","retryModel" FROM "CrawlSchedule" LIMIT 0');
+  await client.query('SELECT "plannedCents","responseBudget","retryModel" FROM "CrawlSchedule" LIMIT 0');
   await client.query('SELECT cities FROM "PlanChoice" LIMIT 0');
   await client.query('SELECT "programHeading","registrationSeason","reviewKept","morePages","paymentTerms" FROM "Camp" LIMIT 0');
   await client.query('SELECT url, area, status, outcome, browser FROM "LinkIntake" LIMIT 0');

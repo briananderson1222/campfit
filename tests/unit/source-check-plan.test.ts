@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { planSource } from '@/lib/admin/refresh-plan';
+import { dailySelection, planSource } from '@/lib/admin/refresh-plan';
 
 const now = Date.parse('2026-12-21T18:00:00Z');
 const hour = 3600000;
@@ -28,4 +28,49 @@ it('keeps limited evidence distinct and forgets the old cooldown after a source 
 it('defers a crawl recorded after the planning clock without disrupting the batch', () => {
   const future = { ...camp, tried: ago(-1) };
   expect([future, camp].map(row => planSource(row, now).due)).toEqual([false, true]);
+});
+
+it('keeps the last successful read’s scope without treating invalid or changed evidence as recent', () => {
+  const lastRead = { model: 'test', partial: true, url: camp.websiteUrl, run: 'run-1' };
+  for (const [state, change] of [
+    ['invalid', { completed: ago(-1), tried: ago(-1) }],
+    ['changed', { websiteUrl: 'https://new.example', tried: ago(1) }],
+  ] as const) {
+    expect(planSource({ ...camp, lastRead, ...change }, now)).toMatchObject({
+      limited: 'Only part of the page was read', recent: false, evidenceRun: null,
+      health: { evidence: { state, observedAt: null, verifiedAt: null } },
+    });
+  }
+  expect(planSource({ ...camp, lastRead, completed: null }, now).limited).toBeNull();
+  expect(planSource(camp, now).limited).toBeNull();
+});
+
+it('ties a successful observation to the saved page even after a later failed attempt', () => {
+  const success = { model: 'test', partial: false, url: camp.websiteUrl, run: 'run-1' };
+  const current = planSource({ ...camp, lastRead: success }, now);
+  expect(current.health.evidence).toMatchObject({ state: 'current', verifiedAt: null });
+  expect(planSource(camp, now).health.evidence.state).toBe('limited');
+  expect(current.evidenceRun).toBe('run-1');
+  for (const change of [{ evidenceChanged: true }, { websiteUrl: 'https://new.example' }, { changed: true }]) {
+    const row = planSource({ ...camp, tried: ago(1), lastRead: success, ...change }, now);
+    expect(row.health.evidence.state).toBe('changed');
+    expect(row.recent).toBe(false);
+    expect(row.evidenceRun).toBeNull();
+  }
+  expect(planSource({ ...camp, lastRead: { ...success, partial: true } }, now).health.evidence.state).toBe('limited');
+  expect(planSource({ ...camp, pending: true }, now).health.action).toBe('review');
+});
+
+it('keeps unpriced reads out of limited batches and preserves priority and no-model work', () => {
+  const row = planSource(camp, now);
+  const priced = { ...row, record: { ...row.record, cost: 0.015 } };
+  const plan = [priced, { ...priced, id: 'over' }, { ...row, id: 'unknown' }, { ...row, id: 'free', dateOnly: true }];
+  const options = { priority: 'stale' as const, batchSize: 5 };
+  expect(dailySelection(plan, options).selected).toEqual(plan);
+  const limited = dailySelection(plan, { ...options, plannedCents: 2 });
+  expect(limited.selected.map(r => r.id)).toEqual(['1', 'free']);
+  expect(limited.reserved).toBe(15000);
+  expect(limited.overBudget).toBe(2);
+  expect(dailySelection(plan, { ...options, plannedCents: 0 }).selected.map(r => r.id)).toEqual(['free']);
+  expect(() => dailySelection(plan, { ...options, plannedCents: -1 })).toThrow();
 });

@@ -188,7 +188,7 @@ async function report() {
       FROM "CampChangeProposal" cp WHERE cp."createdAt" >= now() - interval '24 hours'`);
     log('Queue last day', JSON.stringify(changes));
     const { rows: [schedule] } = await client.query(`
-      SELECT enabled, "responseBudget"=0 AS adaptive, "updatedBy" IS NULL AS untouched, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
+      SELECT enabled, "plannedCents", "responseBudget"=0 AS adaptive, "updatedBy" IS NULL AS untouched, priority IN ('stale','never_crawled') AS valid, priority = 'never_crawled' AS never_only,
         "batchSize" FROM "CrawlSchedule" WHERE id = 'default'`);
     log('Daily schedule', JSON.stringify(schedule));
     if (schema.crawl) {
@@ -259,7 +259,7 @@ async function report() {
         published:plan.filter(r=>r.watch.outcome==='publish').length,
       }));
       if (schedule?.valid) log('Daily eligible batch', dailyBatch(plan, {
-        priority: schedule.never_only ? 'never_crawled' : 'stale', batchSize: schedule.batchSize,
+        priority: schedule.never_only ? 'never_crawled' : 'stale', batchSize: schedule.batchSize, plannedCents: schedule.plannedCents,
       }).length);
     }
     const { rows } = await client.query(`

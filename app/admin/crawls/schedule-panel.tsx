@@ -20,7 +20,7 @@ const PRIORITY_ICONS: Record<CrawlSchedulePriority, React.ReactNode> = {
   never_crawled: <AlertTriangle className="w-4 h-4" />,
 };
 
-type SchedulePatch = Partial<Pick<CrawlSchedule, 'enabled' | 'priority' | 'batchSize' | 'responseBudget' | 'retryModel'>>;
+type SchedulePatch = Partial<Pick<CrawlSchedule, 'enabled' | 'priority' | 'batchSize' | 'plannedCents' | 'responseBudget' | 'retryModel'>>;
 
 /** The panel's own initial-load state — distinct from `'loading'` so a
  * failed GET renders a "failed to load" message with a retry affordance
@@ -196,6 +196,21 @@ export function SchedulePanel() {
       </div>
 
       <div className="border-t pt-3 space-y-2 text-sm">
+        <h3 className="font-bold">Planned spend per scheduled batch</h3>
+        <p>Use past model prices to select daily listing reads. A limit skips unpriced reads. Actual charges may vary with retries and page size. Manual reads and separate sweeps are outside this estimate.</p>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+          event.preventDefault();
+          const value = new FormData(event.currentTarget).get('plannedCents');
+          patch({ plannedCents: value === '' ? null : Number(value) });
+        }}>
+          <label>Limit in US cents · leave blank for no limit
+            <input key={schedule.plannedCents ?? 'none'} type="number" min="0" max="100000" step="1"
+              name="plannedCents" defaultValue={schedule.plannedCents ?? ''} disabled={saving}
+              className="input-field block my-1 min-h-11 max-w-full" />
+          </label>
+          <button className="min-h-11 font-bold underline" disabled={saving}>Save limit</button>
+        </form>
+        <p role="status">{schedule.plannedCents == null ? 'No planning limit' : `Current limit $${(schedule.plannedCents / 100).toFixed(2)}`}</p>
         <h3 className="font-bold">AI response limits</h3>
         <p>Applies to manual and scheduled refreshes of existing camps. Each section gets its own limit. The weekly source sweep runs separately.</p>
         <div className="flex flex-wrap gap-3">

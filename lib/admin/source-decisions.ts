@@ -1,3 +1,4 @@
+import { sourceDecision } from '@kontourai/directory';
 import { dateProgram } from '@/lib/ingestion/date-programs';
 import { retryReviewedRoute } from '@/lib/ingestion/schedule-route';
 import { manualDateRetryProgram } from './date-retry';
@@ -302,7 +303,10 @@ export async function decideSource(input: Record<string, unknown>, actor: string
       [id, scope ?? null],
     );
     const camp = locked.rowCount ? await sourceReview(id, scope, client) : null;
-    if (!camp || camp.version !== version)
+    const event = sourceDecision(camp && { id: camp.id, revision: camp.version },
+      { id, revision: version, decision: outcome },
+      { actor, allowed: ['checked', 'hidden', 'corrected', 'later'] as const, now: Date.now() });
+    if (!camp || !event)
       throw new DecisionError('This review changed. Reload before deciding.', 409);
     if (outcome === 'hidden') await holdPublishedCamp(client, id, actor, reason);
     if (outcome === 'corrected') {
@@ -337,8 +341,8 @@ export async function decideSource(input: Record<string, unknown>, actor: string
         camp.area,
         camp.websiteUrl,
         camp.attempted,
-        outcome,
-        actor,
+        event.decision,
+        event.actor,
         reason,
         outcome === 'later' ? delay : null,
       ],
