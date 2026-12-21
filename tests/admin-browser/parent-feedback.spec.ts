@@ -32,7 +32,10 @@ test('parent feedback protects small groups, returns from login and supports edi
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path);
     const panel = page.getByTestId('parent-feedback');
-    await panel.scrollIntoViewIfNeeded();
+    // Sign-in can remount the lazy panel during hydration. Hover scrolls the
+    // heading into view and resolves it again if the original node detaches.
+    const heading = panel.getByRole('heading', { name: 'Parent feedback', exact: true });
+    await heading.hover();
     await expect(panel).toContainText('Results appear after 5');
     await panel.getByRole('link', { name: /Sign in to answer/ }).click();
     await page.getByPlaceholder('you@example.com').fill('parent@campfit.test');
@@ -73,7 +76,7 @@ test('parent feedback protects small groups, returns from login and supports edi
     await expect(page.getByText('Fixture Art', { exact: true }).first()).toBeVisible();
     await expect(invite).toHaveCount(0);
     await page.goto(path);
-    await panel.scrollIntoViewIfNeeded();
+    await heading.hover();
     await panel.getByLabel('Remove your ' + year + ' answer').click();
     await expect(panel).toContainText('Results appear after 5');
     expect((await publicState()).summary).toBeNull();
