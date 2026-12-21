@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type locationBatches from '../../data/venue-repairs/locations-2027.json';
 import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/test-db';
+
+const locations2027 = JSON.parse(readFileSync('data/venue-repairs/locations-2027.json', 'utf8')) as typeof locationBatches;
 
 test.beforeAll(assertTestDatabase);
 test.afterAll(closeTestPool);
@@ -103,6 +107,37 @@ test('a moderator reviews grouped upcoming catalog venues and fills approved bla
     const rows = await db.query(`SELECT address,state,zip FROM "Camp" WHERE "providerId"='cf-venue' ORDER BY id`);
     expect(rows.rows).toEqual([{ address: '2020 Clay St', state: 'CO', zip: '80211' }, { address: '', state: null, zip: null }]);
   } finally {
+    await cleanup();
+  }
+});
+
+test('a flag about fees stays visible while its reviewed street is approved, on a phone', async ({ page }) => {
+  await cleanup();
+  const db = getTestPool();
+  const r = locations2027.flatMap((b) => b.repairs).find((x) => x.slug === 'altitude-all-sports-football')!;
+  await db.query(
+    `INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl",city,address,"campType",category)
+     VALUES ('cf-flagged',$1,'Fixture Flagged Football','denver',$2,$3,$4,'SUMMER_DAY','SPORTS')`,
+    [r.slug, r.url, r.city, r.expectedAddress],
+  );
+  await db.query(`INSERT INTO "ReviewFlag"(id,"entityType","entityId",comment,"createdBy")
+    VALUES ('cf-flag','CAMP','cf-flagged','Two pages show different fees','staff-fixture')`);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const panel = await openCatalogFromWork(page);
+    await panel.getByRole('button', { name: /^Reviewed venues · \d+$/ }).click();
+    const context = panel.getByRole('list', { name: 'Context for Fixture Flagged Football' });
+    await expect(context.getByRole('link', { name: /Two pages show different fees/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const fix = panel.getByRole('group', { name: 'Suggested fix for Fixture Flagged Football' });
+    await fix.getByRole('button', { name: 'Apply: Fill missing venue details' }).click();
+    await expect(fix).toHaveCount(0);
+    const { rows } = await db.query(`SELECT address, state, zip FROM "Camp" WHERE id='cf-flagged'`);
+    expect(rows[0]).toEqual({ address: r.address, state: r.state, zip: r.zip });
+    const flag = await db.query(`SELECT status FROM "ReviewFlag" WHERE id='cf-flag'`);
+    expect(flag.rows[0].status).toBe('OPEN');
+  } finally {
+    await db.query(`DELETE FROM "ReviewFlag" WHERE id='cf-flag'`);
     await cleanup();
   }
 });

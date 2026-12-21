@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import locations2027 from '@/data/venue-repairs/locations-2027.json';
 import { organizationKey, suggestFixes, type FixFacts } from '@/lib/admin/catalog-fix-rules';
 
 const provider = (id: string, name: string, websiteUrl: string | null, domain: string | null = null) => ({
@@ -50,4 +51,34 @@ it('removes only a past-season registration link that has no session still to co
   expect(actions(booking({ upcomingYears: [2021] }))).toEqual([]);
   expect(actions(booking({ websiteUrl: 'https://reg.example/book?season=2021' }))).toEqual([]);
   expect(actions(booking({ upcomingYears: [2027] }))).toEqual(['clear-booking']);
+});
+
+describe('reviewed venue fills', () => {
+  const [{ repairs }] = locations2027.filter((b) => b.release === 'venue-repairs-2027-denver-dec21');
+  const named = repairs.find((r) => r.expectedAddress && r.address.startsWith(r.expectedAddress + ', '))!;
+  const replaced = repairs.find((r) => r.expectedAddress && !r.address.toLowerCase().startsWith(r.expectedAddress.toLowerCase()))!;
+  const listing = (r: typeof named, over: Partial<NonNullable<FixFacts['venue']>> = {}) =>
+    camp({
+      providers: [], websiteUrl: r.url,
+      venue: { slug: r.slug, city: r.city, address: r.expectedAddress, state: null, zip: null, edited: [], flags: [], ...over },
+    });
+  const fill = (f: FixFacts) => suggestFixes(f, 2027).find((x) => x.action === 'fill-venue');
+
+  it('adds the street to a venue name staff entered, and never replaces another value', () => {
+    expect(fill(listing(named, { edited: ['address'] }))).toMatchObject({
+      fields: [['address', named.address], ['state', named.state], ['zip', named.zip]],
+    });
+    expect(fill(listing(named, { address: 'Another school' }))).toBeUndefined();
+    expect(fill(listing(named, { address: null }))).toBeUndefined();
+    expect(fill(listing(replaced))).toBeUndefined();
+  });
+
+  it('offers the fix beside a flag about fees or dates, and holds back for one about the venue', () => {
+    const plain = fill(listing(named))!;
+    const flagged = fill(listing(named, { flags: ['Confirm location-specific rates on the Denver location page. https://river.example/venue'] }))!;
+    expect(flagged.fields).toEqual(plain.fields);
+    expect(flagged.basis).not.toBe(plain.basis);
+    for (const note of ['The camp moved', 'Check the address', 'Which campus?', 'Confirm the venue'])
+      expect(fill(listing(named, { flags: ['Confirm the fee', note] }))).toBeUndefined();
+  });
 });

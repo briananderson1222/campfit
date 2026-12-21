@@ -47,7 +47,8 @@ export async function loadFixFacts(
        json_build_object('slug', c.slug, 'city', c.city, 'address', c.address, 'state', c.state, 'zip', c.zip,
          'edited', ARRAY(SELECT DISTINCT l."fieldName" FROM "CampChangeLog" l WHERE l."campId" = c.id
            AND l."fieldName" IN ('address','state','zip')),
-         'flagged', EXISTS (SELECT FROM "ReviewFlag" f WHERE f."entityType" = 'CAMP' AND f."entityId" = c.id AND f.status = 'OPEN')
+         'flags', ARRAY(SELECT f.comment FROM "ReviewFlag" f WHERE f."entityType" = 'CAMP' AND f."entityId" = c.id
+           AND f.status = 'OPEN' ORDER BY f."createdAt", f.id)
        ) AS venue,
        c."organizationName", c."providerId", p.name "providerName", p."communitySlug" "providerArea",
        EXISTS (SELECT FROM "ListingAccess" a WHERE a.camp=c.id AND a.closed IS NULL) "hasAccess",

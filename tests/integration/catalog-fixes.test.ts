@@ -153,6 +153,14 @@ it('fills only reviewed blanks after an unrelated edit and rejects later conflic
     ('no-org','address','editor','null')`);
   expect((await fixes()).has(key)).toBe(false);
   await db.query(`DELETE FROM "CampChangeLog" WHERE "campId"='no-org' AND "fieldName"='address'`);
+  await db.query(`INSERT INTO "ReviewFlag" (id,"entityType","entityId",comment,"createdBy") VALUES ('fee','CAMP','no-org','Confirm the fee','editor')`);
+  const beside = (await fixes()).get(key)!;
+  expect(beside.fix?.held).toBeUndefined();
+  expect(beside.notes?.some(n => n.icon === 'flag' && n.text.endsWith('Confirm the fee'))).toBe(true);
+  // A flag that questions the venue, added after the page was shown, stops the approval.
+  await db.query(`UPDATE "ReviewFlag" SET comment='The camp moved' WHERE id='fee'`);
+  expect(await apply(beside)).toEqual({ status: 'stale' });
+  await db.query(`UPDATE "ReviewFlag" SET comment='Confirm the fee' WHERE id='fee'`);
   const fresh = (await fixes()).get(key)!;
   expect(await apply(fresh, moderator)).toEqual({ status: 'applied' });
   expect((await db.query(`SELECT address,city,state,zip FROM "Camp" WHERE id='no-org'`)).rows[0])
