@@ -388,8 +388,8 @@ export function planSource(row: Source, now: number, usage: Sample[] = [], typic
     health,
     evidenceRun: evidence.observedAt === null ? null : row.lastRead?.run ?? null,
     recent: evidence.state === 'current' || evidence.state === 'limited',
-    // Preserve the recorded reason separately from a missing log.
-    limited: evidence.observedAt === null ? null : limited,
+    // Last success describes historical scope even when its URL or timestamp rules out freshness.
+    limited: row.completed ? limited : null,
     completed: row.completed,
     tried: row.tried,
     problem: problem ? (failureReason(row.error!) ?? crawlResultLabels[problem]) : null,

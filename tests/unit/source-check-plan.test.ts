@@ -30,6 +30,20 @@ it('defers a crawl recorded after the planning clock without disrupting the batc
   expect([future, camp].map(row => planSource(row, now).due)).toEqual([false, true]);
 });
 
+it('keeps the last successful read’s scope without treating invalid or changed evidence as recent', () => {
+  const lastRead = { model: 'test', partial: true, url: camp.websiteUrl, run: 'run-1' };
+  for (const [state, change] of [
+    ['invalid', { completed: ago(-1), tried: ago(-1) }],
+    ['changed', { websiteUrl: 'https://new.example', tried: ago(1) }],
+  ] as const) {
+    expect(planSource({ ...camp, lastRead, ...change }, now)).toMatchObject({
+      limited: 'Only part of the page was read', recent: false, evidenceRun: null,
+      health: { evidence: { state, observedAt: null, verifiedAt: null } },
+    });
+  }
+  expect(planSource({ ...camp, lastRead, completed: null }, now).limited).toBeNull();
+  expect(planSource(camp, now).limited).toBeNull();
+});
 
 it('ties a successful observation to the saved page even after a later failed attempt', () => {
   const success = { model: 'test', partial: false, url: camp.websiteUrl, run: 'run-1' };

@@ -83,6 +83,9 @@ test('staff publish a priority-group opening; a pilot family sees it, asks for a
   await page.goto('/c/denver/camps/paint?lang=es');
   await expect(page.getByRole('region', { name: 'Fechas de inscripción' }).getByText('Abre la inscripción · Members', { exact: true })).toBeVisible();
   await page.goto('/c/denver/camps/paint?lang=en');
+  // English is also the server default. Wait for LangProvider to persist the switch before navigating.
+  await expect.poll(async () => (await page.context().cookies()).find(c => c.name === 'lang')?.value).toBe('en');
+  await expect(dates.getByText('Registration opens · Members', { exact: true })).toBeVisible();
 
   // Saved lists it with the camp, and the calendar file is a dated snapshot with a stable UID.
   await page.setViewportSize({ width: 1280, height: 900 });
