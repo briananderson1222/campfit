@@ -35,9 +35,11 @@ test('a moderator approves a suggested catalog fix from Work with its evidence, 
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'moderator', '/admin');
+    await page.getByRole('link', { name: 'Review catalog findings' }).click();
+    await expect(page).toHaveURL(/\/admin\/source-checks#catalog$/);
     const panel = page.locator('details#catalog');
     await expect(panel.locator('summary')).toContainText('ready to fix');
-    await panel.locator('summary').click();
+    await expect(panel).toHaveAttribute('open', '');
     await panel.getByRole('button', { name: /^Ready to fix · \d+$/ }).click();
     const rows = panel.getByRole('list', { name: 'Catalog findings' });
     await expect(rows).not.toContainText('Fixture Austin Paint');

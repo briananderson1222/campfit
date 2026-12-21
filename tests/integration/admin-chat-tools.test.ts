@@ -197,6 +197,9 @@ describe('runChatTool', () => {
     expect(health.card.rows![0]).toMatchObject({ title: 'Daily refresh is paused', href: '/admin/crawls' });
     expect(health.card.rows?.some((r) => r.href?.startsWith('/admin/crawls?runId='))).toBe(true);
 
+    expect(health.card.metrics?.some(m => m.label === 'Full reads in 30 days')).toBe(true);
+    const adminHealth = await runChatTool(ADMIN, 'health');
+    expect(adminHealth.card.rows![0].href).toBe('/admin/crawls#schedule');
     const coverage = await runChatTool(MODERATOR, 'coverage');
     expect(coverage.card.metrics).toEqual(expect.arrayContaining([{ label: 'Missing dates', value: '6' }]));
     expect(coverage.card.rows?.every((r) => r.campId?.startsWith('den-'))).toBe(true);

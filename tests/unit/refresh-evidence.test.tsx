@@ -146,3 +146,12 @@ it('lists refresh problems without the camps that wait in Source checks', async 
   expect(filter.getAttribute('href')).toBe('/admin/crawls/refresh?view=problems');
   expect(filter.getAttribute('aria-current')).toBe('page');
 });
+
+it('keeps the public due count and limited evidence links scoped to the same public rows', async () => {
+  state.plan = [row('public', { completed: ago(24 * 28), tried: ago(24 * 28) }),
+    row('draft', { visible: false, draft: true, completed: null, tried: null })];
+  await show({ view: 'public-due' });
+  expect(screen.getByText('Camp public')).toBeTruthy();
+  expect(screen.queryByText('Camp draft')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Review limited checks (1)' }).getAttribute('href')).toBe('/admin/crawls/refresh?view=limited');
+});

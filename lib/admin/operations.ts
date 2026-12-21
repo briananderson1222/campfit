@@ -78,9 +78,12 @@ export async function operationDays(scope?: string[]) {
 
 export async function operations(scope?: string[]) {
   const [plan, days] = await Promise.all([refreshPlan(scope), operationDays(scope)]);
+  return { days, ...operationSummary(plan) };
+}
+
+export function operationSummary(plan: Awaited<ReturnType<typeof refreshPlan>>) {
   const coverage = coverageSummary(plan);
   return {
-    days,
     coverage,
     ready: plan.filter((r) => r.due).length,
     automatic: plan.filter((r) => r.dateOnly && r.due).length,

@@ -11,7 +11,7 @@ import { Freshness } from './freshness';
 import { coverageSummary } from '@/lib/admin/refresh-plan';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { catalogFindings } from '@/lib/admin/catalog-checks';
-import { CatalogPanel } from './source-checks/catalog-panel';
+import { NextAction } from './next-action';
 
 export const dynamic = 'force-dynamic';
 const RESOLVED_LIMIT = 60;
@@ -28,6 +28,7 @@ export default async function AdminWork({
   const { work, all } = await searchParams;
   // Moderators see only their assigned communities in every list.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
+  const lane = parseLane(work);
   const [input, resolved, scheduled, providerInbox, runs, catalog] = await Promise.all([
     workInput(scope),
     recentResolutions(scope, undefined, RESOLVED_LIMIT),
@@ -36,7 +37,7 @@ export default async function AdminWork({
     auth.access.isAdmin ? privateProviderCounts() : null,
     getRecentCrawlRuns(1, scope).catch(() => []),
     // Saved observations only: no page reads and no model on this page.
-    catalogFindings(scope),
+    lane === 'needs' ? catalogFindings(scope) : null,
   ]);
   const { needs, handled } = buildWork(input);
   const coverage = coverageSummary(input.plan);
@@ -48,12 +49,15 @@ export default async function AdminWork({
         description={scope ? scope.map(areaName).join(', ') : 'All communities'}
       />
 
-      <Freshness checked={coverage.recent} total={coverage.public} due={coverage.due} last={runs[0] ?? null} communities={scope} />
+      {catalog && <NextAction
+        first={needs[0]} scheduled={scheduled} admin={auth.access.isAdmin}
+        catalogCount={catalog.findings.length} ready={catalog.findings.filter(f => f.fix && !f.fix.held).length}
+      />}
+      <Freshness checked={coverage.full} total={coverage.public} due={coverage.due} limited={coverage.limited} last={runs[0] ?? null} communities={scope} />
 
       <ProviderAttention corrections={input.corrections} inbox={providerInbox} />
-      {catalog.findings.length > 0 && <CatalogPanel report={catalog} />}
       <WorkBoard
-        lane={parseLane(work)}
+        lane={lane}
         expanded={all as WorkKind | undefined}
         needs={needs}
         handled={handled}

@@ -101,6 +101,7 @@ export default async function RefreshQueuePage({
     ['investigate', 'Inspect or recover', plan.filter(r => ['inspect', 'recover'].includes(r.health.action))],
     ['problems', 'Refresh problems', checkNow.filter((row) => actions.get(row.id)?.action !== 'source')],
     ['due', 'Due', plan.filter((r) => r.due)],
+    ['public-due', 'Public camps due', plan.filter((r) => r.visible && r.due)],
     [
       'openings',
       'Registration this week',
@@ -125,7 +126,7 @@ export default async function RefreshQueuePage({
         .sort((a, b) => a.watch.revisit!.getTime() - b.watch.revisit!.getTime()),
     ],
     ['added', 'Auto-added dates', plan.filter((r) => r.watch.outcome === 'publish')],
-    ['limited', 'Limited checks', plan.filter((r) => r.visible && r.recent && r.limited)],
+    ['limited', 'Limited checks', plan.filter((r) => r.visible && r.health.evidence.state === 'limited')],
     ['overdue', 'Public without recent success', plan.filter((r) => r.visible && !r.recent)],
     ['all', 'All active', plan],
   ];
@@ -174,8 +175,8 @@ export default async function RefreshQueuePage({
       </div>
       <section aria-label="Source health" className="rounded-xl border border-current/15 p-4 text-sm space-y-2">
         <h2 className="font-bold">Source health</h2>
-        <p>{summary.public - incomplete.length} of {summary.public} public listings have a full read of the current source in the last 30 days.{' '}
-          <Link className="underline" href={href('evidence')}>{incomplete.length} need a full read</Link>
+        <p>{summary.full} of {summary.public} public listings have a full read of the current source in the last 30 days.{' '}
+          <Link className="underline" href={href('evidence')}>Review missing or incomplete reads ({incomplete.length})</Link>
         </p>
         <p>Reading a page does not confirm availability. A changed link or program resets the evidence.{' '}
           <Link className="underline" href={href('investigate')}>Inspect held or failed reads</Link>
@@ -184,27 +185,11 @@ export default async function RefreshQueuePage({
           <Link className="underline" href={href('batch')}>Planned batch</Link> · {formatCost(selection.reserved / 1e6)} estimated
           {' '}of ${(settings.plannedCents / 100).toFixed(2)} · {selection.overBudget} skipped for cost or missing prices
         </p>}
-      </section>
-      <section aria-label="Public listings" className="text-sm admin-text-subtle">
-        <strong className="admin-text-strong">
-          {summary.recent} of {summary.public}
-        </strong>{' '}
-        public listings crawled successfully in 30 days
-        {summary.limited > 0 && (
-          <>
-            {' '}
-            ·{' '}
-            <Link className="underline" href={href('limited')}>
-              {summary.limited} limited checks
-            </Link>
-          </>
-        )}
-        {' · '}
-        {summary.dated} with {year} dates
-        {' · '}
-        <Link className="underline" href={href('public-failures')}>
-          {summary.failed} with failures
-        </Link>
+        <div className="flex flex-wrap gap-x-4 font-semibold">
+          <Link className="inline-flex min-h-11 items-center underline" href={href('limited')}>Review limited checks ({summary.limited})</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={href('missing')}>Find missing {year} dates ({summary.public - summary.dated})</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={href('public-failures')}>Inspect public failures ({summary.failed})</Link>
+        </div>
       </section>
       <nav aria-label="Refresh filters" className="space-y-2">
         <p className="text-xs font-semibold admin-text-subtle">All active listings · {plan.length}</p>
@@ -296,7 +281,7 @@ export default async function RefreshQueuePage({
       )}
       {selected === 'limited' && (
         <p className="text-sm admin-text-subtle">
-          Only the fields shown were checked, or the page was incomplete. Staff verification is separate.
+          These reads covered selected fields, a partial page or lack a complete source log. Check the evidence before verifying a listing.
         </p>
       )}
       {selected === 'missing' && unreadable.length > 0 && (

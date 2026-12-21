@@ -638,7 +638,8 @@ export function coverageSummary(plan: RefreshRow[]) {
   return {
     public: live.length,
     recent: live.filter((r) => r.recent).length,
-    limited: live.filter((r) => r.recent && r.limited).length,
+    full: live.filter((r) => r.health.evidence.state === 'current').length,
+    limited: live.filter((r) => r.health.evidence.state === 'limited').length,
     never: live.filter((r) => !r.completed).length,
     dated: live.filter((r) => r.dates).length,
     pending: live.filter((r) => r.pending).length,

@@ -37,15 +37,15 @@ export function OperationSummary({
       c.public,
       'sky',
       '/admin/crawls/refresh?view=missing',
-      c.public - c.dated + ' missing dates',
+      'Find missing dates (' + (c.public - c.dated) + ')',
     ],
     [
-      'Checked in 30 days',
-      c.recent,
+      'Full provider page reads · 30 days',
+      c.full,
       c.public,
       'pine',
-      '/admin/crawls/refresh?view=limited',
-      c.limited + ' limited checks',
+      '/admin/crawls/refresh?view=evidence',
+      'Review gaps (' + (c.public - c.full) + ')',
     ],
     [
       'Verified coverage',
@@ -53,7 +53,7 @@ export function OperationSummary({
       verified.total,
       'pine',
       '/admin/camps?view=verification',
-      verified.total - verified.verified + ' to verify',
+      'Verify listings (' + (verified.total - verified.verified) + ')',
     ],
   ] as const;
   return (
