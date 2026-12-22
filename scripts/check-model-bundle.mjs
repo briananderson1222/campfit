@@ -5,7 +5,7 @@ import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlink
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
-for (const route of ['admin/chat', 'admin/chat/investigate', 'admin/crawl/start', 'cron/crawl']) {
+for (const route of ['admin/chat', 'admin/chat/investigate', 'admin/crawl/onboard-url', 'cron/crawl']) {
   const dir = resolve('.next/server/app/api', route);
   const { files } = JSON.parse(readFileSync(join(dir, 'route.js.nft.json'), 'utf8'));
   const root = mkdtempSync(join(tmpdir(), 'campfit-model-'));
