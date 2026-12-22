@@ -12,7 +12,7 @@ import {
 import { GENERIC_PROVIDER, suggestFixes, type CatalogFix, type FixAction } from './catalog-fix-rules';
 import { fixVersion, loadFixFacts } from './catalog-fixes';
 import { campTiming, type FindingTiming } from './catalog-priority';
-import { venueQuestion, type CampQuestions } from './provider-questions';
+import { noteQuestions, venueQuestion, type CampQuestions } from './provider-questions';
 import { MAX_SNAPSHOT_DAYS } from './venue-snapshot';
 import { loadVenueFills, type VenueHint } from './venue-hints';
 import type { RegistrationStatus } from '@/lib/types';
@@ -258,7 +258,7 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
     const correction = corrections.get(id);
     // A venue staff already checked needs approval, not another question.
     const ask = correction ? undefined : venueQuestion(gaps, pending, row, year);
-    const notes = (flags.get(id) ?? []).map((f) => ({ id: f.id, opened: f.opened, text: f.comment.trim() }));
+    const notes = (flags.get(id) ?? []).map((f) => ({ id: f.id, opened: f.opened, text: f.comment.trim(), asks: noteQuestions(f.comment, year) }));
     if (ask || notes.length)
       questions.push({ id, slug: row.slug, name, area, asks: ask ? [ask] : [], notes, email: row.email, timing, group });
     if (gaps.length && !correction) add('address', gaps.join(' · '), website);

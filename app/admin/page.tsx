@@ -13,6 +13,7 @@ import { coverageSummary } from '@/lib/admin/refresh-plan';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { catalogFindings } from '@/lib/admin/catalog-checks';
 import { NextAction } from './next-action';
+import { followUpsDue } from '@/lib/admin/provider-outreach';
 
 export const dynamic = 'force-dynamic';
 const RESOLVED_LIMIT = 60;
@@ -30,7 +31,7 @@ export default async function AdminWork({
   // Moderators see only their assigned communities in every list.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
   const lane = parseLane(work);
-  const [input, resolved, scheduled, providerInbox, runs, catalog] = await Promise.all([
+  const [input, resolved, scheduled, providerInbox, runs, catalog, followUps] = await Promise.all([
     workInput(scope),
     recentResolutions(scope, undefined, RESOLVED_LIMIT),
     // Only the on/off flag. Batch size and model settings stay admin-only.
@@ -39,6 +40,7 @@ export default async function AdminWork({
     getRecentCrawlRuns(1, scope).catch(() => []),
     // Saved observations only: no page reads and no model on this page.
     lane === 'needs' ? catalogFindings(scope) : null,
+    lane === 'needs' ? followUpsDue(scope) : 0,
   ]);
   const { needs, handled, digest, targets } = buildWork(input);
   const coverage = coverageSummary(input.plan);
@@ -52,7 +54,7 @@ export default async function AdminWork({
 
       {catalog && <NextAction
         first={needs[0]} scheduled={scheduled} admin={auth.access.isAdmin}
-        catalogCount={catalog.findings.length} ready={catalog.findings.filter(f => f.fix && !f.fix.held).length}
+        followUps={followUps} catalogCount={catalog.findings.length} ready={catalog.findings.filter(f => f.fix && !f.fix.held).length}
       />}
       {lane === 'needs' && digest.failure + digest.overdue + digest.change > 0 && (
         <section className="glass-panel space-y-2 p-4 sm:px-5" aria-label="Work alerts">
