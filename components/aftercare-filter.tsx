@@ -14,7 +14,7 @@ export function AftercareFilter({
   return (
     <div className="my-3 space-y-1">
       <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        Aftercare
+        Pickup
         <select
           className="input-field min-h-11 max-w-full text-base font-normal"
           value={value ?? ''}
@@ -24,7 +24,7 @@ export function AftercareFilter({
           <option value="">{options.length ? 'No preference' : 'No listed pickup times'}</option>
           {options.map((time) => (
             <option key={time} value={time}>
-              {time === 'listed' ? 'Any listed pickup time' : `${time} or later`}
+              {time === 'listed' ? 'Any with aftercare' : `${time} or later`}
             </option>
           ))}
         </select>
@@ -36,8 +36,10 @@ export function AftercareFilter({
       )}
       {value && (
         <p className="text-sm">
-          Only sessions with a listed late pickup time match. Many camps haven’t listed aftercare hours. Check
-          fees and availability with the provider.
+          {value === 'listed'
+            ? 'Only sessions with a separate late pickup match.'
+            : 'Includes camps that run this late and camps with late pickup, which may cost extra.'}{' '}
+          Many camps haven’t listed their hours. Check fees and availability with the provider.
         </p>
       )}
     </div>

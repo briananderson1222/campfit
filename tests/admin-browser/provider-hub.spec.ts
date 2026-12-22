@@ -133,7 +133,7 @@ test('aftercare search links to the matching session on local and statewide cale
     for (const path of ['/c/denver', '/c/denver/calendar', '/c/colorado', '/c/colorado/calendar']) {
       await page.goto(path);
       await page.getByTitle('Toggle filters').click();
-      const filter = page.getByRole('combobox', { name: 'Aftercare' });
+      const filter = page.getByRole('combobox', { name: 'Pickup' });
       await expect(filter.locator('option[value=\"6:00 PM\"]')).toHaveCount(0);
       await filter.selectOption('5:45 PM');
       await expect(page.getByText('Late Studio', { exact: true }).first()).toBeVisible();

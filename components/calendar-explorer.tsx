@@ -67,7 +67,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
       matchesProgram(camp, filters) && (camp.name.toLowerCase().includes(search) || camp.organizationName?.toLowerCase().includes(search) || camp.city.toLowerCase().includes(search)));
     const options = withinRadius(eligible, near, camp => camp);
     const pickupChoices = pickupOptions(options.matches.flatMap(camp =>
-      camp.care?.filter(session => index < 0 || session.weeks.includes(index)).map(session => session.until) ?? []), aftercare);
+      camp.pickups?.filter(session => index < 0 || session.weeks.includes(index)) ?? []), aftercare);
     const filtered = aftercare ? withinRadius(calendarAftercare(eligible, aftercare)
       .filter(camp => index < 0 || camp.anchors[index]), near, camp => camp) : options;
     return { filteredCamps: filtered.matches, unknown: filtered.unknown, pickupChoices };
@@ -259,7 +259,7 @@ export function CalendarExplorer({ camps }: CalendarExplorerProps) {
               No camps match your filters
             </p>
             <p className="text-sm mt-1">Try broadening your search</p>
-            {aftercare && <button className="btn-secondary mt-3" onClick={()=>setAftercare(undefined)}>Remove aftercare filter</button>}
+            {aftercare && <button className="btn-secondary mt-3" onClick={()=>setAftercare(undefined)}>Remove pickup filter</button>}
           </div>
         ) : (
           <CalendarRows near={near} limit={limit} onMore={() => setExpanded({key:resultKey,limit:limit+20})}

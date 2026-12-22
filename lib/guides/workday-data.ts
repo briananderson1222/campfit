@@ -21,8 +21,8 @@ export const WORKDAY_CAMPS: readonly WorkdayCamp[] = [
     communitySlug: 'denver',
     label: 'Colorado Academy',
     longestDay: '7 AM–6 PM',
-    ages: 'Age 5+',
-    fullWeekWithCare: 'Camp + $17.50/hr care',
+    ages: 'Grades 1–9',
+    fullWeekWithCare: '$575 + $17.50/hr care',
     registration: 'Opens Jan 21',
   },
   {

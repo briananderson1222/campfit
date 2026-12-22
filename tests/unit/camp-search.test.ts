@@ -119,13 +119,14 @@ it('combines cities and overlapping areas across owners before applying the othe
   expect(requestedPlaces({city:['Golden','unknown']},browseOptions(input).cities)).toBeNull();
 });
 
-it('requires listed late pickup on the same session and preserves exact matches in calendars and follows', async () => {
+it('matches the latest pickup on the same session and preserves exact matches in calendars and follows', async () => {
   const {calendarCamp,calendarAftercare}=await import('@/lib/browse-camp');
-  const {aftercareEnd}=await import('@/lib/aftercare');
+  const {aftercareEnd,latestPickup}=await import('@/lib/aftercare');
   const {preferences,parsePreferences,describePreferences}=await import('@/lib/follow-filters');
   const early={...camp.schedules[0], startTime:'9 AM',endTime:'4 PM',latePickup:'5 PM'};
   const late={...early,id:'late',label:'Late group',startTime:'10 AM',latePickup:'5:30 p.m.'};
-  const regular={...camp.schedules[1],endTime:'6 PM'};
+  // An afternoon session that ends late is not a full day.
+  const regular={...camp.schedules[1],startTime:'1 PM',endTime:'6 PM'};
   const listing={...camp,schedules:[early,late,regular]};
   const filter={aftercare:'5:30 PM'} as const;
   expect(matchingSessions(listing,filter)).toEqual([late]);
@@ -139,16 +140,29 @@ it('requires listed late pickup on the same session and preserves exact matches 
   expect(calendarAftercare([calendar],filter.aftercare)[0].anchors.slice(0,2)).toEqual(['late',null]);
   expect(calendarAftercare([calendar],'6:00 PM')).toEqual([]);
   expect(parsePreferences(JSON.parse(JSON.stringify(preferences(filter))),browseOptions([camp]))).toEqual(filter);
-  expect(describePreferences(filter)).toContain('5:30 PM');
+  // A camp that runs late on its own answers a time, but it is not aftercare.
+  const long={...regular,id:'long',label:'Long day',startTime:'8 AM'};
+  const both={...camp,schedules:[early,long]};
+  expect(latestPickup(long)).toEqual({until:'6:00 PM',care:false});
+  expect(latestPickup(late)).toEqual({until:'5:30 PM',care:true});
+  for (const hours of [{endTime:'3:30 PM'},{startTime:null},{endTime:null}]) expect(latestPickup({...long,...hours})).toBeNull();
+  expect(latestPickup({...long,startTime:null,endTime:null,hoursGuide:{note:'',start:'9:00 AM',end:'5:00 PM'}})?.until).toBe('5:00 PM');
+  expect(matchingSessions(both,{aftercare:'5:30 PM'})).toEqual([long]);
+  expect(matchingSessions(both,{aftercare:'listed'})).toEqual([early]);
+  expect(calendarAftercare([calendarCamp(both)],'5:30 PM')[0].anchors).toContain('long');
+  expect(calendarAftercare([calendarCamp({...camp,schedules:[long]})],'listed')).toEqual([]);
+  expect(describePreferences(filter)).toContain('Pickup at 5:30 PM or later');
   expect(parsePreferences({aftercare:'maybe'},browseOptions([camp]))).toBeNull();
 });
 
 it('offers only actual afternoon times, ordered by clock, including nonstandard minutes and saved preferences', async () => {
   const {pickupOptions}=await import('@/lib/aftercare');
   const {parsePreferences}=await import('@/lib/follow-filters');
-  expect(pickupOptions([null,'3:00 AM','4:00 PM','4:00 PM','12:45 PM','5:45 PM','10:00 PM'])).toEqual(['listed','12:45 PM','4:00 PM','5:45 PM','10:00 PM']);
+  const at=(until:string,care=true)=>({until,care});
+  expect(pickupOptions([null,...['3:00 AM','4:00 PM','4:00 PM','12:45 PM','5:45 PM','10:00 PM'].map(t=>at(t))])).toEqual(['listed','12:45 PM','4:00 PM','5:45 PM','10:00 PM']);
   expect(pickupOptions([])).toEqual([]);
-  expect(pickupOptions([], '4:30 PM')).toEqual(['listed','4:30 PM']);
+  expect(pickupOptions([], '4:30 PM')).toEqual(['4:30 PM']);
+  expect(pickupOptions([at('6:00 PM',false)])).toEqual(['6:00 PM']);
   expect(pickupOptions([null],'listed')).toEqual(['listed']);
   for (const aftercare of ['listed','5:45 PM','4:00 PM','6:10 PM'])
     expect(parsePreferences({aftercare},browseOptions([camp]))).toEqual({aftercare});

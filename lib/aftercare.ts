@@ -13,16 +13,19 @@ export function isPickupTime(value: unknown): value is PickupTime {
   return value === 'listed' || afternoon(value);
 }
 
-export function pickupOptions(times: (string | null)[], selected?: PickupTime): PickupTime[] {
-  const available = new Set(times.filter(afternoon));
+export function pickupOptions(pickups: (Pickup | null | undefined)[], selected?: PickupTime): PickupTime[] {
+  const found = pickups.filter((p) => !!p);
+  const available = new Set<Afternoon>(found.map((p) => p.until).filter(afternoon));
   // A filter restored from history must remain visible and removable even after a schedule change.
   if (afternoon(selected)) available.add(selected);
-  if (!available.size && selected !== 'listed') return [];
-  return ['listed', ...Array.from(available).sort((a, b) => clockMinutes(a)! - clockMinutes(b)!)];
+  return [
+    ...(selected === 'listed' || found.some((p) => p.care) ? (['listed'] as const) : []),
+    ...Array.from(available).sort((a, b) => clockMinutes(a)! - clockMinutes(b)!),
+  ];
 }
 
 export function aftercareLabel(value: PickupTime) {
-  return value === 'listed' ? 'Aftercare listed' : `Aftercare until ${value} or later`;
+  return value === 'listed' ? 'Aftercare listed' : `Pickup at ${value} or later`;
 }
 
 // Late regular hours alone are not evidence of a separate care option.
@@ -33,7 +36,23 @@ export function aftercareEnd(session: Pick<CampSchedule, 'latePickup' | 'endTime
   return pickup !== null && pickup > 720 && (end === null || pickup > end) ? time : null;
 }
 
-export function coversPickup(end: string | null, minimum: PickupTime) {
-  const until = clockMinutes(end);
-  return until !== null && (minimum === 'listed' || until >= (clockMinutes(minimum) ?? Infinity));
+/** The latest a family can collect a camper. `care` marks a separate late pickup, not the regular day. */
+export type Pickup = { until: string; care: boolean };
+
+// A camp that runs until 6 PM on its own suits a parent as well as one that
+// sells care until then. Morning starts only, so an evening class never counts.
+export function latestPickup(
+  session: Pick<CampSchedule, 'latePickup' | 'startTime' | 'endTime' | 'hoursGuide'>,
+): Pickup | null {
+  const care = aftercareEnd(session);
+  if (care) return { until: care, care: true };
+  const start = clockMinutes(canonicalTime(session.startTime ?? session.hoursGuide?.start));
+  const until = canonicalTime(session.endTime ?? session.hoursGuide?.end);
+  const end = clockMinutes(until);
+  return until && start !== null && start < 720 && end !== null && end >= 960 ? { until, care: false } : null;
+}
+
+export function coversPickup(pickup: Pickup | null, minimum: PickupTime) {
+  if (!pickup) return false;
+  return minimum === 'listed' ? pickup.care : (clockMinutes(pickup.until) ?? 0) >= (clockMinutes(minimum) ?? Infinity);
 }
