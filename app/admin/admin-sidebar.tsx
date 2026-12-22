@@ -11,7 +11,7 @@ import { areaName } from "@/lib/communities";
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { createClient } from "@/lib/supabase/client";
+import { signOut } from "@/lib/auth/client";
 import { ADMIN_CHAT_ID, useAdminChat } from "@/components/admin/admin-chat";
 
 interface AdminSidebarProps {
@@ -124,11 +124,10 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
     else router.push('/admin#ask');
   }
 
-  async function signOut() {
+  async function leave() {
     setSignOutFailed(false);
     try {
-      const { error } = await createClient().auth.signOut();
-      if (error) throw error;
+      await signOut();
       close?.();
       router.replace('/auth/login');
       router.refresh();
@@ -189,7 +188,7 @@ function AdminNavigation({ userEmail, pendingCount, pendingProviderCount, isAdmi
           <span className="truncate" title={userEmail}>{userEmail}</span>
           <ChevronDown size={16} aria-hidden className="ml-auto shrink-0 group-open:rotate-180"/>
         </summary>
-        <button className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 hover:bg-pine-600" onClick={signOut}>
+        <button className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 hover:bg-pine-600" onClick={leave}>
           <LogOut size={16} aria-hidden/> Sign out
         </button>
         {signOutFailed && <p role="alert" className="text-sm text-cream-100">Could not sign out. Try again.</p>}

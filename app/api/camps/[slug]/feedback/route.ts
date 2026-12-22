@@ -10,7 +10,7 @@ import { parseFeedbackDelete, parseFeedbackInput } from '@/lib/parent-feedback';
 import {
   campFeedbackYears, deleteFeedback, feedbackState, findFeedbackCamp, saveFeedback,
 } from '@/lib/parent-feedback-repository';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +43,7 @@ async function camp(props: Props) {
 }
 
 async function currentUser() {
-  const { data: { user } } = await (await createClient()).auth.getUser();
+  const user = await currentAccount();
   return user;
 }
 
@@ -67,7 +67,7 @@ async function change(request: Request, props: Props) {
   if (request.method === 'PUT') {
     const input = parseFeedbackInput(body, years);
     if (!input) return error(400, 'Choose a year, an answer and confirm your child attended.');
-    if (!user.email_confirmed_at || !user.email) return error(403, 'Confirm your email to share feedback.');
+    if (!user.emailConfirmed || !user.email) return error(403, 'Confirm your email to share feedback.');
     if (!admit(user.id, crypto.randomUUID())) return error(429, 'Too many changes. Try again in a few minutes.');
     result = await saveFeedback({ id: user.id, email: user.email }, listing.id, input);
   } else {

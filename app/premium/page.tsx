@@ -1,5 +1,5 @@
 import { publicMetadata } from '@/lib/seo/public-metadata';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { savePlan } from '@/lib/tier';
 import { householdAccess } from '@/lib/household-access';
 import { householdRollout } from '@/lib/household-repository';
@@ -17,7 +17,7 @@ export const metadata = publicMetadata('/premium', 'Free & Premium',
  * signed-in parents through householdAccess and the availability switches.
  */
 export default async function Premium() {
-  const { data: { user } } = await (await createClient()).auth.getUser().catch(() => ({ data: { user: null } }));
+  const user = await currentAccount().catch(() => null);
   const switches = availabilitySwitches();
   if (!user) return <PremiumPage signedIn={false} extras={guestExtras(householdRollout(), switches)} />;
   const [freeSaveLimit, access] = await Promise.all([

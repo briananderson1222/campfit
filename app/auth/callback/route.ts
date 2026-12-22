@@ -1,7 +1,7 @@
 import { updateParent } from "@/lib/save-repository";
 import { NextResponse } from "next/server";
 import { authReturnPath } from "@/lib/auth-return-path";
-import { createClient } from "@/lib/supabase/server";
+import { signInWithCode } from "@/lib/auth/server";
 
 // Keep the browser on the host that received the session cookies, even
 // when Next's internal request origin differs from the public address.
@@ -15,11 +15,11 @@ export async function GET(request: Request) {
   const next = authReturnPath(searchParams.get("next"));
 
   if (code) {
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      const invite = searchParams.get("invite") ?? data.user?.user_metadata?.campfit_invite;
-      if (invite && data.user) await updateParent(data.user, undefined, invite);
+    const session = await signInWithCode(code);
+    if (session) {
+      const { account } = session;
+      const invite = searchParams.get("invite") ?? account?.invite;
+      if (invite && account) await updateParent(account, undefined, invite);
       return returnTo(next);
     }
   }

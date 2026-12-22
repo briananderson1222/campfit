@@ -6,13 +6,11 @@ import { getParentActivity } from '@/lib/admin/metrics-repository';
  * missing table. Synthetic "pf-" camps and accounts, removed after each test.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from '@/lib/auth/account';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 
-const { signedIn } = vi.hoisted(() => ({ signedIn: { value: null as null | Partial<User> } }));
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn.value } }) } }),
-}));
+const { signedIn } = vi.hoisted(() => ({ signedIn: { value: null as null | Partial<Account> } }));
+vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => signedIn.value }));
 
 import { DELETE, GET, PUT } from '@/app/api/camps/[slug]/feedback/route';
 import { feedbackInvites } from '@/lib/parent-feedback-repository';
@@ -51,8 +49,8 @@ afterEach(async () => {
   await cleanup();
 });
 
-function account(id: string, confirmed = true): Partial<User> {
-  return { id, email: id + '@example.org', email_confirmed_at: confirmed ? '2027-01-01T00:00:00Z' : undefined };
+function account(id: string, confirmed = true): Partial<Account> {
+  return { id, email: id + '@example.org', emailConfirmed: confirmed };
 }
 
 const props = (slug = 'pf-open') => ({ params: Promise.resolve({ slug }) });

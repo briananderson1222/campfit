@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle, Compass, Lock, TreePine } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { updatePassword } from "@/lib/auth/client";
 
 export default function UpdatePasswordPage() {
   const [password, setPassword] = useState("");
@@ -22,8 +22,7 @@ export default function UpdatePasswordPage() {
     }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
+    const error = await updatePassword(password).then(() => null, (cause: Error) => cause);
 
     if (error) {
       setError(error.message);

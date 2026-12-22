@@ -8,7 +8,7 @@ import { calendarSessionTitle, exclusiveEndDate } from "@/lib/calendar-dates";
  * Requires auth session.
  */
 
-import { createClient } from "@/lib/supabase/server";
+import { currentAccount } from "@/lib/auth/server";
 import { getSavedCampCalendarRows } from "@/lib/calendar-repository";
 import { civilToday, eventIcsLines, eventPhase } from "@/lib/registration-events";
 import { registrationEventsRollout, registrationTimelineFor } from "@/lib/registration-events-repository";
@@ -25,10 +25,7 @@ function toIcsDate(dateStr: string): string {
 }
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await currentAccount();
 
   if (!user) {
     return new Response("Unauthorized", { status: 401 });

@@ -10,7 +10,7 @@ import { routes } from '@/lib/routes';
 import { browserStore, readHomeZip, removeHomeZip, saveHomeZip } from '@/lib/home-zip';
 import { continueExploring, type AreaShortcut, type SavedSearch } from '@/lib/home-personal';
 import { clearRecent, readRecent, tabStore, type RecentSearch } from '@/lib/recent-searches';
-import { createClient } from '@/lib/supabase/client';
+import { browserAccount, onAccountChange } from '@/lib/auth/client';
 import type { Community } from '@/lib/types';
 
 const heading = 'text-xs font-bold uppercase tracking-wide text-bark-500 dark:text-cream-300 mb-1.5';
@@ -39,15 +39,14 @@ export function HomePersonal({ account, areas, searches: followed, communities, 
     setReady(true);
     // A page kept from before a sign-out, or one signed out or switched in
     // another tab, shows nothing personal.
-    const auth = createClient().auth;
-    const check = () => auth.getSession()
-      .then(({ data }) => setStale(data.session?.user.id !== account), () => setStale(true));
-    const { data: { subscription } } = auth.onAuthStateChange((_, session) => setStale(session?.user.id !== account));
+    const check = () => browserAccount()
+      .then((now) => setStale(now?.id !== account), () => setStale(true));
+    const stop = onAccountChange((now) => setStale(now?.id !== account));
     const visible = () => { if (document.visibilityState === 'visible') check(); };
     window.addEventListener('pageshow', check);
     document.addEventListener('visibilitychange', visible);
     return () => {
-      subscription.unsubscribe();
+      stop();
       window.removeEventListener('pageshow', check);
       document.removeEventListener('visibilitychange', visible);
     };

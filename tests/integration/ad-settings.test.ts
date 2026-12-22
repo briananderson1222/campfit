@@ -2,7 +2,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 
 const auth = vi.hoisted(() => ({ getUser: vi.fn() }));
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth }) }));
+// The real session reader, so an outage is told apart from a visitor.
+vi.mock('@supabase/ssr', () => ({ createServerClient: () => ({ auth }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ getAll: () => [], set: () => {} }) }));
 import { GET } from '@/app/api/ads/route';
 import { adSettings, updateAds } from '@/lib/ad-settings';
 

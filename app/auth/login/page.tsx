@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Compass, Mail, Lock, LogIn, AlertCircle, TreePine } from "lucide-react";
 import { authReturnPath } from "@/lib/auth-return-path";
 import { useHydrated } from "@/lib/use-hydrated";
-import { createClient } from "@/lib/supabase/client";
+import { signIn, signInWithGoogle } from "@/lib/auth/client";
 
 const privatePreview = process.env.NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV === "1";
 
@@ -40,8 +40,7 @@ function LoginForm() {
     setLoading(true);
     setError(null);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const error = await signIn(email, password).then(() => null, (cause: Error) => cause);
 
     if (error) {
       setError(error.message);
@@ -56,13 +55,8 @@ function LoginForm() {
     setGoogleLoading(true);
     setError(null);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
-    });
+    const error = await signInWithGoogle(`${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`)
+      .then(() => null, (cause: Error) => cause);
 
     if (error) {
       setError(error.message);

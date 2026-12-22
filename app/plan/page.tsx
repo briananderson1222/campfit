@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Join } from './join';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { sessionHours } from '@/lib/public-availability';
 import { boardFor, plansFor } from '@/lib/family-plans';
 import { getDistinctCommunities } from '@/lib/camp-repository';
@@ -23,9 +23,9 @@ const messages = {
 type Params = { id?: string; error?: string; page?: string; saved?: string };
 export default async function PlanPage({ searchParams }: { searchParams: Promise<Params> }) {
   const q = await searchParams;
-  const { data: { user } } = await (await createClient()).auth.getUser();
+  const user = await currentAccount();
   if (!user) return <div className="mx-auto max-w-lg p-6"><Join /></div>;
-  if (!user.email_confirmed_at) return <p className="p-8">Confirm your account email to plan together.</p>;
+  if (!user.emailConfirmed) return <p className="p-8">Confirm your account email to plan together.</p>;
   const board = typeof q.id === 'string' && uuid.test(q.id) ? await boardFor(user.id,q.id) : null;
   return <div className="mx-auto max-w-4xl px-4 py-8 space-y-5 text-bark-700 dark:text-cream-100">
     <Link href={board ? '/plan' : '/dashboard'} className="underline">← {board ? 'All plans' : 'Saved'}</Link>

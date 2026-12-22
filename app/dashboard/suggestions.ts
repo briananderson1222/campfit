@@ -1,10 +1,10 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { suggestSessions } from '@/lib/session-suggestions';
 
 export async function ideasForWeek(start: string) {
-  const { data: { user } } = await (await createClient()).auth.getUser();
+  const user = await currentAccount();
   if (!user) return null;
   return suggestSessions(user.id,start);
 }

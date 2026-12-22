@@ -104,11 +104,11 @@ it('requires confirmed opt-in, deduplicates follows, limits delivery and honors 
   const db = getTestPool();
   await db.query(`INSERT INTO "DirectoryFollow" ("userId","communitySlug",filters,seen)
     VALUES ('parent','denver','{}','{}'),('parent','denver','{"category":"ARTS"}','{}')`);
-  const owner = { id:'parent', email:'parent@campfit.test', email_confirmed_at:new Date().toISOString() };
+  const owner = { id:'parent', email:'parent@campfit.test', emailConfirmed:true };
   expect(await setDigest(owner,true)).toBe(false);
   vi.stubEnv('CAMPFIT_DIGEST_SENDER_VERIFIED','true');
   try {
-    expect(await setDigest({...owner, email_confirmed_at:undefined},true)).toBe(false);
+    expect(await setDigest({...owner, emailConfirmed:false},true)).toBe(false);
     expect(await setDigest({...owner, email:'other@example.test'},true)).toBe(false);
     expect(await setDigest(owner,true)).toBe(true);
     await Promise.all([runDigests(),runDigests()]);

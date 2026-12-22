@@ -1,5 +1,5 @@
 import { adSettings, adsAllowed } from '@/lib/ad-settings';
-import { createClient } from '@/lib/supabase/server';
+import { readSession } from '@/lib/auth/server';
 
 /** The ad unit for this visitor, or null. Any signed-in account gets null, and so does any failure. */
 export async function GET(request: Request) {
@@ -9,10 +9,8 @@ export async function GET(request: Request) {
     if (!adsAllowed(request.headers)) return answer(null);
     const settings = await adSettings();
     if (!settings?.enabled || !settings.slot) return answer(null);
-    const { data, error } = await (await createClient()).auth.getUser();
     // No session is the only answer that means "visitor". An auth outage does not.
-    const visitor = !data.user && error?.name === 'AuthSessionMissingError';
-    return answer(visitor ? settings.slot : null);
+    return answer((await readSession()).signedOut ? settings.slot : null);
   } catch {
     return answer(null);
   }

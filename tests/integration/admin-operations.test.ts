@@ -25,9 +25,7 @@ vi.mock('@/lib/ingestion/crawl-pipeline', () => ({
 }));
 
 const actor = vi.hoisted(() => ({ id: 'operator', email: 'operator@campfit.test' }));
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: actor } }) } }),
-}));
+vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => actor }));
 
 beforeAll(async () => {
   await assertTestDatabase();

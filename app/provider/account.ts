@@ -1,8 +1,6 @@
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 
 export async function account() {
-  const {
-    data: { user },
-  } = await (await createClient()).auth.getUser();
-  return user?.email && user.email_confirmed_at ? { id: user.id, email: user.email, name: '' } : null;
+  const user = await currentAccount();
+  return user?.email && user.emailConfirmed ? { id: user.id, email: user.email, name: '' } : null;
 }

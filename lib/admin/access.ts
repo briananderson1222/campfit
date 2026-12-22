@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { getPool } from '@/lib/db';
 
 export type AdminAccess = {
@@ -46,8 +46,7 @@ export async function requireAdminAccess(opts?: {
   communitySlug?: string | null;
   allowModerator?: boolean;
 }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
   if (!user?.id || !user.email) return { error: 'Unauthorized', status: 401 as const };
 
   const pool = getPool();

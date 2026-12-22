@@ -40,6 +40,16 @@ const config = [
       ],
     },
   },
+  {
+    // Sign-in goes through lib/auth, so its provider can change in one place.
+    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "proxy.ts"],
+    ignores: ["lib/auth/**", "lib/ingestion/supabase-snapshot-store.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@supabase/*"], message: "Use lib/auth (sign-in) or the snapshot store (files)." }],
+      }],
+    },
+  },
 ];
 
 export default config;

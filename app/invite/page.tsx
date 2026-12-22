@@ -8,7 +8,7 @@ import { formatCampDate } from '@/lib/date-format';
 import { invitePath, sharedSlugs } from '@/lib/invite-links';
 import { signupProof } from '@/lib/referrals';
 import { routes } from '@/lib/routes';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { formatAgeBand } from '@/lib/utils';
 import type { Metadata } from 'next';
 
@@ -26,9 +26,8 @@ export default async function InvitePage({ searchParams }: { searchParams: Param
   const params = await searchParams;
   const slugs = sharedSlugs(params.camps);
   const ref = typeof params.ref === 'string' ? params.ref : '';
-  const supabase = await createClient();
-  const [{ data: { user } }, results] = await Promise.all([
-    supabase.auth.getUser(), Promise.all(slugs.map((slug) => getCampBySlug(slug))),
+  const [user, results] = await Promise.all([
+    currentAccount(), Promise.all(slugs.map((slug) => getCampBySlug(slug))),
   ]);
   const camps = results.filter(camp => camp !== null)
     .filter((camp, index, all) => all.findIndex(other => other.id === camp.id) === index);

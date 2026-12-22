@@ -16,9 +16,7 @@ vi.mock('@/lib/admin/access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/access')>()),
   requireAdminAccess: requireAdminAccessMock,
 }));
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: currentUser.value } }) } }),
-}));
+vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => currentUser.value }));
 
 import { POST as adminPOST } from '@/app/api/admin/availability/route';
 import { POST as watchPOST } from '@/app/api/availability/watches/route';

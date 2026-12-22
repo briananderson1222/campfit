@@ -3,7 +3,7 @@ import { Digest } from './digest';
 import { getFollows } from '@/lib/follow-repository';
 import { FollowedSearches } from '@/components/follows';
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { currentAccount } from "@/lib/auth/server";
 import { savePlan } from "@/lib/tier";
 import { DashboardClient } from "@/components/dashboard-client";
 import { careRulesFor } from "@/lib/care-quote-repository";
@@ -17,8 +17,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 export default async function DashboardPage({searchParams}: {searchParams:Promise<{digest?:string; upgraded?:string; checkout?:string}>}) {
   const {digest, upgraded, checkout} = await searchParams;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
 
   if (!user) {
     redirect("/auth/login");
@@ -45,7 +44,7 @@ export default async function DashboardPage({searchParams}: {searchParams:Promis
       prep={prep}
       registrationDates={registrationDates}
       watched={follows.flatMap(f=>f.items.filter(item=>item.updates).map(item=>item.id))}
-      following={<FollowedSearches key={user.id} follows={follows} digest={<Digest member={user.id} confirmed={!!user.email_confirmed_at} status={digest}/>} />}
+      following={<FollowedSearches key={user.id} follows={follows} digest={<Digest member={user.id} confirmed={!!user.emailConfirmed} status={digest}/>} />}
       userEmail={user.email ?? ""}
       isPremium={plan.isPremium}
       checkout={upgraded === "true" ? "upgraded" : checkout === "cancelled" ? "cancelled" : undefined}

@@ -9,9 +9,7 @@ import { LangProvider } from '@/lib/i18n/lang-context';
 const growth = vi.fn();
 vi.mock('@/components/growth', () => ({ growth: (event: string) => growth(event) }));
 let account: string | null = 'parent-1';
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: () => ({ auth: { getSession: async () => ({ data: { session: account ? { user: { id: account } } : null } }) } }),
-}));
+vi.mock('@/lib/auth/client', () => ({ browserAccount: async () => (account ? { id: account } : null) }));
 const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const setSaved = vi.fn();

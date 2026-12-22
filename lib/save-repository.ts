@@ -1,6 +1,6 @@
 import { CAMP_COLLECTIONS_SQL } from './camp-repository';
 import { denverDate, SUMMER_WEEKS } from './types';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from './auth/account';
 import type { PoolClient } from 'pg';
 import { recordReferral, qualifyReferral } from './referrals';
 import { savePlan } from './tier';
@@ -67,11 +67,11 @@ export async function upsertSaveUser(user: { id: string; email: string; name: st
 
 // The user upsert takes a row lock. Keep the limit check and insert in
 // that transaction so simultaneous saves cannot spend the last slot twice.
-export async function updateParent(user: User, campId?: string, proof: unknown = user.user_metadata?.campfit_invite) {
+export async function updateParent(user: Account, campId?: string, proof: unknown = user.invite) {
   const db = await getPool().connect();
   try {
     await db.query('BEGIN');
-    await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.user_metadata?.name ?? '' }, db);
+    await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.name }, db);
     await recordReferral(user, proof, db);
     if (campId) {
       const plan = await savePlan(user.id, db);

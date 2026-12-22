@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Flag } from 'lucide-react';
 import { Dialog, Field, Select, Textarea } from '@kontourai/ui/react';
 import { REPORT_TYPES, REPORT_MIN_LENGTH, REPORT_MAX_LENGTH } from '@/lib/camp-report';
-import { createClient } from '@/lib/supabase/client';
+import { onAccountChange } from '@/lib/auth/client';
 import { useHydrated } from '@/lib/use-hydrated';
 import './report-dialog.css';
 
@@ -26,14 +26,13 @@ export function ReportButton({ campId, campName }: { campId: string; campName: s
   const login = '/auth/login?next=' + encodeURIComponent(path + '#report');
 
   useEffect(() => {
-    const { data } = createClient().auth.onAuthStateChange((_, session) => {
-      setSignedIn(!!session);
-      if (session && window.location.hash === '#report') {
+    return onAccountChange((account) => {
+      setSignedIn(!!account);
+      if (account && window.location.hash === '#report') {
         setOpen(true);
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       }
     });
-    return () => data.subscription.unsubscribe();
   }, []);
 
   async function submit() {

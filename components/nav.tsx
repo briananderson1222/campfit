@@ -23,14 +23,14 @@ import {
   LayoutDashboard,
   Crown,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { onAccountChange, signOut } from "@/lib/auth/client";
 import { clearRecent, tabStore } from "@/lib/recent-searches";
 import { cn } from "@/lib/utils";
 import { useCompare } from "@/lib/compare-context";
 import { useCommunity } from "@/lib/community-context";
 import { routes } from "@/lib/routes";
 import { LangToggle } from "@/components/lang-toggle";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { Account } from "@/lib/auth/account";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLang } from "@/lib/i18n/lang-context";
 import { premiumCopy } from "@/components/premium/copy";
@@ -51,7 +51,7 @@ export function Nav({ install }: { install: InstallOptions }) {
   const { t, lang } = useLang();
   const plans = premiumCopy(lang).link;
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [user, setUser] = useState<SupabaseUser | null>(null);
+  const [user, setUser] = useState<Account | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [managerId, setManagerId] = useState<string | null>(null);
   const userId = user?.id;
@@ -60,19 +60,12 @@ export function Nav({ install }: { install: InstallOptions }) {
   }, [pathname, userId]);
   const canManageSite = !!userId && managerId === userId;
 
-  useEffect(() => {
-    const supabase = createClient();
-    // Supabase sends INITIAL_SESSION on subscription, then subsequent changes.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setUser(session?.user ?? null);
-        if (!session) setManagerId(null);
-        // Recent searches belong to the account that made them (lib/recent-searches.ts).
-        if (event === "SIGNED_OUT") { clearRecent(tabStore()); clearCampaign(); }
-      }
-    );
-    return () => subscription.unsubscribe();
-  }, []);
+  useEffect(() => onAccountChange((account, change) => {
+    setUser(account);
+    if (!account) setManagerId(null);
+    // Recent searches belong to the account that made them (lib/recent-searches.ts).
+    if (change === "signed-out") { clearRecent(tabStore()); clearCampaign(); }
+  }), []);
 
   useEffect(() => {
     if (!userId) return;
@@ -101,8 +94,7 @@ export function Nav({ install }: { install: InstallOptions }) {
   const handleSignOut = async () => {
     setSignOutFailed(false);
     try {
-      const { error } = await createClient().auth.signOut();
-      if (error) throw error;
+      await signOut();
       clearRecent(tabStore());
       setMobileOpen(false);
       setUserMenuOpen(false);
@@ -113,7 +105,7 @@ export function Nav({ install }: { install: InstallOptions }) {
     }
   };
 
-  const userInitial = user?.user_metadata?.name?.[0]?.toUpperCase()
+  const userInitial = user?.name[0]?.toUpperCase()
     ?? user?.email?.[0]?.toUpperCase()
     ?? "U";
 

@@ -10,9 +10,7 @@ import frontRange from '../fixtures/household/synthetic-front-range.json';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 
 const { currentUser } = vi.hoisted(() => ({ currentUser: { value: null as null | { id: string; email: string } } }));
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: currentUser.value } }) } }),
-}));
+vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => currentUser.value }));
 
 import { GET as calendarRoute } from '@/app/api/household/calendar/route';
 import { DELETE, GET, POST } from '@/app/api/household/route';

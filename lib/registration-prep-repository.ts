@@ -20,7 +20,7 @@ import {
 } from './registration-prep';
 import { registrationSeasonChoices } from './registration-season';
 import { ANONYMOUS, readRollout, rolloutPreview, rolloutShows, type Rollout, type RolloutViewer } from './rollout';
-import { createClient } from './supabase/server';
+import { currentAccount } from './auth/server';
 import { denverDate, type Camp } from './types';
 
 export const PREP_SWITCH = 'CAMPFIT_REGISTRATION_PREP';
@@ -61,7 +61,7 @@ function listing(row: Row): PrepListing {
  */
 export async function prepViewer(known?: { id: string; email?: string | null } | null): Promise<RolloutViewer> {
   try {
-    const user = known === undefined ? (await (await createClient()).auth.getUser()).data.user : known;
+    const user = known === undefined ? await currentAccount() : known;
     if (!user?.id) return ANONYMOUS;
     const pool = getPool();
     const [admin, assignments] = await Promise.all([

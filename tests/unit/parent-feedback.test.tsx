@@ -5,9 +5,7 @@ import { ParentFeedback } from '@/components/parent-feedback';
 
 import type { FeedbackState as State } from '@/lib/parent-feedback';
 
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: () => ({ auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }) } }),
-}));
+vi.mock('@/lib/auth/client', () => ({ onAccountChange: () => vi.fn() }));
 const base: State = { signedIn: true, years: [2026, 2025], mine: [], summary: null };
 const json = (s: State, status = 200) => new Response(JSON.stringify(s), { status, headers: { 'Content-Type': 'application/json' } });
 

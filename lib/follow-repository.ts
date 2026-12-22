@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { matchChanges } from '@kontourai/directory';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from './auth/account';
 import { getPool } from './db';
 import { upsertSaveUser } from './save-repository';
 import { getDirectoryCamps } from './camp-repository';
@@ -44,7 +44,7 @@ function matches(camps: Camp[], { grade, campId, updates, ...filters }: Preferen
   };
 }
 
-export async function follow(user: User, area: string, input: unknown) {
+export async function follow(user: Account, area: string, input: unknown) {
   const camps = await getDirectoryCamps(area);
   // A date watch must always refer to a public camp in this area. Never
   // silently broaden a missing or malformed id to the whole community.
@@ -64,7 +64,7 @@ export async function follow(user: User, area: string, input: unknown) {
   try {
     await db.query('BEGIN');
     // Lock the parent row before checking the number of distinct searches.
-    await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.user_metadata?.name ?? '' }, db);
+    await upsertSaveUser({ id: user.id, email: user.email ?? '', name: user.name }, db);
     const { rows } = await db.query(`INSERT INTO "DirectoryFollow" ("userId","communitySlug",filters,seen)
       SELECT $1,$2,$3::jsonb,$4::text[] WHERE (SELECT count(*) FROM "DirectoryFollow" WHERE "userId"=$1) < 20
       ON CONFLICT DO NOTHING RETURNING id`, [user.id, area, filters, filters.campId && !filters.updates ? [] : matches(camps, filters, [], area === statewide).ids]);

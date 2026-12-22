@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from '@/lib/auth/account';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { getInviteCode, signupProof } from '@/lib/referrals';
 import { deleteSavedCamp, getSavedCampIds, updateParent } from '@/lib/save-repository';
@@ -11,11 +11,11 @@ afterEach(async () => {
   await getTestPool().query('TRUNCATE "User","Camp" CASCADE');
 });
 
-function account(id: string, proof?: string | null): User {
+function account(id: string, proof?: string | null): Account {
   const now = new Date().toISOString();
   return {
-    id, email: id + '@example.org', created_at: now, email_confirmed_at: now,
-    app_metadata: {}, user_metadata: { campfit_invite: proof }, aud: 'authenticated',
+    id, email: id + '@example.org', name: '', createdAt: now, lastSignInAt: null,
+    emailConfirmed: true, invite: proof,
   };
 }
 
@@ -40,7 +40,7 @@ it('requires a real public save and verified email, then rewards both accounts o
   const friend = account('friend', proof);
   expect((await updateParent(friend, 'c12')).status).toBe(404);
   expect((await savePlan(parent.id)).freeSaveLimit).toBe(5);
-  await updateParent({ ...friend, email_confirmed_at: undefined }, 'c2');
+  await updateParent({ ...friend, emailConfirmed: false }, 'c2');
   expect((await savePlan(friend.id)).freeSaveLimit).toBe(5);
   expect((await savePlan(parent.id)).freeSaveLimit).toBe(5);
   expect((await updateParent(friend, 'c2')).body).toEqual({ success: true, rewarded: true, freeSaveLimit: 10 });
@@ -58,7 +58,7 @@ it('requires a real public save and verified email, then rewards both accounts o
   const other = account('other');
   await updateParent(other);
   const otherProof = await signupProof(await getInviteCode(other.id));
-  await updateParent({ ...friend, created_at: new Date().toISOString() }, 'c2', otherProof);
+  await updateParent({ ...friend, createdAt: new Date().toISOString() }, 'c2', otherProof);
   expect((await savePlan(other.id)).freeSaveLimit).toBe(5);
 });
 
@@ -66,8 +66,8 @@ it('rejects existing accounts, self-referrals and false or expired signup claims
   const { parent, code, proof } = await setup();
   expect(await signupProof('bad')).toBeNull();
   await updateParent(account(parent.id, proof), 'c2');
-  await updateParent({ ...account('old', proof), created_at: '2020-01-01' }, 'c1');
-  await updateParent({ ...account('expired', proof), created_at: '2099-01-01' }, 'c1');
+  await updateParent({ ...account('old', proof), createdAt: '2020-01-01' }, 'c1');
+  await updateParent({ ...account('expired', proof), createdAt: '2099-01-01' }, 'c1');
   await updateParent(account('tampered', proof.slice(0, -2) + (proof.endsWith('aa') ? 'bb' : 'aa')), 'c1');
   await updateParent(account('raw', code), 'c1');
   // The inviter's own mailbox under a +tag (or Gmail dots) is still the inviter.
@@ -98,7 +98,7 @@ it('serializes the fifth and tenth save, supports retries at capacity and keeps 
 
 it('adds 5 per distinct qualified friend for both families, counts incoming rewards and stops at 25', async () => {
   const { parent, code } = await setup();
-  const friends: User[] = [];
+  const friends: Account[] = [];
   for (let n = 1; n <= 6; n++) {
     const friend = account('friend' + n, await signupProof(code));
     const result = await updateParent(friend, 'c' + n);

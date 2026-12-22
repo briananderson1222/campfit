@@ -5,7 +5,7 @@ import { marketNames } from '@/lib/communities';
 import { getDistinctCommunities } from "@/lib/camp-repository";
 import { followShortcutRows } from '@/lib/follow-repository';
 import { personalShortcuts } from '@/lib/home-personal';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { CityPicker } from "@/components/city-picker";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function generateMetadata() {
 // own follows, read by their account id only and never cached across people.
 async function signedInUser() {
   try {
-    return (await (await createClient()).auth.getUser()).data.user;
+    return await currentAccount();
   } catch {
     return null;
   }

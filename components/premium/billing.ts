@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { growth, type GrowthEvent } from '@/components/growth';
-import { createClient } from '@/lib/supabase/client';
+import { browserAccount } from '@/lib/auth/client';
 
 export type PlanName = 'monthly' | 'season';
 export type Offer = { plan: PlanName; amount: number; currency: string; interval: 'month' | 'season'; endsAt?: string };
@@ -186,8 +186,7 @@ export type PendingSave = { campId: string; path: string; at: number; account: s
 /** The signed-in account in this browser, read from the local session (no network). */
 export async function currentAccount(): Promise<string | null> {
   try {
-    const { data } = await createClient().auth.getSession();
-    return data.session?.user.id ?? null;
+    return (await browserAccount())?.id ?? null;
   } catch { return null; }
 }
 
