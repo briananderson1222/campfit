@@ -57,13 +57,13 @@ export default function WorkdayCampsGuidePage() {
                 <th scope="col" className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap">
                   Longest day
                 </th>
-                <th scope="col" className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap">
+                <th scope="col" className="hidden sm:table-cell px-4 py-3 font-semibold whitespace-nowrap">
                   Ages / grades
                 </th>
                 <th scope="col" className="px-3 sm:px-4 py-3 font-semibold">
                   Full week with care
                 </th>
-                <th scope="col" className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap">
+                <th scope="col" className="hidden sm:table-cell px-4 py-3 font-semibold whitespace-nowrap">
                   Registration
                 </th>
               </tr>
@@ -78,17 +78,20 @@ export default function WorkdayCampsGuidePage() {
                     >
                       {camp.label}
                     </Link>
+                    {/* Phones fold two columns into the others, so the cost stays on screen. */}
+                    <span className="block text-xs font-normal sm:hidden">{camp.ages}</span>
                   </th>
-                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
+                  <td className="px-3 sm:px-4 py-3 sm:whitespace-nowrap">
                     {camp.longestDay}
                   </td>
-                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
+                  <td className="hidden sm:table-cell px-4 py-3 whitespace-nowrap">
                     {camp.ages}
                   </td>
                   <td className="px-3 sm:px-4 py-3">
                     {camp.fullWeekWithCare}
+                    <span className="block text-xs sm:hidden">{camp.registration}</span>
                   </td>
-                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
+                  <td className="hidden sm:table-cell px-4 py-3 whitespace-nowrap">
                     {camp.registration}
                   </td>
                 </tr>

@@ -76,13 +76,13 @@ it('builds live January rows in chronological order, omits missing camps, and ma
     dateLabel: 'Mon, Jan 4',
     timeLabel: 'Check site',
     phase: 'upcoming',
-    statusLabel: 'Upcoming',
+    statusLabel: null,
   });
   expect(rows[1]).toMatchObject({
     dateLabel: 'Wed, Jan 13',
     timeLabel: '8:30 AM MT',
     phase: 'upcoming',
-    statusLabel: 'Upcoming',
+    statusLabel: null,
   });
   expect(rows[2]).toMatchObject({
     name: 'Denver Zoo Safari Camp (Renamed)',

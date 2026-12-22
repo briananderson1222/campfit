@@ -57,6 +57,9 @@ test('guide pages render cleanly at 320px in light and dark mode with accessible
   await expect(page.locator('table caption')).toBeVisible();
   expect(await page.locator('table thead th[scope="col"]').count()).toBe(5);
   expect(await page.locator('table tbody th[scope="row"]').count()).toBe(9);
+  // The cost stays on a phone screen, with ages and registration folded in.
+  await expect(page.getByRole('cell', { name: /\$960/ })).toContainText('Open');
+  expect(await page.locator('table').evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth)).toBe(true);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'workday guide no sideways scroll at 320px',
@@ -78,6 +81,7 @@ test('guide pages render cleanly at 320px in light and dark mode with accessible
   await expect(page.getByRole('link', { name: 'Denver Zoo' })).toBeVisible();
   await expect(page.locator('table')).toContainText('9 AM MT');
   await expect(page.locator('table')).toContainText('Opened');
+  await expect(page.locator('table')).not.toContainText('Upcoming');
   await expect(page.locator('table')).not.toContainText('Bluff Lake Draft');
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

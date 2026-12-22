@@ -80,7 +80,7 @@ it('reads live opening dates and times from published camps only', async () => {
     dateLabel: 'Fri, Jan 15',
     timeLabel: '10:30 AM MT',
     phase: 'upcoming',
-    statusLabel: 'Upcoming',
+    statusLabel: null,
   });
   expect(updated.find((r) => r.slug === 'neighborhood-art-studio')).toMatchObject({
     phase: 'opened',

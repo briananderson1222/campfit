@@ -18,16 +18,16 @@ export interface JanuaryGuideEntry {
 
 export const JANUARY_GUIDE_ENTRIES: readonly JanuaryGuideEntry[] = [
   { slug: 'neighborhood-art-studio' },
-  { slug: 'cu-science-discovery-grades-k-1', qualifier: 'Boulder' },
+  { slug: 'cu-science-discovery-grades-k-1', qualifier: 'Boulder', note: 'Same day for all grade groups' },
   { slug: 'denver-jewish-day-camp-f6a9310c' },
-  { slug: 'barr-lake-raptor-camp' },
+  { slug: 'barr-lake-raptor-camp', note: 'Same day for all Barr Lake bird camps' },
   { slug: 'kent-denver-summer' },
-  { slug: 'colorado-mountain-club-mountain-explorers' },
+  { slug: 'colorado-mountain-club-mountain-explorers', note: 'Same day for all summer camps' },
   { slug: 'friend-assembly-studio' },
   { slug: 'bluff-lake-camp' },
   { slug: 'art-garage' },
   { slug: 'denver-center-for-the-performing-arts' },
-  { slug: 'tada-gymnastics-central-park' },
+  { slug: 'tada-gymnastics-central-park', note: 'Same day for all three studios' },
   {
     slug: 'young-americans-center-for-financial-education-young-ameritowne-internationaltow',
   },
@@ -89,7 +89,8 @@ export interface JanuaryOpeningRow {
   dateLabel: string;
   timeLabel: string;
   phase: OpeningPhase;
-  statusLabel: 'Upcoming' | 'Opens today' | 'Opened' | null;
+  /** Shown only once a date arrives. A future date speaks for itself. */
+  statusLabel: 'Opens today' | 'Opened' | null;
 }
 
 function wallMinutes(now: Date, zone: string): number {
@@ -144,7 +145,7 @@ function openingPhase(
 }
 
 const PHASE_LABELS: Record<OpeningPhase, JanuaryOpeningRow['statusLabel']> = {
-  upcoming: 'Upcoming',
+  upcoming: null,
   today: 'Opens today',
   opened: 'Opened',
   unknown: null,
@@ -154,7 +155,7 @@ const PHASE_LABELS: Record<OpeningPhase, JanuaryOpeningRow['statusLabel']> = {
  * Combine the curated January guide entries with live published Camp rows.
  * Unpublished, archived or renamed-slug entries are omitted. A published camp
  * without a date still renders with "Check site". Past dates/times render as
- * "Opened" instead of "Upcoming", using each camp's community time zone.
+ * "Opened", using each camp's community time zone.
  */
 export function buildJanuaryOpeningRows(
   listings: readonly GuideOpeningListing[],

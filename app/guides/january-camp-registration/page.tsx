@@ -23,9 +23,7 @@ export const metadata = publicMetadata(
   'Live opening dates and times for Denver-area summer camps opening in January 2027, plus member early-access windows, account prep and refund rules.',
 );
 
-const STATUS_BADGE: Record<Exclude<OpeningPhase, 'unknown'>, string> = {
-  upcoming:
-    'bg-pine-100 text-pine-700 dark:bg-pine-900/60 dark:text-pine-200',
+const STATUS_BADGE: Record<Extract<OpeningPhase, 'today' | 'opened'>, string> = {
   today:
     'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200',
   opened:
@@ -91,7 +89,7 @@ export default async function JanuaryRegistrationGuidePage() {
                       <div className="font-semibold text-bark-700 dark:text-cream-100">
                         {row.dateLabel}
                       </div>
-                      {row.phase !== 'unknown' && row.statusLabel && (
+                      {(row.phase === 'today' || row.phase === 'opened') && (
                         <span
                           className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[row.phase]}`}
                         >
