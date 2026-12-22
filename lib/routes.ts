@@ -1,5 +1,7 @@
 export const routes = {
   home: () => `/`,
+  guides: () => `/guides`,
+  guide: (slug: string) => `/guides/${slug}`,
   community: (c: string) => `/c/${c}`,
   communityCalendar: (c: string) => `/c/${c}/calendar`,
   communityCompare: (c: string, camps?: string[]) =>

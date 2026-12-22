@@ -42,6 +42,7 @@ export function Footer({ install }: { install: InstallOptions }) {
             <div className="flex flex-col gap-2.5">
               <FooterLink href={inArea ? routes.community(slug) : routes.home()}>Browse Camps</FooterLink>
               {inArea && <FooterLink href={routes.communityCalendar(slug)}>Weekly Calendar</FooterLink>}
+              <FooterLink href={routes.guides()}>Guides</FooterLink>
               <FooterLink href="/dashboard">Saved Camps</FooterLink>
               <FooterLink href="/premium">{plans}</FooterLink>
             </div>
