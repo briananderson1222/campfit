@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata = publicMetadata('/privacy', 'Privacy Policy',
   'How CampFit collects, uses and protects your information. Draft under review.');
 
-const LAST_UPDATED = "DRAFT — 2026-12-20";
+const LAST_UPDATED = "DRAFT — 2026-12-21";
 
 type Block =
   | { kind: "p"; text: string }
@@ -34,6 +34,12 @@ const processors: { name: string; href: string; role: string; receives: string }
     href: "https://policies.google.com/technologies/partner-sites",
     role: "Optional audience reports on public camp pages",
     receives: "After opt-in, cookie identifiers, device and browser information, request IP for approximate location, the public page address, campaign tags, the linking page and selected actions",
+  },
+  {
+    name: "Google AdSense",
+    href: "https://policies.google.com/technologies/ads",
+    role: "Ads for visitors who are not signed in, when ads are on",
+    receives: "IP address, browser details, the public page address and advertising cookies",
   },
   {
     name: "Stripe",
@@ -145,6 +151,11 @@ const sections: Section[] = [
         kind: "p",
         text:
           "Optional Google Analytics. When enabled, we ask before loading Google Analytics on the home page, directory, calendar, comparison and camp pages. We remember your choice in this browser for 180 days. If you agree, Google can use first-party cookies for up to 180 days to estimate returning visitors. Google processes your IP address to estimate your city. We send the address of the public page you view (an area, its calendar or a camp listing), campaign tags from the link or ad that brought you (such as utm_source or an ad click ID), the address of the linking page without its query string, and actions such as successful searches, saves and provider clicks. We exclude search text, filters, ZIP codes, private pages and account IDs. Advertising personalization and Google signals are disabled. Change your choice at the top of this page. Declining clears these analytics cookies. We honor Global Privacy Control and Do Not Track.",
+      },
+      {
+        kind: "p",
+        text:
+          "Ads. We may show one small Google ad on the home page, community pages and camp pages to visitors in the United States who are not signed in. Signed-in accounts, free or paid, never load ads. We ask Google not to personalize them and send no account details, searches, filters or saved camps. When an ad loads, Google receives your IP address, browser details and the page address, and Google and its partners may use cookies to limit repeats, measure ads and prevent fraud. We load no ads when you decline optional analytics or your browser sends Global Privacy Control or Do Not Track. You can manage Google’s ads at adssettings.google.com, and the Google AdSense link in section 4 explains how Google uses this data.",
       },
       {
         kind: "p",

@@ -12,7 +12,8 @@ import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { CompareBar } from "@/components/compare-bar";
 import { LangProvider } from "@/lib/i18n/lang-context";
-import { AdsenseLoader } from "@/components/adsense-loader";
+import { AdSpot } from "@/components/ad-spot";
+import { adPage } from "@/lib/ads";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const install = useCampFitInstall();
@@ -24,12 +25,13 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <LangProvider>
-      {(pathname === "/" || pathname.startsWith("/c/")) && <AdsenseLoader />}
       <CommunityProvider slug={community} displayName={community}>
         <CompareProvider key={community} community={community}>
           <Nav install={install} />
           <Audience key={pathname} />
           <main className="flex-1">{children}</main>
+          {/* Siblings need different keys, or the analytics frame outlives its page. */}
+          {adPage(pathname) && <AdSpot key={'ad:' + pathname} />}
           <Footer install={install} />
           {(pathname==='/' || pathname.startsWith('/c/') || pathname==='/plan' || pathname==='/dashboard') &&
             <FamilyNav path={pathname} area={community}/>}

@@ -8,7 +8,8 @@
  */
 import { insightsEnabled, listingPath } from '@/lib/insight-signals';
 
-function declined() {
+/** Automation, a privacy signal, or a visitor who declined optional analytics. */
+export function declined() {
   if (navigator.webdriver || navigator.doNotTrack === '1') return true;
   if ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true) return true;
   try {

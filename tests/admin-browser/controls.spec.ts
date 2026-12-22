@@ -1502,6 +1502,7 @@ test('public and account routes load on mobile with working metadata and assets'
     '/sitemap.xml',
     '/llms.txt',
     '/llms-full.txt',
+    '/ads.txt',
     '/manifest.json',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
