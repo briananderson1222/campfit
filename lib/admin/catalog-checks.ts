@@ -1,7 +1,7 @@
 import { getPool } from '@/lib/db';
 import { PUBLIC_CAMP_SQL } from '@/lib/public-camp';
 import { summerYear } from '@/lib/types';
-import { pendingVenue } from '@/lib/venue';
+import { pendingVenue, streetAddress } from '@/lib/venue';
 import { staffSignals } from '@/lib/ingestion/staff-signals';
 import {
   advertisedWeeks,
@@ -12,6 +12,7 @@ import {
 import { GENERIC_PROVIDER, suggestFixes, type CatalogFix, type FixAction } from './catalog-fix-rules';
 import { fixVersion, loadFixFacts } from './catalog-fixes';
 import { campTiming, type FindingTiming } from './catalog-priority';
+import { venueQuestion, type CampQuestions } from './provider-questions';
 import { MAX_SNAPSHOT_DAYS } from './venue-snapshot';
 import { loadVenueFills, type VenueHint } from './venue-hints';
 import type { RegistrationStatus } from '@/lib/types';
@@ -102,6 +103,8 @@ export type Finding = {
   /** A venue a person can check before filling an address gap. Never applied by itself. */
   hint?: VenueHint;
   hasSnapshot?: boolean;
+  /** Set when staff can mark the location as shared only after enrollment. Pins what was shown. */
+  withhold?: string;
 };
 const FIX_FOR: Partial<Record<Kind, FixAction>> = { provider: 'link-provider', booking: 'clear-booking', address: 'fill-venue' };
 const EDIT_AT: Record<string, string> = {
@@ -123,6 +126,8 @@ type Listing = {
   provider: string | null;
   providerKey: string | null;
   hasSnapshot: boolean;
+  updatedAt: string;
+  email: string | null;
   wrongArea: boolean;
   generic: boolean;
   unlinked: boolean;
@@ -157,7 +162,8 @@ type Listing = {
 export async function catalogFindings(scope?: string[], year = summerYear(new Date())) {
   const { rows } = await getPool().query<Listing>(
     `
-    SELECT c.id,c.slug,c.name,c."communitySlug" area,c."applicationUrl" booking,
+    SELECT c.id,c.slug,c.name,c."communitySlug" area,c."applicationUrl" booking, c."updatedAt"::text "updatedAt",
+      coalesce(CASE WHEN p."communitySlug"=c."communitySlug" THEN nullif(trim(p."contactEmail"),'') END, nullif(trim(c."contactEmail"),'')) email,
       (p."communitySlug" IS DISTINCT FROM c."communitySlug" AND p.id IS NOT NULL) AS "wrongArea",
       CASE WHEN p."communitySlug"=c."communitySlug" THEN p.name END AS provider,
       CASE WHEN p."communitySlug"=c."communitySlug" THEN p.id END AS "providerKey",
@@ -202,6 +208,7 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
     trackedCorrections(scope),
   ]);
   const findings: Finding[] = [];
+  const questions: CampQuestions[] = [];
   let observed = 0;
   for (const row of rows) {
     const { id, name, area } = row;
@@ -224,6 +231,7 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
         group, timing,
         hint: kind === 'address' ? hint : undefined,
         hasSnapshot: kind === 'address' && row.hasSnapshot || undefined,
+        withhold: kind === 'address' && !streetAddress(row.address) ? row.updatedAt : undefined,
       });
     };
     const notesFor = (kind: Kind, offered: boolean) => {
@@ -244,9 +252,15 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
     if (row.wrongArea) add('provider', 'Provider belongs to another community', website);
     else if (row.generic) add('provider', 'Check provider name “' + row.provider + '”', website);
     else if (row.unlinked) add('provider', 'No provider linked', website);
-    if (row.type !== 'VIRTUAL' && pendingVenue(name, row.description, row.address)) add('venue', 'Venue to be announced', website);
+    const pending = row.type !== 'VIRTUAL' && pendingVenue(name, row.description, row.address);
+    if (pending) add('venue', 'Venue to be announced', website);
     const gaps = gapsById.get(id)!;
     const correction = corrections.get(id);
+    // A venue staff already checked needs approval, not another question.
+    const ask = correction ? undefined : venueQuestion(gaps, pending, row, year);
+    const notes = (flags.get(id) ?? []).map((f) => ({ id: f.id, opened: f.opened, text: f.comment.trim() }));
+    if (ask || notes.length)
+      questions.push({ id, slug: row.slug, name, area, asks: ask ? [ask] : [], notes, email: row.email, timing, group });
     if (gaps.length && !correction) add('address', gaps.join(' · '), website);
     if (correction) {
       const fix = fixes.find(f => f.action === 'fill-venue');
@@ -278,7 +292,7 @@ export async function catalogFindings(scope?: string[], year = summerYear(new Da
         );
     }
   }
-  return { findings, total: rows.length, observed };
+  return { findings, questions, total: rows.length, observed };
 }
 
 async function openFlags(campIds: string[]) {

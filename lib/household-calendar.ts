@@ -6,6 +6,7 @@
 import { calendarSessionTitle, exclusiveEndDate } from './calendar-dates';
 import { safeExternalHref } from './admin/safe-url';
 import { publicAddress } from './public-availability';
+import { mappableAddress } from './venue';
 import type { HouseholdCalendarRow } from './household-repository';
 
 const escape = (text: string) => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n?|\n/g, '\\n');
@@ -26,7 +27,7 @@ export function householdIcs(rows: HouseholdCalendarRow[], opts: { labels: boole
       `DTSTART;VALUE=DATE:${s.startDate.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${exclusiveEndDate(s.startDate, s.endDate)}`,
       `SUMMARY:${escape(calendarSessionTitle(row.name, { label: s.label, startTime: s.startTime, endTime: s.endTime }) + who)}`,
       `DESCRIPTION:${escape(`Planned in CampFit. Confirm dates, hours and enrollment with the provider.\nDetails: ${opts.origin}/c/${row.communitySlug}/camps/${row.slug}`)}`,
-      ...(publicAddress(row.address) ? [`LOCATION:${escape(publicAddress(row.address))}`] : []), ...(website ? [`URL:${website}`] : []),
+      ...(mappableAddress(publicAddress(row.address)) ? [`LOCATION:${escape(mappableAddress(publicAddress(row.address)))}`] : []), ...(website ? [`URL:${website}`] : []),
       'TRANSP:TRANSPARENT', 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');

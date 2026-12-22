@@ -20,6 +20,7 @@ import {
   Rocket,
   UserSearch,
   ExternalLink,
+  EyeOff,
   Globe,
   Hourglass,
   Link2,
@@ -40,7 +41,8 @@ import { areaName } from '@/lib/communities';
 import { safeExternalHref } from '@/lib/admin/safe-url';
 import type { VenueSnapshotResult } from '@/lib/admin/venue-snapshot';
 import { checkVenueSnapshot } from './venue-snapshot-action';
-import { applyFix } from '../catalog-actions';
+import { WITHHELD_VENUE } from '@/lib/venue';
+import { applyFix, markWithheld } from '../catalog-actions';
 import { checkLinks } from '../camps/[campId]/check-links';
 
 const groups = {
@@ -130,7 +132,7 @@ function DateChip({ mark, Icon, label }: { mark: DateMark; Icon: typeof Globe; l
 }
 
 /** Next opening and session, in the camp's own zone. */
-function Dates({ timing, name }: { timing?: FindingTiming; name: string }) {
+export function Dates({ timing, name }: { timing?: FindingTiming; name: string }) {
   if (!timing) return null;
   return (
     <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={'Dates for ' + name}>
@@ -225,6 +227,19 @@ function FindingRow({ f }: { f: Finding }) {
               }
             })}>
               <ScanSearch size={14} aria-hidden /> Check saved page
+            </button>
+          )}
+          {f.withhold && (
+            <button
+              type="button"
+              className={tool}
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm('Has the provider said it shares this location only after enrollment? Families will see “' + WITHHELD_VENUE + '”.'))
+                  run(async () => outcome[(await markWithheld(f.id, f.withhold)).status]);
+              }}
+            >
+              <EyeOff size={14} aria-hidden /> Private location
             </button>
           )}
           {source && (
@@ -358,7 +373,7 @@ function ProviderGroup({ name, camps, findings }: { name: string; camps: number;
   );
 }
 
-export function CatalogPanel({ report }: { report: Awaited<ReturnType<typeof catalogFindings>> }) {
+export function CatalogPanel({ report }: { report: Omit<Awaited<ReturnType<typeof catalogFindings>>, 'questions'> }) {
   const [kind, select] = useState<Filter>(null);
   const [limit, setLimit] = useState(25);
   useEffect(() => {

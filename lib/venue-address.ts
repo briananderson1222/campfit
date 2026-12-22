@@ -70,6 +70,8 @@ export function addressIssues(row: VenueRecord): AddressIssue[] {
   const address = row.address?.trim() ?? '';
   const placeholder = addressPlaceholder(address);
   if (pendingVenue(row.name, row.venueNote ?? null, address)) add('pending', 'Venue to be announced');
+  // A private location is a complete answer, so there is nothing to check.
+  else if (placeholder === 'withheld') return issues;
   else if (placeholder === 'multiple') add('multiple', 'Several sites in one listing');
   else if (placeholder === 'note') add('missing', 'Address is a note, not a venue');
   else if (placeholder === 'mailing') add('name', 'Mailing address only');

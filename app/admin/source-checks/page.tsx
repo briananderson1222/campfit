@@ -1,4 +1,5 @@
 import { CatalogPanel } from './catalog-panel';
+import { QuestionsPanel } from './questions-panel';
 import { catalogFindings } from '@/lib/admin/catalog-checks';
 import { CheckList } from './check-list';
 import { Foothills } from '@/components/foothills';
@@ -29,11 +30,12 @@ export default async function SourceChecksPage({
     'inline-flex min-h-11 gap-1 items-center justify-center rounded-xl border border-current/25 px-2 sm:px-4 font-semibold hover:bg-pine-100/50 dark:hover:bg-pine-400/10';
   const navLink =
     'inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-pine-700 hover:underline';
-  const [camp, history, report] = await Promise.all([
+  const [camp, history, catalog] = await Promise.all([
     issues[index] ? reviewForIssue(issues[index]) : null,
     sourceHistory(scope),
     campId ? null : catalogFindings(scope),
   ]);
+  const { questions = [], ...report } = catalog ?? {};
   return (
     <div className={styles.workspace + ' ' + styles.landscape}>
       <header className={styles.banner}>
@@ -100,7 +102,8 @@ export default async function SourceChecksPage({
         </div>
       </header>
       <div className={styles.body}>
-        {report && <CatalogPanel report={report} />}
+        {catalog && <CatalogPanel report={report as Omit<typeof catalog, 'questions'>} />}
+        <QuestionsPanel questions={questions} />
         {!camp && campId ? (
           <div className="glass-panel p-5">
             <h2 className="font-bold">This listing has no open source check</h2>

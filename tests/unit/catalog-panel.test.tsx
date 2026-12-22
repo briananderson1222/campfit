@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { Finding } from '@/lib/admin/catalog-checks';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
-vi.mock('@/app/admin/catalog-actions', () => ({ applyFix: vi.fn() }));
+vi.mock('@/app/admin/catalog-actions', () => ({ applyFix: vi.fn(), markWithheld: vi.fn() }));
 vi.mock('@/app/admin/camps/[campId]/check-links', () => ({ checkLinks: vi.fn() }));
 
 const checkSaved = vi.fn();
