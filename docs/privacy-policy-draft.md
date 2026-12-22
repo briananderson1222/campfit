@@ -94,14 +94,9 @@ listing.
   language preference (English or Spanish).
 - **Theme preference.** Your light/dark theme choice is stored in your browser's
   local storage, not sent to us.
-- **Hosting logs.** CampFit is hosted on **Vercel**. Like most web hosts, Vercel
-  processes standard request data (such as IP address and browser type) to serve
-  and secure the site.
-- **Analytics.** We use **Vercel Web Analytics** and **Vercel Speed Insights**,
-  privacy-focused tools that measure aggregate page views and site performance
-  (Web Vitals such as loading and responsiveness). Both are designed to be
-  **cookieless** and do not use cross-site tracking cookies or build advertising
-  profiles of visitors.
+- **Hosting logs.** Traffic to CampFit passes through **Cloudflare**, which
+  processes standard request data (such as IP address and browser type) to
+  deliver and secure the site.
 
 ### 2.8 Information we do NOT collect today
 To be transparent: our database schema contains optional fields for a phone
@@ -147,7 +142,7 @@ only for the purposes above. Each is bound by its own privacy commitments:
 | [Stripe](https://stripe.com/privacy) | Payment processing (Premium) | Your email, CampFit account ID, and card details you enter on Stripe |
 | [Resend](https://resend.com/legal/privacy-policy) | Email delivery | Email addresses, camp alert details and messages sent to CampFit |
 | [Google Analytics](https://policies.google.com/technologies/partner-sites) | Optional audience reporting | Browser identifiers, device details, request IP, public page address, campaign tags, linking page and actions after opt-in |
-| [Vercel](https://vercel.com/legal/privacy-policy) | Website hosting and cookieless Web Analytics | Standard request data (e.g., IP, browser) and aggregate analytics |
+| [Cloudflare](https://www.cloudflare.com/privacypolicy/) | Network delivery and security | Requests and responses as they pass through, including IP address and browser type |
 
 We also use AI providers (Anthropic, Google Gemini, and Z.AI) **only** to help
 gather and organize public information about camps for the directory. These
@@ -270,7 +265,7 @@ repository root. "Verified" = confirmed present in the codebase as described on
 | 17 | Supabase sets secure session cookies to keep you signed in | `lib/supabase/server.ts` (cookie get/set); `proxy.ts` (`response.cookies.set`, `getUser()`) | Yes |
 | 18 | Non-tracking language cookie ("lang") | `lib/i18n/lang-context.tsx` (`COOKIE_NAME = "lang"`, SameSite=Lax) | Yes |
 | 19 | Theme preference stored in browser local storage, not sent to us | `app/layout.tsx` (`next-themes` ThemeProvider); next-themes uses localStorage | Yes |
-| 20 | Hosted on Vercel; Vercel Cron for notifications | `vercel.json` (crons → `/api/cron/notify`); deployment domain camp.fit | Yes |
+| 20 | Served through Cloudflare; notifications started by GitHub Actions | `Dockerfile`; `.github/workflows/notify.yml`; domain camp.fit | Yes |
 | 21 | Cookieless Web Analytics | `components/site-metrics.tsx` | Yes |
 | 22 | Speed Insights | `components/site-metrics.tsx` | Yes |
 | 23 | Optional GA4 with browser consent and no ad personalization | `components/audience.tsx`, `tests/admin-browser/audience.spec.ts` | Only after administrator setup and visitor opt-in |

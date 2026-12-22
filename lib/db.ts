@@ -53,3 +53,9 @@ export function getPool(): Pool {
   }
   return global._pgPool;
 }
+
+/** Whether the database answers within five seconds. For the uptime check. */
+export async function databaseAnswers(): Promise<boolean> {
+  const ping = { text: 'SELECT 1', query_timeout: 5000 };
+  return getPool().query(ping).then(() => true, () => false);
+}

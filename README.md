@@ -19,7 +19,7 @@ public directory. The canonical production domain is **https://camp.fit**.
 - **Email**: Resend
 - **Ingestion**: an LLM-driven, schema-directed extraction pipeline built on [`@kontourai/traverse`](https://www.npmjs.com/package/@kontourai/traverse) — there are no per-site CSS-selector scrapers. See `docs/traverse-ingestion.md`.
 - **Testing**: Vitest (unit/integration) and Playwright (browser/E2E)
-- **Hosting**: Vercel
+- **Hosting**: a Docker image that runs on any container host, behind Cloudflare. Host-specific settings live in `lib/host.ts`.
 
 ## Getting started
 
@@ -96,10 +96,12 @@ a guide to the current architecture.
   Vitest, admin verification and browser checks on pull requests and pushes
   to main. Each database job uses a fresh, local PostgreSQL 16 cluster from
   the Ubuntu runner image. The hosted Survey browser proof is manual.
-- **Deploy** (`.github/workflows/deploy.yml`): on push to `main`, builds and
-  deploys the production build to Vercel.
+- **Deploy** (`.github/workflows/deploy.yml`): on push to `main`,
+  migrates the database, publishes the production image and waits for camp.fit
+  to serve it. The server and its setup are in the private `campfit-infra` repo.
+- **Notifications** (`notify.yml`) and **Uptime** (`uptime.yml`) call camp.fit on a schedule.
 - **Scrape** (`.github/workflows/scrape.yml`): runs the traverse ingestion
-  pipeline weekly (Mondays 6am UTC) and triggers a Vercel revalidation.
+  pipeline weekly (Mondays 6am UTC).
 
 See `SETUP_CHECKLIST.md` for the manual one-time setup (OAuth, Stripe,
 Resend, GitHub Actions secrets, etc.).

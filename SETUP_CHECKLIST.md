@@ -2,7 +2,7 @@
 
 ## ✅ Done Automatically
 - Supabase DB schema + 158 camps seeded
-- Vercel deployment (https://camp.fit)
+- Container release to https://camp.fit
 - Auth (email signup/login working)
 - Saves, dashboard, calendar all live
 
@@ -22,7 +22,7 @@ Full behavior and checks: [docs/billing.md](docs/billing.md). Prove every step i
 1. Create a Product "CampFit Premium" with a monthly recurring price (licensed, every 1 month). Confirm the amount in Stripe; the app reads and shows Stripe's price and never sets one.
 2. In Checkout settings, turn on **Limit customers to one subscription**. Configure the customer portal: payment method updates, invoice history and cancellation at period end.
 3. Add a webhook endpoint `https://camp.fit/api/stripe/webhook` for: `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`. Copy its signing secret.
-4. Add to Vercel → Settings → Environment Variables (Production), then redeploy:
+4. Add to the server settings (`private/app.env`, see `campfit-infra/production`), then recreate the app:
    - `STRIPE_SECRET_KEY` (`sk_live_...`; a restricted key also works with write access to Customers, Checkout Sessions, Customer portal, and read access to Subscriptions, Prices, Payment Intents and Disputes)
    - `STRIPE_PRICE_ID` = the monthly price ID
    - `STRIPE_WEBHOOK_SECRET` = the signing secret
@@ -34,15 +34,15 @@ Full behavior and checks: [docs/billing.md](docs/billing.md). Prove every step i
 1. Create account at [resend.com](https://resend.com)
 2. Add and verify your sending domain (or use Resend's free onboarding domain for testing)
 3. Create an API key
-4. Add to Vercel:
+4. Add to the server settings:
    - `RESEND_API_KEY` = your API key
    - `RESEND_FROM_EMAIL` = `CampFit <notifications@yourdomain.com>`
 
 ### 4. Cron security
-- Add to Vercel: `CRON_SECRET` = any long random string (e.g. run `openssl rand -hex 32`)
+- Add to the server settings and to the GitHub Actions secrets: `CRON_SECRET` = any long random string (e.g. run `openssl rand -hex 32`)
 
-### 5. After adding all Vercel env vars
-- Redeploy once: `vercel --prod`
+### 5. After changing server settings
+- Recreate the app so it reads them (`campfit-infra/production/README.md`)
 
 ---
 
@@ -66,20 +66,15 @@ Full behavior and checks: [docs/billing.md](docs/billing.md). Prove every step i
    - `RESEND_API_KEY`
    - `STRIPE_SECRET_KEY`
    - `STRIPE_WEBHOOK_SECRET`
-   - `VERCEL_REVALIDATE_URL`
 4. Add Actions variables:
    - `NEXT_PUBLIC_APP_URL`
    - `RESEND_FROM_EMAIL`
    - `STRIPE_PRICE_ID`
-   - `VERCEL_PROJECT_ID`
-   - `VERCEL_ORG_ID`
-5. Add deploy secret:
-   - `VERCEL_TOKEN`
-6. CI runs validation, crawler and Survey proofs, Vitest, a production build, admin verification and browser checks on pull requests and pushes to main. Each database job uses its own disposable PostgreSQL 16 cluster on the runner, initialized from the SQL migrations. Run the hosted Survey browser proof only when a live decision is intended.
-7. `Deploy` runs on pushes to `main` and deploys the production build to Vercel
-8. The scraper runs every Monday at 6am UTC automatically (`scrape.yml`), running the full traverse ingestion pipeline against every registered source
-9. To test locally: `npm run scrape:dry` (no DB writes)
-10. To add a new camp source, register it in `lib/ingestion/sources.ts` (`INGESTION_SOURCES`) — there are no per-site scraper files anymore; every source is fetched and extracted the same way via the traverse pipeline (see `docs/traverse-ingestion.md`)
+5. CI runs validation, crawler and Survey proofs, Vitest, a production build, admin verification and browser checks on pull requests and pushes to main. Each database job uses its own disposable PostgreSQL 16 cluster on the runner, initialized from the SQL migrations. Run the hosted Survey browser proof only when a live decision is intended.
+6. `Deploy` runs on pushes to `main`, publishes the production image to GitHub Packages and waits for camp.fit to serve it
+7. The scraper runs every Monday at 6am UTC automatically (`scrape.yml`), running the full traverse ingestion pipeline against every registered source
+8. To test locally: `npm run scrape:dry` (no DB writes)
+9. To add a new camp source, register it in `lib/ingestion/sources.ts` (`INGESTION_SOURCES`) — there are no per-site scraper files anymore; every source is fetched and extracted the same way via the traverse pipeline (see `docs/traverse-ingestion.md`)
 
 ---
 

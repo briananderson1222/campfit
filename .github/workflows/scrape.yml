@@ -293,10 +293,3 @@ jobs:
           PGDATABASE: ${{ secrets.PGDATABASE }}
           PGUSER: ${{ secrets.PGUSER }}
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
-
-      - name: Trigger Vercel revalidation
-        if: (inputs.operation == 'sources' || github.event.schedule == '0 6 * * 1') && !inputs.dry_run
-        env:
-          REVALIDATE_URL: ${{ secrets.VERCEL_REVALIDATE_URL }}
-        run: |
-          if [[ -n "$REVALIDATE_URL" ]]; then curl -fsS -o /dev/null -X POST "$REVALIDATE_URL"; fi

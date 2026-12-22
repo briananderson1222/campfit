@@ -121,7 +121,7 @@ Staff flags replace the old Maintenance list. Closing a flag only changes the no
 
 The screen inventory is a rendering check. The action rows describe the workflows actually exercised. Opening a page alone does not verify every action on it.
 
-Production releases run through **Deploy** on main. Git previews remain available on feature branches. Deploy serializes releases and checks main before database changes and again before publishing. The migration job uses session mode on the shared Supabase pooler so the database lock stays on the same connection. If another migration holds the lock, inspect the active job before retrying. Leave the lock in place.
+Production releases run through **Deploy** on main. It publishes a container image that the camp.fit server picks up within about a minute, and it fails if camp.fit does not serve the new version. Deploy serializes releases and checks main before database changes and again before publishing. The migration job uses session mode on the shared Supabase pooler so the database lock stays on the same connection. If another migration holds the lock, inspect the active job before retrying. Leave the lock in place.
 
 **Production Smoke** compares the Denver directory’s `X-CampFit-Revision` header with the deployed commit. The signed-in check covers the Email delivery panel, corrections, the season’s AI source counts, crawl coverage and the Survey fixture. It blocks writes after login. The mail check reads the alert summary and setup indicators without sending a message. A passing test does not establish inbox delivery. The local tests use disposable records for submissions and decisions.
 
@@ -208,8 +208,7 @@ time can mean that two source cells disagree. Leave it unset until confirmed.
 ### Operator checks
 
 Reserve the `ops/` branch prefix for one-off data checks and maintenance jobs.
-Vercel skips automatic deployments for those branches to conserve the daily quota.
-Use a regular feature branch for changes that need a web preview.
+Feature branches have no web preview. Use the private dev site.
 
 In GitHub Actions, choose **Camp directory refresh and weekly sources**, select main and leave **Dry run** enabled first. Read the operation summary in the job log. The workflow defaults to a read-only report.
 
