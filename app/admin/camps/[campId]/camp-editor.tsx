@@ -1,6 +1,7 @@
 'use client';
 
 import { safeExternalHref } from '@/lib/admin/safe-url';
+import { CareHours } from './care-hours';
 import { SeasonOption } from './season-option';
 import { sessionAgesLabel } from '@/lib/session-ages';
 import { MorePages } from './more-pages';
@@ -57,7 +58,7 @@ interface Camp {
   fieldTimeline?: Record<string, FieldTimeline>;
   createdAt: string; updatedAt: string;
   ageGroups: AgeGroup[];
-  schedules: { hoursGuide?: { note: string } | null; hoursSource?: string; hoursVersion?: string; hoursObserved?: string; id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null; minGrade?: number | null; maxGrade?: number | null; minAge?: number | null; maxAge?: number | null }[];
+  schedules: { hoursGuide?: { note: string } | null; hoursSource?: string; hoursVersion?: string; hoursObserved?: string; id: string; label: string; startDate: string; endDate: string; startTime: string | null; endTime: string | null; earlyDropOff?: string | null; latePickup?: string | null; minGrade?: number | null; maxGrade?: number | null; minAge?: number | null; maxAge?: number | null }[];
   pricing: { scheduleId?:string|null; id: string; label: string; amount: number; unit: string }[];
 }
 
@@ -921,6 +922,8 @@ export function CampEditor({
           </div>
           <div className="space-y-1.5">
             {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules"/>}
+            {!camp.archivedAt && camp.schedules.length > 0 &&
+              <CareHours campId={camp.id} sessions={camp.schedules} verified={camp.dataConfidence === 'VERIFIED'}/>}
             {camp.schedules.map(s => (
               <div key={s.id} id={'schedule-' + s.id} className="scroll-mt-24 flex flex-wrap items-center gap-3 rounded-lg p-2 text-sm target:ring-2 target:ring-pine-500">
                 <span className="text-bark-500 dark:text-cream-400 font-medium w-36 shrink-0">{s.label || 'Session'}</span>
@@ -935,6 +938,9 @@ export function CampEditor({
                   <span className="block text-xs">Changing the name, dates or times removes this guidance.</span>
                 </span> : (s.startTime || s.endTime || camp.campType !== 'SLEEPAWAY') &&
                   <span className="text-sm">{s.startTime?.trim() || 'Start missing'} – {s.endTime?.trim() || 'End missing'}</span>}
+                {(s.earlyDropOff || s.latePickup) && <span className="text-xs">
+                  Care{s.earlyDropOff && ` from ${s.earlyDropOff}`}{s.latePickup && ` until ${s.latePickup}`}
+                </span>}
                 {!camp.archivedAt && <SeasonOption campId={camp.id} field="schedules" row={s}/>}
               </div>
             ))}

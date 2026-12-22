@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
 import { DirectoryConflict } from '@/lib/admin/directory-actions';
-import { editSeason } from '@/lib/admin/season-editor';
+import { editCareHours, editSeason } from '@/lib/admin/season-editor';
 
 export async function PATCH(req: Request, props: { params: Promise<{ campId: string }> }) {
   const { campId } = await props.params;
@@ -11,7 +11,8 @@ export async function PATCH(req: Request, props: { params: Promise<{ campId: str
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   if (!communitySlug) return NextResponse.json({ error: 'Camp unavailable.' }, { status: 404 });
   try {
-    await editSeason(campId, (await req.json().catch(() => null)) ?? {}, auth.access.email);
+    const body = (await req.json().catch(() => null)) ?? {};
+    await (body.field === 'care' ? editCareHours : editSeason)(campId, body, auth.access.email);
     return NextResponse.json({ ok: true });
   } catch (err) {
     if (err instanceof DirectoryConflict) return NextResponse.json({ error: err.message }, { status: 409 });
