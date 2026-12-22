@@ -1,3 +1,4 @@
+import { AdSettingsPanel } from '../ad-settings';
 import { AudienceSettings } from '../audience-settings';
 import { OperationChart } from '../operation-chart';
 import { Meter, OperationLinks, OperationSummary } from '../operation-summary';
@@ -39,11 +40,11 @@ export const dynamic = 'force-dynamic';
 export default async function AdminInsights({
   searchParams,
 }: {
-  searchParams: Promise<{ analytics?: string; period?: string }>;
+  searchParams: Promise<{ ads?: string; analytics?: string; period?: string }>;
 }) {
   const auth = await requireAdminAccess({ allowModerator: true });
   if ('error' in auth) return null;
-  const { analytics, period } = await searchParams;
+  const { ads, analytics, period } = await searchParams;
   const days = period === '1' ? 1 : period === '7' ? 7 : 30;
   // Moderators see only their assigned communities in every list and metric.
   const scope = auth.access.isAdmin ? undefined : auth.access.communities;
@@ -92,6 +93,7 @@ export default async function AdminInsights({
             ...(places ? [['Locations', 'places']] : []),
             ...(growth ? [['Growth', 'growth']] : []),
             ...(preview ? [['Registration preview', 'preview']] : []),
+            ...(auth.access.isAdmin ? [['Ads', 'ads']] : []),
             ...(alerts ? [['Email delivery', 'mail']] : []),
           ].map(([label, id]) => (
             <li key={id}>
@@ -328,6 +330,7 @@ export default async function AdminInsights({
       {places && <ListingGeography rows={places} />}
       {growth && <GrowthFunnels data={growth} />}
       {preview && <RegistrationPreview data={preview} signups={signups} />}
+      {auth.access.isAdmin && <AdSettingsPanel result={ads} />}
       {alerts && <MailStatus alerts={alerts} />}
     </div>
   );
