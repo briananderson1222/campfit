@@ -5,7 +5,7 @@ import { fetchDueFeeds, processAlerts } from '@/lib/session-availability-reposit
 
 /**
  * Authorized feed checks and reopened-session alerts. Separate from the
- * daily notify job and its secret, and not scheduled in vercel.json: add a
+ * daily notify job and its secret, and not scheduled anywhere: add a
  * schedule only after the hosting cadence and cost are confirmed
  * (docs/session-availability.md). 404 while ingestion and alerts are off.
  */

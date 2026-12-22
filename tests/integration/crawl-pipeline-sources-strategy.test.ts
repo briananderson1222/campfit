@@ -176,7 +176,7 @@ afterAll(async () => {
 
 describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (campfit#85 Wave 3)', () => {
   it('stops once before a sweep when hosted storage is unavailable', async () => {
-    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('CAMPFIT_ENV', 'production');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', undefined);
     await expect(runCrawlPipeline({
       triggeredBy: 'test:sweep-setup',

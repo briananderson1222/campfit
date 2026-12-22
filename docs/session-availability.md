@@ -47,7 +47,7 @@ A source needs the operator's **written permission** (where it is kept), a **nam
 
 1. Migration `065_session_availability.sql` (release step `scripts/deploy-invitations.ts` checks RLS and no `anon`/`authenticated` access).
 2. `INGEST=staff`, `AVAILABILITY=staff`. Add the source in Test, bind, import. Check camp pages on a phone and in Spanish.
-3. `INGEST=on` and schedule `/api/cron/session-availability` (Bearer secret) only after confirming hosting cadence and cost. Not in `vercel.json`.
+3. `INGEST=on` and schedule `/api/cron/session-availability` (Bearer secret) only after confirming hosting cadence and cost. Not scheduled today.
 4. Run at least two weeks. Read the tiles: runs ok, match failures, freshness, reopenings, staff checks, projected emails. No reopenings = accuracy unproven.
 5. `ALERTS=staff` with pilot accounts, still shadow. Compare projected sends with independent checks (plan P: 19 of 20).
 6. Activate the source, then `ALERTS_SEND=live`. Widen scope.

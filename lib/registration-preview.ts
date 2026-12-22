@@ -3,10 +3,11 @@
 // clock on every call and never written to an account, so it ends by itself on
 // Mar 1 and leaves tier, Stripe, referrals and saves exactly as they were.
 //
-// On: Vercel production (VERCEL_ENV=production), or a production build or
-// runtime with no VERCEL_ENV, unless it is private dev. CAMPFIT_REGISTRATION_PREVIEW
+// On: the live site (CAMPFIT_ENV=production). CAMPFIT_REGISTRATION_PREVIEW
 // set to 1 turns it on anywhere (tests, dev) and 0 turns it off anywhere.
 // Private dev stays off by default. Read at runtime, never build-inlined.
+
+import { isProduction } from './host';
 
 /** Jan 1 2027 00:00 in Denver (MST, UTC-7). Inclusive. */
 export const PREVIEW_START = '2027-01-01T07:00:00.000Z';
@@ -29,9 +30,7 @@ export function previewEnabled(): boolean {
   if (flag === '1') return true;
   if (flag === '0') return false;
   if (env('CAMPFIT_PRIVATE_DEV') === '1' || env('NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV') === '1') return false;
-  const vercel = env('VERCEL_ENV');
-  if (vercel) return vercel === 'production';
-  return env('NODE_ENV') === 'production';
+  return isProduction();
 }
 
 export function previewPhase(now: Date = new Date()): PreviewPhase {

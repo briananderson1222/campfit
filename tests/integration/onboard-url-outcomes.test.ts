@@ -290,7 +290,7 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
   });
 
   it('blocks hosted discovery before it can create placeholders without storage', async () => {
-    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('CAMPFIT_ENV', 'production');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', undefined);
     const res = await POST(postRequest({ url: 'https://example.org/programs' }));
     expect(res.status).toBe(503);

@@ -15,11 +15,6 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   });
   expect(activity.status()).toBe(204);
 
-  for (const name of ['insights','speed-insights']) {
-    const script = await page.request.get('/_vercel/'+name+'/script.js');
-    expect(script.ok()).toBe(true);
-    expect(script.headers()['content-type']).toContain('javascript');
-  }
   await expectOkNavigation(page, '/');
   await expect(page.getByRole('heading', { name: /find camps in/i })).toBeVisible();
 
@@ -466,10 +461,6 @@ function isIgnorableRequestFailure(request: Request) {
   const url = request.url();
   if (!isFirstPartyRequest(request)) return true;
   if (failure.includes('ERR_ABORTED') && url.includes('/_next/static/')) return true;
-  // A fast cross-page navigation can cancel a deferred analytics download.
-  // The exact script endpoints are checked independently before navigation.
-  if (failure.includes('ERR_ABORTED') && request.resourceType() === 'script' &&
-    /^\/_vercel\/(speed-)?insights\/script\.js$/.test(new URL(url).pathname)) return true;
   // A navigation cancels provider icons that are still downloading. The
   // directory check above fetches one icon and requires an image.
   if (failure.includes('ERR_ABORTED') && request.resourceType() === 'image' &&

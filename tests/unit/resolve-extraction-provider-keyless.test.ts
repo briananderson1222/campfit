@@ -26,7 +26,7 @@ describe("extraction provider resolution without an API key", () => {
   });
 
   it("loads the shipped registry when a serverless function has no config file in its working directory", () => {
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("CAMPFIT_ENV", "production");
     vi.stubEnv("ZAI_API_KEY", "fixture-only");
     vi.spyOn(process, "cwd").mockReturnValue("/no-checkout");
     expect(resolveExtractionProvider()).toMatchObject({ model: "glm-5.2", datumProvider: "zai" });

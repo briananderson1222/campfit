@@ -1,3 +1,4 @@
+import { visitorAddress } from '@/lib/host';
 import { createHash } from 'node:crypto';
 import { isParentRequest } from '@/lib/parent-request';
 import { createLimiter, readSignal } from '@/lib/insight-signals';
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
   if (rollout.mode !== 'on') return done;
   // A one-way, per-instance, per-day key. Never stored or logged.
   const day = new Date().toISOString().slice(0, 10);
-  const client = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() + '|' + (request.headers.get('user-agent') ?? '');
+  const client = visitorAddress(request.headers) + '|' + (request.headers.get('user-agent') ?? '');
   const key = createHash('sha256').update(salt + day + client).digest('base64url').slice(0, 22);
   const item = signal.kind === 'referral' ? signal.listing + '/' + signal.session : [signal.area, signal.week, signal.activity].join('/');
   if (!admit(key, signal.kind + ':' + item)) return done;

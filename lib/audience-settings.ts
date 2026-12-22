@@ -1,5 +1,6 @@
 import type { AdminAccess } from './admin/access';
 import { getPool } from './db';
+import { isProduction } from './host';
 
 export type Destination = { stream: string | null; version: number };
 
@@ -7,7 +8,7 @@ export type Destination = { stream: string | null; version: number };
 export function audienceHost(host: string | null) {
   return process.env.CAMPFIT_BROWSER_AUDIT === '1'
     ? host === '127.0.0.1:3198'
-    : host === 'camp.fit' && process.env.VERCEL_ENV === 'production';
+    : host === 'camp.fit' && isProduction();
 }
 
 export async function destination(): Promise<Destination | null> {

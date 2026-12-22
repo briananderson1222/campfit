@@ -336,9 +336,6 @@ test('empty browser posts count once in public activity and honor opt-outs', asy
   await traffic.getByRole('link', { name: 'Last 30 days' }).click();
   await expect(page).toHaveURL(/\/admin\/insights\?period=30#activity$/);
   await expect(traffic.getByRole('heading', { name: 'Public activity' })).toBeInViewport();
-  await expect(traffic.getByRole('link', { name: /Open Vercel Web Analytics/ })).toHaveAttribute(
-    'href', 'https://vercel.com/briananderson1222-2849s-projects/camp.fit/analytics',
-  );
   await expect(traffic).toContainText('50% of 2 searches returned no camps.');
   await expect(traffic.locator('dl > div').filter({ hasText: 'Successful saves' }).locator('dd')).toHaveText('1');
   await expect(traffic.locator('dl > div').filter({ hasText: 'Provider clicks' }).locator('dd')).toHaveText('1');
@@ -3204,7 +3201,6 @@ test('local search and provider clicks count once per milestone and send no sear
   });
   const events: string[] = [];
   const unexpected: string[] = [];
-  await page.route('**/_vercel/**', route => route.fulfill({status:204}));
   await page.route('**/api/activity**', async route => {
     const request = route.request();
     const headers = await request.allHeaders();

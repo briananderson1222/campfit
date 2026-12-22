@@ -3,8 +3,8 @@
  *
  * Uses individual connection params to avoid URL-parsing issues with
  * special characters in the password. In development, reuses a global
- * pool across hot-reloads. In production (Vercel), creates a new pool
- * per cold-start.
+ * pool across hot-reloads. In production, creates one pool per server
+ * process.
  */
 
 import { Pool } from "pg";
@@ -33,7 +33,7 @@ export function createPool(config = resolvePgConfig()): Pool {
     // Keep small — Supabase free tier has a 60-connection limit.
     // A singleton is used globally so this is the max for the whole process.
     max: 3,
-    idleTimeoutMillis: process.env.VERCEL ? 5000 : 30000,
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
   });
   // pg removes idle connections when the upstream pooler closes them.
