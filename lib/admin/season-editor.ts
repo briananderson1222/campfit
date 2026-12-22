@@ -26,7 +26,8 @@ async function refreshAfterEdit(client: PoolClient, campId: string) {
 }
 
 const SESSION_TIME_COLUMNS = ['startTime', 'endTime', 'earlyDropOff', 'latePickup'] as const;
-export type SessionTimes = Partial<Record<(typeof SESSION_TIME_COLUMNS)[number], string>>;
+type CareTimes = { earlyDropOff?: string | null; latePickup?: string | null };
+export type SessionTimes = { startTime?: string; endTime?: string } & CareTimes;
 
 /**
  * Staff-approved daily times for existing sessions (provider season updates,
@@ -48,7 +49,8 @@ export async function applyLockedSessionTimes(
   for (const { id, values } of sessions) {
     const keys = Object.keys(values);
     if (!keys.length || keys.some((k) => !(SESSION_TIME_COLUMNS as readonly string[]).includes(k)) ||
-        Object.values(values).some((v) => typeof v !== 'string' || canonicalTime(v) !== v))
+        Object.entries(values).some(([k, v]) =>
+          v === null ? k !== 'earlyDropOff' && k !== 'latePickup' : typeof v !== 'string' || canonicalTime(v) !== v))
       throw new DirectoryConflict('Only canonical session times can be applied.');
     const { rows: [old] } = await client.query(
       `SELECT * FROM "CampSchedule" WHERE id=$1 AND "campId"=$2 AND "archivedAt" IS NULL FOR UPDATE`, [id, campId],
@@ -74,6 +76,61 @@ export async function applyLockedSessionTimes(
   await clearApprovedPageFingerprints(client, campId, ['schedules']);
   await client.query('UPDATE "Camp" SET "updatedAt"=now() WHERE id=$1', [campId]);
   await refreshAfterEdit(client, campId);
+}
+
+/**
+ * Set or clear before and after care on several of a camp's sessions at once.
+ * Care must fall outside the regular day. Sessions that already match are left
+ * alone, so they keep their verification.
+ */
+export async function editCareHours(campId: string, input: Record<string, unknown>, actor: string) {
+  const chosen = input.sessions;
+  if (!Array.isArray(chosen) || !chosen.length || chosen.length > 300 ||
+      chosen.some((s) => typeof s?.id !== 'string' || typeof s?.version !== 'string'))
+    throw new DirectoryConflict('Choose at least one session.');
+  const time = (value: unknown) => {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = canonicalTime(value);
+    if (!parsed) throw new DirectoryConflict('Enter care times with AM or PM, or leave them blank.');
+    return parsed;
+  };
+  const care = { earlyDropOff: time(input.earlyDropOff), latePickup: time(input.latePickup) };
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await lockCampForClaimWrites(client, campId);
+    const { rows } = await client.query<{ id: string; version: string; startTime: string | null; endTime: string | null } & Required<CareTimes>>(
+      `SELECT s.id,s.xmin::text version,s."startTime",s."endTime",s."earlyDropOff",s."latePickup"
+       FROM "CampSchedule" s JOIN "Camp" c ON c.id=s."campId"
+       WHERE s."campId"=$1 AND s.id=ANY($2::text[]) AND s."archivedAt" IS NULL AND c."archivedAt" IS NULL FOR UPDATE OF s`,
+      [campId, chosen.map((s) => s.id)],
+    );
+    const versions = new Map(chosen.map((s) => [s.id, s.version]));
+    if (rows.length !== versions.size || rows.some((r) => versions.get(r.id) !== r.version))
+      throw new DirectoryConflict('A session changed. Refresh before saving care hours.');
+    const minutes = (value: string | null) => (value && canonicalTime(value) ? minutesOfCanonical(canonicalTime(value)!) : null);
+    const [early, late] = [minutes(care.earlyDropOff), minutes(care.latePickup)];
+    for (const row of rows) {
+      const [start, end] = [minutes(row.startTime), minutes(row.endTime)];
+      if ((early !== null && late !== null && early >= late) || (early !== null && start !== null && early >= start) ||
+          (late !== null && end !== null && late <= end))
+        throw new DirectoryConflict('Early drop-off must be before camp starts and late pickup after it ends.');
+    }
+    await applyLockedSessionTimes(
+      client,
+      campId,
+      rows
+        .filter((r) => r.earlyDropOff !== care.earlyDropOff || r.latePickup !== care.latePickup)
+        .map((r) => ({ id: r.id, values: care })),
+      { actor, method: 'manual-edit', notes: 'Care hours edited in Camp Data.' },
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 function validDay(s: unknown): s is string {
