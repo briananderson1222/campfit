@@ -1,3 +1,4 @@
+import { crawlsStart, inLine } from './crawl-queue';
 import axe from 'axe-core';
 import { expectCrawlFollowUp, expectMovedPrograms, expectRefreshFilters, openFindings } from '../refresh-controls';
 import { expectMailPanel } from '../mail-panel';
@@ -1765,7 +1766,8 @@ test('moderators can retry a failed extraction and see when the review queue cha
   await expect(page.locator('#schedules')).toBeInViewport();
   await page.goBack();
   await expect(next).toBeVisible();
-  await page.route('**/api/admin/camps/paint/crawl', route => route.fulfill({ json: { runId: 'full-retry' } }));
+  await crawlsStart(page);
+  await page.route('**/api/admin/camps/paint/crawl', route => route.fulfill(inLine('full-retry')));
   const [request] = await Promise.all([page.waitForRequest('**/api/admin/camps/paint/crawl'),button(page,'Recrawl').click()]);
   expect(request.postDataJSON()).toEqual({failedRunId:'failed',websiteUrl:'https://arts.example/paint',fullRecrawl:true});
   await expect(main.getByRole('link',{name:'Follow retry'})).toHaveAttribute('href','/admin/crawls?runId=full-retry');
@@ -1842,7 +1844,8 @@ test('repair a broken link, correct a rejected edit and follow the retry without
   await expect(retry).toBeEnabled();
   expect((await db.query(`SELECT "websiteUrl" FROM "Camp" WHERE id='print'`)).rows[0].websiteUrl).toBe('https://arts.example/camps');
   expect((await db.query(`SELECT * FROM "CampChangeLog" WHERE "campId"='print' AND "fieldName"='websiteUrl'`)).rowCount).toBe(1);
-  await page.route('**/api/admin/camps/print/crawl', route => route.fulfill({ json: { runId: 'retry-print' } }));
+  await crawlsStart(page);
+  await page.route('**/api/admin/camps/print/crawl', route => route.fulfill(inLine('retry-print')));
   await retry.click();
   await expect(main.getByRole('link', { name: 'Follow retry' })).toHaveAttribute('href', '/admin/crawls?runId=retry-print');
 });
@@ -2185,9 +2188,10 @@ test('repairing a date check source explains why it leaves the filtered list', a
   await login(page, 'moderator', '/admin/source-checks?campId=day');
   await expect(page.getByRole('button', {name:'Full recrawl'})).toBeEnabled();
   let request;
+  await crawlsStart(page);
   await page.route('**/api/admin/camps/day/crawl', async route => {
     request = route.request().postDataJSON();
-    await route.fulfill({ json: { runId: 'day-check' } });
+    await route.fulfill(inLine('day-check'));
   });
   await page.getByRole('button', {name:'Check dates without AI'}).click();
   await expect(page.getByRole('link', {name:'Follow retry'})).toBeVisible();
@@ -3623,13 +3627,14 @@ test('moderator checks a provider, returns from the editor, corrects, defers and
     await expect(main.getByText('Is this camp still offered?')).toBeVisible();
     await expect(main.getByText(/None of the 5/)).toBeVisible();
     await expect(main.getByRole('link', { name: 'Open provider' })).toHaveAttribute('target', '_blank');
+    await crawlsStart(page);
     await page.route('**/api/admin/camps/apple/crawl', (route) => {
       expect(route.request().postDataJSON()).toEqual({
         failedRunId: 'garden-run',
         websiteUrl: 'https://garden.example/summer',
         fullRecrawl: true,
       });
-      return route.fulfill({ json: { runId: 'sample-run' } });
+      return route.fulfill(inLine('sample-run'));
     });
     await main.getByRole('button', { name: 'Recrawl now' }).click();
     await expect(main.getByRole('link', { name: 'Follow retry' })).toHaveAttribute(

@@ -73,6 +73,22 @@ jobs:
       - name: Start it and check its redirects
         run: bash scripts/check-container.sh "$IMAGE:$GITHUB_SHA"
 
+      - name: Build the crawl worker
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKER: ghcr.io/${{ github.repository }}-worker
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # Packages and the browser: built once for each lockfile.
+          base="$WORKER:base-$(cat Dockerfile.worker package.json pnpm-workspace.yaml pnpm-lock.yaml | sha256sum | cut -c1-16)"
+          if ! docker pull -q "$base"; then
+            docker build -f Dockerfile.worker --target base -t "$base" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+            for wait in 5 20 60; do docker push -q "$base" && break; sleep "$wait"; done
+          fi
+          docker build -f Dockerfile.worker --build-arg "BASE=$base" -t "$WORKER:$GITHUB_SHA" --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          # It must find its browser.
+          docker run --rm "$WORKER:$GITHUB_SHA" node -e "require('@playwright/test').chromium.launch().then(b => b.close()).then(() => console.log('browser opens'))"
+
       - name: Check main again before release
         run: bash scripts/check-release-head.sh
 
@@ -86,6 +102,9 @@ jobs:
           push "$IMAGE:$GITHUB_SHA"
           docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:production"
           push "$IMAGE:production"
+          # The worker after the site, so it never reads a queue older than itself.
+          docker tag "$IMAGE-worker:$GITHUB_SHA" "$IMAGE-worker:production"
+          push "$IMAGE-worker:production"
 
       - name: Wait for camp.fit to serve it
         run: |

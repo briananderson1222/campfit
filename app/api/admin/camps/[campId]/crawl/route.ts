@@ -1,16 +1,11 @@
-import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { manualDateRetryProgram } from '@/lib/admin/date-retry';
 import { summerYear } from '@/lib/types';
-import { after, NextResponse } from 'next/server';
-import { logAndMapPublicEgressError } from '@/lib/security/public-egress-error';
-import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { canRetryExtraction, getUncrawlableCamps } from '@/lib/admin/crawl-failure-repository';
 import { getCampCommunitySlug } from '@/lib/admin/community-access';
-import { CrawlSchemaOutdatedError, getCampCrawlTarget } from '@/lib/admin/crawl-repository';
-import { queueBrowserCrawl } from '@/lib/admin/browser-crawl';
-
-export const maxDuration = 300;
+import { getCampCrawlTarget } from '@/lib/admin/crawl-repository';
+import { queueStaffCrawl } from '@/lib/admin/staff-crawl';
 
 export async function POST(req: Request, props: { params: Promise<{ campId: string }> }) {
   const params = await props.params;
@@ -54,58 +49,14 @@ export async function POST(req: Request, props: { params: Promise<{ campId: stri
   if (body.datesOnly && !match) {
     return NextResponse.json({ error: 'Program changed. Reload the failure queue.' }, { status: 409 });
   }
-  // This camp's pages need a browser, which this server cannot run. The
-  // browser crawler on GitHub reads it; the button follows the request.
-  if (camp.requiresRender) {
-    const browser = await queueBrowserCrawl({
-      campIds: [camp.id], actor: auth.access.email,
-      options: { forceExtract: !retry || fullRecrawl, ...(version ? { replaceReview: version } : {}) },
-    });
-    return NextResponse.json({ browser: { ...browser, count: 1 } }, { status: 202 });
-  }
-
-  let resolveRunId!: (id: string) => void;
-  let rejectRunId!: (err: Error) => void;
-  const runIdPromise = new Promise<string>((resolve, reject) => {
-    resolveRunId = resolve;
-    rejectRunId = reject;
-  });
-
-  // No browser here (Vercel). A camp that needs one was queued above.
-  const completion = runCrawlPipeline({
-    // Stopped at maxDuration wherever it is: leave time to log what was not reached.
-    finishBy: Date.now() + 270_000,
-    triggeredBy: auth.access.email,
-    trigger: 'MANUAL',
-    campIds: [params.campId],
-    model,
-    forceExtract: !retry || fullRecrawl,
-    replaceReview: version,
-    retryExtraction,
-    dateChecks: match ? { ids: new Set([camp.id]), captures: new Map() } : undefined,
-    retryUrls: retry ? new Map([[camp.id, camp.websiteUrl]]) : undefined,
-    onProgress: (event) => {
-      if (event.type === 'started') resolveRunId(event.runId);
+  const waiting = await queueStaffCrawl({
+    campIds: [camp.id], actor: auth.access.email,
+    options: {
+      forceExtract: !retry || fullRecrawl,
+      ...(model ? { model } : {}),
+      ...(version ? { replaceReview: version } : {}),
+      ...(retry ? { retry: { url: camp.websiteUrl, extraction: retryExtraction, dates: match } } : {}),
     },
-  }).catch(err => {
-    rejectRunId(err instanceof Error ? err : new Error(String(err)));
-    console.error('[camps/crawl] pipeline error:', err);
   });
-  // Keep the request alive on Vercel while the client follows the run by ID.
-  after(completion);
-
-  try {
-    const runId = await Promise.race([
-      runIdPromise,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Timed out waiting for crawl to start')), 5000)
-      ),
-    ]);
-    return NextResponse.json({ runId });
-  } catch (err) {
-    if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
-    // An operator-fixable setup fault: say what to do, not "request failed".
-    if (err instanceof CrawlSchemaOutdatedError) return NextResponse.json({ error: err.message }, { status: 500 });
-    return NextResponse.json({ error: logAndMapPublicEgressError('[camps/crawl] failed to start:', err) }, { status: 500 });
-  }
+  return NextResponse.json({ waiting }, { status: 202 });
 }

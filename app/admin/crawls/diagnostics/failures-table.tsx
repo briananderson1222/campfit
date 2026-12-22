@@ -560,9 +560,9 @@ export function FailuresTable({
                     setRetryingFor(row.campId);
                     setRowMessages((prev) => ({ ...prev, [row.campId]: '' }));
                     try {
-                      const runId = await retryCrawl(row.campId, row.latestRunId, savedUrl,
+                      const href = await retryCrawl(row.campId, row.latestRunId, savedUrl,
                         full ? 'full' : datesOnly ? 'dates' : 'default');
-                      setRetryRuns((prev) => ({ ...prev, [row.campId]: runId }));
+                      setRetryRuns((prev) => ({ ...prev, [row.campId]: href }));
                       setRowMessages((prev) => ({
                         ...prev,
                         [row.campId]: 'Open the retry to see progress.',
@@ -656,7 +656,7 @@ export function FailuresTable({
                     </div>
                     <div className="flex min-w-0 items-center gap-x-2 gap-y-1 flex-wrap sm:col-span-2 xl:col-span-1 xl:justify-end [&_a]:min-h-11 [&_button]:min-h-11 [&_button]:max-w-full [&_a]:max-w-full">
                       {retryRuns[row.campId] ? (
-                        <Link href={`/admin/crawls?runId=${retryRuns[row.campId]}`} className="btn-primary">
+                        <Link href={retryRuns[row.campId]} className="btn-primary">
                           Follow retry
                         </Link>
                       ) : row.pendingReview ? (

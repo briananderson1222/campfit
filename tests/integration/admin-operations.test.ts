@@ -4,7 +4,6 @@ import { beforeAll, afterAll, afterEach, expect, it, vi } from 'vitest';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { GET as me } from '@/app/api/me/route';
 import { POST as startCrawl } from '@/app/api/admin/crawl/start/route';
-import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { GET as status } from '@/app/api/admin/crawl/[runId]/status-json/route';
 import { PUT as replaceAges } from '@/app/api/admin/camps/[campId]/age-groups/route';
 import { PATCH as patchCamp } from '@/app/api/admin/camps/[campId]/route';
@@ -15,14 +14,6 @@ import { GET as preview } from '@/app/api/admin/crawl/preview/route';
 import { getRecentCrawlRuns } from '@/lib/admin/crawl-repository';
 import { getCommunitySummaries } from '@/lib/admin/community-repository';
 import { requireAdminAccess } from '@/lib/admin/access';
-
-vi.mock('next/server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('next/server')>(),
-  after: vi.fn(),
-}));
-vi.mock('@/lib/ingestion/crawl-pipeline', () => ({
-  runCrawlPipeline: vi.fn(async ({ onProgress }) => onProgress({ type: 'started', runId: 'retry' })),
-}));
 
 const actor = vi.hoisted(() => ({ id: 'operator', email: 'operator@campfit.test' }));
 vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => actor }));
@@ -111,10 +102,11 @@ it('retries across communities only when every target is assigned to the moderat
   expect((await startCrawl(request({ campIds: [] }))).status).toBe(400);
   expect((await startCrawl(request({ campIds: ['b', 'missing'] }))).status).toBe(403);
   expect((await startCrawl(request({ campIds: ['d', 'b', 'a'] }))).status).toBe(403);
-  expect(runCrawlPipeline).not.toHaveBeenCalled();
+  const queued = async () => (await getTestPool().query('SELECT camps, actor FROM "StaffCrawl"')).rows;
+  expect(await queued()).toEqual([]);
   const retry = await startCrawl(request({ campIds: ['d', 'b', 'd'] }));
-  expect(await retry.json()).toEqual({ runId: 'retry' });
-  expect(runCrawlPipeline).toHaveBeenCalledWith(expect.objectContaining({ campIds: ['d', 'b'] }));
+  expect(await retry.json()).toEqual({ waiting: { id: expect.any(String), count: 2 } });
+  expect(await queued()).toEqual([{ camps: ['d', 'b'], actor: 'mod@campfit.test' }]);
 });
 
 it('deduplicates concurrent correction retries without reopening decisions or swallowing new reports', async () => {

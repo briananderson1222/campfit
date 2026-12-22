@@ -1,3 +1,4 @@
+import { crawlsStart, inLine } from './crawl-queue';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/test-db';
 
@@ -322,9 +323,10 @@ test('asking for another crawl prepares only this review, waits for confirmation
     await login(page);
     await page.goto(`/admin/changes/${PROPOSAL}`);
     await expect(page.getByText(/^Crawl from Mar 12, 2026/)).toBeVisible();
+    await crawlsStart(page);
     await page.route(`**/api/admin/camps/*/crawl`, (route) => {
       starts.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
-      return route.fulfill({ json: { runId: 'chat-test-run' } });
+      return route.fulfill(inLine('chat-test-run'));
     });
     await page.route('**/api/admin/crawl/chat-test-run/status-json', (route) => route.fulfill({
       json: { status: 'COMPLETED', processedCamps: 1, totalCamps: 1, newProposals: 1, errorCount: 0 },

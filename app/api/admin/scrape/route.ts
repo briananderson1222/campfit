@@ -34,7 +34,7 @@
  * Crawl Monitor UI) for live progress mid-sweep, which this route never
  * offered pre-convergence.
  *
- * Note: Vercel serverless functions have a 10s default timeout.
+ * Note: some hosts stop a request after ten seconds unless told otherwise.
  * For long-running sweeps, use GitHub Actions (.github/workflows/scrape.yml)
  * instead. This route is best used for quick single-source dry runs.
  */
@@ -50,7 +50,7 @@ import { createInMemorySnapshotStore } from "@kontourai/traverse/fetch";
 import { crawlModel, CrawlSetupError } from "@/lib/ingestion/crawl-setup";
 import { runCrawlPipeline } from "@/lib/ingestion/crawl-pipeline";
 
-export const maxDuration = 60; // Vercel Pro allows up to 300s
+export const maxDuration = 60;
 
 function toResponseResult(r: TraversePipelineSourceResult) {
   return {
@@ -100,7 +100,7 @@ async function scrape(sources: typeof INGESTION_SOURCES, dryRun: boolean) {
   if (!dryRun) {
     const collected: TraversePipelineSourceResult[] = [];
     // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured
-    // here — this is a Vercel serverless route (see this file's own 10s
+    // here — the website has no browser (see also this file's own 10s
     // timeout note above), which cannot launch headless Chromium. A
     // `render: true` source swept from here fails closed with traverse's
     // typed `invalid-config` FetchError instead of a crash or a silent

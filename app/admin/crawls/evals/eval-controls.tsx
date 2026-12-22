@@ -11,16 +11,15 @@ type Props = {
   cases: { active: number; retired: number; reviewed: number; rules: number; applied: number };
   running: boolean;
   /** A run with pages left and no request reading them. */
-  waiting?: string;
 };
 
 const field = 'mt-1 block w-full rounded-lg border border-cream-300 bg-white px-2 py-2 text-sm font-normal dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200';
 
-export function EvalControls({ models, limits, maxCases, cases, running, waiting }: Props) {
+export function EvalControls({ models, limits, maxCases, cases, running }: Props) {
   const run = useAdminSave();
   const add = useAdminSave();
   const [added, setAdded] = useState('');
-  const { busy, begin } = useRunProgress(running, waiting);
+  const { busy, begin } = useRunProgress(running);
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

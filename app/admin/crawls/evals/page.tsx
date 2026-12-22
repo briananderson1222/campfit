@@ -27,7 +27,7 @@ export default async function ModelEvaluationsPage(props: { searchParams: Promis
   const chat = kind === 'chat';
   const runId = run && /^[0-9a-f-]{36}$/.test(run) ? run : undefined;
   const open = await unfinishedRun();
-  const progress = { running: !!open, waiting: open?.waiting ? open.id : undefined };
+  const progress = { running: !!open };
   return (
     <div className="space-y-4">
       <BackLink href="/admin/crawls">Crawl monitor</BackLink>
@@ -48,7 +48,7 @@ export default async function ModelEvaluationsPage(props: { searchParams: Promis
   );
 }
 
-type Shared = { runId?: string; progress: { running: boolean; waiting?: string } };
+type Shared = { runId?: string; progress: { running: boolean } };
 
 async function Crawler({ runId, progress }: Shared) {
   const overview = await evalOverview();

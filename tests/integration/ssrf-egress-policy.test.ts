@@ -33,22 +33,16 @@ import {
 import { logAndMapPublicEgressError, publicEgressError, UpstreamProviderError } from "@/lib/security/public-egress-error";
 
 const routeHarness = vi.hoisted(() => ({
-  error: new Error("unset route error"),
   queryResults: [] as Array<{ rows: unknown[] }>,
+  queries: [] as unknown[][],
   runCrawlPipeline: vi.fn(),
-}));
-
-// Route tests run outside Next's request context. The promise is already running.
-vi.mock('next/server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('next/server')>(),
-  after: vi.fn(),
 }));
 
 vi.mock("@/lib/ingestion/crawl-pipeline", () => ({
   runCrawlPipeline: (...args: unknown[]) => routeHarness.runCrawlPipeline(...args),
 }));
 vi.mock("@/lib/db", () => ({
-  getPool: () => ({ query: vi.fn(async () => routeHarness.queryResults.shift() ?? { rows: [] }) }),
+  getPool: () => ({ query: vi.fn(async (...args: unknown[]) => { routeHarness.queries.push(args); return routeHarness.queryResults.shift() ?? { rows: [] }; }) }),
 }));
 vi.mock("@/lib/admin/access", () => ({
   requireAdminAccess: vi.fn(async () => ({ access: { email: "admin@example.test", isAdmin: true, isModerator: false } })),
@@ -59,42 +53,22 @@ vi.mock("@/lib/admin/community-access", () => ({
   getCampIdsCommunitySlugs: vi.fn(async () => ["community"]),
 }));
 
-import { POST as crawlCamp } from "@/app/api/admin/camps/[campId]/crawl/route";
-import { POST as crawlProvider } from "@/app/api/admin/providers/[providerId]/crawl/route";
-import { POST as crawlStart } from "@/app/api/admin/crawl/start/route";
+import { readNextStaffCrawl } from "@/lib/admin/staff-crawl-worker";
 
 const resolver = (answers: Record<string, string[]>): EgressResolver => async (hostname) =>
   (answers[hostname] ?? []).map((address) => ({ address }));
 const oracle = (...responses: EgressResponseOracle["responses"]): EgressResponseOracle => ({ responses });
 
 describe("server egress URL policy threat matrix", () => {
-  it.each([
-    {
-      route: "camps/[campId]/crawl",
-      arrange: () => { routeHarness.queryResults = [{ rows: [{ id: "camp-1", websiteUrl: "https://safe.example" }] }, { rows: [] }]; },
-      invoke: () => crawlCamp(new Request("http://local.test", { method: "POST", body: "{}" }), { params: Promise.resolve({ campId: "camp-1" }) }),
-    },
-    {
-      route: "providers/[providerId]/crawl",
-      arrange: () => { routeHarness.queryResults = [{ rows: [{ id: "provider-1", crawlRootUrl: "https://safe.example", websiteUrl: null }] }, { rows: [{ id: "camp-1" }] }]; },
-      invoke: () => crawlProvider(new Request("http://local.test", { method: "POST", body: "{}" }), { params: Promise.resolve({ providerId: "provider-1" }) }),
-    },
-    {
-      route: "crawl/start",
-      arrange: () => { routeHarness.queryResults = [{ rows: [{ id: "camp-1", websiteUrl: "https://safe.example" }] }]; },
-      invoke: () => crawlStart(new Request("http://local.test", { method: "POST", body: JSON.stringify({ campIds: ["camp-1"] }) })),
-    },
-  ])("keeps secret-bearing failures out of the serialized $route response", async ({ arrange, invoke }) => {
-    const sentinel = `ROUTE_SECRET_${Math.random().toString(36).slice(2)}`;
-    routeHarness.error = new Error(sentinel);
-    routeHarness.runCrawlPipeline.mockImplementation(() => Promise.reject(routeHarness.error));
-    arrange();
+  it("keeps secret-bearing failures out of what staff see of a crawl", async () => {
+    const sentinel = `CRAWL_SECRET_${Math.random().toString(36).slice(2)}`;
+    routeHarness.runCrawlPipeline.mockRejectedValue(new Error(sentinel));
+    routeHarness.queryResults = [{ rows: [{ id: "request-1", camps: ["camp-1"], actor: "admin@example.test", options: {} }] }];
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const response = await invoke();
-    const serialized = await response.text();
-    expect(response.status).toBe(500);
-    expect(JSON.parse(serialized)).toEqual({ error: "Crawl request failed" });
-    expect(serialized).not.toContain(sentinel);
+    expect(await readNextStaffCrawl()).toEqual({ camps: 1, read: 0, failed: 1 });
+    const stored = JSON.stringify(routeHarness.queries);
+    expect(stored).toContain("Crawl request failed");
+    expect(stored).not.toContain(sentinel);
     log.mockRestore();
   });
 

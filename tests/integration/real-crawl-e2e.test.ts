@@ -39,12 +39,6 @@ const fixture = vi.hoisted(() => ({
   store: null as unknown,
 }));
 
-// Route tests run outside Next's request context. The promise is already running.
-vi.mock('next/server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('next/server')>(),
-  after: vi.fn(),
-}));
-
 vi.mock('@/lib/ingestion/resolve-extraction-provider', () => ({
   resolveExtractionProvider: (focused=false,maxTokens=4096) => {
     if (fixture.setupFails) throw Object.assign(new Error('private fixture detail'), { code: 'MISSING_ENV' });
@@ -137,6 +131,8 @@ import type { CampChangeProposal } from '@/lib/admin/types';
 import { POST as approveRoute } from '@/app/api/admin/review/[id]/approve/route';
 import { POST as recrawlRoute } from '@/app/api/admin/camps/[campId]/crawl/route';
 import { GET as cronRoute } from '@/app/api/cron/crawl/route';
+import { getStaffCrawl } from '@/lib/admin/staff-crawl';
+import { readNextStaffCrawl } from '@/lib/admin/staff-crawl-worker';
 
 const REVIEWER = 'reviewer@campfit.test';
 const CAMP_NAME = 'Pine Ridge Camps';
@@ -238,7 +234,7 @@ afterEach(async () => {
   await pool.query(`TRUNCATE "Camp" RESTART IDENTITY CASCADE;`);
   // A crawl links the camp to a provider it creates; other suites count providers.
   await pool.query(`TRUNCATE "Provider" RESTART IDENTITY CASCADE;`);
-  await pool.query(`TRUNCATE "CrawlRun", "EvalCase", "EvalRun", "BrowserCrawl" RESTART IDENTITY CASCADE;`);
+  await pool.query(`TRUNCATE "CrawlRun", "EvalCase", "EvalRun", "StaffCrawl" RESTART IDENTITY CASCADE;`);
   await pool.query(`TRUNCATE "SurfaceClaimDefinition", "SurfaceVerificationPolicy", "SurfaceClaimGroup" RESTART IDENTITY CASCADE;`);
 });
 afterAll(async () => { await closeTestPool(); await getProductionPool().end(); });
@@ -419,9 +415,9 @@ describe('program identity and citation checks before applying a proposal', () =
     const response = await recrawlRoute(new Request('https://camp.fit', { method: 'POST' }), {
       params: Promise.resolve({ campId: ids[0] }),
     });
-    expect(response.status).toBe(503);
-    const { error } = await response.json();
-    expect(error).toContain('credentials');
+    // The page only queues it, and the button shows why it could not run.
+    await expect(readQueued((await response.json()).waiting.id)).rejects.toThrow(/could not run: .*credentials/);
+    const { error } = (await getTestPool().query('SELECT error FROM "StaffCrawl"')).rows[0];
     expect(error).not.toContain('private fixture detail');
     for (const id of ids) expect((await campRow(id)).lastCrawlAttemptAt).toBeNull();
     expect((await getTestPool().query('SELECT id FROM "CrawlRun"')).rowCount).toBe(0);
@@ -475,12 +471,12 @@ describe('program identity and citation checks before applying a proposal', () =
     const request = () => new Request('http://localhost/', { method: 'POST', body: '{}' });
     const manual = await recrawlRoute(request(), { params: Promise.resolve({ campId }) });
     const provider = await providerRecrawl(request(), { params: Promise.resolve({ providerId: 'pine' }) });
-    // The website hands both to the browser crawler instead of reading them without a browser.
+    // The website only queues both.
     for (const response of [manual, provider]) {
       expect(response.status).toBe(202);
-      expect((await response.json()).browser).toMatchObject({ count: 1, dispatched: false });
+      expect((await response.json()).waiting).toMatchObject({ count: 1 });
     }
-    expect((await db.query('SELECT camps FROM "BrowserCrawl"')).rows).toEqual([{ camps: [campId] }]);
+    expect((await db.query('SELECT camps FROM "StaffCrawl"')).rows).toEqual([{ camps: [campId] }, { camps: [campId] }]);
     expect((await db.query('SELECT id FROM "CrawlRun"')).rows).toHaveLength(0);
     const first = await crawl([campId]);
     expect(first.stored.errorCount).toBe(1);
@@ -1496,6 +1492,20 @@ describe('a run never stays RUNNING after it stopped', () => {
   });
 });
 
+/** Work the queue as the worker does until this request is done, and give its run. */
+async function readQueued(id: string) {
+  for (let i = 0; i < 100; i++) {
+    await readNextStaffCrawl();
+    const request = await getStaffCrawl(id);
+    if (request?.finished) {
+      if (!request.run) throw new Error('the crawl could not run: ' + request.error);
+      return (await getCrawlRun(request.run))!;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('the queued crawl did not finish');
+}
+
 describe('a recrawl a reviewer asks for never loses the pending proposal', () => {
   async function manualRecrawl(campId: string, body: Record<string, unknown> = {}) {
     requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
@@ -1503,15 +1513,8 @@ describe('a recrawl a reviewer asks for never loses the pending proposal', () =>
       new Request(`http://localhost/api/admin/camps/${campId}/crawl`, { method: 'POST', body: JSON.stringify(body) }),
       { params: Promise.resolve({ campId }) },
     );
-    expect(response.status).toBe(200);
-    const { runId } = await response.json();
-    // The route returns once the run has started; wait for it to end.
-    for (let i = 0; i < 100; i++) {
-      const run = await getCrawlRun(runId);
-      if (run && run.status !== 'RUNNING') return run;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    throw new Error('manual recrawl did not finish');
+    expect(response.status).toBe(202);
+    return readQueued((await response.json()).waiting.id);
   }
 
   it('a full retry from follow-up checks all fields and rejects stale or date-only requests', async () => {
@@ -1704,9 +1707,9 @@ describe('model evaluations replay reviewed pages without touching listings', ()
     // the next step, and that step reads what is left. A stopped run takes no more.
     const stepped = await startRun();
     expect(await runEvaluation(stepped, { deadlineMs: -1, provider: createReplayProvider(listingFields).provider })).toBe('paused');
-    expect(await totals(stepped)).toMatchObject({ status: 'QUEUED', waiting: true, cases: 0 });
+    expect(await totals(stepped)).toMatchObject({ status: 'QUEUED', cases: 0 });
     expect(await runEvaluation(stepped, { provider: createReplayProvider(listingFields).provider })).toBe('finished');
-    expect(await totals(stepped)).toMatchObject({ status: 'DONE', waiting: false, cases: 1, matched: fields.length, reason: null });
+    expect(await totals(stepped)).toMatchObject({ status: 'DONE', cases: 1, matched: fields.length, reason: null });
     const stopped = await startRun();
     expect(await stopRun(stopped)).toBe(true);
     expect(await stopRun(stopped)).toBe(false);
@@ -1843,9 +1846,7 @@ describe('a crawl after an approval does not ask the reviewer again about the sa
     // A reviewer's recrawl asks again: nothing is withheld.
     requireAdminAccessMock.mockResolvedValue({ access: { email: REVIEWER } });
     const forced = await recrawlRoute(new Request(`http://localhost/api/admin/camps/${campId}/crawl`, { method: 'POST', body: '{}' }), { params: Promise.resolve({ campId }) });
-    const { runId } = await forced.json();
-    let forcedRun = await getCrawlRun(runId);
-    for (let i = 0; i < 100 && forcedRun?.status === 'RUNNING'; i++) { await new Promise((resolve) => setTimeout(resolve, 50)); forcedRun = await getCrawlRun(runId); }
+    const forcedRun = await readQueued((await forced.json()).waiting.id);
     expect(forcedRun!.campLog[0]!.status).toBe('ok');
     expect(forcedRun!.campLog[0]!.notProposedAgain).toBeUndefined();
     const asked = (await proposalsFor(campId)).at(-1)!;
@@ -2248,8 +2249,7 @@ describe('a database that has not had the crawl-state migration', () => {
       new Request(`http://localhost/api/admin/camps/${campId}/crawl`, { method: 'POST', body: '{}' }),
       { params: Promise.resolve({ campId }) },
     );
-    expect(manual.status).toBe(500);
-    expect((await manual.json()).error).toContain('npm run db:migrate');
+    await expect(readQueued((await manual.json()).waiting.id)).rejects.toThrow(/npm run db:migrate/);
 
     const runs = await pool.query(`SELECT status, trigger, "errorLog" FROM "CrawlRun" ORDER BY "startedAt"`);
     expect(runs.rows.map((row) => [row.trigger, row.status])).toEqual([['MANUAL', 'FAILED'], ['SCHEDULED', 'FAILED'], ['MANUAL', 'FAILED']]);

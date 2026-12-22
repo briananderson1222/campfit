@@ -1,5 +1,5 @@
-import { queueBrowserCrawl } from '@/lib/admin/browser-crawl';
-import { after, NextResponse } from 'next/server';
+import { queueStaffCrawl } from '@/lib/admin/staff-crawl';
+import { NextResponse } from 'next/server';
 import {
   addCampAccreditation,
   addFieldAttestation,
@@ -23,7 +23,6 @@ import {
 } from '@/lib/admin/entity-admin-repository';
 import { getProviderCrawlContext } from '@/lib/admin/provider-repository';
 import { bulkAttestCamp } from '@/lib/admin/bulk-attestation';
-import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { getCampCommunitySlug, getProviderCommunitySlug } from '@/lib/admin/community-access';
 import type { FieldAttestation, ReviewFlag, CampAccreditation } from '@/lib/types';
@@ -264,14 +263,12 @@ export async function POST(request: Request) {
       case 'trigger_camp_crawl':
         if (entityType !== 'CAMP' || !entityId) return NextResponse.json({ error: 'CAMP entityId required' }, { status: 400 });
         output = await startCampCrawl(entityId, auth.access.email);
-        reply = (output as { browser?: string }).browser ? BROWSER_QUEUED_REPLY
-          : `Camp crawl started${typeof (output as { runId?: unknown })?.runId === 'string' ? ` (run ${(output as { runId: string }).runId})` : ''}.`;
+        reply = CRAWL_QUEUED_REPLY;
         break;
       case 'trigger_provider_crawl':
         if (entityType !== 'PROVIDER' || !entityId) return NextResponse.json({ error: 'PROVIDER entityId required' }, { status: 400 });
         output = await startProviderCrawl(entityId, auth.access.email);
-        reply = (output as { browser?: string }).browser ? BROWSER_QUEUED_REPLY
-          : `Provider crawl started${typeof (output as { runId?: unknown })?.runId === 'string' ? ` (run ${(output as { runId: string }).runId})` : ''}.`;
+        reply = CRAWL_QUEUED_REPLY;
         break;
       case 'flag_entity':
         if (!entityType || !entityId) return NextResponse.json({ error: 'entityType and entityId required' }, { status: 400 });
@@ -569,50 +566,16 @@ function summarizeEntityContext(
   ].join(' ');
 }
 
-const BROWSER_QUEUED_REPLY = 'These pages need a browser, so the crawl went to the browser crawler. It starts within a few minutes and appears under Crawls.';
+const CRAWL_QUEUED_REPLY = 'The crawl is in line and usually starts within a few seconds. Its run appears under Crawls.';
 
 async function startCampCrawl(campId: string, actor: string) {
   const { requiresRender } = await prepareAssistantCampCrawl(campId);
-  // No browser here (Vercel): the browser crawler on GitHub reads it.
-  if (requiresRender) return { browser: (await queueBrowserCrawl({ campIds: [campId], actor, options: { forceExtract: true } })).id };
-  return startPipeline({ triggeredBy: actor, campIds: [campId] });
+  return { waiting: await queueStaffCrawl({ campIds: [campId], actor, options: { forceExtract: requiresRender } }) };
 }
 
 async function startProviderCrawl(providerId: string, actor: string) {
   const { provider, campIds } = await getProviderCrawlContext(providerId);
   if (!provider) throw new Error('Provider unavailable.');
   if (!campIds.length) throw new Error('Use Discover programs on the provider page to add camps first.');
-  if (provider.requiresRender) return { browser: (await queueBrowserCrawl({ campIds, actor, options: { forceExtract: false } })).id };
-  return startPipeline({ triggeredBy: actor, campIds });
-}
-
-async function startPipeline(opts: { triggeredBy: string; campIds: string[] }) {
-  let resolveRunId!: (id: string) => void;
-  let rejectRunId!: (err: Error) => void;
-  const runIdPromise = new Promise<string>((resolve, reject) => {
-    resolveRunId = resolve;
-    rejectRunId = reject;
-  });
-
-  // No browser here (Vercel). Camps that need one go to the browser crawler.
-  const completion = runCrawlPipeline({
-    triggeredBy: opts.triggeredBy,
-    trigger: 'MANUAL',
-    campIds: opts.campIds,
-    onProgress: (event) => {
-      if (event.type === 'started') resolveRunId(event.runId);
-    },
-  }).catch((err) => {
-    rejectRunId(err instanceof Error ? err : new Error(String(err)));
-  });
-  // Keep the request alive on Vercel while the client follows the run by ID.
-  after(completion);
-
-  const runId = await Promise.race([
-    runIdPromise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Timed out waiting for crawl to start')), 5000),
-    ),
-  ]);
-  return { runId };
+  return { waiting: await queueStaffCrawl({ campIds, actor }) };
 }

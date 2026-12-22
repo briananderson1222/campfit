@@ -23,7 +23,6 @@ type AssistantResponse = {
   error?: string;
   reply?: string;
   relatedCamps?: Message['relatedCamps'];
-  output?: { runId?: string };
   requiresConfirmation?: boolean;
   confirmation?: {
     action: string;
@@ -114,11 +113,7 @@ export function AdminCopilot({
         ...current,
         {
           role: 'assistant',
-          content: typeof data.reply === 'string'
-            ? data.reply
-            : typeof (data.output as { runId?: unknown } | undefined)?.runId === 'string'
-              ? `Action started. Run id: ${(data.output as { runId: string }).runId}`
-              : 'Action completed.',
+          content: typeof data.reply === 'string' ? data.reply : 'Action completed.',
         },
       ]);
       return;
