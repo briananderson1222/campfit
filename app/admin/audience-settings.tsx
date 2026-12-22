@@ -1,3 +1,4 @@
+import { siteHost } from '@/lib/host';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -6,13 +7,13 @@ import { audienceHost, destination, updateDestination } from '@/lib/audience-set
 async function change(form: FormData) {
   'use server';
   const auth = await requireAdminAccess();
-  if ('error' in auth || !auth.access.isAdmin || !audienceHost((await headers()).get('host'))) notFound();
+  if ('error' in auth || !auth.access.isAdmin || !audienceHost(siteHost(await headers()))) notFound();
   const saved = await updateDestination(auth.access, form);
   redirect('/admin/insights?analytics=' + (saved ? 'saved' : 'error') + '#activity');
 }
 
 export async function AudienceSettings({ result }: { result?: string }) {
-  if (!audienceHost((await headers()).get('host'))) return null;
+  if (!audienceHost(siteHost(await headers()))) return null;
   const config = await destination().catch(() => null);
   if (!config) return <p>Google Analytics settings are temporarily unavailable.</p>;
   return (

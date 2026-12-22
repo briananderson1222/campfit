@@ -19,6 +19,9 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expect(page.getByRole('heading', { name: /find camps in/i })).toBeVisible();
 
   const directory = await expectOkNavigation(page, '/c/denver');
+  if (process.env.PROD_SMOKE_COPY) {
+    expect(directory?.headers()['x-campfit-copy'], 'Copy that answered').toBe(process.env.PROD_SMOKE_COPY);
+  }
   if (process.env.EXPECTED_RELEASE_SHA) {
     expect(directory?.headers()['x-campfit-revision'], 'Live release').toBe(process.env.EXPECTED_RELEASE_SHA);
   }

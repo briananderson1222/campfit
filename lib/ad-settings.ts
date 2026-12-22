@@ -1,7 +1,7 @@
 import type { AdminAccess } from './admin/access';
 import { audienceHost } from './audience-settings';
 import { getPool } from './db';
-import { visitorCountry } from './host';
+import { siteHost, visitorCountry } from './host';
 
 export type AdSettings = { enabled: boolean; slot: string | null; version: number };
 
@@ -17,7 +17,7 @@ export async function adSettings(): Promise<AdSettings | null> {
  */
 export function adsAllowed(headers: Headers) {
   return (
-    audienceHost(headers.get('host')) &&
+    audienceHost(siteHost(headers)) &&
     visitorCountry(headers) === 'US' &&
     headers.get('dnt') !== '1' &&
     headers.get('sec-gpc') !== '1'

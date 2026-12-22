@@ -3,6 +3,8 @@ import dotenv from 'dotenv';
 
 dotenv.config({ path: '.env.local' });
 
+const copy = process.env.PROD_SMOKE_COPY;
+
 export default defineConfig({
   testDir: './tests/browser',
   testMatch: /prod-smoke\.spec\.ts/,
@@ -14,6 +16,11 @@ export default defineConfig({
   use: {
     baseURL: requiredEnv('PROD_SMOKE_BASE_URL'),
     ...devices['Desktop Chrome'],
+    // Asks the edge for one copy of the site (campfit-infra, cloudflare/).
+    storageState: copy ? {
+      cookies: [{ name: 'campfit_copy', value: copy, domain: 'camp.fit', path: '/', expires: -1, httpOnly: true, secure: true, sameSite: 'Lax' }],
+      origins: [],
+    } : undefined,
     timezoneId: 'America/Denver',
     trace: 'off',
     screenshot: 'off',
