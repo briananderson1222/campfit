@@ -34,7 +34,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { useCommunity } from "@/lib/community-context";
 import { communityTimeZone, inColorado } from "@/lib/communities";
 import { rememberSearch, takeRecentRestore, tabStore } from "@/lib/recent-searches";
-import { createClient } from "@/lib/supabase/client";
+import { browserAccount } from "@/lib/auth/client";
 import { routes } from "@/lib/routes";
 
 interface CampExplorerProps {
@@ -81,8 +81,8 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
   }, [slug, options]);
   useEffect(() => {
     if (!ready) return;
-    const timer = setTimeout(() => createClient().auth.getSession().then(({ data }) => {
-      if (data.session) rememberSearch(tabStore(), data.session.user.id, slug, JSON.parse(chosen));
+    const timer = setTimeout(() => browserAccount().then((account) => {
+      if (account) rememberSearch(tabStore(), account.id, slug, JSON.parse(chosen));
     }, () => {}), 1500);
     return () => clearTimeout(timer);
   }, [chosen, slug, ready]);

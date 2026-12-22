@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { onAccountChange } from "@/lib/auth/client";
 import { listingPicturesForEveryone } from "@/lib/listing-pictures-audience";
 
 export type ListingPicture = { url: string; alt: string | null };
@@ -31,8 +31,8 @@ export function ListingPicturesProvider({ children }: { children: React.ReactNod
     }
     // Supabase repeats the session on token refresh. Ask once per person.
     let loadedFor: string | null = null;
-    const { data: { subscription } } = createClient().auth.onAuthStateChange((_, session) => {
-      const user = session?.user.id ?? null;
+    const stop = onAccountChange((account) => {
+      const user = account?.id ?? null;
       if (user === loadedFor) return;
       loadedFor = user;
       if (user) load();
@@ -40,7 +40,7 @@ export function ListingPicturesProvider({ children }: { children: React.ReactNod
     });
     return () => {
       controller.abort();
-      subscription.unsubscribe();
+      stop();
     };
   }, []);
   return <Context.Provider value={pictures}>{children}</Context.Provider>;

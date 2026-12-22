@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Compass, Mail, Lock, CheckCircle, AlertCircle } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { signInWithGoogle, signUp } from "@/lib/auth/client";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export function SignupForm({ next, invitation }: { next: string; invitation?: string | null }) {
@@ -20,27 +20,18 @@ export function SignupForm({ next, invitation }: { next: string; invitation?: st
     setBusy(form ? "email" : "google");
     setError("");
     try {
-      const supabase = createClient();
       const callback = new URL("/auth/callback", window.location.origin);
       callback.searchParams.set("next", next);
       if (!form) {
         if (invitation) callback.searchParams.set("invite", invitation);
-        const result = await supabase.auth.signInWithOAuth({
-          provider: "google", options: { redirectTo: callback.href },
-        });
-        if (result.error) throw result.error;
+        await signInWithGoogle(callback.href);
         return;
       }
       const address = String(form.get("email")).trim();
-      const { data, error } = await supabase.auth.signUp({
-        email: address, password: String(form.get("password")),
-        options: {
-          data: invitation ? { campfit_invite: invitation } : {},
-          emailRedirectTo: callback.href,
-        },
+      const signedIn = await signUp({
+        email: address, password: String(form.get("password")), returnTo: callback.href, invite: invitation,
       });
-      if (error) throw error;
-      if (data.session) {
+      if (signedIn) {
         router.replace(next);
         router.refresh();
       } else {

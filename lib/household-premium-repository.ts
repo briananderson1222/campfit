@@ -5,7 +5,7 @@
  * status a viewer may see, and setWatch decides whether a reopen alert may
  * start. Sending stays with the alert job and its shadow switch.
  */
-import type { User } from '@supabase/supabase-js';
+import type { Account } from './auth/account';
 import { inSeason } from './household-plan';
 import type { Signals } from './household-premium';
 import type { RolloutViewer } from './rollout';
@@ -33,7 +33,7 @@ export async function isPremium(userId: string): Promise<boolean> {
  * would show it to this viewer. Empty while the display switch is off, and
  * no read at all in that case. A test source shows to staff only.
  */
-export async function householdSignals(user: Pick<User, 'id' | 'email'>, saves: SavedForSignals, season: number,
+export async function householdSignals(user: Pick<Account, 'id' | 'email'>, saves: SavedForSignals, season: number,
   opts: { switches?: AvailabilitySwitches; viewer?: RolloutViewer; now?: Date } = {}): Promise<Signals> {
   const switches = opts.switches ?? availabilitySwitches();
   if (switches.display.mode === 'off') return {};
@@ -63,7 +63,7 @@ export type WatchOutcome = 'ACTIVE' | 'PAUSED' | 'unavailable' | 'not-saved';
  * (live feed source, alerts and display in scope, not started). Already
  * watched stays as it is. One at a time to keep the load low.
  */
-export async function watchSavedSessions(user: Pick<User, 'id' | 'email'>, sessions: string[],
+export async function watchSavedSessions(user: Pick<Account, 'id' | 'email'>, sessions: string[],
   opts: { switches?: AvailabilitySwitches; now?: Date } = {}): Promise<Record<string, WatchOutcome>> {
   const switches = opts.switches ?? availabilitySwitches();
   const saved = new Set((await getSavedCamps(user.id)).flatMap((s) => s.camp.schedules.map((x) => x.id)));

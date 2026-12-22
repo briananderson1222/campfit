@@ -1,5 +1,5 @@
 import { validSlug } from '@kontourai/directory';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { isParentRequest } from '@/lib/parent-request';
 import { acknowledge, follow, unfollow } from '@/lib/follow-repository';
 
@@ -8,7 +8,7 @@ function error(status: number, error: string) {
 }
 async function change(request: Request) {
   if (!isParentRequest(request)) return error(403, 'Use CampFit to make this change.');
-  const { data: { user } } = await (await createClient()).auth.getUser();
+  const user = await currentAccount();
   if (!user) return error(401, 'Sign in to follow camps.');
   const body = await request.json().catch(() => null);
   if (request.method === 'POST') {

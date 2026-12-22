@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { currentAccount } from "@/lib/auth/server";
 import { startCheckout } from "@/lib/billing-checkout";
 import type { BillingPlan } from "@/lib/billing-config";
 
@@ -18,8 +18,7 @@ async function readPlan(request?: Request): Promise<BillingPlan | null> {
 }
 
 export async function POST(request?: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401, headers: NO_STORE });
   }
@@ -28,7 +27,7 @@ export async function POST(request?: Request) {
     return NextResponse.json({ error: "Choose a monthly or season plan." }, { status: 400, headers: NO_STORE });
   }
   const result = await startCheckout(
-    { id: user.id, email: user.email ?? "", name: user.user_metadata?.name ?? "" },
+    { id: user.id, email: user.email ?? "", name: user.name },
     plan,
   );
   return NextResponse.json(result.body, { status: result.status, headers: NO_STORE });

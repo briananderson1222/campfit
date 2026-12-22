@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { evaluateAdminAccess, isConfiguredAdmin } from '@/lib/admin/access';
 import { getUserAccessProfile } from '@/lib/user-repository';
 import { savePlan } from '@/lib/tier';
 import { previewPhase } from '@/lib/registration-preview';
 
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
   if (!user) return NextResponse.json({ isAdmin: false, previewPhase: previewPhase() });
 
   const [{ userRows, assignmentRows }, plan] = await Promise.all([getUserAccessProfile(user.id), savePlan(user.id)]);

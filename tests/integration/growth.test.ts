@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from '@/lib/auth/account';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { getInviteCode, signupProof } from '@/lib/referrals';
 import { updateParent } from '@/lib/save-repository';
@@ -14,11 +14,11 @@ afterEach(async () => {
   await getTestPool().query('TRUNCATE "User","Camp","GrowthActivity" CASCADE');
 });
 
-function account(id: string, proof?: string | null, confirmed = true): User {
+function account(id: string, proof?: string | null, confirmed = true): Account {
   const now = new Date().toISOString();
   return {
-    id, email: id + '@example.org', created_at: now, email_confirmed_at: confirmed ? now : undefined,
-    app_metadata: {}, user_metadata: { campfit_invite: proof }, aud: 'authenticated',
+    id, email: id + '@example.org', name: '', createdAt: now, lastSignInAt: null,
+    emailConfirmed: confirmed, invite: proof,
   };
 }
 

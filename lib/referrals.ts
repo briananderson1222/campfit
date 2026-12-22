@@ -1,12 +1,10 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from './auth/account';
 import type { PoolClient } from 'pg';
 import { getPool } from './db';
 import { PUBLIC_CAMP_SQL } from './public-camp';
 
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-
-type Account = Pick<User, 'id' | 'email' | 'created_at' | 'email_confirmed_at' | 'user_metadata'>;
 
 export async function getInviteCode(userId: string): Promise<string> {
   const { rows } = await getPool().query(
@@ -41,7 +39,7 @@ export async function recordReferral(user: Account, proof: unknown, db: PoolClie
   const [code, time, nonce, signature, extra] = proof.split('.');
   if (extra !== undefined || !UUID.test(nonce)) return;
   if (!/^\d{13}$/.test(time) || !/^[a-f0-9]{64}$/.test(signature)) return;
-  const elapsed = Date.parse(user.created_at) - Number(time);
+  const elapsed = Date.parse(user.createdAt) - Number(time);
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 24 * 60 * 60 * 1000) return;
   const key = await signingKey(code, db);
   if (!key || !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(key, code, time, nonce)))) return;
@@ -68,7 +66,7 @@ function canonicalEmail(address: string) {
 }
 
 export async function qualifyReferral(user: Account, db: PoolClient) {
-  if (!user.email_confirmed_at || !user.email) return false;
+  if (!user.emailConfirmed || !user.email) return false;
   const result = await db.query(
     `UPDATE "ParentReferral" r SET "qualifiedAt" = now()
      WHERE "recipientId" = $1 AND "qualifiedAt" IS NULL

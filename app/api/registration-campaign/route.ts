@@ -1,7 +1,7 @@
 import { isParentRequest } from '@/lib/parent-request';
 import { previewPhase } from '@/lib/registration-preview';
 import { signupSource } from '@/lib/registration-campaign';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { recordCampaignSignup } from '@/lib/registration-signups';
 
 export async function POST(request: Request) {
@@ -11,10 +11,9 @@ export async function POST(request: Request) {
       request.body || previewPhase() === 'off') return done;
   const marker = request.headers.get('x-campfit-campaign');
   if (!marker) return done;
-  const auth = await createClient();
-  const { data: { user } } = await auth.auth.getUser();
-  if (!user?.email_confirmed_at || !user.email) return done;
-  const source = signupSource(marker, user.created_at, Date.now());
+  const user = await currentAccount();
+  if (!user?.emailConfirmed || !user.email) return done;
+  const source = signupSource(marker, user.createdAt, Date.now());
   if (source) await recordCampaignSignup({ id: user.id, email: user.email }, source, marker.split('.')[2] ?? null);
   return done;
 }

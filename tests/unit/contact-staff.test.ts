@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mailSetup } from '@/lib/contact';
 import { contactStaff } from '@/app/contact/actions';
 
-const getUser = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { getUser } }) }));
+const currentAccount = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/auth/server', () => ({ currentAccount }));
 const storeRequest = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/private-requests', () => ({ storeRequest }));
 const network = vi.fn();
@@ -19,18 +19,18 @@ beforeEach(() => {
   vi.stubEnv('RESEND_FROM_EMAIL', 'notifications@example.test');
   storeRequest.mockReset().mockResolvedValue(true);
   vi.stubGlobal('fetch', network);
-  getUser.mockResolvedValue({ data: { user: { id: 'user', email: 'real@example.test', email_confirmed_at: '2026-11-01' } } });
+  currentAccount.mockResolvedValue({ id: 'user', email: 'real@example.test', emailConfirmed: true });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   network.mockReset();
-  getUser.mockReset();
+  currentAccount.mockReset();
 });
 
 it('accepts messages only with an authenticated, confirmed reply address', async () => {
   for (const user of [null, { email: 'new@example.test' }]) {
-    getUser.mockResolvedValueOnce({ data: { user } });
+    currentAccount.mockResolvedValueOnce(user);
     expect(await contactStaff('', form)).toContain('Sign in');
   }
   expect(network).not.toHaveBeenCalled();

@@ -8,7 +8,7 @@ import { householdSignals, isPremium } from '@/lib/household-premium-repository'
 import { getHousehold } from '@/lib/household-repository';
 import { routes } from '@/lib/routes';
 import { getSavedCamps } from '@/lib/save-repository';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { SUMMER_YEAR } from '@/lib/types';
 
 export const metadata = { title: 'Household plan', robots: { index: false, follow: false } };
@@ -16,7 +16,7 @@ export const metadata = { title: 'Household plan', robots: { index: false, follo
 // Private household planning (docs/household-planner.md). Not found while
 // CAMPFIT_HOUSEHOLD_PLANNER is off or the account is outside the rollout.
 export default async function HouseholdPage() {
-  const { data: { user } } = await (await createClient()).auth.getUser();
+  const user = await currentAccount();
   if (!user) redirect('/auth/login?next=' + encodeURIComponent('/dashboard/household'));
   const access = await householdAccess(user);
   if (typeof access === 'string') notFound();

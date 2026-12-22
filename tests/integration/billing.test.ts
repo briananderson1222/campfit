@@ -14,7 +14,7 @@ import { clearBillingPriceCache } from '@/lib/billing';
 
 type Obj = Record<string, any>;
 const fake = vi.hoisted(() => ({
-  user: null as null | { id: string; email: string },
+  user: null as null | { id: string; email: string; name: string },
   prices: new Map<string, Obj>(),
   subs: [] as Obj[],
   sessions: new Map<string, Obj>(),
@@ -27,9 +27,7 @@ const fake = vi.hoisted(() => ({
   n: 0,
 }));
 
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: fake.user } }) } }),
-}));
+vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => fake.user }));
 vi.mock('@/lib/stripe', async importOriginal => {
   const { default: RealStripe } = await import('stripe');
   const real = new RealStripe('sk_test_signatures_only');
@@ -119,7 +117,7 @@ async function deliver(type: string, object: Obj, opts: { id?: string; livemode?
   }));
 }
 
-const signIn = (id: string) => { fake.user = { id, email: `${id}@campfit.test` }; };
+const signIn = (id: string) => { fake.user = { id, email: `${id}@campfit.test`, name: '' }; };
 const post = (body?: Obj) => checkout(body
   ? new Request('http://localhost/api/stripe/checkout', { method: 'POST', body: JSON.stringify(body) })
   : undefined);

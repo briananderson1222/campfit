@@ -6,7 +6,7 @@ import {
   Car, Check, HelpCircle, ListChecks, LogIn, MessageSquare, MessagesSquare,
   Pencil, Plus, ThumbsDown, ThumbsUp, Trash2, X,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { onAccountChange } from '@/lib/auth/client';
 import { FEEDBACK_MIN_ACCOUNTS, type FeedbackState, type FeedbackAnswer as Answer, type FeedbackTag as Tag } from '@/lib/parent-feedback';
 import { routes } from '@/lib/routes';
 import { cn } from '@/lib/utils';
@@ -64,14 +64,13 @@ export function ParentFeedback({ slug, area }: { slug: string; area: string }) {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let account: string | null | undefined;
-    const { data } = createClient().auth.onAuthStateChange((event, session) => {
-      const next = session?.user.id ?? null;
-      if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && next !== account)) {
+    return onAccountChange((now, change) => {
+      const next = now?.id ?? null;
+      if (change === 'signed-out' || (change === 'signed-in' && next !== account)) {
         setRevision(n => n + 1);
       }
       account = next;
     });
-    return () => data.subscription.unsubscribe();
   }, []);
   return <FeedbackPanel key={slug + ':' + revision} slug={slug} area={area} />;
 }

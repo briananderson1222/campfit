@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { storeRequest } from '@/lib/private-requests';
 import { Resend } from 'resend';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { contactDestination } from '@/lib/contact';
 import { extractLinks } from '@/lib/admin/link-text';
 
@@ -22,9 +22,8 @@ export async function contactStaff(_: string, form: FormData): Promise<string> {
   const from = process.env.RESEND_FROM_EMAIL;
   const key = process.env.RESEND_API_KEY;
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.email || !user.email_confirmed_at) return 'Sign in with a confirmed email address and try again.';
+    const user = await currentAccount();
+    if (!user?.email || !user.emailConfirmed) return 'Sign in with a confirmed email address and try again.';
     // A duplicate submit delivers once. Different messages in the same time
     // window get an explicit retry instruction instead of a false success.
     const bucket = Math.floor(Date.now() / 600_000);

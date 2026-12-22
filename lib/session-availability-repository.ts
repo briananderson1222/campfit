@@ -33,7 +33,7 @@ import {
   type SessionAvailabilityView,
   type SourceRow,
 } from './session-availability';
-import { createClient } from './supabase/server';
+import { currentAccount } from './auth/server';
 
 export class AvailabilityInvalid extends Error {}
 export class AvailabilityConflict extends Error {}
@@ -63,7 +63,7 @@ const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? n
 /** Staff (admin or any moderator) and the account ID, from one auth read. */
 export async function availabilityViewer(known?: { id: string; email?: string | null } | null): Promise<RolloutViewer> {
   try {
-    const user = known === undefined ? (await (await createClient()).auth.getUser()).data.user : known;
+    const user = known === undefined ? await currentAccount() : known;
     if (!user?.id) return ANONYMOUS;
     const [admin, assignments] = await Promise.all([
       query<{ isAdmin: boolean }>('SELECT "isAdmin" FROM "User" WHERE id=$1', [user.id]),

@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { createCampReport } from '@/lib/camp-report-repository';
 import { isReportType, REPORT_MIN_LENGTH, REPORT_MAX_LENGTH } from '@/lib/camp-report';
 
 export async function POST(req: Request, props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
   if (!user) return NextResponse.json({ error: 'Sign in to report an issue' }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));

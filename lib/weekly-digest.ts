@@ -12,13 +12,13 @@ export async function digestEnabled(member: string) {
   return !!(await getPool().query('SELECT 1 FROM "WeeklyDigest" WHERE member=$1', [member])).rowCount;
 }
 
-export async function setDigest(user: { id: string; email?: string; email_confirmed_at?: string }, on: boolean) {
+export async function setDigest(user: { id: string; email?: string; emailConfirmed: boolean }, on: boolean) {
   const db = getPool();
   if (!on) {
     await db.query('DELETE FROM "WeeklyDigest" WHERE member=$1', [user.id]);
     return true;
   }
-  if (!digestReady() || !user.email || !user.email_confirmed_at) return false;
+  if (!digestReady() || !user.email || !user.emailConfirmed) return false;
   // Bind consent to the current confirmed address and the server-side account.
   return !!(await db.query(`INSERT INTO "WeeklyDigest"(member,email)
     SELECT id,email FROM "User" WHERE id=$1 AND email=$2 AND "notifyEmail"

@@ -1,12 +1,11 @@
 import { isParentRequest } from "@/lib/parent-request";
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { currentAccount } from "@/lib/auth/server";
 import { setPlannedSession, setRegistrationEmail, deleteSavedCamp, getSavedCampIds, updateParent } from "@/lib/save-repository";
 
 // GET /api/saves — list the current user's saved camp IDs
 export async function GET() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
 
   if (!user) {
     return NextResponse.json({ savedIds: [] });
@@ -22,8 +21,7 @@ export async function GET() {
 // POST /api/saves — save a camp
 export async function POST(request: Request) {
   if (!isParentRequest(request)) return NextResponse.json({ error: "Use CampFit to make this change." }, { status: 403 });
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
 
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
@@ -41,8 +39,7 @@ export async function POST(request: Request) {
 // DELETE /api/saves?campId=xxx — remove a saved camp
 export async function DELETE(request: Request) {
   if (!isParentRequest(request)) return NextResponse.json({ error: "Use CampFit to make this change." }, { status: 403 });
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
 
   if (!user) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
@@ -61,8 +58,7 @@ export async function DELETE(request: Request) {
 
 export async function PATCH(request: Request) {
   if (!isParentRequest(request)) return NextResponse.json({ error: "Use CampFit to make this change." }, { status: 403 });
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await currentAccount();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   const data = await request.json().catch(() => null);
   if (typeof data?.session === "string" && typeof data.selected === "boolean") {

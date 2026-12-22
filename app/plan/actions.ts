@@ -2,13 +2,13 @@
 
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { changePlan, inviteOrJoin } from '@/lib/family-plans';
 
 export async function editPlan(form: FormData) {
-  const { data: { user } } = await (await createClient()).auth.getUser();
-  if (!user?.email || !user.email_confirmed_at) redirect('/auth/login?next=/plan');
-  const parent = { id: user.id, name: user.user_metadata?.name || '', email: user.email };
+  const user = await currentAccount();
+  if (!user?.email || !user.emailConfirmed) redirect('/auth/login?next=/plan');
+  const parent = { id: user.id, name: user.name, email: user.email };
   const action = form.get('action');
   let dest = '/plan';
   try {

@@ -10,9 +10,7 @@ import { denverDate } from '@/lib/types';
 import { deriveCampAndSessionVerification } from '@/lib/admin/verification-authority';
 
 const actor = vi.hoisted(() => ({ id: 'staff', email: 'staff@example.test' }));
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: actor } }) } }),
-}));
+vi.mock('@/lib/auth/server', () => ({ currentAccount: async () => actor }));
 
 beforeAll(async () => {
   await assertTestDatabase();

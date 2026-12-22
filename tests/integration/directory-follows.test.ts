@@ -1,13 +1,13 @@
 import { getStaffFlags } from '@/lib/admin/flag-repository';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import type { User } from '@supabase/supabase-js';
+import type { Account } from '@/lib/auth/account';
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
 import { acknowledge, follow, getFollows, unfollow } from '@/lib/follow-repository';
 import { getParentActivity } from '@/lib/admin/metrics-repository';
 import { getProviders } from '@/lib/admin/provider-repository';
 import { getDirectory } from '@/lib/admin/directory-repository';
 
-const user = { id: 'follower', email: 'example@example.org' } as User;
+const user = { id: 'follower', email: 'example@example.org', name: '', emailConfirmed: true, createdAt: '2026-01-01T00:00:00Z', lastSignInAt: null } satisfies Account;
 beforeAll(async () => {
   await assertTestDatabase();
   // The first test requires an empty directory even when another suite ran first.

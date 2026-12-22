@@ -1,10 +1,10 @@
-import { createClient } from '@/lib/supabase/server';
+import { currentAccount } from '@/lib/auth/server';
 import { digestEnabled, digestReady, setDigest } from '@/lib/weekly-digest';
 import { redirect } from 'next/navigation';
 
 async function changeDigest(form: FormData) {
   'use server';
-  const { data:{user} } = await (await createClient()).auth.getUser();
+  const user = await currentAccount();
   if (!user) redirect('/auth/login?next=/dashboard');
   const action = form.get('mode');
   if ((action !== 'on' && action !== 'off') || !await setDigest(user,action === 'on')) {
