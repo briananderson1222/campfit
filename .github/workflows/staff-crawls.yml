@@ -1,9 +1,9 @@
-name: Browser crawls
+name: Staff crawls
 
-# Crawls staff start from the website for camps whose pages need a browser
-# (lib/admin/browser-crawl.ts). The website starts this workflow when it can;
-# otherwise this check finds waiting requests within ten minutes. A check with
-# nothing waiting stops after one database query.
+# Backup for the crawl worker (scripts/staff-crawls.ts, lib/admin/staff-crawl.ts),
+# which normally takes a crawl staff start within seconds. This takes what has
+# waited fifteen minutes. A check with nothing overdue stops after one database
+# query. GitHub starts these checks late, often by hours.
 on:
   workflow_dispatch:
   schedule:
@@ -13,25 +13,25 @@ permissions:
   contents: read
 
 concurrency:
-  group: campfit-browser-crawls
+  group: campfit-staff-crawls
   cancel-in-progress: false
 
 jobs:
   read:
-    name: Read waiting camps in a browser
+    name: Read overdue crawls
     if: github.ref == 'refs/heads/main'
     # The hosted 24.04 image supplies Chromium libraries and a Postgres client.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      # Prints a count only. Keep the query in step with WAITING_SQL in lib/admin/browser-crawl.ts.
-      - name: Check for waiting crawls
+      # Prints a count only. Keep the query in step with OVERDUE_SQL in lib/admin/staff-crawl.ts.
+      - name: Check for overdue crawls
         id: waiting
         run: |
           set -eo pipefail
-          count="$(psql -tAX -c "SELECT count(*) FROM \"BrowserCrawl\" WHERE finished IS NULL AND (started IS NULL OR started < clock_timestamp() - interval '45 minutes')")"
+          count="$(psql -tAX -c "SELECT count(*) FROM \"StaffCrawl\" WHERE finished IS NULL AND requested <= clock_timestamp() - interval '15 minutes' AND (started IS NULL OR COALESCE(beat, started) < clock_timestamp() - interval '10 minutes')")"
           echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "Waiting requests: $count"
+          echo "Overdue requests: $count"
         env:
           PGHOST: ${{ secrets.PGHOST }}
           PGPORT: ${{ secrets.PGPORT }}
@@ -63,11 +63,10 @@ jobs:
         if: steps.waiting.outputs.count != '0'
         run: pnpm exec playwright install chromium
 
-      - name: Read waiting camps
+      - name: Read overdue crawls
         if: steps.waiting.outputs.count != '0'
-        run: pnpm exec tsx scripts/browser-crawls.ts
+        run: pnpm exec tsx scripts/staff-crawls.ts
         env:
-          BROWSER_CRAWL_LIMIT: "5"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}

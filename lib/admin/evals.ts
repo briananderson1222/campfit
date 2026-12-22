@@ -162,11 +162,10 @@ export async function createRun(input: { kind?: unknown; model: unknown; answerL
   return rows[0]!.id;
 }
 
-/** The run of either kind that is not finished, and whether the open page should ask for its next step. */
+/** The run of either kind that is not finished. The staff crawl worker takes its next step. */
 export async function unfinishedRun(db: Db = getPool()) {
-  const { rows } = await db.query<{ id: string; kind: string; waiting: boolean }>(
-    `SELECT id, kind, (status='QUEUED' OR started < now() - interval '6 minutes') AS waiting
-     FROM "EvalRun" WHERE status IN ('QUEUED','RUNNING') ORDER BY created DESC LIMIT 1`);
+  const { rows } = await db.query<{ id: string; kind: string }>(
+    `SELECT id, kind FROM "EvalRun" WHERE status IN ('QUEUED','RUNNING') ORDER BY created DESC LIMIT 1`);
   return rows[0];
 }
 
@@ -367,8 +366,6 @@ export type EvalRunSummary = RunTotals & {
   startedBy: string; created: string; finished: string | null; reason: string | null; accuracy: number | null;
   /** Applied values on the pages the model read. Every match is on one of them. */
   readScored: number;
-  /** Unfinished with no request reading it: the open page asks for the next step. */
-  waiting: boolean;
 };
 
 export async function evalOverview(db: Db = getPool()) {
@@ -381,7 +378,6 @@ export async function evalOverview(db: Db = getPool()) {
        FROM "EvalCase"`),
     db.query<Omit<EvalRunSummary, 'accuracy'>>(
       `SELECT r.id, r.model, r."answerLimit", r."caseLimit", r."ruleReviews", r.status, r."startedBy", r.created::text, r.finished::text, r.reason,
-         (r.status='QUEUED' OR r.status='RUNNING' AND r.started < now() - interval '6 minutes') AS waiting,
          count(x."case")::int AS cases, count(*) FILTER (WHERE x.outcome='read')::int AS read,
          count(*) FILTER (WHERE x.outcome='no-match')::int AS "noMatch", count(*) FILTER (WHERE x.outcome='cut-off')::int AS "cutOff",
          count(*) FILTER (WHERE x.outcome='error')::int AS errors,

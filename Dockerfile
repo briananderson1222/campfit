@@ -1,6 +1,7 @@
-# The production image. It holds no secrets: only NEXT_PUBLIC values, which every
-# browser already receives, are built in. Everything else is read when it starts
-# (.env.example lists the settings). Runs on any container host.
+# The website's production image. It holds no secrets: only NEXT_PUBLIC values,
+# which every browser already receives, are built in. Everything else is read
+# when it starts (.env.example lists the settings). Runs on any container host.
+# The crawl worker's image is Dockerfile.worker.
 FROM node:24.22.2-bookworm-slim AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install --global pnpm@11.25.0 --no-audit --no-fund

@@ -12,18 +12,17 @@ type Props = {
   reports: { id: string; label: string }[];
   pages: { id: string; label: string }[];
   running: boolean;
-  waiting?: string;
 };
 
 const field = 'mt-1 block w-full rounded-lg border border-cream-300 bg-white px-2 py-2 text-sm font-normal dark:border-bark-500 dark:bg-bark-700 dark:text-cream-200';
 
-export function ChatControls({ models, maxCases, cases, missingStarters, reports, pages, running, waiting }: Props) {
+export function ChatControls({ models, maxCases, cases, missingStarters, reports, pages, running }: Props) {
   const run = useAdminSave();
   const add = useAdminSave();
   const starter = useAdminSave();
   const [report, setReport] = useState(reports[0]?.id ?? '');
   const [note, setNote] = useState('');
-  const { busy, begin } = useRunProgress(running, waiting);
+  const { busy, begin } = useRunProgress(running);
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

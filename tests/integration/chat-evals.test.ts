@@ -74,7 +74,7 @@ it('scores report choice, the camp named, a usable answer and its figures, and r
     (report) => /"report":"reviews"/.test(report) ? '18 camp changes and 2 provider changes are waiting.' : 'The report below has the details.',
   );
   const first = await startRun();
-  expect(await unfinishedRun()).toMatchObject({ id: first, kind: 'chat', waiting: true });
+  expect(await unfinishedRun()).toMatchObject({ id: first, kind: 'chat' });
   expect(await runEvaluation(first, { chatModel: good.model })).toBe('finished');
   expect(await totals(first)).toMatchObject({ status: 'DONE', cases: 6, right: 6, routed: 6, asked: 2, named: 2, answered: 6, grounded: 6, failed: 0, tokens: 6 * 640 });
   expect(await unfinishedRun()).toBeUndefined();
@@ -124,7 +124,7 @@ it('queues a chat run with the chat’s own answer limit and refuses a second ru
   await expect(createRun({ kind: 'chat', model: 'not-registered@nowhere', caseLimit: 5 }, ADMIN)).rejects.toBeInstanceOf(EvalRequestError);
   const open = await startRun(1);
   expect(await runEvaluation(open, { deadlineMs: -1, chatModel: standIn(() => ({ tool: 'health' }), () => 'Fine.').model })).toBe('paused');
-  expect(await unfinishedRun()).toMatchObject({ id: open, waiting: true });
+  expect(await unfinishedRun()).toMatchObject({ id: open });
   expect(await runEvaluation(open, { chatModel: standIn(() => ({ tool: 'health' }), () => 'All 412 public listings are fine.').model })).toBe('finished');
   expect(await totals(open)).toMatchObject({ status: 'DONE', cases: 1, right: 1 });
 });

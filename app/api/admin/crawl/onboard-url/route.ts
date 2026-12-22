@@ -1,12 +1,12 @@
-import { CrawlSetupError } from '@/lib/ingestion/crawl-setup';
 import { validSlug } from '@kontourai/directory';
-import { after, NextResponse } from 'next/server';
-import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
+import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { discoverPrograms } from '@/lib/admin/discover-programs';
 import { cleanLink } from '@/lib/admin/link-text';
-import { recentIntake, recordIntake, scoreIntake, setIntakeRun, type IntakeRecord } from '@/lib/admin/link-intake';
+import { recentIntake, recordIntake, scoreIntake, type IntakeRecord } from '@/lib/admin/link-intake';
+import { queueStaffCrawl } from '@/lib/admin/staff-crawl';
 
+// The link is read, and its camps drafted, before answering.
 export const maxDuration = 300;
 
 const QUEUED = 'The website cannot open this page without a browser. It is saved for the browser crawler, which runs each day.';
@@ -34,8 +34,6 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  // Stopped at maxDuration wherever it is. Reading the link comes out of the same time as the first crawl.
-  const finishBy = Date.now() + 270_000;
   const body = await req.json().catch(() => null) ?? {};
   const typed: string = typeof body.url === 'string' ? body.url.trim() : '';
   const communitySlug = typeof body.communitySlug === 'string' && body.communitySlug.trim()
@@ -64,43 +62,6 @@ export async function POST(req: Request) {
   const record = await remember({ ...link, status, provider: outcome.providerId, outcome });
   if (!newCampIds.length) return NextResponse.json({ status, ...outcome });
 
-  // Return the run ID once the crawl starts.
-  let resolveRunId!: (id: string) => void;
-  let rejectRunId!: (err: Error) => void;
-  const runIdPromise = new Promise<string>((resolve, reject) => {
-    resolveRunId = resolve; rejectRunId = reject;
-  });
-
-  // campfit#53 (spa-ingestion): no `fetchOptions.renderImpl` is configured here —
-  // this is a Vercel serverless route, which cannot launch headless Chromium (see
-  // scripts/scrape.ts's file doc). A `render: true`/`requiresRender: true` source
-  // recrawled from here fails closed with traverse's typed `invalid-config`
-  // FetchError instead of a crash or a silent unrendered fetch (AC6/AC7).
-  const completion = runCrawlPipeline({
-    finishBy,
-    triggeredBy: auth.access.email,
-    trigger: 'MANUAL',
-    campIds: newCampIds,
-    onProgress: (event) => {
-      if (event.type === 'started') resolveRunId(event.runId);
-    },
-  }).catch(err => {
-    rejectRunId(err instanceof Error ? err : new Error(String(err)));
-    console.error('[onboard-url] pipeline error:', err);
-  });
-  // Keep the request alive on Vercel while the client follows the run by ID.
-  after(completion);
-
-  try {
-    const runId = await Promise.race([
-      runIdPromise,
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for run to start')), 5000)),
-    ]);
-    if (record) await setIntakeRun(record, runId).catch(() => undefined);
-    return NextResponse.json({ runId, status, ...outcome });
-  } catch (err) {
-    if (err instanceof CrawlSetupError) return NextResponse.json({ error: err.message }, { status: 503 });
-    console.error('[onboard-url] crawl start failed:', err);
-    return NextResponse.json({ error: 'The crawl could not be started.' }, { status: 500 });
-  }
+  const waiting = await queueStaffCrawl({ campIds: newCampIds, actor: auth.access.email, options: record ? { intake: record } : {} });
+  return NextResponse.json({ waiting, status, ...outcome }, { status: 202 });
 }

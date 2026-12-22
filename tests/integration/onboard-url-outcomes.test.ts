@@ -5,7 +5,8 @@
  *
  * This route calls two `lib/ingestion/**` boundary functions
  * (`discoverCampsFromUrl`/`filterNewDiscoveries` from `llm-discovery`, and
- * `runCrawlPipeline` from `crawl-pipeline`) plus `requireAdminAccess`
+ * `runCrawlPipeline` from `crawl-pipeline`, which it must never call: it only
+ * queues the first crawl) plus `requireAdminAccess`
  * (`lib/admin/access`) for a real Supabase session — none of which this
  * task's lane may touch or exercise for real (LLM discovery, a real fetch,
  * and a real logged-in session are all out of scope for a route test). Per
@@ -23,22 +24,16 @@ import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { assertTestDatabase, closeTestPool, getTestPool } from './test-db';
+import { readNextStaffCrawl } from '@/lib/admin/staff-crawl-worker';
 
 // ── Import-boundary mocks (lib/ingestion/** untouched — only the import is stubbed) ──
 
 const discoverCampsFromUrl = vi.fn();
 const evaluateEgressUrl = vi.fn();
-const runCrawlPipeline = vi.fn(async (opts: { onProgress?: (event: unknown) => void }) => {
-  opts.onProgress?.({ type: 'started', runId: 'test-run-id' });
-  return { runId: 'test-run-id' };
-});
+const runCrawlPipeline = vi.fn();
 const ROUTE_FIXTURE_SNAPSHOT_REF = 'traverse-snapshot:campfit-discovery%3Ahttps%3A%2F%2Ffixture.example%2Fprograms?url=https%3A%2F%2Ffixture.example%2Fprograms&sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&fetchedAt=2026-07-10T00%3A00%3A00.000Z';
 
-// Route tests run outside Next's request context. The promise is already running.
-vi.mock('next/server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('next/server')>(),
-  after: vi.fn(),
-}));
+const queued = async (id: string) => (await getTestPool().query('SELECT * FROM "StaffCrawl" WHERE id = $1', [id])).rows[0];
 
 vi.mock('@/lib/ingestion/llm-discovery', () => ({
   discoverCampsFromUrl: (...args: unknown[]) => discoverCampsFromUrl(...args),
@@ -141,7 +136,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await pool.query(`TRUNCATE "Camp", "Provider", "LinkIntake" CASCADE`);
+  await pool.query(`TRUNCATE "Camp", "Provider", "LinkIntake", "StaffCrawl" CASCADE`);
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
@@ -162,10 +157,10 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
     });
 
     const res = await POST(postRequest({ url: 'https://brand-new-domain.example/programs' }));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(202);
     const data = await res.json();
 
-    expect(data.runId).toBe('test-run-id');
+    expect(await queued(data.waiting.id)).toMatchObject({ actor: expect.any(String), options: { intake: expect.any(String) } });
     expect(data.providerCreated).toBe(true);
     expect(data.discovered).toBe(2);
     expect(data.created).toBe(2);
@@ -217,10 +212,10 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
     });
 
     const res = await POST(postRequest({ url: 'https://existing-domain.example/programs' }));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(202);
     const data = await res.json();
 
-    expect(data.runId).toBe('test-run-id');
+    expect(await queued(data.waiting.id)).toMatchObject({ actor: expect.any(String), options: { intake: expect.any(String) } });
     expect(data.providerId).toBe(providerId);
     expect(data.providerCreated).toBe(false);
     expect(data.discovered).toBe(2);
@@ -264,7 +259,7 @@ describe('POST /api/admin/crawl/onboard-url — created/skipped breakdown (R5/AC
     expect(data.skipped).toBe(1);
     expect(data.skippedNames).toEqual(['Camp Existing']);
     // No crawl triggered for the all-duplicate case.
-    expect(data.runId).toBeUndefined();
+    expect(data.waiting).toBeUndefined();
     expect(evaluateEgressUrl).toHaveBeenCalledOnce();
     expect(evaluateEgressUrl).toHaveBeenCalledWith('https://dup-domain.example/programs', 'operatorDiscovery');
 
@@ -345,10 +340,12 @@ it('targets only newly discovered camps on a provider’s first crawl, even with
   await pool.query(`UPDATE "Provider" SET "crawlRootUrl" = 'https://listing.example/programs' WHERE id = $1`, [providerId]);
   discoverCampsFromUrl.mockResolvedValue({ isListingPage: true, stubs: [{ name: 'First' }] });
   const response = await crawlProvider(postRequest({ discover: true }), { params: Promise.resolve({ providerId }) });
-  expect(response.status).toBe(200);
+  expect(response.status).toBe(202);
   const { rows } = await pool.query(`SELECT id, "communitySlug" FROM "Camp" WHERE "providerId" = $1`, [providerId]);
   expect(rows).toMatchObject([{ communitySlug: 'boulder' }]);
-  expect(runCrawlPipeline).toHaveBeenCalledWith(expect.objectContaining({ campIds: [rows[0].id], discover: false }));
+  // The programs were just found, so the crawl does not look for them again.
+  expect(await queued((await response.json()).waiting.id)).toMatchObject({
+    camps: [rows[0].id], options: { discoveryRoots: { [providerId]: 'https://listing.example/programs' } } });
 });
 
 it('imports a listing only once when two discovery requests overlap', async () => {
@@ -358,7 +355,7 @@ it('imports a listing only once when two discovery requests overlap', async () =
   expect(results.map(result => result.created).sort()).toEqual([0, 1]);
   expect(results[0].providerId).toBe(results[1].providerId);
   expect(await campCountForProvider(pool, results[0].providerId)).toBe(1);
-  expect(runCrawlPipeline).toHaveBeenCalledOnce();
+  expect((await pool.query('SELECT id FROM "StaffCrawl"')).rows).toHaveLength(1);
 });
 
 it('ignores archived providers and unrelated websites when matching a program', async () => {
@@ -404,7 +401,7 @@ describe('handing over a link', () => {
     const data = await (await POST(postRequest({ url: 'https://www.shwayder.example/' }))).json();
 
     expect(data).toMatchObject({
-      status: 'added', runId: 'test-run-id', pageKind: 'camp', providerCreated: true, providerName: 'Shwayder Camp',
+      status: 'added', waiting: { count: 1 }, pageKind: 'camp', providerCreated: true, providerName: 'Shwayder Camp',
       createdCamps: [{ name: 'Shwayder Camp', url: 'https://www.shwayder.example/' }],
     });
     const { rows } = await pool.query(`SELECT name, "websiteUrl", "directoryStatus" FROM "Camp"`);
@@ -427,7 +424,7 @@ describe('handing over a link', () => {
       status: 'listed', created: 0, providerCreated: false,
       skippedCamps: [{ name: 'Camp Invention', campId, listedAs: 'Summer Invention Program' }],
     });
-    expect(data.runId).toBeUndefined();
+    expect(data.waiting).toBeUndefined();
     expect(await campCountForProvider(pool, providerId)).toBe(1);
     expect(runCrawlPipeline).not.toHaveBeenCalled();
   });
@@ -513,6 +510,9 @@ describe('handing over a link', () => {
       stubs: [linked('Research Camp', 'https://regis.example/research'), linked('Health Camp', 'https://regis.example/health'), linked('Leadership Academy', 'https://regis.example/lead')],
     });
     const posted = await (await POST(postRequest({ url: 'https://regis.example/summer-camps/' }))).json();
+    // The link points at its first crawl once the worker has started it.
+    runCrawlPipeline.mockResolvedValueOnce({ id: 'test-run-id', errorLog: [] });
+    expect(await readNextStaffCrawl()).toMatchObject({ camps: 3 });
     const ids = Object.fromEntries(posted.createdCamps.map((camp: { id: string; name: string }) => [camp.name, camp.id]));
     await pool.query(`UPDATE "Camp" SET "lastCrawlAttemptAt" = now() WHERE id = ANY($1::text[])`, [[ids['Health Camp'], ids['Leadership Academy']]]);
     await pool.query(`UPDATE "Camp" SET "lastCrawledAt" = now() WHERE id = $1`, [ids['Leadership Academy']]);

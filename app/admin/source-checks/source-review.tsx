@@ -416,7 +416,7 @@ function Review({
         {!choice &&
           camp.canRetry &&
           (retry ? (
-            <Link className={link} href={'/admin/crawls?runId=' + encodeURIComponent(retry)}>
+            <Link className={link} href={retry}>
               Follow retry <ChevronRight size={14} />
             </Link>
           ) : (

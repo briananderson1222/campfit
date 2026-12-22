@@ -16,14 +16,12 @@ export type LinkResult = {
   incomplete?: boolean;
   created: { id: string; name: string }[];
   skipped: { name: string; campId?: string; listedAs?: string }[];
-  runId?: string;
 };
 
 type Answer = {
   error?: string;
   status?: 'added' | 'listed' | 'queued';
   message?: string;
-  runId?: string;
   providerId?: string;
   providerName?: string;
   providerCreated?: boolean;
@@ -87,7 +85,7 @@ export function useLinkIntake() {
         update(index, {
           state: data.createdCamps?.length ? 'added' : 'listed',
           providerId: data.providerId, providerName: data.providerName, providerCreated: data.providerCreated,
-          pageKind: data.pageKind, incomplete: data.incomplete, runId: data.runId,
+          pageKind: data.pageKind, incomplete: data.incomplete,
           created: data.createdCamps ?? [], skipped: data.skippedCamps ?? [],
         });
       } catch {

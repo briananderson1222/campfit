@@ -1,0 +1,21 @@
+# The crawl worker: takes the crawls and model tests staff start
+# (scripts/staff-crawls.ts). Needs the same settings as the website, no open
+# port, and may be switched off: its work waits in line.
+#
+# "base" is large (packages and a browser) and changes only with the lockfile.
+# deploy.yml builds it once per lockfile, so a release moves only a few files.
+ARG BASE=base
+FROM node:24.22.2-bookworm-slim AS base
+RUN npm install --global pnpm@11.25.0 --no-audit --no-fund
+WORKDIR /app
+ENV PLAYWRIGHT_BROWSERS_PATH=/browsers
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY scripts/copy-ocr-assets.mjs scripts/
+RUN pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps --only-shell chromium \
+  && pnpm store prune && rm -rf /root/.npm /var/lib/apt/lists/*
+
+FROM ${BASE}
+ENV NODE_ENV=production
+COPY . .
+USER node
+CMD ["node_modules/.bin/tsx", "scripts/staff-crawls.ts", "--watch"]
