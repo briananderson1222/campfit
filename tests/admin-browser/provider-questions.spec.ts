@@ -14,6 +14,10 @@ test('a moderator drafts one message for a provider and marks a private location
     INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","providerId","campType",category,city,address) VALUES
       ('pq-clay','pq-clay','Fixture Clay Week','denver','https://questions.example/clay','pq-river','SUMMER_DAY','ARTS','Denver',''),
       ('pq-hike','pq-hike','Fixture Hike Week','denver','https://questions.example/hike','pq-river','SUMMER_DAY','NATURE','Denver','');
+    INSERT INTO "Provider"(id,slug,name,"communitySlug") VALUES ('pq-none','pq-none','Fixture No Email','denver');
+    INSERT INTO "ProviderContactCheck"("providerId","checkedBy",status,email,source) VALUES ('pq-none','staff-fixture','email','info@noemail.example.net','https://noemail.example.net/contact');
+    INSERT INTO "Camp"(id,slug,name,"communitySlug","websiteUrl","providerId","campType",category,city,address) VALUES
+      ('pq-pot','pq-pot','Fixture Pot Week','denver','https://noemail.example.net/pot','pq-none','SUMMER_DAY','ARTS','Denver','');
     INSERT INTO "ReviewFlag"(id,"entityType","entityId",comment,"createdBy") VALUES ('pq-flag','CAMP','pq-clay','Two fees shown','staff-fixture')`);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -33,13 +37,29 @@ test('a moderator drafts one message for a provider and marks a private location
     const draft = provider.getByRole('textbox', { name: 'Draft message' });
     await expect(draft).toHaveValue(/Fixture Clay Week[\s\S]*Fixture Hike Week/);
     await expect(draft).not.toHaveValue(/Two fees shown/);
-    await provider.getByRole('checkbox', { name: 'Two fees shown' }).check();
-    await expect(draft).toHaveValue(/Two fees shown/);
+    // The note's topic becomes a plain question. Its own words stay with staff.
+    await expect(draft).toHaveValue(/What are the \d{4} fees\?/);
+    await provider.getByRole('checkbox', { name: /fees\?/ }).uncheck();
+    await expect(draft).not.toHaveValue(/fees\?/);
     await draft.fill('Which fee is right?');
-    await expect(provider.getByRole('checkbox', { name: 'Two fees shown' })).toBeDisabled();
+    await expect(provider.getByRole('checkbox', { name: /fees\?/ })).toBeDisabled();
     await expect(provider.getByRole('link', { name: 'Open in email' })).toHaveAttribute('href', /^mailto:office@questions\.example\?.*Which%20fee/);
     await provider.getByRole('button', { name: 'Copy' }).click();
     await expect(page.locator('body')).toHaveAttribute('data-copied', 'Which fee is right?');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // Someone else's suggestion waits for approval, then the ask is on record for everyone.
+    const pottery = panel.locator('details[data-provider-questions]').filter({ hasText: 'Fixture No Email' });
+    await pottery.locator('summary').click();
+    const suggestion = pottery.getByRole('group', { name: 'Suggested email for Fixture No Email' });
+    await expect(suggestion).toContainText('info@noemail.example.net');
+    await suggestion.getByRole('button', { name: 'Use this email' }).click();
+    await expect(suggestion).toHaveCount(0);
+    await expect(pottery).toContainText('To info@noemail.example.net');
+    await pottery.getByRole('button', { name: 'Mark as asked' }).click();
+    await expect(pottery).toHaveCount(0);
+    await panel.getByRole('button', { name: /^Waiting · \d+$/ }).click();
+    await expect(pottery).toContainText(/Asked \d{4}-\d\d-\d\d by moderator/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const catalog = page.locator('details#catalog');

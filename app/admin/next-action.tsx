@@ -4,15 +4,17 @@ import { areaName } from '@/lib/communities';
 
 // Use the first human decision in the already scoped, ordered queue. Never
 // prefetch the destination: viewing a proposal can start a review session.
-export function NextAction({ first, scheduled, admin, catalogCount, ready }: {
+export function NextAction({ first, scheduled, admin, catalogCount, ready, followUps = 0 }: {
   first?: WorkItem;
   scheduled: boolean;
   admin: boolean;
   catalogCount: number;
   ready: number;
+  /** Providers asked over 14 days ago with no recorded answer. */
+  followUps?: number;
 }) {
   const item = first?.next.kind === 'action' ? { ...first, next: first.next } : null;
-  if (!item && !catalogCount && scheduled) return null;
+  if (!item && !catalogCount && !followUps && scheduled) return null;
   return (
     <section aria-label="Next action" className="glass-panel divide-y divide-current/10 px-4 sm:px-5">
       {item && (
@@ -33,6 +35,12 @@ export function NextAction({ first, scheduled, admin, catalogCount, ready }: {
         <div className="flex flex-wrap items-center justify-between gap-x-3 py-3 text-sm">
           <p>Daily refresh is off. {admin ? 'Check the batch and budget before restarting.' : 'Ask an admin to review the schedule.'}</p>
           {admin && <Link prefetch={false} className="inline-flex min-h-11 items-center font-semibold underline" href="/admin/crawls#schedule">Review schedule</Link>}
+        </div>
+      )}
+      {followUps > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+          <p>{followUps} {followUps === 1 ? 'provider hasn’t' : 'providers haven’t'} answered in 14 days</p>
+          <Link href="/admin/source-checks#questions" prefetch={false} className="btn-secondary min-h-11 text-sm">Follow up</Link>
         </div>
       )}
       {catalogCount > 0 && (

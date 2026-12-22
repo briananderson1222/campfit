@@ -1,5 +1,7 @@
 import { CatalogPanel } from './catalog-panel';
 import { QuestionsPanel } from './questions-panel';
+import { loadOutreach } from '@/lib/admin/provider-outreach';
+import { groupQuestions } from '@/lib/admin/provider-questions';
 import { catalogFindings } from '@/lib/admin/catalog-checks';
 import { CheckList } from './check-list';
 import { Foothills } from '@/components/foothills';
@@ -12,6 +14,8 @@ import { ReviewCard } from './source-review';
 import { requireAdminAccess } from '@/lib/admin/access';
 
 export const dynamic = 'force-dynamic';
+// A contact search reads up to three pages for each of five providers.
+export const maxDuration = 60;
 
 export default async function SourceChecksPage({
   searchParams,
@@ -36,6 +40,7 @@ export default async function SourceChecksPage({
     campId ? null : catalogFindings(scope),
   ]);
   const { questions = [], ...report } = catalog ?? {};
+  const outreach = await loadOutreach(groupQuestions(questions).map((g) => g.target));
   return (
     <div className={styles.workspace + ' ' + styles.landscape}>
       <header className={styles.banner}>
@@ -103,7 +108,7 @@ export default async function SourceChecksPage({
       </header>
       <div className={styles.body}>
         {catalog && <CatalogPanel report={report as Omit<typeof catalog, 'questions'>} />}
-        <QuestionsPanel questions={questions} />
+        <QuestionsPanel questions={questions} outreach={outreach} />
         {!camp && campId ? (
           <div className="glass-panel p-5">
             <h2 className="font-bold">This listing has no open source check</h2>
