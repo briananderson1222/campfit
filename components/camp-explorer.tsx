@@ -289,6 +289,19 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
         </> : <CampResults near={near} limit={limit} onMore={() => setExpanded({key:resultKey, limit:limit+batch})} rows={results} groupPending={!near && sort === "default" && !filters.dateView && !filters.sessionYear} weeklyOnly={!!filters.maxCost || sort === 'price'}/>}
         {/* After settled search or filter results only, including none; never while typing. */}
         <ResultsFeedback active={filtered && query === search} settleKey={JSON.stringify([filters, search, near])} />
+        {slug === 'denver' && !calendar && (
+          <p className="mt-6 text-sm text-bark-500 dark:text-cream-300">
+            Planning ahead? Read our{' '}
+            <Link
+              prefetch={false}
+              href={routes.guides()}
+              className="font-semibold text-pine-700 underline underline-offset-2 hover:text-pine-800 dark:text-pine-200 dark:hover:text-pine-100"
+            >
+              Denver parent guides
+            </Link>{' '}
+            for full-workday care and January registration openings.
+          </p>
+        )}
       </section>
     </div>
   );
