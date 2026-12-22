@@ -13,6 +13,11 @@ const nextConfig = {
   async headers() {
     const revision = process.env.CAMPFIT_RELEASE_SHA;
     return [
+      // Sent by the app, so it does not depend on the host adding it.
+      ...(process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_APP_URL?.startsWith('https://') ? [{
+        source: '/:path*',
+        headers: [{ key: 'Strict-Transport-Security', value: 'max-age=63072000' }],
+      }] : []),
       ...(revision && /^[a-f0-9]{40}$/.test(revision) ? [{
         source: '/c/denver',
         headers: [{ key: 'X-CampFit-Revision', value: revision }],
