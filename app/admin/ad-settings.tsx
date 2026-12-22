@@ -1,3 +1,4 @@
+import { siteHost } from '@/lib/host';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { requireAdminAccess } from '@/lib/admin/access';
@@ -7,13 +8,13 @@ import { audienceHost } from '@/lib/audience-settings';
 async function change(form: FormData) {
   'use server';
   const auth = await requireAdminAccess();
-  if ('error' in auth || !auth.access.isAdmin || !audienceHost((await headers()).get('host'))) notFound();
+  if ('error' in auth || !auth.access.isAdmin || !audienceHost(siteHost(await headers()))) notFound();
   const saved = await updateAds(auth.access, form);
   redirect('/admin/insights?ads=' + (saved ? 'saved' : 'error') + '#ads');
 }
 
 export async function AdSettingsPanel({ result }: { result?: string }) {
-  if (!audienceHost((await headers()).get('host'))) return null;
+  if (!audienceHost(siteHost(await headers()))) return null;
   const ads = await adSettings().catch(() => null);
   return (
     <section id="ads" className="glass-panel p-5 text-sm space-y-3 scroll-mt-24 wrap-anywhere" aria-labelledby="ads-heading">

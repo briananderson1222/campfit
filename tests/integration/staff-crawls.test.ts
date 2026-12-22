@@ -119,6 +119,15 @@ describe('the worker', () => {
     expect(await readNextStaffCrawl()).toBeUndefined();
   });
 
+  it('counts a page that would not read from the stored run, not the one it was handed', async () => {
+    await getTestPool().query(`INSERT INTO "CrawlRun" (id, status, "triggeredBy", trigger, "errorLog") VALUES ('run-stored', 'FAILED', 'a', 'MANUAL', $1)`,
+      [JSON.stringify([{ campId: plainCamp, url: 'https://camp.example/summer', error: 'no usable answer' }])]);
+    await queueStaffCrawl({ campIds: [plainCamp, browserCamp], actor: 'a' });
+    runCrawlPipelineMock.mockResolvedValueOnce({ id: 'run-stored', errorLog: [] });
+    expect(await readNextStaffCrawl()).toEqual({ camps: 2, read: 1, failed: 1 });
+    await getTestPool().query(`DELETE FROM "CrawlRun" WHERE id = 'run-stored'`);
+  });
+
   it('says why a crawl could not run, and goes on to the next', async () => {
     const { waiting } = await (await recrawl(plainCamp)).json();
     await queueStaffCrawl({ campIds: [browserCamp], actor: 'b' });

@@ -13,6 +13,11 @@ on:
         type: boolean
         required: false
         default: false
+      copy:
+        description: "Which copy of camp.fit to test"
+        type: choice
+        options: [live, bmedia, google]
+        default: live
 
 permissions:
   contents: read
@@ -31,6 +36,7 @@ jobs:
     env:
       EXPECTED_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       PROD_SMOKE_BASE_URL: ${{ vars.PROD_SMOKE_BASE_URL }}
+      PROD_SMOKE_COPY: ${{ github.event_name == 'workflow_dispatch' && inputs.copy != 'live' && inputs.copy || '' }}
       PLAYWRIGHT_ADMIN_EMAIL: ${{ secrets.PLAYWRIGHT_PROD_ADMIN_EMAIL }}
       PLAYWRIGHT_ADMIN_PASSWORD: ${{ secrets.PLAYWRIGHT_PROD_ADMIN_PASSWORD }}
       # The paid chat model probe runs only on an explicit manual opt-in.

@@ -3,6 +3,9 @@ const nextConfig = {
   reactStrictMode: true,
   // A self-contained server, so any host that runs a container can run CampFit.
   output: 'standalone',
+  // Forms may be posted from the site's own address when the host in between
+  // reaches the server under another name.
+  experimental: { serverActions: { allowedOrigins: ['camp.fit', 'www.camp.fit'] } },
   // Relay's literal lazy import lets Turbopack trace the installed SDK.
   serverExternalPackages: ['@anthropic-ai/sdk'],
   // Keep the browser suite's local auth settings out of the normal build.
