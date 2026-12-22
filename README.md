@@ -97,8 +97,9 @@ a guide to the current architecture.
   to main. Each database job uses a fresh, local PostgreSQL 16 cluster from
   the Ubuntu runner image. The hosted Survey browser proof is manual.
 - **Deploy** (`.github/workflows/deploy.yml`): on push to `main`,
-  migrates the database, publishes the production image and waits for camp.fit
-  to serve it. The server and its setup are in the private `campfit-infra` repo.
+  migrates the database, publishes the production image and waits for both
+  copies of camp.fit, bmedia and Google, to serve it. Their setup is in the
+  private `campfit-infra` repo.
 - **Notifications** (`notify.yml`) and **Uptime** (`uptime.yml`) call camp.fit on a schedule.
 - **Scrape** (`.github/workflows/scrape.yml`): runs the traverse ingestion
   pipeline weekly (Mondays 6am UTC).

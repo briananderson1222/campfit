@@ -1,8 +1,8 @@
 name: Deploy
 
 # Migrates the database, builds the production image and publishes it as
-# ghcr.io/<repo>:production. The server that runs camp.fit follows that tag
-# (campfit-infra, production/), so any container host can take its place.
+# ghcr.io/<repo>:production. Two copies of camp.fit take it: bmedia follows the
+# tag, and Google is told (campfit-infra, production/ and google/).
 on:
   push:
     branches:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    name: Release to camp.fit
+    name: Publish the release
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -106,12 +106,44 @@ jobs:
           docker tag "$IMAGE-worker:$GITHUB_SHA" "$IMAGE-worker:production"
           push "$IMAGE-worker:production"
 
-      - name: Wait for camp.fit to serve it
+  # Both copies take the release at the same time, so neither waits for the other.
+  bmedia:
+    needs: deploy
+    name: bmedia serves it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Wait for the server to follow the tag
         run: |
           for _ in $(seq 48); do
-            live=$(curl -sS -m 10 -o /dev/null -D - https://camp.fit/robots.txt | tr -d '\r' | sed -n 's/^x-campfit-revision: //Ip' || true)
+            live=$(curl -sS -m 10 -o /dev/null -D - -b campfit_copy=bmedia https://camp.fit/robots.txt | tr -d '\r' | sed -n 's/^x-campfit-revision: //Ip' || true)
             if [[ "$live" == "$GITHUB_SHA" ]]; then echo "Live: $live"; exit 0; fi
             sleep 10
           done
-          echo "::error::camp.fit still serves ${live:-an unknown version}. The image is published; check the server that follows it."
+          echo "::error::bmedia still serves ${live:-an unknown version}. The image is published; check the server that follows it."
           exit 1
+
+  google:
+    needs: deploy
+    name: Google serves it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Google trusts this repo's main branch, so there is no stored key.
+    permissions:
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/238680618846/locations/global/workloadIdentityPools/github/providers/campfit
+          service_account: campfit-deploy@campfit-prod-kontour.iam.gserviceaccount.com
+      - name: Release
+        # Settings and limits belong to campfit-infra. This changes the version only.
+        run: >-
+          gcloud run services update campfit --project=campfit-prod-kontour --region=us-west1 --quiet
+          --image="us-west1-docker.pkg.dev/campfit-prod-kontour/ghcr/briananderson1222/campfit:$GITHUB_SHA"
+      - name: Check it
+        run: |
+          live=$(curl -fsS -m 60 -o /dev/null -D - -b campfit_copy=google https://camp.fit/robots.txt | tr -d '\r' | sed -n 's/^x-campfit-revision: //Ip')
+          echo "Google copy: $live"
+          [[ "$live" == "$GITHUB_SHA" ]] && curl -fsS -m 60 -b campfit_copy=google https://camp.fit/api/health
