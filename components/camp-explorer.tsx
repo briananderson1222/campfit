@@ -2,7 +2,7 @@
 
 import { campaignSource } from '@/lib/registration-campaign';
 import { HomePreview } from './premium/preview';
-import { aftercareEnd, pickupOptions } from '@/lib/aftercare';
+import { latestPickup, pickupOptions } from '@/lib/aftercare';
 import { AftercareFilter } from './aftercare-filter';
 import { PlacesPicker } from './places-picker';
 import { placesPath, type Places } from '@/lib/places';
@@ -125,7 +125,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
     const rows = effective.aftercare
       ? searchCamps(inRange, { ...effective, query: search, aftercare: undefined })
       : results;
-    return pickupOptions(rows.flatMap(row => row.dates.map(aftercareEnd)), effective.aftercare);
+    return pickupOptions(rows.flatMap(row => row.dates.map(latestPickup)), effective.aftercare);
   }, [inRange, effective, search, results]);
   const filtered = !!near || !!query.trim() || Object.values(filters).some(v => v !== undefined);
   const calendarRows = useMemo(() => calendar
@@ -280,7 +280,7 @@ export function CampExplorer({ camps, coverage, initialWeek, initialCity, initia
               <button className="btn-primary" onClick={() => setFilters({...filters,city:undefined,cities:undefined,areas:undefined})}>Try all cities</button>}
             {widenWeek &&
               <button onClick={() => setFilters({ ...filters, week: undefined })} className="btn-primary mx-2">Try any week</button>}
-            {filters.aftercare && <button className="btn-primary my-2" onClick={()=>setFilters({...filters,aftercare:undefined})}>Remove aftercare filter</button>}
+            {filters.aftercare && <button className="btn-primary my-2" onClick={()=>setFilters({...filters,aftercare:undefined})}>Remove pickup filter</button>}
             <button onClick={clear} className="btn-secondary">Clear all filters</button>
           </div>
         ) : calendar ? <>

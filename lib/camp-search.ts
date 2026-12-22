@@ -6,7 +6,7 @@ import {
   type Camp, type CampFilters, CATEGORY_LABELS, CAMP_TYPE_LABELS,
   scheduledInWeek, SUMMER_WEEKS, SUMMER_YEAR, summerWeeks,
 } from "./types";
-import { aftercareEnd, coversPickup } from './aftercare';
+import { coversPickup, latestPickup } from './aftercare';
 import { regularHours } from './public-availability';
 import { seasonSessions } from './season-coverage';
 import { lowestRate, matchesAgeGroup } from "./utils";
@@ -101,7 +101,7 @@ export function matchingSessions(camp: BrowseCamp, filters: CampFilters,
   }
   if (week) dates = dates.filter(s => scheduledInWeek({ schedules: [s] }, week));
   const pickup = filters.aftercare;
-  if (pickup) dates = dates.filter(s => coversPickup(aftercareEnd(s), pickup));
+  if (pickup) dates = dates.filter(s => coversPickup(latestPickup(s), pickup));
   if (filters.dayHours) dates = dates.filter(s => {
     const { start, end } = regularHours(s);
     return start !== null && end !== null && start <= 9 * 60 && end >= 16 * 60;

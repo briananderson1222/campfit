@@ -145,7 +145,9 @@ export default function WorkdayCampsGuidePage() {
           6–9). Camp Galileo’s $550–$570 five-day weeks at Lowry are $665–$685
           with morning and afternoon care ($115/week; four-day holiday weeks are
           less). Dream Big’s $750 week reaches $960 if you add both morning
-          ($12/day) and afternoon ($30/day) care all five days. Steve &amp;
+          ($12/day) and afternoon ($30/day) care all five days. Colorado Academy’s
+          $575 day camp is about $947 if you use every hour of before and after
+          care. Steve &amp;
           Kate’s looks steep at $130/day ($650 for five days), but that already
           includes lunch, snacks and all ten hours, drops to $115/day when you
           buy 15 or more days, and automatically refunds unused passes at

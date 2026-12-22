@@ -83,8 +83,8 @@ export function WeekCalendar({ near, camps, selectedWeek }: WeekCalendarProps) {
                 {/* Week cells */}
                 {SUMMER_WEEKS.map((week,index) => {
                   const first = camp.anchors[index];
-                  const pickup = camp.care?.find(session => session.id === first)?.until;
-                  const care = pickup ? ` · Aftercare until ${pickup}` : '';
+                  const pickup = camp.pickups?.find(session => session.id === first);
+                  const care = pickup ? ` · ${pickup.care ? 'Aftercare' : 'Runs'} until ${pickup.until}` : '';
 
                   return (
                     <div
