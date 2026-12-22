@@ -54,10 +54,10 @@ const processors: { name: string; href: string; role: string; receives: string }
     receives: "Email addresses, camp alert details and messages you send to CampFit",
   },
   {
-    name: "Vercel",
-    href: "https://vercel.com/legal/privacy-policy",
-    role: "Website hosting and cookieless Web Analytics",
-    receives: "Standard request data (e.g., IP, browser) and aggregate analytics",
+    name: "Cloudflare",
+    href: "https://www.cloudflare.com/privacypolicy/",
+    role: "Network delivery and security",
+    receives: "Requests and responses as they pass between you and CampFit, including IP address and browser type",
   },
 ];
 
@@ -140,7 +140,7 @@ const sections: Section[] = [
       {
         kind: "p",
         text:
-          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Our host, Vercel, processes standard request data (such as IP address and browser type) to serve and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. These include searches with and without results, successful saves and clicks on sessions. We also count opens of new matches and whether a search led to a save, plan addition or provider click. This uses a 30-minute cutoff stored in your tab. Only the action name is sent. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We also keep daily totals of invitation and Premium steps, such as opening or copying an invite, viewing Premium, choosing a plan, starting or cancelling checkout and opening billing, of planner and alert actions, and of yes or no answers to “Did you find what you needed?” after a search. Only the step name is sent, from any page including private ones, never the page address, invite code, price, account or payment details, and nothing goes to another company. We skip these when the browser sends Global Privacy Control or Do Not Track, or when you declined optional analytics, and delete them after 90 days. Subscription totals come from our billing records, not your browser. We use Vercel Web Analytics and Vercel Speed Insights, privacy-focused, cookieless tools that measure aggregate public page views, filter opens, clicks to providers, calendar exports and performance (Web Vitals). They do not use cross-site tracking cookies or build advertising profiles.",
+          "Technical information and cookies. When you sign in, Supabase sets secure session cookies so you stay logged in (strictly necessary). We store a small, non-tracking language-preference cookie. Your light/dark theme choice is stored in your browser, not sent to us. Traffic to CampFit passes through Cloudflare, which processes standard request data (such as IP address and browser type) to deliver and secure the site. CampFit keeps daily public page and action totals for 90 days without account IDs, visitor IDs, URLs or search terms. These include searches with and without results, successful saves and clicks on sessions. We also count opens of new matches and whether a search led to a save, plan addition or provider click. This uses a 30-minute cutoff stored in your tab. Only the action name is sent. We skip these counts when the browser sends Global Privacy Control or Do Not Track. We also keep daily totals of invitation and Premium steps, such as opening or copying an invite, viewing Premium, choosing a plan, starting or cancelling checkout and opening billing, of planner and alert actions, and of yes or no answers to “Did you find what you needed?” after a search. Only the step name is sent, from any page including private ones, never the page address, invite code, price, account or payment details, and nothing goes to another company. We skip these when the browser sends Global Privacy Control or Do Not Track, or when you declined optional analytics, and delete them after 90 days. Subscription totals come from our billing records, not your browser.",
       },
       {
         kind: "p",

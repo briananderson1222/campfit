@@ -84,7 +84,7 @@ export function billingConfig(): BillingConfig {
 
 /**
  * Whether new Checkout sessions and offers may exist in this deployment.
- * Production (Vercel or any production build) never sells, whatever Stripe
+ * Any production build never sells, whatever Stripe
  * credentials and price IDs are set, and nothing reopens sales by date: they
  * stay closed until this code changes. Private dev may sell on Stripe test mode
  * (billingConfig still demands a test key and an allowed origin), as may local
@@ -93,7 +93,6 @@ export function billingConfig(): BillingConfig {
  */
 export function newSalesOpen(): boolean {
   if (isPrivateDev()) return true;
-  if (value('VERCEL_ENV')) return false;
   const node = value('NODE_ENV');
   return node === 'test' || node === 'development';
 }

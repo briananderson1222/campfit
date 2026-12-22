@@ -100,4 +100,9 @@ jobs:
         run: bash scripts/check-release-head.sh
 
       - name: Deploy prebuilt output
-        run: vercel deploy --prebuilt --archive=tgz --prod --token="$VERCEL_TOKEN"
+        # What lib/host.ts needs to know while this host still serves the site.
+        run: >-
+          vercel deploy --prebuilt --archive=tgz --prod --token="$VERCEL_TOKEN"
+          --env CAMPFIT_ENV=production
+          --env CAMPFIT_COUNTRY_HEADER=x-vercel-ip-country
+          --env CAMPFIT_CLIENT_IP_HEADER=x-forwarded-for

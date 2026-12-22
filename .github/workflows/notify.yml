@@ -1,0 +1,32 @@
+name: Notifications
+
+# Registration alerts, reminders and weekly digests. The site does the work;
+# this only starts it, so the schedule does not depend on where CampFit runs.
+# Each send is claimed in the database first, so running it again sends nothing twice.
+on:
+  schedule:
+    - cron: "7 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campfit-notifications
+  cancel-in-progress: false
+
+jobs:
+  send:
+    name: Send due notifications
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Start notifications
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET" || { echo "::error::Missing CRON_SECRET"; exit 1; }
+          # The response has counts only. The secret goes in on stdin, never in arguments.
+          printf 'header = "Authorization: Bearer %s"\n' "$CRON_SECRET" |
+            curl --config - -fsS --max-time 300 -o /dev/null -w 'HTTP %{http_code}\n' https://camp.fit/api/cron/notify

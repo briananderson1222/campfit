@@ -18,7 +18,7 @@ const form = (values: Record<string, string>) => {
 const reset = () => db.query('UPDATE "AdSettings" SET enabled=false,slot=NULL,version=0');
 const offer = async (headers: Record<string, string> = {}) => {
   const response = await GET(new Request('https://camp.fit/api/ads', {
-    headers: { host: 'camp.fit', 'x-vercel-ip-country': 'US', ...headers },
+    headers: { host: 'camp.fit', 'cf-ipcountry': 'US', ...headers },
   }));
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   return response.json();
@@ -27,7 +27,7 @@ const offer = async (headers: Record<string, string> = {}) => {
 beforeAll(assertTestDatabase);
 beforeEach(async () => {
   await reset();
-  vi.stubEnv('VERCEL_ENV', 'production');
+  vi.stubEnv('CAMPFIT_ENV', 'production');
   vi.stubEnv('CAMPFIT_BROWSER_AUDIT', '');
   auth.getUser.mockResolvedValue(visitor);
 });
@@ -52,8 +52,8 @@ it('starts off, needs an ad unit to turn on, and keeps the unit when turned off'
 it('offers an ad only to US visitors on the live site with no account and no privacy signal', async () => {
   await updateAds(admin, form({ action: 'on', version: '0', slot }));
   expect(await offer()).toEqual({ slot });
-  expect(await offer({ 'x-vercel-ip-country': 'DE' })).toBeNull();
-  expect(await offer({ 'x-vercel-ip-country': '' })).toBeNull();
+  expect(await offer({ 'cf-ipcountry': 'DE' })).toBeNull();
+  expect(await offer({ 'cf-ipcountry': '' })).toBeNull();
   expect(await offer({ dnt: '1' })).toBeNull();
   expect(await offer({ 'sec-gpc': '1' })).toBeNull();
   expect(await offer({ host: 'preview.example.com' })).toBeNull();

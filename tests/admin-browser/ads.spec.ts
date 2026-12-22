@@ -21,7 +21,7 @@ async function google(context: BrowserContext, status: 'filled' | 'unfilled' | '
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.hostname === '127.0.0.1')
-      return route.continue({ headers: { ...route.request().headers(), 'x-vercel-ip-country': 'US' } });
+      return route.continue({ headers: { ...route.request().headers(), 'cf-ipcountry': 'US' } });
     if (!url.hostname.endsWith('googlesyndication.com')) return route.abort();
     calls.push(url.href);
     if (status === 'blocked') return route.abort();

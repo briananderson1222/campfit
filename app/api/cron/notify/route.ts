@@ -1,6 +1,5 @@
 /**
- * Nightly notification cron — triggered by Vercel Cron.
- * Configured in vercel.json to run daily at 8am MT.
+ * Daily notifications, started by .github/workflows/notify.yml.
  *
  * Checks for camps with registration opening in the next 7 days
  * and sends email alerts to users who have saved them.
@@ -20,7 +19,7 @@ import { legacyRecipientsToSkip } from "@/lib/registration-events-repository";
 import { runRegistrationReminders } from "@/lib/registration-reminders";
 
 export async function GET(request: Request) {
-  // Verify the request comes from Vercel Cron
+  // Only the scheduler has this secret
   const authHeader = request.headers.get("authorization");
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

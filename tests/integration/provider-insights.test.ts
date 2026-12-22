@@ -104,8 +104,8 @@ describe('the insights route', () => {
     expect((await POST(request({ dnt: '1' }))).status).toBe(204);
     expect((await POST(request({ 'sec-gpc': '1' }))).status).toBe(204);
     expect(await total()).toBe(0);
-    expect((await POST(request({ 'x-forwarded-for': '203.0.113.5' }))).status).toBe(204);
-    expect((await POST(request({ 'x-forwarded-for': '203.0.113.5' }))).status).toBe(204);
+    expect((await POST(request({ 'cf-connecting-ip': '203.0.113.5' }))).status).toBe(204);
+    expect((await POST(request({ 'cf-connecting-ip': '203.0.113.5' }))).status).toBe(204);
     expect(await total()).toBe(1);
   });
 });

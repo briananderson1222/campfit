@@ -28,7 +28,7 @@ const AFTER = new Date('2027-03-01T07:00:00.000Z'); // Mar 1 00:00 MST
 
 /** Clears every switch the preview and billing read, so each test sets only what it means. */
 function cleanEnv() {
-  for (const name of ['CAMPFIT_REGISTRATION_PREVIEW', 'CAMPFIT_PRIVATE_DEV', 'NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV', 'VERCEL_ENV',
+  for (const name of ['CAMPFIT_REGISTRATION_PREVIEW', 'CAMPFIT_PRIVATE_DEV', 'NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV', 'CAMPFIT_ENV',
     'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_ID', 'STRIPE_SEASON_PRICE_ID', 'STRIPE_SEASON_ENDS_AT',
     'CAMPFIT_DEV_BILLING_ORIGIN']) vi.stubEnv(name, '');
   vi.stubEnv('NODE_ENV', 'test');
@@ -75,7 +75,7 @@ describe('preview window', () => {
     expect(previewPhase(new Date('nope'))).toBe('off');
   });
 
-  it('turns on in Vercel production and production builds, off elsewhere and in private dev', () => {
+  it('turns on only on the live site, never in other builds or private dev', () => {
     const at = (env: Record<string, string>) => {
       cleanEnv();
       for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
@@ -83,18 +83,18 @@ describe('preview window', () => {
     };
     expect(at({})).toBe('off');
     expect(at({ NODE_ENV: 'development' })).toBe('off');
-    expect(at({ VERCEL_ENV: 'production', NODE_ENV: 'production' })).toBe('active');
-    expect(at({ NODE_ENV: 'production' })).toBe('active');
-    expect(at({ VERCEL_ENV: 'preview', NODE_ENV: 'production' })).toBe('off');
+    expect(at({ CAMPFIT_ENV: 'production', NODE_ENV: 'production' })).toBe('active');
+    expect(at({ NODE_ENV: 'production' })).toBe('off');
+    expect(at({ CAMPFIT_ENV: 'preview', NODE_ENV: 'production' })).toBe('off');
     expect(at({ NODE_ENV: 'production', CAMPFIT_PRIVATE_DEV: '1' })).toBe('off');
     expect(at({ NODE_ENV: 'production', NEXT_PUBLIC_CAMPFIT_PRIVATE_DEV: '1' })).toBe('off');
     expect(at({ CAMPFIT_PRIVATE_DEV: '1', CAMPFIT_REGISTRATION_PREVIEW: '1' })).toBe('active');
-    expect(at({ VERCEL_ENV: 'production', CAMPFIT_REGISTRATION_PREVIEW: '0' })).toBe('off');
+    expect(at({ CAMPFIT_ENV: 'production', CAMPFIT_REGISTRATION_PREVIEW: '0' })).toBe('off');
   });
 
   it('reads the environment on every call, not once', () => {
     expect(previewPhase(FIRST)).toBe('off');
-    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('CAMPFIT_ENV', 'production');
     expect(previewPhase(FIRST)).toBe('active');
   });
 });
@@ -188,8 +188,8 @@ describe('billing status during the preview', () => {
 describe('new sales in production', () => {
   it('stay closed with live credentials and price IDs, during and long after the preview', async () => {
     stripeConfigured();
-    for (const env of [{ VERCEL_ENV: 'production', NODE_ENV: 'production' }, { NODE_ENV: 'production' },
-      { VERCEL_ENV: 'preview', NODE_ENV: 'production' }]) {
+    for (const env of [{ CAMPFIT_ENV: 'production', NODE_ENV: 'production' }, { NODE_ENV: 'production' },
+      { CAMPFIT_ENV: 'preview', NODE_ENV: 'production' }]) {
       for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
       expect(newSalesOpen()).toBe(false);
       for (const now of [BEFORE, FIRST, AFTER, new Date('2028-06-01T00:00:00Z')]) {
@@ -205,7 +205,7 @@ describe('new sales in production', () => {
 
   it('refuses Checkout before touching the account or Stripe', async () => {
     stripeConfigured();
-    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('CAMPFIT_ENV', 'production');
     vi.stubEnv('NODE_ENV', 'production');
     for (const plan of ['monthly', 'season'] as const) {
       expect(await startCheckout({ id: 'u', email: 'p@example.test', name: '' }, plan, FIRST)).toEqual({

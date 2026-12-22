@@ -179,16 +179,6 @@ export default async function AdminInsights({
               ))}
             </nav>
           </div>
-          <div className="my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-cream-100 p-3 dark:bg-white/5">
-            <div>
-              <h3 className="font-semibold">Visitors, browsers and countries</h3>
-              <p>See estimated visitors, devices and referral sources with your Vercel sign-in.</p>
-            </div>
-            <a className="btn-secondary text-sm" target="_blank" rel="noopener noreferrer"
-              href="https://vercel.com/briananderson1222-2849s-projects/camp.fit/analytics">
-              Open Vercel Web Analytics ↗
-            </a>
-          </div>
           <AudienceSettings result={analytics} />
           <h3 className="font-semibold">CampFit events</h3>
           <p>Repeat views count again. Totals use Denver time. Counting began late on December 13, 2026.</p>

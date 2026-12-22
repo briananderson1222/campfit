@@ -161,6 +161,27 @@ jobs:
       - name: Load the model SDK from isolated serverless bundles
         run: node scripts/check-model-bundle.mjs
 
+  # The image any container host runs. Built with placeholders and started with
+  # no secrets: the pages that need none must still answer.
+  container:
+    name: Production container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: validate
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build the image
+        run: >-
+          docker build -t campfit:ci
+          --build-arg NEXT_PUBLIC_APP_URL=https://camp.fit
+          --build-arg NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+          --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key .
+
+      - name: Start it and check its redirects
+        run: bash scripts/check-container.sh campfit:ci
+
   # Pure contract checks (no DB, no network, no secrets). The browser proof that
   # used to run here moved to `survey_browser_proof`, which is manual-only.
   survey_review_proof:

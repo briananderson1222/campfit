@@ -1,3 +1,4 @@
+import { isProduction } from '@/lib/host';
 import { getSchedule } from '@/lib/admin/schedule-repository';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { createCampfitSnapshotStore } from './traverse-snapshot-store';
@@ -18,7 +19,7 @@ export class CrawlSetupError extends Error {
 }
 
 export function crawlStore() {
-  if (process.env.VERCEL === '1' && (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL))
+  if (isProduction() && (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL))
     throw new CrawlSetupError('storage');
   try {
     return createCampfitSnapshotStore();

@@ -26,9 +26,9 @@ it('counts confirmed accounts and splits promotion periods at Denver midnight', 
   ])).toEqual({ directories: [['No directory', 1], ['Austin, TX', 1]], prelaunch: 1, preview: 2, campaign: 2, sources: [{ source: 'onsite', count: 1 }, { source: 'social', count: 1 }] });
 });
 
-it('keeps outbound reminders and feed ingestion off while enabling family tools on Vercel', async () => {
+it('keeps outbound reminders and feed ingestion off while enabling family tools on the live site', async () => {
   const { readRollout } = await import('@/lib/rollout');
-  const env = { VERCEL_ENV: 'production' };
+  const env = { CAMPFIT_ENV: 'production' };
   expect(readRollout('CAMPFIT_HOUSEHOLD_PLANNER', env).mode).toBe('on');
   expect(readRollout('CAMPFIT_HOUSEHOLD_PLANNER', { ...env, CAMPFIT_HOUSEHOLD_PLANNER: 'off' }).mode).toBe('off');
   expect(readRollout('CAMPFIT_REGISTRATION_REMINDERS', env).mode).toBe('off');

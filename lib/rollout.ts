@@ -16,6 +16,8 @@
  * set, a listing is in scope if it is named in either. Staff always see
  * everything the feature would show, marked as a preview.
  */
+import { isProduction } from './host';
+
 export type RolloutMode = 'off' | 'staff' | 'on';
 
 export type Rollout = {
@@ -40,7 +42,7 @@ function list(raw: string | undefined): Set<string> | null {
   return items.length ? new Set(items) : null;
 }
 
-// The Vercel release includes the parent and provider tools. A configured
+// The live site includes the parent and provider tools. A configured
 // switch always wins. Feed ingestion, alerts and outbound reminders remain off.
 const publicFeatures = new Set([
   'CAMPFIT_HOUSEHOLD_PLANNER', 'CAMPFIT_CARE_QUOTES', 'CAMPFIT_REGISTRATION_PREP',
@@ -50,7 +52,7 @@ const publicFeatures = new Set([
 
 export function readRollout(prefix: string, env: Env = process.env): Rollout {
   return {
-    mode: rolloutMode(env[prefix] ?? (env.VERCEL_ENV === 'production' && publicFeatures.has(prefix) ? 'on' : undefined)),
+    mode: rolloutMode(env[prefix] ?? (isProduction(env) && publicFeatures.has(prefix) ? 'on' : undefined)),
     listings: list(env[prefix + '_LISTINGS']),
     communities: list(env[prefix + '_COMMUNITIES']),
     accounts: list(env[prefix + '_ACCOUNTS']) ?? new Set(),

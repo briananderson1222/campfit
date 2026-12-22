@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaCards, defineDirectory, matchChanges, parseSelection, selectedScope } from '@kontourai/directory';
 import { directory } from '@/lib/communities';
-import { publicEvent } from '@/lib/public-metrics';
 
 describe('directory boundaries', () => {
   it('matches only venues in the source area and keeps the full Denver coverage', () => {
@@ -43,15 +42,6 @@ describe('directory boundaries', () => {
     const result = matchChanges(['x', 'x', 'a', 'b'], id => id, ['b','a']);
     expect(result.ids).toEqual(['x','a','b']);
     expect(result.added).toEqual(['x']);
-  });
-
-  it('keeps private paths and user-entered values out of metrics', () => {
-    const origin = 'https://camp.fit';
-    for (const url of ['/admin/camps', '/dashboard', '/invite?code=secret', '/auth/callback', '/api/follows', 'https://example.org/']) {
-      expect(publicEvent({ url }, origin)).toBeNull();
-    }
-    expect(publicEvent({ type: 'pageview', url: '/c/pikes-peak/compare?camps=x#notes' }, origin))
-      .toEqual({ type: 'pageview', url: origin + '/c/pikes-peak/compare' });
   });
 });
 
