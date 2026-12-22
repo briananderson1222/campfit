@@ -17,6 +17,8 @@ expect 'screenshot reader file' 200 "$(get -w '%{http_code}' "$base/vendor/tesse
 expect 'signed-out admin API' 401 "$(get -w '%{http_code}' "$base/api/admin/crawl/list")"
 sts=$(curl -sS -m 15 -o /dev/null -D - -H 'Host: camp.fit' "$base/auth/login" | tr -d '\r' | sed -n 's/^[Ss]trict-[Tt]ransport-[Ss]ecurity: //p')
 expect 'HTTPS-only header' 'max-age=63072000' "$sts"
+secure=$(curl -sS -m 15 -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: camp.fit' -H 'X-Forwarded-Proto: http' "$base/c/denver?sort=price")
+expect 'http sent to https' '308 https://camp.fit/c/denver?sort=price' "$secure"
 # A redirect must keep visitors on the public address, never the container's.
 where=$(curl -sS -m 15 -o /dev/null -D - -H 'Host: camp.fit' -H 'X-Forwarded-Proto: https' "$base/admin?x=1" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')
 case "$where" in /auth/login*|https://camp.fit/auth/login*) echo "ok   admin redirect: $where";; *) echo "FAIL admin redirect: $where"; fail=1;; esac

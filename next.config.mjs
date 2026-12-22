@@ -10,6 +10,17 @@ const nextConfig = {
   // Dev-only: allow serving the dev app across the owner's tailnet
   // (Next.js blocks cross-origin dev-resource requests by default).
   allowedDevOrigins: ['kontour.python-smelt.ts.net', '100.77.142.114'],
+  // Whatever is in front says how the visitor arrived. Send http to https here
+  // rather than relying on the host to do it.
+  async redirects() {
+    const site = process.env.NEXT_PUBLIC_APP_URL;
+    return process.env.NODE_ENV === 'production' && site?.startsWith('https://') ? [{
+      source: '/:path*',
+      has: [{ type: 'header', key: 'x-forwarded-proto', value: 'http' }],
+      destination: site.replace(/\/+$/, '') + '/:path*',
+      permanent: true,
+    }] : [];
+  },
   async headers() {
     const revision = process.env.CAMPFIT_RELEASE_SHA;
     return [
