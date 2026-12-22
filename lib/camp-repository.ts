@@ -8,6 +8,7 @@ import { COMMUNITY_LABEL_SQL, PUBLIC_CAMP_SQL, PUBLIC_NAME_SQL } from './public-
  * non-x64 platforms. Returns fully typed Camp objects (lib/types.ts).
  */
 
+import { catalogRows } from "@/lib/catalog-cache";
 import { getPool } from "@/lib/db";
 import { Camp, CampCategory, CampType, Community } from "@/lib/types";
 
@@ -112,20 +113,19 @@ const CAMPS_WITH_RELATIONS_SQL = `
 export async function getDirectoryCamps(area: string): Promise<Camp[]> {
   if (area !== statewide) return getAllCamps(area);
   // Statewide is every Colorado community, including legacy unconfigured ones.
-  const result = await getPool().query<Camp>(
+  const rows = await catalogRows<Camp>(
     `${CAMPS_WITH_RELATIONS_SQL} AND c."communitySlug" <> ALL($1::text[]) GROUP BY c."id" ORDER BY c."name", c."id"`,
     [outsideColorado]
   );
-  return result.rows.map(camp => publicAvailability(camp));
+  return rows.map(camp => publicAvailability(camp));
 }
 
 export async function getAllCamps(communitySlug: string): Promise<Camp[]> {
-  const pool = getPool();
-  const result = await pool.query<Camp>(
+  const rows = await catalogRows<Camp>(
     `${CAMPS_WITH_RELATIONS_SQL} AND c."communitySlug" = $1 GROUP BY c."id" ORDER BY c."name"`,
     [communitySlug]
   );
-  return result.rows.map(camp => publicAvailability(camp));
+  return rows.map(camp => publicAvailability(camp));
 }
 
 /**
@@ -205,19 +205,16 @@ export async function getCampsByType(
  * Lightweight camp list (no relations) for building metadata or sitemaps.
  */
 export async function getCampSlugs(): Promise<{ slug: string; name: string; communitySlug: string }[]> {
-  const pool = getPool();
-  const result = await pool.query<{ slug: string; name: string; communitySlug: string }>(
+  return catalogRows<{ slug: string; name: string; communitySlug: string }>(
     `SELECT "slug", ${PUBLIC_NAME_SQL} AS name, "communitySlug" FROM "Camp" c WHERE ${PUBLIC_CAMP_SQL} ORDER BY "name"`
   );
-  return result.rows;
 }
 
 /**
  * Returns distinct communities with camp counts, ordered by count descending.
  */
 export async function getDistinctCommunities(): Promise<Community[]> {
-  const pool = getPool();
-  const result = await pool.query<Community>(
+  return catalogRows<Community>(
     // Camp.displayName defaults to Denver even when staff add camps elsewhere.
     `SELECT "communitySlug", COUNT(*)::int AS count,
        array_remove(array_agg(DISTINCT NULLIF(trim(city), '') ORDER BY NULLIF(trim(city), ''))
@@ -229,5 +226,4 @@ export async function getDistinctCommunities(): Promise<Community[]> {
      GROUP BY "communitySlug"
      ORDER BY count DESC, "communitySlug"`
   );
-  return result.rows;
 }

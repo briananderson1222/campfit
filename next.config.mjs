@@ -29,10 +29,10 @@ const nextConfig = {
         source: '/:path*',
         headers: [{ key: 'Strict-Transport-Security', value: 'max-age=63072000' }],
       }] : []),
-      ...(revision && /^[a-f0-9]{40}$/.test(revision) ? [{
-        source: '/c/denver',
+      ...(revision && /^[a-f0-9]{40}$/.test(revision) ? ['/c/denver', '/robots.txt'].map(source => ({
+        source,
         headers: [{ key: 'X-CampFit-Revision', value: revision }],
-      }] : []),
+      })) : []),
       ...['/invite', '/auth/:path*', '/dashboard', '/api/invites', '/api/saves', '/api/follows', '/plan', '/admin/requests', '/provider/:path*', '/contact'].map(source => ({
         source,
         headers: [

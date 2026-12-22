@@ -1,18 +1,17 @@
 name: Deploy
 
+# Migrates the database, builds the production image and publishes it as
+# ghcr.io/<repo>:production. The server that runs camp.fit follows that tag
+# (campfit-infra, production/), so any container host can take its place.
 on:
   push:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      provision_crawl_key:
-        description: "Create the missing production ZAI_API_KEY from CampFit's Actions secret. Never overwrite."
-        type: boolean
-        default: false
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: campfit-production
@@ -21,30 +20,13 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    name: Deploy production to Vercel
-    runs-on: ubuntu-latest
+    name: Release to camp.fit
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      IMAGE: ghcr.io/${{ github.repository }}
 
     steps:
-      - name: Check deploy env
-        run: |
-          missing=""
-          for key in VERCEL_TOKEN VERCEL_PROJECT_ID VERCEL_ORG_ID; do
-            eval "value=\${$key}"
-            if [ -z "$value" ]; then
-              missing="$missing $key"
-            fi
-          done
-
-          if [ -n "$missing" ]; then
-            echo "::error::Missing production settings:$missing"
-            exit 1
-          fi
-
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -60,17 +42,6 @@ jobs:
           node-version: "22"
           cache: "pnpm"
 
-      - name: Provision missing production crawl credential
-        # A release can opt in once by pinning the exact pre-merge main SHA.
-        # Never recreate a revoked secret on subsequent pushes.
-        if: >-
-          (github.event_name == 'workflow_dispatch' && inputs.provision_crawl_key) ||
-          (github.event_name == 'push' && github.event.before != '' &&
-           vars.CAMPFIT_CRAWL_KEY_BOOTSTRAP_BASE == github.event.before)
-        env:
-          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-        run: node scripts/provision-crawl-key.mjs
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -85,24 +56,41 @@ jobs:
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
         run: pnpm exec tsx scripts/deploy-invitations.ts
 
-      - name: Install Vercel CLI
-        run: npm install --global vercel@latest
-
-      - name: Pull Vercel environment
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-
-      - name: Build with Vercel
+      - name: Build the image
         env:
-          CAMPFIT_RELEASE_SHA: ${{ github.sha }}
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        # Both values are public: every browser that opens camp.fit receives them.
+        run: >-
+          docker build -t "$IMAGE:$GITHUB_SHA"
+          --label "org.opencontainers.image.revision=$GITHUB_SHA"
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          --build-arg NEXT_PUBLIC_APP_URL=https://camp.fit
+          --build-arg "NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL"
+          --build-arg "NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY"
+          --build-arg "CAMPFIT_RELEASE_SHA=$GITHUB_SHA" .
 
-      - name: Check main again before promotion
+      - name: Start it and check its redirects
+        run: bash scripts/check-container.sh "$IMAGE:$GITHUB_SHA"
+
+      - name: Check main again before release
         run: bash scripts/check-release-head.sh
 
-      - name: Deploy prebuilt output
-        # What lib/host.ts needs to know while this host still serves the site.
-        run: >-
-          vercel deploy --prebuilt --archive=tgz --prod --token="$VERCEL_TOKEN"
-          --env CAMPFIT_ENV=production
-          --env CAMPFIT_COUNTRY_HEADER=x-vercel-ip-country
-          --env CAMPFIT_CLIENT_IP_HEADER=x-forwarded-for
+      - name: Publish the release
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push -q "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:production"
+          docker push -q "$IMAGE:production"
+
+      - name: Wait for camp.fit to serve it
+        run: |
+          for _ in $(seq 48); do
+            live=$(curl -sS -m 10 -o /dev/null -D - https://camp.fit/robots.txt | tr -d '\r' | sed -n 's/^x-campfit-revision: //Ip' || true)
+            if [[ "$live" == "$GITHUB_SHA" ]]; then echo "Live: $live"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::camp.fit still serves ${live:-an unknown version}. The image is published; check the server that follows it."
+          exit 1

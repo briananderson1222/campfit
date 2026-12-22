@@ -1,0 +1,25 @@
+name: Uptime
+
+# Fails, and so emails the owner, when camp.fit or its database stops answering.
+# GitHub can start scheduled runs late. The tunnel alert in Cloudflare is faster.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: camp.fit answers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the site and its database
+        run: |
+          for try in 1 2 3; do
+            if curl -fsS -m 20 https://camp.fit/api/health; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::camp.fit did not answer three checks in a row."
+          exit 1
