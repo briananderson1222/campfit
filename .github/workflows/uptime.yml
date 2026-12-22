@@ -6,7 +6,8 @@ name: Uptime
 # GitHub can start scheduled runs late. The tunnel alert in Cloudflare is faster.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # Off the quarter hours, when GitHub drops the most scheduled runs.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -28,7 +29,7 @@ jobs:
         env:
           COPY: ${{ matrix.copy }}
         run: |
-          for try in 1 2 3; do
+          for _ in 1 2 3; do
             answer=$(curl -fsS -m 30 -D - -b "campfit_copy=$COPY" https://camp.fit/api/health | tr -d '\r') || answer=''
             # The label proves which copy answered. Without one, the switch in Cloudflare is off.
             if grep -qi "^x-campfit-copy: $COPY" <<< "$answer"; then tail -1 <<< "$answer"; exit 0; fi
