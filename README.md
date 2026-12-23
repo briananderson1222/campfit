@@ -100,7 +100,8 @@ a guide to the current architecture.
   migrates the database, publishes the production image and waits for both
   copies of camp.fit, bmedia and Google, to serve it. Their setup is in the
   private `campfit-infra` repo.
-- **Notifications** (`notify.yml`) and **Uptime** (`uptime.yml`) call camp.fit on a schedule.
+- **Notifications** (`notify.yml`) starts the daily alerts if the server's own timer has not.
+  That server also checks both copies every five minutes and emails when one stops.
 - **Scrape** (`.github/workflows/scrape.yml`): runs the traverse ingestion
   pipeline weekly (Mondays 6am UTC).
 
