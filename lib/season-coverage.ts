@@ -41,7 +41,7 @@ export function reviewText({ verified, ai, first, last }: ReturnType<typeof seas
   if (ai && first && last) {
     const period = first === last ? 'on ' + formatCampDate(first)
       : 'from ' + formatCampDate(first) + ' to ' + formatCampDate(last);
-    lines.push(`AI checked dates for ${ai} ${verified ? 'other ' : ''}${ai === 1 ? 'session' : 'sessions'} against provider pages ${period}.`);
+    lines.push(`Dates checked automatically for ${ai} ${verified ? 'other ' : ''}${ai === 1 ? 'session' : 'sessions'} against provider pages ${period}.`);
   }
   return lines.join(' ');
 }

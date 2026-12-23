@@ -33,7 +33,7 @@ describe('familyConfidence', () => {
   it('never treats an AI date check as staff verification', () => {
     const result = familyConfidence({ ...base, lastVerifiedAt: '2026-12-01T00:00:00Z', dateChecks: { a: '2026-12-10', b: '2026-12-10' } }, { today, year });
     expect(result.verified).toBe(false);
-    expect(result.checked).toEqual(['AI matched all 2 session dates to the provider’s site on Dec 10. Staff haven’t verified them.']);
+    expect(result.checked).toEqual(['We automatically matched all 2 session dates to the provider’s site on Dec 10. Staff haven’t verified them.']);
     expect(result.checked.join(' ')).not.toMatch(/Staff verified/);
     expect(result.confirm.map((item) => item.key)).toEqual(['spots']);
   });

@@ -39,7 +39,7 @@ describe('browse card cue', () => {
 });
 
 describe('date evidence badge', () => {
-  it('keeps a recent AI check distinct from staff verification', () => {
+  it('keeps a recent automatic check distinct from staff verification', () => {
     const day = daysAgo(2);
     const { container } = render(createElement(DateEvidence, {
       camp: { ...camp, dateChecks: { a: day, b: day } }, dates: sessions,
@@ -47,16 +47,16 @@ describe('date evidence badge', () => {
     const badge = container.querySelector('[data-trust]')!;
     expect(badge.getAttribute('data-trust')).toBe('unverified');
     expect(badge.getAttribute('data-date-evidence')).toBe('checked');
-    expect(badge.textContent).toMatch(/^AI checked dates · .+, not staff verified$/);
+    expect(badge.textContent).toMatch(/^Dates checked · .+ automatically, not staff verified$/);
   });
 
-  it('dates an old AI check instead of presenting it as current', () => {
+  it('dates an old automatic check instead of presenting it as current', () => {
     const { container } = render(createElement(DateEvidence, {
       camp: { ...camp, dateChecks: { a: daysAgo(45), b: daysAgo(1) } }, dates: sessions,
     }));
     const badge = container.querySelector('[data-trust]')!;
     expect(badge.getAttribute('data-date-evidence')).toBe('stale');
-    expect(badge.textContent).toMatch(/^Dates last checked \w{3} \d{1,2} by AI, not staff verified/);
+    expect(badge.textContent).toMatch(/^Dates last checked \w{3} \d{1,2} automatically, not staff verified/);
   });
 });
 
@@ -65,7 +65,7 @@ describe('trust pill note', () => {
     const { container, getByRole } = render(createElement(ConfidenceNote, {
       camp: { ...camp, dateChecks: { a: daysAgo(1) } },
     }));
-    expect(container.textContent).toContain('AI matched 1 of 2 session dates');
+    expect(container.textContent).toContain('We automatically matched 1 of 2 session dates');
     expect(container.textContent).toContain('Staff haven’t verified them.');
     expect([...container.querySelectorAll('[data-confirm-item]')].map((el) => el.getAttribute('data-confirm-item')))
       .toEqual(['dates-partial', 'spots']);
@@ -90,7 +90,7 @@ describe('trust pill note', () => {
     expect(document.body.textContent).toContain('Staff verified the listing and session details');
   });
 
-  it('gives the camp page Verified or Unverified, never an AI check in its place', () => {
+  it('gives the camp page Verified or Unverified, never an automatic check in its place', () => {
     const { container } = render(createElement(TrustPill, { camp: { ...camp, dateChecks: { a: daysAgo(1), b: daysAgo(1) } }, dates: sessions }));
     expect(container.querySelector('[data-trust=unverified]')?.textContent).toContain('Unverified');
     expect(container.querySelector('[data-date-evidence]')).toBeNull();

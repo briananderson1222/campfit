@@ -118,7 +118,7 @@ test('production smoke keeps public, auth, and admin review surfaces healthy', a
   await expectOkNavigation(page, '/admin/camps?view=hours');
   await expect(page.getByText(/(?:sessions have|session has) no start or end time/)).toBeVisible();
   await expectOkNavigation(page, '/admin/camps?view=sources');
-  await expect(page.getByText(/session dates checked by AI in the \d{4} season/)).toBeVisible();
+  await expect(page.getByText(/session dates checked automatically in the \d{4} season/)).toBeVisible();
   await expectOkNavigation(page, '/admin/camps?view=public&community=boulder');
   await expect(page.locator('select[name=community]')).toHaveValue('boulder');
   await expectOkNavigation(page, '/admin/crawls');

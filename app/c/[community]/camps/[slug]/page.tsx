@@ -404,7 +404,7 @@ export default async function CommunityDetailPage(
                             )}
                             {observed ? (
                               <p className="mt-1 text-xs text-bark-500 dark:text-cream-300">
-                                AI checked dates on <time dateTime={observed}>{formatCampDate(observed)}</time>
+                                Dates checked automatically on <time dateTime={observed}>{formatCampDate(observed)}</time>
                                 {dateCheckStale([observed]) && <span className="font-semibold text-amber-800 dark:text-amber-200"> · over a month ago</span>}
                                 {" · "}<Link href="/bot#date-checks" className="underline">What this covers</Link>
                               </p>
