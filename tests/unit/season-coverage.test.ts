@@ -15,6 +15,6 @@ it('reports only sessions starting in the planning year, with each check counted
   const coverage = seasonCoverage(camps, checks, 2027);
   expect(coverage).toMatchObject({ verified: 1, ai: 2, first: '2026-12-12', last: '2026-12-13' });
   expect(coverageText(coverage)).toBe('5 sessions in 2027 across 3 camps');
-  expect(reviewText(coverage)).toContain('AI checked dates for 2 other sessions');
+  expect(reviewText(coverage)).toContain('Dates checked automatically for 2 other sessions');
   expect(reviewText(seasonCoverage(camps, checks, 2028))).toBe('');
 });

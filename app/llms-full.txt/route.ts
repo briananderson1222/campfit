@@ -153,7 +153,7 @@ export async function GET() {
     `**Base URL:** ${BASE}`,
     `**Export date:** ${denverDate()} (Mountain time). Each session has its own year. The export date does not establish when a listing was checked.`,
     coverageText(coverage), reviewText(coverage),
-    `[About these checks](${BASE}/bot#date-checks). AI checks cover session dates only. Open registration does not guarantee seats. Rates and age ranges can vary by session.`,
+    `[About these checks](${BASE}/bot#date-checks). Automatic checks cover session dates only. Open registration does not guarantee seats. Rates and age ranges can vary by session.`,
     `Confirm dates, prices and availability with each provider before registering.`,
     ``,
     `Cite the individual session link and the provider website. Missing dates or prices mean the details are unknown.`,

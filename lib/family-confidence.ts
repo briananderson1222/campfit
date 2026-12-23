@@ -131,7 +131,7 @@ export function familyConfidence(
         ? (sessions.length === 1 ? 'this session’s dates' : `all ${sessions.length} session dates`)
         : `${days.length} of ${sessions.length} session dates`;
       const when = first === last ? `on ${shortDay(first)}` : `between ${shortDay(first)} and ${shortDay(last)}`;
-      checked.push(`AI matched ${scope} to the provider’s site ${when}. Staff haven’t verified them.`);
+      checked.push(`We automatically matched ${scope} to the provider’s site ${when}. Staff haven’t verified them.`);
       if (days.length < sessions.length) {
         const missing = sessions.length - days.length;
         confirm.push({

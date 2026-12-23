@@ -18,7 +18,7 @@ export function DateEvidence({ camp, dates }: { camp: BrowseCamp; dates: BrowseC
 }
 
 /**
- * The camp page's one trust pill: Verified or Unverified, never an AI check
+ * The camp page's one trust pill: Verified or Unverified, never an automatic check
  * in its place. The note says what was checked, by whom, and what to confirm.
  */
 export function TrustPill({ camp, dates }: { camp: BrowseCamp; dates: BrowseCamp['schedules'] }) {
@@ -48,17 +48,17 @@ function datePill(camp: BrowseCamp, dates: BrowseCamp['schedules']) {
       <span data-trust="unverified" data-date-evidence="stale"
         className="badge badge-contrast max-w-full whitespace-normal bg-amber-50 text-amber-800">
         Dates last checked {formatCampDate(days[0], { month: 'short', day: 'numeric' })}
-        <span className="sr-only"> by AI, not staff verified. Confirm with the provider.</span>
+        <span className="sr-only"> automatically, not staff verified. Confirm with the provider.</span>
       </span>
     );
   return (
     <span data-trust="unverified" data-date-evidence={evidence.status}
       className="badge badge-contrast max-w-full whitespace-normal bg-sky-50 text-sky-800">
       {evidence.covered === evidence.total
-        ? 'AI checked dates'
-        : 'AI checked ' + evidence.covered + ' of ' + evidence.total + ' dates'}
+        ? 'Dates checked'
+        : evidence.covered + ' of ' + evidence.total + ' dates checked'}
       {days[0] === days.at(-1) && ' · ' + formatCampDate(days[0])}
-      <span className="sr-only">, not staff verified</span>
+      <span className="sr-only"> automatically, not staff verified</span>
     </span>
   );
 }

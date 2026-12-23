@@ -16,7 +16,7 @@ export default function BotPage() {
       <section id="date-checks" className="scroll-mt-20">
         <h2 className="font-display text-xl font-bold mb-2">How to read a date check</h2>
         <p>A verified badge means staff confirmed the required listing and session details.
-          An AI date check means software matched that session’s dates to a provider source on the day shown.
+          An automatic date check means software matched that session’s dates to a provider source on the day shown.
           The check disappears if the saved session changes or a reviewer disputes it.</p>
         <p className="mt-3">Registration can open before every session is available. Check the provider’s
           latest schedule, eligibility, price and available spots before you book.</p>

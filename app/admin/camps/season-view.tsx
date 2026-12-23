@@ -209,7 +209,7 @@ export async function SeasonView({
             {missingHours} {missingHours === 1 ? 'session has' : 'sessions have'} no start or end time.
           </p>}
           {view === 'sources' && <p className="text-sm font-semibold">
-            {groups.sources.length} listings · {groups.sources.reduce((count, r) => count + sourceChecks.get(r.id)!.length, 0)} session dates checked by AI in the {year} season
+            {groups.sources.length} listings · {groups.sources.reduce((count, r) => count + sourceChecks.get(r.id)!.length, 0)} session dates checked automatically in the {year} season
           </p>}
           {view === 'venues' && (
             <nav aria-label="Venue checks" className="flex flex-wrap gap-2 text-xs font-semibold">
