@@ -42,7 +42,6 @@
  * `ExtractionProvider` (tests/fixtures/traverse/stub-provider.ts), so CI needs
  * no datum config and no key.
  */
-import { citingPageText } from "./quote-match";
 import { measured } from './meter-extraction';
 import { numberingListEntries } from './list-positions';
 import { standardLimit, retryLimit } from './response-budget';
@@ -159,25 +158,22 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   // is a different extractor. Traverse refuses a provider name outside
   // `[A-Za-z0-9._:@/+~-]` before any model call, so the list is joined with
   // `/` and `+` (brackets and commas made every Dispatch crawl fail).
-  // A quote that matches the page word for word is cited as the page's
-  // exact text before the citation check sees it (quote-match.ts). The
-  // name is unchanged.
-  const provider = citingPageText(createRelayExtractionProvider({
+  const provider = createRelayExtractionProvider({
     runtime:numberingListEntries(measured(runtime)),
     maxTokens,
     ...(dispatched
       ? { name: `relay-extraction-provider:${runtime.id}/${profileSpecs.map((spec) => `${spec.profile}:${spec.model}`).join("+")}` }
       : {}),
-  }));
+  });
 
   return { provider, ref, datumProvider: resolved?.provider ?? profileSpecs[0]!.profile, model, baseUrl, maxTokens };
 }
 
 /**
  * A provider for one named API model at one answer limit, for evaluation
- * runs. The same adapter, retries, list numbering and quote matching as a
- * crawl, so a candidate model is measured on the path a crawl would take.
- * Not metered against the crawl budget.
+ * runs. The same adapter, retries and list numbering as a crawl, so a
+ * candidate model is measured on the path a crawl would take. Not metered
+ * against the crawl budget.
  */
 export function extractionProviderFor(api: { model: string; apiKey: string; baseUrl?: string }, maxTokens: number): ExtractionProvider {
   if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new Error("The answer limit must be a positive integer");
@@ -189,7 +185,7 @@ export function extractionProviderFor(api: { model: string; apiKey: string; base
     maxRetries: DEFAULT_EXTRACTION_MAX_RETRIES,
     ...(api.baseUrl ? { baseUrl: api.baseUrl } : {}),
   });
-  return citingPageText(createRelayExtractionProvider({ runtime: numberingListEntries(runtime), maxTokens }));
+  return createRelayExtractionProvider({ runtime: numberingListEntries(runtime), maxTokens });
 }
 
 function configuredRuntimeSpecs() {

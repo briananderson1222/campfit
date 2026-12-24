@@ -538,9 +538,9 @@ const SEASON_REGISTRATION_SQL = `CASE WHEN ${REGISTRATION_ENDED_SQL} THEN 'UNKNO
                CASE WHEN ${REGISTRATION_ENDED_SQL} THEN NULL ELSE c."registrationOpenDate" END AS "registrationOpenDate",
                CASE WHEN ${REGISTRATION_ENDED_SQL} THEN NULL ELSE c."registrationCloseDate" END AS "registrationCloseDate"`;
 // Until the afternoon of 17 December 2026 a fact was dropped whenever the
-// model quoted the page's words without its formatting (quote-match.ts). A
-// listing still missing coming dates or a price may have lost them that way,
-// so its page is read once more even if the text has not changed.
+// model quoted the page's words without its formatting. A listing still missing
+// coming dates or a price may have lost them that way, so its page is read once
+// more even if the text has not changed.
 const UNDER_READ_SQL = `(c."lastCrawledAt" < timestamptz '2026-12-17 21:50:00+00' AND (
                  NOT EXISTS (SELECT 1 FROM "CampSchedule" s WHERE s."campId" = c.id AND s."archivedAt" IS NULL
                    AND COALESCE(s."endDate", s."startDate") >= (now() AT TIME ZONE 'America/Denver')::date)
