@@ -1,6 +1,7 @@
 import type { ExtractionProposal } from "@kontourai/traverse";
 import { safeExternalHref } from "@/lib/admin/safe-url";
 import { DISCOVERY_ITEMS_PREFIX } from "./discovery-schema";
+import { nameSimilarity } from "./name-similarity";
 import { assignGlobalItemIndices, hasMixedItemIndices, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 
 export interface GroupedDiscoveryItem {
@@ -19,32 +20,10 @@ type Field = "name" | "detailUrl" | "snippet";
 const FIELDS = new Set<Field>(["name", "detailUrl", "snippet"]);
 const DEDUPE_THRESHOLD = 0.75;
 
-function bigrams(value: string): Set<string> {
-  // Keep this byte-for-byte equivalent to llm-discovery's preserved Dice
-  // normalization: punctuation removal, whitespace collapse, and Set bigrams.
-  const normalized = value.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
-  const result = new Set<string>();
-  for (let index = 0; index < normalized.length - 1; index++) {
-    result.add(normalized.slice(index, index + 2));
-  }
-  return result;
-}
-
 /** Where a quote sits in the text read: its first and last position. */
 function span(locator: string): [number, number] | undefined {
   const found = /^chars:(\d+)-(\d+)$/.exec(locator);
   return found ? [Number(found[1]), Number(found[2])] : undefined;
-}
-
-function diceCoefficient(left: string, right: string): number {
-  const leftBigrams = bigrams(left);
-  const rightBigrams = bigrams(right);
-  if (leftBigrams.size === 0 || rightBigrams.size === 0) return 0;
-  let intersection = 0;
-  leftBigrams.forEach((gram) => {
-    if (rightBigrams.has(gram)) intersection++;
-  });
-  return (2 * intersection) / (leftBigrams.size + rightBigrams.size);
 }
 
 export function groupDiscoveryItems(
@@ -140,7 +119,7 @@ export function groupDiscoveryItems(
     // programs, however alike their names: "Nike Baseball Camp at Regis
     // University" and "Nike Basketball Camp Regis University".
     const ownPage = (link: string | null) => link?.replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
-    if (items.some((item) => diceCoefficient(name, item.name) >= DEDUPE_THRESHOLD &&
+    if (items.some((item) => nameSimilarity(name, item.name) >= DEDUPE_THRESHOLD &&
         !(detailUrl && item.detailUrl && ownPage(detailUrl) !== ownPage(item.detailUrl)))) continue;
 
     const snippet = String(fields.snippet?.candidateValue ?? "").trim();

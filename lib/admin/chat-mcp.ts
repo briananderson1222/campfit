@@ -4,7 +4,7 @@ import { getPool } from '@/lib/db';
 import { isParentRequest } from '@/lib/parent-request';
 import { requireAdminAccess, type AdminAccess } from './access';
 import { CHAT_EDIT_COMMAND_MAX, CHAT_EDIT_ID_MAX } from './chat-edit';
-import { readBounded } from './chat-body';
+import { readLimited } from '@kontourai/directory';
 import { chatActionTools, parseChatAction, type ChatActionName } from './chat-action-tools';
 
 // The admin chat's action tools over stateless Streamable HTTP MCP, for the
@@ -107,7 +107,7 @@ export async function handleChatMcp(request: Request): Promise<Response> {
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return rpcError(415, -32600, 'Send JSON.');
   }
-  const raw = await readBounded(request, CHAT_MCP_BODY_MAX).catch(() => null);
+  const raw = await readLimited(request, CHAT_MCP_BODY_MAX).catch(() => null);
   if (raw === null) return rpcError(413, -32600, 'Request too large');
   let message: unknown;
   try {

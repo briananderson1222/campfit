@@ -1,3 +1,4 @@
+import { readLimited } from '@kontourai/directory';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { createChatFlag, parseChatFlag } from '@/lib/admin/chat-flag';
@@ -19,8 +20,8 @@ export async function POST(request: Request) {
   if ('error' in auth) return fail(auth.error, auth.status);
   if (!auth.access.isAdmin) return fail('Forbidden', 403);
 
-  const raw = await request.text().catch(() => null);
-  if (raw === null || raw.length > BODY_MAX) return fail('Request too large', 413);
+  const raw = await readLimited(request, BODY_MAX).catch(() => null);
+  if (raw === null) return fail('Request too large', 413);
   let body: unknown;
   try {
     body = JSON.parse(raw);

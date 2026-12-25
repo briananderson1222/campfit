@@ -4,6 +4,7 @@ import { parseAnySnapshotSourceRef, type FetchMode, type FetchSourceOptions, typ
 import { DISCOVERY_FIELD_HINTS, DISCOVERY_TARGET_SCHEMA, INTAKE_FIELD_HINTS, INTAKE_TARGET_SCHEMA } from "./discovery-schema";
 import { pageIdentity, type PageIdentity } from "./page-identity";
 import { NO_TEXT_STATUS, withPdfPages } from "./pdf-page";
+import { nameSimilarity } from "./name-similarity";
 import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
 import { groupDiscoveryItems } from "./discovery-item-grouping";
 import { describeIncompleteness, extractionIncompleteness, type ExtractionIncompleteness } from "./extraction-completeness";
@@ -180,26 +181,10 @@ export function filterNewDiscoveries(
 ): DiscoveredCampStub[] {
   return stubs.filter(stub => {
     for (const existing of existingNames) {
-      if (diceCoefficient(stub.name, existing) >= threshold) return false;
+      if (nameSimilarity(stub.name, existing) >= threshold) return false;
     }
     return true;
   });
-}
-
-function bigrams(str: string): Set<string> {
-  const s = str.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
-  const result = new Set<string>();
-  for (let i = 0; i < s.length - 1; i++) result.add(s.slice(i, i + 2));
-  return result;
-}
-
-function diceCoefficient(a: string, b: string): number {
-  const ba = bigrams(a);
-  const bb = bigrams(b);
-  if (ba.size === 0 || bb.size === 0) return 0;
-  let intersection = 0;
-  ba.forEach(gram => { if (bb.has(gram)) intersection++; });
-  return (2 * intersection) / (ba.size + bb.size);
 }
 
 export interface DiscoveryObservation {

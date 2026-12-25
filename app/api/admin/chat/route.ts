@@ -9,7 +9,7 @@
  * admin only), same-origin JSON, bounded input, per-user rate limit, no-store.
  * Conversations and errors are never logged.
  */
-import { readBounded } from '@/lib/admin/chat-body';
+import { readLimited } from '@kontourai/directory';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   if (declared > CHAT_LIMITS.bodyBytes) return json({ error: 'Request is too large.' }, 413);
   let raw: string | null;
   try {
-    raw = await readBounded(request, CHAT_LIMITS.bodyBytes);
+    raw = await readLimited(request, CHAT_LIMITS.bodyBytes);
   } catch {
     return json({ error: 'Invalid request.' }, 400);
   }
