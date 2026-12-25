@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ChartNoAxesCombined, ChevronDown, ClipboardList, Database, ExternalLink, ListChecks, LogOut,
+  Bot, ChartNoAxesCombined, ChevronDown, ClipboardList, Database, ExternalLink, ListChecks, LogOut,
   Menu, MessageSquareText, RefreshCw, Users, X, type LucideIcon,
 } from "lucide-react";
 import { areaName } from "@/lib/communities";
@@ -70,6 +70,7 @@ function destinations(changes: number): { work: Destination; groups: Group[]; af
     after: [
       { href: '/admin/insights', label: 'Insights', icon: ChartNoAxesCombined },
       { href: '/admin/users', label: 'User accounts', adminOnly: true, icon: Users },
+      { href: '/admin/assistants', label: 'Assistants', icon: Bot },
     ],
   };
 }

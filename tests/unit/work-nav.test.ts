@@ -21,6 +21,7 @@ const destinations = [
   { href: '/admin/crawls/evals' },
   { href: '/admin/insights' },
   { href: '/admin/users' },
+  { href: '/admin/assistants' },
 ];
 const current = (pathname: string) =>
   destinations.filter((item) => isCurrent(item, pathname)).map((item) => item.href);
