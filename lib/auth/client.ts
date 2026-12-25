@@ -19,10 +19,12 @@ export async function signIn(email: string, password: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Leaves the page for Google, which returns to `returnTo`. */
-export async function signInWithGoogle(returnTo: string): Promise<void> {
-  const { error } = await auth().signInWithOAuth({ provider: 'google', options: { redirectTo: returnTo } });
-  if (error) throw error;
+/** Leaves the page for Google. They come back signed in, at `next`. */
+export function signInWithGoogle(next: string, invite?: string | null): void {
+  // Not a page of ours, so the browser goes there, not the router.
+  const start = `/auth/google?${new URLSearchParams({ next, ...(invite ? { invite } : {}) })}`;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(start);
 }
 
 /** True when the new account is signed in already, false when it must confirm its email first. */

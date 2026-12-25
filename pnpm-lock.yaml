@@ -38,8 +38,8 @@ importers:
         specifier: ^0.8.1
         version: 0.8.1(playwright@1.60.0)
       '@kontourai/directory':
-        specifier: https://github.com/kontourai/directory/releases/download/v0.20.0/kontourai-directory-0.20.0.tgz
-        version: https://github.com/kontourai/directory/releases/download/v0.20.0/kontourai-directory-0.20.0.tgz(@modelcontextprotocol/server@2.5.0)
+        specifier: https://github.com/kontourai/directory/releases/download/v0.21.0/kontourai-directory-0.21.0.tgz
+        version: https://github.com/kontourai/directory/releases/download/v0.21.0/kontourai-directory-0.21.0.tgz(@modelcontextprotocol/server@2.5.0)(openid-client@6.9.1)
       '@kontourai/dispatch':
         specifier: ^0.7.0
         version: 0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.1(playwright@1.60.0))
@@ -97,6 +97,9 @@ importers:
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+      openid-client:
+        specifier: 6.9.1
+        version: 6.9.1
       react:
         specifier: ^19.2.9
         version: 19.2.9
@@ -734,13 +737,16 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.20.0/kontourai-directory-0.20.0.tgz':
-    resolution: {integrity: sha512-ocLflPWABomiK8QmwZNrNq7fDFNNOVYIui6NzXv6P3DqORfhQlqr9e5SsOxbikri1fb51mDvrfQOCz8xgdpkMQ==, tarball: https://github.com/kontourai/directory/releases/download/v0.20.0/kontourai-directory-0.20.0.tgz}
-    version: 0.20.0
+  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.21.0/kontourai-directory-0.21.0.tgz':
+    resolution: {integrity: sha512-vhY5yi5/jXE1WvpHCfBUvSGif24fKMa9u4Nfyqyh7oF1lEvgf/eYjJwZjQDwaSx8K8NvF4NollHYlH4kAuAJRw==, tarball: https://github.com/kontourai/directory/releases/download/v0.21.0/kontourai-directory-0.21.0.tgz}
+    version: 0.21.0
     peerDependencies:
       '@modelcontextprotocol/server': 2.5.0
+      openid-client: ^6.9.1
     peerDependenciesMeta:
       '@modelcontextprotocol/server':
+        optional: true
+      openid-client:
         optional: true
 
   '@kontourai/dispatch@0.7.0':
@@ -2514,6 +2520,9 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
@@ -2836,6 +2845,9 @@ packages:
   nwsapi@2.2.28:
     resolution: {integrity: sha512-IlVB7OS7qrOsVYlpnFIkETjMwT9jwvmocJmmM+GZU/PAB3uGi9Ezd7vcWhWBUnSc0ya4ppmQITOyP1ez9gg8cg==}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
     engines: {node: '>=0.10.0'}
@@ -2875,6 +2887,9 @@ packages:
   opencollective-postinstall@2.0.3:
     resolution: {integrity: sha512-8AV/sCtuzUeTo8gQK5qDZzARrulB3egtLzFgteqB2tcT4Mw7B8Kt7JcDHmltjz6FOAHsvTevk70gZEbhM4ZS9Q==}
     hasBin: true
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
@@ -4117,9 +4132,10 @@ snapshots:
     transitivePeerDependencies:
       - playwright
 
-  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.20.0/kontourai-directory-0.20.0.tgz(@modelcontextprotocol/server@2.5.0)':
+  '@kontourai/directory@https://github.com/kontourai/directory/releases/download/v0.21.0/kontourai-directory-0.21.0.tgz(@modelcontextprotocol/server@2.5.0)(openid-client@6.9.1)':
     optionalDependencies:
       '@modelcontextprotocol/server': 2.5.0
+      openid-client: 6.9.1
 
   '@kontourai/dispatch@0.7.0(@ai-sdk/provider@4.0.3)(@anthropic-ai/sdk@0.102.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.60.0))(@kontourai/datum@0.8.1(playwright@1.60.0))':
     dependencies:
@@ -5964,6 +5980,8 @@ snapshots:
 
   jiti@2.7.0: {}
 
+  jose@6.3.1: {}
+
   js-tokens@4.0.0: {}
 
   js-yaml@4.3.2:
@@ -6279,6 +6297,8 @@ snapshots:
 
   nwsapi@2.2.28: {}
 
+  oauth4webapi@3.8.9: {}
+
   object-assign@4.1.1: {}
 
   object-inspect@1.13.4: {}
@@ -6324,6 +6344,11 @@ snapshots:
   obug@2.2.1: {}
 
   opencollective-postinstall@2.0.3: {}
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   optionator@0.9.4:
     dependencies:

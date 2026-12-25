@@ -3,6 +3,7 @@
 //   lib/auth/client.ts     sign in, sign up, sign out (browser)
 //   lib/auth/proxy.ts      keep a session fresh on each request
 //   lib/auth/directory.ts  every account (admin)
+// app/auth/google goes to Google itself, so Google shows camp.fit.
 // Supabase is behind them today. To change provider, rewrite those four files
 // and keep account ids: plans, saves and billing all point at them.
 import type { User } from '@supabase/supabase-js';

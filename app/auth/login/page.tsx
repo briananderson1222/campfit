@@ -51,17 +51,10 @@ function LoginForm() {
     }
   };
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = () => {
     setGoogleLoading(true);
     setError(null);
-
-    const error = await signInWithGoogle(`${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`)
-      .then(() => null, (cause: Error) => cause);
-
-    if (error) {
-      setError(error.message);
-      setGoogleLoading(false);
-    }
+    signInWithGoogle(next);
   };
 
   return (

@@ -20,13 +20,9 @@ export function SignupForm({ next, invitation }: { next: string; invitation?: st
     setBusy(form ? "email" : "google");
     setError("");
     try {
+      if (!form) return signInWithGoogle(next, invitation);
       const callback = new URL("/auth/callback", window.location.origin);
       callback.searchParams.set("next", next);
-      if (!form) {
-        if (invitation) callback.searchParams.set("invite", invitation);
-        await signInWithGoogle(callback.href);
-        return;
-      }
       const address = String(form.get("email")).trim();
       const signedIn = await signUp({
         email: address, password: String(form.get("password")), returnTo: callback.href, invite: invitation,

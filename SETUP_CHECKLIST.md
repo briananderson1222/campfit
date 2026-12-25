@@ -16,6 +16,7 @@
 3. Add authorized redirect URI: `https://<your-supabase-project-ref>.supabase.co/auth/v1/callback`
 4. Go to Supabase dashboard → Authentication → Providers → Google
 5. Paste the Client ID and Client Secret → Save
+6. So that Google shows camp.fit and not Supabase, add `https://camp.fit/auth/google/back` as a second redirect URI, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server settings. It must be the same client.
 
 ### 2. Stripe (monetization)
 Full behavior and checks: [docs/billing.md](docs/billing.md). Prove every step in a Stripe sandbox with test keys before entering live ones.
