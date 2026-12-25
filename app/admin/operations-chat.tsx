@@ -31,6 +31,7 @@ import {
   type ToolName,
 } from '@/lib/admin/chat-types';
 import { pageTools, type ChatPage } from '@/lib/admin/chat-page';
+import { CHAT_REPORTS } from '@/lib/admin/chat-reports';
 import { useAdminChat } from '@/components/admin/admin-chat';
 import { LinkIntake } from '@/components/admin/link-intake';
 import { extractLinks } from '@/lib/admin/link-text';
@@ -59,16 +60,6 @@ type Turn = {
   outcome?: string;
 };
 
-const labels: Record<ToolName, string> = {
-  health: 'Site health',
-  work: 'Top priorities',
-  failures: 'Recent failures',
-  reviews: 'Review queue',
-  coverage: 'Coverage',
-  links: 'Added links',
-  usage: 'Model usage',
-  listing: 'Listing lookup',
-};
 const STARTERS: ToolName[] = ['health', 'work', 'failures'];
 const FOLLOW_UPS: Record<ToolName, ToolName[]> = {
   health: ['failures', 'work'],
@@ -80,7 +71,6 @@ const FOLLOW_UPS: Record<ToolName, ToolName[]> = {
   usage: ['health', 'failures'],
   listing: ['failures', 'reviews'],
 };
-const adminOnly = new Set<ToolName>(['usage']);
 
 /** Same-origin paths only. Anything else from a response renders as text. */
 export function internalHref(href: unknown): string | undefined {
@@ -391,7 +381,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
   const retryModel = status?.retry && status.retry !== status.standard ? status.retry : undefined;
 
   // Reports this person may read. Listing lookup needs a camp name, so it has its own form.
-  const allowed = TOOL_NAMES.filter((name) => name !== 'listing' && (isAdmin || !adminOnly.has(name)));
+  const allowed = TOOL_NAMES.filter((name) => name !== 'listing' && (isAdmin || !CHAT_REPORTS[name].adminOnly));
   const tools = (names: ToolName[]) => names.filter((name) => allowed.includes(name));
   const suggested = context ? pageTools(context.key, allowed) : [];
   const starters = tools(STARTERS).filter((name) => !suggested.includes(name));
@@ -440,7 +430,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
     const id = replaceId ?? nextId.current++;
     const turn: Turn = { id, request, state: 'pending' };
     setTurns((all) => (replaceId === undefined ? [...all, turn] : all.map((t) => (t.id === id ? turn : t))));
-    setAnnouncement(request.tool ? `Loading ${labels[request.tool]}.` : 'Working on your question.');
+    setAnnouncement(request.tool ? `Loading ${CHAT_REPORTS[request.tool].label}.` : 'Working on your question.');
     const abort = new AbortController();
     controller.current = abort;
     try {
@@ -491,7 +481,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
       return;
     }
     setMore(false);
-    run({ message: labels[tool], tool, page: context });
+    run({ message: CHAT_REPORTS[tool].label, tool, page: context });
   }
 
   /** A screenshot of links opens link intake, which reads it on this device. */
@@ -537,7 +527,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
   const followLink = () => chat?.followLink();
   const reportButton = (name: ToolName) => (
     <button key={name} type="button" className={chip} disabled={pending} onClick={() => ask(name)}>
-      {labels[name]}
+      {CHAT_REPORTS[name].label}
     </button>
   );
 
@@ -708,7 +698,7 @@ export function OperationsChat({ isAdmin }: { isAdmin: boolean }) {
                                 disabled={pending}
                                 onClick={() => ask(name)}
                               >
-                                {labels[name]}
+                                {CHAT_REPORTS[name].label}
                               </button>
                             ))}
                           {stronger && (

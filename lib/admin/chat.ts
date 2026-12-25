@@ -29,6 +29,8 @@
 import { createModelRuntimeProfile } from '@kontourai/relay/runtime-profile';
 import type { ModelInvocationRequest, ModelInvocationResult, ModelMessage, ModelRuntime } from '@kontourai/relay';
 import type { AdminAccess } from './access';
+import { chatHelper } from './chat-helper';
+import { CHAT_REPORTS } from './chat-reports';
 import { runChatTool } from './chat-tools';
 import { extractLinks } from './link-text';
 import { chatPageInfo, isChatPageKey, pageTools, type ChatPageKey } from './chat-page';
@@ -281,28 +283,6 @@ const defaultDeps: ChatDeps = {
 export class ChatAccessError extends Error {}
 export class ChatToolError extends Error {}
 
-const TOOL_GUIDE: Record<ToolName, string> = {
-  health: 'Overall crawler and system health: recent runs, success rates, setup readiness.',
-  work: 'What needs attention next: the prioritized admin work queue.',
-  failures: 'Recent crawl failures and blocked sources, with the most affected listings.',
-  reviews: 'Pending reviews and proposals waiting for a staff decision.',
-  coverage: 'Data coverage: listings missing dates, seasons or required facts.',
-  links: 'Camp links staff handed over to add new camps or providers: which were read, what was drafted, how each first crawl went, and which wait for the browser crawler.',
-  usage: 'Model usage and token spend for crawls (admins only).',
-  listing: 'One camp listing by name: status, open flags, recent reviews. Needs query = the camp name.',
-};
-
-const TOOL_LABEL: Record<ToolName, string> = {
-  health: 'health',
-  work: 'work queue',
-  failures: 'failures',
-  reviews: 'reviews',
-  coverage: 'coverage',
-  links: 'link intake',
-  usage: 'usage',
-  listing: 'listing',
-};
-
 type FallbackReason = 'credentials' | 'config' | 'cli' | 'limit' | 'failed' | 'invalid';
 
 const FALLBACK_NOTE: Record<FallbackReason, string> = {
@@ -322,7 +302,7 @@ function flagGuidance(access: AdminAccess) {
 }
 
 export function allowedTools(access: AdminAccess): ToolName[] {
-  return TOOL_NAMES.filter(tool => tool !== 'usage' || access.isAdmin);
+  return chatHelper.list({ access, run: runChatTool }).map(tool => tool.name as ToolName);
 }
 
 export async function answerChat(access: AdminAccess, request: ChatRequest, deps: Partial<ChatDeps> = {}): Promise<ChatResponse> {
@@ -367,7 +347,7 @@ export async function answerChat(access: AdminAccess, request: ChatRequest, deps
   const fallback = async (reason: FallbackReason): Promise<ChatResponse> => {
     const route = routeMessage(message, tools, request.history, page);
     const report = await loadReport(runTool, access, route.tool, route.query);
-    const parts = [FALLBACK_NOTE[reason] + ` Showing the live ${TOOL_LABEL[route.tool]} report.`, report.summary];
+    const parts = [FALLBACK_NOTE[reason] + ` Showing the live ${CHAT_REPORTS[route.tool].noun} report.`, report.summary];
     if (route.missingListing) parts.push('Name the camp to look up a specific listing.');
     if (flagIntent) parts.push(flagNote);
     return { reply: boundedReply(parts.join('\n\n')), mode: 'tools', tool: route.tool, card: report.card };
@@ -414,7 +394,7 @@ export async function answerChat(access: AdminAccess, request: ChatRequest, deps
   return { reply: boundedReply(parts.join('\n\n')), mode: 'model', model, tool: choice.tool, card: report.card };
 
   function withReport(reason: FallbackReason): ChatResponse {
-    const parts = [FALLBACK_NOTE[reason] + ` Showing the live ${TOOL_LABEL[choice.tool]} report.`, report.summary];
+    const parts = [FALLBACK_NOTE[reason] + ` Showing the live ${CHAT_REPORTS[choice.tool].noun} report.`, report.summary];
     if (choice.missingListing) parts.push('Name the camp to look up a specific listing.');
     if (flagIntent) parts.push(flagNote);
     return { reply: boundedReply(parts.join('\n\n')), mode: 'tools', tool: choice.tool, card: report.card };
@@ -423,7 +403,8 @@ export async function answerChat(access: AdminAccess, request: ChatRequest, deps
 
 async function loadReport(runTool: ChatDeps['runTool'], access: AdminAccess, tool: ToolName, query?: string) {
   try {
-    const report = await runTool(access, tool, tool === 'listing' ? query : undefined);
+    const outcome = await chatHelper.call({ access, run: runTool }, tool, tool === 'listing' && query ? { query } : {});
+    const report = outcome.state === 'done' ? outcome.report as ChatReport : null;
     if (!report || typeof report.summary !== 'string' || !report.card || typeof report.card.title !== 'string') {
       throw new Error('invalid report');
     }
@@ -478,7 +459,7 @@ function pagePrompt(page: ChatPageKey | undefined, tools: ToolName[]) {
 }
 
 function selectionRequest(tools: ToolName[], conversation: ModelMessage[], page?: ChatPageKey): ModelInvocationRequest {
-  const guide = tools.map(tool => `- ${tool}: ${TOOL_GUIDE[tool]}`).join('\n');
+  const guide = tools.map(tool => `- ${tool}: ${CHAT_REPORTS[tool].about}`).join('\n');
   const context = pagePrompt(page, tools);
   return {
     messages: [
@@ -747,27 +728,6 @@ export function helpTopic(message: string): HelpTopic | null {
   return null;
 }
 
-/** Report names as the chat's report buttons show them. */
-const HELP_LABEL: Record<Exclude<ToolName, 'listing'>, string> = {
-  health: 'Site health',
-  work: 'Top priorities',
-  failures: 'Recent failures',
-  reviews: 'Review queue',
-  coverage: 'Coverage',
-  links: 'Added links',
-  usage: 'Model usage',
-};
-
-const HELP_DETAIL: Record<Exclude<ToolName, 'listing'>, string> = {
-  health: 'crawler runs, success rates and setup readiness',
-  work: 'what needs attention next',
-  failures: 'crawl failures and blocked sources',
-  reviews: 'camp and provider changes waiting for a decision',
-  coverage: 'listings missing dates, seasons or required facts',
-  links: 'camp links you handed over and what became of each',
-  usage: 'tokens and spend for crawls',
-};
-
 /** A fixed, role-accurate answer about what the chat can do, tailored to the page. */
 export function helpResponse(access: AdminAccess, topic: HelpTopic, page?: ChatPageKey): ChatResponse {
   const tools = allowedTools(access);
@@ -784,13 +744,13 @@ export function helpResponse(access: AdminAccess, topic: HelpTopic, page?: ChatP
   const parts = [intro];
   if (info) {
     const suggestion = relevant.length
-      ? ` For this page, try ${listText(relevant.map(tool => HELP_LABEL[tool as Exclude<ToolName, 'listing'>]))}, or ask about it in your own words.`
+      ? ` For this page, try ${listText(relevant.map(tool => CHAT_REPORTS[tool].label))}, or ask about it in your own words.`
       : '';
     parts.push(`You're on ${info.label}: ${info.about}${suggestion}`);
   }
   parts.push('You can ask about:');
   parts.push([
-    ...reports.map(tool => `• ${HELP_LABEL[tool]}: ${HELP_DETAIL[tool]}`),
+    ...reports.map(tool => `• ${CHAT_REPORTS[tool].label}: ${CHAT_REPORTS[tool].covers}`),
     '• A camp by name, e.g. "Tell me about Camp Alpine"',
   ].join('\n'));
 
@@ -810,7 +770,7 @@ export function helpResponse(access: AdminAccess, topic: HelpTopic, page?: ChatP
   const card: ChatCard = {
     title: info ? `Ask CampFit on ${info.label}` : 'What Ask CampFit can do',
     rows: [
-      ...reports.map(tool => ({ title: HELP_LABEL[tool], detail: capitalize(HELP_DETAIL[tool]) })),
+      ...reports.map(tool => ({ title: CHAT_REPORTS[tool].label, detail: capitalize(CHAT_REPORTS[tool].covers) })),
       { title: 'Camp lookup', detail: 'Name a camp to see its status, open flags and recent reviews' },
     ],
   };
