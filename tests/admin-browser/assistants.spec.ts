@@ -20,8 +20,8 @@ test('staff connect an assistant, use it and end it', async ({ page, request }) 
   await page.getByRole('button', { name: 'Make a key' }).click();
   const made = page.getByRole('status', { name: 'New key' });
   await expect(made).toContainText('The key isn’t shown again.');
-  const key = await made.getByLabel('And the key, as a bearer token').inputValue();
-  await expect(made.getByLabel('For Claude Code, run this')).toHaveValue(new RegExp(`^claude mcp add --transport http campfit http://127\\.0\\.0\\.1:3198/api/assistant-tools .*${key}`));
+  const key = await made.getByRole('textbox', { name: 'And the key, as a bearer token' }).inputValue();
+  await expect(made.getByRole('textbox', { name: 'For Claude Code, run this' })).toHaveValue(new RegExp(`^claude mcp add --transport http campfit http://127\\.0\\.0\\.1:3198/api/assistant-tools .*${key}`));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
   const list = () => request.post('/api/assistant-tools', {
