@@ -1,5 +1,6 @@
 import type { AdminAccess } from './access';
 import type { ChatCard, ChatReport, ToolName } from './chat-types';
+import { LISTING_QUERY_MAX } from './chat-reports';
 import { getPool } from '@/lib/db';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
 import { directory, statewide } from '@/lib/communities';
@@ -29,7 +30,7 @@ import { runOutcome } from '@/app/admin/crawls/camp-log-view';
 // comments, notes, people, email, raw errors or external links.
 
 export const MAX_ROWS = 5;
-export const LISTING_QUERY_MAX = 80;
+export { LISTING_QUERY_MAX };
 const day = 86400000;
 
 type Row = NonNullable<ChatCard['rows']>[number];

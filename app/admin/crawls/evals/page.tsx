@@ -3,6 +3,7 @@ import { requireAdminAccess } from '@/lib/admin/access';
 import { AdminHeading, BackLink } from '@/components/admin/workspace';
 import { chatEvalOverview, chatRunDetail } from '@/lib/admin/chat-evals';
 import { CHAT_PAGES } from '@/lib/admin/chat-page';
+import { CHAT_REPORTS } from '@/lib/admin/chat-reports';
 import { TOOL_NAMES } from '@/lib/admin/chat-types';
 import { ANSWER_LIMITS, evalModels, evalOverview, evalRunDetail, MAX_CASES_PER_RUN, unfinishedRun } from '@/lib/admin/evals';
 import { ChatControls } from './chat-controls';
@@ -13,10 +14,7 @@ import { EvalReport } from './eval-report';
 export const dynamic = 'force-dynamic';
 
 /** Report names as the chat's own buttons show them. */
-const REPORTS: Record<(typeof TOOL_NAMES)[number], string> = {
-  health: 'Site health', work: 'Top priorities', failures: 'Recent failures', reviews: 'Review queue',
-  coverage: 'Coverage', links: 'Added links', usage: 'Model usage', listing: 'A named listing',
-};
+const REPORTS = Object.fromEntries(TOOL_NAMES.map((name) => [name, name === 'listing' ? 'A named listing' : CHAT_REPORTS[name].label]));
 const TABS = [['crawler', 'Crawler', '/admin/crawls/evals'], ['chat', 'Admin chat', '/admin/crawls/evals?kind=chat']] as const;
 
 export default async function ModelEvaluationsPage(props: { searchParams: Promise<{ run?: string; kind?: string }> }) {
