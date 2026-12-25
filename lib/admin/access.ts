@@ -48,7 +48,14 @@ export async function requireAdminAccess(opts?: {
 }) {
   const user = await currentAccount();
   if (!user?.id || !user.email) return { error: 'Unauthorized', status: 401 as const };
+  return accessOf({ id: user.id, email: user.email }, opts);
+}
 
+/** What a person may do now. Only for someone whose identity has been checked. */
+export async function accessOf(user: { id: string; email: string }, opts?: {
+  communitySlug?: string | null;
+  allowModerator?: boolean;
+}) {
   const pool = getPool();
   const [userRes, assignmentRes] = await Promise.all([
     pool.query<{ isAdmin: boolean; tier: string }>(
