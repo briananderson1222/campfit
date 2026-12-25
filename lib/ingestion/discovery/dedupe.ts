@@ -17,11 +17,12 @@
  *                        adjudicate.
  *   - NEW              → no match; queued plainly.
  *
- * The Dice-coefficient bigram similarity mirrors lib/ingestion/llm-discovery.ts
- * (kept independent here to avoid coupling provider dedupe to that camp-name
- * pre-pass). Domain normalization mirrors lib/admin/provider-repository.ts's
+ * The similarity score is the shared one in @kontourai/directory, over
+ * normalizeName below. Domain normalization mirrors lib/admin/provider-repository.ts's
  * parseDomain so a candidate and a Provider row key on the same host string.
  */
+
+import { similarity } from '@kontourai/directory';
 
 export const NEAR_DUPLICATE_THRESHOLD = 0.8;
 
@@ -62,26 +63,6 @@ export function normalizeDomain(url: string | null | undefined): string | null {
   }
 }
 
-// ── Dice-coefficient bigram similarity ──────────────────────────────────────
-
-function bigrams(value: string): Set<string> {
-  const s = normalizeName(value).replace(/\s+/g, " ");
-  const grams = new Set<string>();
-  for (let i = 0; i < s.length - 1; i++) grams.add(s.slice(i, i + 2));
-  return grams;
-}
-
-export function diceCoefficient(a: string, b: string): number {
-  const ba = bigrams(a);
-  const bb = bigrams(b);
-  if (ba.size === 0 || bb.size === 0) return 0;
-  let intersection = 0;
-  ba.forEach((gram) => {
-    if (bb.has(gram)) intersection++;
-  });
-  return (2 * intersection) / (ba.size + bb.size);
-}
-
 /**
  * Classify a candidate against onboarded providers and already-queued
  * candidates. `queued` participates only in EXACT matching (two genuinely
@@ -118,7 +99,7 @@ export function classifyCandidate(
   // (2) Near duplicate against onboarded providers only — surface, do not skip.
   let best: { target: DedupeTarget; score: number } | null = null;
   for (const target of providers) {
-    const score = diceCoefficient(candidate.name, target.name);
+    const score = similarity(candName, normalizeName(target.name));
     if (score >= NEAR_DUPLICATE_THRESHOLD && score < 1) {
       if (!best || score > best.score) best = { target, score };
     }

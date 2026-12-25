@@ -5,7 +5,8 @@ import { summarizeUsage, siteOf, type UsageRead } from '@/lib/admin/model-usage'
 import { measured, usage } from '@/lib/ingestion/meter-extraction';
 import type { Attempt } from '@/lib/ingestion/response-budget';
 import { UsageReport } from '@/app/admin/crawls/usage/usage-report';
-import { formatCost, priceOf, readCost } from '@/lib/admin/model-prices';
+import { modelPrice } from '@kontourai/directory';
+import { formatCost, readCost } from '@/lib/admin/model-prices';
 import { createAnthropicRuntime } from '@kontourai/relay/anthropic';
 
 const now = new Date('2026-12-17T20:00:00Z');
@@ -97,7 +98,7 @@ it('records the input tokens a provider reports with each call', async () => {
 });
 
 it('prices a read from its input, cached and answer tokens at the model\'s list price', () => {
-  expect(priceOf('GLM-5.2')).toEqual({ input: 1.4, cached: 0.26, output: 4.4 });
+  expect(modelPrice('GLM-5.2')).toEqual({ input: 1.4, cacheRead: 0.26, output: 4.4 });
   // 2,000 answer tokens at $4.40, 1,000 input at $1.40 and 5,000 cached at $0.26, per million.
   expect(readCost({ model: 'glm-5.2', output: 2000, input: 1000, cached: 5000 })).toBeCloseTo(0.0088 + 0.0014 + 0.0013);
   // A cache write is billed as ordinary input. A count that was not recorded adds nothing.

@@ -7,24 +7,12 @@
 // instructions and field list, the same on every read) is billed at the lower
 // cached price and reported apart from the rest.
 //
-// These are list prices, checked on the date below against the provider's own
-// price page. They are not read from a bill. When a price changes, change it
-// here; a model with no entry is shown in tokens only.
+// The list prices and the date they were checked are in @kontourai/directory,
+// which other sites use too. They are not read from a bill. A model with no
+// entry there is shown in tokens only.
+import { modelPrice } from '@kontourai/directory';
 
-/** US dollars per million tokens. */
-export type Price = { input: number; cached: number; output: number };
-
-export const PRICES_CHECKED = '2026-12-18';
-
-const PRICES: Record<string, Price> = {
-  'glm-5.4': { input: 1.4, cached: 0.26, output: 4.4 },
-  'glm-5.2': { input: 1.4, cached: 0.26, output: 4.4 },
-  'glm-4.6': { input: 0.6, cached: 0.11, output: 2.2 },
-};
-
-export function priceOf(model: string | null | undefined): Price | null {
-  return (model && PRICES[model.trim().toLowerCase()]) || null;
-}
+export { formatCost, pricesChecked as PRICES_CHECKED } from '@kontourai/directory';
 
 /** The tokens one read used, as the crawl log records them. */
 export type ReadTokens = {
@@ -41,19 +29,11 @@ export type ReadTokens = {
 
 /** Dollars for one read, or null when the model has no price on file. A count that was not recorded adds nothing. */
 export function readCost(read: ReadTokens): number | null {
-  const price = priceOf(read.model);
+  const price = modelPrice(read.model);
   if (!price) return null;
   return (
     read.output * price.output +
     ((read.input ?? 0) + (read.cacheWrites ?? 0)) * price.input +
-    (read.cached ?? 0) * price.cached
+    (read.cached ?? 0) * (price.cacheRead ?? price.input)
   ) / 1e6;
-}
-
-/** "1.6¢" under ten cents, "42¢" under a dollar, "$12.40" from there. */
-export function formatCost(usd: number) {
-  if (usd <= 0) return '$0';
-  if (usd < 0.1) return (usd * 100).toFixed(1) + '¢';
-  if (usd < 0.995) return Math.round(usd * 100) + '¢';
-  return '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

@@ -38,6 +38,7 @@ import {
   type InvestigateRequest,
 } from '@/lib/admin/investigate-review';
 import type { AdminAccess } from '@/lib/admin/access';
+import { readLimited } from '@kontourai/directory';
 import { isParentRequest } from '@/lib/parent-request';
 
 export const dynamic = 'force-dynamic';
@@ -59,13 +60,13 @@ export async function POST(request: Request) {
   if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return fail('Send JSON.', 415);
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > INVESTIGATE_LIMITS.bodyBytes) return fail('Request is too large.', 413);
-  let raw: string;
+  let raw: string | null;
   try {
-    raw = await request.text();
+    raw = await readLimited(request, INVESTIGATE_LIMITS.bodyBytes);
   } catch {
     return fail('Invalid request.', 400);
   }
-  if (new TextEncoder().encode(raw).length > INVESTIGATE_LIMITS.bodyBytes) return fail('Request is too large.', 413);
+  if (raw === null) return fail('Request is too large.', 413);
   let body: unknown;
   try {
     body = JSON.parse(raw);

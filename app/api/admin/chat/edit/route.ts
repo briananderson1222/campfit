@@ -1,4 +1,4 @@
-import { readBounded } from '@/lib/admin/chat-body';
+import { readLimited } from '@kontourai/directory';
 import { NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin/access';
 import { CHAT_EDIT_BODY_MAX, parseChatEditRequest } from '@/lib/admin/chat-edit';
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return fail('Send JSON.', 415);
   }
-  const raw = await readBounded(request, CHAT_EDIT_BODY_MAX).catch(() => null);
+  const raw = await readLimited(request, CHAT_EDIT_BODY_MAX).catch(() => null);
   if (raw === null) return fail('Request too large', 413);
   let body: unknown;
   try {

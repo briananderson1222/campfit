@@ -13,6 +13,7 @@
 import type { CampCategory, CampType } from '@/lib/types';
 import { getPool } from '@/lib/db';
 import { stripHtmlToText } from '@/lib/ingestion/html-stripper';
+import { nameSimilarity } from '@/lib/ingestion/name-similarity';
 import {
   createGuardedFetch,
   EgressUrlPolicyError,
@@ -44,23 +45,6 @@ export interface HarvestOptions {
   dryRun?: boolean;
   communitySlug?: string;
   onProgress?: (msg: string) => void;
-}
-
-// ── Similarity helper (Dice coefficient on bigrams) ───────────────────────────
-
-function bigrams(s: string): Set<string> {
-  const set = new Set<string>();
-  const norm = s.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
-  for (let i = 0; i < norm.length - 1; i++) set.add(norm.slice(i, i + 2));
-  return set;
-}
-
-export function nameSimilarity(a: string, b: string): number {
-  const ba = bigrams(a), bb = bigrams(b);
-  if (ba.size === 0 || bb.size === 0) return 0;
-  let intersection = 0;
-  ba.forEach(g => { if (bb.has(g)) intersection++; });
-  return (2 * intersection) / (ba.size + bb.size);
 }
 
 // ── Base harvester ────────────────────────────────────────────────────────────
