@@ -42,6 +42,9 @@ jobs:
       - name: TypeScript compile check
         run: pnpm exec tsc --noEmit
 
+      - name: Compare fictional session snapshots
+        run: pnpm exec vitest run --config vitest.unit.config.ts tests/unit/session-monitor.test.ts
+
       - name: Check stored and extracted values against the pinned Lookout adapter
         run: |
           npm run test:d0-identity-hydration
