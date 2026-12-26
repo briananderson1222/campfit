@@ -1,4 +1,4 @@
-import { sourceWorkers } from '@kontourai/directory';
+import { providerCooldown, sourceWorkers } from '@kontourai/directory';
 /**
  * crawl-pipeline.ts — THE ONE orchestration seam (campfit#85, WS11 Slice 4).
  *
@@ -573,6 +573,8 @@ export function skipEligibleFingerprint(
   return camp.lastExtractedContentDigest;
 }
 
+const crawlCooldown = () => providerCooldown({ delayMs: 60_000 });
+
 async function prepareKnownCrawl(options: CrawlOptions, camps: KnownCampRow[]) {
   if (options.dateChecks && (!options.retryUrls || options.retryExtraction)) {
     throw new Error('A date check requires a guarded retry without model extraction.');
@@ -590,8 +592,10 @@ async function prepareKnownCrawl(options: CrawlOptions, camps: KnownCampRow[]) {
   }
   const schedule = await crawlSettings();
   const retryModel = schedule.retryModel;
-  const profile = crawlModel(options.retryExtraction, undefined, retryModel);
-  return { dates, snapshotStore, profile, retryModel, setting: schedule.responseBudget ?? -1 };
+  // All answer sizes in this run use the same model and quota.
+  const cooldown = crawlCooldown();
+  const profile = crawlModel(options.retryExtraction, undefined, retryModel, cooldown);
+  return { dates, snapshotStore, profile, retryModel, cooldown, setting: schedule.responseBudget ?? -1 };
 }
 
 async function runKnownCampStrategy(
@@ -771,7 +775,7 @@ async function runKnownCampStrategy(
           let result: TraverseRecrawlResult;
           for (;;) {
           if (!datesOnly && !providers.has(limit))
-            providers.set(limit, resolveExtractionProvider(focused,limit,retryModel).provider);
+            providers.set(limit, resolveExtractionProvider(focused, limit, retryModel, setup.cooldown).provider);
           result = program && dates && snapshotStore
             ? await checkProgram({
                 campId: camp.id,
@@ -1148,7 +1152,7 @@ async function runSourceSweepStrategy(
   sources: IngestionSourceConfig[],
   options: CrawlOptions
 ): Promise<CrawlRun> {
-  const extractionProvider = crawlModel().provider;
+  const extractionProvider = crawlModel(false, undefined, undefined, crawlCooldown()).provider;
   const snapshotStore = crawlStore();
   const pool = getPool();
 
