@@ -41,8 +41,8 @@
  *     `app/api/admin/providers/[providerId]/crawl/route.ts`,
  *     `app/api/admin/crawl/start/route.ts`,
  *     `app/api/admin/crawl/onboard-url/route.ts`,
- *     `app/api/admin/assistant/route.ts`) still import and call the ONE
- *     shared `runCrawlPipeline` choke point (AC1) — reading route source
+ *     `app/api/admin/assistant/route.ts`) queue work for the staff worker,
+ *     which calls the shared `runCrawlPipeline` (AC1). Read the source
  *     from disk, no DB/network involved.
  *  9. Adapter-level SCENARIO coverage for each route's distinct selection
  *     semantics (per the plan's "Per-route semantics table"), run directly
@@ -935,16 +935,10 @@ const FIVE_CALL_SITE_ROUTES = [
 async function testAllFiveCallSitesInvokeSharedPipeline() {
   for (const relPath of FIVE_CALL_SITE_ROUTES) {
     const source = fs.readFileSync(path.join(ROOT_DIR, relPath), "utf8");
-    assert.match(
-      source,
-      /import\s*{\s*runCrawlPipeline\s*}\s*from\s*['"]@\/lib\/ingestion\/crawl-pipeline['"]/,
-      `${relPath} must import runCrawlPipeline from lib/ingestion/crawl-pipeline (AC1 shared choke point)`
-    );
-    assert.match(
-      source,
-      /runCrawlPipeline\s*\(/,
-      `${relPath} must call runCrawlPipeline(...)`
-    );
+    assert.match(source, /import\s*{[^}]*\bqueueStaffCrawl\b[^}]*}\s*from\s*['"]@\/lib\/admin\/staff-crawl['"]/,
+      `${relPath} must import the staff crawl queue`);
+    assert.match(source, /await\s+queueStaffCrawl\s*\(/, `${relPath} must enqueue the requested crawl`);
+    assert.doesNotMatch(source, /\brunCrawlPipeline\s*\(/, `${relPath} must leave execution to the worker`);
     // None of the five may call the retired per-camp extraction path directly.
     assert.doesNotMatch(
       source,
@@ -952,6 +946,11 @@ async function testAllFiveCallSitesInvokeSharedPipeline() {
       `${relPath} must not reference the retired hand-rolled extraction path directly`
     );
   }
+  const worker = fs.readFileSync(path.join(ROOT_DIR, "lib/admin/staff-crawl-worker.ts"), "utf8");
+  assert.match(worker, /import\s*{[^}]*\brunCrawlPipeline\b[^}]*}\s*from\s*['"]@\/lib\/ingestion\/crawl-pipeline['"]/);
+  assert.match(worker, /const request = await claimStaffCrawl\([\s\S]*?await runCrawlPipeline\(\{\s*\.\.\.staffCrawlOptions\(request\)/,
+    "the worker must pass the claimed request to the shared crawl pipeline");
+  assert.doesNotMatch(worker, /extractCampDataFromUrl|llm-extractor/);
   console.log(`✓ AC1: all ${FIVE_CALL_SITE_ROUTES.length} named re-crawl routes still funnel through the shared runCrawlPipeline choke point`);
 }
 
