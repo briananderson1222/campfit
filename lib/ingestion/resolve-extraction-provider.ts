@@ -42,6 +42,7 @@
  * `ExtractionProvider` (tests/fixtures/traverse/stub-provider.ts), so CI needs
  * no datum config and no key.
  */
+import type { providerCooldown } from "@kontourai/directory";
 import { measured } from './meter-extraction';
 import { numberingListEntries } from './list-positions';
 import { standardLimit, retryLimit } from './response-budget';
@@ -101,7 +102,12 @@ function persistDispatchReceipt(receiptPath: string, receipt: DispatchReceipt): 
  * `scripts/traverse-parity.ts`) are expected to catch it and print
  * NOT_VERIFIED-style run instructions rather than crash.
  */
-export function resolveExtractionProvider(focusedRetry = false, responseBudget?: number, retryModel?:string): ResolvedExtractionProvider {
+export function resolveExtractionProvider(
+  focusedRetry = false,
+  responseBudget?: number,
+  retryModel?: string,
+  cooldown?: ReturnType<typeof providerCooldown>,
+): ResolvedExtractionProvider {
   const ref = process.env.TRAVERSE_ROLE || "extraction-default";
   const maxTokens = process.env.TRAVERSE_MAX_TOKENS
     ? Number(process.env.TRAVERSE_MAX_TOKENS)
@@ -158,8 +164,20 @@ export function resolveExtractionProvider(focusedRetry = false, responseBudget?:
   // is a different extractor. Traverse refuses a provider name outside
   // `[A-Za-z0-9._:@/+~-]` before any model call, so the list is joined with
   // `/` and `+` (brackets and commas made every Dispatch crawl fail).
+  // Guard the single API runtime outside metering and SDK retries. Explicit
+  // Dispatch plans own their own failover, and CLI profiles have other quotas.
+  const adapter = numberingListEntries(measured(runtime));
+  const guarded: ModelRuntime = cooldown && !dispatched && profileSpecs[0]!.profile === "anthropic"
+    ? {
+        ...adapter,
+        invoke: (...args) => cooldown.run(() => adapter.invoke(...args)),
+        ...(adapter.invokeBatch ? {
+          invokeBatch: (...args) => cooldown.run(() => adapter.invokeBatch!(...args)),
+        } : {}),
+      }
+    : adapter;
   const provider = createRelayExtractionProvider({
-    runtime:numberingListEntries(measured(runtime)),
+    runtime: guarded,
     maxTokens,
     ...(dispatched
       ? { name: `relay-extraction-provider:${runtime.id}/${profileSpecs.map((spec) => `${spec.profile}:${spec.model}`).join("+")}` }
