@@ -1,4 +1,4 @@
-import { defineMonitor } from '@kontourai/directory';
+import { compareSnapshots } from '@kontourai/directory';
 import { plainLabel } from '@/lib/ingestion/plain-label';
 import { sessionMatchKey, type IncomingScheduleSnapshot } from './session-identity';
 
@@ -15,14 +15,14 @@ type Session = Pick<IncomingScheduleSnapshot, 'label' | 'startDate' | 'endDate' 
   feeCents: number | null;
 };
 
-type Snapshot = { scope: Scope; sessions: readonly Session[] };
-type Capture = Snapshot & { observedAt: number; extent: 'full' | 'limited' };
+type Snapshot = { scope: Scope; sessions: readonly Session[]; extent: 'full' | 'limited'; count?: number };
+type Capture = Snapshot & { observedAt: number };
 
-function binding({ providerId, campId, seasonYear, sourceBinding }: Scope) {
-  const parts = [providerId, campId, sourceBinding];
-  if (parts.some(part => typeof part !== 'string' || !part || part.trim() !== part) ||
-      !Number.isInteger(seasonYear) || seasonYear < 1000 || seasonYear > 9999) return '';
-  return JSON.stringify([...parts, seasonYear]);
+function snapshot({ scope: { providerId, campId, seasonYear, sourceBinding }, sessions, ...metadata }: Snapshot) {
+  const ids = [providerId, campId, sourceBinding];
+  const valid = ids.every(id => typeof id === 'string') &&
+    Number.isInteger(seasonYear) && seasonYear >= 1000 && seasonYear <= 9999;
+  return { ...metadata, rows: sessions, scope: valid ? [...ids, seasonYear] : [] };
 }
 
 function seasonDay(day: string | null, year: number): day is string {
@@ -37,34 +37,27 @@ function seasonDay(day: string | null, year: number): day is string {
  * Results refer only to input positions. Missing rows need staff review.
  */
 export function reviewSessions(expected: Snapshot, capture: Capture | null, now: number, maxAge: number) {
-  const observed = capture?.sessions ?? [];
   const year = expected.scope.seasonYear;
-  // Directory checks the capture before calling either projection. Delay the
-  // scan for duplicate labels until that check passes, including on empty sets.
-  let keyOf: ReturnType<typeof sessionMatchKey> | undefined;
-  function project(row: Session) {
-    keyOf ??= sessionMatchKey(observed, expected.sessions);
-    const { label, startDate, endDate, startTime, endTime, feeCents } = row;
-    const name = plainLabel(label);
-    const identified = name && !name.includes('|') && seasonDay(startDate, year) && seasonDay(endDate, year) &&
-      endDate >= startDate && !startTime?.includes('|') && !endTime?.includes('|');
-    return {
-      key: identified ? keyOf(row) : null,
-      values: {
-        startTime: startTime?.trim(),
-        endTime: endTime?.trim(),
-        feeCents: feeCents !== null && Number.isSafeInteger(feeCents) && feeCents >= 0 ? feeCents : null,
-      },
-    };
-  }
-  const compare = defineMonitor({
-    fields: ['startTime', 'endTime', 'feeCents'], maxAge, expected: project, observed: project,
-  });
-  return compare({
-    binding: binding(expected.scope), now,
-    capture: capture && {
-      binding: binding(capture.scope), observedAt: capture.observedAt, extent: capture.extent,
+  return compareSnapshots<Session>({
+    now, maxAge, fields: ['startTime', 'endTime', 'feeCents'],
+    expected: snapshot(expected),
+    capture: capture && { ...snapshot(capture), observedAt: capture.observedAt },
+    prepare(saved, incoming) {
+      const keyOf = sessionMatchKey(incoming, saved);
+      return row => {
+        const { label, startDate, endDate, startTime, endTime, feeCents } = row;
+        const name = plainLabel(label);
+        const identified = name && !name.includes('|') && seasonDay(startDate, year) && seasonDay(endDate, year) &&
+          endDate >= startDate && !startTime?.includes('|') && !endTime?.includes('|');
+        return {
+          key: identified ? keyOf(row) : null,
+          values: {
+            startTime: startTime?.trim(),
+            endTime: endTime?.trim(),
+            feeCents: feeCents !== null && Number.isSafeInteger(feeCents) && feeCents >= 0 ? feeCents : null,
+          },
+        };
+      };
     },
-    expected: expected.sessions, observed,
   });
 }

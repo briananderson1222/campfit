@@ -6,11 +6,11 @@ const session = {
   label: 'Kite design', startDate: '2027-06-07', endDate: '2027-06-11',
   startTime: '09:00', endTime: '12:00', feeCents: 15000,
 };
-const expected = { scope, sessions: [session] };
+const expected = { scope, sessions: [session], extent: 'full' as const };
 const read = { scope: { ...scope }, observedAt: 950, extent: 'full' as const, sessions: [{ ...session }] };
 type Row = (Parameters<typeof reviewSessions>[0])['sessions'][number];
 function compare(sessions: Row[], saved: Row[] = [session]) {
-  return reviewSessions({ scope, sessions: saved }, { ...read, sessions }, 1000, 100);
+  return reviewSessions({ ...expected, sessions: saved }, { ...read, sessions }, 1000, 100);
 }
 
 it('uses the same label normalization as Review Apply and keeps a time change on one row', () => {
@@ -71,4 +71,14 @@ it('rejects unusable reads before scanning even one session', () => {
   ] as const) {
     expect(reviewSessions(saved, capture, 1000, 100)).toEqual({ state: 'blocked', reason, matched: 0, exceptions: [] });
   }
+});
+
+it('does not report changes against an incomplete saved list or truncated capture', () => {
+  const unreadable = { ...session, get label(): string { throw new Error('index built too soon'); } };
+  const saved = { ...expected, sessions: [unreadable] };
+  for (const result of [
+    reviewSessions({ ...saved, extent: 'limited' }, read, 1000, 100),
+    reviewSessions({ ...saved, count: 2 }, read, 1000, 100),
+    reviewSessions(saved, { ...read, count: 2 }, 1000, 100),
+  ]) expect(result).toEqual({ state: 'blocked', reason: 'limited', matched: 0, exceptions: [] });
 });
