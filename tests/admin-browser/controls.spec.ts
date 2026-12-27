@@ -1183,6 +1183,9 @@ test('stale reviewer reloads without overwriting another decision or its author'
     await expect(button(second, 'Reject All')).toBeEnabled();
     await page.locator('[data-field="city"]').getByTestId('keep-current').click();
     await expect(page.getByText('1 of 2 decisions saved')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('1 of 2 decisions saved')).toBeVisible();
+    await expect(page.locator('[data-field="city"]')).toHaveAttribute('data-state', 'kept');
     const description = second.locator('[data-field="description"]');
     second.once('dialog', (d) => d.accept());
     const reject = second.waitForResponse(r => r.url().endsWith('/shared-review/reject'));
@@ -1198,6 +1201,9 @@ test('stale reviewer reloads without overwriting another decision or its author'
     await expect(second.getByText('1 of 2 decisions saved')).toBeVisible();
     await description.getByTestId('use-proposed').click();
     await expect(second.getByText('2 of 2 decisions saved')).toBeVisible();
+    await second.reload();
+    await expect(second.getByText('2 of 2 decisions saved')).toBeVisible();
+    await expect(description).toHaveAttribute('data-state', 'accepted');
     const { rows } = await getTestPool().query(
       `SELECT actor FROM "SurveyReviewEvent" WHERE "proposalId"='shared-review' ORDER BY sequence`,
     );
