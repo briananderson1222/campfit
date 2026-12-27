@@ -239,6 +239,29 @@ it('builds from the committed proposal when the opener waited behind an in-fligh
   expect(reopened.id).toBe(opened.id);
 });
 
+it('keeps decisions made before the rest of a crawl finishes, but still checks the evidence', async () => {
+  const { id } = await seed('early-review', { city: { old: 'Florissant', new: 'Boulder' } });
+  const db = getTestPool();
+  const run = (await getProposal(id))!.crawlRunId;
+  await db.query('UPDATE "CrawlRun" SET "completedAt"=NULL WHERE id=$1', [run]);
+  const { session, events } = await journal((await getProposal(id))!);
+  await db.query('UPDATE "CrawlRun" SET "completedAt"=now() WHERE id=$1', [run]);
+  const finished = (await getProposal(id))!;
+  expect(finished.crawlCompletedAt).toBeTruthy();
+  const reopened = await getOrCreateSurveyReviewSessionForProposal(finished, { actorId: STAFF });
+  expect(reopened.id).toBe(session.id);
+  expect(await getSurveyReviewEvents({ proposalId: id, reviewSessionId: session.id })).toEqual(events);
+
+  await db.query('UPDATE "CampChangeProposal" SET "sourceUrl"=$2 WHERE id=$1', [id, URL + '/different']);
+  const changed = await getOrCreateSurveyReviewSessionForProposal((await getProposal(id))!, { actorId: STAFF });
+  expect(changed.id).not.toBe(session.id);
+
+  // This new round already had a completion time. Changing it is stale.
+  await db.query(`UPDATE "CrawlRun" SET "completedAt"="completedAt" + interval '1 hour' WHERE id=$1`, [run]);
+  const retimed = await getOrCreateSurveyReviewSessionForProposal((await getProposal(id))!, { actorId: STAFF });
+  expect(retimed.id).not.toBe(changed.id);
+});
+
 it('a stale copy cannot replace the current session or delete its journal', async () => {
   const { id } = await seed('journal', { city: { old: 'Florissant', new: 'Boulder' } });
   const stale = (await getProposal(id))!;

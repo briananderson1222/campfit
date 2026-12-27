@@ -46,3 +46,38 @@ it('withholds the whole eligibility list if grades and ages were confused or a b
     expect(item!.operatorWarnings.join(' ')).toContain('Eligibility change withheld');
   }
 });
+
+function named(name: string): ExtractionProposal {
+  return { fieldPath: 'items[].name', pathIndices: [0], candidateValue: name,
+    provenance: { excerpt: name, locator: 'chars:0-' + name.length }, extractor: 'test' };
+}
+
+it.each(['Leaders-in-Training', 'Counselors in Training', 'CIT', 'LIT'])(
+  'separates %s eligibility from camper grades, even when only the range is quoted', role => {
+    const preparedText = 'Campers: Grades K–6; ' + role + ': Grades 7–9';
+    const input = [...grades('Grades K–6', 0, 6), ...grades('Grades 7–9', 7, 9, 1)];
+    for (const p of input) {
+      const start = preparedText.indexOf(p.provenance.excerpt);
+      p.provenance.locator = 'chars:' + start + '-' + (start + p.provenance.excerpt.length);
+    }
+    const [item] = assembleItems(input, { preparedText });
+    const expected = [{ label: 'Grades K–6', minGrade: 0, maxGrade: 6, minAge: null, maxAge: null }];
+    expect(assembledItemToDiffInputs(item!).extracted.ageGroups).toEqual(expected);
+    expect(itemToProposedChanges(item!).ageGroups?.new).toEqual(expected);
+    expect(item!.operatorWarnings.join(' ')).toContain('Training eligibility');
+  },
+);
+
+it('keeps training bands on their own listing and out of combined camper programs', async () => {
+  const { selectTargetItem } = await import('@/lib/ingestion/traverse-recrawl-adapter');
+  const leader = 'Science Camp Leaders-in-Training';
+  const range = grades('Leaders-in-Training: Grades 7–9', 7, 9);
+  const [training] = assembleItems([named(leader), ...range]);
+  const [campers] = assembleItems([named('Science Camp'), ...grades('Grades K–6', 0, 6)]);
+  expect(training!.ageGroups[0]?.minGrade).toBe(7);
+  expect(assembleItems(range)[0]!.ageGroups).toEqual([]);
+  expect(selectTargetItem([training!], 'Science Camp')).toHaveProperty('reason', 'program-mismatch');
+  expect(selectTargetItem([training!, campers!], 'Science Camp')).toEqual({ item: campers });
+  expect(selectTargetItem([training!, campers!], leader)).toEqual({ item: training });
+  expect(assembleItems([named('Leadership Camp'), ...grades('Grades 7–9', 7, 9)])[0]!.ageGroups).toHaveLength(1);
+});

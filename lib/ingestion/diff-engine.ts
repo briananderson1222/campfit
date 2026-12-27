@@ -7,7 +7,8 @@ import {
   relationDomainIdentity,
   normalizeScalar,
 } from './diff-policy';
-import { plainLabel } from './plain-label';
+import { lessSpecificName, plainLabel, sessionTitle } from './plain-label';
+import { isTestimonial } from './evidence-scope';
 import { compareRelation, compareValue } from './lookout-diff-adapter';
 
 // A change to a field a reviewer approved within this window is still
@@ -54,6 +55,37 @@ const SCALAR_FIELDS = [
 const ARRAY_FIELDS = ['ageGroups', 'schedules', 'pricing'] as const;
 
 const ENUM_ARRAY_FIELDS = ['campTypes', 'categories'] as const;
+
+// A dates-only heading cannot establish which of several parallel tracks
+// survived. Withhold that replacement instead of erasing the other tracks.
+function preserveSessionLabels(stored: readonly unknown[], incoming: readonly unknown[]): unknown[] | null {
+  const dates = (row: unknown) => {
+    const { startDate, endDate } = projectScheduleDomain(row);
+    return startDate && endDate ? startDate + '/' + endDate : undefined;
+  };
+  const byDates = Map.groupBy(stored, dates);
+  const proposed = Map.groupBy(incoming, dates);
+  const result = [];
+  for (const row of incoming) {
+    const key = dates(row);
+    const existing = byDates.get(key);
+    if (!key || !existing || !isPlainObject(row) || typeof row.label !== 'string' || !row.label.trim()) {
+      result.push(row);
+      continue;
+    }
+    const title = sessionTitle(row.label);
+    const sameDates = proposed.get(key)!;
+    const parallel = existing.length > 1 || sameDates.length > 1;
+    const fewer = sameDates.length < existing.length;
+    const missingHours = !row.startTime && !row.endTime;
+    if ((parallel && !title && missingHours) || (fewer && (!title || missingHours))) {
+      return null;
+    }
+    const old = !parallel && projectScheduleDomain(existing[0]).label;
+    result.push(old && (!title || title === sessionTitle(old)) ? { ...row, label: old } : row);
+  }
+  return result;
+}
 
 /**
  * A page that does not state a session's time is not evidence the time was
@@ -126,18 +158,26 @@ export function computeDiff(
   sourceUrl = '',
   locators: Record<string, string> = {},
   rowCitations: Record<string, { excerpt: string; locator?: string }[]> = {},
+  warnings: string[] = [],
 ): ProposedChanges {
   const changes: ProposedChanges = {};
   const now = Date.now();
+  const fromReview = (field: string) => isTestimonial(excerpts[field] ?? '') ||
+    rowCitations[field]?.some(row => isTestimonial(row.excerpt));
 
   // Scalar fields
   for (const field of SCALAR_FIELDS) {
+    if (fromReview(field)) continue;
     const conf = knownConfidence(confidence, field);
 
     let extractedVal = (extracted as Record<string, unknown>)[field];
     if (extractedVal === undefined || extractedVal === null) continue;
 
     const currentVal = (current as unknown as Record<string, unknown>)[field];
+    if (field === 'name' && lessSpecificName(currentVal, extractedVal)) {
+      warnings.push('Kept the more specific listing name. Check the provider and venue before renaming.');
+      continue;
+    }
     // A page that links only some of a camp's profiles is not evidence the
     // others were removed, and approving replaces the stored object. Extracted
     // links are therefore merged over the current ones, never substituted.
@@ -159,6 +199,7 @@ export function computeDiff(
 
   // Enum array fields (campTypes, categories) — support string or array from LLM
   for (const field of ENUM_ARRAY_FIELDS) {
+    if (fromReview(field)) continue;
     const conf = knownConfidence(confidence, field);
 
     let extractedVal = (extracted as Record<string, unknown>)[field];
@@ -186,6 +227,7 @@ export function computeDiff(
 
   // Array fields — detect full replace vs additive
   for (const field of ARRAY_FIELDS) {
+    if (fromReview(field)) continue;
     const conf = knownConfidence(confidence, field);
 
     const extractedValue = (extracted as Record<string, unknown>)[field];
@@ -193,7 +235,15 @@ export function computeDiff(
 
     const currentArr = (current as unknown as Record<string, unknown>)[field];
     const currentItems = Array.isArray(currentArr) ? currentArr : [];
-    const extractedArr = field === 'schedules' ? keepUnstatedSessionTimes(currentItems, extractedValue) : extractedValue;
+    let extractedArr = extractedValue;
+    if (field === 'schedules') {
+      const labeled = preserveSessionLabels(currentItems, extractedValue);
+      if (!labeled) {
+        warnings.push('Session change withheld. Check the separate sessions sharing these dates and their hours.');
+        continue;
+      }
+      extractedArr = keepUnstatedSessionTimes(currentItems, labeled);
+    }
     const identity = relationDomainIdentity(field);
 
     // One Lookout multiset call supplies equality and additive/replace facts.

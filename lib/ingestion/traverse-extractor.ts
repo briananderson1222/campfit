@@ -39,6 +39,7 @@ import type {
 import type { FieldDiff, ProposedChanges } from "@/lib/admin/types";
 import { CAMP_TARGET_SCHEMA, CAMP_FIELD_HINTS, ITEM_FIELD_PATHS } from "./traverse-schema";
 import { assembleItems, meanReportedConfidence, type AssembledItem } from "./traverse-item-grouping";
+import { lessSpecificName } from "./plain-label";
 import { sessionAges } from "./traverse-diff-inputs";
 import { plainLabel, scheduleRowCitation, sessionLabel } from "./traverse-diff-inputs";
 import { describeIncompleteness, extractionIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
@@ -126,6 +127,7 @@ export function itemToProposedChanges(
     const fp = item.scalars[scalarPath];
     if (!fp) continue;
     const currentVal = current[scalarPath];
+    if (scalarPath === "name" && lessSpecificName(currentVal, fp.candidateValue)) continue;
     const comparison = compareValue(currentVal, fp.candidateValue, normalizeScalar);
     if (!comparison.changed || !comparison.change) continue;
     const isEmpty = currentVal === null || currentVal === undefined || currentVal === "";
