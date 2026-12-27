@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CampFieldValue } from '@/components/admin/camp-field-controls';
 import { ReviewPanel } from '@/app/admin/changes/[id]/review-panel';
 import { AggregatorDiscovery } from '@/app/admin/discovery/[id]/candidates-panel';
@@ -266,4 +266,47 @@ it('shows session years and keeps impossible legacy dates visible without rollin
   expect(container.textContent).toContain('Check date · 2027-02-31');
   expect(container.textContent).toContain('Check date · bad');
   expect(container.textContent).toContain('Jun 14, 2027');
+});
+
+it('keeps a pending and then acknowledged choice across stale refreshes of the same session', async () => {
+  const session = buildCampSurveyReviewQueueSession(proposal, {
+    actorId: 'mod@campfit.test', reviewedAt: '2026-06-08T16:00:00.000Z',
+  });
+  const pending = Promise.withResolvers<Response>();
+  const request = vi.fn().mockReturnValueOnce(pending.promise);
+  vi.stubGlobal('fetch', request);
+  const panel = (id: string) => <ReviewPanel proposal={proposal} trustDisplays={{}}
+    surveyReviewSession={session} surveyReviewSessionId={id} surveyReviewEvents={[]} />;
+  const { rerender } = render(panel('original'));
+  fireEvent.click(within(screen.getAllByTestId('review-field')[0]).getByTestId('use-proposed'));
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  const { events } = JSON.parse(request.mock.calls[0][1].body);
+  rerender(panel('original'));
+  expect(button('Reject All').disabled).toBe(true);
+  pending.resolve(Response.json({ ok: true, count: events.length }));
+  await waitFor(() => expect(button('Apply & Keep Reviewing').disabled).toBe(false));
+  rerender(panel('original'));
+  expect(button('Apply & Keep Reviewing').disabled).toBe(false);
+  expect(screen.getAllByTestId('review-field')[0].dataset.state).toBe('accepted');
+  rerender(panel('replacement'));
+  expect(button('Apply & Keep Reviewing').disabled).toBe(true);
+  expect(screen.getAllByTestId('review-field')[0].dataset.state).not.toBe('accepted');
+});
+
+it('ignores a late acknowledgement from a replaced review session', async () => {
+  const session = buildCampSurveyReviewQueueSession(proposal, {
+    actorId: 'mod@campfit.test', reviewedAt: '2026-06-08T16:00:00.000Z',
+  });
+  const pending = Promise.withResolvers<Response>();
+  const request = vi.fn().mockReturnValueOnce(pending.promise);
+  vi.stubGlobal('fetch', request);
+  const panel = (id: string) => <ReviewPanel proposal={proposal} trustDisplays={{}}
+    surveyReviewSession={session} surveyReviewSessionId={id} surveyReviewEvents={[]} />;
+  const { rerender } = render(panel('original'));
+  fireEvent.click(within(screen.getAllByTestId('review-field')[0]).getByTestId('use-proposed'));
+  await waitFor(() => expect(request).toHaveBeenCalledOnce());
+  rerender(panel('replacement'));
+  const { events } = JSON.parse(request.mock.calls[0][1].body);
+  await act(async () => pending.resolve(Response.json({ ok: true, count: events.length })));
+  expect(button('Apply & Keep Reviewing').disabled).toBe(true);
 });

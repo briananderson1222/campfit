@@ -76,15 +76,7 @@ const FIELD_PRIORITY: Record<string, number> = {
 
 const EMPTY_EVENTS: readonly ReviewSessionEvent[] = [];
 
-export function ReviewPanel({
-  canManageHints = false,
-  proposal,
-  trustDisplays,
-  surveyReviewSession,
-  surveyReviewSessionId,
-  surveyReviewEvents = EMPTY_EVENTS,
-  queueContext,
-}: {
+type ReviewPanelProps = {
   canManageHints?: boolean;
   proposal: CampChangeProposal;
   trustDisplays: Record<string, TrustDisplay>;
@@ -98,7 +90,22 @@ export function ReviewPanel({
     nextHref: string | null;
     previousHref: string | null;
   };
-}) {
+};
+
+// A delayed save belongs to the panel that issued it, even after navigation.
+export function ReviewPanel(props: ReviewPanelProps) {
+  return <SessionPanel key={JSON.stringify([props.proposal.id, props.surveyReviewSessionId])} {...props} />;
+}
+
+function SessionPanel({
+  canManageHints = false,
+  proposal,
+  trustDisplays,
+  surveyReviewSession,
+  surveyReviewSessionId,
+  surveyReviewEvents = EMPTY_EVENTS,
+  queueContext,
+}: ReviewPanelProps) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const hydrated = useHydrated();
@@ -137,7 +144,11 @@ export function ReviewPanel({
   const [keptSessions, setKeptSessions] = useState<string[]>([]);
   const [persistedSurveyEvents, setPersistedSurveyEvents] = useState<readonly ReviewSessionEvent[]>(surveyReviewEvents);
   const [initialEvents, setInitialEvents] = useState(surveyReviewEvents);
-  if (initialEvents !== surveyReviewEvents) {
+  // Browser journals are append-only within a session. A refresh may return
+  // an older prefix, or arrive between two queued saves. Only remount the
+  // editor for a longer server journal after our own queue has settled.
+  if (saveStatus !== 'saving' && saveStatus !== 'error' &&
+      surveyReviewEvents.length > persistedSurveyEvents.length) {
     setInitialEvents(surveyReviewEvents);
     setPersistedSurveyEvents(surveyReviewEvents);
     setSaveStatus('idle');
@@ -434,9 +445,9 @@ export function ReviewPanel({
           {saveStatus === 'saving' && <p role="status">Saving decisions…</p>}
           <div hidden={surveyCollapsed} inert={busy || resolved || replaced} className="space-y-4">
             <ProposalFields
-              key={surveyReviewSessionId+':'+surveyReviewEvents.length}
+              key={initialEvents.length}
               session={surveyReviewSession} proposal={proposal}
-              reviewSessionId={surveyReviewSessionId} initialEvents={surveyReviewEvents}
+              reviewSessionId={surveyReviewSessionId} initialEvents={initialEvents}
               appliedFields={alreadyApplied} newerFields={newerFields} newCamp={isNewCamp}
               onStatusChange={setSaveStatus} onPersistedEventsChange={handlePersistedSurveyEventsChange}
               fieldLabels={FIELD_LABELS}
