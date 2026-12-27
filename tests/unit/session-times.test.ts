@@ -623,6 +623,36 @@ describe('a later crawl and a stored session time', () => {
     const changes = computeDiff(camp, { schedules: crawled('8:30 AM', '2:30 PM') } as never, {});
     expect((changes.schedules?.new as { startTime: string }[])[0]!.startTime).toBe('8:30 AM');
   });
+
+  it.each([
+    ['Gear-Up', '2027 Program Dates: 6/14/2027 - 6/18/2027'],
+    ['Competitive Skills full-day camp', 'June 14–18, 2027'],
+    ['Gear-Up', 'June session'],
+    ['Gear-Up', 'Date June 14th to June 18th, 2027'],
+    ['Week 1', 'Week 01: *June 14-18 (5-day camp week)'],
+    ['Session I', 'Session I: June 14th - June 18th, 2027'],
+  ])('preserves the title and hours of %s when the week is unambiguous', (title, label) => {
+    const current = { schedules: [{ ...stored[0], label: title }] } as unknown as Camp;
+    const read = { ...crawled(null, null)[0], label };
+    expect(computeDiff(current, { schedules: [read] } as never, {}).schedules).toBeUndefined();
+    const changed = { ...read, startTime: '8:30 AM', endTime: '2:30 PM' };
+    const changes = computeDiff(current, { schedules: [changed] } as never, {}, {}, {}, '', {},
+      { schedules: [{ excerpt: label }] });
+    expect(changes.schedules?.new).toEqual([{ ...changed, label: title }]);
+    expect(changes.schedules?.rowCitations).toEqual([{ excerpt: label }]);
+  });
+
+  it('withholds a single date summary for simultaneous tracks without copying hours to a new track', () => {
+    const morning = { ...stored[0], label: 'Morning', endTime: '12:00 PM' };
+    const afternoon = { ...stored[0], label: 'Afternoon', startTime: '1:00 PM' };
+    const current = { schedules: [morning, afternoon] } as unknown as Camp;
+    const read = { ...crawled(null, null)[0], label: 'June 14–18, 2027' };
+    const warnings: string[] = [];
+    expect(computeDiff(current, { schedules: [read] } as never, {}, {}, {}, '', {}, {}, warnings).schedules).toBeUndefined();
+    expect(warnings.join(' ')).toContain('Session change withheld');
+    const other = { ...read, label: 'Other: June 14–18' };
+    expect(computeDiff(camp, { schedules: [other] } as never, {}).schedules?.new).toEqual([other]);
+  });
 });
 
 describe('a session’s own grades in a crawl', () => {

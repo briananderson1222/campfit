@@ -4,6 +4,16 @@ import { ACTIVE_CAMP_SQL, NAMED_CAMP_SQL, PUBLIC_CAMP_SQL } from '@/lib/public-c
 import { WEBSITE_SQL } from './crawl-queue';
 import { parseDomain } from './onboarding-validation';
 
+// Shared catalog pages often have many workshops with identical logistics.
+// A season-sheet heading can stand in for a title, but two named programs
+// need matching titles before we suggest merging their records.
+function programTitle(name: string): string {
+  const title = name.toLowerCase()
+    .replace(/\b20\d\d\b/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return /^(?:school days? off|school break)(?: camps?)?$/.test(title) ? '' : title;
+}
+
 export interface DirectoryRecord {
   id: string;
   kind: 'camp' | 'provider';
@@ -146,16 +156,17 @@ export async function getDirectory(scope: string[] | undefined, year: number) {
     matches.push(row);
     groups.set(bucket, matches);
   }
-  // One program entered twice, for example once per season sheet, has
-  // different names but the same page, address, ages and fees. Separate
-  // programs on a shared page differ in at least one of those.
+  // Also surface possible season-sheet duplicates with matching offers.
   const offers = new Map<string, DirectoryRecord[]>();
   for (const row of entries.rows) {
     if (row.kind !== 'camp' || row.draft || !row.offer || !row.address?.trim() || !row.url) continue;
     const page = row.url.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[/#?]+$/, '');
     const key = JSON.stringify([row.community, page, row.city?.trim().toLowerCase(), row.address.trim().toLowerCase(), row.offer]);
     const same = offers.get(key) ?? [];
+    const title = programTitle(row.name);
     for (const other of same) {
+      const otherTitle = programTitle(other.name);
+      if (title && otherTitle && title !== otherTitle) continue;
       row.split.push(other.id);
       other.split.push(row.id);
       if (!row.matches.includes(other.id)) {

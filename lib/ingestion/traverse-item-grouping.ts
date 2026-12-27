@@ -53,6 +53,7 @@ import type { ExtractionProposal } from "@kontourai/traverse";
 import type { PricingUnit } from "@/lib/types";
 import { isValidHttpUrl } from "@/lib/admin/onboarding-validation";
 import { citesGrades, gradeEvidenceMatches } from "./grade-evidence";
+import { citationContext, isTestimonial, isTrainingProgram } from "./evidence-scope";
 import { plainLabel, sessionLabel } from "./plain-label";
 import { validAgeBounds } from "@/lib/age-bounds";
 import { assignGlobalItemIndices, hasMixedItemIndices } from "./traverse-item-indices";
@@ -1044,10 +1045,23 @@ export function assembleItems(
   const { groups: byItem, chunkBoundaryIndices } = groupByItemIndex(proposals);
   const items: AssembledItem[] = [];
 
-  for (const [itemIndex, entries] of [...byItem.entries()].sort((a, b) => a[0] - b[0])) {
+  for (const [itemIndex, rawEntries] of [...byItem.entries()].sort((a, b) => a[0] - b[0])) {
     const scalars: Partial<Record<ItemFieldPath, FieldProposal>> = {};
     const warnings: string[] = [];
     const operatorWarnings: string[] = [];
+    // Screen before conflict detection or positional pairing. A review
+    // cannot contradict a provider fact. Never splice a partial list back
+    // together after removing individual cells.
+    const fromReview = rawEntries.filter(({ proposal: p }) =>
+      isTestimonial(citationContext(p.provenance.excerpt, p.provenance.locator, options.preparedText)) ||
+      (typeof p.candidateValue === "string" && isTestimonial(p.candidateValue)));
+    const reviewLists = new Set(fromReview.filter(e => e.relPath.includes("[]")).map(e => e.relPath.split("[]")[0]));
+    const excluded = new Set(fromReview);
+    const entries = rawEntries.filter(e => !excluded.has(e) && !reviewLists.has(e.relPath.split("[]")[0]));
+    if (fromReview.length) {
+      operatorWarnings.push("Ignored testimonial evidence for " +
+        [...new Set(fromReview.map(e => e.relPath.split("[]")[0]))].join(", ") + ".");
+    }
     const refusedValues: Record<string, string[]> = {};
     const refusalWarnings: string[] = [];
     const droppedEntries: string[] = [];
@@ -1129,6 +1143,16 @@ export function assembleItems(
     const pricingEntries = entries.filter((e) => e.relPath.startsWith("pricing[]."));
 
     const ageGroupResult = assembleNestedRows(ageGroupEntries, NESTED_ARRAY_FIELDS["ageGroups[]"]);
+    // Filter whole rows after pairing, before both camp and session grades
+    // are built. A separately named training program keeps its own bands.
+    if (programNames.length !== 1 || !isTrainingProgram(programNames[0])) {
+      const camperRows = ageGroupResult.rows.filter(row => ![...row.values()].some(fp =>
+        isTrainingProgram(citationContext(fp.excerpt, fp.locator, options.preparedText))));
+      if (camperRows.length !== ageGroupResult.rows.length) {
+        operatorWarnings.push("Training eligibility is separate from camper ages and grades. Check the training program separately.");
+        ageGroupResult.rows = camperRows;
+      }
+    }
     const scheduleResult = assembleNestedRows(scheduleEntries, NESTED_ARRAY_FIELDS["schedules[]"]);
     const pricingResult = assembleNestedRows(pricingEntries, NESTED_ARRAY_FIELDS["pricing[]"]);
     warnings.push(...ageGroupResult.warnings, ...scheduleResult.warnings, ...pricingResult.warnings);
@@ -1551,7 +1575,7 @@ export function assembleItems(
     if (multiProgram) operatorWarnings.push(multiProgramWarning(multiProgram));
     warnings.push(...operatorWarnings);
 
-    for (const e of entries) allProposals.push(e.proposal);
+    for (const e of rawEntries) allProposals.push(e.proposal);
 
     items.push({
       itemIndex,

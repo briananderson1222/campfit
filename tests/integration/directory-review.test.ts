@@ -199,6 +199,20 @@ it('only reassigns related camps within the community and supports undo', async 
   expect((await getCampBySlug('two'))?.providerId).toBe('b');
 });
 
+it('keeps distinct workshop titles off the duplicate list even when every offer detail matches', async () => {
+  await setup();
+  await getTestPool().query(`
+    UPDATE "Camp" SET "websiteUrl"='https://arts.example/workshops', city='Denver', address='1 Main St',
+      name=CASE id WHEN 'one' THEN 'Clay Creatures' ELSE 'Build a City' END WHERE id IN ('one','two');
+    INSERT INTO "CampAgeGroup" ("campId",label,"minAge","maxAge") VALUES ('one','Ages 3–10',3,10),('two','Ages 3-10',3,10);
+    INSERT INTO "CampPricing" ("campId",label,amount,unit) VALUES ('one','Half day',70,'PER_DAY'),('two','Half-day',70,'PER_DAY');
+  `);
+  const { records } = await getDirectory(scoped, 2027);
+  for (const id of ['one', 'two']) {
+    expect(records.find(r => r.id === id)).toMatchObject({ matches: [], split: [] });
+  }
+});
+
 it('merges a camp listed twice, moving its current sessions, rates and saves, and restores them on undo', async () => {
   await setup();
   const db = getTestPool();

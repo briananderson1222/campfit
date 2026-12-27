@@ -61,3 +61,33 @@ export function sessionLabel(excerpt: string, startDate: string | null | undefin
   const name = NAME_THEN_DATES.exec(label)?.[1];
   return name ?? label;
 }
+
+// Only strip a trailing date or range. A track, venue, time or other
+// qualifier must survive comparison even on an otherwise identical week.
+const CALENDAR_DAY = String.raw`(?:${MONTH_DAY}(?:st|nd|rd|th)?(?:,?\s+20\d\d)?|\d{1,2}/\d{1,2}(?:/\d{2,4})?|20\d\d-\d\d-\d\d)`;
+const DATE_SUFFIX = new RegExp(
+  String.raw`(?:^|[\s:–—-]+)\*?${CALENDAR_DAY}(?:\s*(?:[-–—]|to|through)\s*(?:${CALENDAR_DAY}|\d{1,2}(?:st|nd|rd|th)?(?:,?\s+20\d\d)?))?\s*(?:\(\d-day camp week\))?$`, "i",
+);
+
+/** Empty means just the dates. "Week 01: June 1–4" and "Week 1" match. */
+export function sessionTitle(label: string): string {
+  const text = plainLabel(label).toLowerCase();
+  if (MONTHS.some(month => text === month.toLowerCase() + " session")) return "";
+  const title = text.replace(DATE_SUFFIX, "").trim();
+  if (text !== title && /^(?:20\d\d\s+)?(?:program\s+|camp\s+|session\s+)?dates?$/.test(title)) return "";
+  return title.replace(/^(week|session)\s+0+(\d+)$/, "$1 $2");
+}
+
+export function lessSpecificName(current: unknown, incoming: unknown): boolean {
+  if (typeof current !== "string" || typeof incoming !== "string") return false;
+  const words = (name: string) => plainLabel(name).toLowerCase()
+    .replace(/\b20\d\d\b/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const stored = words(current);
+  const next = words(incoming);
+  if (!stored || !next || next === stored) return false;
+  if (/^(?:summer |day |overnight |summer day )?camps?$/.test(next)) return true;
+  if (` ${stored} `.includes(` ${next} `)) return true;
+  // A yearly theme after a colon does not identify the existing site.
+  const site = stored.indexOf(" at ");
+  return site > 0 && incoming.includes(":") && words(incoming.split(":")[0]) === stored.slice(0, site);
+}

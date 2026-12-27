@@ -64,6 +64,7 @@ import { feeTierName, type AssembledItem } from "./traverse-item-grouping";
 import { sessionForFee } from "@/lib/admin/fee-session";
 import { assembledItemToDiffInputs } from "./traverse-diff-inputs";
 import { computeDiff, computeOverallConfidence } from "./diff-engine";
+import { isTrainingProgram } from "./evidence-scope";
 import { withholdDecidedChanges, type DecidedFieldSource, type KeptField } from "./decided-changes";
 import type { IngestionSourceConfig } from "./sources";
 import { pageAt } from "./page-openings";
@@ -436,6 +437,7 @@ export function combineOwnPageItems(items: AssembledItem[], campName: string): A
   if (!everyNamed.some(item => carries(nameWords(String(item.scalars.name!.candidateValue)))) && numberedSessions.length < 2) return;
   const named = everyNamed.filter(item => session(item) || carries(nameWords(String(item.scalars.name!.candidateValue))));
   if (named.length < 2 || named.some(item => item.multiProgram)) return;
+  if (named.some(item => isTrainingProgram(String(item.scalars.name!.candidateValue)) !== isTrainingProgram(campName))) return;
   const words = named.map(item => nameWords(String(item.scalars.name!.candidateValue)));
   const repeated = words.every(own);
 
@@ -570,6 +572,7 @@ function programBehindMention(items: AssembledItem[], mention: AssembledItem, na
   if (programs.length !== 1 || programs[0].multiProgram) return;
   const name = programs[0].scalars.name;
   if (!name || name.refused || typeof name.candidateValue !== "string" || typeof mention.scalars.name.candidateValue !== "string") return;
+  if (isTrainingProgram(name.candidateValue) !== isTrainingProgram(mention.scalars.name.candidateValue)) return;
   const words = ` ${nameWords(name.candidateValue).join(" ")} `;
   if (!names.some(target => nameWords(target).length > 0 && words.includes(` ${nameWords(target).join(" ")} `))) return;
   return combineOwnPageItems(
@@ -652,6 +655,7 @@ export function combineOptions(items: AssembledItem[], campName: string, pageNam
   const options = items.filter(item => typeof item.scalars.name?.candidateValue === "string" && !item.scalars.name.refused);
   if (options.length < 2) return;
   const label = (item: AssembledItem) => String(item.scalars.name!.candidateValue).trim();
+  if (options.some(item => isTrainingProgram(label(item)) !== isTrainingProgram(campName))) return;
   const scalars: AssembledItem["scalars"] = {};
   const fields = new Set(options.flatMap(item => Object.keys(item.scalars))) as Set<keyof AssembledItem["scalars"]>;
   for (const field of fields) {
@@ -897,6 +901,17 @@ type ItemSelection =
  *    picking one and risking a wrong-camp write.
  */
 export function selectTargetItem(items: AssembledItem[], campName: string, sharedPage = false, heading?: string, pageNames: readonly string[] = []): ItemSelection {
+  const selection = matchTargetItem(items, campName, sharedPage, heading, pageNames);
+  if ("item" in selection) {
+    const name = selection.item.scalars.name?.candidateValue;
+    if (typeof name === "string" && isTrainingProgram(name) !== isTrainingProgram(campName)) {
+      return { reason: "program-mismatch", detail: "Check camper and training programs separately." };
+    }
+  }
+  return selection;
+}
+
+function matchTargetItem(items: AssembledItem[], campName: string, sharedPage: boolean, heading: string | undefined, pageNames: readonly string[]): ItemSelection {
   if (items.length === 0) {
     return { reason: "no-items", detail: "traverse extracted zero items from this page" };
   }
@@ -1230,6 +1245,7 @@ export async function runTraverseRecrawlForCamp(
       if (!facts.includes(field)) delete (extracted as Record<string, unknown>)[field];
     }
   }
+  const diffWarnings: string[] = [];
   const withheld = withholdListChangesFromIncompleteRun(
     computeDiff(
       opts.current,
@@ -1240,6 +1256,7 @@ export async function runTraverseRecrawlForCamp(
       opts.websiteUrl,
       locators,
       rowCitations,
+      diffWarnings,
     ),
     fetchResult.incomplete,
   );
@@ -1310,6 +1327,7 @@ export async function runTraverseRecrawlForCamp(
     ...(keptName && !heading ? ["The program heading differs. This retry kept the listing name. Check the venue and use a full crawl to review a rename."] : []),
     ...(facts ? ["Rechecked only " + facts.join(", ") + ". The next full read checks everything else."] : []),
     ...(fetchResult.incomplete ? [describeIncompleteness(fetchResult.incomplete)] : []),
+    ...diffWarnings,
     ...withheld.warnings,
     ...decided.warnings,
     ...pageNotes,

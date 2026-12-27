@@ -239,8 +239,16 @@ function isSurveyReviewSessionFresh(record: SurveyReviewSessionRecord, proposal:
   // the camp must not cascade-delete its journal. Still compare all candidate
   // values, targets, source references, camp identity and community.
   const originalName = record.snapshot.items[0]?.metadata.producer?.displayName;
+  // A proposal can be reviewed while other camps in its run are still
+  // being read. Completing the batch fills in fetchedAt on subsequent
+  // reads. Keep its original absence for this round only. A timestamp
+  // already present at open, and every other source detail, must match.
+  const openedWithoutCompletion = record.snapshot.items.every(item =>
+    item.spec.candidates.some(candidate => candidate.role === 'proposed' && candidate.source?.fetchedAt == null));
   const current = buildCampSurveyReviewQueueSession({
-    ...proposal, campName: typeof originalName==='string' ? originalName : proposal.campName,
+    ...proposal,
+    campName: typeof originalName === 'string' ? originalName : proposal.campName,
+    crawlCompletedAt: openedWithoutCompletion ? null : proposal.crawlCompletedAt,
   }, {
     actorId: record.snapshot.actorId,
     reviewedAt: record.snapshot.reviewedAt,
