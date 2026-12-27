@@ -1,6 +1,6 @@
-import { compareSnapshots } from '@kontourai/directory';
+import { compareSnapshots, prepareIdentity } from '@kontourai/directory';
 import { plainLabel } from '@/lib/ingestion/plain-label';
-import { sessionMatchKey, type IncomingScheduleSnapshot } from './session-identity';
+import type { IncomingScheduleSnapshot } from './session-identity';
 
 type Scope = {
   providerId: string;
@@ -43,14 +43,17 @@ export function reviewSessions(expected: Snapshot, capture: Capture | null, now:
     expected: snapshot(expected),
     capture: capture && { ...snapshot(capture), observedAt: capture.observedAt },
     prepare(saved, incoming) {
-      const keyOf = sessionMatchKey(incoming, saved);
-      return row => {
-        const { label, startDate, endDate, startTime, endTime, feeCents } = row;
+      const keyOf = prepareIdentity(saved, incoming, row => {
+        const { label, startDate, endDate, startTime, endTime } = row;
         const name = plainLabel(label);
         const identified = name && !name.includes('|') && seasonDay(startDate, year) && seasonDay(endDate, year) &&
           endDate >= startDate && !startTime?.includes('|') && !endTime?.includes('|');
+        return identified ? [name.toLowerCase(), startDate, endDate] : [];
+      }, row => [row.startTime?.trim(), row.endTime?.trim()]);
+      return row => {
+        const { startTime, endTime, feeCents } = row;
         return {
-          key: identified ? keyOf(row) : null,
+          key: keyOf(row),
           values: {
             startTime: startTime?.trim(),
             endTime: endTime?.trim(),

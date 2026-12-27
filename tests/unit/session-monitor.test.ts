@@ -82,3 +82,17 @@ it('does not report changes against an incomplete saved list or truncated captur
     reviewSessions(saved, { ...read, count: 2 }, 1000, 100),
   ]) expect(result).toEqual({ state: 'blocked', reason: 'limited', matched: 0, exceptions: [] });
 });
+
+it.each([null, '  '])('keeps a repeated group together when one end time is missing (%s)', endTime => {
+  const later = { ...session, startTime: '13:00', endTime: '16:00' };
+  const partial = { ...later, endTime, feeCents: 0 };
+  for (const [incoming, saved] of [
+    [[partial, session], [session, later]],
+    [[session, later], [partial, session]],
+  ] as const) {
+    expect(compare([...incoming], [...saved])).toEqual({
+      state: 'review', matched: 0,
+      exceptions: [{ state: 'ambiguous', expected: [0, 1], observed: [0, 1] }],
+    });
+  }
+});
