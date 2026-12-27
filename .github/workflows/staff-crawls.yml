@@ -67,6 +67,7 @@ jobs:
         if: steps.waiting.outputs.count != '0'
         run: pnpm exec tsx scripts/staff-crawls.ts
         env:
+          CAMPFIT_PAUSED_HOSTS: ${{ secrets.CAMPFIT_PAUSED_HOSTS }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
