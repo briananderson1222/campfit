@@ -420,8 +420,6 @@ function describeEntry(log: LogEvidence): { line: string; details: string[]; nex
       next: KIND_NEXT[kind] ?? 'Read the website now to see what it returns.',
     };
   }
-  if (e.status === 'review_preserved')
-    return { line: `The last ${how} on ${when} kept the open review instead of replacing it.`, details };
   if (e.skipped === 'not_modified' || e.skipped === 'content_unchanged')
     return { line: `The last ${how} on ${when} found the page unchanged since its last complete read, so nothing was extracted.`, details };
   const facts = strings(e.facts);
@@ -441,6 +439,8 @@ function describeEntry(log: LogEvidence): { line: string; details: string[]; nex
     const withheld = strings(incomplete.withheldListFields);
     if (withheld.length) details.push(`List updates withheld because the page was not fully read: ${labels(withheld)}.`);
   }
+  if (e.status === 'review_preserved')
+    return { line: `The last ${how} on ${when} kept the open review instead of replacing it.`, details };
   const notAgain = strings(e.notProposedAgain);
   if (notAgain.length) details.push(`${labels(notAgain)} differed but match a value a reviewer already approved from the same page.`);
   const warnings = strings(e.warnings).length;

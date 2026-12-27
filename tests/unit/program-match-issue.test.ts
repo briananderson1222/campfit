@@ -2,6 +2,10 @@ import { expect, it } from 'vitest';
 import { programMatchIssue } from '@/lib/admin/program-match-issue';
 
 it.each([
+  ['Missing program name.', 'Missing name', 'heading'],
+  ['Not a program heading.', 'Unusable heading', 'payment option'],
+  ['Listing inactive or source differs.', 'Listing conflict', 'archive status'],
+  ['Missing name or conflicting listing.', 'Name conflict', 'missing or conflicted'],
   ['page has 4 items and 0 name-matched "Town"', 'No name match', '4 results'],
   ['page has 5 items and 2 name-matched "Town"', 'Multiple matches', '2 of 5'],
   ['The crawler combined 3 programs.', 'Mixed programs', '3 programs'],

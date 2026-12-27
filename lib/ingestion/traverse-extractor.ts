@@ -42,7 +42,7 @@ import { assembleItems, meanReportedConfidence, type AssembledItem } from "./tra
 import { lessSpecificName } from "./plain-label";
 import { sessionAges } from "./traverse-diff-inputs";
 import { plainLabel, scheduleRowCitation, sessionLabel } from "./traverse-diff-inputs";
-import { describeIncompleteness, extractionIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
+import { summarizeCoverage, type ExtractionCoverageSummary, describeIncompleteness, extractionIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
 import { normalizeScalar, projectProvenance } from "./diff-policy";
 import { compareValue } from "./lookout-diff-adapter";
 
@@ -227,6 +227,8 @@ export interface TraverseItemProposalRecord {
   operatorWarnings?: string[];
   /** Present when the extraction behind this record did not read all of its text. */
   incomplete?: ExtractionIncompleteness;
+  /** Shared page counts, never a separate provider call per item. */
+  coverage?: ExtractionCoverageSummary;
   /**
    * List fields withheld on that incomplete run (also on rawExtraction for the
    * review page). This path never fills a list in place: itemToProposedChanges
@@ -257,6 +259,7 @@ export function buildTraverseItemProposalRecords(
   const sourceUrl = opts.sourceUrl ?? "";
   const items = assembleItems(result.proposals, { preparedText: preparedTextOf(result) });
   const incomplete = extractionIncompleteness(result);
+  const coverage = summarizeCoverage(result.coverage);
 
   // An item that collapsed several programs has no name of its own, and this
   // path creates or matches a camp BY that name. Such an item is not routed;
@@ -295,6 +298,7 @@ export function buildTraverseItemProposalRecords(
         ...(withheld.withheldFields.length > 0 ? { withheldListFields: withheld.withheldFields } : {}),
       },
       warnings: [...withheld.warnings, ...item.warnings],
+      ...(coverage ? { coverage } : {}),
       operatorWarnings,
       ...(incomplete ? { incomplete } : {}),
       ...(withheld.withheldFields.length > 0 ? { withheldListFields: withheld.withheldFields } : {}),

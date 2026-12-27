@@ -18,6 +18,16 @@ describe('crawl camp-log outcome', () => {
     expect(campLogOutcomeNote({ status: 'no_changes', fieldsChanged: [] })).toBe('No changes proposed from this page.');
   });
 
+  it('shows a partial read alongside a protected review without counting it twice', () => {
+    const entry = { status: 'review_preserved', fieldsChanged: [],
+      incomplete: { reason: 'provider-failure', unreadRanges: 1 } } as const;
+    expect(campLogOutcomeCounts([entry])).toEqual({ changed: 0, unchanged: 0, incomplete: 0, error: 0, preserved: 1 });
+    const note = campLogOutcomeNote({ ...entry, fieldsChanged: [] });
+    expect(note).toContain('open review');
+    expect(note).toContain('new read was incomplete');
+    expect(note).not.toContain('No change');
+  });
+
   it('counts incomplete entries on their own', () => {
     expect(campLogOutcomeCounts([
       { status: 'ok' },
