@@ -63,18 +63,24 @@ function preserveSessionLabels(stored: readonly unknown[], incoming: readonly un
     const { startDate, endDate } = projectScheduleDomain(row);
     return startDate && endDate ? startDate + '/' + endDate : undefined;
   };
-  const byDates = Map.groupBy(stored, dates);
-  const proposed = Map.groupBy(incoming, dates);
+  // Count distinct tracks only. Identical copies must still reach the
+  // multiset comparison below so staff see additions and removals.
+  const tracksByDate = (rows: readonly unknown[]) => {
+    const distinct = new Map(rows.map(row => [JSON.stringify(projectScheduleDomain(row)), row]));
+    return Map.groupBy(distinct.values(), dates);
+  };
+  const storedTracks = tracksByDate(stored);
+  const proposedTracks = tracksByDate(incoming);
   const result = [];
   for (const row of incoming) {
     const key = dates(row);
-    const existing = byDates.get(key);
+    const existing = storedTracks.get(key);
     if (!key || !existing || !isPlainObject(row) || typeof row.label !== 'string' || !row.label.trim()) {
       result.push(row);
       continue;
     }
     const title = sessionTitle(row.label);
-    const sameDates = proposed.get(key)!;
+    const sameDates = proposedTracks.get(key)!;
     const parallel = existing.length > 1 || sameDates.length > 1;
     const fewer = sameDates.length < existing.length;
     const missingHours = !row.startTime && !row.endTime;
