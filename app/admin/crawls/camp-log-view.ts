@@ -30,7 +30,10 @@ export function campLogOutcomeCounts(entries: readonly Pick<CrawlCampLogEntry, '
 /** The expanded row's explanation line, or null when the outcome needs none. */
 export function campLogOutcomeNote(entry: Pick<CrawlCampLogEntry, 'status' | 'error' | 'incomplete' | 'fieldsChanged' | 'skipped' | 'notProposedAgain'>): string | null {
   const outcome = campLogOutcome(entry);
-  if (outcome === 'preserved') return 'The crawl could not safely replace an open review. Check the saved choices and any newer listing edits before recrawling.';
+  if (outcome === 'preserved') {
+    const gap = entry.incomplete ? ' The new read was incomplete. Check the missed sections before retrying.' : '';
+    return 'The crawl could not safely replace an open review.' + gap + ' Check the saved choices and any newer listing edits before recrawling.';
+  }
   const held = entry.notProposedAgain ?? [];
   // Not "the page agrees with the data": the model read these differently.
   if (outcome === 'unchanged' && held.length > 0) return `No new proposal — ${notProposedAgainNote(held)}`;

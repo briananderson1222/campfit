@@ -85,6 +85,12 @@ export function programMatchIssue(error: string, heading?: string) {
     };
   if (/^Check this program’s heading, venue, dates, ages and weekly rate/i.test(detail))
     return { label: 'Program unclear', detail: 'Check the venue, dates, ages and weekly price together.' };
+  if (/^Missing program name\./i.test(detail))
+    return { label: 'Missing name', detail: 'Check the program heading before creating a listing.' };
+  if (/^Not a program heading\./i.test(detail))
+    return { label: 'Unusable heading', detail: 'Check whether the heading is a payment option or an instruction.' };
+  if (/^Listing inactive or source differs\./i.test(detail))
+    return { label: 'Listing conflict', detail: 'Check the existing listing’s source and archive status before retrying.' };
   if (/^Missing name or conflicting listing/i.test(detail))
     return { label: 'Name conflict', detail: 'The name was missing or conflicted with another listing.' };
   return {

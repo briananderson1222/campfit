@@ -28,6 +28,24 @@ export function extractionIncompleteness(
   return { reason: result.partial.reason, ...(result.coverage ? { coverage: result.coverage } : {}) };
 }
 
+/** How much of the prepared text an extraction read. `outputTruncated` counts ranges whose answer stopped at the output cap. */
+export interface ExtractionCoverageSummary {
+  ranges: number;
+  complete: number;
+  unread: number;
+  outputTruncated: number;
+}
+
+export function summarizeCoverage(coverage: readonly ExtractionCoverageEntry[] | undefined): ExtractionCoverageSummary | undefined {
+  if (!coverage) return undefined;
+  return {
+    ranges: coverage.length,
+    complete: coverage.filter((entry) => entry.status === "complete").length,
+    unread: coverage.filter((entry) => entry.status === "unread").length,
+    outputTruncated: coverage.filter((entry) => entry.status === "output-truncated").length,
+  };
+}
+
 /** Coverage ranges that were not read or whose answer was cut off. */
 export function unreadRangeCount(incomplete: ExtractionIncompleteness): number {
   return (incomplete.coverage ?? []).filter((entry) => entry.status !== "complete").length;

@@ -62,7 +62,7 @@ function CampLogRow({ entry }: { entry: CrawlCampLogEntry }) {
         {outcome === 'preserved' && <span className="text-xs font-semibold text-amber-800">Review preserved</span>}
         {entry.calendarWarning && <span className="text-xs font-bold text-amber-800">Check season</span>}
         {documents.length > 0 && <span className="text-xs font-semibold text-amber-800">{noPrograms ? 'Check program links' : 'Check schedule links'}</span>}
-        {outcome === 'incomplete' && (
+        {entry.incomplete && (
           <span className="text-xs px-1.5 py-0.5 bg-amber-200 text-amber-900 rounded-md font-semibold shrink-0">
             Incomplete
           </span>

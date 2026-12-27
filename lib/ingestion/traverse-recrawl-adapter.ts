@@ -47,7 +47,9 @@ import { plainLabel } from "./plain-label";
  */
 
 import { describeExtractionFailure, describeIncompleteness, withholdListChangesFromIncompleteRun, type ExtractionIncompleteness } from "./extraction-completeness";
-import type { ExtractionCoverageEntry, ExtractionModelSource, ExtractionProvider } from "@kontourai/traverse";
+import { summarizeCoverage, type ExtractionCoverageSummary } from "./extraction-completeness";
+export { summarizeCoverage, type ExtractionCoverageSummary } from "./extraction-completeness";
+import type { ExtractionModelSource, ExtractionProvider } from "@kontourai/traverse";
 import type { FetchMode, FetchSourceOptions, SnapshotStore } from "@kontourai/traverse/fetch";
 import { primaryCampType, summerYear, type Camp, type RegistrationStatus } from "@/lib/types";
 
@@ -351,24 +353,6 @@ function buildExtraFieldHints(opts: TraverseRecrawlOptions): Record<string, stri
   const nbhdHint = neighborhoodFieldHint(opts.neighborhoods);
   if (nbhdHint) out["items[].neighborhood"] = nbhdHint;
   return Object.keys(out).length > 0 ? out : undefined;
-}
-
-/** How much of the prepared text an extraction read. `outputTruncated` counts ranges whose answer stopped at the output cap. */
-export interface ExtractionCoverageSummary {
-  ranges: number;
-  complete: number;
-  unread: number;
-  outputTruncated: number;
-}
-
-export function summarizeCoverage(coverage: readonly ExtractionCoverageEntry[] | undefined): ExtractionCoverageSummary | undefined {
-  if (!coverage) return undefined;
-  return {
-    ranges: coverage.length,
-    complete: coverage.filter((entry) => entry.status === "complete").length,
-    unread: coverage.filter((entry) => entry.status === "unread").length,
-    outputTruncated: coverage.filter((entry) => entry.status === "output-truncated").length,
-  };
 }
 
 /** Same normalization discipline as the domain-name-generation helpers in crawl-pipeline.ts, kept local here to avoid importing FROM crawl-pipeline.ts (which imports this module after the Wave 2 rewire — a cross-import back would be circular). */

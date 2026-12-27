@@ -225,6 +225,17 @@ describe('diagnose', () => {
     expect(details).toContain('List updates withheld because the page was not fully read: Sessions.');
   });
 
+  it('reports incomplete coverage even when a refresh kept the review', async () => {
+    const ev = evidence({ logs: [log({
+      status: 'review_preserved', fieldsChanged: [],
+      coverage: { ranges: 4, complete: 2, unread: 2, outputTruncated: 0 },
+      incomplete: { reason: 'provider-failure', unreadRanges: 2 },
+    })] });
+    const out = await investigateCamp({ campId: 'camp-1', action: 'diagnose' }, deps(ev));
+    expect(out.reply).toContain('kept the open review');
+    expect(out.details?.join(' ')).toContain('2 of 4 text sections read fully');
+  });
+
   it('flags ambiguity, uncited fields and a review with no saved page copy', async () => {
     const ev = evidence({
       proposal: {

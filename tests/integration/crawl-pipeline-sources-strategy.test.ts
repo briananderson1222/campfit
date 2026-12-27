@@ -124,7 +124,7 @@ function stubSourceResult(
     const proposalId = await deps.sink(
       {
         itemIndex: 0,
-        itemName: src.key === 'unnamed' ? 'Untitled item 34' : `Stub Camp (${src.key})`,
+        itemName: src.key === 'unnamed' ? 'Untitled item 34' : src.key === 'checkout' ? 'Camp - Deposit' : `Stub Camp (${src.key})`,
         sourceUrl: src.url,
         proposedChanges: {
           name: { old: null, new: `Stub Camp (${src.key})`, confidence: 0.9, mode: 'populate' },
@@ -268,13 +268,45 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     runTraversePipelineForSource.mockImplementation(stubSourceResult);
     const source = { key: 'valid', name: 'Valid', url: 'https://example.test/one' };
     const options = { triggeredBy: 'test:protect', sources: [source] };
-    const first = await runCrawlPipeline({ ...options, sources: [{ ...source, key: 'unnamed' }, source] });
-    expect((await getCrawlRun(first.id))?.newProposals).toBe(1);
+    const first = await runCrawlPipeline({ ...options, sources: [{ ...source, key: 'unnamed' }, { ...source, key: 'checkout' }, source] });
+    const stored = await getCrawlRun(first.id);
+    expect(stored?.newProposals).toBe(1);
+    expect(stored?.errorLog.map(entry => entry.error)).toEqual([
+      expect.stringContaining('Missing program name.'), expect.stringContaining('Not a program heading.'),
+    ]);
     expect((await pool.query('SELECT name FROM "Camp"')).rows).toEqual([{ name: 'Stub Camp (valid)' }]);
     await runCrawlPipeline(options);
-    await runCrawlPipeline({ ...options, sources: [{ ...source, url: 'https://other.test/' }] });
+    const other = await runCrawlPipeline({ ...options, sources: [{ ...source, url: 'https://other.test/' }] });
+    expect((await getCrawlRun(other.id))?.errorLog[0].error).toContain('Listing inactive or source differs.');
     expect((await pool.query('SELECT status, "crawlRunId" FROM "CampChangeProposal"')).rows)
       .toEqual([{ status: 'PENDING', crawlRunId: first.id }]);
+  });
+
+  it('keeps coverage for a partial sweep without replacing the pending review', async () => {
+    const source = { key: 'partial', name: 'Partial', url: 'https://example.test/partial' };
+    const options = { triggeredBy: 'test:partial', sources: [source] };
+    runTraversePipelineForSource.mockImplementation(stubSourceResult);
+    const original = await runCrawlPipeline(options);
+    runTraversePipelineForSource.mockImplementation((src, deps) => stubSourceResult(src, {
+      sink: (record, meta) => deps.sink({
+        ...record,
+        incomplete: { reason: 'provider-failure', coverage: [
+          { chunk: 1, start: 0, end: 5, status: 'complete' },
+          { chunk: 2, start: 5, end: 9, status: 'unread', reason: 'provider-failure' },
+        ] },
+        withheldListFields: ['schedules'],
+      }, meta),
+    }));
+    const next = await runCrawlPipeline(options);
+    const stored = await getCrawlRun(next.id);
+    expect(stored).toMatchObject({ newProposals: 0, errorCount: 0, processedCamps: 1 });
+    expect(stored!.campLog).toMatchObject([{
+      status: 'review_preserved', fieldsChanged: [], proposals: 0,
+      coverage: { ranges: 2, complete: 1, unread: 1, outputTruncated: 0 },
+      incomplete: { reason: 'provider-failure', unreadRanges: 1, withheldListFields: ['schedules'] },
+    }]);
+    expect((await pool.query('SELECT status, "crawlRunId" FROM "CampChangeProposal"')).rows)
+      .toEqual([{ status: 'PENDING', crawlRunId: original.id }]);
   });
 
   it('(d) all-failing sweep derives FAILED, matching the camp path\'s existing formula', async () => {

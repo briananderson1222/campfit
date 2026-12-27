@@ -46,6 +46,7 @@ import { largestLimit, partsFor, readInPartsTimeMs, readTimeMs, responseLimit, s
 import { usage } from './meter-extraction';
 import { resolveExtractionProvider } from './resolve-extraction-provider';
 import { crawlStore, crawlModel, crawlSettings } from './crawl-setup';
+import { summarizeCoverage } from './extraction-completeness';
 import { startRun } from './crawl-run-tracker';
 import { looksLikeArtifactName } from './content-guards';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
@@ -106,25 +107,22 @@ import { matchCampProvider } from './discovery/match-camp-provider';
 
 // ── Source-sweep sink helpers (campfit#85 Wave 3 additive strategy) ────────
 //
-// `ensureAnchorCamp` mirrors `scripts/scrape.ts`'s prior per-item anchor-camp
-// convention EXACTLY (same `slugify` keying, same placeholder Camp shape) —
-// moved here so the sources strategy below can route each traverse-extracted
-// item to a real, joinable campId the same way the pre-convergence scripts
-// did it themselves. Wave 4 deletes the now-duplicate copies in
-// `scripts/scrape.ts`/`app/api/admin/scrape/route.ts` once those callers stop
-// hand-rolling this and call `runCrawlPipeline({ sources, ... })` instead.
+// A rejected item cannot become a draft or update an existing listing.
+// Keep reasons separate without copying extracted names into the error log.
 async function ensureAnchorCamp(
   pool: import('pg').Pool,
   itemName: string,
   sourceUrl: string
-): Promise<string | null> {
+): Promise<{ id: string } | { issue: string }> {
   const slug = slugify(itemName);
-  if (!slug || looksLikeArtifactName(itemName)) return null;
+  if (!slug || /^untitled item [0-9]+$/i.test(itemName.trim())) return { issue: 'Missing program name.' };
+  if (looksLikeArtifactName(itemName)) return { issue: 'Not a program heading.' };
 
   const existing = await pool.query<{ id: string; sameSource: boolean }>(
     `SELECT c.id, (${ACTIVE_CAMP_SQL} AND (c."websiteUrl" = $2 OR c."sourceUrl" = $2)) AS "sameSource"
      FROM "Camp" c WHERE c.slug = $1`, [slug, sourceUrl]);
-  if (existing.rows.length) return existing.rows[0].sameSource ? existing.rows[0].id : null;
+  if (existing.rows.length) return existing.rows[0].sameSource
+    ? { id: existing.rows[0].id } : { issue: 'Listing inactive or source differs.' };
 
   const inserted = await pool.query<{ id: string }>(
     `INSERT INTO "Camp" ("directoryStatus",
@@ -140,7 +138,7 @@ async function ensureAnchorCamp(
      RETURNING id`,
     [slug, itemName, sourceUrl]
   );
-  return inserted.rows[0].id;
+  return { id: inserted.rows[0].id };
 }
 
 /**
@@ -731,6 +729,9 @@ async function runKnownCampStrategy(
         // next routine read always extracts.
         let scoped: { facts?: string[] } = {};
         let spent: { budget?: Attempt } = {};
+        // The guard can decline a replacement after the read has finished.
+        // Preserve its coverage without claiming a proposal or a completed refresh.
+        let read: Pick<TraverseRecrawlResult, 'coverage' | 'incomplete' | 'withheldListFields'> = {};
         let clearDigest = false;
         // What this attempt found on the camp's page, for families (page-reach.ts).
         let seen: { page?: PageReach; seenRegistration?: RegistrationStatus; pageUnchanged?: boolean } = {};
@@ -988,6 +989,7 @@ async function runKnownCampStrategy(
             });
             crawlCompleted = true;
           } else {
+            read = { coverage: result.coverage, incomplete: result.incomplete, withheldListFields: result.withheldListFields };
             const proposedChanges = result.proposedChanges;
             const changesFound = Object.keys(proposedChanges).length;
 
@@ -1046,13 +1048,11 @@ async function runKnownCampStrategy(
               confidence: result.overallConfidence,
               newProposalsDelta,
               warnings: result.operatorWarnings,
-              incomplete: result.incomplete,
-              withheldListFields: result.withheldListFields,
+              ...read,
               populatedListFields: result.populatedListFields,
               notProposedAgain: result.notProposedAgain,
               modelSource: result.modelSource,
               ...spent, ...scoped,
-              coverage: result.coverage,
             });
             // Only now is this crawl's result durable (the proposal row, or
             // the logged "no changes"). Recording the digest any earlier
@@ -1069,7 +1069,7 @@ async function runKnownCampStrategy(
             // The guard kept a review intact. This is neither a fetch failure
             // nor evidence of unchanged content. Do not advance freshness.
             await tracker.recordItemOutcome({
-              ...linkedSources, ...spent, ...scoped,
+              ...linkedSources, ...spent, ...scoped, ...read,
               status: 'review_preserved', campId: camp.id, campName: camp.name, url: camp.websiteUrl,
               model: displayModel, durationMs: Date.now() - startMs, fieldsChanged: [],
               proposalId: null, confidence: 0, newProposalsDelta: 0,
@@ -1196,16 +1196,23 @@ async function runSourceSweepBody(
       // campId becomes available for a routed item.
       let allItemsDelivered = true;
       const sink: TraverseProposalSink = async (record, meta) => {
-        const campId = await ensureAnchorCamp(pool, record.itemName, meta.sourceUrl);
-        if (!campId) {
+        const anchor = await ensureAnchorCamp(pool, record.itemName, meta.sourceUrl);
+        if ('issue' in anchor) {
           allItemsDelivered = false;
           await tracker.recordUnhandledError({
             campId: sourceFailureCampId(src.key), campName: src.name, url: meta.sourceUrl,
-            error: 'traverse-recrawl:ambiguous-multi-item: Missing name or conflicting listing. Verify the program and source.',
+            error: `traverse-recrawl:ambiguous-multi-item: ${anchor.issue} Verify the program and source.`,
           });
           itemsProcessed++;
           return null;
         }
+        const campId = anchor.id;
+        const read = {
+          coverage: record.coverage ?? summarizeCoverage(record.incomplete?.coverage),
+          incomplete: record.incomplete,
+          withheldListFields: record.withheldListFields,
+          warnings: record.operatorWarnings,
+        };
         const changesFound = Object.keys(record.proposedChanges).length;
         // campfit#134 bugfix: an empty-diff item must never produce a
         // `CampChangeProposal` row — mirrors the camp strategy's own
@@ -1230,7 +1237,7 @@ async function runSourceSweepBody(
             if (!(error instanceof Error) || !error.message.startsWith('review-preserved:')) throw error;
             // A pending review for one course must not drop the rest of the catalog.
             await tracker.recordItemOutcome({
-              status: 'review_preserved', campId, campName: record.itemName, url: meta.sourceUrl,
+              ...read, status: 'review_preserved', campId, campName: record.itemName, url: meta.sourceUrl,
               model: record.extractionModel, durationMs: Date.now() - startMs, fieldsChanged: [],
               proposalId: null, confidence: record.overallConfidence, newProposalsDelta: 0,
             });
@@ -1251,9 +1258,7 @@ async function runSourceSweepBody(
           proposalId,
           confidence: record.overallConfidence,
           newProposalsDelta: changesFound > 0 ? 1 : 0,
-          warnings: record.operatorWarnings,
-          incomplete: record.incomplete,
-          withheldListFields: record.withheldListFields,
+          ...read,
         });
         itemsProcessed++;
         return proposalId;

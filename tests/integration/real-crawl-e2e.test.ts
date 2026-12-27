@@ -2348,6 +2348,25 @@ describe('directory-wide refresh', () => {
     expect((await getProposal(pending!.id))!.status).toBe('PENDING');
   });
 
+  it('retains unread sections when an incomplete refresh cannot replace a saved review', async () => {
+    const campId = await seedCamp();
+    fixture.proposals = listingFields;
+    fixture.html = listingHtml();
+    await crawl([campId]);
+    const [pending] = await proposalsFor(campId);
+    const pool = getTestPool();
+    await pool.query(`UPDATE "CampChangeProposal" SET "createdAt"=now()-interval '60 days' WHERE id=$1`, [pending!.id]);
+    await pool.query(`UPDATE "Camp" SET "lastCrawlAttemptAt"=now()-interval '2 days' WHERE id=$1`, [campId]);
+    process.env.TRAVERSE_CHUNK_SIZE = '1000';
+    fixture.failAfterFirstCall = true;
+    const next = await crawl([campId], { staleReviewsOnly: true });
+    expect(next.entry(campId).status).toBe('review_preserved');
+    expect(next.entry(campId).incomplete?.reason).toBe('provider-failure');
+    expect(next.entry(campId).coverage?.unread).toBeGreaterThan(0);
+    expect(next.stored.newProposals).toBe(0);
+    expect((await getProposal(pending!.id))!.status).toBe('PENDING');
+  });
+
   it('keeps reviewer work on failed refresh and replaces only the exact saved version on success', async () => {
     const campId = await seedCamp();
     const input = {
