@@ -209,3 +209,12 @@ describe('scripts/scrape.ts main()', () => {
     expect(exitSpy).not.toHaveBeenCalled();
   });
 });
+
+it('cannot use an explicit source or dry run to bypass a host pause', async () => {
+  vi.stubEnv('CAMPFIT_PAUSED_HOSTS', 'avid4.com');
+  setArgv('--dry-run', '--source', 'avid4');
+  await expect(main()).rejects.toThrow(/process.exit/);
+  expect(resolveExtractionProvider).not.toHaveBeenCalled();
+  expect(runTraversePipeline).not.toHaveBeenCalled();
+  expect(runCrawlPipeline).not.toHaveBeenCalled();
+});

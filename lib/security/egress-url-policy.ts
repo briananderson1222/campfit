@@ -1,3 +1,4 @@
+import { pausedHost } from "./source-holds";
 import dns from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
@@ -162,6 +163,7 @@ export async function evaluateEgressUrl(
   let hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (hostname.endsWith(".")) hostname = hostname.slice(0, -1);
   if (!hostname || hostname.includes("%") || METADATA_HOSTS.has(hostname) || hostname === "localhost" || hostname.endsWith(".localhost")) fail("DENIED_HOST", profile, hostname);
+  if (pausedHost(hostname)) fail("DENIED_HOST", profile);
   const testOnlyAllowedLoopbackOrigins = normalizeTestLoopbackOrigins(deps.testOnlyAllowedLoopbackOrigins ?? []);
   const testOnlyLoopbackOriginAllowed = testOnlyAllowedLoopbackOrigins.has(url.origin);
   const explicitPort = url.port;

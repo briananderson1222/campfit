@@ -40,6 +40,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { sourcePaused } from "@/lib/security/source-holds";
 import { INGESTION_SOURCES } from "@/lib/ingestion/sources";
 import {
   runTraversePipeline,
@@ -76,9 +77,11 @@ export async function POST(request: Request) {
 
   const { source: sourceKey, dryRun = true } = await request.json();
 
-  const sources = sourceKey
+  const selected = sourceKey
     ? INGESTION_SOURCES.filter((s) => s.key === sourceKey)
     : INGESTION_SOURCES;
+  const sources = selected.filter(source => !sourcePaused(source.url));
+  if (selected.length && !sources.length) return NextResponse.json({ error: "Selected sources are paused." }, { status: 409 });
   if (sourceKey && sources.length === 0) {
     return NextResponse.json(
       { error: `Unknown source: ${sourceKey}`, available: INGESTION_SOURCES.map((s) => s.key) },

@@ -45,6 +45,7 @@
  */
 
 import type { Pool } from "pg";
+import { sourcePaused } from "@/lib/security/source-holds";
 import { INGESTION_SOURCES } from "@/lib/ingestion/sources";
 import { slugify } from "@/lib/ingestion/slug";
 import {
@@ -109,10 +110,12 @@ export async function main() {
 
   say(`\n🧭 CampFit Traverse Ingestion${dryRun ? " (DRY RUN)" : ""}\n`);
 
-  const sources = onlySource
+  const selected = onlySource
     ? INGESTION_SOURCES.filter((s) => s.key === onlySource)
     : INGESTION_SOURCES;
+  const sources = selected.filter(source => !sourcePaused(source.url));
 
+  if (selected.length !== sources.length) warn("Skipped paused sources: " + (selected.length - sources.length));
   if (sources.length === 0) {
     // Never echo the requested key. It is operator input.
     warn("No configured source matches the requested key.");
