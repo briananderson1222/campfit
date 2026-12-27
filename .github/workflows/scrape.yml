@@ -47,6 +47,8 @@ permissions:
 jobs:
   scrape:
     name: Scrape camp sites
+    env:
+      CAMPFIT_PAUSED_HOSTS: ${{ secrets.CAMPFIT_PAUSED_HOSTS }}
     if: github.ref == 'refs/heads/main' || (inputs.dry_run && inputs.operation != 'enable-daily' && inputs.operation != 'provider-leads')
     # The hosted 24.04 image supplies Chromium libraries. Avoid updating unrelated apt feeds.
     runs-on: ubuntu-24.04

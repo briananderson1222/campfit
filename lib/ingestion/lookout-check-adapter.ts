@@ -1,3 +1,5 @@
+import dns from "node:dns/promises";
+import { sourceHolds, pausedHost } from "@/lib/security/source-holds";
 import { fromTraverseSnapshotStore, matchesLastExtraction, createCheckRunner, type CheckResult, type ExtractableLookoutSource, type LookoutSource, type RenderPolicy, type ObservationStore, type ProposalSetObservation } from "@kontourai/lookout";
 import type { FetchSource, CreateCheckRunnerOptions } from "@kontourai/lookout";
 import type { ExtractionProposal } from "@kontourai/traverse";
@@ -70,7 +72,13 @@ export async function runLookoutCheck(source: LookoutSource, options: RunLookout
     egressResponseOracle?: EgressResponseOracle;
   } & NonNullable<typeof options.fetchOptions>;
   const { egressResolver: carriedResolver, egressResponseOracle, ...plainFetchOptions } = carried;
-  const resolver = options.egressResolver ?? carriedResolver;
+  // Forage owns redirect handling. Check the hold before resolving each hop.
+  const original = options.egressResolver ?? carriedResolver;
+  const holds = sourceHolds();
+  const resolver: EgressResolver | undefined = !holds.length ? original : async host => {
+    if (pausedHost(host, holds)) return [];
+    return original ? original(host) : dns.lookup(host, { all: true, verbatim: true });
+  };
   const fetchOptions = resolver || egressResponseOracle
     ? { ...plainFetchOptions, fetch: createGuardedFetch({ ...(resolver ? { resolver } : {}), ...(egressResponseOracle ? { responseOracle: egressResponseOracle } : {}) }) }
     : options.fetchOptions;

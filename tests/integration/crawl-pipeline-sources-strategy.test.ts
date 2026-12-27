@@ -437,3 +437,17 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect(runTraversePipelineForSource).toHaveBeenCalledTimes(1);
   });
 });
+
+it('a domain hold excludes a source before drift checks and does not claim a successful all-held run', async () => {
+  vi.stubEnv('CAMPFIT_PAUSED_HOSTS', 'example.test');
+  runTraversePipelineForSource.mockImplementation(stubSourceResult);
+  const paused = { key: 'held', name: 'Held', url: 'https://www.example.test/list' };
+  const active = { key: 'active', name: 'Active', url: 'https://other.test/' };
+  const options = { triggeredBy: 'test:source-hold', sources: [paused] };
+  await expect(runCrawlPipeline(options)).rejects.toThrow(/paused/);
+  expect(runLookoutCheckMock).not.toHaveBeenCalled();
+  expect(runTraversePipelineForSource).not.toHaveBeenCalled();
+  expect((await pool.query('SELECT id FROM "CrawlRun" WHERE "triggeredBy"=$1', [options.triggeredBy])).rowCount).toBe(0);
+  await runCrawlPipeline({ ...options, sources: [paused, active] });
+  expect(runTraversePipelineForSource.mock.calls.map(([s]) => s.key)).toEqual(['active']);
+});

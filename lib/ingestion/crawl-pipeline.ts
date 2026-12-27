@@ -1,3 +1,4 @@
+import { sourcePaused } from '@/lib/security/source-holds';
 import { providerCooldown, sourceWorkers } from '@kontourai/directory';
 /**
  * crawl-pipeline.ts — THE ONE orchestration seam (campfit#85, WS11 Slice 4).
@@ -345,7 +346,9 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
         '[crawl] CrawlOptions.sources is mutually exclusive with campIds/providerIds on one runCrawlPipeline call — pass exactly one crawl strategy.'
       );
     }
-    return runSourceSweepStrategy(options.sources, options);
+    const active = options.sources.filter(source => !sourcePaused(source.url));
+    if (!active.length) throw new Error('Selected sources are paused.');
+    return runSourceSweepStrategy(active, options);
   }
 
   const pool = getPool();
@@ -479,6 +482,7 @@ export async function runCrawlPipeline(options: CrawlOptions): Promise<CrawlRun>
   const camps = (selectedUrls
     ? campsResult.rows.filter(camp => selectedUrls.get(camp.id) === camp.websiteUrl)
     : campsResult.rows).filter(camp => {
+      if (sourcePaused(camp.websiteUrl)) return false;
       // Never bridge a changed source, and never broaden or substitute a
       // reviewed reader. Either way nothing is read now; the next plan
       // decides the listing's ordinary read.
