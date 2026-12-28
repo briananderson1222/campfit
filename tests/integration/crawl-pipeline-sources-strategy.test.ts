@@ -24,8 +24,8 @@
  *  (b) progress increments after each source (not only at the end) — proven
  *      via the `onProgress` event stream's per-source `camp_processing`/
  *      `camp_done`/`camp_error` interleaving, not a single batched update.
- *  (c) a mix of a succeeding and a failing stub source produces one
- *      campLog entry and one errorLog entry, using a real/documented
+ *  (c) a mix of a succeeding and a failing stub source produces two
+ *      campLog entries and one errorLog entry, using a real/documented
  *      identifier convention (`sourceFailureCampId`, never `campId: ""`).
  *  (d) final status derivation (`FAILED` iff `errorCount === processedCamps
  *      && processedCamps > 0`, else `COMPLETED`) matches the camp path's
@@ -237,12 +237,13 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect(types.indexOf('camp_done')).toBeLessThan(types.indexOf('completed'));
     expect(types.indexOf('camp_error')).toBeLessThan(types.indexOf('completed'));
 
-    // (c) one campLog entry (the succeeding source) + one errorLog entry
-    // (the failing source), neither using the pre-convergence blank
-    // placeholder.
+    // (c) Every processed item has activity. Failures also have a matching error.
     const stored = await getCrawlRun(run.id);
     expect(stored).not.toBeNull();
-    expect(stored!.campLog).toHaveLength(1);
+    expect(stored!.campLog).toHaveLength(2);
+    expect(stored!.campLog[1]).toMatchObject({
+      status: 'error', campId: 'source:failing-source', error: stored!.errorLog[0].error, proposals: 0,
+    });
     expect(stored!.campLog[0].status).toBe('ok');
     expect(stored!.campLog[0].campId).not.toBe('');
     expect(stored!.errorLog).toHaveLength(1);
@@ -316,9 +317,14 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
       errorCount: errors, newProposals: kept, processedCamps: kept + errors, totalCamps: kept + errors,
       status: kept ? 'COMPLETED' : 'FAILED',
     });
-    expect(stored!.campLog).toMatchObject([{
-      status: kept ? 'ok' : 'error', coverage: { ranges: 1, complete: 1, unread: 0, outputTruncated: 0 },
-    }]);
+    expect(stored!.campLog).toHaveLength(kept + errors);
+    expect(stored!.campLog.filter(item => item.status === 'ok')).toHaveLength(kept);
+    for (const item of stored!.campLog) {
+      expect(item.coverage).toMatchObject({ ranges: 1, complete: 1, unread: 0, outputTruncated: 0 });
+    }
+    if (errors) expect(stored!.campLog.at(-1)).toMatchObject({
+      status: 'error', campId: 'source:catalog', proposals: 0, error: stored!.errorLog[0].error,
+    });
     expect(stored!.errorLog).toHaveLength(errors);
     if (errors) {
       expect(stored!.errorLog[0].error).toContain('ambiguous-multi-item');
@@ -364,7 +370,10 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect(stored.newProposals).toBe(second === 'Ridge Camp' ? 2 : 1);
     expect(stored.campLog.some(item => item.campName === 'Forest Camp')).toBe(true);
     if (conflict) {
-      expect(stored.campLog).toHaveLength(1);
+      expect(stored.campLog).toHaveLength(2);
+      expect(stored.campLog[1]).toMatchObject({
+        status: 'error', campId: 'source:campuses', proposals: 0, error: stored.errorLog[0].error,
+      });
       expect(stored.errorLog[0].error).toContain('ambiguous-multi-item: Conflicting locations');
       expect(stored.errorLog[0].error).not.toMatch(/Creek|Fictionalville|Exampleburg/);
     }
@@ -442,6 +451,7 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
       expect(runTraversePipelineForSource).not.toHaveBeenCalled();
       expect(await getCrawlRun(run.id)).toMatchObject({
         status: 'FAILED', processedCamps: 1, errorCount: 1, newProposals: 0,
+        campLog: [{ campId: 'source:fixture', status: 'error', proposals: 0 }],
         errorLog: [{ campId: 'source:fixture', error: expect.stringContaining('robots.txt') }],
       });
     },

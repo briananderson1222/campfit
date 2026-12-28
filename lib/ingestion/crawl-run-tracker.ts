@@ -100,6 +100,9 @@ export type ItemOutcome = { budget?: CrawlCampLogEntry['budget']; calendarWarnin
       error: string;
     });
 
+type InterruptedItem = Pick<Extract<ItemOutcome, { status: 'error' }>,
+  'campId' | 'campName' | 'url' | 'error' | 'durationMs'>;
+
 export interface CrawlRunTracker {
   /** The `CrawlRun` row as created at `startRun` time (id/startedAt/etc. — status/counters are stale after the run starts; use `finish()`'s return value for the final state). */
   run: CrawlRun;
@@ -107,17 +110,8 @@ export interface CrawlRunTracker {
   emit: (event: CrawlProgressEvent) => void | Promise<void>;
   /** Explicit success/failure outcome — persists campLog (+ errorLog for failures), bumps progress counters, emits `camp_done`/`camp_error`. Never throws — see file doc's guarded-write semantics. */
   recordItemOutcome(outcome: ItemOutcome): Promise<void>;
-  /**
-   * An uncaught-exception outcome — the item's whole processing step threw
-   * before producing a `result.ok`-shaped outcome. Mirrors the outer
-   * `catch` in the original per-camp loop exactly: bumps
-   * processedCamps/errorCount and the in-memory errorLog buffer (persisted
-   * wholesale at `finish()`), emits `camp_error` — but, matching prior
-   * behavior, does NOT call `appendCrawlError`/`appendCrawlLog` (no
-   * campLog entry exists for a step that threw before producing one). Never
-   * throws — see file doc's guarded-write semantics.
-   */
-  recordUnhandledError(entry: { campId: string; campName: string; url: string; error: string }): Promise<void>;
+  /** Count an interrupted item once, using the source identifier if it has no listing yet. */
+  recordUnhandledError(entry: InterruptedItem): Promise<void>;
   /** Corrects `totalCamps` mid/post-run (matches the prior post-loop `processedCamps > camps.length` discovery fixup). Never throws — see file doc's guarded-write semantics. */
   setTotalCamps(totalCamps: number): Promise<void>;
   /** Finalizes the run: derives FAILED/COMPLETED exactly as before, writes the full errorLog, emits `completed`, returns the final `CrawlRun`. */
@@ -241,14 +235,10 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
     );
   }
 
-  async function recordUnhandledError(entry: { campId: string; campName: string; url: string; error: string }): Promise<void> {
-    errorCount++;
-    errorLog.push({ campId: entry.campId, error: entry.error, url: entry.url });
-    await emit({ type: 'camp_error', campId: entry.campId, campName: entry.campName, error: entry.error });
-    processedCamps++;
-    await guardedWrite('updateCrawlRunProgress', entry.campId, () =>
-      updateCrawlRunProgress(run.id, { processedCamps, errorCount, newProposals })
-    );
+  function recordUnhandledError(entry: InterruptedItem): Promise<void> {
+    // A source can fail before any listing exists. Its activity row must still
+    // agree with the error log and progress, without inventing a model result.
+    return recordItemOutcome({ ...entry, status: 'error', model: 'unknown' });
   }
 
   async function setTotalCamps(totalCamps: number): Promise<void> {

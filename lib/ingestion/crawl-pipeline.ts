@@ -715,7 +715,7 @@ async function runKnownCampStrategy(
         await emit({ type: 'camp_processing', campId: camp.id, campName: camp.name, index: campIndex });
 
         if (options.finishBy !== undefined && Date.now() + TIME_TO_START_MS > options.finishBy) {
-          await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error: OUT_OF_TIME });
+          await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error: OUT_OF_TIME, durationMs: 0 });
           continue;
         }
 
@@ -1080,7 +1080,7 @@ async function runKnownCampStrategy(
               proposalId: null, confidence: 0, newProposalsDelta: 0,
             });
           } else {
-            await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error });
+            await tracker.recordUnhandledError({ campId: camp.id, campName: camp.name, url: camp.websiteUrl, error, durationMs: Date.now() - startMs });
             // A thrown fetch failure still says the page did not load; nothing thrown says it did.
             const page = pageReach(error);
             if (page === 'missing' || page === 'down') seen = { page };
@@ -1205,6 +1205,7 @@ async function runSourceSweepBody(
         if ('issue' in anchor) {
           allItemsDelivered = false;
           await tracker.recordUnhandledError({
+            durationMs: Date.now() - startMs,
             campId: sourceFailureCampId(src.key), campName: src.name, url: meta.sourceUrl,
             error: `traverse-recrawl:ambiguous-multi-item: ${anchor.issue} Verify the program and source.`,
           });
@@ -1278,6 +1279,7 @@ async function runSourceSweepBody(
           const problem = publisherRulesProblem(checkResult.error);
           if (problem) {
             await tracker.recordUnhandledError({
+              durationMs: Date.now() - startMs,
               campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
               error: problem,
             });
@@ -1327,15 +1329,10 @@ async function runSourceSweepBody(
         // already have their own outcomes and must not be counted again.
         const error = result.fetchError ?? result.extractionError ?? 'traverse-pipeline: unknown source failure';
         const failure = { campId: sourceFailureCampId(src.key), campName: src.name, url: src.url, error };
-        if (result.unroutedPrograms && !result.itemCount) {
-          // Preserve the empty-page log entry and its actual text coverage.
-          await tracker.recordItemOutcome({
-            ...failure, status: 'error', model: result.model ?? 'unknown',
-            durationMs: Date.now() - startMs, coverage: summarizeCoverage(result.coverage),
-          });
-        } else {
-          await tracker.recordUnhandledError(failure);
-        }
+        await tracker.recordItemOutcome({
+          ...failure, status: 'error', model: result.model ?? 'unknown',
+          durationMs: Date.now() - startMs, coverage: summarizeCoverage(result.coverage),
+        });
         itemsProcessed++;
       } else if (!result.itemCount && !result.notModified && !result.contentUnchanged) {
         await tracker.recordItemOutcome({
@@ -1364,6 +1361,7 @@ async function runSourceSweepBody(
       // camp strategy's outer per-camp try/catch exactly.
       const error = err instanceof Error ? err.message : String(err);
       await tracker.recordUnhandledError({
+        durationMs: Date.now() - startMs,
         campId: sourceFailureCampId(src.key), campName: src.name, url: src.url, error,
       });
       itemsProcessed++;
