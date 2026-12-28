@@ -100,8 +100,7 @@ import {
 import { fetchAndExtractWithRevalidation, type FetchAndExtractInParts, type FetchAndExtractOutcome, type SnapshotProvider } from "./traverse-fetch-extract";
 import { CAMP_TARGET_SCHEMA, CAMP_FIELD_HINTS } from "./traverse-schema";
 import {
-  buildTraverseItemProposalRecords,
-  itemDisplayName,
+  prepareSweep,
   type TraverseItemProposalRecord,
 } from "./traverse-extractor";
 import { invalidRowPositions, MIXED_ITEM_MESSAGE } from "./traverse-item-indices";
@@ -320,7 +319,9 @@ export interface TraversePipelineSourceResult {
   coverage?: ExtractionCoverageEntry[];
   /** number of items (camps/courses/programs) traverse grouped out of this page. */
   itemCount: number;
-  /** At least one group combined programs and could not safely reach review. */
+  /** A listing key had incompatible locations on the same page. */
+  locationConflict?: true;
+  /** At least one group could not safely reach review. */
   unroutedPrograms?: true;
   /** proposal ids the sink returned, one per routed item (null = sink no-op / not routed). */
   routedProposalIds: (string | null)[];
@@ -899,15 +900,17 @@ async function runCoreFetchAndExtract(
   return { far, core };
 }
 
-/**
- * A sweep creates or matches one camp per item BY its name, so an item that
- * collapsed several programs (see `AssembledItem.multiProgram`) is not routed.
- * This is the note that says so, instead of a silent zero.
- */
-function unroutedMultiProgramWarnings(items: readonly AssembledItem[]): string[] {
-  return items
-    .filter((item) => item.multiProgram)
-    .map((item) => `not routed: ${multiProgramWarning(item.multiProgram!)}`);
+const LOCATION_CONFLICT = "Conflicting locations for one listing. Verify each campus before matching programs.";
+
+function checkSweep(result: TraversePipelineSourceResult, sweep: ReturnType<typeof prepareSweep>, prefix = "") {
+  if (sweep.items.length !== sweep.names.length) result.unroutedPrograms = true;
+  if (sweep.locationConflict) {
+    result.locationConflict = true;
+    result.warnings.push(prefix + LOCATION_CONFLICT);
+  }
+  for (const item of sweep.items) {
+    if (item.multiProgram) result.warnings.push(prefix + `not routed: ${multiProgramWarning(item.multiProgram)}`);
+  }
 }
 
 /**
@@ -1059,19 +1062,11 @@ async function runTraverseCrawlPipelineForSource(
       result.warnings.push(`[crawl ${page.url}] ${describeIncompleteness(pageIncomplete)}`);
     }
 
-    const items = assembleItems(extraction.proposals, { preparedText: preparedTextOf(extraction) });
-    if (items.some(item => item.multiProgram)) result.unroutedPrograms = true;
-    result.warnings.push(...unroutedMultiProgramWarnings(items).map((w) => `[crawl ${page.url}] ${w}`));
-    if (items.length === 0) continue;
-
-    const itemNames = items.map((item) => itemDisplayName(item));
-    const currentByItemName = deps.currentByItemNames
-      ? await deps.currentByItemNames(src.key, itemNames)
-      : undefined;
-    const records = buildTraverseItemProposalRecords(extraction, {
-      sourceUrl: snapshot.url,
-      currentByItemName,
-    });
+    const sweep = prepareSweep(extraction);
+    checkSweep(result, sweep, `[crawl ${page.url}] `);
+    if (!sweep.names.length) continue;
+    const current = await deps.currentByItemNames?.(src.key, sweep.names);
+    const records = sweep.records(snapshot.url, current);
     result.itemCount += records.length;
 
     for (const record of records) {
@@ -1113,7 +1108,9 @@ function finishRouting(result: TraversePipelineSourceResult): TraversePipelineSo
   return {
     ...result,
     ok: false,
-    extractionError: "traverse-recrawl:ambiguous-multi-item: Some programs were grouped together and could not be sent to review. Check the individual program pages.",
+    extractionError: result.locationConflict
+      ? "traverse-recrawl:ambiguous-multi-item: " + LOCATION_CONFLICT
+      : "traverse-recrawl:ambiguous-multi-item: Some programs were grouped together and could not be sent to review. Check the individual program pages.",
   };
 }
 
@@ -1150,24 +1147,17 @@ export async function runTraversePipelineForSource(
     return result;
   }
 
-  const assembled = assembleItems(far.extraction.proposals, { preparedText: preparedTextOf(far.extraction) });
-  if (assembled.some(item => item.multiProgram)) result.unroutedPrograms = true;
-  result.warnings.push(...unroutedMultiProgramWarnings(assembled));
+  const sweep = prepareSweep(far.extraction);
+  checkSweep(result, sweep);
   if (process.env.GITHUB_ACTIONS === "true") {
     log(`Extraction summary ${JSON.stringify({
-      fields: far.extraction.proposals.length, grouped: assembled.length,
-      ambiguous: assembled.filter(item => item.multiProgram).length,
+      fields: far.extraction.proposals.length, grouped: sweep.items.length,
+      ambiguous: sweep.items.length - sweep.names.length,
       warnings: result.warnings.length, incomplete: !!result.incomplete, calls: result.providerCalls,
     })}`);
   }
-  const itemNames = assembled.map((item) => itemDisplayName(item));
-  const currentByItemName = deps.currentByItemNames
-    ? await deps.currentByItemNames(src.key, itemNames)
-    : undefined;
-  const records = buildTraverseItemProposalRecords(far.extraction, {
-    sourceUrl: far.fetch.snapshot?.url ?? src.url,
-    currentByItemName,
-  });
+  const current = sweep.names.length ? await deps.currentByItemNames?.(src.key, sweep.names) : undefined;
+  const records = sweep.records(far.fetch.snapshot?.url ?? src.url, current);
   result.itemCount = records.length;
 
   for (const record of records) {

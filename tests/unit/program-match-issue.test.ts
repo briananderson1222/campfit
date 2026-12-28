@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { programMatchIssue } from '@/lib/admin/program-match-issue';
 
 it.each([
+  ['Conflicting locations for one listing.', 'Location conflict', 'campus'],
   ['Missing program name.', 'Missing name', 'heading'],
   ['Not a program heading.', 'Unusable heading', 'payment option'],
   ['Listing inactive or source differs.', 'Listing conflict', 'archive status'],

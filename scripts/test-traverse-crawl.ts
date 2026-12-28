@@ -178,6 +178,35 @@ async function testGroupedProgramsOnSubpage() {
   assert.match(result.extractionError ?? "", /^traverse-recrawl:ambiguous-multi-item:/);
 }
 
+async function testCampusConflictOnSubpage() {
+  const routed: string[] = [];
+  const result = await runTraversePipelineForSource(
+    { key: "campuses", name: "Acme", url: "https://crawl.test/home", maxPages: 2, maxDepth: 1 },
+    {
+      provider: createStubProvider([
+        ...rocketrySpec,
+        ...["12 North Street", "34 South Street"].flatMap((address, i) => [
+          { fieldPath: `items[${i + 1}].name`, candidateValue: "Forest Camp", needle: "Forest Camp" },
+          { fieldPath: `items[${i + 1}].address`, candidateValue: address, needle: address },
+        ]),
+      ]),
+      store: createInMemorySnapshotStore(),
+      sink: async record => { routed.push(record.itemName); return "proposal-1"; },
+      mode: "live-with-capture",
+      fetchOptions: makeCrawlFixtureFetchOptions({
+        "/home": SEED_HTML,
+        "/camps": "<main>Rocketry Camp, Forest Camp at 12 North Street, Forest Camp at 34 South Street</main>",
+      }),
+      log: () => {},
+    },
+  );
+  assert.deepEqual(routed, ["Rocketry Camp"]);
+  assert.equal(result.ok, false);
+  assert.equal(result.unroutedPrograms, true);
+  assert.match(result.extractionError ?? "", /^traverse-recrawl:ambiguous-multi-item: Conflicting locations/);
+  assert.ok(result.warnings.some(w => w.includes("/camps]") && w.includes("Conflicting locations")));
+}
+
 async function testInvalidSubpageIsVisible() {
   const stub = createStubProvider(rocketrySpec);
   const result = await runTraversePipelineForSource(
@@ -210,6 +239,7 @@ async function main() {
   await testCrawlReachesSubpage();
   await testInvalidSubpageIsVisible();
   await testGroupedProgramsOnSubpage();
+  await testCampusConflictOnSubpage();
   await testSinglePageDefaultDoesNotReachSubpage();
   await testCrawlEgressGuardRefusesPrivateHost();
   console.log("\ntraverse sources-strategy crawl frontier (campfit#133) verification passed");
