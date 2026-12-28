@@ -1103,7 +1103,18 @@ async function runTraverseCrawlPipelineForSource(
       `${result.tokensUsed !== null ? `, ${result.tokensUsed} tokens` : ""}, ${result.latencyMs}ms` +
       `${manifest.truncated ? " [truncated]" : ""}`
   );
-  return result;
+  return finishRouting(result);
+}
+
+// A page can have fully read text but still combine different programs.
+// Keep independent proposals and report the gap once per affected source.
+function finishRouting(result: TraversePipelineSourceResult): TraversePipelineSourceResult {
+  if (!result.ok || !result.unroutedPrograms) return result;
+  return {
+    ...result,
+    ok: false,
+    extractionError: "traverse-recrawl:ambiguous-multi-item: Some programs were grouped together and could not be sent to review. Check the individual program pages.",
+  };
 }
 
 /**
@@ -1184,7 +1195,7 @@ export async function runTraversePipelineForSource(
             : `${result.shellEscalation.firstAttemptItemCount}->${result.shellEscalation.retryAttemptItemCount} item(s)`
       }]` : ""}`
   );
-  return result;
+  return finishRouting(result);
 }
 
 /**

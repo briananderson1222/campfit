@@ -1313,16 +1313,19 @@ async function runSourceSweepBody(
       }
 
       if (!result.ok) {
-        // A source-level failure has no single campId, even if an independent
-        // page in the same sweep produced usable items. recordUnhandledError (not
-        // recordItemOutcome): there is no item to write a campLog entry
-        // about, only a real, non-blank source-level identifier for
-        // errorLog (never the pre-convergence campId: "" placeholder).
+        // Use the source ID for the gap. Independently delivered programs
+        // already have their own outcomes and must not be counted again.
         const error = result.fetchError ?? result.extractionError ?? 'traverse-pipeline: unknown source failure';
-        await tracker.recordUnhandledError({
-          campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
-          error,
-        });
+        const failure = { campId: sourceFailureCampId(src.key), campName: src.name, url: src.url, error };
+        if (result.unroutedPrograms && !result.itemCount) {
+          // Preserve the empty-page log entry and its actual text coverage.
+          await tracker.recordItemOutcome({
+            ...failure, status: 'error', model: result.model ?? 'unknown',
+            durationMs: Date.now() - startMs, coverage: summarizeCoverage(result.coverage),
+          });
+        } else {
+          await tracker.recordUnhandledError(failure);
+        }
         itemsProcessed++;
       } else if (!result.itemCount && !result.notModified && !result.contentUnchanged) {
         await tracker.recordItemOutcome({
