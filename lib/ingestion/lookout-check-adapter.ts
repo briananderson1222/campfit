@@ -1,3 +1,4 @@
+import { waitForPublisher } from "@/lib/security/publisher-spacing";
 import dns from "node:dns/promises";
 import { sourceHolds, pausedHost } from "@/lib/security/source-holds";
 import { fromTraverseSnapshotStore, matchesLastExtraction, createCheckRunner, type CheckResult, type ExtractableLookoutSource, type LookoutSource, type RenderPolicy, type ObservationStore, type ProposalSetObservation } from "@kontourai/lookout";
@@ -75,13 +76,16 @@ export async function runLookoutCheck(source: LookoutSource, options: RunLookout
   // Forage owns redirect handling. Check the hold before resolving each hop.
   const original = options.egressResolver ?? carriedResolver;
   const holds = sourceHolds();
-  const resolver: EgressResolver | undefined = !holds.length ? original : async host => {
+  const resolver: EgressResolver = async host => {
     if (pausedHost(host, holds)) return [];
-    return original ? original(host) : dns.lookup(host, { all: true, verbatim: true });
+    const answers = await (original ? original(host) : dns.lookup(host, { all: true, verbatim: true }));
+    await waitForPublisher(host);
+    return answers;
   };
-  const fetchOptions = resolver || egressResponseOracle
-    ? { ...plainFetchOptions, fetch: createGuardedFetch({ ...(resolver ? { resolver } : {}), ...(egressResponseOracle ? { responseOracle: egressResponseOracle } : {}) }) }
-    : options.fetchOptions;
+  const fetchOptions = plainFetchOptions.fetch && !original && !holds.length && !egressResponseOracle ? options.fetchOptions : {
+    ...plainFetchOptions,
+    fetch: createGuardedFetch({ resolver, ...(egressResponseOracle ? { responseOracle: egressResponseOracle } : {}) }),
+  };
   return createCheckRunner({ ...options, store: fromTraverseSnapshotStore(options.store), fetchOptions, fetchSource }).check(source);
 }
 
