@@ -19,7 +19,7 @@ import { campToLookoutSource } from "./lookout-sources";
 
 export interface RunLookoutCheckOptions extends Omit<CreateCheckRunnerOptions, "fetchSource" | "store"> {
   store: SnapshotStore;
-  fetchSource: FetchSource;
+  fetchSource: typeof forageFetchSource;
   userAgent?: string;
   /** Deterministic threat-fixture seam; production uses the canonical resolver. */
   egressResolver?: EgressResolver;
@@ -62,7 +62,7 @@ export async function runLookoutCheck(source: LookoutSource, options: RunLookout
     // all. Leaving either to a default would make the policy invisible here.
     revalidate: source.renderPolicy !== "always",
     ...(source.renderPolicy === "always" ? { render: true } : {}),
-  }, fetchOptions);
+  }, { ...fetchOptions, deferOnRobotsFailure: true });
   // Deterministic seams may arrive top-level (egressResolver) or riding on the
   // fetch options (egressResolver / egressResponseOracle), which is how the
   // fixture reports inject canned DNS and responses. Both routes end at

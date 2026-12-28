@@ -431,6 +431,22 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect(runTraversePipelineForSource).toHaveBeenCalledTimes(1);
   });
 
+  it.each([{ kind: 'network', robotsUnavailable: true }, { kind: 'robots-denied' }])(
+    'records a failed provider check without another read when rules stop it (%j)', async error => {
+      runLookoutCheckMock.mockResolvedValue({ kind: 'error', origin: 'forage', error });
+      const run = await runCrawlPipeline({
+        triggeredBy: 'test:rules', trigger: 'MANUAL', driftGate: true,
+        sources: [{ key: 'fixture', name: 'Fixture', url: 'https://example.test/list' }],
+      });
+      expect(runLookoutCheckMock).toHaveBeenCalledTimes(1);
+      expect(runTraversePipelineForSource).not.toHaveBeenCalled();
+      expect(await getCrawlRun(run.id)).toMatchObject({
+        status: 'FAILED', processedCamps: 1, errorCount: 1, newProposals: 0,
+        errorLog: [{ campId: 'source:fixture', error: expect.stringContaining('robots.txt') }],
+      });
+    },
+  );
+
   it('campfit#134 driftGate: an authoritative unchanged-304 CHECK skips extraction entirely (no runTraversePipelineForSource call, zero proposals, a no_changes campLog outcome)', async () => {
     // Only an authoritative server 304 (validator match) is render-independent
     // and safe to skip on — see the crawl-pipeline.ts driftGate comment.

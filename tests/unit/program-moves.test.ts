@@ -152,3 +152,22 @@ it.each(['match', 'changed-path', 'moved-again', 'different-program', 'robots-de
     }
   },
 );
+
+it.each([429, 503])('defers ordinary date discovery when the rules return %i', async status => {
+  const url = 'https://fictional.example.org/camps';
+  const store = createInMemorySnapshotStore();
+  const put = vi.spyOn(store, 'put');
+  const render = vi.fn(async () => ({ html: 'Unexpected rendering' }));
+  request.mockReset().mockResolvedValue(new Response('', { status }));
+  try {
+    const read = dateReader(render, store);
+    const pages = await read('fixture', url, null, { name: 'Art Camp', city: 'Denver', address: '1 Main' });
+    expect(pages).toMatchObject([{ url, error: 'robots-unavailable' }]);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0]).toBe('https://fictional.example.org/robots.txt');
+    expect(put).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+  } finally {
+    request.mockReset();
+  }
+});

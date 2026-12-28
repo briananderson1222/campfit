@@ -1,3 +1,4 @@
+import { publisherRulesProblem } from './publisher-rules';
 import { sourcePaused } from '@/lib/security/source-holds';
 import { providerCooldown, sourceWorkers } from '@kontourai/directory';
 /**
@@ -1274,6 +1275,15 @@ async function runSourceSweepBody(
       if (gate) {
         const checkResult = gate.result;
         if (checkResult.kind === 'error') {
+          const problem = publisherRulesProblem(checkResult.error);
+          if (problem) {
+            await tracker.recordUnhandledError({
+              campId: sourceFailureCampId(src.key), campName: src.name, url: src.url,
+              error: problem,
+            });
+            itemsProcessed++;
+            continue;
+          }
           console.warn(`[crawl] ${src.key}: driftGate CHECK error (${checkResult.origin}:${checkResult.error.kind}) — proceeding to extraction`);
         }
         if (checkResult.kind === 'unchanged-304') {
