@@ -116,6 +116,7 @@ describe('crawl-run-tracker resilience to bookkeeping-write failures (campfit#85
 
     await expect(
       tracker.recordUnhandledError({
+        durationMs: 7,
         campId: 'camp-2',
         campName: 'Camp Two',
         url: 'https://example.test/2',
@@ -140,6 +141,10 @@ describe('crawl-run-tracker resilience to bookkeeping-write failures (campfit#85
     expect(run.status).toBe('FAILED'); // 2/2 processed, both errored
     expect(run.processedCamps).toBe(2);
     expect(run.errorCount).toBe(2);
+    expect(appendCrawlLog).toHaveBeenCalledTimes(2);
+    expect(appendCrawlLog).toHaveBeenLastCalledWith('run-h1', expect.objectContaining({
+      campId: 'camp-2', status: 'error', durationMs: 7, model: 'unknown', proposals: 0,
+    }));
 
     // Both failures were surfaced as warnings, not silently swallowed.
     expect(warnSpy.mock.calls.filter(([msg]) => String(msg).includes('updateCrawlRunProgress')).length).toBe(2);

@@ -409,12 +409,7 @@ describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () =
     const stored = await getCrawlRun(run.id);
     expect(stored).not.toBeNull();
 
-    // (2) real, non-blank, Camp-joinable identifiers on both sides. The
-    // camp strategy's per-camp `recordItemOutcome` (unlike the sources
-    // strategy's pre-anchor `recordUnhandledError`) writes a campLog entry
-    // for BOTH outcomes — a known-camp failure still has a real item/campId
-    // to log against — so the failing camp appears in campLog (status
-    // 'error') AND errorLog; only the ok camp appears in campLog as 'ok'.
+    // Both outcomes have a listing ID. The failure also belongs in the error log.
     expect(stored!.campLog).toHaveLength(2);
     const okEntry = stored!.campLog.find((e) => e.campId === okCampId)!;
     const errEntry = stored!.campLog.find((e) => e.campId === errCampId)!;
@@ -615,8 +610,12 @@ describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () =
     // (2) same identifier discipline as the camp strategy — never blank,
     // and documented/joinable per the Wave 5 decision (real Camp for a
     // routed item, `source:<sourceKey>` for a pre-anchor failure).
-    expect(stored!.campLog).toHaveLength(1);
+    expect(stored!.campLog).toHaveLength(stored!.processedCamps);
     expect(stored!.campLog[0].campId).not.toBe('');
+    expect(stored!.campLog[1]).toMatchObject({
+      campId: 'source:failing-source', status: 'error', proposals: 0, fieldsChanged: [],
+    });
+    expect(campLogOutcome(stored!.campLog[1]!)).toBe('error');
     expect(stored!.errorLog).toHaveLength(1);
     expect(stored!.errorLog[0].campId).toBe('source:failing-source');
     expect(stored!.errorLog[0].campId).not.toBe('');
@@ -646,6 +645,8 @@ describe('runCrawlPipeline cross-strategy convergence (campfit#85 Wave 6)', () =
     });
     const storedSourceRun = await getCrawlRun(sourceRun.id);
     expect(storedSourceRun!.status).toBe('FAILED');
+    expect(storedSourceRun!.campLog).toHaveLength(1);
+    expect(storedSourceRun!.campLog[0]).toMatchObject({ status: 'error', campId: 'source:failing-source' });
   });
 
   it('(4) a source-strategy failure is invisible to getUncrawlableCamps but visible via getUnassignedSourceFailures (campfit#85 Wave 5 decision, AC5)', async () => {
