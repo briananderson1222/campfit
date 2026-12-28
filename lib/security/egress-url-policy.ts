@@ -1,3 +1,4 @@
+import { waitForPublisher } from "./publisher-spacing";
 import { pausedHost } from "./source-holds";
 import dns from "node:dns/promises";
 import http from "node:http";
@@ -330,6 +331,9 @@ export function createGuardedFetch(options: {
       });
       if (seen.has(evaluated.url.href)) fail("REDIRECT_LOOP", profile, evaluated.url.hostname);
       seen.add(evaluated.url.href);
+      await waitForPublisher(evaluated.url.hostname, request.signal);
+      request.signal.throwIfAborted();
+      if (pausedHost(evaluated.url.hostname)) fail("DENIED_HOST", profile);
       let response: Response;
       try { response = await connector({ request, url: evaluated.url, address: evaluated.addresses[0], maxBytes: options.maxBytes }); }
       catch (error) {

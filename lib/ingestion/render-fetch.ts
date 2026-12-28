@@ -56,6 +56,7 @@
 import { RENDER_USER_AGENT } from "./crawler-identity";
 import { incompleteScheduleError } from "./schedule-response";
 import { chromium, errors as playwrightErrors, type Browser, type Page, type Response as BrowserResponse } from "@playwright/test";
+import { waitForPublisher } from "@/lib/security/publisher-spacing";
 import type { RenderImpl, RenderResult } from "@kontourai/traverse/fetch";
 import { isIP } from "node:net";
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
@@ -289,6 +290,8 @@ export async function installGuardedPageNetwork(
   pageFiles?: PageFiles,
 ): Promise<void> {
   const allowedLoopbackOrigins = normalizeTestLoopbackOrigins(testOnlyAllowedLoopbackOrigins);
+  const closed = new AbortController();
+  page.once?.("close", () => closed.abort());
   await page.route("**/*", async (route) => {
     const requestUrl = new URL(route.request().url());
     if (allowedLoopbackOrigins.has(requestUrl.origin)) {
@@ -338,9 +341,10 @@ export async function installGuardedPageNetwork(
         await route.abort("blockedbyclient");
         return;
       }
+      await waitForPublisher(requestHostname, closed.signal);
       await route.continue();
     } catch {
-      await route.abort("blockedbyclient");
+      if (!closed.signal.aborted) await route.abort("blockedbyclient");
     }
   });
 }
