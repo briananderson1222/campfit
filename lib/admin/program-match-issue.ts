@@ -50,6 +50,8 @@ export function programMatchIssue(error: string, heading?: string) {
     /^(?:lookout-(?:baseline|check:forage):)?traverse-recrawl:ambiguous-multi-item:\s*/i,
     '',
   );
+  if (detail.startsWith('Conflicting locations for one listing.'))
+    return { label: 'Location conflict', detail: 'Check the campus for each program before matching it to a listing.' };
   const counts = /^page has (\d+) items and (\d+) name-matched\b/i.exec(detail);
   if (counts) {
     const [, items, matches] = counts;

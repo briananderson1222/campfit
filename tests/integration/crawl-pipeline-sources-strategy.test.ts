@@ -327,6 +327,51 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect((await pool.query('SELECT name FROM "Camp"')).rows).toEqual(kept ? [{ name: 'Creek Camp' }] : []);
   });
 
+  it.each([
+    { second: 'Creek Camp', city: 'Exampleburg', conflict: true },
+    { second: 'Creek Camp!', city: 'Exampleburg', conflict: true },
+    { second: 'Creek Camp', city: 'Fictionalville', conflict: false },
+    { second: 'Ridge Camp', city: 'Exampleburg', conflict: false },
+  ])('checks locations before routing $second in $city', async ({ second, city, conflict }) => {
+    const actual = await vi.importActual<typeof import('@/lib/ingestion/traverse-pipeline')>('@/lib/ingestion/traverse-pipeline');
+    const source = { key: 'campuses', name: 'Summer programs', url: 'https://example.test/campuses' };
+    const read = async (entries: string[][]) => {
+      const store = createInMemorySnapshotStore();
+      const body = '<main>' + entries.map(([name, town]) =>
+        '<article><h2>' + name + '</h2><p>City: ' + town + '</p></article>').join('') + '</main>';
+      await store.put({
+        sourceId: source.key, url: source.url, body, status: 200, contentType: 'html',
+        fetchedAt: new Date().toISOString(), bodyHash: createHash('sha256').update(body).digest('hex'),
+      });
+      const provider = createStubProvider(entries.flatMap(([name, town], i) => [
+        { fieldPath: 'items[' + i + '].name', candidateValue: name, needle: name },
+        { fieldPath: 'items[' + i + '].city', candidateValue: town, needle: 'City: ' + town },
+      ]));
+      runTraversePipelineForSource.mockImplementation((src, deps) =>
+        actual.runTraversePipelineForSource(src, { ...deps, store, provider, mode: 'replay', log: () => {} })
+      );
+      const run = await runCrawlPipeline({
+        triggeredBy: 'test:campuses', sources: [source],
+        // The first location can match the database and disappear from the diff.
+        currentByItemNames: async () => new Map([['Creek Camp', { city: 'Fictionalville' }]]),
+      });
+      return (await getCrawlRun(run.id))!;
+    };
+    const first = ['Creek Camp', 'Fictionalville'];
+    const previous = await read([first]);
+    const stored = await read([first, ['Forest Camp', 'Exampleburg'], [second, city]]);
+    expect(stored.errorCount).toBe(conflict ? 1 : 0);
+    expect(stored.newProposals).toBe(second === 'Ridge Camp' ? 2 : 1);
+    expect(stored.campLog.some(item => item.campName === 'Forest Camp')).toBe(true);
+    if (conflict) {
+      expect(stored.campLog).toHaveLength(1);
+      expect(stored.errorLog[0].error).toContain('ambiguous-multi-item: Conflicting locations');
+      expect(stored.errorLog[0].error).not.toMatch(/Creek|Fictionalville|Exampleburg/);
+    }
+    expect((await pool.query('SELECT status FROM "CampChangeProposal" WHERE "crawlRunId" = $1', [previous.id])).rows)
+      .toEqual([{ status: 'PENDING' }]);
+  });
+
   it('keeps coverage for a partial sweep without replacing the pending review', async () => {
     const source = { key: 'partial', name: 'Partial', url: 'https://example.test/partial' };
     const options = { triggeredBy: 'test:partial', sources: [source] };

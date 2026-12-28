@@ -28,6 +28,7 @@
  * are actually appliable.
  */
 
+import { slugify } from "./slug";
 import { rejectedRowPosition } from "./traverse-item-indices";
 import { preparedTextOf, rememberPreparedText } from "./prepared-text";
 import { extract } from "@kontourai/traverse";
@@ -255,18 +256,49 @@ export function buildTraverseItemProposalRecords(
     currentByItemName?: Map<string, Record<string, unknown>>;
   } = {}
 ): TraverseItemProposalRecord[] {
-  if (rejectedRowPosition(result.warnings)) return [];
-  const sourceUrl = opts.sourceUrl ?? "";
-  const items = assembleItems(result.proposals, { preparedText: preparedTextOf(result) });
+  return prepareSweep(result).records(opts.sourceUrl ?? "", opts.currentByItemName);
+}
+
+// The writer resolves a listing by slug and source URL. Compare the whole
+// page before the first write, including location fields that match the
+// database and would disappear from the proposed changes.
+export function prepareSweep(result: ExtractionResult) {
+  const items = rejectedRowPosition(result.warnings) ? []
+    : assembleItems(result.proposals, { preparedText: preparedTextOf(result) });
+  const groups = new Map<string, Map<string, string>>();
+  const conflicts = new Set<string>();
+  for (const item of items) {
+    if (item.multiProgram) continue;
+    const key = slugify(itemDisplayName(item));
+    if (!key) continue;
+    const seen = groups.get(key) ?? new Map<string, string>();
+    groups.set(key, seen);
+    for (const field of ["address", "city", "state", "zip"] as const) {
+      if (item.conflictingValues[field]?.length) conflicts.add(key);
+      const value = item.scalars[field]?.candidateValue;
+      if (typeof value !== "string" || !value.trim()) continue;
+      const normalized = value.trim().toLowerCase().replace(/\s+/g, " ");
+      if (seen.has(field) && seen.get(field) !== normalized) conflicts.add(key);
+      seen.set(field, normalized);
+    }
+  }
+  const safe = items.filter(item => !item.multiProgram && !conflicts.has(slugify(itemDisplayName(item))));
+  return {
+    items,
+    locationConflict: conflicts.size > 0,
+    names: safe.map(itemDisplayName),
+    records: (sourceUrl: string, current?: Map<string, Record<string, unknown>>) =>
+      sweepRecords(result, safe, sourceUrl, current),
+  };
+}
+
+function sweepRecords(result: ExtractionResult, items: AssembledItem[], sourceUrl: string,
+  currentByItemName?: Map<string, Record<string, unknown>>): TraverseItemProposalRecord[] {
   const incomplete = extractionIncompleteness(result);
   const coverage = summarizeCoverage(result.coverage);
-
-  // An item that collapsed several programs has no name of its own, and this
-  // path creates or matches a camp BY that name. Such an item is not routed;
-  // callers report it from `assembleItems(...).multiProgram`.
-  return items.filter((item) => !item.multiProgram).map((item) => {
+  return items.map((item) => {
     const itemName = itemDisplayName(item);
-    const current = opts.currentByItemName?.get(itemName) ?? {};
+    const current = currentByItemName?.get(itemName) ?? {};
     const withheld = withholdListChangesFromIncompleteRun(itemToProposedChanges(item, current, sourceUrl), incomplete);
     const proposedChanges = withheld.changes;
     const operatorWarnings = [
