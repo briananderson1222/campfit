@@ -284,6 +284,7 @@ async function capture(
     { id, url, render: requiresRender, userAgent: CAMPFIT_FETCH_USER_AGENT, timeoutMs: 12000, retries: 0, respectRobots: true },
     {
       renderImpl,
+      deferOnRobotsFailure: true,
       // A guarded redirect may block the other origin's robots request.
       // Never reuse that fallback when independently checking a program.
       robotsCache,
@@ -309,6 +310,14 @@ async function capture(
             throw new Error('Cannot confirm program page access');
           }
           const response = await fetchPublic(input, init);
+          // Remember a move from the redirect itself. The next origin's
+          // rules can be out of scope, so its page must never be requested
+          // just to learn the destination.
+          if (target.pathname !== '/robots.txt' && response.status >= 300 && response.status < 400 && response.status !== 304) {
+            const location = response.headers.get('location');
+            const next = location && URL.parse(location, input);
+            if (next && site(next) !== site(target) && movedPage(url, next.href)) moved = next.href;
+          }
           if (exact && input === robotsUrl) robotsRead = [200, 404, 410].includes(response.status);
           return response;
         } catch (e) {
@@ -322,6 +331,7 @@ async function capture(
       },
     },
   );
+  if (error?.robotsUnavailable) failure ??= 'robots-unavailable';
   if (
     !snapshot ||
     error ||

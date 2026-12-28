@@ -411,6 +411,7 @@ export function createGuardedTraverseFetchOptions(
   } = fixture ?? {};
   return {
     ...nonNetwork,
+    deferOnRobotsFailure: true,
     fetch: (url, init) => guarded(url, init) as ReturnType<NonNullable<FetchSourceOptions["fetch"]>>,
   };
 }

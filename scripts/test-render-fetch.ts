@@ -63,8 +63,7 @@ import type { IngestionSourceConfig } from "../lib/ingestion/sources";
 //  /dead-page  — accepts the connection and never writes ANY bytes back, so
 //                neither `networkidle` nor `domcontentloaded` ever fires —
 //                exercises the hard per-source timeout / isolation path.
-//  anything else (incl. /robots.txt) — 404, handled as "no restrictions" by
-//                fetchSource's fail-open robots handling.
+//  anything else (including /robots.txt) — a confirmed 404.
 
 const HYDRATED_MARKER = "REND" + "EREDMARKERXYZ"; // built at runtime — see assertion below
 // No "_"/"*"/"[" etc: traverse 0.5.0+ prepares HTML as Markdown by default
@@ -240,6 +239,12 @@ async function testRenderImplSurfacesFallbackWarning(baseUrl: string) {
 
 // ─── 3. End-to-end: render flows into the traverse pipeline unchanged ───
 
+function fixtureFetchOptions(baseUrl: string) {
+  // Both the publisher rules request and Chromium need the exact test origin.
+  const testOnlyAllowedLoopbackOrigins = [baseUrl];
+  return { testOnlyAllowedLoopbackOrigins, renderImpl: createCampfitRenderImpl({ testOnlyAllowedLoopbackOrigins }) };
+}
+
 async function testRenderFlowsIntoTraversePipeline(baseUrl: string) {
   const source: IngestionSourceConfig = {
     key: "test-render-spa",
@@ -264,7 +269,7 @@ async function testRenderFlowsIntoTraversePipeline(baseUrl: string) {
     sink,
     mode: "live-with-capture",
     log: () => {},
-    fetchOptions: { renderImpl: createCampfitRenderImpl({ testOnlyAllowedLoopbackOrigins: [baseUrl] }) },
+    fetchOptions: fixtureFetchOptions(baseUrl),
   });
 
   assert.equal(result.ok, true, `expected ok=true, got fetchError=${result.fetchError} extractionError=${result.extractionError}`);
@@ -315,7 +320,7 @@ async function testRenderTimeoutIsolatesFailureAndSweepContinues(baseUrl: string
     sink,
     mode: "live-with-capture",
     log: () => {},
-    fetchOptions: { renderImpl: createCampfitRenderImpl({ testOnlyAllowedLoopbackOrigins: [baseUrl] }) },
+    fetchOptions: fixtureFetchOptions(baseUrl),
   });
 
   assert.equal(results.length, 2, "both sources should have been attempted despite the render timeout");
@@ -340,7 +345,10 @@ async function main() {
     await testRenderSeesHydratedContentPlainFetchMisses(baseUrl);
     await testNetworkidleFallback(baseUrl);
     await testRenderImplSurfacesFallbackWarning(baseUrl);
+    const requests: string[] = [];
+    server.on("request", req => requests.push(req.url ?? ""));
     await testRenderFlowsIntoTraversePipeline(baseUrl);
+    assert.equal(requests[0], "/robots.txt", "check the publisher before Chromium visits the page");
     await testRenderTimeoutIsolatesFailureAndSweepContinues(baseUrl);
   } finally {
     await closeRenderBrowser();

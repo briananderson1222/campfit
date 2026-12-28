@@ -224,7 +224,7 @@ export function printReport(report: IngestionReportEntry[], summary: IngestionSu
       ? r.retrySkippedNoRenderer
         ? " [js-shell-suspected: no renderer configured, retry skipped]"
         : r.renderRetryFailed
-          ? " [js-shell-suspected: render retry FAILED, kept first attempt]"
+          ? " [js-shell-suspected: render retry FAILED]"
           : ` [js-shell-suspected: auto-rendered retry${r.renderImprovedProposalCount ? ", improved item count" : ""}]`
       : "";
     const embeddedTag = r.embeddedStateAvailable
@@ -249,7 +249,7 @@ export function printReport(report: IngestionReportEntry[], summary: IngestionSu
     console.log(
       `🕵️  ${summary.shellDetectedSources} source(s) looked like a JS shell; ` +
         `${summary.renderRetriedSources} auto-retried with a render ` +
-        `(${summary.renderRetryImprovedSources} improved, ${summary.renderRetryFailedSources} failed and kept the first attempt)` +
+        `(${summary.renderRetryImprovedSources} improved, ${summary.renderRetryFailedSources} failed)` +
         `${summary.renderRetrySkippedNoRendererSources > 0 ? `, ${summary.renderRetrySkippedNoRendererSources} skipped (no renderer configured)` : ""}.`
     );
   }

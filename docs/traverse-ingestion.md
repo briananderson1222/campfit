@@ -7,11 +7,22 @@ the `docs/traverse-adjudication-2026-07.md` PILOT-era state; see
 [`docs/cutover-report-2026-07.md`](./cutover-report-2026-07.md) for the
 before/after cutover measurement.
 
-Package: [`@kontourai/traverse@0.20.0`](https://www.npmjs.com/package/@kontourai/traverse),
+Package: [`@kontourai/traverse`](https://www.npmjs.com/package/@kontourai/traverse),
 with model invocation through `@kontourai/traverse/relay` and fetch/snapshot
 support through `@kontourai/traverse/fetch`. The default hosted binding still
 resolves through [`@kontourai/datum@0.7.0`](https://www.npmjs.com/package/@kontourai/datum)
 and `.datum/config.json`'s `extraction-default` role.
+
+## Publisher rules
+
+Provider checks, date discovery and guarded Traverse reads require confirmed
+robots.txt rules. A fresh cache entry, a readable 200 or a confirmed 404/410 resolves
+the lookup. A missing decision (including a rate limit or server failure)
+defers the affected page. A denial blocks the path. Neither outcome counts
+as a successful provider check or triggers an immediate extraction retry.
+A blocked follow-up page flags the run for review. Proposals from other
+pages keep their own evidence. A local hold takes precedence, and readable
+rules alone never authorize collection. Replay continues to use saved pages.
 
 ## Pipeline
 

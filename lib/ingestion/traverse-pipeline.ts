@@ -56,7 +56,8 @@
  *    below. The retry's results REPLACE the first attempt's for routing (it
  *    is a strictly better read of the page) UNLESS the render itself fails,
  *    in which case the first attempt's (partial) results are kept — partial
- *    beats none. Either way the escalation is recorded on the result
+ *    beats none. A publisher rules failure stops routing even the first attempt.
+ *    Retry outcomes are recorded on the result
  *    (`shellEscalation`) so the sweep summary can surface it.
  *  - Downgraded `js-shell-suspected-embedded-state-available`: no render (the
  *    sidecar already makes the page extractable) — the sidecar's PRESENCE and
@@ -67,6 +68,7 @@
  *    rendered) — never more than one render per source per run.
  */
 
+import { publisherRulesProblem } from "./publisher-rules";
 import { preparedTextOf, rememberPreparedText } from "./prepared-text";
 import { unreadDates } from "./unread-dates";
 import { datesPageLink, type DatesPageLink } from "./dates-page-link";
@@ -746,13 +748,8 @@ async function runCoreFetchAndExtract(
       );
       totalLatencyMs += retryAttempt.latencyMs;
 
-      const renderRetryFailed = retryAttempt.far.fetch.error !== undefined;
-      if (renderRetryFailed) {
-        // Render itself failed (timeout/network, or traverse's own
-        // invalid-config if somehow reached) — partial (first-attempt)
-        // results beat none: keep `far` as the first attempt and just note
-        // the failed retry. `core.rendered` stays unset, exactly like any
-        // other render that never completed.
+      const retryError = retryAttempt.far.fetch.error;
+      if (retryError) {
         core.shellEscalation = {
           shellDetected: true,
           renderRetried: true,
@@ -761,6 +758,16 @@ async function runCoreFetchAndExtract(
           firstAttemptWarnings: firstWarnings,
           retryAttemptWarnings: retryAttempt.far.fetch.warnings ?? [],
         };
+        const problem = publisherRulesProblem(retryError);
+        if (problem) {
+          // Preserve the attempt and cost, but never route the first shell.
+          core.fetchError = problem;
+          core.latencyMs = totalLatencyMs;
+          core.providerCalls = far.extraction.providerCalls;
+          core.tokensUsed = far.extraction.totalTokensUsed ?? null;
+          return { far: retryAttempt.far, core };
+        }
+        // An ordinary render failure can still use the first attempt.
         log(
           `[traverse-pipeline] ${src.key}: render retry failed ` +
             `(${retryAttempt.far.fetch.error?.kind}: ${retryAttempt.far.fetch.error?.message}) — keeping first attempt's results`
@@ -1017,6 +1024,7 @@ async function runTraverseCrawlPipelineForSource(
   for (const page of manifest.pages) {
     if (!page.fetch.snapshot) {
       if (page.fetch.error) {
+        result.fetchError ??= publisherRulesProblem(page.fetch.error);
         result.warnings.push(`[crawl ${page.url}] fetch ${page.fetch.error.kind}: ${page.fetch.error.message}`);
       }
       continue;
@@ -1082,7 +1090,7 @@ async function runTraverseCrawlPipelineForSource(
   }
 
   result.latencyMs = now() - startedAt;
-  if (snapshotPages.length === 0 || result.extractionError) {
+  if (snapshotPages.length === 0 || result.fetchError || result.extractionError) {
     result.ok = false;
   } else if (extractionErrors === snapshotPages.length) {
     result.extractionError = `all ${extractionErrors} crawled page(s) failed extraction`;
