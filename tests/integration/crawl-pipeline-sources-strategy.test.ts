@@ -31,6 +31,10 @@
  *      && processedCamps > 0`, else `COMPLETED`) matches the camp path's
  *      existing formula, covering the mixed AND all-failing cases.
  */
+import { createHash } from 'node:crypto';
+import { createInMemorySnapshotStore } from '@kontourai/traverse/fetch';
+import { createStubProvider } from '../fixtures/traverse/stub-provider';
+import { toIngestionReportEntry } from '@/lib/ingestion/ingestion-runner';
 import type { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -280,6 +284,47 @@ describe('runCrawlPipeline({ sources }) — additive source-sweep strategy (camp
     expect((await getCrawlRun(other.id))?.errorLog[0].error).toContain('Listing inactive or source differs.');
     expect((await pool.query('SELECT status, "crawlRunId" FROM "CampChangeProposal"')).rows)
       .toEqual([{ status: 'PENDING', crawlRunId: first.id }]);
+  });
+
+  it.each([
+    { scenario: 'clean', groups: [['Creek Camp']], kept: 1, errors: 0 },
+    { scenario: 'mixed', groups: [['Creek Camp'], ['Geology Camp', 'Forest Camp']], kept: 1, errors: 1 },
+    { scenario: 'all ambiguous', groups: [['Geology Camp', 'Forest Camp']], kept: 0, errors: 1 },
+  ])('reports $scenario program groups even when every text range was read', async ({ groups, kept, errors }) => {
+    const actual = await vi.importActual<typeof import('@/lib/ingestion/traverse-pipeline')>('@/lib/ingestion/traverse-pipeline');
+    const source = { key: 'catalog', name: 'Summer programs', url: 'https://example.test/catalog' };
+    const store = createInMemorySnapshotStore();
+    const body = '<main>' + groups.flat().map(name => '<h2>' + name + '</h2>').join('') + '</main>';
+    await store.put({
+      sourceId: source.key, url: source.url, body, status: 200, contentType: 'html',
+      fetchedAt: new Date().toISOString(), bodyHash: createHash('sha256').update(body).digest('hex'),
+    });
+    const provider = createStubProvider(groups.flatMap((names, i) => names.map(needle => ({
+      fieldPath: 'items[' + i + '].name', candidateValue: needle, needle,
+    }))));
+    runTraversePipelineForSource.mockImplementation((src, deps) =>
+      actual.runTraversePipelineForSource(src, { ...deps, store, provider, mode: 'replay', log: () => {} })
+    );
+    const reports: ReturnType<typeof toIngestionReportEntry>[] = [];
+    const run = await runCrawlPipeline({
+      triggeredBy: 'test:grouped-programs', sources: [source],
+      onSourceResult: result => { reports.push(toIngestionReportEntry(result)); },
+    });
+    const stored = await getCrawlRun(run.id);
+    expect(reports).toMatchObject([{ ok: errors === 0, itemsRouted: kept }]);
+    expect(stored).toMatchObject({
+      errorCount: errors, newProposals: kept, processedCamps: kept + errors, totalCamps: kept + errors,
+      status: kept ? 'COMPLETED' : 'FAILED',
+    });
+    expect(stored!.campLog).toMatchObject([{
+      status: kept ? 'ok' : 'error', coverage: { ranges: 1, complete: 1, unread: 0, outputTruncated: 0 },
+    }]);
+    expect(stored!.errorLog).toHaveLength(errors);
+    if (errors) {
+      expect(stored!.errorLog[0].error).toContain('ambiguous-multi-item');
+      expect(stored!.errorLog[0].error).not.toMatch(/Geology Camp|Forest Camp/);
+    }
+    expect((await pool.query('SELECT name FROM "Camp"')).rows).toEqual(kept ? [{ name: 'Creek Camp' }] : []);
   });
 
   it('keeps coverage for a partial sweep without replacing the pending review', async () => {

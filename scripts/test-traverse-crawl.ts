@@ -153,6 +153,31 @@ async function testCrawlEgressGuardRefusesPrivateHost() {
   console.log(`✓ crawl egress is SSRF-guarded — a seed resolving to 169.254.169.254 is refused (${result.fetchError})`);
 }
 
+async function testGroupedProgramsOnSubpage() {
+  const routed: string[] = [];
+  const result = await runTraversePipelineForSource(
+    { key: "mixed", name: "Acme", url: "https://crawl.test/home", maxPages: 2, maxDepth: 1 },
+    {
+      provider: createStubProvider([
+        ...rocketrySpec,
+        { fieldPath: "items[1].name", candidateValue: "Forest Camp", needle: "Forest Camp" },
+        { fieldPath: "items[1].name", candidateValue: "Creek Camp", needle: "Creek Camp" },
+      ]),
+      store: createInMemorySnapshotStore(),
+      sink: async record => { routed.push(record.itemName); return "proposal-1"; },
+      mode: "live-with-capture",
+      fetchOptions: makeCrawlFixtureFetchOptions({
+        "/home": SEED_HTML, "/camps": "<main>Rocketry Camp, Forest Camp, Creek Camp</main>",
+      }),
+      log: () => {},
+    },
+  );
+  assert.deepEqual(routed, ["Rocketry Camp"]);
+  assert.equal(result.ok, false);
+  assert.equal(result.unroutedPrograms, true);
+  assert.match(result.extractionError ?? "", /^traverse-recrawl:ambiguous-multi-item:/);
+}
+
 async function testInvalidSubpageIsVisible() {
   const stub = createStubProvider(rocketrySpec);
   const result = await runTraversePipelineForSource(
@@ -184,6 +209,7 @@ async function testInvalidSubpageIsVisible() {
 async function main() {
   await testCrawlReachesSubpage();
   await testInvalidSubpageIsVisible();
+  await testGroupedProgramsOnSubpage();
   await testSinglePageDefaultDoesNotReachSubpage();
   await testCrawlEgressGuardRefusesPrivateHost();
   console.log("\ntraverse sources-strategy crawl frontier (campfit#133) verification passed");
