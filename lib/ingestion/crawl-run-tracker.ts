@@ -114,7 +114,7 @@ export interface CrawlRunTracker {
   recordUnhandledError(entry: InterruptedItem): Promise<void>;
   /** Corrects `totalCamps` mid/post-run (matches the prior post-loop `processedCamps > camps.length` discovery fixup). Never throws — see file doc's guarded-write semantics. */
   setTotalCamps(totalCamps: number): Promise<void>;
-  /** Finalizes the run: derives FAILED/COMPLETED exactly as before, writes the full errorLog, emits `completed`, returns the final `CrawlRun`. */
+  /** Finalizes the run: reconciles stored activity, writes final totals and the full errorLog, emits `completed`, returns the final `CrawlRun`. */
   finish(): Promise<CrawlRun>;
   /**
    * End the run as FAILED because the run itself threw (not one camp). The
@@ -143,6 +143,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
 
   await emit({ type: 'started', runId: run.id, totalCamps: options.totalCamps });
 
+  let planned = options.totalCamps;
   let processedCamps = 0;
   let errorCount = 0;
   let newProposals = 0;
@@ -242,6 +243,7 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
   }
 
   async function setTotalCamps(totalCamps: number): Promise<void> {
+    planned = totalCamps;
     await guardedWrite('updateCrawlRunProgress(totalCamps)', 'n/a', () =>
       updateCrawlRunProgress(run.id, { totalCamps })
     );
@@ -249,17 +251,17 @@ export async function startRun(options: StartRunOptions): Promise<CrawlRunTracke
 
   async function finish(): Promise<CrawlRun> {
     const finalStatus = errorCount === processedCamps && processedCamps > 0 ? 'FAILED' : 'COMPLETED';
-    await completeCrawlRun(run.id, finalStatus, errorLog);
-    const finalRun = { ...run, status: finalStatus as 'COMPLETED' | 'FAILED', processedCamps, errorCount, newProposals };
-    await emit({ type: 'completed', runId: run.id, stats: { processedCamps, errorCount, newProposals } });
-    return finalRun as CrawlRun;
+    const totals = { totalCamps: planned, processedCamps, newProposals };
+    const saved = await completeCrawlRun(run.id, finalStatus, errorLog, totals);
+    await emit({ type: 'completed', runId: run.id, stats: { processedCamps, errorCount: saved.errorCount, newProposals } });
+    return { ...run, ...totals, ...saved };
   }
 
   async function fail(error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     errorLog.push({ campId: 'run', error: `run aborted: ${message}`, url: '' });
     try {
-      await completeCrawlRun(run.id, 'FAILED', errorLog);
+      await completeCrawlRun(run.id, 'FAILED', errorLog, { totalCamps: planned, processedCamps, newProposals });
     } catch (err) {
       console.error(`[crawl] could not record run ${run.id} as FAILED: ${err instanceof Error ? err.message : String(err)}`);
     }

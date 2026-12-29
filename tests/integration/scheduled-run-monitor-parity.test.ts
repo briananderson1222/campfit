@@ -36,7 +36,7 @@ vi.mock('@/lib/admin/access', async (importOriginal) => {
   };
 });
 
-import { createCrawlRun, updateCrawlRunProgress, completeCrawlRun } from '@/lib/admin/crawl-repository';
+import { getRecordedCrawlRun, createCrawlRun, updateCrawlRunProgress, completeCrawlRun } from '@/lib/admin/crawl-repository';
 import { GET as listGet } from '@/app/api/admin/crawl/list/route';
 import { GET as statusJsonGet } from '@/app/api/admin/crawl/[runId]/status-json/route';
 
@@ -161,5 +161,46 @@ describe('SCHEDULED CrawlRun — parity with MANUAL through GET /api/admin/crawl
       { params: Promise.resolve({ runId: scheduledId }) },
     );
     expect(res.status).toBe(401);
+  });
+});
+
+describe('final run evidence', () => {
+  it.each([0, 2])('rejects %i stored activities for one processed item', async stored => {
+    const { startRun } = await import('@/lib/ingestion/crawl-run-tracker');
+    const tracker = await startRun({ triggeredBy: 'fixture', totalCamps: 1 });
+    await tracker.recordItemOutcome({
+      status: 'no_changes', campId: 'one', campName: 'Example', url: 'https://example.test/',
+      model: 'fixture', durationMs: 1, fieldsChanged: [], proposalId: null, confidence: 1, newProposalsDelta: 0,
+    });
+    await pool.query('UPDATE "CrawlRun" SET "campLog" = $1::jsonb WHERE id = $2',
+      [JSON.stringify(Array(stored).fill({ campId: 'one' })), tracker.run.id]);
+    const result = await tracker.finish();
+    expect(result).toMatchObject({ status: 'FAILED', processedCamps: 1, errorCount: 1 });
+    const { rows: [row] } = await pool.query('SELECT * FROM "CrawlRun" WHERE id = $1', [tracker.run.id]);
+    expect(row).toMatchObject({ status: 'FAILED', processedCamps: 1, errorCount: 1, errorLog: result.errorLog });
+    expect(row.errorLog[0]).toMatchObject({ campId: 'run', error: expect.stringMatching(/activity/i) });
+    expect(row.campLog).toHaveLength(stored);
+    await expect(getRecordedCrawlRun(tracker.run.id)).rejects.toThrow('Incomplete run activity');
+  });
+
+  it('repairs stale progress from concurrent outcomes and preserves the original error', async () => {
+    const { startRun } = await import('@/lib/ingestion/crawl-run-tracker');
+    const tracker = await startRun({ triggeredBy: 'fixture', totalCamps: 1 });
+    const item = { campName: 'Example', url: 'https://example.test/', durationMs: 1 };
+    await Promise.all([
+      tracker.recordUnhandledError({ ...item, campId: 'a', error: 'fixture failure' }),
+      tracker.recordItemOutcome({ ...item, status: 'ok', campId: 'b', model: 'fixture',
+        fieldsChanged: ['name'], proposalId: 'fixture', confidence: 1, newProposalsDelta: 1 }),
+    ]);
+    await tracker.setTotalCamps(2);
+    await updateCrawlRunProgress(tracker.run.id, { processedCamps: 0, totalCamps: 1, newProposals: 0, errorCount: 0 });
+    const result = await tracker.finish();
+    const { rows: [row] } = await pool.query('SELECT * FROM "CrawlRun" WHERE id = $1', [tracker.run.id]);
+    for (const record of [result, row]) expect(record).toMatchObject({
+      status: 'COMPLETED', processedCamps: 2, totalCamps: 2, newProposals: 1, errorCount: 1,
+      errorLog: [{ campId: 'a', error: 'fixture failure' }],
+    });
+    expect(row.campLog).toHaveLength(2);
+    await expect(getRecordedCrawlRun(tracker.run.id)).resolves.toMatchObject({ processedCamps: 2 });
   });
 });

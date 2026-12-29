@@ -154,6 +154,23 @@ describe('scripts/scrape.ts main()', () => {
     expect(poolQuery).not.toHaveBeenCalled();
   });
 
+  it('fails a live sweep when source callbacks succeed but run finalization reports failure', async () => {
+    setArgv();
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'fixture-only');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://storage.example.test');
+    runCrawlPipeline.mockImplementationOnce(async ({ onSourceResult }) => {
+      await onSourceResult({
+        source: 'fixture', url: 'https://example.test/', ok: true, itemCount: 1,
+        routedProposalIds: ['fixture'], routedFieldCount: 1, warnings: [],
+        fetchError: null, extractionError: null, tokensUsed: 1, providerCalls: 1, latencyMs: 1,
+      });
+      return { status: 'FAILED', errorCount: 1 };
+    });
+    await expect(main()).rejects.toThrow('process.exit(1)');
+    expect(closeRenderBrowser).toHaveBeenCalledOnce();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('stored run'));
+  });
+
   it('live sweep converges onto runCrawlPipeline({ sources, ... }) and never falls back to the direct pipeline', async () => {
     setArgv();
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'fixture-only');

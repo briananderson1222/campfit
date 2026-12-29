@@ -27,6 +27,7 @@ const appendCrawlError = vi.fn();
 const appendCrawlLog = vi.fn();
 
 vi.mock('@/lib/admin/crawl-repository', () => ({
+  failStaleCrawlRuns: async () => [],
   createCrawlRun: (...args: unknown[]) => createCrawlRun(...args),
   updateCrawlRunProgress: (...args: unknown[]) => updateCrawlRunProgress(...args),
   completeCrawlRun: (...args: unknown[]) => completeCrawlRun(...args),
@@ -55,7 +56,9 @@ const BASE_RUN = {
 beforeEach(() => {
   createCrawlRun.mockResolvedValue({ ...BASE_RUN });
   updateCrawlRunProgress.mockResolvedValue(undefined);
-  completeCrawlRun.mockResolvedValue(undefined);
+  completeCrawlRun.mockImplementation(async (_id, status, errorLog) => ({
+    status, errorLog, errorCount: errorLog.length,
+  }));
   appendCrawlError.mockResolvedValue(undefined);
   appendCrawlLog.mockResolvedValue(undefined);
 });
@@ -136,7 +139,8 @@ describe('crawl-run-tracker resilience to bookkeeping-write failures (campfit#85
       expect.arrayContaining([
         expect.objectContaining({ campId: 'camp-1', error: 'first item error' }),
         expect.objectContaining({ campId: 'camp-2', error: expect.stringContaining('second, unhandled error') }),
-      ])
+      ]),
+      { processedCamps: 2, newProposals: 0, totalCamps: 2 },
     );
     expect(run.status).toBe('FAILED'); // 2/2 processed, both errored
     expect(run.processedCamps).toBe(2);
@@ -152,7 +156,7 @@ describe('crawl-run-tracker resilience to bookkeeping-write failures (campfit#85
     warnSpy.mockRestore();
   });
 
-  it('appendCrawlError/appendCrawlLog write failures inside recordItemOutcome are also guarded — the run still derives COMPLETED on a fully-successful mixed scenario without those writes ever landing', async () => {
+  it('does not retry uncertain appends when the database confirms all activity at completion', async () => {
     appendCrawlError.mockRejectedValue(new Error('errorLog append blip'));
     appendCrawlLog.mockRejectedValue(new Error('campLog append blip'));
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -188,10 +192,8 @@ describe('crawl-run-tracker resilience to bookkeeping-write failures (campfit#85
 
     const run = await tracker.finish();
     expect(completeCrawlRun).toHaveBeenCalledTimes(1);
-    // Mixed run (1 ok, 1 error out of 2) → COMPLETED — the shared
-    // FAILED-iff-all-errored formula still derives correctly from the
-    // tracker's own in-memory counters even though the incremental
-    // campLog/errorLog writes above never landed.
+    expect(appendCrawlLog).toHaveBeenCalledTimes(2);
+    expect(appendCrawlError).toHaveBeenCalledTimes(1);
     expect(run.status).toBe('COMPLETED');
     expect(run.processedCamps).toBe(2);
     expect(run.errorCount).toBe(1);

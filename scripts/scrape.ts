@@ -154,6 +154,7 @@ export async function main() {
   say(`Provider: ${provider.name}\n`);
 
   let results: TraversePipelineSourceResult[];
+  let runFailed = false;
 
   // Render impl for shell-detection fallback IF this context has safe browser
   // egress; else undefined and the sweep runs plain-fetch-only. Constructed
@@ -194,7 +195,7 @@ export async function main() {
     const pool = getPool();
     const collected: TraversePipelineSourceResult[] = [];
 
-    await runCrawlPipeline({
+    const run = await runCrawlPipeline({
       sources,
       triggeredBy: "scrape:traverse-pipeline",
       trigger: "SCHEDULED",
@@ -219,6 +220,7 @@ export async function main() {
       fetchOptions: renderImpl ? { renderImpl } : undefined,
     });
 
+    runFailed = run.status !== 'COMPLETED';
     results = collected;
   }
 
@@ -234,6 +236,10 @@ export async function main() {
   if (publicCi()) say("Ingestion sweep", JSON.stringify(publicIngestionSummary(report, summary)));
   else printReport(report, summary);
 
+  if (runFailed) {
+    warn("Ingestion run did not complete successfully. Review the stored run before relying on its results.");
+    process.exit(1);
+  }
   if (summary.shouldExitNonZero) {
     warn(`\n❌ Ingestion sweep failed: ${summary.reasonLine}`);
     process.exit(1);
