@@ -12,7 +12,7 @@ import { crawlRetryBlocker, getUncrawlableCamps } from '@/lib/admin/crawl-failur
 import { getPool } from '@/lib/db';
 import { exactDateSelection, parseRefreshSlugs } from '@/lib/admin/refresh-slugs';
 import { resolveCrawlCandidates } from '@/lib/admin/crawl-priority';
-import { getCrawlRun } from '@/lib/admin/crawl-repository';
+import { getRecordedCrawlRun } from '@/lib/admin/crawl-repository';
 import { classifyError } from '@/lib/admin/crawl-error-kind';
 import { runCrawlPipeline } from '@/lib/ingestion/crawl-pipeline';
 import { dateRetryDecision, dateRetryProgram } from '@/lib/admin/date-retry';
@@ -56,13 +56,13 @@ async function followCalendars(dry: boolean, slugs?: string[]) {
     discover: false,
     concurrency: 1,
   });
-  const run = await getCrawlRun(result.id);
+  const run = await getRecordedCrawlRun(result.id);
   log('Provider calendar results', JSON.stringify({
-    processed: run?.processedCamps,
-    errors: run?.errorCount,
-    added: run?.campLog.filter((item) => item.fieldsChanged?.includes('schedules')).length,
+    processed: run.processedCamps,
+    errors: run.errorCount,
+    added: run.campLog.filter((item) => item.fieldsChanged?.includes('schedules')).length,
   }));
-  return !run?.errorCount;
+  return !run.errorCount;
 }
 
 async function refresh() {
@@ -295,8 +295,7 @@ async function refresh() {
         }
       },
     });
-    const run = await getCrawlRun(result.id);
-    if (!run) throw new Error('Run missing');
+    const run = await getRecordedCrawlRun(result.id);
     const attempts = run.campLog.flatMap(entry=>entry.budget ? [entry.budget] : []);
     if (attempts.length) log('Response usage',JSON.stringify(summarizeBudgets(attempts.map(budget=>({url:'',budget})))));
     totals.processed += run.processedCamps;

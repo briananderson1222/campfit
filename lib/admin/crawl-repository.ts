@@ -160,16 +160,32 @@ export async function updateCrawlRunProgress(
   await pool.query(`UPDATE "CrawlRun" SET ${sets.join(', ')} WHERE id = $${i}`, vals);
 }
 
+// Progress writes are best effort. Reconcile the tracker totals against the
+// persisted activity in the final UPDATE, even when an append lost its reply.
+// Never retry an uncertain append or synthesize the missing activity.
 export async function completeCrawlRun(
   id: string,
   status: CrawlStatus,
-  errorLog: { campId: string; error: string; url: string }[]
-): Promise<void> {
-  const pool = getPool();
-  await pool.query(
-    `UPDATE "CrawlRun" SET status = $1, "completedAt" = now(), "errorLog" = $2 WHERE id = $3`,
-    [status, JSON.stringify(errorLog), id]
+  errorLog: CrawlRun['errorLog'],
+  totals?: Pick<CrawlRun, 'processedCamps' | 'newProposals' | 'totalCamps'>,
+) {
+  const mismatch = '$4::int IS NOT NULL AND jsonb_array_length("campLog") IS DISTINCT FROM $4::int';
+  const issue = { campId: 'run', url: '', error: 'Stored activity count differs from processed items. Review this run before relying on it.' };
+  const result = await getPool().query<Pick<CrawlRun, 'status' | 'completedAt' | 'errorCount' | 'errorLog'>>(
+    `UPDATE "CrawlRun" SET
+       status = CASE WHEN ${mismatch} THEN 'FAILED' ELSE $1 END,
+       "completedAt" = now(),
+       "processedCamps" = coalesce($4, "processedCamps"),
+       "newProposals" = coalesce($5, "newProposals"),
+       "totalCamps" = coalesce($6, "totalCamps"),
+       "errorCount" = jsonb_array_length($2::jsonb) + CASE WHEN ${mismatch} THEN 1 ELSE 0 END,
+       "errorLog" = CASE WHEN ${mismatch} THEN $2::jsonb || $7::jsonb ELSE $2::jsonb END
+     WHERE id = $3 RETURNING status, "completedAt", "errorCount", "errorLog"`,
+    [status, JSON.stringify(errorLog), id, totals?.processedCamps, totals?.newProposals,
+      totals?.totalCamps, JSON.stringify([issue])]
   );
+  if (!result.rows.length) throw new Error('Cannot finalize a missing crawl run');
+  return result.rows[0];
 }
 
 /**
@@ -215,6 +231,13 @@ export async function getCrawlRun(id: string): Promise<CrawlRun | null> {
   const pool = getPool();
   const result = await pool.query(`SELECT * FROM "CrawlRun" WHERE id = $1`, [id]);
   return result.rows[0] ?? null;
+}
+
+/** Do not run fallback collection or report success on missing activity. */
+export async function getRecordedCrawlRun(id: string): Promise<CrawlRun> {
+  const run = await getCrawlRun(id);
+  if (!run || run.campLog.length !== run.processedCamps) throw new Error('Incomplete run activity');
+  return run;
 }
 
 /** Apply the community filter before the limit, including every target of a run. */
