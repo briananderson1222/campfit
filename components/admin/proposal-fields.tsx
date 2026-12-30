@@ -13,7 +13,7 @@ import {
   editedValueFromEditorText,
   type ReviewSessionPersistenceStatus,
 } from '@kontourai/survey/review-workbench';
-import { appendChoices, type Change, type Choice } from '@/lib/admin/review-journal';
+import { appendChoices, lastDescriptionRevision, type Change, type Choice } from '@/lib/admin/review-journal';
 import type { CampReviewQueueSession } from '@/lib/admin/survey-review-items';
 import type { CampChangeProposal } from '@/lib/admin/types';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
@@ -204,6 +204,7 @@ export function ProposalFields({
             changed={newerFields.has(field)}
             newCamp={newCamp}
             decision={choice(item)}
+            draftCorrection={field === 'description' && !!lastDescriptionRevision(events, name)}
             edited={replay.editedValuesByItemName?.[name]}
             initialNote={replay.notesByItemName[name] ?? ''}
             disabled={failure === 'conflict'}
@@ -273,6 +274,7 @@ function Field({
   initialNote,
   disabled,
   cardRevision,
+  draftCorrection,
   rewrite,
   choose,
 }: {
@@ -287,6 +289,7 @@ function Field({
   initialNote: string;
   disabled: boolean;
   cardRevision?: string;
+  draftCorrection: boolean;
   rewrite?: { proposalId: string; reviewSessionId: string; expectedEventCount: number };
   choose: (change: Change) => void;
 }) {
@@ -313,6 +316,7 @@ function Field({
         : undefined;
   const canEdit = !changed && !applied && !decision && (date || typeof diff.new !== 'object');
   const unavailable = proposal.unavailableFields?.includes(field);
+  const draftButton = useRef<HTMLButtonElement>(null);
   const [draftSource, setDraftSource] = useState<string>();
   const revision = field === 'description' && canEdit && !unavailable && !editing && !wrong &&
     !note && !showNote && typeof diff.new === 'string' && diff.excerpt?.trim()
@@ -394,10 +398,36 @@ function Field({
     className: 'input-field mt-1 w-full min-w-0 text-base',
   };
   const state = applied ? 'applied' : decision === 'accept-proposed' ? 'accepted' : decision ? 'kept' : 'review';
+  const evidence = (
+    <>
+      <div className="border-l-2 border-pine-400 pl-3">
+        {drafting && <p className="text-xs font-bold text-pine-700 mb-1">Source quote</p>}
+        {diff.excerpt && <blockquote className="mb-1">“{diff.excerpt}”</blockquote>}
+        {source && (
+          <a className="underline" href={source} target="_blank" rel="noopener noreferrer">
+            {displayExternalUrl(source, 50)} ↗
+          </a>
+        )}
+        {proposal.crawlRunId && typeof diff.confidence === 'number' && (
+          <span className="text-xs"> · {Math.round(diff.confidence * 100)}% crawler confidence</span>
+        )}
+      </div>
+      {diff.rowCitations?.length ? (
+        <details>
+          <summary className="cursor-pointer py-2">Check sources for each row</summary>
+          <RowCitations proposedChanges={{ [field]: diff }} />
+        </details>
+      ) : null}
+    </>
+  );
   const controls = drafting && revision ? (
     <fieldset disabled={disabled} className="min-w-0">
       <DescriptionDraft key={revision} rewrite={rewrite && { ...rewrite, revision }} campName={proposal.campName ?? 'Camp'} current={current}
-        diff={{ ...diff, new: String(diff.new) }} close={() => setDraftSource(undefined)}
+        diff={{ ...diff, new: String(diff.new) }} evidence={evidence}
+        close={() => {
+          setDraftSource(undefined);
+          requestAnimationFrame(() => draftButton.current?.focus());
+        }}
         choose={(text, reason) => {
           setDraftSource(undefined);
           setNote(reason);
@@ -599,29 +629,14 @@ function Field({
               )}
             </div>
           </div>
-          <div className="border-l-2 border-pine-400 pl-3">
-            {diff.excerpt && <blockquote className="mb-1">“{diff.excerpt}”</blockquote>}
-            {source && (
-              <a className="underline" href={source} target="_blank" rel="noopener noreferrer">
-                {displayExternalUrl(source, 50)} ↗
-              </a>
-            )}
-            {proposal.crawlRunId && typeof diff.confidence === 'number' && (
-              <span className="text-xs"> · {Math.round(diff.confidence * 100)}% crawler confidence</span>
-            )}
-          </div>
-          {diff.rowCitations?.length ? (
-            <details>
-              <summary className="cursor-pointer py-2">Check sources for each row</summary>
-              <RowCitations proposedChanges={{ [field]: diff }} />
-            </details>
-          ) : null}
+          {!drafting && evidence}
         </>
       )}
       {decision && !applied && initialNote && <p>Reviewer note · {initialNote}</p>}
       {decision && !applied ? (
         <div className="flex items-center gap-2 justify-between">
-          <span data-testid="decided-chip">
+          <span data-testid="decided-chip"
+            className={draftCorrection && !conflict ? 'rounded-lg bg-amber-50 text-amber-950 px-2 py-1 font-semibold' : undefined}>
             {conflict
               ? 'Previous choice blocked'
               : decision === 'accept-proposed'
@@ -644,7 +659,7 @@ function Field({
         </div>
       ) : null}
       {cardRevision && revision && !drafting && (
-        <button type="button" className="btn-secondary w-full" disabled={disabled}
+        <button ref={draftButton} type="button" className="btn-secondary w-full" disabled={disabled}
           onClick={() => setDraftSource(revision)}>Draft for families</button>
       )}
       {canUseCard && !drafting ? (
