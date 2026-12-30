@@ -9,7 +9,7 @@ import {
 import type { CampReviewQueueSession } from './survey-review-items';
 
 export type Choice = Exclude<ReviewWorkbenchDecision, 'select-proposed'>;
-export type Change = { item: ReviewItem; decision: Choice | null; edited?: unknown; note?: string };
+export type Change = { item: ReviewItem; decision: Choice | null; edited?: unknown; note?: string; descriptionRevision?: string };
 
 // Use Survey's canonical decision builder, including typed corrections and
 // unconfirmed reasons. Append to the server-owned journal without rewriting
@@ -22,7 +22,7 @@ export function appendChoices(
   const next = [...events];
   const previous = replayReviewSessionEvents(snapshot, events);
   const occurredAt = new Date().toISOString();
-  for (const { item, decision, edited, note } of changes) {
+  for (const { item, decision, edited, note, descriptionRevision } of changes) {
     const name = item.metadata.name;
     const base = { sessionName: defaultReviewSessionName, occurredAt, reviewItemName: name };
     if (!decision) {
@@ -57,8 +57,16 @@ export function appendChoices(
     });
     for (const { spec } of built) {
       if (spec.eventType !== 'decision-changed' && spec.eventType !== 'note-changed') continue;
-      next.push(buildReviewSessionEvent(snapshot, { ...spec, sequence: next.length + 1 }));
+      const data = descriptionRevision && spec.eventType === 'decision-changed'
+        ? { ...spec.data, descriptionRevision }
+        : spec.data;
+      next.push(buildReviewSessionEvent(snapshot, { ...spec, data, sequence: next.length + 1 }));
     }
   }
   return next;
+}
+
+export function lastDescriptionRevision(events: readonly ReviewSessionEvent[], itemName: string) {
+  return events.findLast(({ spec }) => spec.reviewItemName === itemName &&
+    (spec.eventType === 'decision-changed' || spec.eventType === 'decision-submitted'))?.spec.data?.descriptionRevision;
 }

@@ -38,6 +38,22 @@ On a camp or camp proposal, site admins can type “Change the city to Boulder�
 
 This works without a model. You can update one field at a time from name, description, city, neighborhood, address, ZIP code, registration status and website. Use the record editor for other fields.
 
+### Draft a description for families
+
+Open a pending camp proposal in **Changes**. In **Ask CampFit** choose **This review** and ask “Show me the proposed changes.” Under **Description**, choose **Draft for families**. It appears on an undecided text suggestion with a quote. Finish or cancel an open inline edit first. A newer edit or an excerpt that failed the saved-page check blocks drafting.
+
+1. **Compare** the listing and suggestion with the quote and provider page. Check the camp, season and each claim yourself. The editor flags some unknowns and new numbers. Enter a reason to **Pass** or **Request rewrite** locally. Write the next version in the same card, explain the change and choose **Save version**. When offered, **Suggest rewrite** uses the selected AI focus to add an unselected alternative. Only this button requests a model suggestion.
+2. **Preview** a version by selecting it. Compare the crossed-out and underlined words with its parent, then read the **About** section as a family would. The label shows which version you’re viewing or editing.
+3. **Review** the wording against the source. Tick the box to shortlist it. Changing the text, reason or version clears the check. **Use correction** saves that version and reason as a Survey choice pending application. **Show on page** moves the same card back. **Change decision** lets you reconsider. Only the existing Apply actions change the listing. Verification requires a separate check.
+
+**Discard drafts** returns to ordinary review. Draft history lives only in this open review. If access, listing details or evidence change, reload and review again.
+
+**Suggest rewrite** is limited to site admins on a published listing with an exact quote from a saved copy of its current website. The quote and selected version must each fit 500 characters and a limited vocabulary of camp activities, connecting words and optional age ranges. Both are checked again on the server. Unsupported material, including personal contact information, stays out of the model. The only instruction from staff is a preset focus. Free-form notes stay local until you save the chosen reason to Survey. If a suggestion is unavailable, keep editing by hand.
+
+One request uses the selected Ask CampFit API model, the existing per-user chat and investigation limits, an 18-second model timeout, 256 output tokens and no retries. It declines unpriced models and estimates above $0.02 using Directory prices and a conservative 3,000 input tokens. This is a per-call estimate. Rate and concurrency limits apply per server instance. The server checks access, review, publication and source again before returning text. Editing or switching versions discards a pending response.
+
+The draft history and selection rules live in `lib/admin/draft-versions.ts`. CampFit supplies the brief, quote checks and the public About renderer. Directory checks the handoff input. Survey keeps the original candidates and records the correction and reviewer note in the existing journal. CampFit compares the description, provider, source and capture against the saved revision under lock at handoff and apply. A revision identifies what the reviewer saw and grants no permissions.
+
 ### When a proposal has only a name
 
 1. Follow a camp or proposal link in a report, or open **Ask CampFit** on the record. **Why only these fields?** checks the review, capture status and recent crawl attempts without calling a model. It can distinguish missing logs, partial reads and pages that need JavaScript.

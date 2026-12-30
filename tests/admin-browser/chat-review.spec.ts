@@ -1,3 +1,4 @@
+import { alternative, capture, changes, current, snapshotRef, suggestion } from '../fixtures/kiln-club';
 import { crawlsStart, inLine } from './crawl-queue';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/test-db';
@@ -12,9 +13,9 @@ test.afterAll(closeTestPool);
 const ORIGIN = 'http://127.0.0.1:3198';
 
 
-async function login(page: Page) {
+async function login(page: Page, role = 'admin') {
   await page.goto('/admin');
-  await page.getByPlaceholder('you@example.com').fill('admin@campfit.test');
+  await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForURL(ORIGIN + '/admin');
@@ -207,6 +208,107 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
   }
 });
 
+async function shortlistDescription(page: Page) {
+  const ask = await openAsk(page);
+  await requestReview(page);
+  const description = field(ask, 'description');
+  const openDraft = description.getByRole('button', { name: 'Draft for families' });
+  await openDraft.press('Enter');
+  const draft = description.getByRole('region', { name: 'Draft description' });
+  await expect(draft.getByRole('heading', { name: '1 Compare' })).toBeFocused();
+  await expect(draft.locator('blockquote')).toHaveText('“Wheel throwing for ages 9 to 13.”');
+  await expect(draft.getByRole('heading', { name: '2 Preview' })).toBeVisible();
+  await expect(draft.getByRole('heading', { name: '3 Review' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(draft.getByRole('button', { name: 'Discard drafts' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(openDraft).toBeFocused();
+  await expect(description.getByRole('button', { name: 'Edit suggestion' })).toBeVisible();
+  await openDraft.press('Enter');
+  await expect(description).toContainText('Unclear from the quote');
+  await expect(description.getByRole('button', { name: 'Suggest rewrite' })).toHaveCount(0);
+  const wording = description.getByLabel('Family description');
+  const reason = description.getByLabel('Reason or rewrite request');
+  const rewrite = description.getByRole('button', { name: 'Request rewrite' });
+  await expect(rewrite).toBeDisabled();
+  await reason.fill('Start with who can attend.');
+  await rewrite.click();
+  await expect(description).toContainText('Rewrite requested');
+  await wording.fill('Campers ages 9 to 13 try wheel throwing in July.');
+  await expect(description).toContainText('Leave out dates');
+  const text = 'Campers ages 9 to 13 try wheel throwing.';
+  await wording.fill(text);
+  await reason.fill('Put ages first for families.');
+  await description.getByRole('button', { name: 'Save version' }).click();
+  const preview = draft.getByRole('region', { name: 'Family preview' });
+  await expect(preview).toContainText(text);
+  await expect(preview.getByRole('status')).toHaveText('V2 selected');
+  const checked = description.getByRole('checkbox', { name: /I checked/ });
+  await expect(description.getByRole('button', { name: 'Use correction' })).toHaveCount(0);
+  await checked.check();
+  const handoff = description.getByRole('button', { name: 'Use correction' });
+  await expect(handoff).toBeVisible();
+  await expect(preview.getByRole('status')).toHaveText('V2 shortlisted');
+  await wording.fill(text + ' More.');
+  await expect(preview.getByRole('status')).toHaveText('Editing V2');
+  await expect(handoff).toHaveCount(0);
+  await description.getByRole('button', { name: 'Undo typing' }).click();
+  await expect(checked).not.toBeChecked();
+  await checked.check();
+  return { ask, description, handoff, text };
+}
+
+test('a family draft stays local until one correction goes to the existing review', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  try {
+    await login(page);
+    await page.goto('/admin/changes/' + PROPOSAL);
+    await expect(page.getByRole('button', { name: 'Draft for families' })).toHaveCount(0);
+    const requests: string[] = [];
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().includes('/api/admin/chat/investigate')) requests.push(req.postDataJSON().message);
+    });
+    const { ask, description, handoff, text } = await shortlistDescription(page);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await expect(handoff).toBeVisible();
+    expect(await description.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect((await db.query('SELECT FROM "SurveyReviewEvent" WHERE "proposalId"=$1', [PROPOSAL])).rowCount).toBe(0);
+    await handoff.click();
+    await expect(ask).toContainText('1 of 2 decisions saved');
+    await expect(description).toContainText('Pending application');
+    expect((await db.query('SELECT description FROM "Camp" WHERE id=$1', [CAMP])).rows[0].description).toBe('Old description');
+    await ask.getByRole('button', { name: 'Show on page' }).click();
+    await expectOnPage(page);
+    await expect(field(page, 'description')).toContainText(text);
+    await expect(field(page, 'description')).toContainText('Put ages first for families.');
+    await field(page, 'city').getByTestId('keep-current').click();
+    await page.getByRole('button', { name: 'Apply & Resolve' }).click();
+    await expect(page).toHaveURL(/\/admin\/changes$/);
+    expect((await db.query('SELECT description FROM "Camp" WHERE id=$1', [CAMP])).rows[0].description).toBe(text);
+    expect(requests).toEqual(['Show me the proposed changes']);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('a moderator cannot hand off a draft after losing access to the camp', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  try {
+    await login(page, 'moderator');
+    await page.goto('/admin/changes/' + PROPOSAL);
+    const { handoff } = await shortlistDescription(page);
+    await db.query(`UPDATE "Camp" SET "communitySlug"='boulder' WHERE id=$1`, [CAMP]);
+    const response = page.waitForResponse(res => res.url().endsWith('/survey-events') && res.request().method() === 'PUT');
+    await handoff.click();
+    expect((await response).status()).toBe(403);
+    expect((await db.query('SELECT FROM "SurveyReviewEvent" WHERE "proposalId"=$1', [PROPOSAL])).rowCount).toBe(0);
+  } finally {
+    await cleanup();
+  }
+});
+
 test('the sandboxed Survey card only requests a decision and the signed-in reviewer confirms it', async ({ page }) => {
   const { CAMP, PROPOSAL } = await seed();
   const db = getTestPool();
@@ -359,6 +461,76 @@ test('asking for another crawl prepares only this review, waits for confirmation
       id: PROPOSAL, reviewSessionId: expect.any(String), expectedEventCount: 0, appliedFields: [],
     } } }]);
     expect(tools).toEqual(['prepare_recrawl', 'prepare_recrawl']);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('a suggested rewrite is optional, compared with its parent and never selected automatically', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  try {
+    await db.query('UPDATE "Camp" SET description=$1 WHERE id=$2', [current, CAMP]);
+    await db.query(`UPDATE "CampChangeProposal" SET "proposedChanges"=$1, "snapshotRef"=$2,
+      "snapshotBodyHash"=$3 WHERE id=$4`, [changes, snapshotRef, capture.bodyHash, PROPOSAL]);
+    const requests: string[] = [];
+    let release!: () => void;
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/admin/review/*/rewrite', async route => {
+      requests.push(route.request().postData()!);
+      if (requests.length === 1) await paused;
+      await route.fulfill({ json: { text: alternative } });
+    });
+    await login(page);
+    await page.goto('/admin/changes/' + PROPOSAL);
+    const ask = await openAsk(page);
+    await requestReview(page);
+    const desc = field(ask, 'description');
+    await desc.getByRole('button', { name: 'Draft for families' }).click();
+    const editor = desc.getByLabel('Family description');
+    const reason = desc.getByLabel('Reason or rewrite request');
+    const suggest = desc.getByRole('button', { name: 'Suggest rewrite' });
+    await expect(suggest).toBeVisible();
+    expect(requests).toEqual([]);
+    await reason.fill('A private note');
+    await suggest.click();
+    await expect.poll(() => requests.length).toBe(1);
+    await editor.fill('Manual edit');
+    release();
+    await expect(editor).toHaveValue('Manual edit');
+    await desc.getByRole('button', { name: 'Undo typing' }).click();
+    await expect(desc.getByRole('button', { name: /V2 from/ })).toHaveCount(0);
+    await desc.getByLabel('AI rewrite focus').selectOption({ index: 2 });
+    await suggest.click();
+    await page.setViewportSize({ width: 320, height: 740 });
+    const v2 = desc.getByRole('button', { name: /V2 from V1 · AI/ });
+    await expect(v2).toHaveAttribute('aria-pressed', 'false');
+    expect(await desc.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(requests.join('')).not.toContain('private note');
+    await expect(editor).toHaveValue(suggestion);
+    await expect(desc.locator('del').first()).toBeVisible();
+    await expect(desc.locator('ins').first()).toBeVisible();
+    await expect(desc.getByRole('button', { name: 'Use correction' })).toHaveCount(0);
+    const preview = desc.getByRole('region', { name: 'Family preview' });
+    await expect(preview.getByRole('status')).toHaveText('V1 selected');
+    await v2.press('Enter');
+    await expect(preview.getByRole('heading', { name: 'About' })).toBeVisible();
+    await expect(preview).toContainText(alternative);
+    await expect(preview.getByRole('status')).toHaveText('V2 selected');
+    await desc.getByRole('checkbox', { name: /I checked/ }).press('Space');
+    await page.keyboard.press('Tab');
+    await expect(desc.getByRole('button', { name: 'Use correction' })).toBeFocused();
+    expect((await db.query('SELECT FROM "SurveyReviewEvent" WHERE "proposalId"=$1', [PROPOSAL])).rowCount).toBe(0);
+    await page.keyboard.press('Enter');
+    await expect(ask).toContainText('1 of 1 decisions saved');
+    await expect(desc.getByTestId('decided-chip')).toHaveText('Pending application');
+    await expect(preview).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await ask.getByRole('button', { name: 'Show on page' }).click();
+    await expect(field(page, 'description')).toContainText(alternative);
+    await expect(page.getByRole('button', { name: 'Apply & Resolve' })).toBeEnabled();
+    expect((await db.query('SELECT description FROM "Camp" WHERE id=$1', [CAMP])).rows[0].description).toBe(current);
   } finally {
     await cleanup();
   }

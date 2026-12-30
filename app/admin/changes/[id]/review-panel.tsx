@@ -17,6 +17,7 @@ import {
   deriveReviewSessionApplyResultForSnapshot,
 } from '@kontourai/survey/review-workbench';
 import { SiteHints } from '@/components/admin/site-hints';
+import { lastDescriptionRevision } from '@/lib/admin/review-journal';
 import { ProposalFields } from '@/components/admin/proposal-fields';
 import { humanizeFieldName } from '@/lib/admin/survey-presentation';
 import { SurveyReviewTrail } from '@/components/admin/survey-review-trail';
@@ -154,6 +155,9 @@ function SessionPanel({
     setSaveStatus('idle');
   }
   const newerFields = new Set(proposal.newerFields ?? []);
+  const description = surveyReviewSession?.items.find(item => item.spec.target === 'description');
+  const savedSource = description && lastDescriptionRevision(persistedSurveyEvents, description.metadata.name);
+  if (savedSource && savedSource !== proposal.descriptionRevision) newerFields.add('description');
   const hasReviewWork = persistedSurveyEvents.length>0 || alreadyApplied.size>0 || !!notes.trim();
   const sourceChanged = proposal.contextFields?.some(field=>field==='websiteUrl'||field==='providerId');
   const handlePersistedSurveyEventsChange = useCallback((events: readonly ReviewSessionEvent[]) => {

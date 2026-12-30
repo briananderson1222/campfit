@@ -1,6 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ReviewSessionEvent } from '@kontourai/survey';
 
+import { currentDescriptionSource } from './description-source';
+import { descriptionIssue } from './description-draft';
+import { lockCampClaims } from './unreviewed-change';
 import { getPool } from '@/lib/db';
 import {
   deriveServerReviewSessionApplyResult,
@@ -11,6 +14,7 @@ import { UnattestedReviewQueueError } from '@kontourai/survey/review-workbench';
 import {
   assertSurveyReviewSessionFreshForProposal,
   getSurveyReviewSessionForProposal,
+  SurveyReviewSessionStaleError,
   type SurveyReviewSessionRecord,
 } from './survey-review-sessions';
 import type { CampChangeProposal } from './types';
@@ -58,11 +62,14 @@ export async function replaceSurveyReviewEvents(opts: {
   }
   validateSurveyReviewEventsForSession(reviewSession, opts.events);
 
+  const revisions = opts.events.slice(opts.expectedEventCount ?? 0)
+    .filter(({ spec }) => spec.data && Object.hasOwn(spec.data, 'descriptionRevision'));
   const pool = getPool();
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+    if (revisions.length && opts.proposal) await lockCampClaims(client, opts.proposal.campId);
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [opts.reviewSessionId]);
 
     const proposal = await client.query(
@@ -84,6 +91,25 @@ export async function replaceSurveyReviewEvents(opts: {
     const append = opts.expectedEventCount !== undefined;
     if (append && existing.rows.some(({ event }, i) => !isDeepStrictEqual(event, opts.events[i]))) {
       throw new SurveyReviewEventConflictError(existingCount);
+    }
+    if (revisions.length > 1) {
+      throw new SurveyReviewEventValidationError('Choose one description at a time.');
+    }
+    for (const { spec } of revisions) {
+      const item = reviewSession.snapshot.items.find(i => i.spec.target === 'description');
+      const note = opts.events[spec.sequence - 2]?.spec;
+      if (!item || spec.reviewItemName !== item.metadata.name || spec.eventType !== 'decision-changed' ||
+          spec.data?.workbenchDecision !== 'accept-proposed' || note?.eventType !== 'note-changed' ||
+          note.reviewItemName !== spec.reviewItemName || note.sequence <= existingCount || !opts.proposal) {
+        throw new SurveyReviewEventValidationError('Choose a revised description and include a reason.');
+      }
+      const source = await currentDescriptionSource(client, opts.proposalId, spec.data.descriptionRevision);
+      if (!source || source.campId !== opts.proposal.campId || source.communitySlug !== opts.proposal.communitySlug) {
+        throw new SurveyReviewSessionStaleError('The listing or evidence changed. Reload this review.');
+      }
+      const issue = descriptionIssue(source.proposedChanges.description, source.campData?.description,
+        spec.data.workbenchEditedValue, note.rationale);
+      if (issue) throw new SurveyReviewEventValidationError(issue);
     }
     if (!append) {
       await client.query(

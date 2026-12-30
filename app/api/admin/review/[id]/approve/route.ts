@@ -18,7 +18,7 @@ import {
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const communitySlug = await getProposalCommunitySlug(params.id);
-  const auth = await requireAdminAccess({ communitySlug, allowModerator: true });
+  const auth = await requireAdminAccess({ communitySlug, allowModerator: !!communitySlug });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { reviewSessionId, expectedEventCount, reviewerNotes, feedbackTags, keepPending = false }: {

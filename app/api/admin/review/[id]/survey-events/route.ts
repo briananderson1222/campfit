@@ -18,7 +18,7 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
   const scope = await getProposalCommunityScope(params.id);
   if (!scope) return NextResponse.json({ error: 'Proposal not found.' }, { status: 404 });
 
-  const auth = await requireAdminAccess({ communitySlug: scope.communitySlug, allowModerator: true });
+  const auth = await requireAdminAccess({ communitySlug: scope.communitySlug, allowModerator: !!scope.communitySlug });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const reviewSessionId = new URL(request.url).searchParams.get('reviewSessionId') ?? undefined;
@@ -36,7 +36,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
   const scope = await getProposalCommunityScope(params.id);
   if (!scope) return NextResponse.json({ error: 'Proposal not found.' }, { status: 404 });
 
-  const auth = await requireAdminAccess({ communitySlug: scope.communitySlug, allowModerator: true });
+  const auth = await requireAdminAccess({ communitySlug: scope.communitySlug, allowModerator: !!scope.communitySlug });
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const body = await request.json().catch(() => null);
@@ -66,6 +66,9 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
     const proposal = await getProposal(params.id);
     if (!proposal) return NextResponse.json({ error: 'Proposal not found.' }, { status: 404 });
 
+    if (proposal.communitySlug !== scope.communitySlug) {
+      return NextResponse.json({ error: 'Review scope changed.' }, { status: 403 });
+    }
     await replaceSurveyReviewEvents({
       proposalId: params.id,
       proposal,

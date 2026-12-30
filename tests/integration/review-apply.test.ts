@@ -49,6 +49,8 @@ import {
   ReviewApplyEvidenceError,
   SurveyReviewSessionStaleError,
 } from "@/lib/admin/review-apply";
+import { descriptionRevision } from "@/lib/admin/description-source";
+import { appendChoices } from "@/lib/admin/review-journal";
 import { getProposal } from "@/lib/admin/review-repository";
 import { campCanonicalClaimId } from "@/lib/admin/trust-projection";
 import { appendEvent, appendEvidence, persistClaim } from "@/lib/admin/claim-store";
@@ -284,6 +286,42 @@ describe("applyProposalReview", () => {
     await apply();
     expect((await getTestPool().query(`SELECT description, "lunchIncluded" FROM "Camp" WHERE id=$1`, [campId])).rows[0])
       .toEqual({ description: "Current camp", lunchIncluded: true });
+  });
+
+  it("binds a family rewrite to the listing and source at handoff and again at apply", async () => {
+    const { proposal, proposalId, campId, session } = await seedReview({
+      proposedChanges: { description: fieldDiff("", "Pottery camp.", { excerpt: "Wheel throwing for ages 9 to 13." }) },
+    });
+    const pool = getTestPool();
+    const edited = "Campers ages 9 to 13 try wheel throwing.";
+    const note = "Explain what campers do.";
+    const save = (text = edited, reason = note) => replaceSurveyReviewEvents({
+      proposalId, proposal, reviewSessionId: session.id, expectedEventCount: 0, actorEmail: REVIEWER,
+      events: appendChoices(session.snapshot, [], [{
+        item: session.snapshot.items[0], decision: "accept-proposed", edited: text, note: reason,
+        descriptionRevision: descriptionRevision(proposal),
+      }]),
+    });
+    await expect(save(edited + " In July.")).rejects.toThrow(SurveyReviewEventValidationError);
+    await expect(save(edited, "")).rejects.toThrow(SurveyReviewEventValidationError);
+    await pool.query(`UPDATE "Camp" SET description='Changed elsewhere' WHERE id=$1`, [campId]);
+    await expect(save()).rejects.toThrow(SurveyReviewSessionStaleError);
+    await pool.query(`UPDATE "Camp" SET description='' WHERE id=$1`, [campId]);
+    await save();
+    expect((await queryCamp(pool, campId))?.description).toBe("");
+    const journal = await pool.query(`SELECT actor, rationale FROM "SurveyReviewEvent" WHERE "proposalId"=$1 ORDER BY sequence`, [proposalId]);
+    expect(journal.rows).toEqual([{ actor: REVIEWER, rationale: note }, { actor: REVIEWER, rationale: null }]);
+    const apply = () => applyProposalReview({ proposalId, reviewSessionId: session.id, reviewer: REVIEWER, expectedEventCount: 2 });
+    await pool.query(`UPDATE "CampChangeProposal" SET "snapshotBodyHash"='another capture' WHERE id=$1`, [proposalId]);
+    await expect(apply()).rejects.toThrow(ReviewApplyConflictError);
+    expect((await queryCamp(pool, campId))?.description).toBe("");
+    await pool.query(`UPDATE "CampChangeProposal" SET "snapshotBodyHash"=NULL WHERE id=$1`, [proposalId]);
+    await apply();
+    expect((await queryCamp(pool, campId))?.description).toBe(edited);
+    expect((await getProposal(proposalId))?.proposedChanges.description.new).toBe("Pottery camp.");
+    const events = await pool.query(`SELECT status FROM "SurfaceVerificationEvent" WHERE "claimId"=$1`,
+      [campCanonicalClaimId(campId, "description")]);
+    expect(events.rows).toEqual([{ status: "proposed" }]);
   });
 
   it("writes the typed correction, keeps the proposed value, and credits the reviewer", async () => {

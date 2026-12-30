@@ -617,7 +617,7 @@ export async function getProposal(id: string): Promise<CampChangeProposal | null
             (SELECT min(s."startDate")::text FROM "CampSchedule" s
               WHERE s."campId"=c.id AND s."archivedAt" IS NULL
                 AND s."startDate">=(now() AT TIME ZONE 'America/Denver')::date) AS "nextSessionDate",
-            row_to_json(c.*) AS "campData"
+            (${PUBLIC_CAMP_SQL}) AS "publicListing", row_to_json(c.*) AS "campData"
      FROM "CampChangeProposal" p
      JOIN "Camp" c ON c.id = p."campId"
      LEFT JOIN "CrawlRun" r ON r.id = p."crawlRunId"

@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { getTestDatabaseUrl, resetTestDatabase } from '../../scripts/test-db-reset';
 import { closeTestPool } from '../integration/test-db';
 import { seed } from './seed';
+import { capture } from '../fixtures/kiln-club';
 
 const database = new URL(getTestDatabaseUrl());
 if (
@@ -33,7 +34,7 @@ const users = ['admin', 'moderator', 'parent'].map((id) => ({
 }));
 const confirmations = new Map<string, (typeof users)[number]>();
 const sessions = new Map<string, (typeof users)[number]>();
-// Only the external auth service is simulated. The app still uses its normal Supabase
+// Simulate external auth and one recorded page. The app still uses its normal Supabase
 // clients, session cookies, access checks, database queries and mutation handlers.
 const auth = createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', origin);
@@ -46,6 +47,10 @@ const auth = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return res.end();
   const path = req.url?.split('?')[0];
   const token = req.headers.authorization?.slice('Bearer '.length) ?? '';
+  if (req.method === 'GET' && token === 'campfit-local-service' &&
+      decodeURIComponent(path ?? '') === `/storage/v1/object/crawl-snapshots/${capture.sourceId}/${capture.fetchedAt}__${capture.bodyHash}.json`) {
+    return res.end(JSON.stringify(capture));
+  }
   if (path === '/auth/v1/signup') {
     let body = '';
     for await (const data of req) body += data;

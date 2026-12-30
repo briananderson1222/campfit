@@ -1,3 +1,4 @@
+import { descriptionRevision, rewriteEvidence } from '@/lib/admin/description-source';
 import { providerFeedback } from '@/lib/admin/review-repository';
 import { reviewComparison } from '@/lib/admin/review-comparison';
 import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
@@ -95,7 +96,7 @@ export default async function ChangePage(
   const params = await props.params;
   const proposal = await getProposal(params.id);
   if (!proposal || (searchParams.community && searchParams.community !== proposal.communitySlug)) notFound();
-  const auth = await requireAdminAccess({ communitySlug: proposal.communitySlug, allowModerator: true });
+  const auth = await requireAdminAccess({ communitySlug: proposal.communitySlug, allowModerator: !!proposal.communitySlug });
   if ('error' in auth) notFound();
 
   const queue = await getPendingProposalQueue({
@@ -197,6 +198,8 @@ export default async function ChangePage(
     ? await getProposal(searchParams.from).then((from) => (from?.campId === proposal.campId ? from.id : undefined)).catch(() => undefined)
     : undefined;
   const originProposalId = storedOrigin ?? linkedFrom;
+  if (proposal.proposedChanges.description) proposal.descriptionRevision = descriptionRevision(proposal);
+  proposal.canSuggestDescription = auth.access.isAdmin && !!rewriteEvidence(proposal, snapshot?.citation.text);
   // The side panel shows the source and model as text; never the placeholder.
   const panelProposal = staff
     ? {

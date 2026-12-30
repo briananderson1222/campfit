@@ -192,7 +192,7 @@ export function takeChatRequest(userId: string, now = Date.now()) {
   return take(requestLog, userId, CHAT_LIMITS.requestsPerMinute, now);
 }
 
-function takeModelTurn(userId: string, now: number) {
+export function takeModelTurn(userId: string, now: number) {
   return take(modelLog, userId, CHAT_LIMITS.modelTurnsPerMinute, now).ok;
 }
 
@@ -414,7 +414,7 @@ async function loadReport(runTool: ChatDeps['runTool'], access: AdminAccess, too
   }
 }
 
-async function invokeBounded(runtime: ModelRuntime, request: ModelInvocationRequest, ms: number): Promise<ModelInvocationResult> {
+export async function invokeBounded(runtime: ModelRuntime, request: ModelInvocationRequest, ms: number, signal?: AbortSignal): Promise<ModelInvocationResult> {
   if (ms < 1) throw new Error('deadline');
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -425,7 +425,7 @@ async function invokeBounded(runtime: ModelRuntime, request: ModelInvocationRequ
     }, ms);
   });
   try {
-    return await Promise.race([runtime.invoke(request, { signal: controller.signal }), timeout]);
+    return await Promise.race([runtime.invoke(request, { signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal }), timeout]);
   } finally {
     clearTimeout(timer);
   }
