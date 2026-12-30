@@ -207,6 +207,8 @@ export function ProposalFields({
             edited={replay.editedValuesByItemName?.[name]}
             initialNote={replay.notesByItemName[name] ?? ''}
             disabled={failure === 'conflict'}
+            rewrite={inChat && !failure && proposal.canSuggestDescription
+              ? { proposalId: proposal.id, reviewSessionId, expectedEventCount: events.length } : undefined}
             cardRevision={inChat && !failure ? reviewSessionId + ':' + events.length : undefined}
             choose={(change) => decide([change])}
           />
@@ -271,6 +273,7 @@ function Field({
   initialNote,
   disabled,
   cardRevision,
+  rewrite,
   choose,
 }: {
   item: ReviewItem;
@@ -284,6 +287,7 @@ function Field({
   initialNote: string;
   disabled: boolean;
   cardRevision?: string;
+  rewrite?: { proposalId: string; reviewSessionId: string; expectedEventCount: number };
   choose: (change: Change) => void;
 }) {
   const field = item.spec.target,
@@ -392,7 +396,7 @@ function Field({
   const state = applied ? 'applied' : decision === 'accept-proposed' ? 'accepted' : decision ? 'kept' : 'review';
   const controls = drafting && revision ? (
     <fieldset disabled={disabled} className="min-w-0">
-      <DescriptionDraft key={revision} campName={proposal.campName ?? 'Camp'} current={current}
+      <DescriptionDraft key={revision} rewrite={rewrite && { ...rewrite, revision }} campName={proposal.campName ?? 'Camp'} current={current}
         diff={{ ...diff, new: String(diff.new) }} close={() => setDraftSource(undefined)}
         choose={(text, reason) => {
           setDraftSource(undefined);

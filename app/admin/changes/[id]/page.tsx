@@ -1,4 +1,4 @@
-import { descriptionRevision } from '@/lib/admin/description-source';
+import { descriptionRevision, rewriteEvidence } from '@/lib/admin/description-source';
 import { providerFeedback } from '@/lib/admin/review-repository';
 import { reviewComparison } from '@/lib/admin/review-comparison';
 import { createCampfitSnapshotStore } from '@/lib/ingestion/traverse-snapshot-store';
@@ -199,6 +199,7 @@ export default async function ChangePage(
     : undefined;
   const originProposalId = storedOrigin ?? linkedFrom;
   if (proposal.proposedChanges.description) proposal.descriptionRevision = descriptionRevision(proposal);
+  proposal.canSuggestDescription = auth.access.isAdmin && !!rewriteEvidence(proposal, snapshot?.citation.text);
   // The side panel shows the source and model as text; never the placeholder.
   const panelProposal = staff
     ? {

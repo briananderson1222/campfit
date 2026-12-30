@@ -1,3 +1,7 @@
+import { parseSnapshotSourceRef } from '@kontourai/traverse/fetch';
+import { resolveReviewExcerpt } from './review-excerpt-resolution';
+import { safeExternalHref } from './safe-url';
+import { supportedWording } from './rewrite-brief';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { ACTIVE_CAMP_SQL } from '@/lib/public-camp';
@@ -31,4 +35,21 @@ export async function currentDescriptionSource(client: PoolClient, proposalId: s
      FOR SHARE OF c`, [proposalId],
   );
   return row && descriptionRevision(row) === revision ? row : null;
+}
+
+// Share eligibility between the review page and the optional model call.
+// The caller obtains citation text through exactProposalSnapshot.
+export function rewriteEvidence(p: CampChangeProposal, citation?: string) {
+  const diff = p.proposedChanges.description;
+  if (!p.publicListing || p.status !== 'PENDING' || !p.snapshotRef || !citation ||
+      p.rawExtraction?.via === 'staff-investigation' || p.rawExtraction?.source === 'admin-assistant' ||
+      p.extractionModel === 'admin-assistant' || p.extractionModel?.startsWith('staff-investigation:') ||
+      p.appliedFields?.includes('description') || p.newerFields?.includes('description') ||
+      !diff?.excerpt || typeof diff.new !== 'string' || typeof p.campData?.websiteUrl !== 'string') return null;
+  const url = safeExternalHref(p.campData.websiteUrl);
+  if (!url || url !== safeExternalHref(p.sourceUrl) || url !== safeExternalHref(diff.sourceUrl ?? p.sourceUrl) ||
+      url !== safeExternalHref(parseSnapshotSourceRef(p.snapshotRef)?.url) ||
+      resolveReviewExcerpt(diff.excerpt, citation, diff.locator).state !== 'verified' ||
+      !supportedWording(diff.excerpt, diff.new)) return null;
+  return diff.excerpt;
 }

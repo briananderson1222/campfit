@@ -163,6 +163,8 @@ export interface CampChangeProposal {
   unavailableFields?: string[];
   /** Browser review only. Optimistic check for a description rewrite. */
   descriptionRevision?: string;
+  publicListing?: boolean;
+  canSuggestDescription?: boolean;
   individualOnly?: boolean;
   newerFields?: string[];
   contextFields?: string[];

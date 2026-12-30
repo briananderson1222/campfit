@@ -1,3 +1,4 @@
+import { alternative, capture, changes, current, snapshotRef, suggestion } from '../fixtures/kiln-club';
 import { crawlsStart, inLine } from './crawl-queue';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { assertTestDatabase, closeTestPool, getTestPool } from '../integration/test-db';
@@ -213,6 +214,7 @@ async function shortlistDescription(page: Page) {
   const description = field(ask, 'description');
   await description.getByRole('button', { name: 'Draft for families' }).click();
   await expect(description).toContainText('Unclear from the quote');
+  await expect(description.getByRole('button', { name: 'Suggest rewrite' })).toHaveCount(0);
   const wording = description.getByLabel('Family description');
   const reason = description.getByLabel('Reason or rewrite request');
   const rewrite = description.getByRole('button', { name: 'Request rewrite' });
@@ -228,10 +230,8 @@ async function shortlistDescription(page: Page) {
   await description.getByRole('button', { name: 'Save version' }).click();
   await expect(description.getByRole('region', { name: 'Family preview' })).toContainText(text);
   const checked = description.getByRole('checkbox', { name: /I checked/ });
-  const shortlist = description.getByRole('button', { name: 'Shortlist V2' });
-  await expect(shortlist).toBeDisabled();
+  await expect(description.getByRole('button', { name: 'Use correction' })).toHaveCount(0);
   await checked.check();
-  await shortlist.click();
   const handoff = description.getByRole('button', { name: 'Use correction' });
   await expect(handoff).toBeVisible();
   await wording.fill(text + ' More.');
@@ -239,7 +239,6 @@ async function shortlistDescription(page: Page) {
   await description.getByRole('button', { name: 'Undo typing' }).click();
   await expect(checked).not.toBeChecked();
   await checked.check();
-  await shortlist.click();
   return { ask, description, handoff, text };
 }
 
@@ -446,6 +445,68 @@ test('asking for another crawl prepares only this review, waits for confirmation
       id: PROPOSAL, reviewSessionId: expect.any(String), expectedEventCount: 0, appliedFields: [],
     } } }]);
     expect(tools).toEqual(['prepare_recrawl', 'prepare_recrawl']);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('a suggested rewrite is optional, compared with its parent and never selected automatically', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  try {
+    await db.query('UPDATE "Camp" SET description=$1 WHERE id=$2', [current, CAMP]);
+    await db.query(`UPDATE "CampChangeProposal" SET "proposedChanges"=$1, "snapshotRef"=$2,
+      "snapshotBodyHash"=$3 WHERE id=$4`, [changes, snapshotRef, capture.bodyHash, PROPOSAL]);
+    const requests: string[] = [];
+    let release!: () => void;
+    const paused = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/admin/review/*/rewrite', async route => {
+      requests.push(route.request().postData()!);
+      if (requests.length === 1) await paused;
+      await route.fulfill({ json: { text: alternative } });
+    });
+    await login(page);
+    await page.goto('/admin/changes/' + PROPOSAL);
+    const ask = await openAsk(page);
+    await requestReview(page);
+    const desc = field(ask, 'description');
+    await desc.getByRole('button', { name: 'Draft for families' }).click();
+    const editor = desc.getByLabel('Family description');
+    const reason = desc.getByLabel('Reason or rewrite request');
+    const suggest = desc.getByRole('button', { name: 'Suggest rewrite' });
+    await expect(suggest).toBeVisible();
+    expect(requests).toEqual([]);
+    await reason.fill('A private note');
+    await suggest.click();
+    await expect.poll(() => requests.length).toBe(1);
+    await editor.fill('Manual edit');
+    release();
+    await expect(editor).toHaveValue('Manual edit');
+    await desc.getByRole('button', { name: 'Undo typing' }).click();
+    await expect(desc.getByRole('button', { name: /V2 from/ })).toHaveCount(0);
+    await desc.getByLabel('AI rewrite focus').selectOption({ index: 2 });
+    await suggest.click();
+    await page.setViewportSize({ width: 320, height: 740 });
+    const v2 = desc.getByRole('button', { name: /V2 from V1 · AI/ });
+    await expect(v2).toHaveAttribute('aria-pressed', 'false');
+    expect(await desc.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(requests.join('')).not.toContain('private note');
+    await expect(editor).toHaveValue(suggestion);
+    await expect(desc.locator('del').first()).toBeVisible();
+    await expect(desc.locator('ins').first()).toBeVisible();
+    await expect(desc.getByRole('button', { name: 'Use correction' })).toHaveCount(0);
+    await v2.click();
+    await expect(desc.getByRole('region', { name: 'Family preview' })).toContainText(alternative);
+    await desc.getByRole('checkbox', { name: /I checked/ }).check();
+    expect((await db.query('SELECT FROM "SurveyReviewEvent" WHERE "proposalId"=$1', [PROPOSAL])).rowCount).toBe(0);
+    await desc.getByRole('button', { name: 'Use correction' }).click();
+    await expect(ask).toContainText('1 of 1 decisions saved');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await ask.getByRole('button', { name: 'Show on page' }).click();
+    await expect(field(page, 'description')).toContainText(alternative);
+    await expect(page.getByRole('button', { name: 'Apply & Resolve' })).toBeEnabled();
+    expect((await db.query('SELECT description FROM "Camp" WHERE id=$1', [CAMP])).rows[0].description).toBe(current);
   } finally {
     await cleanup();
   }
