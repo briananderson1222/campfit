@@ -12,9 +12,9 @@ test.afterAll(closeTestPool);
 const ORIGIN = 'http://127.0.0.1:3198';
 
 
-async function login(page: Page) {
+async function login(page: Page, role = 'admin') {
   await page.goto('/admin');
-  await page.getByPlaceholder('you@example.com').fill('admin@campfit.test');
+  await page.getByPlaceholder('you@example.com').fill(role + '@campfit.test');
   await page.getByPlaceholder('••••••••').fill('fixture-only');
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await page.waitForURL(ORIGIN + '/admin');
@@ -202,6 +202,93 @@ test('staff decide, correct and apply a review inside Ask CampFit without losing
     expect((await db.query(`SELECT 1 FROM "SurveyReviewEvent" WHERE "proposalId"=$1`, [PROPOSAL])).rowCount)
       .toBeGreaterThanOrEqual(2);
     expect(modelCalls).toEqual([]);
+  } finally {
+    await cleanup();
+  }
+});
+
+async function shortlistDescription(page: Page) {
+  const ask = await openAsk(page);
+  await requestReview(page);
+  const description = field(ask, 'description');
+  await description.getByRole('button', { name: 'Draft for families' }).click();
+  await expect(description).toContainText('Unclear from the quote');
+  const wording = description.getByLabel('Family description');
+  const reason = description.getByLabel('Reason or rewrite request');
+  const rewrite = description.getByRole('button', { name: 'Request rewrite' });
+  await expect(rewrite).toBeDisabled();
+  await reason.fill('Start with who can attend.');
+  await rewrite.click();
+  await expect(description).toContainText('Rewrite requested');
+  await wording.fill('Campers ages 9 to 13 try wheel throwing in July.');
+  await expect(description).toContainText('Leave out dates');
+  const text = 'Campers ages 9 to 13 try wheel throwing.';
+  await wording.fill(text);
+  await reason.fill('Put ages first for families.');
+  await description.getByRole('button', { name: 'Save version' }).click();
+  await expect(description.getByRole('region', { name: 'Family preview' })).toContainText(text);
+  const checked = description.getByRole('checkbox', { name: /I checked/ });
+  const shortlist = description.getByRole('button', { name: 'Shortlist V2' });
+  await expect(shortlist).toBeDisabled();
+  await checked.check();
+  await shortlist.click();
+  const handoff = description.getByRole('button', { name: 'Use correction' });
+  await expect(handoff).toBeVisible();
+  await wording.fill(text + ' More.');
+  await expect(handoff).toHaveCount(0);
+  await description.getByRole('button', { name: 'Undo typing' }).click();
+  await expect(checked).not.toBeChecked();
+  await checked.check();
+  await shortlist.click();
+  return { ask, description, handoff, text };
+}
+
+test('a family draft stays local until one correction goes to the existing review', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  try {
+    await login(page);
+    await page.goto('/admin/changes/' + PROPOSAL);
+    await expect(page.getByRole('button', { name: 'Draft for families' })).toHaveCount(0);
+    const requests: string[] = [];
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().includes('/api/admin/chat/investigate')) requests.push(req.postDataJSON().message);
+    });
+    const { ask, description, handoff, text } = await shortlistDescription(page);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await expect(handoff).toBeVisible();
+    expect(await description.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect((await db.query('SELECT FROM "SurveyReviewEvent" WHERE "proposalId"=$1', [PROPOSAL])).rowCount).toBe(0);
+    await handoff.click();
+    await expect(ask).toContainText('1 of 2 decisions saved');
+    await expect(description).toContainText('Pending application');
+    expect((await db.query('SELECT description FROM "Camp" WHERE id=$1', [CAMP])).rows[0].description).toBe('Old description');
+    await ask.getByRole('button', { name: 'Show on page' }).click();
+    await expectOnPage(page);
+    await expect(field(page, 'description')).toContainText(text);
+    await expect(field(page, 'description')).toContainText('Put ages first for families.');
+    await field(page, 'city').getByTestId('keep-current').click();
+    await page.getByRole('button', { name: 'Apply & Resolve' }).click();
+    await expect(page).toHaveURL(/\/admin\/changes$/);
+    expect((await db.query('SELECT description FROM "Camp" WHERE id=$1', [CAMP])).rows[0].description).toBe(text);
+    expect(requests).toEqual(['Show me the proposed changes']);
+  } finally {
+    await cleanup();
+  }
+});
+
+test('a moderator cannot hand off a draft after losing access to the camp', async ({ page }) => {
+  const { CAMP, PROPOSAL } = await seed();
+  const db = getTestPool();
+  try {
+    await login(page, 'moderator');
+    await page.goto('/admin/changes/' + PROPOSAL);
+    const { handoff } = await shortlistDescription(page);
+    await db.query(`UPDATE "Camp" SET "communitySlug"='boulder' WHERE id=$1`, [CAMP]);
+    const response = page.waitForResponse(res => res.url().endsWith('/survey-events') && res.request().method() === 'PUT');
+    await handoff.click();
+    expect((await response).status()).toBe(403);
+    expect((await db.query('SELECT FROM "SurveyReviewEvent" WHERE "proposalId"=$1', [PROPOSAL])).rowCount).toBe(0);
   } finally {
     await cleanup();
   }

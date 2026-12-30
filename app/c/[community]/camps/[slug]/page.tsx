@@ -43,6 +43,7 @@ import {
 import { cn, formatAgeBand, getAgeRangeSummary, lowestRate, priceUnit, formatCurrency } from "@/lib/utils";
 import { SaveButton } from "@/components/save-button";
 import { CompareButton } from "@/components/compare-button";
+import { CampAbout } from "@/components/camp-about";
 import { LinkifiedText } from "@/components/linkified-text";
 import { TrustPill } from "@/components/date-evidence";
 import { checkedDays } from "@/lib/listing-evidence";
@@ -451,12 +452,7 @@ export default async function CommunityDetailPage(
 
           {/* About */}
           <section className="glass-panel p-6 animate-fade-up stagger-1">
-            <h2 className="font-display font-bold text-bark-700 dark:text-cream-100 text-lg mb-3">
-              About
-            </h2>
-            <p className="text-bark-500 dark:text-cream-300 leading-relaxed">
-              <LinkifiedText text={camp.description?.trim() || "No description yet. Check the camp website for program details."} />
-            </p>
+            <CampAbout description={camp.description} />
             {camp.interestingDetails && (
               <div className="mt-4 px-4 py-3 rounded-2xl bg-amber-300/10 border border-amber-300/30">
                 <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">

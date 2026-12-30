@@ -38,6 +38,17 @@ On a camp or camp proposal, site admins can type “Change the city to Boulder�
 
 This works without a model. You can update one field at a time from name, description, city, neighborhood, address, ZIP code, registration status and website. Use the record editor for other fields.
 
+### Draft a description for families
+
+Open a pending camp proposal in **Changes**. In **Ask CampFit** choose **This review** and ask “Show me the proposed changes.” Under **Description**, choose **Draft for families**. It appears on an undecided text suggestion with a quote. Finish or cancel an open inline edit first. A newer edit or an excerpt that failed the saved-page check blocks drafting.
+
+1. Compare the current listing and suggestion with the quote and provider page. The editor flags some missing details and new numbers. It cannot tell whether a sentence is true. Check the camp, season and each claim yourself.
+2. Enter a reason and choose **Pass** to set a version aside or **Request rewrite** to leave instructions beside it. Write the next version in the same card. This uses the existing suggestion and makes no model call. Neither action records a Survey decision.
+3. Edit the wording, explain the change and choose **Save version**. Select an earlier version to branch from it. Check **Family preview** against the source and shortlist one version. Changing the text, reason or selected version clears the check and shortlist. **Discard drafts** returns to ordinary review. Draft history lives only in this open review.
+4. **Use correction** saves just that version and its reason as a Survey choice. **Show on page** moves the same card back. **Change decision** lets you reconsider. Only the existing Apply actions change the listing. Verification requires a separate check. If access, listing details or source evidence change, reload and review again.
+
+The draft history and selection rules live in `lib/admin/draft-versions.ts`. CampFit supplies the brief, quote checks and the public About renderer. Directory checks the handoff input. Survey keeps the original candidates and records the correction and reviewer note in the existing journal. CampFit compares the description, provider, source and capture against the saved revision under lock at handoff and apply. A revision identifies what the reviewer saw and grants no permissions.
+
 ### When a proposal has only a name
 
 1. Follow a camp or proposal link in a report, or open **Ask CampFit** on the record. **Why only these fields?** checks the review, capture status and recent crawl attempts without calling a model. It can distinguish missing logs, partial reads and pages that need JavaScript.

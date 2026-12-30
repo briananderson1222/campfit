@@ -1,3 +1,5 @@
+import { lastDescriptionRevision } from './review-journal';
+import { currentDescriptionSource } from './description-source';
 import { forgetKeptFields, rememberKeptFields } from './review-kept';
 import { getReviewSnapshot } from '@/lib/ingestion/review-snapshot';
 /**
@@ -441,6 +443,10 @@ export async function applyProposalReview(opts: ApplyProposalReviewOptions): Pro
     derivedApprovedCount = decision.approvedFields.length;
     appliedFields = decision.approvedFields.filter((field) => !alreadyAppliedFields.has(field));
 
+    if (appliedFields.includes('description') && decision.descriptionRevision !== undefined &&
+        !await currentDescriptionSource(client, proposalId, decision.descriptionRevision)) {
+      throw new ReviewApplyConflictError('The listing or source changed. Recheck the description before applying.', ['description']);
+    }
     assertApplicableValues(decision.effectiveChanges, appliedFields);
     await assertNoNewerEdits(client, proposalId, appliedFields);
     const proposalSnapshot = proposal.snapshotRef && approvedFieldsRequireSnapshot(decision.effectiveChanges, appliedFields)
@@ -1252,6 +1258,7 @@ async function deriveDecision(opts: {
   readonly rejectedFields: string[];
   readonly reviewerNotes: string | undefined;
   readonly editedFields: Set<string>;
+  readonly descriptionRevision?: unknown;
   readonly eventCount: number;
   readonly effectiveChanges: ProposedChanges;
   readonly reviewedAt: string;
@@ -1285,6 +1292,7 @@ async function deriveDecision(opts: {
   const unappliedProposalFields = unappliedFields(proposal);
   const effectiveChanges = pickFields(proposal.proposedChanges, unappliedProposalFields);
   const editedFields = new Set<string>();
+  let descriptionRevision: unknown;
   const targets = new Map(surveySessionRecord.snapshot.items.map(item => [item.metadata.name, item.spec.target]));
   for (const result of surveyApply.results) {
     const field = targets.get(result.reviewItemName);
@@ -1301,11 +1309,15 @@ async function deriveDecision(opts: {
     // The crawl supported the original candidate only. Never transfer its
     // citation, confidence or page fingerprint to a human correction.
     effectiveChanges[field] = { old: diff.old, new: value, mode: diff.mode };
+    if (field === 'description') {
+      descriptionRevision = lastDescriptionRevision(surveyEvents, result.reviewItemName);
+    }
     editedFields.add(field);
   }
 
   return {
     editedFields,
+    descriptionRevision,
     eventCount: surveyEvents.length,
     approvedFields: surveyApply.approvedFields,
     rejectedFields: surveyApply.rejectedFields,

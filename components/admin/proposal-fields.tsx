@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useRef, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import { DescriptionDraft } from './description-draft';
 import { useReviewInChat } from './chat-review';
 import { useHydrated } from '@/lib/use-hydrated';
 import type { ReviewItem, ReviewSessionEvent } from '@kontourai/survey';
@@ -102,7 +103,7 @@ export function ProposalFields({
         if (state.events.length !== latest.current.length) return;
         setFailure(
           state.status === 'error'
-            ? state.error instanceof Error && ['409', '404'].includes(state.error.message)
+            ? state.error instanceof Error && ['401', '403', '409', '404'].includes(state.error.message)
               ? 'conflict'
               : 'offline'
             : null,
@@ -147,7 +148,7 @@ export function ProposalFields({
           className="sticky top-14 z-10 p-3 rounded-xl bg-amber-50 text-amber-950 border border-amber-300"
         >
           {failure === 'conflict'
-            ? 'Saved decisions changed. Reload before continuing.'
+            ? 'Saved decisions changed, or this review is no longer current. Reload before continuing.'
             : 'Your latest decisions could not be saved.'}{' '}
           {failure === 'offline' && (
             <button className="underline p-2" onClick={() => save(events)}>
@@ -307,6 +308,12 @@ function Field({
         ? ['true', 'false']
         : undefined;
   const canEdit = !changed && !applied && !decision && (date || typeof diff.new !== 'object');
+  const unavailable = proposal.unavailableFields?.includes(field);
+  const [draftSource, setDraftSource] = useState<string>();
+  const revision = field === 'description' && canEdit && !unavailable && !editing && !wrong &&
+    !note && !showNote && typeof diff.new === 'string' && diff.excerpt?.trim()
+    ? proposal.descriptionRevision : undefined;
+  const drafting = revision && draftSource === revision;
   const showInput = canEdit && (editing || date || !!options);
   const current = Object.hasOwn(proposal.campData ?? {}, field) ? proposal.campData?.[field] : diff.old;
   const source = safeExternalHref(diff.sourceUrl ?? proposal.sourceUrl);
@@ -317,7 +324,6 @@ function Field({
   const observed = Number.isFinite(crawl.getTime()) ? denverDate(crawl) : null;
   const outdated = past && observed && raw < observed;
   const [confirmedDate, setConfirmedDate] = useState('');
-  const unavailable = proposal.unavailableFields?.includes(field);
   const conflict =
     (changed || (unavailable && edited === undefined)) && decision === 'accept-proposed' && !applied;
   const status = applied
@@ -384,7 +390,18 @@ function Field({
     className: 'input-field mt-1 w-full min-w-0 text-base',
   };
   const state = applied ? 'applied' : decision === 'accept-proposed' ? 'accepted' : decision ? 'kept' : 'review';
-  const controls = (!decision || conflict) && !applied && (
+  const controls = drafting && revision ? (
+    <fieldset disabled={disabled} className="min-w-0">
+      <DescriptionDraft key={revision} campName={proposal.campName ?? 'Camp'} current={current}
+        diff={{ ...diff, new: String(diff.new) }} close={() => setDraftSource(undefined)}
+        choose={(text, reason) => {
+          setDraftSource(undefined);
+          setNote(reason);
+          choose({ item, decision: 'accept-proposed', edited: text, note: reason, descriptionRevision: revision });
+        }}
+      />
+    </fieldset>
+  ) : (!decision || conflict) && !applied && (
     <fieldset disabled={disabled} className="space-y-2 min-w-0">
       {!changed && (
         <div className="flex flex-wrap gap-x-4">
@@ -560,7 +577,7 @@ function Field({
               ) : (
                 <Value field={field} value={edited ?? diff.new} />
               )}
-              {canEdit && !date && !options && (
+              {canEdit && !date && !options && !drafting && (
                 <button
                   className="underline py-2"
                   onClick={() => {
@@ -622,7 +639,11 @@ function Field({
           </button>
         </div>
       ) : null}
-      {canUseCard ? (
+      {cardRevision && revision && !drafting && (
+        <button type="button" className="btn-secondary w-full" disabled={disabled}
+          onClick={() => setDraftSource(revision)}>Draft for families</button>
+      )}
+      {canUseCard && !drafting ? (
         <ReviewCardOption
           key={cardRevision}
           item={item}
